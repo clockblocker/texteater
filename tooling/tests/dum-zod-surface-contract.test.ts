@@ -10,6 +10,7 @@ const DUM_PUBLIC_ZOD_SURFACES = {
 		"conjugationClassSchema",
 		"dimensionIdSchema",
 		"directSemanticRelationSchema",
+		"dutchValencyComplementSchema",
 		"englishValencyComplementSchema",
 		"formulaRoleSchema",
 		"germanValencyComplementSchema",
