@@ -5,7 +5,10 @@ import {
 } from "dumcorpus/inventories";
 import { type DumdictPlan, makeSurfaceId, type StoreRevision } from "dumdict";
 import type { ReadingKnowledgeChange } from "dumdict/planning";
-import { createDumdictTransaction } from "../convex/model/dumdictTransaction";
+import {
+	createDumdictTransaction,
+	type DumdictTransaction,
+} from "../convex/model/dumdictTransaction";
 import {
 	foldedCanonicalForm,
 	lemmaIdentityKey,
@@ -68,9 +71,7 @@ describe("tf-demo Dumdict relation planning", () => {
 		});
 		expect(await rows(t, "dictionaryLemmas")).toHaveLength(163);
 		const transaction = <Result>(
-			run: (
-				dictionary: ReturnType<typeof createDumdictTransaction>,
-			) => Promise<Result>,
+			run: (dictionary: DumdictTransaction<"de">) => Promise<Result>,
 		) => t.run((ctx) => run(createDumdictTransaction(ctx)));
 
 		expect(

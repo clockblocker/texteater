@@ -1,3 +1,6 @@
+import { reconcileSerializedBlockLayout } from "./note-block-layout";
+import type { SupportedTargetLanguage } from "./supported-target-language";
+
 /**
  * Stored Reading Block layouts and their algebra, which the direct
  * manipulation in {@link https://github.com/clockblocker/texteater/issues/408}
@@ -42,11 +45,24 @@ export const DEFAULT_DE_READING_LANGUAGE_LAYOUT = {
 	hidden: [],
 } as const satisfies SerializedReadingBlockLayout;
 
+const DEFAULT_NL_READING_LANGUAGE_LAYOUT = {
+	order: [
+		"Valency",
+		"Breakdown",
+		"Relations",
+		"Translations",
+		"Definition",
+		"PersonalAnnotation",
+	],
+	hidden: [],
+} as const satisfies SerializedReadingBlockLayout;
+
 /** Default Reading Block layout per supported target language. */
 export const DEFAULT_READING_LANGUAGE_LAYOUTS: Readonly<
 	Record<SupportedTargetLanguage, SerializedReadingBlockLayout>
 > = {
 	de: DEFAULT_DE_READING_LANGUAGE_LAYOUT,
+	nl: DEFAULT_NL_READING_LANGUAGE_LAYOUT,
 };
 
 export function reconcileReadingBlockLayout(
@@ -80,6 +96,3 @@ export function assertReadingBlockSupported(
 		throw new Error(`Unsupported Reading Block: ${blockKind}.`);
 	}
 }
-
-import { reconcileSerializedBlockLayout } from "./note-block-layout";
-import type { SupportedTargetLanguage } from "./supported-target-language";

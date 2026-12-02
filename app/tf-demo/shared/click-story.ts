@@ -3,6 +3,7 @@ import {
 	GRAMMATICAL_GENDERS,
 	type GrammaticalGender,
 } from "./grammatical-gender";
+import { SCROLL_TARGET_LANGUAGE } from "./supported-target-language";
 
 /**
  * Which Cards of a click's Deck say something about how the clicked text led
@@ -59,7 +60,8 @@ export function surfaceSaysSomething(surface: {
 }): boolean {
 	if (surface.spelling.kind === "Variant") return true;
 	if (surface.grundform === true) return false;
-	const language = surface.language ?? surface.lemma.language ?? "de";
+	const language =
+		surface.language ?? surface.lemma.language ?? SCROLL_TARGET_LANGUAGE;
 	const { inflectionalFeatures } = surface;
 	if (inflectionalFeatures === undefined)
 		return (
@@ -116,7 +118,10 @@ const WORD = /[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu;
 
 /** A form's words, case-folded for `language`, without punctuation or `…` gaps. */
 function wordsOf(form: string, language: string): string[] {
-	return form.toLocaleLowerCase(language || "de").match(WORD) ?? [];
+	const locale = language || SCROLL_TARGET_LANGUAGE;
+	const lowered = form.toLocaleLowerCase(locale);
+	const folded = locale === "nl" ? lowered.replace(/ĳ/gu, "ij") : lowered;
+	return folded.match(WORD) ?? [];
 }
 
 type FormFeatureBag = Readonly<Record<string, unknown>>;
@@ -143,7 +148,7 @@ export type VerbFormKey =
 	| "participle"
 	| "presentParticiple";
 
-type Case = "Nom" | "Acc" | "Dat" | "Gen";
+type Case = "Nom" | "Acc" | "Dat" | "Gen" | "Par";
 type Gender = GrammaticalGender;
 
 /**
@@ -156,13 +161,13 @@ type Gender = GrammaticalGender;
  * - A noun: its case unless nominative, its number when plural, and, for a
  *   noun whose Lemma has no gender (`Verletzte`), the singular form's.
  * - An adjective: its degree when comparative or superlative, and its
- *   declension: the case, the nominative too, since its citation form is
- *   undeclined; its gender (suppressed on German plurals, where gender is
- *   neutralized); the number when plural.
+ *   declension: the case, the nominative too (and Dutch partitive `-s`),
+ *   since its citation form is undeclined; its gender (suppressed on German
+ *   and Dutch plurals, where gender is neutralized); the number when plural.
  * - An adverb: its degree.
  * - A determiner, pronoun or numeral: its degree (`weniger`), its case
  *   unless nominative, its gender when not masculine (its citation form's;
- *   suppressed on German plurals), its number when plural.
+ *   suppressed on German and Dutch plurals), its number when plural.
  * - Any Surface not its Grundform that quotes only some of its Lemma's
  *   words, in order: that it is a part.
  */
@@ -194,7 +199,8 @@ export function formFeatures(surface: {
 		readonly canonicalForm: string;
 	};
 }): FormFeatures {
-	const language = surface.language ?? surface.lemma.language ?? "de";
+	const language =
+		surface.language ?? surface.lemma.language ?? SCROLL_TARGET_LANGUAGE;
 	const part =
 		surface.grundform !== true &&
 		quotesPart(surface.normalizedSurface, surface.lemma, language)
@@ -213,14 +219,17 @@ export function formFeatures(surface: {
 
 /**
  * Whether a stored Surface holds the language's overt expletive subject
- * pronoun (`es` in German). An expletive subject is a member of its unit, so
- * its Surface holds it (`es regnet`); a referential `es` is a free unit of
- * its own and never does (ADR 0003, #1293).
+ * pronoun (`es` in German, `het` in Dutch). An expletive subject is a member
+ * of its unit, so its Surface holds it (`es regnet`, `het regent`); a
+ * referential pronoun is a free unit of its own and never does
+ * (de/ADR-0003, nl/ADR-0001, #1293).
  */
 function holdsExpletive(normalizedSurface: string, language: string): boolean {
-	return language === "de"
-		? wordsOf(normalizedSurface, language).includes("es")
-		: false;
+	if (language === "de")
+		return wordsOf(normalizedSurface, language).includes("es");
+	if (language === "nl")
+		return wordsOf(normalizedSurface, language).includes("het");
+	return false;
 }
 
 function inflectionOf(
@@ -230,10 +239,10 @@ function inflectionOf(
 	language: string,
 ): FormFeatures {
 	const plural = features.number === "Plur";
-	const cases = valuesOf(features.case, ["Nom", "Acc", "Dat", "Gen"]);
-	// German neutralizes gender in the plural; languages like Hebrew keep gender on plurals.
+	const cases = valuesOf(features.case, ["Nom", "Acc", "Dat", "Gen", "Par"]);
+	// German and Dutch neutralize gender in the plural; languages like Hebrew keep gender on plurals.
 	const genders =
-		language === "de" && plural
+		(language === "de" || language === "nl") && plural
 			? []
 			: valuesOf(features.gender, GRAMMATICAL_GENDERS);
 	const declension = ({
@@ -334,8 +343,9 @@ function verbFormKey(features: FormFeatureBag): VerbFormKey | null {
 }
 
 /**
- * A finite form's person. An expletive subject names `es` only when the
- * Surface holds it; one judged expletive without it is read by its cell.
+ * A finite form's person. An expletive subject names the language's expletive
+ * pronoun (`es` / `het`) only when the Surface holds it; one judged expletive
+ * without it is read by its cell.
  */
 function personOf(
 	features: FormFeatureBag,

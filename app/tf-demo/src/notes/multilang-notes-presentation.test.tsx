@@ -53,7 +53,7 @@ describe("multi-language Notes presentation, Com gender, and RTL/BiDi", () => {
 				kind: "NOUN",
 				coreFeatures: { gender: "Com" },
 			}),
-		).toEqual(["Noun", "common"]);
+		).toEqual(["Noun", "common (de)"]);
 
 		// Unmapped gender article in German wording falls back cleanly to UI gender name.
 		expect(

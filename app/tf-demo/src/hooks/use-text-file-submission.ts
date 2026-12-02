@@ -153,7 +153,10 @@ export function useTextFileSubmission(visitorId: string) {
 	}, []);
 
 	const run = useCallback(
-		async (file: File): Promise<TextFileResult> => {
+		async (
+			file: File,
+			language?: ScrollLanguage,
+		): Promise<TextFileResult> => {
 			if (file.size > MAX_TEXT_FILE_BYTES) {
 				return {
 					status: "Rejected",
@@ -166,7 +169,11 @@ export function useTextFileSubmission(visitorId: string) {
 					scheduleTextFileSubmission(
 						registry,
 						laneKey,
-						{ visitorId, file },
+						{
+							visitorId,
+							file,
+							...(language === undefined ? {} : { language }),
+						},
 						{ generateUploadUrl, submitTextFile },
 					),
 					{ signal: unmountAbortRef.current?.signal },

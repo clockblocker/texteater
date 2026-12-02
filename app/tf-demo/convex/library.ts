@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { assertIdentifier } from "../server/identifiers";
+import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
 import {
@@ -18,7 +19,7 @@ import {
 	sectionStatusFromProgress,
 	sectionsAbove,
 } from "./model/codex";
-import { visitorError } from "./model/validators";
+import { languageValidator, visitorError } from "./model/validators";
 import { readableScroll } from "./scrollViews";
 
 /**
@@ -57,6 +58,7 @@ const codexEntryValidator = v.union(
 	v.object({
 		kind: v.literal("Scroll"),
 		scrollId: v.id("scrolls"),
+		language: languageValidator,
 		/** What the Scroll is called wherever it is named. */
 		title: v.string(),
 		/** Its title or label, or a loose one's start of its text. */
@@ -107,6 +109,7 @@ async function projectItem(
 	return {
 		kind: "Scroll" as const,
 		scrollId: scroll._id,
+		language: scroll.language ?? SCROLL_TARGET_LANGUAGE,
 		title,
 		preview:
 			scroll.title || scroll.placement

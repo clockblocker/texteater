@@ -54,7 +54,7 @@ const note = { attestedTranslations: [], attestationLinks: [], notes: "" };
 
 function inTransaction<Result>(
 	t: TestConvexDb,
-	run: (dictionary: DumdictTransaction) => Promise<Result>,
+	run: (dictionary: DumdictTransaction<"de">) => Promise<Result>,
 ) {
 	return t.run((ctx) => run(createDumdictTransaction(ctx)));
 }

@@ -1,5 +1,7 @@
 import {
 	authoredRealizations,
+	dutchCorePrepositions,
+	dutchInventory,
 	germanGovernablePrepositions,
 } from "dumcorpus/inventories";
 
@@ -16,17 +18,51 @@ const GERMAN_PHRASE_OPENERS: PhraseOpeners = {
 	determiners: new Set(
 		authoredRealizations.flatMap(({ member, spelled }) => {
 			const { lemma } = member;
-			const pronType = (lemma.coreFeatures as { pronType?: unknown })
-				.pronType;
-			return lemma.language === "de" &&
-				lemma.kind === "DET" &&
-				typeof pronType === "string" &&
+			if (
+				lemma.language !== "de" ||
+				lemma.kind !== "DET" ||
+				!("pronType" in lemma.coreFeatures)
+			) {
+				return [];
+			}
+			const { pronType } = lemma.coreFeatures;
+			return typeof pronType === "string" &&
 				OPENING_DETERMINER_TYPES.has(pronType)
 				? [spelled.toLowerCase()]
 				: [];
 		}),
 	),
 	prepositions: new Set(germanGovernablePrepositions),
+};
+
+const DUTCH_PHRASE_OPENERS: PhraseOpeners = {
+	determiners: new Set([
+		...dutchInventory.members.flatMap(({ lemma }) => {
+			if (lemma.kind !== "DET" || !("pronType" in lemma.coreFeatures)) {
+				return [];
+			}
+			const { pronType } = lemma.coreFeatures;
+			return typeof pronType === "string" &&
+				OPENING_DETERMINER_TYPES.has(pronType)
+				? [lemma.canonicalForm.toLocaleLowerCase("nl")]
+				: [];
+		}),
+		"onze",
+		"je",
+		"zo'n",
+		"zo’n",
+		"'t",
+		"’t",
+		"'n",
+		"’n",
+		"m'n",
+		"m’n",
+		"z'n",
+		"z’n",
+		"d'r",
+		"d’r",
+	]),
+	prepositions: new Set(dutchCorePrepositions),
 };
 
 const NONE: PhraseOpeners = {
@@ -41,5 +77,7 @@ const NONE: PhraseOpeners = {
  * cuts right after a determiner. A language without an inventory has none.
  */
 export function phraseOpenersFor(language: string): PhraseOpeners {
-	return language === "de" ? GERMAN_PHRASE_OPENERS : NONE;
+	if (language === "de") return GERMAN_PHRASE_OPENERS;
+	if (language === "nl") return DUTCH_PHRASE_OPENERS;
+	return NONE;
 }

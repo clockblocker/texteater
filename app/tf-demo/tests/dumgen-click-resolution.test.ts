@@ -24,6 +24,7 @@ import {
 } from "../server/dumgenClickResolution";
 import { parseResolvedGrammar } from "../server/resolutionGrammar";
 import { storedUnitOf } from "../server/storedSegments";
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 
 const sentence: ClickGrammarInput["sentence"] = {
 	id: "sentence-1",
@@ -453,8 +454,8 @@ test("a click with a lexical reflexive asks stored Knowledge for the Readings wh
 		},
 		attestation: ruhtSichAus,
 	});
-	const asked: Dumling.Lemma<"de">[] = [];
-	const lookup = async (lemma: Dumling.Lemma<"de">) => {
+	const asked: Dumling.Lemma<SupportedTargetLanguage>[] = [];
+	const lookup = async (lemma: Dumling.Lemma<SupportedTargetLanguage>) => {
 		asked.push(lemma);
 		return ["😴"];
 	};

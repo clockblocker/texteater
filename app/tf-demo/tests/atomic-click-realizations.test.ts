@@ -183,8 +183,14 @@ test("an exact authored Reading publishes its authored Knowledge at commit and a
 		},
 	});
 	if (!authored) throw new Error("Expected the authored ich.");
-	if (authored.lemma.family !== "Lexeme" || authored.lemma.kind !== "PRON")
-		throw new Error("Expected the authored ich to be a Lexeme PRON.");
+	if (
+		authored.lemma.language !== "de" ||
+		authored.lemma.family !== "Lexeme" ||
+		authored.lemma.kind !== "PRON"
+	)
+		throw new Error(
+			"Expected the authored ich to be a German Lexeme PRON.",
+		);
 	const ichSurface = {
 		unitKind: "Surface",
 		language: "de",

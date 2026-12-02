@@ -1,6 +1,6 @@
 import type { GrammaticalDefaultRenderer } from "../../../universal/blocks/renderer";
 import { AttestationHeading } from "../../../universal/blocks/renderers/attestation/heading/default";
-import { valencyLineText } from "../../block-renderers/reading/valency/valency-line";
+import { valencyLineText } from "../../../universal/blocks/valency-line";
 import { germanSurfaceLine } from "../../surface-line";
 
 /**

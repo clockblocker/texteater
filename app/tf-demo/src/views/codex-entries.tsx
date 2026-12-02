@@ -14,6 +14,13 @@ const STATUS_LABEL: Readonly<Record<ReadingStatus, string>> = {
 	Done: "Done",
 };
 
+const LANGUAGE_NAME: Readonly<Record<string, string>> = {
+	de: "German",
+	nl: "Dutch",
+	he: "Hebrew",
+	en: "English",
+};
+
 const shortDateFormatter = new Intl.DateTimeFormat(undefined, {
 	dateStyle: "medium",
 });
@@ -70,6 +77,29 @@ export function CodexEntryList({
 									</span>
 								</p>
 								<p className="text-xs text-ink-muted tabular-nums">
+									{entry.kind === "Scroll" ? (
+										<>
+											<abbr
+												data-slot="scroll-language"
+												title={
+													LANGUAGE_NAME[
+														entry.language
+													] ?? entry.language
+												}
+												aria-label={
+													LANGUAGE_NAME[
+														entry.language
+													] ?? entry.language
+												}
+												className="uppercase no-underline"
+											>
+												{entry.language}
+											</abbr>
+											<span aria-hidden="true">
+												{" · "}
+											</span>
+										</>
+									) : null}
 									<span data-slot="reading-status">
 										{STATUS_LABEL[entry.status]}
 									</span>

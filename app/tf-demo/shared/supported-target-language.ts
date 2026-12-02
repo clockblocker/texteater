@@ -25,6 +25,7 @@ export function isScrollLanguage(
 
 export const SUPPORTED_TARGET_LANGUAGE_VALUES = [
 	"de",
+	"nl",
 ] as const satisfies readonly ScrollLanguage[];
 
 export type SupportedTargetLanguage =

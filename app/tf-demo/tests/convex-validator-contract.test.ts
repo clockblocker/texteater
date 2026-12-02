@@ -8,8 +8,8 @@ const semanticRelationValues = [
 	"meronym",
 	"exonym",
 ];
-const enabledSegmentationLanguageValues = ["de", "en", "he"];
-const grammaticalResolutionLanguageValues = ["de"];
+const enabledSegmentationLanguageValues = ["de", "en", "he", "nl"];
+const grammaticalResolutionLanguageValues = ["de", "nl"];
 const segmentKindValues = [
 	"ResolvableText",
 	"OpaqueText",

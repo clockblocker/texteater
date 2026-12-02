@@ -1,13 +1,11 @@
 import { expect, test } from "bun:test";
 import {
-	type ValencyLinePart,
-	valencyLineText,
-} from "./block-renderers/reading/valency/valency-line";
-import {
-	germanSurfaceLine,
 	type LinedSurface,
 	type SurfaceReadingContext,
-} from "./surface-line";
+	type ValencyLinePart,
+	valencyLineText,
+} from "../universal/blocks/valency-line";
+import { germanSurfaceLine } from "./surface-line";
 
 /**
  * The display line of a German Surface (ADR 0056, ADR 0034): clean base-order

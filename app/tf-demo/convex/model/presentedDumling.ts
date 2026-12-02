@@ -1,5 +1,9 @@
 import { type Infer, v } from "convex/values";
-import { checkIfGrundform, germanFusions } from "dumcorpus/inventories";
+import {
+	checkIfGrundform,
+	dutchFusions,
+	germanFusions,
+} from "dumcorpus/inventories";
 import { attestationValencyMembers } from "../../server/attestationValencyMembers";
 import { parseUnitAs } from "../../server/operationalParsing";
 import {
@@ -169,15 +173,38 @@ export function germanFusionOneLiner(fusion: Fusion): string {
 		.join(" ")}“.`;
 }
 
-/** Language-dispatched Fusion Block one-liners; languages without one show null. */
-const FUSION_ONE_LINERS: Readonly<
-	Partial<Record<string, (fusion: Fusion) => string>>
-> = {
-	de: germanFusionOneLiner,
-};
+/** The one-liner a Dutch Fusion Block shows (nl/ADR-0010). */
+function dutchFusionOneLiner(fusion: Fusion): string {
+	const key = fusion.spelling
+		.toLocaleLowerCase("nl")
+		.replace(/[’‘´`]/gu, "'");
+	const entry = Object.hasOwn(dutchFusions, key)
+		? dutchFusions[key]
+		: undefined;
+	if (
+		entry &&
+		entry.components.length === fusion.components.length &&
+		entry.components.every(
+			({ surface }, index) =>
+				fusion.components[index]?.surface === surface,
+		)
+	)
+		return entry.explanation;
+	return `‘${fusion.spelling}’ is ‘${fusion.components
+		.map(({ surface }) => surface)
+		.join(" ")}’.`;
+}
 
+/** Language-dispatched Fusion Block one-liners; languages without one show null. */
 function fusionOneLinerFor(language: string, fusion: Fusion): string | null {
-	return FUSION_ONE_LINERS[language]?.(fusion) ?? null;
+	switch (language) {
+		case "de":
+			return germanFusionOneLiner(fusion);
+		case "nl":
+			return dutchFusionOneLiner(fusion);
+		default:
+			return null;
+	}
 }
 
 /**

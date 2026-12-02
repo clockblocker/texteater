@@ -162,7 +162,7 @@ export function locatorKey(locator: {
 /** Runs one Dictionary workflow the way a host mutation does. */
 export function inTransaction<Result>(
 	t: TestConvexDb,
-	run: (dictionary: DumdictTransaction) => Promise<Result>,
+	run: (dictionary: DumdictTransaction<"de">) => Promise<Result>,
 ) {
 	return t.run((ctx) => run(createDumdictTransaction(ctx)));
 }

@@ -16,6 +16,7 @@ import {
 	FieldError,
 	FieldGroup,
 	FieldLabel,
+	FieldTitle,
 	Skeleton,
 	Textarea,
 } from "lego";
@@ -27,7 +28,13 @@ import {
 	LibraryIcon,
 	PlusIcon,
 } from "lucide-react";
-import { type ChangeEvent, type FormEvent, useRef, useState } from "react";
+import {
+	type ChangeEvent,
+	type FormEvent,
+	type KeyboardEvent,
+	useRef,
+	useState,
+} from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { useTextFileSubmission } from "@/hooks/use-text-file-submission";
 import { useTextOrLinkSubmission } from "@/hooks/use-text-or-link-submission";
@@ -36,15 +43,41 @@ import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import { api } from "../../convex/_generated/api";
 import { scrollTitle } from "../../shared/scroll-title";
+import {
+	SCROLL_TARGET_LANGUAGE,
+	SUPPORTED_TARGET_LANGUAGE_VALUES,
+	type SupportedTargetLanguage,
+} from "../../shared/supported-target-language";
 import { type CodexEntry, CodexEntryList, entryTarget } from "./codex-entries";
 
-const exampleText = "Die Banken sind geöffnet. Morgen bleiben sie geschlossen.";
+const LANGUAGE_META: Readonly<
+	Record<
+		SupportedTargetLanguage,
+		{ readonly label: string; readonly exampleText: string }
+	>
+> = {
+	de: {
+		label: "German",
+		exampleText:
+			"Die Banken sind geöffnet. Morgen bleiben sie geschlossen.",
+	},
+	nl: {
+		label: "Dutch",
+		exampleText:
+			"Wij hebben op de trein gewacht. Zij herinnert zich het oude huis.",
+	},
+};
 
 export function LibraryView() {
 	const visitorId = useAnonymousVisitorId();
 	const { follow } = useWorkspaceInteraction();
 	const [isAddScrollOpen, setIsAddScrollOpen] = useState(false);
-	const [sourceText, setSourceText] = useState(exampleText);
+	const [language, setLanguage] = useState<SupportedTargetLanguage>(
+		SCROLL_TARGET_LANGUAGE,
+	);
+	const [sourceText, setSourceText] = useState(
+		LANGUAGE_META[SCROLL_TARGET_LANGUAGE].exampleText,
+	);
 	const [interactionError, setInteractionError] = useState<string | null>(
 		null,
 	);
@@ -52,7 +85,38 @@ export function LibraryView() {
 	const submitText = useTextOrLinkSubmission();
 	const textFile = useTextFileSubmission(visitorId);
 	const fileInput = useRef<HTMLInputElement>(null);
+	const languageRadioRefs = useRef<
+		Partial<Record<SupportedTargetLanguage, HTMLButtonElement | null>>
+	>({});
 	const isSubmitting = submitText.isPending || textFile.isPending;
+
+	function selectLanguage(next: SupportedTargetLanguage) {
+		if (next === language) return;
+		const previousExample = LANGUAGE_META[language].exampleText;
+		setLanguage(next);
+		if (sourceText.trim().length === 0 || sourceText === previousExample) {
+			setSourceText(LANGUAGE_META[next].exampleText);
+		}
+	}
+
+	function handleLanguageKeyDown(
+		event: KeyboardEvent<HTMLButtonElement>,
+		index: number,
+	) {
+		const count = SUPPORTED_TARGET_LANGUAGE_VALUES.length;
+		let nextIndex: number | null = null;
+		if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+			nextIndex = (index + 1) % count;
+		} else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+			nextIndex = (index - 1 + count) % count;
+		}
+		if (nextIndex === null) return;
+		const nextLanguage = SUPPORTED_TARGET_LANGUAGE_VALUES[nextIndex];
+		if (!nextLanguage) return;
+		event.preventDefault();
+		selectLanguage(nextLanguage);
+		languageRadioRefs.current[nextLanguage]?.focus();
+	}
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
@@ -66,7 +130,8 @@ export function LibraryView() {
 				inspectionVisitorId: import.meta.env.DEV
 					? visitorId
 					: undefined,
-				submissionKey: submissionKeyFor(normalized),
+				language,
+				submissionKey: submissionKeyFor(normalized, language),
 				sourceText: normalized,
 			});
 			if (result.status === "Rejected") {
@@ -91,7 +156,7 @@ export function LibraryView() {
 		if (!file) return;
 		setInteractionError(null);
 		try {
-			const result = await textFile.run(file);
+			const result = await textFile.run(file, language);
 			if (result.status === "Rejected") {
 				setInteractionError(result.message);
 				return;
@@ -222,10 +287,10 @@ export function LibraryView() {
 					<DialogHeader>
 						<DialogTitle>Add a text</DialogTitle>
 						<DialogDescription>
-							Paste German prose, lyrics, a book excerpt, or a
-							link to an article, or add a whole book as a .txt
-							file. Pasted text is split into sentences before
-							analysis.
+							Paste {LANGUAGE_META[language].label} prose, lyrics,
+							a book excerpt, or a link to an article, or add a
+							whole book as a .txt file. Pasted text is split into
+							sentences before analysis.
 						</DialogDescription>
 					</DialogHeader>
 					<form
@@ -236,8 +301,61 @@ export function LibraryView() {
 					>
 						<FieldGroup>
 							<Field data-disabled={isSubmitting || undefined}>
+								<FieldTitle id="library-language-label">
+									Language
+								</FieldTitle>
+								<div
+									role="radiogroup"
+									aria-labelledby="library-language-label"
+									className="inline-flex w-fit gap-1.5"
+								>
+									{SUPPORTED_TARGET_LANGUAGE_VALUES.map(
+										(option, index) => {
+											const selected =
+												language === option;
+											return (
+												<Button
+													key={option}
+													ref={(node) => {
+														languageRadioRefs.current[
+															option
+														] = node;
+													}}
+													type="button"
+													role="radio"
+													aria-checked={selected}
+													tabIndex={selected ? 0 : -1}
+													variant={
+														selected
+															? "default"
+															: "outline"
+													}
+													size="sm"
+													disabled={isSubmitting}
+													onClick={() =>
+														selectLanguage(option)
+													}
+													onKeyDown={(event) =>
+														handleLanguageKeyDown(
+															event,
+															index,
+														)
+													}
+												>
+													{
+														LANGUAGE_META[option]
+															.label
+													}
+												</Button>
+											);
+										},
+									)}
+								</div>
+							</Field>
+							<Field data-disabled={isSubmitting || undefined}>
 								<FieldLabel htmlFor="library-source-text">
-									German text, or a link to an article
+									{LANGUAGE_META[language].label} text, or a
+									link to an article
 								</FieldLabel>
 								<Textarea
 									id="library-source-text"
@@ -316,6 +434,12 @@ function LibrarySkeleton() {
 	);
 }
 
-function submissionKeyFor(sourceText: string): string {
-	return `text:v1:${sourceText.trim().normalize("NFC")}`;
+function submissionKeyFor(
+	sourceText: string,
+	language: SupportedTargetLanguage = SCROLL_TARGET_LANGUAGE,
+): string {
+	const normalized = sourceText.trim().normalize("NFC");
+	return language === SCROLL_TARGET_LANGUAGE
+		? `text:v1:${normalized}`
+		: `text:v1:${language}:${normalized}`;
 }

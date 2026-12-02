@@ -356,23 +356,24 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 		).rejects.toThrow('Folio processing is not enabled for language "he".');
 	});
 
-	test("createDumdictTransaction and readingEntryContextArgs carry explicit language", async () => {
-		const lemma = parseSupportedLemma({
+	test("createDumdictTransaction and readingEntryContextArgs carry explicit language (de and nl)", async () => {
+		const lemma = {
 			unitKind: "Lemma",
 			language: "de",
 			family: "Lexeme",
 			kind: "NOUN",
 			canonicalForm: "Haus",
 			coreFeatures: { gender: "Neut" },
-		});
-		const reading = parseSupportedReading({
+		} as const;
+		const reading = {
 			unitKind: "Reading",
 			lemma,
 			emojiDescription: "🏠",
-		});
+		} as const;
+		const parsedDe = parseSupportedReading(reading);
 		const contextArgs = readingEntryContextArgs({
 			intent: "ensureReadingEntry",
-			reading,
+			reading: parsedDe,
 		});
 		expect(contextArgs.intent).toBe("ensureReadingEntry");
 		if (contextArgs.intent === "ensureReadingEntry") {
@@ -393,6 +394,41 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 			}),
 		);
 		expect(outcome.status).toBe("committed");
+
+		const nlReading = {
+			unitKind: "Reading",
+			lemma: {
+				unitKind: "Lemma",
+				language: "nl",
+				family: "Lexeme",
+				kind: "NOUN",
+				canonicalForm: "huis",
+				coreFeatures: { gender: "Neut" },
+			},
+			emojiDescription: "🏠",
+		} as const;
+		const parsedNl = parseSupportedReading(nlReading);
+		const nlContextArgs = readingEntryContextArgs({
+			intent: "ensureReadingEntry",
+			reading: parsedNl,
+		});
+		expect(nlContextArgs.intent).toBe("ensureReadingEntry");
+		if (nlContextArgs.intent === "ensureReadingEntry") {
+			expect(nlContextArgs.language).toBe("nl");
+		}
+		const nlOutcome = await t.run((ctx) =>
+			createDumdictTransaction(ctx, {
+				language: "nl",
+			}).ensureReadingEntry({
+				entry: {
+					reading: nlReading,
+					notes: "",
+					attestedTranslations: [],
+					attestationLinks: [],
+				},
+			}),
+		);
+		expect(nlOutcome.status).toBe("committed");
 	});
 
 	test("language-dispatched helpers scope German-only behavior, support non-German presentation, and respect per-language layout order", () => {
@@ -401,8 +437,50 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 			"sich erinnern",
 		);
 		expect(withoutCitedReflexive("zich herinneren", "nl")).toBe(
-			"zich herinneren",
+			"herinneren",
 		);
+		expect(withoutCitedReflexive("op zich nemen", "nl")).toBe("op nemen");
+		expect(withoutCitedReflexive("het zich gemakkelijk maken", "nl")).toBe(
+			"het gemakkelijk maken",
+		);
+		const nlFusionAttestation = presentAttestation({
+			unitKind: "Attestation",
+			surface: {
+				unitKind: "Surface",
+				language: "nl",
+				lemma: {
+					unitKind: "Lemma",
+					language: "nl",
+					family: "Lexeme",
+					kind: "NOUN",
+					canonicalForm: "hondje",
+					coreFeatures: { gender: "Neut" },
+				},
+				normalizedSurface: "hondje",
+				spelling: { kind: "Canonical" },
+				surfaceFeatures: null,
+				inflectionalFeatures: { number: "Sing" },
+			},
+			members: [
+				{
+					attested: "'n",
+					orthography: "Fused",
+					fusion: {
+						spelling: "zo'n",
+						components: [
+							{ span: "zo", surface: "zo" },
+							{ span: "'n", surface: "een" },
+						],
+					},
+					component: 1,
+				},
+				{ attested: "hondje", orthography: "Standard" },
+			],
+			realizationCoverage: "Full",
+			articleEvidence: { kind: "Owned", member: 0 },
+			valencyEvidence: [],
+		});
+		expect(nlFusionAttestation.fusions[0]?.oneLiner).toContain("zo + een");
 
 		expect(supportsLexicalReflexive("de")).toBe(true);
 		expect(supportsLexicalReflexive("en")).toBe(true);
@@ -488,6 +566,9 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 
 		expect(
 			DEFAULT_READING_LANGUAGE_LAYOUTS.de.order.length,
+		).toBeGreaterThan(0);
+		expect(
+			DEFAULT_READING_LANGUAGE_LAYOUTS.nl.order.length,
 		).toBeGreaterThan(0);
 		const customOrder = [
 			"Definition",

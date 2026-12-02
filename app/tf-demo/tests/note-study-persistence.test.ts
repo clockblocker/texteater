@@ -31,7 +31,7 @@ async function loadedFixtures() {
 /** Runs one Dictionary workflow the way a host mutation does. */
 function inTransaction<Result>(
 	t: TestConvexDb,
-	run: (dictionary: DumdictTransaction) => Promise<Result>,
+	run: (dictionary: DumdictTransaction<"de">) => Promise<Result>,
 ) {
 	return t.run((ctx) => run(createDumdictTransaction(ctx)));
 }

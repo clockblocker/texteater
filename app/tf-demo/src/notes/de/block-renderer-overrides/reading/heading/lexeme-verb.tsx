@@ -6,7 +6,7 @@ import {
 } from "../../../../universal/blocks/citation";
 import type { NoteBlockRenderer } from "../../../../universal/blocks/renderer";
 import { ReadingHeading } from "../../../../universal/blocks/renderers/reading/heading/default";
-import { AttachedPrefix } from "../../../block-renderers/reading/valency/valency-block";
+import { AttachedPrefix } from "../../../../universal/blocks/valency-line-view";
 
 /**
  * A German verb Reading's heading: its clean Citation (`fragen`, `auf|passen`,

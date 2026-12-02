@@ -1,6 +1,6 @@
 import type { NoteBlockRenderer } from "../../../universal/blocks/renderer";
 import { SurfaceHeading } from "../../../universal/blocks/renderers/surface/heading/default";
-import { ValencyLineView } from "../../block-renderers/reading/valency/valency-block";
+import { ValencyLineView } from "../../../universal/blocks/valency-line-view";
 import { germanSurfaceLine } from "../../surface-line";
 
 /**

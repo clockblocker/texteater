@@ -25,15 +25,15 @@ import { assertTextSubmissionWithinLimits } from "./textSubmissionLimits";
  * A Sentence detected in another language, or in none, is a Plain
  * Sentence: stored with its Detected Language, or none when it stayed
  * undetermined, and with no Segments, so the reader shows it unclickable.
- * German is the only target language for now; the language stays a
- * parameter so Hebrew can follow.
+ * German and Dutch are the supported target languages for now; the language
+ * stays a parameter so Hebrew and others can follow.
  */
 
-/** What a Visitor reads when a Scroll in another language is turned away. */
+/** What a Visitor reads when a Scroll in an unsupported language is turned away. */
 export const GERMAN_ONLY_MESSAGE =
-	"tf-demo reads German Texts only for now. Support for other languages is planned.";
+	"tf-demo reads German and Dutch Texts only for now. Support for other languages is planned.";
 
-/** Why intake turns a Scroll in `language` away, or undefined for German. */
+/** Why intake turns a Scroll in `language` away, or undefined when supported. */
 export function unsupportedLanguageMessage(
 	language: ScrollLanguage,
 ): string | undefined {

@@ -6,6 +6,8 @@ import {
 } from "../../shared/supported-target-language";
 import { germanCitation } from "./de/citation";
 import { DE_RENDERER_REGISTRY } from "./de/registry";
+import { dutchCitation } from "./nl/citation";
+import { NL_RENDERER_REGISTRY } from "./nl/registry";
 import {
 	bareCitation,
 	type CitationPresenter,
@@ -16,11 +18,13 @@ import type { NoteCoordinates } from "./universal/note/data";
 
 export const RENDERER_REGISTRY = {
 	de: DE_RENDERER_REGISTRY,
+	nl: NL_RENDERER_REGISTRY,
 } satisfies RendererRegistry;
 
 /** How each language prints a Reading's Citation (ADR 0052). */
 const CITATION_PRESENTERS = {
 	de: germanCitation,
+	nl: dutchCitation,
 } satisfies Record<SupportedTargetLanguage, CitationPresenter>;
 
 export function citationFor(language: string): CitationPresenter {

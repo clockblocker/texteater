@@ -3,31 +3,12 @@ import type { ReflexiveSlot } from "../../../shared/reflexive-slot";
 import {
 	fixedPart,
 	fixedPhrase,
+	type LinedSurface,
+	type SurfaceReadingContext,
 	separablePrefix,
 	splitCanonicalForm,
-	type ValencyLemma,
 	type ValencyLinePart,
-} from "./block-renderers/reading/valency/valency-line";
-
-/** What a Surface's line is printed from: the stored Surface and its Lemma. */
-export type LinedSurface = {
-	/** The base-order form: the Lemma's words inflected, the verb last (#1293). */
-	readonly normalizedSurface: string;
-	readonly inflectionalFeatures: Readonly<Record<string, unknown>>;
-	readonly lemma: ValencyLemma;
-};
-
-/**
- * The Reading context a German Surface line reads: only whether the active
- * Reading is lexically reflexive (`sich` in `sich erinnert`, `außer sich
- * war`, `es sich gemütlich machte`). Variable valency complements live in
- * the Reading's dedicated Valency Block (ADR 0034), never on the Surface
- * tail or Attestation caption.
- */
-export type SurfaceReadingContext = {
-	readonly emojiDescription?: string;
-	readonly reflexive?: ReflexiveSlot | null;
-};
+} from "../universal/blocks/valency-line";
 
 /**
  * The display line of a German Surface (ADR 0056, ADR 0034): its stored

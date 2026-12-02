@@ -1,6 +1,9 @@
 import { isRecord } from "common-utils";
 import { type Infer, v } from "convex/values";
-import { germanMorphemePolicy } from "dumcorpus/inventories";
+import {
+	dutchMorphemePolicy,
+	germanMorphemePolicy,
+} from "dumcorpus/inventories";
 import type * as Dumling from "dumling/types";
 import { propagateMorphemes } from "dumrel";
 import type * as Dumrel from "dumrel/types";
@@ -194,9 +197,10 @@ function shownKindAndTarget(piece: Dumrel.ShownMorpheme): {
 }
 
 const MORPHEME_POLICIES: Readonly<
-	Partial<Record<string, typeof germanMorphemePolicy>>
+	Record<SupportedTargetLanguage, Dumrel.MorphemePolicy>
 > = {
 	de: germanMorphemePolicy,
+	nl: dutchMorphemePolicy,
 };
 
 /**

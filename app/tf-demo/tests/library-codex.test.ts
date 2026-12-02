@@ -89,7 +89,10 @@ test("the Library lists top-level Sections, numbers in order, then loose Scrolls
 				: `Scroll ${entry.title}${entry.fixture ? " (fixture)" : ""}`,
 		),
 	).toEqual(["Section Band 2", "Section Band 10", "Scroll Baum. (fixture)"]);
-	expect(listed.at(-1)).toMatchObject({ scrollId: fixture.scrollId });
+	expect(listed.at(-1)).toMatchObject({
+		scrollId: fixture.scrollId,
+		language: "de",
+	});
 	// An ordinary entry carries no flag at all, not a false one.
 	expect(listed[0]).not.toHaveProperty("fixture");
 });

@@ -74,7 +74,9 @@ export type UiWording = {
 	readonly verb: Readonly<Record<VerbFormKey, string>>;
 	/** `{verb}` is the tense phrase a passive form takes. */
 	readonly passive: string;
-	readonly case: Readonly<Record<"Nom" | "Acc" | "Dat" | "Gen", string>>;
+	readonly case: Readonly<
+		Record<"Nom" | "Acc" | "Dat" | "Gen" | "Par", string>
+	>;
 	readonly number: Readonly<Record<"Sing" | "Plur", string>>;
 	readonly gender: Readonly<Record<GrammaticalGender, string>>;
 	readonly degree: Readonly<Record<"Cmp" | "Sup", string>>;
@@ -136,6 +138,7 @@ export const uiWordings = {
 			Acc: "accusative",
 			Dat: "dative",
 			Gen: "genitive",
+			Par: "partitive",
 		},
 		number: { Sing: "singular", Plur: "plural" },
 		gender: {
@@ -196,6 +199,20 @@ export const targetWordings = {
 		imperativePronoun: { "3.Plur": "Sie" },
 		expletivePronoun: "es",
 		article: { Masc: "der", Fem: "die", Neut: "das" },
+		articleSeparator: "/",
+		nounWithArticle: "{article} {noun}",
+		wordSeparator: " ",
+	},
+	nl: {
+		pronoun: {
+			"1.Sing": "ik",
+			"2.Sing": "jij",
+			"1.Plur": "wij",
+			"2.Plur": "jullie",
+		},
+		imperativePronoun: {},
+		expletivePronoun: "het",
+		article: { Com: "de", Neut: "het" },
 		articleSeparator: "/",
 		nounWithArticle: "{article} {noun}",
 		wordSeparator: " ",

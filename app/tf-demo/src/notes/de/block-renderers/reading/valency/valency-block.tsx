@@ -1,23 +1,15 @@
 import { NoteList, NoteSection } from "lego";
-import {
-	createContext,
-	Fragment,
-	type ReactNode,
-	useContext,
-	useState,
-} from "react";
+import { createContext, useContext, useState } from "react";
 import type { ReadingDefaultRenderer } from "../../../../universal/blocks/renderer";
 import {
-	ValencyPreposition,
-	ValencySlot,
-} from "../../../../universal/blocks/valency-pieces";
+	type ValencyLinePart,
+	valencyLineText,
+} from "../../../../universal/blocks/valency-line";
+import { ValencyLineView } from "../../../../universal/blocks/valency-line-view";
 import {
 	DEFAULT_VALENCY_LINE_STYLE,
 	germanValencyPatternLine,
-	type PatternComplementView,
-	type ValencyLinePart,
 	type ValencyLineStyle,
-	valencyLineText,
 } from "./valency-line";
 
 /** Show up to 4 accumulated patterns before folding the rest behind `Show N more`. */
@@ -103,107 +95,5 @@ function ReadingValencyBlock({
 				</button>
 			) : null}
 		</NoteSection>
-	);
-}
-
-/**
- * A Valency Pattern line's (or Surface line's) parts as rendered: a
- * complement and its preposition in the valency styles, a separable prefix
- * split off by a muted bar.
- */
-export function ValencyLineView({
-	parts,
-}: {
-	readonly parts: readonly ValencyLinePart[];
-}) {
-	return parts.map((part, index) => (
-		<Fragment key={`${index}:${part.part}`}>
-			{index > 0 ? " " : null}
-			{renderPart(part)}
-		</Fragment>
-	));
-}
-
-function renderPart(part: ValencyLinePart): ReactNode {
-	switch (part.part) {
-		case "Head":
-			return part.prefix ? (
-				<AttachedPrefix prefix={part.prefix} verb={part.text} />
-			) : (
-				part.text
-			);
-		case "Reflexive":
-			return (
-				<>
-					{part.text}
-					{part.case ? (
-						<>
-							{" "}
-							<span
-								data-slot="valency-reflexive-case"
-								className="text-[0.8em] text-ink-muted"
-							>
-								({part.case})
-							</span>
-						</>
-					) : null}
-				</>
-			);
-		case "Fixed":
-			return part.text;
-		case "Preposition":
-			return <ValencyPreposition>{part.text}</ValencyPreposition>;
-		case "Complement":
-			return renderComplement(part.complement);
-	}
-}
-
-function renderComplement(complement: PatternComplementView): ReactNode {
-	switch (complement.kind) {
-		case "Case":
-			return (
-				<>
-					{complement.preposition ? (
-						<>
-							<ValencyPreposition>
-								{complement.preposition}
-							</ValencyPreposition>{" "}
-						</>
-					) : null}
-					<ValencySlot>{complement.token}</ValencySlot>
-				</>
-			);
-		case "Placeholder":
-			return (
-				<>
-					{complement.marker ? (
-						<>
-							<ValencyPreposition>
-								{complement.marker}
-							</ValencyPreposition>{" "}
-						</>
-					) : null}
-					<ValencySlot variant="placeholder">
-						{complement.text}
-					</ValencySlot>
-				</>
-			);
-	}
-}
-
-/** A separable prefix on its verb, split off by a muted bar: `auf|passen`. */
-export function AttachedPrefix({
-	prefix,
-	verb,
-}: {
-	readonly prefix: string;
-	readonly verb: string;
-}) {
-	return (
-		<>
-			{prefix}
-			<span className="text-ink-muted">|</span>
-			{verb.slice(prefix.length)}
-		</>
 	);
 }
