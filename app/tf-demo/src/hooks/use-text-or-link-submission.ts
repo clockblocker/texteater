@@ -58,6 +58,9 @@ export function scheduleTextOrLinkSubmission(
 			return deps.submitLink({
 				link: url,
 				visitorId: args.visitorId,
+				...(args.language === undefined
+					? {}
+					: { language: args.language }),
 				...(args.inspectionVisitorId === undefined
 					? {}
 					: { inspectionVisitorId: args.inspectionVisitorId }),

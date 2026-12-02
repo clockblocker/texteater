@@ -39,6 +39,7 @@ describe("tf-demo Dumdict relation storage", () => {
 		const { t } = await seededDictionary();
 		const newNoteArgs = {
 			intent: "addNewNote" as const,
+			language: "de" as const,
 			lemmaKey: lemmaIdentityKey(gehenLemma),
 			proposedLemma: gehenLemma,
 			readingKey: readingIdentityKey(gehenReading),
@@ -73,6 +74,7 @@ describe("tf-demo Dumdict relation storage", () => {
 		await expect(
 			readingEntryContext(t, {
 				intent: "addNewNote",
+				language: "de",
 				lemmaKey: lemmaIdentityKey(gehenLemma),
 				proposedLemma: gehenLemma,
 				readingKey: readingIdentityKey(gehenReading),
@@ -141,6 +143,7 @@ describe("tf-demo Dumdict relation storage", () => {
 		const { t } = await seededDictionary();
 		const result = (await readingEntryContext(t, {
 			intent: "addNewNote",
+			language: "de",
 			lemmaKey: lemmaIdentityKey(gehenLemma),
 			proposedLemma: gehenLemma,
 			readingKey: readingIdentityKey({

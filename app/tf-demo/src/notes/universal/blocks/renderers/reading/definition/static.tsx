@@ -1,6 +1,7 @@
 import { NoteLinesSkeleton, NoteProse, NoteSection } from "lego";
 
 import { ReaderSentence } from "@/views/reader-sentence";
+import { isScrollLanguage } from "../../../../../../../shared/supported-target-language";
 import { dirOf } from "../../../../../../../shared/text-direction";
 import type { DefinitionCapabilities } from "../../../../note/capabilities";
 import type { ReadingDefaultRenderer } from "../../../renderer";
@@ -96,6 +97,9 @@ function DefinitionSentence({
 			>
 				<ReaderSentence
 					sentence={sentence}
+					scrollTargetLanguage={
+						isScrollLanguage(language) ? language : undefined
+					}
 					className="text-reader__sentence"
 					selectedSegmentKey={capabilities.selectedSegmentKey}
 					onSegmentClick={(clicked, index, anchor) =>

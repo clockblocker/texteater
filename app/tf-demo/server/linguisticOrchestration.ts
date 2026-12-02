@@ -3,6 +3,11 @@ import type * as Dumling from "dumling/types";
 import type * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import {
+	isSupportedTargetLanguage,
+	SCROLL_TARGET_LANGUAGE,
+	type SupportedTargetLanguage,
+} from "../shared/supported-target-language";
 import { clickGrammarInputOf, clickSentenceOf } from "./clickGrammarInput";
 import type {
 	ClickEncounter,
@@ -17,7 +22,7 @@ import {
 	lemmaIdentityKey,
 	readingIdentityKey,
 } from "./linguisticIdentity";
-import { parseGermanReading } from "./operationalParsing";
+import { parseSupportedReading } from "./operationalParsing";
 import type {
 	NonResolvedGrammatical,
 	OrchestrationPersistence,
@@ -49,8 +54,8 @@ type TfDemoOrchestratorOptions<R = never> = {
 	readonly resolution: ClickResolution<R>;
 	/** The Readings the Shared Demo Dictionary already stores for a Lemma. */
 	readonly findStoredReadings: (
-		lemma: Dumling.Lemma<"de">,
-	) => Promise<readonly Dumling.Reading<"de">[]>;
+		lemma: Dumling.Lemma<SupportedTargetLanguage>,
+	) => Promise<readonly Dumling.Reading<SupportedTargetLanguage>[]>;
 	readonly persistence: OrchestrationPersistence;
 	readonly observer?: ResolutionProgressObserver;
 	/**
@@ -61,6 +66,7 @@ type TfDemoOrchestratorOptions<R = never> = {
 	 */
 	readonly resegment?: (
 		stitchedText: string,
+		language?: SupportedTargetLanguage,
 	) => Effect.Effect<ResegmentedSentence, ModelFailure, R>;
 };
 
@@ -148,11 +154,13 @@ const resegmentFailedSentence = Effect.fn("Segment the failed sentence again")(
 	function* <R>(
 		resegment: NonNullable<TfDemoOrchestratorOptions<R>["resegment"]>,
 		stitchedText: string,
+		language: SupportedTargetLanguage,
 	) {
 		yield* annotateInspectionStep("battery/dumgen · segment.inUnits", {
+			language,
 			stitchedText,
 		});
-		return yield* resegment(stitchedText);
+		return yield* resegment(stitchedText, language);
 	},
 );
 
@@ -191,7 +199,15 @@ const resegmentIfFailed = Effect.fn(
 		return { input, context };
 	}
 	const stitchedText = context.sentence?.stitchedText ?? "";
-	const resegmented = yield* resegmentFailedSentence(resegment, stitchedText);
+	const language = context.sentence?.language ?? SCROLL_TARGET_LANGUAGE;
+	if (!isSupportedTargetLanguage(language)) {
+		return { input, context };
+	}
+	const resegmented = yield* resegmentFailedSentence(
+		resegment,
+		stitchedText,
+		language,
+	);
 	const stored = yield* storeResegmentedUnits(store, input, resegmented);
 	const next = {
 		...input,
@@ -265,7 +281,7 @@ const resolveGrammatical = Effect.fn("Resolve grammar")(function* <R>(
 
 const findStoredReadings = Effect.fn("Find stored Readings")(function* <R>(
 	options: TfDemoOrchestratorOptions<R>,
-	lemma: Dumling.Lemma<"de">,
+	lemma: Dumling.Lemma<SupportedTargetLanguage>,
 ) {
 	yield* annotateInspectionStep("battery/dumdict", { lemma });
 	return yield* Effect.tryPromise(() => options.findStoredReadings(lemma));
@@ -432,8 +448,8 @@ function firstReading<R>(
 	options: TfDemoOrchestratorOptions<R>,
 	checkpoints: ResolutionCheckpoints,
 	grammatical: ResolvedGrammatical,
-	lemma: Dumling.Lemma<"de">,
-	storedReadings: readonly Dumling.Reading<"de">[] | null,
+	lemma: Dumling.Lemma<SupportedTargetLanguage>,
+	storedReadings: readonly Dumling.Reading<SupportedTargetLanguage>[] | null,
 ) {
 	if (checkpoints.reading) {
 		return Effect.succeed(checkpoints.reading.resolution);
@@ -451,11 +467,11 @@ function firstReading<R>(
 
 /** The checkpointed Reading, which must name the Reading Grammar resolved. */
 function checkpointedReading(
-	checkpoint: Dumling.Reading<"de">,
+	checkpoint: Dumling.Reading<SupportedTargetLanguage>,
 	lemmaKey: string,
-	resolved: Dumling.Reading<"de">,
-): Dumling.Reading<"de"> {
-	const checkpointed = parseGermanReading(checkpoint);
+	resolved: Dumling.Reading<SupportedTargetLanguage>,
+): Dumling.Reading<SupportedTargetLanguage> {
+	const checkpointed = parseSupportedReading(checkpoint);
 	if (
 		lemmaIdentityKey(checkpointed.lemma) !== lemmaKey ||
 		emojiDescriptionOf(checkpointed) !== emojiDescriptionOf(resolved)
@@ -477,7 +493,7 @@ type ClickCommitScope = {
 /** The commit of a resolved click with `reading`, before its progress. */
 export function resolvedClickCommit(
 	scope: ClickCommitScope,
-	reading: Dumling.Reading<"de">,
+	reading: Dumling.Reading<SupportedTargetLanguage>,
 	resolution: ReadingResolution,
 ): ResolvedClickPersistence {
 	return {
@@ -518,7 +534,7 @@ const commitResolvedClick = Effect.fn(
 )(function* <R>(
 	options: TfDemoOrchestratorOptions<R>,
 	scope: ClickCommitScope,
-	reading: Dumling.Reading<"de">,
+	reading: Dumling.Reading<SupportedTargetLanguage>,
 	resolution: ReadingResolution,
 	announce: boolean,
 ) {
@@ -547,7 +563,7 @@ const commitResolvedClick = Effect.fn(
 const resolveReading = Effect.fn("Resolve Reading")(function* <R>(
 	options: TfDemoOrchestratorOptions<R>,
 	resolved: ResolvedGrammatical,
-	lemma: Dumling.Lemma<"de">,
+	lemma: Dumling.Lemma<SupportedTargetLanguage>,
 	candidates: readonly string[],
 	written?: string,
 ) {
@@ -572,8 +588,11 @@ const resolveReading = Effect.fn("Resolve Reading")(function* <R>(
 });
 
 /** The Reading a resolution names; both sides compare as Dumling parses them (ADR 0031). */
-function readingOf(lemma: Dumling.Lemma<"de">, resolution: ReadingResolution) {
-	return parseGermanReading({
+function readingOf(
+	lemma: Dumling.Lemma<SupportedTargetLanguage>,
+	resolution: ReadingResolution,
+) {
+	return parseSupportedReading({
 		unitKind: "Reading",
 		lemma,
 		...(resolution.emojiDescription === undefined
@@ -584,7 +603,7 @@ function readingOf(lemma: Dumling.Lemma<"de">, resolution: ReadingResolution) {
 
 /** A Foreign Lemma's one Reading, which has no Emoji Description (ADR 0045). */
 function foreignReading(
-	storedReadings: readonly Dumling.Reading<"de">[] | null,
+	storedReadings: readonly Dumling.Reading<SupportedTargetLanguage>[] | null,
 ): ReadingResolution {
 	return {
 		decision: loadedReadings(storedReadings).length > 0 ? "Reuse" : "New",
@@ -593,7 +612,7 @@ function foreignReading(
 
 /** The Emoji Descriptions of the Lemma's stored Readings. */
 function storedCandidates(
-	storedReadings: readonly Dumling.Reading<"de">[] | null,
+	storedReadings: readonly Dumling.Reading<SupportedTargetLanguage>[] | null,
 ): string[] {
 	return loadedReadings(storedReadings).flatMap(
 		(stored) => emojiDescriptionOf(stored) ?? [],
@@ -601,14 +620,16 @@ function storedCandidates(
 }
 
 function loadedReadings(
-	storedReadings: readonly Dumling.Reading<"de">[] | null,
-): readonly Dumling.Reading<"de">[] {
+	storedReadings: readonly Dumling.Reading<SupportedTargetLanguage>[] | null,
+): readonly Dumling.Reading<SupportedTargetLanguage>[] {
 	if (!storedReadings) throw new Error("Reading candidates were not loaded.");
 	return storedReadings;
 }
 
-function surfaceIdentityKey(surface: Dumling.Surface<"de">): string {
-	return makeSurfaceId("de", surface);
+function surfaceIdentityKey(
+	surface: Dumling.Surface<SupportedTargetLanguage>,
+): string {
+	return makeSurfaceId(surface.language, surface);
 }
 
 /** The stored Segments an Encounter's target names, for committing membership. */

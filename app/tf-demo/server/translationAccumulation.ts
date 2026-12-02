@@ -7,6 +7,7 @@ import {
 } from "dumgen";
 import type * as Dumling from "dumling/types";
 import type * as Effect from "effect/Effect";
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import type { ClickEncounter } from "./clickResolution";
 
 /**
@@ -19,8 +20,8 @@ import type { ClickEncounter } from "./clickResolution";
  */
 export type TranslationAccumulator<R = never> = (input: {
 	readonly encounter: ClickEncounter;
-	readonly reading: Dumling.Reading<"de">;
-	readonly attestation: Dumling.Attestation<"de">;
+	readonly reading: Dumling.Reading<SupportedTargetLanguage>;
+	readonly attestation: Dumling.Attestation<SupportedTargetLanguage>;
 	/** The Reading's stored translations, by language, as the note holds them. */
 	readonly translations: AccumulateTranslationsInput["translations"];
 }) => Effect.Effect<TranslationAccumulation, never, R>;
@@ -34,7 +35,7 @@ export const dumgenTranslationAccumulator: TranslationAccumulator<
 	Jev | Luna
 > = (input) =>
 	operations.knowledge.accumulateTranslations({
-		language: "de",
+		language: input.reading.lemma.language,
 		reading: input.reading,
 		attestation: input.attestation,
 		sentence: {

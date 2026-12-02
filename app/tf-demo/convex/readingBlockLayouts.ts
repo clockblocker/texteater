@@ -3,7 +3,7 @@ import { assertIdentifier } from "../server/identifiers";
 import {
 	assertReadingBlockOrder,
 	assertReadingBlockSupported,
-	DEFAULT_DE_READING_LANGUAGE_LAYOUT,
+	DEFAULT_READING_LANGUAGE_LAYOUTS,
 	type ReadingBlockKind,
 	type ReadingBlockRoute,
 	reconcileReadingBlockLayout,
@@ -16,15 +16,16 @@ import {
 	readingBlockKindValidator,
 	readingBlockLayoutValidator,
 	readingBlockRouteValidator,
+	supportedTargetLanguageValidator,
 } from "./model/validators";
 
 type LayoutCtx = QueryCtx | MutationCtx;
 const MAX_FAMILY_KIND_LAYOUTS_PER_LANGUAGE = 128;
 
 function availableLanguageBlocks(
-	_targetLanguage: SupportedTargetLanguage,
+	targetLanguage: SupportedTargetLanguage,
 ): readonly ReadingBlockKind[] {
-	return DEFAULT_DE_READING_LANGUAGE_LAYOUT.order;
+	return DEFAULT_READING_LANGUAGE_LAYOUTS[targetLanguage].order;
 }
 
 function cloneLayout(layout: SerializedReadingBlockLayout): {
@@ -38,7 +39,7 @@ function defaultLanguageLayout(
 	targetLanguage: SupportedTargetLanguage,
 ): SerializedReadingBlockLayout {
 	return reconcileReadingBlockLayout(
-		DEFAULT_DE_READING_LANGUAGE_LAYOUT,
+		DEFAULT_READING_LANGUAGE_LAYOUTS[targetLanguage],
 		availableLanguageBlocks(targetLanguage),
 	);
 }
@@ -108,8 +109,9 @@ async function loadFamilyKindLayout(
 	route: ReadingBlockRoute,
 ): Promise<SerializedReadingBlockLayout> {
 	const stored = await findFamilyKindLayout(ctx, visitorId, route);
+	const preferred = availableLanguageBlocks(route.targetLanguage);
 	return stored
-		? reconcileReadingBlockLayout(stored, stored.order)
+		? reconcileReadingBlockLayout(stored, stored.order, preferred)
 		: loadLanguageLayout(ctx, visitorId, route.targetLanguage);
 }
 
@@ -177,7 +179,10 @@ async function storeFamilyKindLayout(
 }
 
 export const getLanguage = query({
-	args: { visitorId: v.string(), targetLanguage: v.literal("de") },
+	args: {
+		visitorId: v.string(),
+		targetLanguage: supportedTargetLanguageValidator,
+	},
 	returns: readingBlockLayoutValidator,
 	handler: async (ctx, { visitorId, targetLanguage }) => {
 		assertIdentifier(visitorId, "visitorId");
@@ -200,13 +205,13 @@ export const getFamilyKind = query({
 export const setLanguageBlockOrder = mutation({
 	args: {
 		visitorId: v.string(),
-		targetLanguage: v.literal("de"),
+		targetLanguage: supportedTargetLanguageValidator,
 		order: v.array(readingBlockKindValidator),
 	},
 	returns: readingBlockLayoutValidator,
 	handler: async (ctx, { visitorId, targetLanguage, order }) => {
 		assertIdentifier(visitorId, "visitorId");
-		assertReadingBlockOrder(order);
+		assertReadingBlockOrder(order, availableLanguageBlocks(targetLanguage));
 		const currentLanguage = await loadLanguageLayout(
 			ctx,
 			visitorId,
@@ -244,7 +249,7 @@ export const setLanguageBlockOrder = mutation({
 export const setLanguageBlockVisibility = mutation({
 	args: {
 		visitorId: v.string(),
-		targetLanguage: v.literal("de"),
+		targetLanguage: supportedTargetLanguageValidator,
 		blockKind: readingBlockKindValidator,
 		visible: v.boolean(),
 	},
@@ -302,7 +307,10 @@ export const setFamilyKindBlockOrder = mutation({
 	returns: readingBlockLayoutValidator,
 	handler: async (ctx, { visitorId, route, order }) => {
 		assertIdentifier(visitorId, "visitorId");
-		assertReadingBlockOrder(order);
+		assertReadingBlockOrder(
+			order,
+			availableLanguageBlocks(route.targetLanguage),
+		);
 		const current = await loadFamilyKindLayout(ctx, visitorId, route);
 		const next = { order: [...order], hidden: [...current.hidden] };
 		await storeFamilyKindLayout(ctx, visitorId, route, next, Date.now());
@@ -320,7 +328,10 @@ export const setFamilyKindBlockVisibility = mutation({
 	returns: readingBlockLayoutValidator,
 	handler: async (ctx, { visitorId, route, blockKind, visible }) => {
 		assertIdentifier(visitorId, "visitorId");
-		assertReadingBlockSupported(blockKind);
+		assertReadingBlockSupported(
+			blockKind,
+			availableLanguageBlocks(route.targetLanguage),
+		);
 		const current = await loadFamilyKindLayout(ctx, visitorId, route);
 		const next = setBlockVisibility(current, blockKind, visible);
 		await storeFamilyKindLayout(ctx, visitorId, route, next, Date.now());

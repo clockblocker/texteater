@@ -21,6 +21,7 @@ import {
 	resolvedClickCommitArgs,
 } from "./model/resolvedClickCommit";
 import {
+	languageValidator,
 	readingCheckpointValidator,
 	resolutionReadingProjectionValidator,
 	resolvedClickCommitValidator,
@@ -28,6 +29,7 @@ import {
 	sentenceInputValidator,
 	storedSegmentInputValidator,
 	storedUnitValidator,
+	supportedTargetLanguageValidator,
 	unresolvedClickPersistenceResultValidator,
 } from "./model/validators";
 import { ensureVisitorEncounter } from "./model/visitorEncounters";
@@ -42,6 +44,7 @@ export const persistSubmittedScroll = internalMutation({
 	args: {
 		submissionKey: v.string(),
 		sourceText: v.string(),
+		language: v.optional(supportedTargetLanguageValidator),
 		/** The Scroll's Extracted Text, Dumgen's `Scroll`, as intake read it. */
 		extractedText: v.optional(v.any()),
 		sentences: v.array(sentenceInputValidator),
@@ -75,14 +78,22 @@ export const persistSubmittedScroll = internalMutation({
 
 /** The Extracted Text a stored Scroll re-runs from, unchecked, if any. */
 export const storedExtractedText = internalQuery({
-	args: { submissionKey: v.string(), sourceText: v.string() },
+	args: {
+		submissionKey: v.string(),
+		sourceText: v.string(),
+		language: v.optional(languageValidator),
+	},
 	returns: v.any(),
 	handler: findStoredExtractedText,
 });
 
 /** The stored Scroll a re-submission would only reproduce, if any. */
 export const analyzedSubmission = internalQuery({
-	args: { submissionKey: v.string(), sourceText: v.string() },
+	args: {
+		submissionKey: v.string(),
+		sourceText: v.string(),
+		language: v.optional(languageValidator),
+	},
 	returns: v.union(v.null(), v.id("scrolls")),
 	handler: findAnalyzedSubmission,
 });

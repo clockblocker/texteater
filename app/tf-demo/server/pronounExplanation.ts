@@ -1,5 +1,9 @@
 import type { ExplainPronounInput, PassageSentence } from "dumgen";
 import { isAntecedentCandidate } from "../shared/pronoun-explanation";
+import {
+	SCROLL_TARGET_LANGUAGE,
+	type SupportedTargetLanguage,
+} from "../shared/supported-target-language";
 import type { StoredSegment, StoredUnit } from "./storedSegments";
 
 /**
@@ -124,10 +128,12 @@ function passageSentence(part: ContextPart): PassageSentence {
  * answer back with.
  */
 export function explanationRequest({
+	language = SCROLL_TARGET_LANGUAGE,
 	sentence,
 	pronoun,
 	preceding,
 }: {
+	readonly language?: SupportedTargetLanguage;
 	readonly sentence: ExplainedSentence;
 	readonly pronoun: readonly number[];
 	/** The Sentences before it in its Scroll, nearest first. */
@@ -142,7 +148,7 @@ export function explanationRequest({
 	];
 	return {
 		input: {
-			language: "de",
+			language,
 			passage: parts.map(passageSentence),
 			pronoun: [...pronoun],
 		},

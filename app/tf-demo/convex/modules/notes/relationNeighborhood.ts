@@ -4,9 +4,10 @@ import { parseReadingKnowledge, projectSemanticRelations } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import { readingIdentityKey } from "../../../server/linguisticIdentity";
 import {
-	parseGermanLemma,
-	parseGermanReading,
+	parseSupportedLemma,
+	parseSupportedReading,
 } from "../../../server/operationalParsing";
+import type { SupportedTargetLanguage } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { projectReadingValue } from "./projections";
@@ -36,13 +37,13 @@ type TargetedRelationProjection =
 	| {
 			relation: Dumrel.SemanticRelation;
 			targetKind: "lemma";
-			targetLemma: Dumling.Lemma<"de">;
+			targetLemma: Dumling.Lemma<SupportedTargetLanguage>;
 			provenance: "direct" | "inferred";
 	  }
 	| {
 			relation: Dumrel.SemanticRelation;
 			targetKind: "reading";
-			targetReading: Dumling.Reading<"de">;
+			targetReading: Dumling.Reading<SupportedTargetLanguage>;
 			provenance: "direct" | "inferred";
 	  };
 
@@ -64,10 +65,10 @@ type StoredRelationEdge<ReadingId extends string, LemmaId extends string> = {
 	readonly targetReadingId?: ReadingId;
 };
 
-export function parseStoredGermanLemma(
+export function parseStoredLemma(
 	lemma: StoredLemmaFields,
-): Dumling.Lemma<"de"> {
-	return parseGermanLemma({
+): Dumling.Lemma<SupportedTargetLanguage> {
+	return parseSupportedLemma({
 		unitKind: "Lemma",
 		language: lemma.language,
 		family: lemma.family,
@@ -320,14 +321,17 @@ async function walkRelationNeighborhood(
 /** The edge's target value, or undefined when the neighbourhood lacks it. */
 function relationTarget<ReadingId extends string, LemmaId extends string>(
 	edge: StoredRelationEdge<ReadingId, LemmaId>,
-	units: ReadonlyMap<ReadingId, Dumling.Reading<"de">>,
+	units: ReadonlyMap<ReadingId, Dumling.Reading<SupportedTargetLanguage>>,
 	lemmas: ReadonlyMap<LemmaId, StoredLemmaFields>,
-): Dumling.Reading<"de"> | Dumling.Lemma<"de"> | undefined {
+):
+	| Dumling.Reading<SupportedTargetLanguage>
+	| Dumling.Lemma<SupportedTargetLanguage>
+	| undefined {
 	if (edge.targetReadingId) return units.get(edge.targetReadingId);
 	const lemma = edge.targetLemmaId
 		? lemmas.get(edge.targetLemmaId)
 		: undefined;
-	return lemma ? parseStoredGermanLemma(lemma) : undefined;
+	return lemma ? parseStoredLemma(lemma) : undefined;
 }
 
 /**
@@ -342,7 +346,10 @@ export function relationsOf<
 	readonly readingId: ReadingId;
 	readonly storedTargetKind: "lemma" | "reading" | undefined;
 	readonly edges: readonly StoredRelationEdge<ReadingId, LemmaId>[];
-	readonly units: ReadonlyMap<ReadingId, Dumling.Reading<"de">>;
+	readonly units: ReadonlyMap<
+		ReadingId,
+		Dumling.Reading<SupportedTargetLanguage>
+	>;
 	readonly lemmas: ReadonlyMap<LemmaId, StoredLemmaFields>;
 	readonly truncated: boolean;
 }): Record<string, unknown> {
@@ -384,7 +391,10 @@ function storedSemanticRelationTargetKind(
 async function loadRelationEntries(
 	ctx: QueryCtx,
 	neighborhood: RelationNeighborhood,
-	units: ReadonlyMap<Id<"readings">, Dumling.Reading<"de">>,
+	units: ReadonlyMap<
+		Id<"readings">,
+		Dumling.Reading<SupportedTargetLanguage>
+	>,
 	truncated: boolean,
 ): Promise<{
 	entries: Dumrel.ReadingWithKnowledge[];
@@ -445,7 +455,7 @@ async function countLemmaReadings(
 		[...neighborhood.lemmas.values()]
 			.filter((lemma) => (loaded.get(lemma._id) ?? 0) < 2)
 			.map(async (lemma) => ({
-				lemma: parseStoredGermanLemma(lemma),
+				lemma: parseStoredLemma(lemma),
 				readingCount: (
 					await ctx.db
 						.query("readings")
@@ -465,13 +475,13 @@ function toTargetedProjection(
 		? {
 				relation: item.relation,
 				targetKind: "reading",
-				targetReading: parseGermanReading(item.target),
+				targetReading: parseSupportedReading(item.target),
 				provenance: item.provenance,
 			}
 		: {
 				relation: item.relation,
 				targetKind: "lemma",
-				targetLemma: parseGermanLemma(item.target),
+				targetLemma: parseSupportedLemma(item.target),
 				provenance: item.provenance,
 			};
 }

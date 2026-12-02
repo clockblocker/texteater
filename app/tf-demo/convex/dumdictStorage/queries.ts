@@ -10,6 +10,10 @@ import type {
 import { parseUnit } from "dumling";
 import type * as Dumling from "dumling/types";
 import { foldedCanonicalForm } from "../../server/linguisticIdentity";
+import {
+	SCROLL_TARGET_LANGUAGE,
+	type SupportedTargetLanguage,
+} from "../../shared/supported-target-language";
 
 import { internalQuery } from "../_generated/server";
 import { lemmaValue, readingValue } from "../model/occurrenceAttestations";
@@ -114,7 +118,12 @@ export const findOptionallyReflexiveReadings = internalQuery({
 			.take(MAX_READING_CANDIDATES);
 		const slots = await Promise.all(
 			readings.map(({ readingKey, emojiDescription }) =>
-				loadReflexiveSlot(ctx, readingKey, emojiDescription),
+				loadReflexiveSlot(
+					ctx,
+					readingKey,
+					lemma.language,
+					emojiDescription,
+				),
 			),
 		);
 		return readings.flatMap(({ emojiDescription }, index) =>
@@ -194,10 +203,12 @@ async function loadPendingMatchingShadow(
 function loadShadowNeighbourhood(
 	ctx: ServerCtx,
 	records: readonly AnyRecord[],
+	language: SupportedTargetLanguage,
 	sourceLemmaKeys: readonly string[] = [],
 ) {
 	return loadRelationNeighbourhood(ctx, {
 		...pendingRelationSeeds(records),
+		language,
 		sourceLemmaKeys,
 	});
 }
@@ -272,6 +283,7 @@ export async function loadReadingEntryContextSlice(
 			const inventory = await loadShadowNeighbourhood(
 				ctx,
 				pendingRelationsMatchingProposedLemma,
+				args.language,
 				[args.lemmaKey],
 			);
 			return {
@@ -315,6 +327,7 @@ export async function loadReadingEntryContextSlice(
 					findReadingByKey(ctx, args.readingKey),
 					loadExactPendingRecords(ctx, args.pendingLocatorKeys),
 					loadRelationNeighbourhood(ctx, {
+						language: args.language,
 						sourceReadingKeys: [args.readingKey],
 						targetReadingKeys: args.relationTargetReadingKeys,
 						targetLemmaKeys: args.relationTargetLemmaKeys,
@@ -375,6 +388,7 @@ export async function loadReadingEntryContextSlice(
 				pendingRelationsMatchingProposedLemma,
 			);
 			const inventory = await loadRelationNeighbourhood(ctx, {
+				language: args.language,
 				sourceReadingKeys: matching.sourceReadingKeys,
 				sourceLemmaKeys: [args.lemmaKey],
 				targetLemmaKeys: args.explicitLemmaTargetKeys,
@@ -418,6 +432,7 @@ function existingLemmaOf(lemma: Awaited<ReturnType<typeof findLemmaByKey>>) {
 export async function loadCleanupRelationsSlice(
 	ctx: ServerCtx,
 	rawLocatorKeys: readonly string[],
+	language: SupportedTargetLanguage = SCROLL_TARGET_LANGUAGE,
 ) {
 	assertPlanBudget(rawLocatorKeys.length, "Relations-cleanup context");
 	const locatorKeys = uniqueBoundedKeys(
@@ -439,10 +454,10 @@ export async function loadCleanupRelationsSlice(
 			? [requireRecord(record.record, "Pending Semantic Relation record")]
 			: [],
 	);
-	const inventory = await loadRelationNeighbourhood(
-		ctx,
-		pendingRelationSeeds(pendingRelations),
-	);
+	const inventory = await loadRelationNeighbourhood(ctx, {
+		...pendingRelationSeeds(pendingRelations),
+		language,
+	});
 	return {
 		revision: DICTIONARY_REVISION,
 		pendingRelations,
@@ -455,9 +470,13 @@ export async function loadCleanupRelationsSlice(
  * Loads the stored records a `reevaluateShadows` request names, resolved or
  * not, and the neighbourhood their re-evaluation reads.
  */
-export async function loadReevaluateShadowsSlice(
+async function loadReevaluateShadowsSliceInLanguage(
 	ctx: ServerCtx,
-	request: Omit<ReevaluateShadowsRequest<"de">, "baseRevision">,
+	request: Omit<
+		ReevaluateShadowsRequest<SupportedTargetLanguage>,
+		"baseRevision"
+	>,
+	language: SupportedTargetLanguage,
 ) {
 	const shadows = (request.removedLemmas ?? []).map((lemma) =>
 		unitShadowOf(lemma),
@@ -482,6 +501,7 @@ export async function loadReevaluateShadowsSlice(
 	const removed = request.removedLemmas ?? [];
 	const seeds = pendingRelationSeeds(pendingRelations);
 	const inventory = await loadRelationNeighbourhood(ctx, {
+		language,
 		sourceReadingKeys: [
 			...seeds.sourceReadingKeys,
 			...(await readingsClaimingRemoved(ctx, removed)),
@@ -500,14 +520,37 @@ export async function loadReevaluateShadowsSlice(
 	};
 }
 
+export function loadReevaluateShadowsSlice(
+	ctx: ServerCtx,
+	request: Omit<
+		ReevaluateShadowsRequest<typeof SCROLL_TARGET_LANGUAGE>,
+		"baseRevision"
+	>,
+): ReturnType<typeof loadReevaluateShadowsSliceInLanguage>;
+export function loadReevaluateShadowsSlice<L extends SupportedTargetLanguage>(
+	ctx: ServerCtx,
+	request: Omit<ReevaluateShadowsRequest<L>, "baseRevision">,
+	language: L,
+): ReturnType<typeof loadReevaluateShadowsSliceInLanguage>;
+export function loadReevaluateShadowsSlice(
+	ctx: ServerCtx,
+	request: Omit<
+		ReevaluateShadowsRequest<SupportedTargetLanguage>,
+		"baseRevision"
+	>,
+	language: SupportedTargetLanguage = SCROLL_TARGET_LANGUAGE,
+) {
+	return loadReevaluateShadowsSliceInLanguage(ctx, request, language);
+}
+
 /**
  * The keys of the Readings that claim a removed Lemma or one of its
  * Readings. The re-evaluation moves those claims in its plan (system ADR
  * 0011), so it loads them with what they claim.
  */
-async function readingsClaimingRemoved(
+async function readingsClaimingRemoved<L extends SupportedTargetLanguage>(
 	ctx: ServerCtx,
-	lemmas: readonly Dumling.Lemma<"de">[],
+	lemmas: readonly Dumling.Lemma<L>[],
 ): Promise<string[]> {
 	const keys = new Set<string>();
 	for (const lemma of lemmas) {
@@ -559,7 +602,9 @@ async function readingsClaimingRemoved(
  * tf-demo keeps occurrences in its host graph (tf-demo ADR 0001), so no
  * stored Lemma holds an Attestation Link with any ref.
  */
-export function loadOccurrenceSlice(): OccurrenceSlice<"de"> {
+export function loadOccurrenceSlice<
+	L extends SupportedTargetLanguage = SupportedTargetLanguage,
+>(): OccurrenceSlice<L> {
 	return {
 		revision: DICTIONARY_REVISION,
 		lemmas: [],
@@ -572,10 +617,12 @@ export function loadOccurrenceSlice(): OccurrenceSlice<"de"> {
  * The slice `rekeySurfaces` plans from: each stored owned Surface with a
  * requested id, without its Surface. No Reading Entry holds a link.
  */
-export async function loadRekeySurfacesSlice(
+export async function loadRekeySurfacesSlice<
+	L extends SupportedTargetLanguage = SupportedTargetLanguage,
+>(
 	ctx: ServerCtx,
-	request: RekeySurfacesSliceRequest<"de">,
-): Promise<RekeySurfacesSlice<"de">> {
+	request: RekeySurfacesSliceRequest<L>,
+): Promise<RekeySurfacesSlice<L>> {
 	const surfaces = await Promise.all(
 		uniqueBoundedKeys(request.surfaceIds, "Re-keyed Surface loading").map(
 			(key) => findSurface(ctx, key),
@@ -588,7 +635,7 @@ export async function loadRekeySurfacesSlice(
 			const { surface: _surface, ...note } = stored.entry;
 			// The row's record is untyped; the planner's slice validation
 			// checks it as a stored Surface note.
-			return [note as unknown as StoredSurfaceNote<"de">];
+			return [note as unknown as StoredSurfaceNote<L>];
 		}),
 		readings: [],
 	};

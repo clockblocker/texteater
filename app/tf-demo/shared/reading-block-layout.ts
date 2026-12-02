@@ -42,26 +42,29 @@ export const DEFAULT_DE_READING_LANGUAGE_LAYOUT = {
 	hidden: [],
 } as const satisfies SerializedReadingBlockLayout;
 
+/** Default Reading Block layout per supported target language. */
+export const DEFAULT_READING_LANGUAGE_LAYOUTS: Readonly<
+	Record<SupportedTargetLanguage, SerializedReadingBlockLayout>
+> = {
+	de: DEFAULT_DE_READING_LANGUAGE_LAYOUT,
+};
+
 export function reconcileReadingBlockLayout(
 	layout: SerializedReadingBlockLayout,
 	available: readonly ReadingBlockKind[] = DEFAULT_DE_READING_LANGUAGE_LAYOUT.order,
+	preferredOrder: readonly ReadingBlockKind[] = available,
 ): SerializedReadingBlockLayout {
-	return reconcileSerializedBlockLayout(
-		layout,
-		available,
-		DEFAULT_DE_READING_LANGUAGE_LAYOUT.order,
-	);
+	return reconcileSerializedBlockLayout(layout, available, preferredOrder);
 }
 
 export function assertReadingBlockOrder(
 	order: readonly ReadingBlockKind[],
+	available: readonly ReadingBlockKind[] = READING_BLOCK_KIND_VALUES,
 ): void {
 	if (
 		order.length === 0 ||
 		new Set(order).size !== order.length ||
-		order.some(
-			(blockKind) => !READING_BLOCK_KIND_VALUES.includes(blockKind),
-		)
+		order.some((blockKind) => !available.includes(blockKind))
 	) {
 		throw new Error(
 			"Reading Block order must contain configured Blocks at most once.",

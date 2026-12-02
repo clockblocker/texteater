@@ -70,7 +70,6 @@ export function presentLemma(
 	value: unknown,
 ): Infer<typeof presentedLemmaValidator> {
 	const lemma = parseUnitAs(value, "Lemma");
-	if (lemma.language === "en") throw new Error("Expected a Lemma.");
 	const { language, family, kind, canonicalForm, coreFeatures } = lemma;
 	return {
 		language,
@@ -84,7 +83,6 @@ export function presentSurface(
 	value: unknown,
 ): Infer<typeof presentedSurfaceValidator> {
 	const surface = parseUnitAs(value, "Surface");
-	if (surface.language === "en") throw new Error("Expected a Surface.");
 	const assessment = checkIfGrundform(surface);
 	return {
 		language: surface.language,
@@ -171,6 +169,17 @@ export function germanFusionOneLiner(fusion: Fusion): string {
 		.join(" ")}“.`;
 }
 
+/** Language-dispatched Fusion Block one-liners; languages without one show null. */
+const FUSION_ONE_LINERS: Readonly<
+	Partial<Record<string, (fusion: Fusion) => string>>
+> = {
+	de: germanFusionOneLiner,
+};
+
+function fusionOneLinerFor(language: string, fusion: Fusion): string | null {
+	return FUSION_ONE_LINERS[language]?.(fusion) ?? null;
+}
+
 /**
  * Every Fusion an Attestation reaches: through its `Fused` members, or
  * through a hidden article component (Hebrew `בבית`), in member order.
@@ -210,10 +219,7 @@ function reachedFusions(attestation: {
 		reached.set(key, {
 			...cloneFusion(fusion),
 			realized: [component],
-			oneLiner:
-				attestation.surface.language === "de"
-					? germanFusionOneLiner(fusion)
-					: null,
+			oneLiner: fusionOneLinerFor(attestation.surface.language, fusion),
 		});
 	}
 	return [...reached.values()];

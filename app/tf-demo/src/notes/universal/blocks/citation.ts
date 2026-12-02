@@ -51,7 +51,10 @@ export function citationText(parts: readonly CitationPart[]): string {
 /** The Reading a Reading Note shows, cited by its own Valency Frame. */
 export function citedNoteReading(note: {
 	readonly reading: {
-		readonly lemma: { readonly canonicalForm: string };
+		readonly lemma: {
+			readonly canonicalForm: string;
+			readonly language?: string;
+		};
 		readonly emojiDescription: string;
 	};
 	readonly knowledge: Pick<NoteDataFor<"Reading">["knowledge"], "valency">;
@@ -62,6 +65,7 @@ export function citedNoteReading(note: {
 		reflexive: reflexiveSlotOf(
 			note.knowledge.valency,
 			note.reading.emojiDescription,
+			note.reading.lemma.language,
 		),
 	};
 }

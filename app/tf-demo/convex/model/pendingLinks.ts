@@ -1,6 +1,7 @@
 import { isRecord } from "common-utils";
 import type * as Dumling from "dumling/types";
 import { foldedCanonicalForm } from "../../server/linguisticIdentity";
+import { isScrollLanguage } from "../../shared/supported-target-language";
 import type { MutationCtx } from "../_generated/server";
 import { lemmaValue } from "./occurrenceAttestations";
 import { replaceAccumulatedKnowledge, shadowKeyFor } from "./shadows";
@@ -33,7 +34,7 @@ type LinkRoute = {
 function shadowRouteOf(target: unknown): LinkRoute | undefined {
 	if (!isRecord(target) || target.unitKind !== undefined) return undefined;
 	const { language, family, kind, canonicalForm } = target;
-	return (language === "de" || language === "en" || language === "he") &&
+	return isScrollLanguage(language) &&
 		typeof family === "string" &&
 		typeof kind === "string" &&
 		typeof canonicalForm === "string"

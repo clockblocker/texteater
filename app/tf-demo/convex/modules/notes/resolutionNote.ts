@@ -12,6 +12,7 @@ import {
 	surfaceSaysSomething,
 } from "../../../shared/click-story";
 import { scrollTitle } from "../../../shared/scroll-title";
+import { isSupportedTargetLanguage } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import {
@@ -31,6 +32,7 @@ import {
 	resolutionReadingProjectionValidator,
 	segmentKindValidator,
 	storedUnitValidator,
+	supportedTargetLanguageValidator,
 } from "../../model/validators";
 
 /**
@@ -46,7 +48,7 @@ export const canonicalOccurrenceValidator = v.object({
 	readingId: v.id("readings"),
 	lemmaId: v.id("lemmas"),
 	surfaceId: v.id("surfaces"),
-	surfaceLanguage: v.literal("de"),
+	surfaceLanguage: supportedTargetLanguageValidator,
 	normalizedSurface: v.string(),
 	attestationId: v.id("attestations"),
 	/**
@@ -313,7 +315,7 @@ export async function loadCanonicalOccurrence(
 		!reading ||
 		!surface ||
 		surface.lemmaId !== reading.lemmaId ||
-		surface.language !== "de"
+		!isSupportedTargetLanguage(surface.language)
 	)
 		return null;
 	const [lemma, members, readings] = await Promise.all([

@@ -1,6 +1,7 @@
 import { checkIfGrundform } from "dumcorpus/inventories";
 import type { JudgedGrammar } from "dumgen";
 import type * as Dumling from "dumling/types";
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import { attestationValencyMembers } from "./attestationValencyMembers";
 
 /** A Surface's spelling: Canonical, or a Variant with its tags (ADR 0041). */
@@ -36,7 +37,8 @@ type ResolutionMember =
  * Kind so Family, Kind and Core Features stay correlated.
  */
 export type ResolutionGrammarProjection<
-	Lemma extends Dumling.Lemma<"de"> = Dumling.Lemma<"de">,
+	Lemma extends
+		Dumling.Lemma<SupportedTargetLanguage> = Dumling.Lemma<SupportedTargetLanguage>,
 > = Lemma extends unknown
 	? {
 			grundform: boolean | null;
@@ -54,7 +56,8 @@ export type ResolutionGrammarProjection<
 	: never;
 
 export type ResolutionReadingProjection<
-	Lemma extends Dumling.Lemma<"de"> = Dumling.Lemma<"de">,
+	Lemma extends
+		Dumling.Lemma<SupportedTargetLanguage> = Dumling.Lemma<SupportedTargetLanguage>,
 > = Lemma extends { family: "Foreign" }
 	? {
 			/** A Foreign Reading has no Emoji Description (ADR 0045). */
@@ -71,7 +74,7 @@ export type ResolutionReadingProjection<
 		};
 
 type ResolvedGrammaticalProjectionInput = {
-	readonly attestation: Dumling.Attestation<"de">;
+	readonly attestation: Dumling.Attestation<SupportedTargetLanguage>;
 };
 
 export function projectResolutionGrammar(
@@ -136,7 +139,7 @@ export function projectJudgedGrammar(
 }
 
 export function projectResolutionReading(
-	reading: Dumling.Reading<"de">,
+	reading: Dumling.Reading<SupportedTargetLanguage>,
 ): ResolutionReadingProjection {
 	return {
 		...("emojiDescription" in reading

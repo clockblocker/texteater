@@ -4,6 +4,10 @@ import type {
 	storedSegmentValidator,
 	storedUnitValidator,
 } from "../convex/model/validators";
+import {
+	SCROLL_TARGET_LANGUAGE,
+	type SupportedTargetLanguage,
+} from "../shared/supported-target-language";
 
 /**
  * The stored Segment module. It owns what tf-demo stores for a Sentence:
@@ -212,10 +216,11 @@ export function unitsByMember(
  */
 export function encounterSentenceOf(stored: {
 	readonly sentenceId: string;
+	readonly language?: SupportedTargetLanguage;
 	readonly segments: readonly StoredSegment[];
 }): {
 	readonly id: string;
-	readonly language: "de";
+	readonly language: SupportedTargetLanguage;
 	readonly segments: readonly Pick<
 		StoredSegment,
 		"kind" | "text" | "surface"
@@ -223,7 +228,7 @@ export function encounterSentenceOf(stored: {
 } {
 	return Object.freeze({
 		id: stored.sentenceId,
-		language: "de",
+		language: stored.language ?? SCROLL_TARGET_LANGUAGE,
 		segments: Object.freeze(
 			[...stored.segments]
 				.sort((left, right) => left.index - right.index)

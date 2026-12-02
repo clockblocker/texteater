@@ -197,6 +197,7 @@ export async function writeDefinitionText(
 	});
 	const stitchedText = segments.map(({ text }) => text).join("");
 	const scrollId = await ctx.db.insert("scrolls", {
+		language: input.language,
 		submissionKey: `definition:${input.ownerReadingKey}:${input.segmentedSentenceId}`,
 		sourceText: stitchedText,
 		origin: { kind: "Definition", readingKey: input.ownerReadingKey },

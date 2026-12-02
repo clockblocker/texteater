@@ -32,6 +32,10 @@ import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { useGroundPlace } from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
+import {
+	isScrollLanguage,
+	type ScrollLanguage,
+} from "../../shared/supported-target-language";
 import { dirOf } from "../../shared/text-direction";
 
 /**
@@ -154,6 +158,7 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 					: undefined,
 				submissionKey: scrollDetail.submissionKey,
 				sourceText: scrollDetail.sourceText,
+				language: scrollDetail.language,
 			});
 			if (result.status === "Rejected") {
 				setSegmentationError(result.message);
@@ -190,6 +195,7 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 				onSegmentClick={handleSegmentSelection}
 				focus={focus.occurrence}
 				selectedSegmentKey={selection.selectedSegmentKey}
+				language={scrollDetail.language}
 				sentences={sentences}
 				sceneBreaks={scrollDetail.sceneBreaks}
 				showSegmentAction={needsSegmentation}
@@ -264,6 +270,7 @@ function useOccurrenceFocus(
 }
 
 export function ScrollPresentation({
+	language,
 	sentences,
 	sceneBreaks,
 	selectedSegmentKey,
@@ -278,6 +285,7 @@ export function ScrollPresentation({
 	leadIn,
 	end = null,
 }: {
+	readonly language?: ScrollLanguage;
 	readonly sentences: readonly SentenceView[];
 	/** The paragraphs a Scene Break stands before. */
 	readonly sceneBreaks?: readonly number[];
@@ -307,6 +315,7 @@ export function ScrollPresentation({
 		>
 			<div className={READER_BODY_CLASS} style={GROUND_COLUMN_STYLE}>
 				<SentenceList
+					language={language}
 					sentences={sentences}
 					sceneBreaks={sceneBreaks}
 					selectedSegmentKey={selectedSegmentKey}
@@ -353,6 +362,7 @@ function ReaderStatus({ className = "", ...props }: ComponentProps<"p">) {
 }
 
 export function SentenceList({
+	language,
 	sentences,
 	sceneBreaks = [],
 	selectedSegmentKey,
@@ -360,6 +370,7 @@ export function SentenceList({
 	focus = null,
 	leadIn,
 }: {
+	language?: ScrollLanguage;
 	sentences: readonly SentenceView[];
 	/** The paragraphs a Scene Break stands before. */
 	sceneBreaks?: readonly number[];
@@ -399,6 +410,7 @@ export function SentenceList({
 	}, [focusSentenceId, sentenceCount]);
 
 	const scrollLanguage =
+		language ??
 		sentences.find(
 			(sentence) =>
 				!sentence.plain &&
@@ -408,6 +420,9 @@ export function SentenceList({
 		sentences.find(
 			(sentence) => sentence.language && sentence.language !== "other",
 		)?.language;
+	const scrollTargetLanguage = isScrollLanguage(scrollLanguage)
+		? scrollLanguage
+		: undefined;
 
 	return (
 		<article
@@ -445,6 +460,7 @@ export function SentenceList({
 								{index > 0 ? " " : null}
 								<ReaderSentence
 									sentence={sentence}
+									scrollTargetLanguage={scrollTargetLanguage}
 									selectedSegmentKey={selectedSegmentKey}
 									focusMemberIndices={
 										sentence.sentenceId === focusSentenceId

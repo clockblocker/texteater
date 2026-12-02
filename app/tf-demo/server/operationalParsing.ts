@@ -1,5 +1,9 @@
 import { parseUnit } from "dumling";
 import type * as Dumling from "dumling/types";
+import {
+	isSupportedTargetLanguage,
+	type SupportedTargetLanguage,
+} from "../shared/supported-target-language";
 
 /**
  * Parses a Dumling unit and checks its unit kind and, when `language` is
@@ -23,9 +27,42 @@ export function parseUnitAs<
 	return parsed.chain.value as Dumling.Unit<U, L>;
 }
 
-export function parseGermanLemma(input: unknown): Dumling.Lemma<"de"> {
-	return parseUnitAs(input, "Lemma", "de");
+/**
+ * Parses a Dumling unit and checks both its `unitKind` and that its language
+ * is one of tf-demo's supported target languages.
+ */
+function parseSupportedUnitAs<U extends Dumling.UnitKind>(
+	input: unknown,
+	unitKind: U,
+): Dumling.Unit<U, SupportedTargetLanguage> {
+	const parsed = parseUnit(input);
+	if (!parsed.success) throw parsed.error;
+	if (
+		parsed.chain.unitKind !== unitKind ||
+		!isSupportedTargetLanguage(parsed.chain.language)
+	)
+		throw new Error(
+			`Expected a Dumling ${unitKind} in a supported target language.`,
+		);
+	return parsed.chain.value as Dumling.Unit<U, SupportedTargetLanguage>;
 }
+
+export function parseSupportedLemma(
+	input: unknown,
+): Dumling.Lemma<SupportedTargetLanguage> {
+	return parseSupportedUnitAs(input, "Lemma");
+}
+export function parseSupportedReading(
+	input: unknown,
+): Dumling.Reading<SupportedTargetLanguage> {
+	return parseSupportedUnitAs(input, "Reading");
+}
+export function parseSupportedAttestation(
+	input: unknown,
+): Dumling.Attestation<SupportedTargetLanguage> {
+	return parseSupportedUnitAs(input, "Attestation");
+}
+
 export function parseGermanReading(input: unknown): Dumling.Reading<"de"> {
 	return parseUnitAs(input, "Reading", "de");
 }

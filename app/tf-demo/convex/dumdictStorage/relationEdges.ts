@@ -1,6 +1,7 @@
 import type { ReadingEntry, ReadingKnowledgeChange } from "dumdict/planning";
 
 import type * as Dumrel from "dumrel/types";
+import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { findLemma, findReading, MAX_RELATIONS_PER_READING } from "./storage";
@@ -10,8 +11,10 @@ import { findLemma, findReading, MAX_RELATIONS_PER_READING } from "./storage";
  * Dumdict plan's relation Knowledge writes besides the Reading Entry row.
  */
 
-export type SemanticRelationChange = Extract<
-	ReadingKnowledgeChange<"de">["change"],
+export type SemanticRelationChange<
+	L extends SupportedTargetLanguage = SupportedTargetLanguage,
+> = Extract<
+	ReadingKnowledgeChange<L>["change"],
 	{ aspect: "semanticRelations" }
 >;
 
@@ -150,21 +153,24 @@ export async function syncRelationEdges(
 		);
 }
 
-export function relationEdgeEdit(
-	change: SemanticRelationChange,
-): RelationEdgeEdit {
+export function relationEdgeEdit(change: {
+	readonly kind: SemanticRelationChange["kind"];
+	readonly relation: Dumrel.DirectSemanticRelation;
+	readonly targetKind?: "lemma" | "reading";
+	readonly value?: readonly unknown[];
+}): RelationEdgeEdit {
 	return {
 		kind: change.kind,
 		relation: change.relation,
 		targetKind: change.targetKind === "reading" ? "reading" : "lemma",
-		targets: "value" in change ? change.value : [],
+		targets: change.value ?? [],
 	};
 }
 
 /** The edges a new Reading's Knowledge names, as Contribute edits. */
-export function knowledgeRelationEdits(
-	knowledge: ReadingEntry<"de">["knowledge"],
-): RelationEdgeEdit[] {
+export function knowledgeRelationEdits<
+	L extends SupportedTargetLanguage = SupportedTargetLanguage,
+>(knowledge: ReadingEntry<L>["knowledge"]): RelationEdgeEdit[] {
 	const relations = knowledge?.semanticRelations;
 	if (!relations) return [];
 	const targetKind = relations.targetKind === "reading" ? "reading" : "lemma";

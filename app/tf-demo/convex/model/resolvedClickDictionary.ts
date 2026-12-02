@@ -6,8 +6,8 @@ import {
 	readingIdentityKey,
 } from "../../server/linguisticIdentity";
 import {
-	parseGermanAttestation,
-	parseGermanReading,
+	parseSupportedAttestation,
+	parseSupportedReading,
 } from "../../server/operationalParsing";
 import type { MutationCtx } from "../_generated/server";
 import {
@@ -61,10 +61,11 @@ export async function planAndCommitDictionary(
 	},
 	options?: { readonly inspectRequestId?: string },
 ): Promise<DumdictTransactionOutcome> {
-	const dictionary = createDumdictTransaction(ctx, options);
-	const reading = parseGermanReading(args.reading);
+	const reading = parseSupportedReading(args.reading);
+	const language = reading.lemma.language;
+	const dictionary = createDumdictTransaction(ctx, { ...options, language });
 	const ownedSurface = {
-		surface: parseGermanAttestation(args.occurrence.attestation).surface,
+		surface: parseSupportedAttestation(args.occurrence.attestation).surface,
 		note: emptyNote(),
 	};
 	if (
@@ -73,8 +74,10 @@ export async function planAndCommitDictionary(
 	)
 		return dictionary.ensureOwnedSurface({ reading, ownedSurface });
 	const surfaceStored =
-		(await findSurface(ctx, makeSurfaceId("de", ownedSurface.surface))) !==
-		null;
+		(await findSurface(
+			ctx,
+			makeSurfaceId(ownedSurface.surface.language, ownedSurface.surface),
+		)) !== null;
 	const added = await dictionary.addNewNote({
 		draft: {
 			reading,
@@ -108,7 +111,7 @@ export async function staleNewReading(
 	if (args.readingDecision !== "New" || seen === undefined) return undefined;
 	if (authoredReading(args.reading)) return undefined;
 	if (await findReadingByKey(ctx, args.readingKey)) return undefined;
-	const { lemma } = parseGermanReading(args.reading);
+	const { lemma } = parseSupportedReading(args.reading);
 	const keyOf = (emojiDescription: string) =>
 		readingIdentityKey({ unitKind: "Reading", lemma, emojiDescription });
 	const judged = new Set(seen.map(keyOf));
@@ -116,7 +119,7 @@ export async function staleNewReading(
 	return stored.some((reading) => !judged.has(readingIdentityKey(reading)))
 		? stored.flatMap(
 				(reading) =>
-					emojiDescriptionOf(parseGermanReading(reading)) ?? [],
+					emojiDescriptionOf(parseSupportedReading(reading)) ?? [],
 			)
 		: undefined;
 }

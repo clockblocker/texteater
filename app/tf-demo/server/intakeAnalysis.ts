@@ -6,7 +6,10 @@ import {
 } from "dumgen";
 import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
-import type { ScrollLanguage } from "../shared/supported-target-language";
+import type {
+	ScrollLanguage,
+	SupportedTargetLanguage,
+} from "../shared/supported-target-language";
 import { annotateInspectionStep } from "./inspectionCapture";
 import {
 	detectionSlice,
@@ -149,15 +152,17 @@ function detectedLanguages(dumgen: IntakeDumgen, paragraphs: Paragraphs) {
 const segmentSentencesInUnits = Effect.fn("Segment sentences in units")(
 	function* (
 		dumgen: IntakeDumgen,
+		language: SupportedTargetLanguage,
 		segmentedParagraphs: readonly {
 			readonly sentences: readonly string[];
 		}[],
 	) {
 		yield* annotateInspectionStep("battery/dumgen · segment.inUnits", {
+			language,
 			paragraphs: segmentedParagraphs,
 		});
 		return yield* dumgen.segment.inUnits({
-			language: "de",
+			language,
 			paragraphs: segmentedParagraphs,
 		});
 	},
@@ -169,6 +174,7 @@ const segmentSentencesInUnits = Effect.fn("Segment sentences in units")(
  */
 const cutSentences = Effect.fn("IntakeAnalysis.cutSentences")(function* (
 	dumgen: IntakeDumgen,
+	language: SupportedTargetLanguage,
 	paragraphs: Paragraphs,
 	cut: (position: number) => boolean,
 	observer: IntakeObserver | undefined,
@@ -202,6 +208,7 @@ const cutSentences = Effect.fn("IntakeAnalysis.cutSentences")(function* (
 	// fails only on a bug or an interruption.
 	const segmented = yield* segmentSentencesInUnits(
 		dumgen,
+		language,
 		segmentedParagraphs,
 	);
 	const parts = segmented.paragraphs.flatMap(({ sentences }) => sentences);
@@ -263,7 +270,7 @@ export const analyzeParagraphs = Effect.fn("IntakeAnalysis.analyzeParagraphs")(
 	function* (
 		dumgen: IntakeDumgen,
 		paragraphs: Paragraphs,
-		language: ScrollLanguage,
+		language: SupportedTargetLanguage,
 		observer?: IntakeObserver,
 	) {
 		const sentences = placed(paragraphs);
@@ -275,6 +282,7 @@ export const analyzeParagraphs = Effect.fn("IntakeAnalysis.analyzeParagraphs")(
 				detectedLanguages(dumgen, paragraphs),
 				cutSentences(
 					dumgen,
+					language,
 					paragraphs,
 					(position) => cut[position] === true,
 					observer,

@@ -1,6 +1,10 @@
 import { v } from "convex/values";
 import type * as Dumling from "dumling/types";
 
+import {
+	isSupportedTargetLanguage,
+	type SupportedTargetLanguage,
+} from "../shared/supported-target-language";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
 	internalMutation,
@@ -551,9 +555,14 @@ async function reevaluateShadowsWithout(
 	ctx: MutationCtx,
 	lemma: Doc<"lemmas">,
 ): Promise<number> {
-	const outcome = await createDumdictTransaction(ctx).reevaluateShadows({
+	if (!isSupportedTargetLanguage(lemma.language)) return 0;
+	const outcome = await createDumdictTransaction(ctx, {
+		language: lemma.language,
+	}).reevaluateShadows({
 		baseRevision: DICTIONARY_REVISION,
-		removedLemmas: [lemmaValue(lemma) as Dumling.Lemma<"de">],
+		removedLemmas: [
+			lemmaValue(lemma) as Dumling.Lemma<SupportedTargetLanguage>,
+		],
 	});
 	if (outcome.status === "committed") return outcome.plan.changes.length;
 	warnMalformedStoredRow(

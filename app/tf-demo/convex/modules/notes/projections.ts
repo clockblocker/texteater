@@ -2,7 +2,8 @@ import type * as Dumling from "dumling/types";
 import { parseReadingKnowledge } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 
-import { parseGermanReading } from "../../../server/operationalParsing";
+import { parseSupportedReading } from "../../../server/operationalParsing";
+import type { SupportedTargetLanguage } from "../../../shared/supported-target-language";
 
 export { isUnitReadingFamily } from "./unitReadingFamilies";
 
@@ -16,8 +17,8 @@ export function projectReadingValue(
 		readonly canonicalForm: string;
 		readonly coreFeatures: unknown;
 	},
-): Dumling.Reading<"de"> {
-	return parseGermanReading({
+): Dumling.Reading<SupportedTargetLanguage> {
+	return parseSupportedReading({
 		unitKind: "Reading",
 		lemma: {
 			unitKind: "Lemma",
@@ -35,9 +36,9 @@ export function projectReadingValue(
 
 /** Validates stored identityless Knowledge without applying presentation policy. */
 export function projectReadingKnowledge(
-	source: Dumling.Reading<"de">,
+	source: Dumling.Reading<SupportedTargetLanguage>,
 	value: unknown,
-): Dumrel.ReadingKnowledge<Dumling.Reading<"de">> {
+): Dumrel.ReadingKnowledge<Dumling.Reading<SupportedTargetLanguage>> {
 	const parsed = parseReadingKnowledge({ source, knowledge: value ?? {} });
 	if (!parsed.success) throw parsed.error;
 	return parsed.value;

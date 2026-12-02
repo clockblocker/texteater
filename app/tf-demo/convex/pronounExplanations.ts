@@ -11,6 +11,10 @@ import {
 	isPronounUnit,
 	unitKey,
 } from "../shared/pronoun-explanation";
+import {
+	isSupportedTargetLanguage,
+	SCROLL_TARGET_LANGUAGE,
+} from "../shared/supported-target-language";
 import { internal } from "./_generated/api";
 import type { Doc } from "./_generated/dataModel";
 import {
@@ -23,6 +27,7 @@ import {
 import { inspectionEnabled } from "./deploymentFlags";
 import { loadStoredSegments } from "./model/storedSegments";
 import { antecedentValidator } from "./model/tables/explanations";
+import { supportedTargetLanguageValidator } from "./model/validators";
 import { consumeRateLimit } from "./rateLimits";
 import { saveInspectionStep } from "./resolutionInspection";
 import { readableScroll } from "./scrollViews";
@@ -107,6 +112,11 @@ export const request = mutation({
 			!(await readableScroll(ctx, sentence.scrollId, visitorId))
 		)
 			return rejected("This sentence is no longer available.");
+		const sentenceLanguage = sentence.language ?? SCROLL_TARGET_LANGUAGE;
+		if (!isSupportedTargetLanguage(sentenceLanguage))
+			return rejected(
+				"Pronoun explanation is not enabled for this language.",
+			);
 		const key = unitKey(pronoun);
 		const unit = sentence.units?.find(
 			({ segments }) => unitKey(segments) === key,
@@ -241,7 +251,7 @@ export const loadRequest = internalQuery({
 		v.null(),
 		v.object({
 			input: v.object({
-				language: v.literal("de"),
+				language: supportedTargetLanguageValidator,
 				passage: v.array(passageSentenceValidator),
 				pronoun: v.array(v.number()),
 			}),
@@ -263,7 +273,10 @@ export const loadRequest = internalQuery({
 			)
 			.order("desc")
 			.take(CONTEXT_MAX_SENTENCES);
+		const language = sentence.language ?? SCROLL_TARGET_LANGUAGE;
+		if (!isSupportedTargetLanguage(language)) return null;
 		const { input, sentenceIds } = explanationRequest({
+			language,
 			sentence: await explainedSentence(ctx, sentence),
 			pronoun: explanation.pronoun,
 			preceding: await Promise.all(

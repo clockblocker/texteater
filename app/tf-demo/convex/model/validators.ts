@@ -7,7 +7,6 @@ import {
 } from "dumrel";
 import { familyValues, kindValues, lemmaRouteKinds } from "./lemmaRoutes";
 
-const grammaticalResolutionLanguageValues = ["de"] as const;
 const segmentKindValues = [
 	"ResolvableText",
 	"OpaqueText",
@@ -36,7 +35,11 @@ const semanticRelationValues = [
 ] as const;
 
 import { READING_BLOCK_KIND_VALUES } from "../../shared/reading-block-layout";
-import { SCROLL_LANGUAGE_VALUES } from "../../shared/supported-target-language";
+import {
+	SCROLL_LANGUAGE_VALUES,
+	SUPPORTED_TARGET_LANGUAGE_VALUES,
+	type SupportedTargetLanguage,
+} from "../../shared/supported-target-language";
 
 export function literalUnion<const Value extends string>(
 	values: readonly [Value, ...Value[]],
@@ -46,6 +49,11 @@ export function literalUnion<const Value extends string>(
 }
 
 export const languageValidator = literalUnion(SCROLL_LANGUAGE_VALUES);
+
+/** A target language tf-demo resolves and holds Notes for. */
+export const supportedTargetLanguageValidator = literalUnion(
+	SUPPORTED_TARGET_LANGUAGE_VALUES,
+);
 
 /**
  * A Sentence's Detected Language: a Scroll language, or `other` for any
@@ -71,10 +79,6 @@ true satisfies SameMembers<
 	(typeof variantTagValues)[number],
 	Dumling.VariantTag
 >;
-
-export const grammaticalLanguageValidator = v.literal(
-	grammaticalResolutionLanguageValues[0],
-);
 
 export const segmentKindValidator = literalUnion(segmentKindValues);
 
@@ -242,30 +246,49 @@ const attestationValueValidator = v.object({
 });
 
 /**
- * Where a click on a stored unit routes (Dumgen ADR 0007): German, a Family
- * other than Morpheme, and one of its Kinds.
+ * Where a click on a stored unit routes (Dumgen ADR 0007): any supported
+ * target language, a Family other than Morpheme, and one of that language's
+ * Kinds.
  */
+function languageUnitRouteValidator<L extends SupportedTargetLanguage>(
+	language: L,
+) {
+	return v.union(
+		v.object({
+			language: v.literal(language),
+			family: v.literal("Lexeme"),
+			kind: literalUnion(lemmaRouteKinds[language].Lexeme),
+		}),
+		v.object({
+			language: v.literal(language),
+			family: v.literal("Locution"),
+			kind: literalUnion(lemmaRouteKinds[language].Locution),
+		}),
+		v.object({
+			language: v.literal(language),
+			family: v.literal("Saying"),
+			kind: v.literal("Saying"),
+		}),
+		v.object({
+			language: v.literal(language),
+			family: v.literal("Foreign"),
+			kind: v.literal("Foreign"),
+		}),
+	);
+}
+
+type UnitRouteValidatorFor<L extends SupportedTargetLanguage> =
+	L extends SupportedTargetLanguage
+		? ReturnType<typeof languageUnitRouteValidator<L>>
+		: never;
+
 const unitRouteValidator = v.union(
-	v.object({
-		language: v.literal("de"),
-		family: v.literal("Lexeme"),
-		kind: literalUnion(lemmaRouteKinds.de.Lexeme),
-	}),
-	v.object({
-		language: v.literal("de"),
-		family: v.literal("Locution"),
-		kind: literalUnion(lemmaRouteKinds.de.Locution),
-	}),
-	v.object({
-		language: v.literal("de"),
-		family: v.literal("Saying"),
-		kind: v.literal("Saying"),
-	}),
-	v.object({
-		language: v.literal("de"),
-		family: v.literal("Foreign"),
-		kind: v.literal("Foreign"),
-	}),
+	...(SUPPORTED_TARGET_LANGUAGE_VALUES.map((language) =>
+		languageUnitRouteValidator(language),
+	) as [
+		UnitRouteValidatorFor<SupportedTargetLanguage>,
+		...UnitRouteValidatorFor<SupportedTargetLanguage>[],
+	]),
 );
 // A stored route is exactly a Route `segment.inUnits` gives.
 true satisfies SameMembers<Infer<typeof unitRouteValidator>, Route>;
@@ -327,7 +350,7 @@ export const relationPublicationFingerprintsValidator = v.object({
 });
 
 export const relationTargetShadowValidator = v.object({
-	language: v.literal("de"),
+	language: supportedTargetLanguageValidator,
 	canonicalForm: v.string(),
 	family: familyValidator,
 	kind: v.string(),
@@ -393,7 +416,7 @@ export const readingBlockKindValidator = literalUnion(
 );
 
 export const readingBlockRouteValidator = v.object({
-	targetLanguage: v.literal("de"),
+	targetLanguage: supportedTargetLanguageValidator,
 	family: v.string(),
 	kind: v.string(),
 });
@@ -514,7 +537,7 @@ export const dumdictPlannedChangeValidator = v.union(
 const encounterValidator = v.object({
 	sentence: v.object({
 		id: v.string(),
-		language: grammaticalLanguageValidator,
+		language: supportedTargetLanguageValidator,
 		segments: v.array(segmentInputValidator),
 	}),
 	target: v.object({
@@ -525,7 +548,7 @@ const encounterValidator = v.object({
 });
 export const resolvedGrammaticalValidator = v.object({
 	decision: v.literal("Resolved"),
-	language: grammaticalLanguageValidator,
+	language: supportedTargetLanguageValidator,
 	encounter: encounterValidator,
 	attestation: attestationValueValidator,
 });

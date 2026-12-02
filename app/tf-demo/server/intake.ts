@@ -1,6 +1,10 @@
 import { type Scroll, splitScroll } from "dumgen";
 import * as Effect from "effect/Effect";
-import type { ScrollLanguage } from "../shared/supported-target-language";
+import {
+	isSupportedTargetLanguage,
+	type ScrollLanguage,
+	type SupportedTargetLanguage,
+} from "../shared/supported-target-language";
 import { assertNonEmpty } from "./identifiers";
 import { annotateInspectionStep } from "./inspectionCapture";
 import {
@@ -33,7 +37,9 @@ export const GERMAN_ONLY_MESSAGE =
 export function unsupportedLanguageMessage(
 	language: ScrollLanguage,
 ): string | undefined {
-	return language === "de" ? undefined : GERMAN_ONLY_MESSAGE;
+	return isSupportedTargetLanguage(language)
+		? undefined
+		: GERMAN_ONLY_MESSAGE;
 }
 
 /** What a Visitor reads when the deployment has no TypeSafe key for intake. */
@@ -59,6 +65,7 @@ export type SubmittedSentence = AnalyzedSentence & {
 export type SubmittedScroll = {
 	readonly submissionKey: string;
 	readonly sourceText: string;
+	readonly language: SupportedTargetLanguage;
 	/**
 	 * The Scroll's Extracted Text, what later runs start from: Flags,
 	 * segmentation fixes, curators' edits.
@@ -142,8 +149,13 @@ export function createIntake(options: {
 	) {
 		assertNonEmpty(input.submissionKey, "submissionKey");
 		assertNonEmpty(input.sourceText, "sourceText");
-		const rejection = unsupportedLanguageMessage(input.language);
-		if (rejection !== undefined) throw new Error(rejection);
+		if (!isSupportedTargetLanguage(input.language)) {
+			throw new Error(
+				unsupportedLanguageMessage(input.language) ??
+					GERMAN_ONLY_MESSAGE,
+			);
+		}
+		const targetLanguage = input.language;
 
 		const { paragraphs } = yield* splitExtractedScroll(input.extractedText);
 		const sentences = paragraphs.flatMap(({ sentences }) => sentences);
@@ -154,12 +166,13 @@ export function createIntake(options: {
 		const analyzed = yield* analyzeParagraphs(
 			options.dumgen,
 			paragraphs,
-			input.language,
+			targetLanguage,
 			options.observer,
 		);
 		const submission: SubmittedScroll = {
 			submissionKey: input.submissionKey,
 			sourceText: input.sourceText,
+			language: targetLanguage,
 			extractedText: input.extractedText,
 			sentences: submittedSentences(input.submissionKey, analyzed),
 		};

@@ -3,6 +3,7 @@ import { type Infer, v } from "convex/values";
 import { normalizeForm } from "dumling";
 import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
+import type { SupportedTargetLanguage } from "../../../shared/supported-target-language";
 import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { findDefinitionText } from "../../model/definitionTexts";
@@ -269,6 +270,7 @@ export async function loadUnitReadingNote(
 			knowledge.definition,
 			definitionTextRow,
 			visitorId,
+			readingValue.lemma.language,
 		),
 	]);
 	const activeAttempt = attempts.find(
@@ -369,6 +371,7 @@ async function projectDefinitionText(
 	definition: string | undefined,
 	row: Awaited<ReturnType<typeof findDefinitionText>>,
 	visitorId: string,
+	ownerLanguage: SupportedTargetLanguage,
 ) {
 	if (definition === undefined) return { state: "Absent" as const };
 	if (!row) return { state: "Plain" as const };
@@ -391,7 +394,12 @@ async function projectDefinitionText(
 	if (!sentence) return { state: "Pending" as const };
 	return {
 		state: "Ready" as const,
-		sentence: await projectSentenceView(ctx, sentence, visitorId),
+		sentence: await projectSentenceView(
+			ctx,
+			sentence,
+			visitorId,
+			ownerLanguage,
+		),
 	};
 }
 
@@ -455,12 +463,12 @@ export async function loadSourceContextPage(
 	};
 }
 
-type GermanUnitReading = Extract<
-	Dumling.Reading<"de">,
+type SupportedUnitReading = Extract<
+	Dumling.Reading<SupportedTargetLanguage>,
 	{ lemma: { family: UnitReadingFamily } }
 >;
 
-type ReadingNoteIdentity<Value extends GermanUnitReading> =
+type ReadingNoteIdentity<Value extends SupportedUnitReading> =
 	Value extends unknown
 		? Prettify<{
 				lemma: Prettify<{
@@ -482,7 +490,7 @@ type ReadingNoteIdentity<Value extends GermanUnitReading> =
 			}>
 		: never;
 
-function withReadingNoteIdentity<Value extends GermanUnitReading>(
+function withReadingNoteIdentity<Value extends SupportedUnitReading>(
 	value: Value,
 	identity: {
 		readonly readingId: Id<"readings">;
@@ -520,12 +528,12 @@ function projectReadingIdentity(
 		readonly canonicalForm: string;
 		readonly coreFeatures: unknown;
 	},
-): ReadingNoteIdentity<GermanUnitReading> {
+): ReadingNoteIdentity<SupportedUnitReading> {
 	if (!isUnitReadingFamily(lemma.family)) {
 		throw new Error(`Unsupported Unit Reading family: ${lemma.family}.`);
 	}
 	const readingValue = projectReadingValue(reading, lemma);
-	return withReadingNoteIdentity(readingValue as GermanUnitReading, {
+	return withReadingNoteIdentity(readingValue as SupportedUnitReading, {
 		readingId: reading._id,
 		readingKey: reading.readingKey,
 		lemmaKey: lemma.lemmaKey,

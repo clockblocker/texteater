@@ -18,7 +18,10 @@ import {
 } from "@/views/pronoun-explainer-atoms";
 import type { api } from "../../convex/_generated/api";
 import { isPronounUnit, unitKey } from "../../shared/pronoun-explanation";
-import { isPlainSentence } from "../../shared/supported-target-language";
+import {
+	isPlainSentence,
+	type ScrollLanguage,
+} from "../../shared/supported-target-language";
 import { dirOf } from "../../shared/text-direction";
 
 /** A stored Segment as a Visitor sees it in the reader. */
@@ -67,6 +70,7 @@ export type ReaderSentenceData = {
  */
 export function ReaderSentence<S extends ReaderSentenceData>({
 	sentence,
+	scrollTargetLanguage,
 	focusMemberIndices = [],
 	selectedSegmentKey,
 	onSegmentClick,
@@ -74,6 +78,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	className = "text-reader__sentence",
 }: {
 	readonly sentence: S;
+	readonly scrollTargetLanguage?: ScrollLanguage;
 	readonly focusMemberIndices?: readonly number[];
 	readonly selectedSegmentKey: string | null;
 	readonly onSegmentClick: (
@@ -98,7 +103,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		[sentence.segments],
 	);
 	const notSegmented = sentence.segmentationFailed === true;
-	const plain = isPlainSentence(sentence.language);
+	const plain = isPlainSentence(sentence.language, scrollTargetLanguage);
 	const previewIndex =
 		notSegmented || explaining ? null : (hoveredIndex ?? focusedIndex);
 	const previewGroup =

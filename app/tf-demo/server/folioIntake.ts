@@ -1,6 +1,6 @@
 import type { Jev } from "dumgen";
 import * as Effect from "effect/Effect";
-import type { ScrollLanguage } from "../shared/supported-target-language";
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import {
 	type AnalyzedSentence,
 	analyzeParagraphs,
@@ -53,7 +53,7 @@ const analyzeWindow = Effect.fn("FolioIntake.analyzeWindow")(function* <
 >(
 	dumgen: IntakeDumgen,
 	window: readonly (WindowSentence & { readonly sentenceId: Id })[],
-	language: ScrollLanguage,
+	language: SupportedTargetLanguage,
 ) {
 	const paragraphs = yield* analyzeParagraphs(
 		dumgen,
@@ -71,6 +71,7 @@ const analyzeWindow = Effect.fn("FolioIntake.analyzeWindow")(function* <
 
 /** The next window a run processes, as storage hands it out. */
 export type FolioWindow = {
+	readonly language: SupportedTargetLanguage;
 	readonly sentences: readonly WindowSentence[];
 };
 
@@ -88,6 +89,7 @@ export type FolioProcessingPort<Window extends FolioWindow> = {
 	readonly nextWindow: () => Promise<Window | null>;
 	readonly storeWindow: (
 		sentences: readonly ProcessedSentence<SentenceIdOf<Window>>[],
+		language: SupportedTargetLanguage,
 	) => Promise<unknown>;
 	/** Marks the Folio failed, so the Learner may ask for it again. */
 	readonly failed: () => Promise<unknown>;
@@ -109,7 +111,6 @@ export type FolioRunEnd =
 export const processFolio = Effect.fn("FolioIntake.processFolio")(
 	function* <Window extends FolioWindow>(options: {
 		readonly dumgen: IntakeDumgen;
-		readonly language: ScrollLanguage;
 		readonly port: FolioProcessingPort<Window>;
 		readonly hasTime: () => boolean;
 	}): Effect.fn.Return<FolioRunEnd, never, Jev> {
@@ -121,10 +122,12 @@ export const processFolio = Effect.fn("FolioIntake.processFolio")(
 				analyzeWindow<SentenceIdOf<Window>>(
 					options.dumgen,
 					window.sentences,
-					options.language,
+					window.language,
 				),
 			);
-			yield* Effect.promise(() => port.storeWindow(analyzed));
+			yield* Effect.promise(() =>
+				port.storeWindow(analyzed, window.language),
+			);
 		}
 		return { kind: "Continue" as const };
 	},

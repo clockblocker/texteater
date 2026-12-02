@@ -8,7 +8,12 @@ import {
 	assertTextSubmissionWithinLimits,
 	MAX_SENTENCES_PER_SCROLL,
 } from "../../../server/textSubmissionLimits";
-import { isPlainSentence } from "../../../shared/supported-target-language";
+import {
+	isPlainSentence,
+	SCROLL_TARGET_LANGUAGE,
+	type ScrollLanguage,
+	type SupportedTargetLanguage,
+} from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
 import { assertIndex } from "../../model/resolutionLookup";
@@ -21,6 +26,7 @@ import {
 type SubmittedScroll = {
 	submissionKey: string;
 	sourceText: string;
+	language?: SupportedTargetLanguage;
 	/**
 	 * The Scroll's Extracted Text, Dumgen's `Scroll`, stored unchecked
 	 * (`v.any()`); intake always hands one, fixtures that write a Scroll
@@ -51,7 +57,11 @@ export type PersistedSubmittedScroll = {
  */
 export async function findAnalyzedSubmission(
 	ctx: QueryCtx,
-	input: { readonly submissionKey: string; readonly sourceText: string },
+	input: {
+		readonly submissionKey: string;
+		readonly sourceText: string;
+		readonly language?: ScrollLanguage;
+	},
 ): Promise<Id<"scrolls"> | null> {
 	const scroll = await ctx.db
 		.query("scrolls")
@@ -59,7 +69,14 @@ export async function findAnalyzedSubmission(
 			q.eq("submissionKey", input.submissionKey),
 		)
 		.unique();
-	if (!scroll || scroll.sourceText !== input.sourceText) return null;
+	const expectedLanguage = input.language ?? SCROLL_TARGET_LANGUAGE;
+	const scrollLanguage = scroll?.language ?? SCROLL_TARGET_LANGUAGE;
+	if (
+		!scroll ||
+		scroll.sourceText !== input.sourceText ||
+		scrollLanguage !== expectedLanguage
+	)
+		return null;
 	const sentences = await ctx.db
 		.query("sentences")
 		.withIndex("by_scroll_id_and_position", (q) =>
@@ -68,7 +85,7 @@ export async function findAnalyzedSubmission(
 		.take(MAX_SENTENCES_PER_SCROLL);
 	if (sentences.length === 0) return null;
 	for (const sentence of sentences) {
-		if (isPlainSentence(sentence.language)) continue;
+		if (isPlainSentence(sentence.language, scrollLanguage)) continue;
 		const segments = await loadStoredSegments(ctx, sentence._id);
 		if (
 			segments.length === 0 ||
@@ -81,12 +98,16 @@ export async function findAnalyzedSubmission(
 }
 
 /**
- * The Extracted Text stored for `submissionKey` with the same source text,
- * unchecked, or null when there is none to re-run from.
+ * The Extracted Text stored for `submissionKey` with the same source text and
+ * language, unchecked, or null when there is none to re-run from.
  */
 export async function findStoredExtractedText(
 	ctx: QueryCtx,
-	input: { readonly submissionKey: string; readonly sourceText: string },
+	input: {
+		readonly submissionKey: string;
+		readonly sourceText: string;
+		readonly language?: ScrollLanguage;
+	},
 ): Promise<unknown> {
 	const scroll = await ctx.db
 		.query("scrolls")
@@ -94,7 +115,10 @@ export async function findStoredExtractedText(
 			q.eq("submissionKey", input.submissionKey),
 		)
 		.unique();
-	return scroll?.sourceText === input.sourceText
+	const expectedLanguage = input.language ?? SCROLL_TARGET_LANGUAGE;
+	const scrollLanguage = scroll?.language ?? SCROLL_TARGET_LANGUAGE;
+	return scroll?.sourceText === input.sourceText &&
+		scrollLanguage === expectedLanguage
 		? (scroll.extractedText ?? null)
 		: null;
 }
@@ -144,7 +168,10 @@ export function assertSubmittedScroll(input: SubmittedScroll): void {
 		}
 		positions.add(sentence.position);
 		sentenceKeys.add(sentence.segmentedSentenceId);
-		assertAnalyzedSentence(sentence);
+		assertAnalyzedSentence(
+			sentence,
+			input.language ?? SCROLL_TARGET_LANGUAGE,
+		);
 	}
 }
 
@@ -159,8 +186,11 @@ type AnalyzedSentence = Pick<
  * Segments and no units; any other has 1 to MAX_SEGMENTS_PER_SENTENCE
  * Segments that reconstruct its text and units that cover it.
  */
-export function assertAnalyzedSentence(sentence: AnalyzedSentence): void {
-	if (isPlainSentence(sentence.language)) {
+export function assertAnalyzedSentence(
+	sentence: AnalyzedSentence,
+	scrollTargetLanguage: SupportedTargetLanguage = SCROLL_TARGET_LANGUAGE,
+): void {
+	if (isPlainSentence(sentence.language, scrollTargetLanguage)) {
 		assertPlainSentence(sentence);
 		return;
 	}
@@ -302,6 +332,16 @@ async function resumeSubmittedScroll(
 	if (existingScroll.sourceText !== input.sourceText) {
 		throw new Error("submissionKey was already used for different text.");
 	}
+	const expectedLanguage = input.language ?? SCROLL_TARGET_LANGUAGE;
+	const existingLanguage = existingScroll.language ?? SCROLL_TARGET_LANGUAGE;
+	if (existingLanguage !== expectedLanguage) {
+		throw new Error(
+			"submissionKey was already used for a different language.",
+		);
+	}
+	if (existingScroll.language === undefined) {
+		await ctx.db.patch(existingScroll._id, { language: expectedLanguage });
+	}
 	const existingSentences = await ctx.db
 		.query("sentences")
 		.withIndex("by_scroll_id_and_position", (q) =>
@@ -391,6 +431,7 @@ async function insertSubmittedScroll(
 		);
 	}
 	const scrollId = await ctx.db.insert("scrolls", {
+		language: input.language ?? SCROLL_TARGET_LANGUAGE,
 		submissionKey: input.submissionKey,
 		sourceText: input.sourceText,
 		...(input.extractedText === undefined

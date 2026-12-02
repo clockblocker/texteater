@@ -1,4 +1,8 @@
 import { scrollTitle, untitledScrollLabel } from "../../shared/scroll-title";
+import {
+	SCROLL_TARGET_LANGUAGE,
+	type ScrollLanguage,
+} from "../../shared/supported-target-language";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
@@ -61,6 +65,7 @@ export async function insertSection(
 	ctx: MutationCtx,
 	section: {
 		readonly title: string;
+		readonly language?: ScrollLanguage;
 		readonly placement?: CodexPlacement;
 		readonly submissionKey?: string;
 		readonly originalId?: Id<"_storage">;
@@ -68,7 +73,11 @@ export async function insertSection(
 ): Promise<Id<"sections">> {
 	if (section.placement && !(await ctx.db.get(section.placement.sectionId)))
 		throw new Error("A Section can only be placed in a stored Section.");
-	return ctx.db.insert("sections", { ...section, scrollCount: 0 });
+	return ctx.db.insert("sections", {
+		...section,
+		language: section.language ?? SCROLL_TARGET_LANGUAGE,
+		scrollCount: 0,
+	});
 }
 
 /** Places a loose Visitor Scroll in a Codex; every Section above counts it. */

@@ -1,12 +1,11 @@
 import { canonicalJson, isRecord } from "common-utils";
 import { authoredReading, selectAuthoredArticle } from "dumcorpus/inventories";
 import type { ReadingEntry } from "dumdict/planning";
+import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
 import type { MutationCtx } from "../_generated/server";
 import { type AnyRecord, requireRecord } from "../model/readingKnowledge";
 import { replaceAccumulatedKnowledge } from "../model/shadows";
 import { findReading, withoutSemanticRelationTargets } from "./storage";
-
-type GermanReadingEntry = ReadingEntry<"de">;
 
 /**
  * Completes reviewed component entries outside a planned commit, without
@@ -59,9 +58,9 @@ function optionalRecord(value: unknown): AnyRecord | null {
 }
 
 /** A reviewed article's Reading Entry starts with its authored Knowledge. */
-export function withAuthoredArticleKnowledge(
-	entry: GermanReadingEntry,
-): GermanReadingEntry {
+export function withAuthoredArticleKnowledge<
+	L extends SupportedTargetLanguage = SupportedTargetLanguage,
+>(entry: ReadingEntry<L>): ReadingEntry<L> {
 	const authored = selectAuthoredArticle(entry.reading);
 	if (!authored) return entry;
 	return {
@@ -72,6 +71,6 @@ export function withAuthoredArticleKnowledge(
 				withoutSemanticRelationTargets(authored.knowledge),
 			),
 			...entry.knowledge,
-		} as GermanReadingEntry["knowledge"],
+		} as ReadingEntry<L>["knowledge"],
 	};
 }

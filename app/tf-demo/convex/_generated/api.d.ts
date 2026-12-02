@@ -18,6 +18,7 @@ import type * as deploymentFlags from "../deploymentFlags.js";
 import type * as dumdictStorage_authoredKnowledge from "../dumdictStorage/authoredKnowledge.js";
 import type * as dumdictStorage_contextRequest from "../dumdictStorage/contextRequest.js";
 import type * as dumdictStorage_dictionaryPlan from "../dumdictStorage/dictionaryPlan.js";
+import type * as dumdictStorage_preflight from "../dumdictStorage/preflight.js";
 import type * as dumdictStorage_queries from "../dumdictStorage/queries.js";
 import type * as dumdictStorage_relationEdges from "../dumdictStorage/relationEdges.js";
 import type * as dumdictStorage_storage from "../dumdictStorage/storage.js";
@@ -146,6 +147,7 @@ declare const fullApi: ApiFromModules<{
   "dumdictStorage/authoredKnowledge": typeof dumdictStorage_authoredKnowledge;
   "dumdictStorage/contextRequest": typeof dumdictStorage_contextRequest;
   "dumdictStorage/dictionaryPlan": typeof dumdictStorage_dictionaryPlan;
+  "dumdictStorage/preflight": typeof dumdictStorage_preflight;
   "dumdictStorage/queries": typeof dumdictStorage_queries;
   "dumdictStorage/relationEdges": typeof dumdictStorage_relationEdges;
   "dumdictStorage/storage": typeof dumdictStorage_storage;

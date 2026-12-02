@@ -4,7 +4,6 @@ import { v } from "convex/values";
 import { operations } from "dumgen";
 import * as Effect from "effect/Effect";
 import { type FolioRunEnd, processFolio } from "../server/folioIntake";
-import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, internalAction } from "./_generated/server";
@@ -26,7 +25,6 @@ const runFolioWindow = Effect.fn("FolioProcessing.run")(function* (
 		yield* requireJev;
 		return yield* processFolio({
 			dumgen: operations,
-			language: SCROLL_TARGET_LANGUAGE,
 			hasTime: () => Date.now() - startedAt < RUN_BUDGET_MS,
 			port,
 		}).pipe(Effect.provide(deploymentDumgen()));

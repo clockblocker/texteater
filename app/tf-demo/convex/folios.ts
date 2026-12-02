@@ -10,7 +10,10 @@ import {
 	savedShareValidator,
 	storeFolioSave,
 } from "./model/folios";
-import { visitorError } from "./model/validators";
+import {
+	supportedTargetLanguageValidator,
+	visitorError,
+} from "./model/validators";
 import { consumeRateLimit } from "./rateLimits";
 
 /*
@@ -53,6 +56,7 @@ export const nextWindow = internalMutation({
 	returns: v.union(
 		v.null(),
 		v.object({
+			language: supportedTargetLanguageValidator,
 			sentences: v.array(
 				v.object({
 					sentenceId: v.id("sentences"),

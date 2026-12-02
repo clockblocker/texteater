@@ -101,6 +101,7 @@ export async function analyzeScroll(
 		{
 			submissionKey: submission.submissionKey,
 			sourceText: submission.sourceText,
+			language: submission.language,
 		},
 	);
 	if (analyzed) return { status: "Accepted", scrollId: analyzed };

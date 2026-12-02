@@ -10,7 +10,7 @@ import {
 	markSpanFailed,
 	recordFailedStep,
 } from "../server/inspectionCapture";
-import { parseGermanReading } from "../server/operationalParsing";
+import { parseSupportedReading } from "../server/operationalParsing";
 import { internalErrorDescriptor } from "../server/resolutionFailure";
 import { parseResolvedGrammar } from "../server/resolutionGrammar";
 import {
@@ -71,7 +71,7 @@ const runValencyAccumulation = Effect.fn("Accumulate valency", { root: true })(
 			{ attestationId: args.attestationId },
 		);
 		if (!occurrence) return;
-		const reading = parseGermanReading(occurrence.reading);
+		const reading = parseSupportedReading(occurrence.reading);
 		const { encounter, attestation } = parseResolvedGrammar({
 			encounter: occurrence.encounter,
 			attestation: occurrence.attestation,

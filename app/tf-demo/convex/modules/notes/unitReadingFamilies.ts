@@ -1,8 +1,9 @@
 import type * as Dumling from "dumling/types";
+import type { SupportedTargetLanguage } from "../../../shared/supported-target-language";
 
 /** A Foreign Reading is no Unit Reading: it has no Emoji Description (ADR 0045). */
 export type UnitReadingFamily = Extract<
-	Dumling.Family<"de">,
+	Dumling.Family<SupportedTargetLanguage>,
 	"Lexeme" | "Locution" | "Saying" | "Morpheme"
 >;
 

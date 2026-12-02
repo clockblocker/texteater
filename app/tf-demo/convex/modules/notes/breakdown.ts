@@ -5,6 +5,10 @@ import type * as Dumling from "dumling/types";
 import { propagateMorphemes } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import { lemmaIdentityKey } from "../../../server/linguisticIdentity";
+import {
+	SCROLL_TARGET_LANGUAGE,
+	type SupportedTargetLanguage,
+} from "../../../shared/supported-target-language";
 import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import {
@@ -189,13 +193,19 @@ function shownKindAndTarget(piece: Dumrel.ShownMorpheme): {
 	}
 }
 
+const MORPHEME_POLICIES: Readonly<
+	Partial<Record<string, typeof germanMorphemePolicy>>
+> = {
+	de: germanMorphemePolicy,
+};
+
 /**
  * A Reading's Breakdown for its Note, or undefined when it has none to show.
- * The morphemes are Dumrel's propagation under German's policy (ADR 0051).
+ * The morphemes are Dumrel's propagation under the language's policy (ADR 0051).
  */
 export async function loadBreakdownView(
 	ctx: QueryCtx,
-	reading: Dumling.Reading<"de">,
+	reading: Dumling.Reading<SupportedTargetLanguage>,
 	knowledge: Dumrel.ReadingKnowledge,
 ): Promise<BreakdownView | undefined> {
 	const stored = knowledge.breakdown?.constituents;
@@ -208,29 +218,36 @@ export async function loadBreakdownView(
 				),
 			)
 		: undefined;
-	const owner = { breakdown: knowledge.breakdown, source: knowledge.source };
-	const lookup = await prefetchMorphemeSources(owner, (target) =>
-		loadPartSources(ctx, target),
-	);
-	const shown = propagateMorphemes(
-		{ reading, knowledge: owner },
-		lookup,
-		germanMorphemePolicy,
-	);
-	const morphemes = shown
-		? await Promise.all(
-				shown.map(async (piece) => {
-					const { kind, target } = shownKindAndTarget(piece);
-					return {
-						letters: piece.letters,
-						kind,
-						target: target
-							? await resolveTarget(ctx, target)
-							: null,
-					};
-				}),
-			)
-		: undefined;
+	const policy = MORPHEME_POLICIES[reading.lemma.language];
+	let morphemes: BreakdownView["morphemes"];
+	if (policy) {
+		const owner = {
+			breakdown: knowledge.breakdown,
+			source: knowledge.source,
+		};
+		const lookup = await prefetchMorphemeSources(owner, (target) =>
+			loadPartSources(ctx, target),
+		);
+		const shown = propagateMorphemes(
+			{ reading, knowledge: owner },
+			lookup,
+			policy,
+		);
+		morphemes = shown
+			? await Promise.all(
+					shown.map(async (piece) => {
+						const { kind, target } = shownKindAndTarget(piece);
+						return {
+							letters: piece.letters,
+							kind,
+							target: target
+								? await resolveTarget(ctx, target)
+								: null,
+						};
+					}),
+				)
+			: undefined;
+	}
 	if (!constituents && !morphemes) return undefined;
 	return {
 		...(constituents ? { constituents } : {}),
@@ -248,11 +265,16 @@ export async function loadBreakdownView(
 async function loadFormationsOfShadow(
 	ctx: QueryCtx,
 	shadowId: Id<"shadows">,
+	language?: string,
 ): Promise<FormationsView> {
-	const references = await ctx.db
-		.query("structuralShadowReferences")
-		.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowId))
-		.take(MAX_FORMATION_REFERENCES);
+	const [references, shadow] = await Promise.all([
+		ctx.db
+			.query("structuralShadowReferences")
+			.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowId))
+			.take(MAX_FORMATION_REFERENCES),
+		language ? Promise.resolve(null) : ctx.db.get(shadowId),
+	]);
+	const sortLocale = language ?? shadow?.language ?? SCROLL_TARGET_LANGUAGE;
 	const owners = new Map<string, "Constituents" | "Source">();
 	for (const { aspect, path, ownerReadingKey } of references) {
 		if (aspect === "breakdown" && path.startsWith("constituents."))
@@ -314,7 +336,7 @@ async function loadFormationsOfShadow(
 			readingId: reading._id,
 			canonicalForm: lemma.canonicalForm,
 			emojiDescription: unitReadingEmojiDescription(reading),
-			reflexive: storedReflexiveSlot(row?.knowledge),
+			reflexive: storedReflexiveSlot(row?.knowledge, lemma.language),
 			kind: lemma.kind,
 			target: { kind: "Reading", readingId: reading._id },
 		});
@@ -329,7 +351,7 @@ async function loadFormationsOfShadow(
 						formations: formations.sort((left, right) =>
 							left.canonicalForm.localeCompare(
 								right.canonicalForm,
-								"de",
+								sortLocale,
 							),
 						),
 					},
@@ -363,5 +385,5 @@ export async function loadFormations(
 			),
 		)
 		.unique();
-	return shadow ? loadFormationsOfShadow(ctx, shadow._id) : [];
+	return shadow ? loadFormationsOfShadow(ctx, shadow._id, base.language) : [];
 }

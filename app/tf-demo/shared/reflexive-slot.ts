@@ -24,14 +24,30 @@ type PatternComplement = {
 
 type ValencyPatternLike = readonly PatternComplement[];
 
+const LEXICAL_REFLEXIVE_LANGUAGES = new Set<string>(["de", "en", "nl"]);
+
+/**
+ * Whether a language uses lexical reflexive citations (`🪞` / reflexive
+ * pronoun slots in valency). Hebrew expresses reflexivity morphologically via
+ * the `HITPAEL` binyan rather than a separate reflexive slot.
+ */
+export function supportsLexicalReflexive(language: string): boolean {
+	return LEXICAL_REFLEXIVE_LANGUAGES.has(language);
+}
+
 /**
  * The Reading's Reflexive Slot from its accumulated Valency Patterns, or
- * null when no pattern carries a Reflexive complement.
+ * null when the language does not use lexical reflexives or no pattern carries
+ * a Reflexive complement.
  */
 export function reflexiveSlotOf(
 	valency: readonly ValencyPatternLike[] | undefined,
 	emojiDescription?: string,
+	language?: string,
 ): ReflexiveSlot | null {
+	if (language !== undefined && !supportsLexicalReflexive(language)) {
+		return null;
+	}
 	const patterns = valency ?? [];
 	for (const pattern of patterns) {
 		for (const complement of pattern) {

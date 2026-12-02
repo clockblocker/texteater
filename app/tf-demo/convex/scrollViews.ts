@@ -1,9 +1,11 @@
 import { v } from "convex/values";
 import { PAGE_SENTENCES, readerPages } from "../server/folios";
 import { MAX_SENTENCES_PER_SCROLL } from "../server/textSubmissionLimits";
+import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import type { Id } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
 import { loadCompleteOccurrenceMembers } from "./model/occurrenceAttestations";
+import { languageValidator } from "./model/validators";
 import {
 	projectSentenceViews,
 	sentenceViewValidator,
@@ -50,6 +52,7 @@ const scrollViewValidator = v.object({
 		scrollId: v.id("scrolls"),
 	}),
 	scrollId: v.id("scrolls"),
+	language: languageValidator,
 	submissionKey: v.string(),
 	/** The page a Scroll from a link came from, for the way back to it. */
 	originalUrl: v.optional(v.string()),
@@ -107,10 +110,12 @@ export const get = query({
 							q.eq("scrollId", scroll._id),
 						)
 						.take(MAX_SENTENCES_PER_SCROLL);
+		const scrollLanguage = scroll.language ?? SCROLL_TARGET_LANGUAGE;
 		const sentenceViews = await projectSentenceViews(
 			ctx,
 			sentences,
 			visitorId,
+			scrollLanguage,
 		);
 
 		return {
@@ -120,6 +125,7 @@ export const get = query({
 				scrollId: scroll._id,
 			},
 			scrollId: scroll._id,
+			language: scrollLanguage,
 			submissionKey: scroll.submissionKey,
 			...(scroll.link ? { originalUrl: scroll.link.url } : {}),
 			sourceText: scroll.sourceText,
@@ -175,7 +181,12 @@ export const page = query({
 					.lt("position", end),
 			)
 			.take(PAGE_SENTENCES);
-		return projectSentenceViews(ctx, sentences, visitorId);
+		return projectSentenceViews(
+			ctx,
+			sentences,
+			visitorId,
+			scroll.language ?? SCROLL_TARGET_LANGUAGE,
+		);
 	},
 });
 

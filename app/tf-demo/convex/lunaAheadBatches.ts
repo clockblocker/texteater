@@ -1,5 +1,9 @@
 import { v } from "convex/values";
 import { MAX_SENTENCES_PER_SCROLL } from "../server/textSubmissionLimits";
+import {
+	isPlainSentence,
+	SCROLL_TARGET_LANGUAGE,
+} from "../shared/supported-target-language";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
@@ -72,7 +76,7 @@ export async function scheduleLunaAheadBatch(
  * The first Segment of every routed unit of the Folio's Sentences, or of
  * the whole Scroll's, in reading order: where a click on it lands, those
  * of the first stretch a reader sees (`FIRST_STRETCH_CHARACTERS`) apart
- * from the rest. German Sentences only, and none whose segmentation
+ * from the rest. Target-language Sentences only, and none whose segmentation
  * failed; Unresolved units are left out.
  */
 export const unitsAhead = internalQuery({
@@ -85,9 +89,13 @@ export const unitsAhead = internalQuery({
 		rest: v.array(unitAheadValidator),
 	}),
 	handler: async (ctx, { scrollId, folioId }) => {
-		const folio = folioId ? await ctx.db.get(folioId) : null;
-		if (folioId && folio?.scrollId !== scrollId)
+		const [scroll, folio] = await Promise.all([
+			ctx.db.get(scrollId),
+			folioId ? ctx.db.get(folioId) : Promise.resolve(null),
+		]);
+		if (!scroll || (folioId && folio?.scrollId !== scrollId))
 			return { firstStretch: [], rest: [] };
+		const scrollLanguage = scroll.language ?? SCROLL_TARGET_LANGUAGE;
 		const sentences = await ctx.db
 			.query("sentences")
 			.withIndex("by_scroll_id_and_position", (q) =>
@@ -101,7 +109,8 @@ export const unitsAhead = internalQuery({
 			.take(MAX_SENTENCES_PER_SCROLL);
 		const unitsOf = (some: typeof sentences) =>
 			some.flatMap((sentence) =>
-				sentence.language !== "de" || sentence.segmentationFailed
+				isPlainSentence(sentence.language, scrollLanguage) ||
+				sentence.segmentationFailed
 					? []
 					: (sentence.units ?? []).flatMap(({ route, segments }) => {
 							const [first] = segments;

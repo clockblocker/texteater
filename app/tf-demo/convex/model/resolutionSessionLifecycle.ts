@@ -1,7 +1,7 @@
 import type { Infer } from "convex/values";
 import {
-	parseGermanLemma,
-	parseGermanReading,
+	parseSupportedLemma,
+	parseSupportedReading,
 } from "../../server/operationalParsing";
 import type { ResolutionContext } from "../../server/orchestrationPorts";
 import type { ResolutionSessionGuard } from "../../server/resolutionLifecycle";
@@ -41,7 +41,7 @@ export function parsedResolutionContext(
 		...context,
 		lemmaCandidates: context.lemmaCandidates.map(
 			({ lemma, foundUnder }) => ({
-				lemma: parseGermanLemma(lemma),
+				lemma: parseSupportedLemma(lemma),
 				foundUnder,
 			}),
 		),
@@ -84,7 +84,7 @@ export function createResolutionSessionLifecycle(
 								reading: {
 									resolution:
 										input.checkpoints.reading.resolution,
-									reading: parseGermanReading(
+									reading: parseSupportedReading(
 										input.checkpoints.reading.reading,
 									),
 								},

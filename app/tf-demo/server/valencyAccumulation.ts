@@ -7,6 +7,7 @@ import {
 } from "dumgen";
 import type * as Dumling from "dumling/types";
 import type * as Effect from "effect/Effect";
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import type { ClickEncounter } from "./clickResolution";
 
 /**
@@ -19,8 +20,8 @@ import type { ClickEncounter } from "./clickResolution";
  */
 export type ValencyAccumulator<R = never> = (input: {
 	readonly encounter: ClickEncounter;
-	readonly reading: Dumling.Reading<"de">;
-	readonly attestation: Dumling.Attestation<"de">;
+	readonly reading: Dumling.Reading<SupportedTargetLanguage>;
+	readonly attestation: Dumling.Attestation<SupportedTargetLanguage>;
 	/** The Reading's stored concrete Valency Patterns, possibly empty. */
 	readonly valency: AccumulateValencyInput["valency"];
 }) => Effect.Effect<ValencyAccumulation, never, R>;
@@ -34,7 +35,7 @@ export const dumgenValencyAccumulator: ValencyAccumulator<Jev | Luna> = (
 	input,
 ) =>
 	operations.knowledge.accumulateValency({
-		language: "de",
+		language: input.reading.lemma.language,
 		reading: input.reading,
 		attestation: input.attestation,
 		sentence: {

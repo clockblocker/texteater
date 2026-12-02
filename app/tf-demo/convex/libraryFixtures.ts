@@ -1,4 +1,5 @@
 import { v } from "convex/values";
+import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { insertSection, placeScroll } from "./model/codex";
@@ -110,12 +111,14 @@ async function seedContents(
 		if (item.kind === "Section") {
 			const childId = await insertSection(ctx, {
 				title: item.title,
+				language: SCROLL_TARGET_LANGUAGE,
 				placement,
 			});
 			await seedContents(ctx, childId, item.contents, itemKey);
 			continue;
 		}
 		const { scrollId } = await persistSubmittedScroll(ctx, {
+			language: SCROLL_TARGET_LANGUAGE,
 			submissionKey: itemKey,
 			sourceText: item.sentences.join(" "),
 			sentences: item.sentences.map((text, position) =>
@@ -143,6 +146,7 @@ export const seedNestedBook = internalMutation({
 		if (existing) return existing._id;
 		const bookId = await insertSection(ctx, {
 			title: NESTED_BOOK.title,
+			language: SCROLL_TARGET_LANGUAGE,
 			submissionKey: NESTED_BOOK_KEY,
 		});
 		await seedContents(ctx, bookId, NESTED_BOOK.contents, NESTED_BOOK_KEY);

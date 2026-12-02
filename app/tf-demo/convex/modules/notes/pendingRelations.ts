@@ -5,6 +5,7 @@ import { directSemanticRelationValues } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import { foldedCanonicalForm } from "../../../server/linguisticIdentity";
 
+import { isScrollLanguage } from "../../../shared/supported-target-language";
 import type { Id } from "../../_generated/dataModel";
 import { isResolvedPendingRecord } from "../../model/shadows";
 import { semanticRelationValidator } from "../../model/validators";
@@ -97,7 +98,7 @@ export function projectPendingRelations(
 }
 
 function isLanguage(value: unknown): value is Dumling.Language {
-	return value === "de" || value === "en" || value === "he";
+	return isScrollLanguage(value);
 }
 
 function isSemanticRelation(value: unknown): value is Dumrel.SemanticRelation {

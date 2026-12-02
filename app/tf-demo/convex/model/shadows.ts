@@ -5,7 +5,10 @@ import {
 	foldedCanonicalForm,
 	lemmaIdentityKey,
 } from "../../server/linguisticIdentity";
-import type { ScrollLanguage } from "../../shared/supported-target-language";
+import {
+	isScrollLanguage,
+	type ScrollLanguage,
+} from "../../shared/supported-target-language";
 import type { Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { syncDefinitionText } from "./definitionTexts";
@@ -115,7 +118,7 @@ function parseShadowDescriptor(value: unknown): ParseResult<ShadowDescriptor> {
 			"Unit Shadow language must be a non-empty exact string.",
 		);
 	}
-	if (language !== "de" && language !== "en" && language !== "he") {
+	if (!isScrollLanguage(language)) {
 		return parseFailure(`Unsupported Unit Shadow language: ${language}`);
 	}
 	const canonicalForm = parseNormalizedString(

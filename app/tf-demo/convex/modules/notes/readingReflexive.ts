@@ -3,6 +3,7 @@ import { v } from "convex/values";
 import {
 	type ReflexiveSlot,
 	reflexiveSlotOf,
+	supportsLexicalReflexive,
 } from "../../../shared/reflexive-slot";
 import type { QueryCtx } from "../../_generated/server";
 import { findAccumulatedKnowledge } from "../../model/knowledgeCoverage";
@@ -28,18 +29,22 @@ export const reflexiveSlotValidator = v.union(
  */
 export function storedReflexiveSlot(
 	knowledge: unknown,
+	language: string,
 	emojiDescription?: string,
 ): ReflexiveSlot | null {
+	if (!supportsLexicalReflexive(language)) return null;
 	if (!isRecord(knowledge) || !Array.isArray(knowledge.valency)) return null;
-	return reflexiveSlotOf(knowledge.valency, emojiDescription);
+	return reflexiveSlotOf(knowledge.valency, emojiDescription, language);
 }
 
 /** The Reflexive Slot of a stored Reading, from its accumulated Knowledge. */
 export async function loadReflexiveSlot(
 	ctx: QueryCtx,
 	readingKey: string,
+	language: string,
 	emojiDescription?: string,
 ): Promise<ReflexiveSlot | null> {
+	if (!supportsLexicalReflexive(language)) return null;
 	const row = await findAccumulatedKnowledge(ctx, readingKey);
-	return storedReflexiveSlot(row?.knowledge, emojiDescription);
+	return storedReflexiveSlot(row?.knowledge, language, emojiDescription);
 }

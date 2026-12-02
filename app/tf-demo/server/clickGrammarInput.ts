@@ -1,3 +1,4 @@
+import { isSupportedTargetLanguage } from "../shared/supported-target-language";
 import type {
 	ClickGrammarInput,
 	ClickGrammarSentence,
@@ -12,15 +13,20 @@ import {
 	unitsByMember,
 } from "./storedSegments";
 
-/** A stored German Sentence as Grammar reads it. */
+/** A stored Sentence in a supported target language as Grammar reads it. */
 export function clickSentenceOf(
 	stored: PersistedSentence,
 ): ClickGrammarSentence {
-	if (stored.language !== "de") {
-		throw new Error("Only German click resolution is enabled in tf-demo.");
+	if (!isSupportedTargetLanguage(stored.language)) {
+		throw new Error(
+			`Click resolution is not enabled for language "${stored.language}" in tf-demo.`,
+		);
 	}
 	assertStoredSentence(stored);
-	return encounterSentenceOf(stored);
+	return encounterSentenceOf({
+		...stored,
+		language: stored.language,
+	});
 }
 
 /**

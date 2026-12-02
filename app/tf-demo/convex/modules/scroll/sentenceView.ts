@@ -1,7 +1,11 @@
 import { v } from "convex/values";
 import { unitsByMember } from "../../../server/storedSegments";
 import { coreGender } from "../../../shared/grammatical-gender";
-import { isPlainSentence } from "../../../shared/supported-target-language";
+import {
+	isPlainSentence,
+	SCROLL_TARGET_LANGUAGE,
+	type ScrollLanguage,
+} from "../../../shared/supported-target-language";
 
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
@@ -63,13 +67,17 @@ export async function projectSentenceViews(
 	ctx: QueryCtx,
 	sentences: readonly Doc<"sentences">[],
 	visitorId: string,
+	scrollTargetLanguage: ScrollLanguage = SCROLL_TARGET_LANGUAGE,
 ) {
 	if (sentences.length === 0) return [];
 	const prepared = await Promise.all(
 		sentences.map(async (sentence) => {
 			// A Plain Sentence, unprocessed ones included, has no Segments to load
 			// or encounter, so a long plain Scroll costs one read per Sentence.
-			const plain = isPlainSentence(sentence.language);
+			const plain = isPlainSentence(
+				sentence.language,
+				scrollTargetLanguage,
+			);
 			const [segments, encounteredSegmentIds] = plain
 				? [[], new Set<Id<"segments">>()]
 				: await Promise.all([
@@ -219,8 +227,14 @@ export async function projectSentenceView(
 	ctx: QueryCtx,
 	sentence: Doc<"sentences">,
 	visitorId: string,
+	scrollTargetLanguage: ScrollLanguage = SCROLL_TARGET_LANGUAGE,
 ) {
-	const [view] = await projectSentenceViews(ctx, [sentence], visitorId);
+	const [view] = await projectSentenceViews(
+		ctx,
+		[sentence],
+		visitorId,
+		scrollTargetLanguage,
+	);
 	if (!view) throw new Error("Expected a projected Sentence view.");
 	return view;
 }

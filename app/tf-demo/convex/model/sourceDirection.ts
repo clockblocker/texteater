@@ -47,7 +47,7 @@ function linkRouteOf(value: unknown): LinkRoute | undefined {
 }
 
 /** A Unit Shadow names every Lemma of its route and folded Canonical Form. */
-function routeNamesLemma(route: LinkRoute, lemma: Dumling.Lemma<"de">) {
+function routeNamesLemma(route: LinkRoute, lemma: Dumling.Lemma) {
 	return (
 		route.language === lemma.language &&
 		route.family === lemma.family &&
@@ -75,7 +75,7 @@ function sourceTargetOf(change: unknown): unknown {
  * still a pending Shadow has no stored Readings, so it never conflicts.
  */
 export function backPointingBase(
-	owner: Dumling.Lemma<"de">,
+	owner: Dumling.Lemma,
 	bases: readonly StoredBaseKnowledge[],
 ): StoredBaseKnowledge | undefined {
 	const ownerKey = lemmaIdentityKey(owner);
@@ -92,7 +92,7 @@ export function backPointingBase(
 /** The Knowledge rows of every stored Reading of a Lemma the target names. */
 async function loadBaseKnowledge(
 	ctx: QueryCtx,
-	owner: Dumling.Lemma<"de">,
+	owner: Dumling.Lemma,
 	target: unknown,
 ): Promise<StoredBaseKnowledge[]> {
 	const route = linkRouteOf(target);
@@ -144,7 +144,7 @@ async function loadBaseKnowledge(
  */
 export async function backPointingSourceBase(
 	ctx: QueryCtx,
-	owner: Dumling.Lemma<"de">,
+	owner: Dumling.Lemma,
 	change: unknown,
 ): Promise<StoredBaseKnowledge | undefined> {
 	const target = sourceTargetOf(change);
@@ -160,7 +160,7 @@ export async function backPointingSourceBase(
  */
 export async function withoutBackPointingSource<TChange>(
 	ctx: QueryCtx,
-	owner: { readonly reading: Dumling.Reading<"de">; readonly key: string },
+	owner: { readonly reading: Dumling.Reading; readonly key: string },
 	changes: readonly TChange[],
 ): Promise<TChange[]> {
 	const kept: TChange[] = [];

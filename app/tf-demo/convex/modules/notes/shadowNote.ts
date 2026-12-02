@@ -201,6 +201,7 @@ async function loadShadowInspection(
 		candidates: candidates.sort((left, right) =>
 			`${left.canonicalForm}\0${left.family}\0${left.kind}\0${left.lemmaId}`.localeCompare(
 				`${right.canonicalForm}\0${right.family}\0${right.kind}\0${right.lemmaId}`,
+				descriptor.language,
 			),
 		),
 	};
@@ -280,7 +281,11 @@ type ShadowReferenceRows = {
 /** An owner Reading's stored rows; null where a row is missing. */
 type ShadowReferenceOwner = {
 	readonly reading: Pick<Doc<"readings">, "_id" | "emojiDescription"> | null;
-	readonly lemma: Pick<Doc<"lemmas">, "family" | "canonicalForm"> | null;
+	readonly lemma:
+		| (Pick<Doc<"lemmas">, "family" | "canonicalForm"> & {
+				readonly language?: Doc<"lemmas">["language"];
+		  })
+		| null;
 	readonly knowledge: Pick<
 		Doc<"accumulatedKnowledge">,
 		"_id" | "knowledge"
@@ -531,7 +536,10 @@ export function buildShadowReferencePage(
 				readingId: reading._id,
 				canonicalForm: lemma.canonicalForm,
 				emojiDescription: unitReadingEmojiDescription(reading),
-				reflexive: storedReflexiveSlot(knowledge?.knowledge),
+				reflexive: storedReflexiveSlot(
+					knowledge?.knowledge,
+					lemma.language ?? shadow.language,
+				),
 				target: { kind: "Reading", readingId: reading._id },
 			},
 			pendingRelations: [],

@@ -6,6 +6,7 @@ import {
 	definitionTextStateValidator,
 	detectedLanguageValidator,
 	fusionValidator,
+	languageValidator,
 	orthographyValidator,
 	scrollOriginValidator,
 	segmentResolutionStateValidator,
@@ -37,6 +38,8 @@ export const scrollTables = {
 	 */
 	sections: defineTable({
 		title: v.string(),
+		/** The Section's target language; absent on legacy docs (defaults to `SCROLL_TARGET_LANGUAGE`). */
+		language: v.optional(languageValidator),
 		placement: v.optional(codexPlacementValidator),
 		/**
 		 * The Scrolls anywhere under it. A Section is done for a Visitor once
@@ -53,6 +56,8 @@ export const scrollTables = {
 
 	scrolls: defineTable({
 		title: v.optional(v.string()),
+		/** The Scroll's target language; absent on legacy docs (defaults to `SCROLL_TARGET_LANGUAGE`). */
+		language: v.optional(languageValidator),
 		submissionKey: v.string(),
 		/** What was submitted: the pasted text, or the link a Scroll came from. */
 		sourceText: v.string(),

@@ -4,6 +4,7 @@ import type * as Dumrel from "dumrel/types";
 import { MAX_IDENTIFIER_LENGTH } from "../server/identifiers";
 import { foldedCanonicalForm } from "../server/linguisticIdentity";
 
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import type { Doc } from "./_generated/dataModel";
 import {
 	internalMutation,
@@ -199,7 +200,7 @@ function proposalKey(
 /** A stored target whose Family and Kind name a Dumling Lemma route is a Unit Shadow. */
 function isUnitShadow(
 	target: Infer<typeof relationTargetShadowValidator>,
-): target is Dumrel.UnitShadow & { language: "de" } {
+): target is Dumrel.UnitShadow & { language: SupportedTargetLanguage } {
 	return isLemmaRoute(target.language, target.family, target.kind);
 }
 

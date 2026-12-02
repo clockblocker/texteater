@@ -21,6 +21,7 @@ import {
 } from "@/lib/command-scheduler";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import type { ScrollLanguage } from "../../shared/supported-target-language";
 import {
 	MAX_TEXT_FILE_BYTES,
 	TEXT_FILE_TOO_LARGE_MESSAGE,
@@ -51,6 +52,7 @@ interface TextFileSubmissionDependencies {
 		readonly visitorId: string;
 		readonly storageId: Id<"_storage">;
 		readonly fileName: string;
+		readonly language?: ScrollLanguage;
 	}) => Promise<TextFileResult>;
 }
 
@@ -65,6 +67,7 @@ export function scheduleTextFileSubmission(
 	request: {
 		readonly visitorId: string;
 		readonly file: File;
+		readonly language?: ScrollLanguage;
 	},
 	deps: TextFileSubmissionDependencies,
 ) {
@@ -112,6 +115,9 @@ export function scheduleTextFileSubmission(
 					visitorId: request.visitorId,
 					storageId,
 					fileName: request.file.name,
+					...(request.language === undefined
+						? {}
+						: { language: request.language }),
 				}),
 			);
 		}),

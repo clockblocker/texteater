@@ -7,6 +7,7 @@ import {
 	lemmaIdentityKey,
 	readingIdentityKey,
 } from "../../server/linguisticIdentity";
+import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { pendingRecordLocatorIndexKey } from "../model/dumdictPendingIndexes";
@@ -66,10 +67,10 @@ export function withoutSemanticRelationTargets(value: unknown): unknown {
  * planned changes parsed at the write boundary, and every Knowledge Change
  * revalidates the Knowledge it extends against its Reading.
  */
-export function storedReadingEntry(stored: {
-	readonly entry: CompactReadingEntry;
-}): ReadingEntry<"de"> {
-	return structuredClone(stored.entry) as unknown as ReadingEntry<"de">;
+export function storedReadingEntry<
+	L extends SupportedTargetLanguage = SupportedTargetLanguage,
+>(stored: { readonly entry: CompactReadingEntry }): ReadingEntry<L> {
+	return structuredClone(stored.entry) as unknown as ReadingEntry<L>;
 }
 
 export function pendingLocatorKey(recordValue: unknown): string {
@@ -304,15 +305,16 @@ async function loadCanonicalReadingKnowledge(
 async function dictionaryLemmasWithCanonicalForm(
 	ctx: ServerCtx,
 	canonicalForm: string,
+	language: SupportedTargetLanguage,
 ) {
 	const lemmas = await ctx.db
 		.query("lemmas")
 		.withIndex("by_shadow_descriptor", (q) =>
 			q
-				.eq("language", "de")
+				.eq("language", language)
 				.eq(
 					"foldedCanonicalForm",
-					foldedCanonicalForm({ language: "de", canonicalForm }),
+					foldedCanonicalForm({ language, canonicalForm }),
 				),
 		)
 		.take(MAX_CLEANUP_CANDIDATE_LEMMAS + 1);
@@ -342,6 +344,7 @@ async function dictionaryLemmasWithCanonicalForm(
 export async function loadRelationNeighbourhood(
 	ctx: ServerCtx,
 	seeds: {
+		readonly language: SupportedTargetLanguage;
 		readonly sourceReadingKeys?: readonly string[];
 		readonly sourceLemmaKeys?: readonly string[];
 		readonly targetReadingKeys?: readonly string[];
@@ -349,6 +352,7 @@ export async function loadRelationNeighbourhood(
 		readonly targetCanonicalForms: readonly string[];
 	},
 ) {
+	const { language } = seeds;
 	const targetReadingKeys = seeds.targetReadingKeys ?? [];
 	const targetLemmaKeys = seeds.targetLemmaKeys ?? [];
 	const lemmas = new Map<Id<"lemmas">, Doc<"lemmas">>();
@@ -381,7 +385,9 @@ export async function loadRelationNeighbourhood(
 			uniqueBoundedKeys(
 				seeds.targetCanonicalForms,
 				"Relation neighbourhood Shadow loading",
-			).map((form) => dictionaryLemmasWithCanonicalForm(ctx, form)),
+			).map((form) =>
+				dictionaryLemmasWithCanonicalForm(ctx, form, language),
+			),
 		),
 	]);
 	for (const lemma of keyed) addLemma(lemma?.canonical);

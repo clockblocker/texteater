@@ -86,7 +86,6 @@ export async function runFolio(
 	return Effect.runPromise(
 		processFolio({
 			dumgen: operations,
-			language: "de",
 			hasTime: () => true,
 			port: options.port ?? portOf(t, folioId, folio?.run ?? 0),
 		}).pipe(Effect.provide(intakeDumgen(options.jev ?? fakeJev()))),

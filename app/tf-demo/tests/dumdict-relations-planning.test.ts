@@ -173,6 +173,7 @@ describe("tf-demo Dumdict relation planning", () => {
 		await expect(
 			readingEntryContext(t, {
 				intent: "applyGeneratedKnowledge",
+				language: "de",
 				lemmaKey: lemmaIdentityKey(gehenReading.lemma),
 				readingKey: readingIdentityKey(gehenReading),
 				pendingLocatorKeys: [],
@@ -196,6 +197,7 @@ describe("tf-demo Dumdict relation planning", () => {
 		await expect(
 			readingEntryContext(t, {
 				intent: "applyGeneratedKnowledge",
+				language: "de",
 				lemmaKey: lemmaIdentityKey(gehenReading.lemma),
 				readingKey: readingIdentityKey(gehenReading),
 				pendingLocatorKeys: [],

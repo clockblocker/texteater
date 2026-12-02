@@ -1,5 +1,9 @@
 import { v } from "convex/values";
 import { reflexiveSlotOf } from "../../../shared/reflexive-slot";
+import {
+	isSupportedTargetLanguage,
+	type SupportedTargetLanguage,
+} from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import {
@@ -15,7 +19,11 @@ import {
 	presentLemma,
 	presentSurface,
 } from "../../model/presentedDumling";
-import { familyValidator, kindValidator } from "../../model/validators";
+import {
+	familyValidator,
+	kindValidator,
+	supportedTargetLanguageValidator,
+} from "../../model/validators";
 import { formationsValidator, loadFormations } from "./breakdown";
 import { loadReadingFrame, readingFrameValidator } from "./readingFrame";
 import { loadReflexiveSlot, reflexiveSlotValidator } from "./readingReflexive";
@@ -46,7 +54,7 @@ const lemmaTargetValidator = v.object({
 
 const surfaceTargetValidator = v.object({
 	kind: v.literal("Surface"),
-	language: v.literal("de"),
+	language: supportedTargetLanguageValidator,
 	normalizedSurface: v.string(),
 });
 
@@ -166,7 +174,7 @@ type RouteNoteTarget =
 	  }
 	| {
 			readonly kind: "Surface";
-			readonly language: "de";
+			readonly language: SupportedTargetLanguage;
 			readonly normalizedSurface: string;
 			readonly activeAnalysisKey?: Id<"surfaces">;
 			readonly activeReadingId?: Id<"readings">;
@@ -203,12 +211,13 @@ async function loadAttestationRouteNote(
 	const occurrence = await loadOccurrenceAttestation(ctx, attestationId);
 	if (!occurrence) return null;
 	if (
-		occurrence.surface.language !== "de" ||
+		!isSupportedTargetLanguage(occurrence.surface.language) ||
 		occurrence.surface.language !== occurrence.lemma.language ||
 		!isUnitReadingFamily(occurrence.lemma.family)
 	) {
 		return null;
 	}
+	const language = occurrence.surface.language;
 	const [scroll, valency] = await Promise.all([
 		ctx.db.get(occurrence.sentence.scrollId),
 		loadReadingFrame(ctx, occurrence.reading.readingKey),
@@ -235,7 +244,7 @@ async function loadAttestationRouteNote(
 		presented: presentAttestation(occurrence.publicAttestation),
 		surfaceTarget: {
 			kind: "Surface" as const,
-			language: "de" as const,
+			language,
 			normalizedSurface: occurrence.surface.normalizedSurface,
 		},
 		reading: {
@@ -243,6 +252,7 @@ async function loadAttestationRouteNote(
 			reflexive: reflexiveSlotOf(
 				valency ?? undefined,
 				occurrence.reading.emojiDescription,
+				language,
 			),
 			valency,
 			target: {
@@ -255,7 +265,7 @@ async function loadAttestationRouteNote(
 
 async function loadSurfaceRouteNote(
 	ctx: QueryCtx,
-	language: "de",
+	language: SupportedTargetLanguage,
 	normalizedSurface: string,
 	contextCursor?: string,
 	activeAnalysisKey?: Id<"surfaces">,
@@ -312,6 +322,7 @@ async function loadSurfaceRouteNote(
 	analyses.sort((left, right) =>
 		`${left.presented.lemma.family}\0${left.presented.lemma.kind}\0${left.presented.lemma.canonicalForm}\0${left.analysisKey}`.localeCompare(
 			`${right.presented.lemma.family}\0${right.presented.lemma.kind}\0${right.presented.lemma.canonicalForm}\0${right.analysisKey}`,
+			language,
 		),
 	);
 	return {
@@ -325,6 +336,7 @@ async function loadSurfaceRouteNote(
 						ctx,
 						activeReadingId,
 						analyses.map(({ lemmaId }) => lemmaId),
+						language,
 					),
 		continueCursor: page.continueCursor,
 		isDone: page.isDone,
@@ -336,6 +348,7 @@ async function loadActiveReading(
 	ctx: QueryCtx,
 	readingId: Id<"readings">,
 	lemmaIds: readonly Id<"lemmas">[],
+	language: SupportedTargetLanguage,
 ) {
 	const reading = await ctx.db.get(readingId);
 	if (!reading || !lemmaIds.includes(reading.lemmaId)) return null;
@@ -349,6 +362,7 @@ async function loadActiveReading(
 		reflexive: reflexiveSlotOf(
 			valency ?? undefined,
 			reading.emojiDescription,
+			language,
 		),
 		valency,
 	};
@@ -470,6 +484,7 @@ async function loadLemmaRouteNote(
 					reflexive: await loadReflexiveSlot(
 						ctx,
 						reading.readingKey,
+						lemma.language,
 						reading.emojiDescription,
 					),
 					target: {
@@ -491,7 +506,8 @@ async function loadLemmaRouteNote(
 		formations,
 		connections: {
 			surfaces: surfaces.flatMap((surface) =>
-				surface.language === "de" && lemma.language === "de"
+				isSupportedTargetLanguage(surface.language) &&
+				surface.language === lemma.language
 					? [
 							{
 								surfaceId: surface._id,
@@ -501,7 +517,7 @@ async function loadLemmaRouteNote(
 								kind: lemma.kind,
 								target: {
 									kind: "Surface" as const,
-									language: "de" as const,
+									language: surface.language,
 									normalizedSurface:
 										surface.normalizedSurface,
 								},

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { readingIdentityKey } from "../server/linguisticIdentity";
-import { parseGermanReading } from "../server/operationalParsing";
+import { parseSupportedReading } from "../server/operationalParsing";
 import { type MutationCtx, mutation } from "./_generated/server";
 import { createDumdictTransaction } from "./model/dumdictTransaction";
 import { readingValue } from "./model/occurrenceAttestations";
@@ -28,7 +28,7 @@ export const followGrammaticalAlternative = mutation({
 		const reading = await ctx.db.get(sourceReadingId);
 		const lemma = reading ? await ctx.db.get(reading.lemmaId) : null;
 		if (!reading || !lemma) throw new Error("Reading not found.");
-		const source = parseGermanReading(readingValue(reading, lemma));
+		const source = parseSupportedReading(readingValue(reading, lemma));
 		const selected = reviewedAlternatives(source.lemma).find(
 			(alternative) =>
 				readingIdentityKey(alternative.reading) === readingKey,
@@ -40,7 +40,9 @@ export const followGrammaticalAlternative = mutation({
 			);
 		const existing = await destination(ctx, readingKey);
 		if (existing) return existing;
-		const stored = await createDumdictTransaction(ctx).ensureReadingEntry({
+		const stored = await createDumdictTransaction(ctx, {
+			language: source.lemma.language,
+		}).ensureReadingEntry({
 			entry: {
 				reading: selected.reading,
 				attestedTranslations: [],

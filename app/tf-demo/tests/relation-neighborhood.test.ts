@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { projectReadingValue } from "../convex/modules/notes/projections";
 import {
-	parseStoredGermanLemma,
+	parseStoredLemma,
 	relationsOf,
 } from "../convex/modules/notes/relationNeighborhood";
 
@@ -70,10 +70,10 @@ test("groups a Reading's own edges by relation in edge order", () => {
 		]),
 	).toEqual({
 		synonym: [
-			parseStoredGermanLemma(noun("Haus", "Neut")),
-			parseStoredGermanLemma(noun("Gebäude", "Neut")),
+			parseStoredLemma(noun("Haus", "Neut")),
+			parseStoredLemma(noun("Gebäude", "Neut")),
 		],
-		hypernym: [parseStoredGermanLemma(noun("Ufer", "Neut"))],
+		hypernym: [parseStoredLemma(noun("Ufer", "Neut"))],
 	});
 });
 
@@ -92,7 +92,7 @@ test("a Reading target resolves to its unit and switches to Reading mode", () =>
 test("a Lemma target resolves to its parsed Lemma and stays in Lemma mode", () => {
 	const built = relations([edge("synonym", { targetLemmaId: "lemma:haus" })]);
 	expect(built).toEqual({
-		synonym: [parseStoredGermanLemma(noun("Haus", "Neut"))],
+		synonym: [parseStoredLemma(noun("Haus", "Neut"))],
 	});
 	expect(built).not.toHaveProperty("targetKind");
 });
@@ -118,7 +118,7 @@ test("a missing target is skipped when the neighbourhood is truncated", () => {
 			],
 			{ truncated: true },
 		),
-	).toEqual({ synonym: [parseStoredGermanLemma(noun("Haus", "Neut"))] });
+	).toEqual({ synonym: [parseStoredLemma(noun("Haus", "Neut"))] });
 });
 
 test("a missing target throws when the neighbourhood is complete", () => {

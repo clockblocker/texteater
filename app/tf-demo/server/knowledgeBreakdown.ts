@@ -5,6 +5,7 @@ import { parseReadingKnowledge } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import type {
 	KnowledgeFailure,
 	KnowledgeProduction,
@@ -41,7 +42,7 @@ const BREAKDOWN_FAMILIES: ReadonlySet<string> = new Set([
  * so neither segmenter runs on it (ADR 0021).
  */
 export function asksBreakdown(
-	reading: { readonly lemma: Dumling.Lemma<"de"> },
+	reading: { readonly lemma: Dumling.Lemma<SupportedTargetLanguage> },
 	options: { readonly topUpOnly: boolean; readonly knowledge: unknown },
 ): boolean {
 	const { lemma } = reading;
@@ -91,7 +92,7 @@ type ModelFailure = {
 /** The two segmenters a run reaches, Dumgen's in production and fakes in tests. */
 export type Segmenters<R> = {
 	readonly inConstituents: (input: {
-		readonly reading: Dumling.Reading<"de">;
+		readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 		readonly sentence?: string;
 	}) => Effect.Effect<
 		| {
@@ -103,7 +104,7 @@ export type Segmenters<R> = {
 		R
 	>;
 	readonly inMorphemes: (input: {
-		readonly reading: Dumling.Reading<"de">;
+		readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 		readonly sentence?: string;
 	}) => Effect.Effect<readonly ProducedPiece[], ModelFailure, R>;
 };
@@ -129,7 +130,7 @@ function failed(
  * run still publishes.
  */
 function contributed(
-	reading: Dumling.Reading<"de">,
+	reading: Dumling.Reading<SupportedTargetLanguage>,
 	part: BreakdownPart,
 	pieces: readonly ProducedPiece[],
 ): Produced {
@@ -151,7 +152,7 @@ function contributed(
 }
 
 /** A bottom word's morphemes are split only on a single-word Lexeme. */
-const isSingleWordLexeme = (lemma: Dumling.Lemma<"de">) =>
+const isSingleWordLexeme = (lemma: Dumling.Lemma<SupportedTargetLanguage>) =>
 	lemma.family === "Lexeme" && !/\s/u.test(lemma.canonicalForm);
 
 /**
@@ -164,7 +165,7 @@ export const produceBreakdown = Effect.fn(
 )(function* <R>(
 	segmenters: Segmenters<R>,
 	input: {
-		readonly reading: Dumling.Reading<"de">;
+		readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 		readonly sentence?: string;
 	},
 ): Effect.fn.Return<Produced, never, R> {
@@ -209,7 +210,7 @@ export const withBreakdown = Effect.fn("KnowledgeBreakdown.withBreakdown")(
 		segmenters: Segmenters<RS>,
 		produce: Effect.Effect<KnowledgeProduction, E, R>,
 		input: {
-			readonly reading: Dumling.Reading<"de">;
+			readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 			readonly breakdown: boolean;
 			readonly sentence?: string;
 		},

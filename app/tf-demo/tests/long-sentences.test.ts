@@ -130,6 +130,7 @@ const runProcessFolio = (
 test("a Folio processes a Sentence over the bound as one German Sentence", async () => {
 	const jev = fakeJev();
 	const window = {
+		language: "de",
 		sentences: [
 			{ sentenceId: "s0", paragraph: 0, stitchedText: "Er gibt auf." },
 			{ sentenceId: "s1", paragraph: 0, stitchedText: LONG },
@@ -139,7 +140,6 @@ test("a Folio processes a Sentence over the bound as one German Sentence", async
 	const stored: ProcessedSentence[] = [];
 	const end = await runProcessFolio(jev, {
 		dumgen: operations,
-		language: "de",
 		hasTime: () => true,
 		port: {
 			nextWindow: async () => windows.shift() ?? null,
@@ -181,6 +181,7 @@ test("a Folio's Sentence of nearly 2,000 characters reaches segment.inUnits whol
 	const jev = fakeJev();
 	const windows: FolioWindow[] = [
 		{
+			language: "de",
 			sentences: [
 				{ sentenceId: "s0", paragraph: 0, stitchedText: NEARLY_PART },
 			],
@@ -189,7 +190,6 @@ test("a Folio's Sentence of nearly 2,000 characters reaches segment.inUnits whol
 	const stored: ProcessedSentence[] = [];
 	await runProcessFolio(jev, {
 		dumgen: operations,
-		language: "de",
 		hasTime: () => true,
 		port: {
 			nextWindow: async () => windows.shift() ?? null,
@@ -219,6 +219,7 @@ test("a Sentence too long to store its Segments stays an undetermined Plain Sent
 	expect(huge.length).toBeGreaterThan(MAX_SEGMENTS_PER_SENTENCE);
 	const windows: FolioWindow[] = [
 		{
+			language: "de",
 			sentences: [
 				{
 					sentenceId: "s0",
@@ -232,7 +233,6 @@ test("a Sentence too long to store its Segments stays an undetermined Plain Sent
 	const stored: ProcessedSentence[] = [];
 	await runProcessFolio(jev, {
 		dumgen: operations,
-		language: "de",
 		hasTime: () => true,
 		port: {
 			nextWindow: async () => windows.shift() ?? null,

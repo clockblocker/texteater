@@ -13,6 +13,7 @@ import {
 } from "../server/linkIntake";
 import { executeResolutionSession } from "../server/resolutionSessionExecution";
 import { submittedLink } from "../shared/submitted-link";
+import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import { internal } from "./_generated/api";
 import { action, internalAction } from "./_generated/server";
 import { orchestratorFor } from "./model/clickOrchestrator";
@@ -59,14 +60,18 @@ export const submitText = action({
 	},
 	returns: submitTextResultValidator,
 	handler: async (ctx, args): Promise<SubmitTextActionResult> => {
-		const language = args.language ?? "de";
+		const language = args.language ?? SCROLL_TARGET_LANGUAGE;
 		const unsupported = unsupportedLanguageMessage(language);
 		if (unsupported !== undefined)
 			return { status: "Rejected", message: unsupported };
 		// A Scroll submitted before re-runs from its stored Extracted Text.
 		const stored = await ctx.runQuery(
 			internal.persistence.storedExtractedText,
-			{ submissionKey: args.submissionKey, sourceText: args.sourceText },
+			{
+				submissionKey: args.submissionKey,
+				sourceText: args.sourceText,
+				language,
+			},
 		);
 		return analyzeScroll(ctx, {
 			...args,
@@ -95,25 +100,34 @@ export const submitLink = action({
 	args: {
 		link: v.string(),
 		visitorId: v.string(),
+		language: v.optional(languageValidator),
 		inspectionVisitorId: v.optional(v.string()),
 	},
 	returns: submitLinkResultValidator,
 	handler: async (ctx, args): Promise<SubmitLinkActionResult> => {
+		const language = args.language ?? SCROLL_TARGET_LANGUAGE;
+		const unsupported = unsupportedLanguageMessage(language);
+		if (unsupported !== undefined)
+			return { status: "Rejected", message: unsupported };
 		const link = submittedLink(args.link);
 		if (link === undefined)
 			return { status: "Rejected", message: LINK_REJECTED_MESSAGE };
 		const submission = {
-			submissionKey: `link:v1:${args.visitorId}:${link}`,
+			submissionKey: `link:v1:${args.visitorId}:${language}:${link}`,
 			sourceText: link,
 			visitorId: args.visitorId,
 			...(args.inspectionVisitorId === undefined
 				? {}
 				: { inspectionVisitorId: args.inspectionVisitorId }),
-			language: "de" as const,
+			language,
 		};
 		const stored = await ctx.runQuery(
 			internal.persistence.storedExtractedText,
-			{ submissionKey: submission.submissionKey, sourceText: link },
+			{
+				submissionKey: submission.submissionKey,
+				sourceText: link,
+				language,
+			},
 		);
 		if (stored !== null) {
 			const extractedText = parseScroll(stored);

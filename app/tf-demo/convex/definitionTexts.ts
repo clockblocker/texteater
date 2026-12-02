@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 
+import { isScrollLanguage } from "../shared/supported-target-language";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
@@ -53,10 +54,7 @@ async function readSyncSnapshot(
 			? { materializedDefinition: row.materializedDefinition }
 			: {}),
 		...(row.scrollId ? { scrollId: row.scrollId } : {}),
-		language:
-			language === "de" || language === "en" || language === "he"
-				? language
-				: null,
+		language: isScrollLanguage(language) ? language : null,
 	};
 }
 

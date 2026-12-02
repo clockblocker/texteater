@@ -10,6 +10,7 @@ import type {
 } from "dumgen";
 import type * as Dumling from "dumling/types";
 import * as Effect from "effect/Effect";
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import {
 	type ClickGrammarInput,
 	type ClickGrammarSentence,
@@ -86,7 +87,7 @@ export function dumgenGrammarInput(
 		? input.units.map(dumgenUnit)
 		: [stored];
 	return {
-		language: "de",
+		language: input.sentence.language,
 		sentence: dumgenSentence(input.sentence, units),
 		unit: stored,
 		neighbours: input.neighbours,
@@ -117,7 +118,7 @@ export function dumgenGrammarInput(
 export function dumgenClickResolution<R>(
 	dumgen: () => ClickDumgen<R>,
 	optionallyReflexive: (
-		lemma: Dumling.Lemma<"de">,
+		lemma: Dumling.Lemma<SupportedTargetLanguage>,
 	) => Promise<readonly string[]> = async () => [],
 	ensureReady?: Effect.Effect<void>,
 ): ClickResolution<R> {
@@ -129,7 +130,7 @@ export function dumgenClickResolution<R>(
 		if (!grammarInput)
 			return {
 				decision: "Unresolved" as const,
-				language: "de" as const,
+				language: input.sentence.language,
 			};
 		// Handed over when a click needs it, so a click that reuses a
 		// committed occurrence needs no model key.
@@ -148,7 +149,7 @@ export function dumgenClickResolution<R>(
 		const unit = {
 			segments: [...encounter.target.memberSegmentIndices],
 			route: {
-				language: "de",
+				language: encounter.sentence.language,
 				family: encounter.target.family,
 				kind: encounter.target.kind,
 			},
@@ -173,7 +174,9 @@ export function dumgenClickResolution<R>(
 }
 
 /** Whether an Attestation's valency evidence names a lexical reflexive (ADR 0052). */
-const holdsReflexive = (attestation: Dumling.Attestation<"de">) =>
+const holdsReflexive = (
+	attestation: Dumling.Attestation<SupportedTargetLanguage>,
+) =>
 	"valencyEvidence" in attestation &&
 	attestation.valencyEvidence.some(
 		({ complement }) => complement.kind === "Reflexive",
@@ -188,7 +191,7 @@ function clickReadingOf(
 		return {
 			decision: "CatalogMiss",
 			stage: "resolve.reading",
-			route: `de/${result.route.family}/${result.route.kind}`,
+			route: `${input.lemma.language}/${result.route.family}/${result.route.kind}`,
 			message: result.message,
 		};
 	return result._tag === "Reuse"
@@ -215,18 +218,21 @@ function clickGrammarOf(
 	unit: Unit,
 ) {
 	if (result._tag === "Unresolved")
-		return { decision: "Unresolved" as const, language: "de" as const };
+		return {
+			decision: "Unresolved" as const,
+			language: input.sentence.language,
+		};
 	if (result._tag === "CatalogMiss")
 		return {
 			decision: "CatalogMiss" as const,
 			stage: "resolve.grammar",
-			route: `de/${result.route.family}/${result.route.kind}`,
+			route: `${input.sentence.language}/${result.route.family}/${result.route.kind}`,
 			message: result.message,
 		};
 	const { lemma } = result.attestation.surface;
 	const grammar: ResolvedGrammar = {
 		decision: "Resolved",
-		language: "de",
+		language: lemma.language,
 		encounter: {
 			sentence: encounterSentence(input.sentence),
 			target: {

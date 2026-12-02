@@ -1,6 +1,11 @@
 import { type Infer, v } from "convex/values";
 import type { ProcessedSentence } from "../../server/folioIntake";
 import { cutFolios, savesOf, windowsOf } from "../../server/folios";
+import {
+	isSupportedTargetLanguage,
+	SCROLL_TARGET_LANGUAGE,
+	type SupportedTargetLanguage,
+} from "../../shared/supported-target-language";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { ActionCtx, MutationCtx } from "../_generated/server";
@@ -120,7 +125,15 @@ export async function nextFolioWindow(
 		return null;
 	}
 	await ctx.db.patch(folio._id, { updatedAt: Date.now() });
+	const scroll = await ctx.db.get(folio.scrollId);
+	const language = scroll?.language ?? SCROLL_TARGET_LANGUAGE;
+	if (!isSupportedTargetLanguage(language)) {
+		throw new Error(
+			`Folio processing is not enabled for language "${language}".`,
+		);
+	}
 	return {
+		language,
 		sentences: window.map((sentence) => ({
 			sentenceId: sentence._id,
 			paragraph: sentence.paragraph,
@@ -252,16 +265,21 @@ export function folioProcessingPort(
 ) {
 	return {
 		nextWindow: () =>
-			ctx.runMutation(internal.folios.nextWindow, { folioId, run }),
+			ctx.runMutation(internal.folios.nextWindow, {
+				folioId,
+				run,
+			}),
 		storeWindow: async (
 			processed: readonly ProcessedSentence<Id<"sentences">>[],
+			language: SupportedTargetLanguage,
 		) => {
 			const sentences = processed.map((sentence) => ({
 				...sentence,
 				segments: [...sentence.segments],
 				units: [...sentence.units],
 			}));
-			for (const sentence of sentences) assertAnalyzedSentence(sentence);
+			for (const sentence of sentences)
+				assertAnalyzedSentence(sentence, language);
 			for (const save of savesOf(sentences))
 				await ctx.runMutation(internal.folios.storeSave, {
 					folioId,

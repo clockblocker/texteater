@@ -32,7 +32,7 @@ export function dumgenKnowledgeProducer<E>(
 			return yield* withBreakdown(
 				dumgenSegmenters,
 				operations.knowledge.produce({
-					language: "de",
+					language: input.reading.lemma.language,
 					reading: input.reading,
 					attestation: input.attestation,
 					sentence: {

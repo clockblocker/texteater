@@ -30,7 +30,6 @@ import {
 import {
 	dictionaryPlanValidator,
 	dumdictPlannedChangeValidator,
-	grammaticalLanguageValidator,
 	grundformValidator,
 	languageValidator,
 	orthographyValidator,
@@ -39,6 +38,7 @@ import {
 	segmentInputValidator,
 	segmentKindValidator,
 	semanticRelationValidator,
+	supportedTargetLanguageValidator,
 	surfaceSpellingValidator,
 	unresolvedClickCommitValidator,
 } from "../convex/model/validators";
@@ -95,7 +95,7 @@ test("Convex validators describe compact storage contracts", () => {
 	expect(literalValues(languageValidator)).toEqual(
 		enabledSegmentationLanguageValues,
 	);
-	expect(literalValues(grammaticalLanguageValidator)).toEqual(
+	expect(literalValues(supportedTargetLanguageValidator)).toEqual(
 		grammaticalResolutionLanguageValues,
 	);
 	expect(literalValues(segmentKindValidator)).toEqual(segmentKindValues);

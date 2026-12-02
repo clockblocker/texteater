@@ -15,6 +15,10 @@ import {
 	type ReevaluateShadowsRequest,
 	type ReevaluateShadowsSlice,
 } from "dumdict/planning";
+import {
+	SCROLL_TARGET_LANGUAGE,
+	type SupportedTargetLanguage,
+} from "../../shared/supported-target-language";
 import type { MutationCtx } from "../_generated/server";
 import {
 	type ReadingEntryContextArgs,
@@ -93,30 +97,32 @@ type DumdictOverBudget = {
 	readonly plannedChanges: number;
 };
 
-export type DumdictTransaction = {
+export type DumdictTransaction<
+	L extends SupportedTargetLanguage = SupportedTargetLanguage,
+> = {
 	/** Plan a new Reading Note against the transaction's own state and apply it. */
 	readonly addNewNote: (
-		request: AddNewNoteRequest<"de">,
+		request: AddNewNoteRequest<L>,
 	) => Promise<DumdictTransactionOutcome>;
 	readonly ensureOwnedSurface: (
-		request: EnsureOwnedSurfaceRequest<"de">,
+		request: EnsureOwnedSurfaceRequest<L>,
 	) => Promise<DumdictTransactionOutcome>;
 	readonly ensureReadingEntry: (
-		request: EnsureReadingEntryRequest<"de">,
+		request: EnsureReadingEntryRequest<L>,
 	) => Promise<DumdictTransactionOutcome>;
 	/** The one workflow a caller can split, so it reports an over-budget plan. */
 	readonly applyGeneratedKnowledge: (
-		request: ApplyGeneratedKnowledgeRequest<"de">,
+		request: ApplyGeneratedKnowledgeRequest<L>,
 	) => Promise<DumdictTransactionOutcome | DumdictOverBudget>;
 	readonly cleanupRelations: (
-		request: CleanupRelationsRequest<"de">,
+		request: CleanupRelationsRequest<L>,
 	) => Promise<DumdictTransactionOutcome>;
 	/**
 	 * Re-evaluates the stored Shadows a Lemma change names. A plan larger
 	 * than one commit writes nothing and reports its size.
 	 */
 	readonly reevaluateShadows: (
-		request: ReevaluateShadowsRequest<"de">,
+		request: ReevaluateShadowsRequest<L>,
 	) => Promise<DumdictTransactionOutcome | DumdictOverBudget>;
 };
 
@@ -131,30 +137,34 @@ export type DumdictTransaction = {
  * it was built from, so Convex's optimistic concurrency, not a revision check
  * or a retry loop, resolves concurrent writers.
  */
-export function createDumdictTransaction(
+function createDumdictTransactionInLanguage<L extends SupportedTargetLanguage>(
 	ctx: MutationCtx,
+	language: L,
 	options?: { readonly inspectRequestId?: string },
-): DumdictTransaction {
-	const planner = createDumdictPlanner("de");
-	function contextArgs(load: ReadingEntryContextLoad<"de">) {
+): DumdictTransaction<L> {
+	const planner = createDumdictPlanner(language);
+	function contextArgs(load: ReadingEntryContextLoad<L>) {
 		return readingEntryContextArgs(planner.contextRequest(load));
 	}
-	async function loadContext<Load extends ReadingEntryContextLoad<"de">>(
+	async function loadContext<Load extends ReadingEntryContextLoad<L>>(
 		load: Load,
 		args: ReadingEntryContextArgs = contextArgs(load),
 	) {
 		const slice = await loadReadingEntryContextSlice(ctx, args);
 		return slice as unknown as Extract<
-			ReadingEntryContext<"de">,
+			ReadingEntryContext<L>,
 			{ intent: Load["intent"] }
 		>;
 	}
 	async function apply(
-		outcome: DumdictPlanOutcome<"de">,
+		outcome: DumdictPlanOutcome<L>,
 	): Promise<DumdictTransactionOutcome> {
 		if (outcome.status !== "planned") return outcome;
 		const plan = dictionaryPlanResult(outcome.plan);
-		const commit = await applyDumdictPlanInTransaction(ctx, plan, options);
+		const commit = await applyDumdictPlanInTransaction(ctx, plan, {
+			...options,
+			language,
+		});
 		return commit.status === "committed"
 			? { status: "committed", plan, message: outcome.summary.message }
 			: commit;
@@ -222,7 +232,8 @@ export function createDumdictTransaction(
 						request.resolutions.map(({ locator }) =>
 							pendingLocatorIndexKey(locator),
 						),
-					)) as unknown as CleanupRelationsSlice<"de">,
+						language,
+					)) as unknown as CleanupRelationsSlice<L>,
 					request,
 				),
 			),
@@ -231,7 +242,8 @@ export function createDumdictTransaction(
 				(await loadReevaluateShadowsSlice(
 					ctx,
 					request,
-				)) as unknown as ReevaluateShadowsSlice<"de">,
+					language,
+				)) as unknown as ReevaluateShadowsSlice<L>,
 				request,
 			);
 			if (
@@ -245,4 +257,29 @@ export function createDumdictTransaction(
 			return apply(outcome);
 		},
 	};
+}
+
+export function createDumdictTransaction(
+	ctx: MutationCtx,
+	options?: {
+		readonly inspectRequestId?: string;
+		readonly language?: undefined;
+	},
+): DumdictTransaction<typeof SCROLL_TARGET_LANGUAGE>;
+export function createDumdictTransaction<L extends SupportedTargetLanguage>(
+	ctx: MutationCtx,
+	options: { readonly language: L; readonly inspectRequestId?: string },
+): DumdictTransaction<L>;
+export function createDumdictTransaction(
+	ctx: MutationCtx,
+	options?: {
+		readonly language?: SupportedTargetLanguage;
+		readonly inspectRequestId?: string;
+	},
+) {
+	return createDumdictTransactionInLanguage(
+		ctx,
+		options?.language ?? SCROLL_TARGET_LANGUAGE,
+		options,
+	);
 }

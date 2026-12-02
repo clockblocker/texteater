@@ -9,6 +9,7 @@ import { type Infer, v } from "convex/values";
 import type { SourceScrollTarget } from "../../../shared/navigation";
 import type { ReflexiveSlot } from "../../../shared/reflexive-slot";
 import { scrollTitle } from "../../../shared/scroll-title";
+import { SCROLL_TARGET_LANGUAGE } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { loadStoredSegments } from "../../model/storedSegments";
@@ -88,7 +89,11 @@ async function projectSourceOrigin(
 		readingId: reading._id,
 		emojiDescription: unitReadingEmojiDescription(reading),
 		canonicalForm: lemma.canonicalForm,
-		reflexive: await loadReflexiveSlot(ctx, reading.readingKey),
+		reflexive: await loadReflexiveSlot(
+			ctx,
+			reading.readingKey,
+			lemma.language,
+		),
 	};
 }
 
@@ -126,12 +131,16 @@ export async function projectOccurrenceSource(
 	visitorId?: string,
 ) {
 	const { attestationId, sentence, scroll } = occurrence;
+	const scrollLanguage = scroll.language ?? SCROLL_TARGET_LANGUAGE;
 	const [origin, segments] = await Promise.all([
 		projectSourceOrigin(ctx, scroll),
 		visitorId
-			? projectSentenceView(ctx, sentence, visitorId).then(
-					(view) => view.segments,
-				)
+			? projectSentenceView(
+					ctx,
+					sentence,
+					visitorId,
+					scrollLanguage,
+				).then((view) => view.segments)
 			: loadStoredSegments(ctx, sentence._id),
 	]);
 	if (!origin) return null;

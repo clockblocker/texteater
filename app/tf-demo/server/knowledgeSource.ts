@@ -2,6 +2,7 @@ import { isRecord } from "common-utils";
 import { routeOf } from "dumling";
 import type * as Dumling from "dumling/types";
 import { selectKnowledge } from "dumrel";
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 
 /**
  * Whether one Knowledge run asks for the Reading's Source (ADR 0036, ADR
@@ -12,7 +13,7 @@ import { selectKnowledge } from "dumrel";
  * Full.
  */
 export function asksSource(
-	reading: { readonly lemma: Dumling.Lemma<"de"> },
+	reading: { readonly lemma: Dumling.Lemma<SupportedTargetLanguage> },
 	options: { readonly topUpOnly: boolean; readonly knowledge: unknown },
 ): boolean {
 	if (options.topUpOnly) return false;

@@ -9,6 +9,7 @@ import {
 	lemmaIdentityKey,
 	readingIdentityKey,
 } from "../../server/linguisticIdentity";
+import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
 import { pendingLocatorIndexKey } from "../model/dumdictPendingIndexes";
 import type { lemmaValueValidator } from "../model/validators";
 
@@ -22,6 +23,7 @@ import type { lemmaValueValidator } from "../model/validators";
 export type ReadingEntryContextArgs =
 	| {
 			readonly intent: "addNewNote";
+			readonly language: SupportedTargetLanguage;
 			readonly lemmaKey: string;
 			readonly proposedLemma: Infer<typeof lemmaValueValidator>;
 			readonly readingKey: string;
@@ -32,6 +34,7 @@ export type ReadingEntryContextArgs =
 	  }
 	| {
 			readonly intent: "applyGeneratedKnowledge";
+			readonly language: SupportedTargetLanguage;
 			readonly lemmaKey: string;
 			readonly readingKey: string;
 			readonly pendingLocatorKeys: string[];
@@ -47,6 +50,7 @@ export type ReadingEntryContextArgs =
 	  }
 	| {
 			readonly intent: "ensureReadingEntry";
+			readonly language: SupportedTargetLanguage;
 			readonly lemmaKey: string;
 			readonly proposedLemma: Infer<typeof lemmaValueValidator>;
 			readonly readingKey: string;
@@ -59,19 +63,21 @@ export type ReadingEntryContextArgs =
 			readonly surfaceKey: string;
 	  };
 
-export function readingEntryContextArgs(
-	request: LoadReadingEntryContextRequest<"de">,
+export function readingEntryContextArgs<L extends SupportedTargetLanguage>(
+	request: LoadReadingEntryContextRequest<L>,
 ): ReadingEntryContextArgs {
+	const language = request.reading.lemma.language;
 	const readingKey = readingIdentityKey(request.reading);
 	switch (request.intent) {
 		case "addNewNote":
 			return {
 				intent: request.intent,
+				language,
 				lemmaKey: lemmaIdentityKey(request.reading.lemma),
 				proposedLemma: request.reading.lemma,
 				readingKey,
 				surfaceKeys: request.ownedSurfaces.map((surface) =>
-					makeSurfaceId("de", surface),
+					makeSurfaceId(surface.language, surface),
 				),
 				explicitLemmaTargetKeys: request.relations.flatMap(
 					({ target }) =>
@@ -101,6 +107,7 @@ export function readingEntryContextArgs(
 		case "applyGeneratedKnowledge":
 			return {
 				intent: request.intent,
+				language,
 				lemmaKey: lemmaIdentityKey(request.reading.lemma),
 				readingKey,
 				pendingLocatorKeys: request.pendingRelations.map((pending) =>
@@ -127,11 +134,15 @@ export function readingEntryContextArgs(
 				intent: request.intent,
 				lemmaKey: lemmaIdentityKey(request.reading.lemma),
 				readingKey,
-				surfaceKey: makeSurfaceId("de", request.surface),
+				surfaceKey: makeSurfaceId(
+					request.surface.language,
+					request.surface,
+				),
 			};
 		case "ensureReadingEntry":
 			return {
 				intent: request.intent,
+				language,
 				lemmaKey: lemmaIdentityKey(request.reading.lemma),
 				proposedLemma: request.reading.lemma,
 				readingKey,

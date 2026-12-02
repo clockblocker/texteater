@@ -59,9 +59,9 @@ function convexStorage(): ConformanceStorage {
 				),
 			) as Promise<CleanupRelationsSlice<"de">>,
 		loadReevaluateShadowsContext: (request) =>
-			t.run((ctx) => loadReevaluateShadowsSlice(ctx, request)) as Promise<
-				ReevaluateShadowsSlice<"de">
-			>,
+			t.run((ctx) =>
+				loadReevaluateShadowsSlice(ctx, request),
+			) as unknown as Promise<ReevaluateShadowsSlice<"de">>,
 		loadOccurrenceSlice: async () => loadOccurrenceSlice(),
 		loadRekeySurfacesSlice: (request) =>
 			t.run((ctx) => loadRekeySurfacesSlice(ctx, request)),

@@ -4,6 +4,7 @@ import { type Infer, v } from "convex/values";
 import { assertIdentifier } from "../server/identifiers";
 import { unsupportedLanguageMessage } from "../server/intake";
 import { planTextFile, scrollBatches } from "../server/textFileIntake";
+import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import {
 	MAX_TEXT_FILE_BYTES,
 	TEXT_FILE_TOO_LARGE_MESSAGE,
@@ -89,7 +90,8 @@ export const submitTextFile = action({
 			await ctx.storage.delete(args.storageId);
 			return { status: "Rejected", message };
 		};
-		const unsupported = unsupportedLanguageMessage(args.language ?? "de");
+		const language = args.language ?? SCROLL_TARGET_LANGUAGE;
+		const unsupported = unsupportedLanguageMessage(language);
 		if (unsupported !== undefined) return rejected(unsupported);
 		const file = await ctx.storage.get(args.storageId);
 		if (!file)
@@ -104,6 +106,7 @@ export const submitTextFile = action({
 		const stored = await ctx.runQuery(internal.textFiles.storedSubmission, {
 			submissionKey,
 			scrollCount: plan.scrolls.length,
+			language,
 		});
 		if (stored) {
 			await ctx.storage.delete(args.storageId);
@@ -120,6 +123,7 @@ export const submitTextFile = action({
 			{
 				submissionKey,
 				originalId: args.storageId,
+				language,
 				sections: [...plan.sections],
 			},
 		);
@@ -150,6 +154,7 @@ export const submitTextFile = action({
 				});
 				await withWriteRateRetries(() =>
 					ctx.runMutation(internal.textFiles.writeScrolls, {
+						language,
 						scrolls,
 					}),
 				);

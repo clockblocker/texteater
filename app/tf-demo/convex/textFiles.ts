@@ -1,9 +1,11 @@
 import { v } from "convex/values";
 import { assertIdentifier, assertNonEmpty } from "../server/identifiers";
+import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
 import { insertSection, placeScroll } from "./model/codex";
 import { discardFolios, writeFolios } from "./model/folios";
+import { languageValidator } from "./model/validators";
 
 /**
  * The writes behind a `.txt` Submission (#1191). The browser uploads the
@@ -32,12 +34,17 @@ const MAX_STORED_COPIES = 10;
  * half written is not it.
  */
 export const storedSubmission = internalQuery({
-	args: { submissionKey: v.string(), scrollCount: v.number() },
+	args: {
+		submissionKey: v.string(),
+		scrollCount: v.number(),
+		language: v.optional(languageValidator),
+	},
 	returns: v.union(
 		v.null(),
 		v.object({ sectionId: v.id("sections"), title: v.string() }),
 	),
-	handler: async (ctx, { submissionKey, scrollCount }) => {
+	handler: async (ctx, { submissionKey, scrollCount, language }) => {
+		const expectedLanguage = language ?? SCROLL_TARGET_LANGUAGE;
 		const copies = await ctx.db
 			.query("sections")
 			.withIndex("by_submission_key", (q) =>
@@ -47,7 +54,9 @@ export const storedSubmission = internalQuery({
 		const complete = copies.find(
 			(section) =>
 				section.placement === undefined &&
-				section.scrollCount === scrollCount,
+				section.scrollCount === scrollCount &&
+				(section.language ?? SCROLL_TARGET_LANGUAGE) ===
+					expectedLanguage,
 		);
 		return complete
 			? { sectionId: complete._id, title: complete.title }
@@ -64,6 +73,7 @@ export const writeSections = internalMutation({
 	args: {
 		submissionKey: v.string(),
 		originalId: v.id("_storage"),
+		language: v.optional(languageValidator),
 		sections: v.array(
 			v.object({
 				title: v.string(),
@@ -73,8 +83,9 @@ export const writeSections = internalMutation({
 		),
 	},
 	returns: v.array(v.id("sections")),
-	handler: async (ctx, { submissionKey, originalId, sections }) => {
+	handler: async (ctx, { submissionKey, originalId, language, sections }) => {
 		assertNonEmpty(submissionKey, "submissionKey");
+		const sectionLanguage = language ?? SCROLL_TARGET_LANGUAGE;
 		const ids: Id<"sections">[] = [];
 		for (const [index, section] of sections.entries()) {
 			assertNonEmpty(section.title, "section.title");
@@ -88,9 +99,15 @@ export const writeSections = internalMutation({
 				await insertSection(
 					ctx,
 					parentId === undefined
-						? { title: section.title, submissionKey, originalId }
+						? {
+								title: section.title,
+								language: sectionLanguage,
+								submissionKey,
+								originalId,
+							}
 						: {
 								title: section.title,
+								language: sectionLanguage,
 								placement: {
 									sectionId: parentId,
 									order: section.order,
@@ -112,6 +129,7 @@ export const writeSections = internalMutation({
  */
 export const writeScrolls = internalMutation({
 	args: {
+		language: v.optional(languageValidator),
 		scrolls: v.array(
 			v.object({
 				sectionId: v.id("sections"),
@@ -133,10 +151,12 @@ export const writeScrolls = internalMutation({
 		),
 	},
 	returns: v.null(),
-	handler: async (ctx, { scrolls }) => {
+	handler: async (ctx, { language, scrolls }) => {
+		const scrollLanguage = language ?? SCROLL_TARGET_LANGUAGE;
 		for (const scroll of scrolls) {
 			assertNonEmpty(scroll.submissionKey, "submissionKey");
 			const scrollId = await ctx.db.insert("scrolls", {
+				language: scrollLanguage,
 				submissionKey: scroll.submissionKey,
 				sourceText: scroll.sourceText,
 				extractedText: scroll.extractedText,

@@ -1,14 +1,15 @@
 import { messageOf } from "common-utils";
 import type * as Dumling from "dumling/types";
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import { type ClickEncounter, validateClickEncounter } from "./clickEncounter";
-import { parseGermanAttestation } from "./operationalParsing";
+import { parseSupportedAttestation } from "./operationalParsing";
 
 /** Durable grammar checkpoint retains the exact Encounter used for generation. */
 export type ResolvedGrammar = {
 	readonly decision: "Resolved";
-	readonly language: "de";
+	readonly language: SupportedTargetLanguage;
 	readonly encounter: ClickEncounter;
-	readonly attestation: Dumling.Attestation<"de">;
+	readonly attestation: Dumling.Attestation<SupportedTargetLanguage>;
 	/**
 	 * The Emoji Description Luna drafted with the Canonical Form, for the
 	 * Reading. The checkpoint keeps no draft: a resumed click has Luna write
@@ -27,8 +28,9 @@ export function parseResolvedGrammar(input: {
 	attestation: unknown;
 }): ResolvedGrammar {
 	const encounter = validateClickEncounter(input.encounter);
-	const attestation = parseGermanAttestation(input.attestation);
+	const attestation = parseSupportedAttestation(input.attestation);
 	if (
+		attestation.surface.language !== encounter.sentence.language ||
 		attestation.surface.lemma.family !== encounter.target.family ||
 		attestation.surface.lemma.kind !== encounter.target.kind ||
 		attestation.members.length !==
@@ -45,7 +47,7 @@ export function parseResolvedGrammar(input: {
 		throw new Error("Grammar checkpoint does not match its Encounter.");
 	return {
 		decision: "Resolved",
-		language: "de",
+		language: encounter.sentence.language,
 		encounter,
 		attestation,
 	};

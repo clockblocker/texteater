@@ -1,6 +1,7 @@
 import type { Infer } from "convex/values";
 import type { DumdictPlan } from "dumdict/planning";
 
+import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
 import type { dictionaryPlanValidator } from "../model/validators";
 
 export type DictionaryPlanResult = Infer<typeof dictionaryPlanValidator>;
@@ -25,9 +26,9 @@ function mutableReading<
 	};
 }
 
-function mutablePendingRecord(
+function mutablePendingRecord<L extends SupportedTargetLanguage>(
 	input: Extract<
-		DumdictPlan<"de">["changes"][number],
+		DumdictPlan<L>["changes"][number],
 		{
 			type:
 				| "createPendingSemanticRelation"
@@ -52,8 +53,8 @@ function mutablePendingRecord(
 	};
 }
 
-function mutablePreconditions(
-	input: DumdictPlan<"de">["changes"][number]["preconditions"],
+function mutablePreconditions<L extends SupportedTargetLanguage>(
+	input: DumdictPlan<L>["changes"][number]["preconditions"],
 ) {
 	return input.map((precondition) => {
 		switch (precondition.kind) {
@@ -98,8 +99,8 @@ function hostGraphOwnsAttestations(): Error {
  * Converts the package plan into the mutable Convex transport shape. Its base
  * revision is dropped: a plan commits against the transaction's own reads.
  */
-export function dictionaryPlanResult(
-	input: Pick<DumdictPlan<"de">, "changes">,
+export function dictionaryPlanResult<L extends SupportedTargetLanguage>(
+	input: Pick<DumdictPlan<L>, "changes">,
 ): DictionaryPlanResult {
 	return {
 		changes: input.changes.map((change) => {

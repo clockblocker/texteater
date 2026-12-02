@@ -12,6 +12,10 @@ import {
 	recordFailedStep,
 } from "../server/inspectionCapture";
 import { storedUnitOf } from "../server/storedSegments";
+import {
+	isSupportedTargetLanguage,
+	type SupportedTargetLanguage,
+} from "../shared/supported-target-language";
 import { internal } from "./_generated/api";
 import { type ActionCtx, internalAction } from "./_generated/server";
 import {
@@ -31,7 +35,8 @@ const DEFINITION_SEGMENTATION_MESSAGES: Record<
 > = {
 	MissingJevKey:
 		"TYPESAFE_API_KEY is not set, so the definition cannot be segmented.",
-	UnsupportedLanguage: "Only a German Reading's definition is segmented.",
+	UnsupportedLanguage:
+		"Definition segmentation is not enabled for this language.",
 	EmptySegmentation: "The definition yielded no Sentence.",
 };
 
@@ -61,15 +66,16 @@ function logFailedSentence(trace: OperationTrace) {
 }
 
 /**
- * Cuts a German definition into one Sentence's Segments and biggest units
- * with Dumgen's `segment.inUnits`, the definition taken whole as that
- * Sentence: no `splitText`, since a Definition Text holds one Sentence. A
- * Sentence whose segmentation failed comes back marked `failed`, with no
- * units, and is stored so. Segmentation never asks Luna, so it needs no
- * OpenAI key.
+ * Cuts a definition in a supported target language into one Sentence's
+ * Segments and biggest units with Dumgen's `segment.inUnits`, the definition
+ * taken whole as that Sentence: no `splitText`, since a Definition Text holds
+ * one Sentence. A Sentence whose segmentation failed comes back marked
+ * `failed`, with no units, and is stored so. Segmentation never asks Luna, so
+ * it needs no OpenAI key.
  */
 const segmentDefinition = Effect.fn("DefinitionText.segment")(function* (
 	definition: string,
+	language: SupportedTargetLanguage,
 ) {
 	if (!modelTransports().jev)
 		return yield* new DefinitionSegmentationError({
@@ -77,7 +83,7 @@ const segmentDefinition = Effect.fn("DefinitionText.segment")(function* (
 		});
 	const segmented = yield* operations.segment
 		.inUnits({
-			language: "de",
+			language,
 			paragraphs: [{ sentences: [definition] }],
 		})
 		.pipe(Effect.provide(deploymentDumgen()));
@@ -142,18 +148,19 @@ const materializeDefinition = Effect.fn("Materialize Definition Text", {
 		}
 		if (sync.definition === undefined) return { kind: "Retracted" };
 		if (sync.scrollId && !replace) return { kind: "Ready" };
-		if (sync.language !== "de")
+		if (!isSupportedTargetLanguage(sync.language))
 			return yield* new DefinitionSegmentationError({
 				reason: "UnsupportedLanguage",
 				language: sync.language ?? undefined,
 			});
-		const sentence = yield* segmentDefinition(sync.definition);
+		const language = sync.language;
+		const sentence = yield* segmentDefinition(sync.definition, language);
 		if (sentence.failed) yield* markSpanFailed;
 		const persistArgs = {
 			ownerReadingKey,
 			runNumber,
 			definition: sync.definition,
-			language: "de" as const,
+			language,
 			stitchedText: sentence.text,
 			segments: sentence.segments.map(({ kind, text, surface }) =>
 				surface === undefined
@@ -211,7 +218,7 @@ const materializeDefinition = Effect.fn("Materialize Definition Text", {
  * removes the previous Definition Text when the definition changed or was
  * retracted, then segments and persists the requested one. Segmentation
  * skips text submission, so the defined Reading's language is taken as
- * given; only German is segmented. A definition that changed while this
+ * given; only supported target languages are segmented. A definition that changed while this
  * ran is picked up by the run `settle` schedules, and a run that dies
  * before settling by the watchdog its scheduling set.
  */

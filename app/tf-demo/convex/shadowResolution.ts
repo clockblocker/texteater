@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { directSemanticRelationValues } from "dumrel";
 
+import { isSupportedTargetLanguage } from "../shared/supported-target-language";
 import type { Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation } from "./_generated/server";
 import {
@@ -102,7 +103,7 @@ async function loadPendingSelection(
 	}
 	return shadowIsCompatible(shadow, pendingDescriptor.value) &&
 		shadowIsCompatible(shadow, shadowDescriptor.value)
-		? locator
+		? { locator, language: shadow.language }
 		: null;
 }
 
@@ -124,15 +125,23 @@ export const cleanupPendingRelation = mutation({
 	args: { shadowId: v.id("shadows"), locatorKey: v.string() },
 	returns: shadowCleanupResultValidator,
 	handler: async (ctx, args) => {
-		const locator = await loadPendingSelection(ctx, args);
-		if (!locator)
+		const selection = await loadPendingSelection(ctx, args);
+		if (!selection)
 			return {
 				status: "conflict" as const,
 				message: "The exact pending Shadow reference no longer exists.",
 			};
-		const result = await createDumdictTransaction(ctx).cleanupRelations({
+		if (!isSupportedTargetLanguage(selection.language))
+			return {
+				status: "rejected" as const,
+				code: "UNSUPPORTED_LANGUAGE",
+				message: `Shadow cleanup is not enabled for language "${selection.language}".`,
+			};
+		const result = await createDumdictTransaction(ctx, {
+			language: selection.language,
+		}).cleanupRelations({
 			baseRevision: DICTIONARY_REVISION,
-			resolutions: [{ locator }],
+			resolutions: [{ locator: selection.locator }],
 		});
 		if (result.status === "committed")
 			return { status: "applied" as const, message: result.message };

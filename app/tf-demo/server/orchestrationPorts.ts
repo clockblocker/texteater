@@ -1,5 +1,6 @@
 import type { DetectedLanguage, JudgedGrammar } from "dumgen";
 import type * as Dumling from "dumling/types";
+import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import type {
 	LemmaCandidate,
 	NeighbourSentences,
@@ -46,7 +47,7 @@ export type ResolvedClickPersistence = {
 		readonly surfaceKey: string;
 		readonly lemmaKey: string;
 	};
-	readonly reading: Dumling.Reading<"de">;
+	readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 	readonly readingKey: string;
 	/** The dictionary plan is built where it commits: inside the host transaction. */
 	readonly readingDecision: ReadingResolution["decision"];
@@ -69,7 +70,7 @@ export type ResolvedClickPersistence = {
  */
 type CommitProgress = {
 	readonly readingAvailable?: {
-		readonly reading: Dumling.Reading<"de">;
+		readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 		readonly readingResolution: ReadingResolution;
 	};
 	readonly succeeded?: {
@@ -81,7 +82,7 @@ type CommitProgress = {
 export type ReusableAttestation = {
 	readonly attestationId: string;
 	readonly grammatical: ResolvedGrammar;
-	readonly reading: Dumling.Reading<"de">;
+	readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 };
 
 export type UnresolvedClickCommit = {
@@ -141,7 +142,7 @@ export type ResolvedGrammatical = ResolvedGrammar;
 
 export type NonResolvedGrammatical = {
 	readonly decision: "Unresolved";
-	readonly language: "de";
+	readonly language: SupportedTargetLanguage;
 };
 
 export type ResolveSegmentResult =
@@ -150,13 +151,13 @@ export type ResolveSegmentResult =
 	  }
 	| {
 			readonly grammatical: ResolvedGrammatical;
-			readonly reading: Dumling.Reading<"de">;
+			readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 			readonly reused: true;
 			readonly persisted: ReusedResolvedClickCommit;
 	  }
 	| {
 			readonly grammatical: ResolvedGrammatical;
-			readonly reading: Dumling.Reading<"de">;
+			readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 			readonly reused: true;
 			readonly persisted: LateResolvedClickCommit;
 	  }
@@ -167,7 +168,7 @@ export type ResolveSegmentResult =
 	| {
 			readonly grammatical: ResolvedGrammatical;
 			readonly readingResolution: ReadingResolution;
-			readonly reading: Dumling.Reading<"de">;
+			readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 			readonly persisted: Extract<
 				ResolvedClickCommit,
 				{ status: "MembershipConflict" | "DictionaryConflict" }
@@ -176,7 +177,7 @@ export type ResolveSegmentResult =
 	| {
 			readonly grammatical: ResolvedGrammatical;
 			readonly readingResolution: ReadingResolution;
-			readonly reading: Dumling.Reading<"de">;
+			readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 			readonly reused: boolean;
 			readonly persisted: Extract<
 				ResolvedClickCommit,
@@ -272,6 +273,6 @@ export type ResolutionCheckpoints = {
 	readonly grammatical?: ResolvedGrammatical;
 	readonly reading?: {
 		readonly resolution: ReadingResolution;
-		readonly reading: Dumling.Reading<"de">;
+		readonly reading: Dumling.Reading<SupportedTargetLanguage>;
 	};
 };
