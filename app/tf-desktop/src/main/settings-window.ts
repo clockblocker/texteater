@@ -228,6 +228,7 @@ export function createSettingsWindow(options: {
 		minimizable: false,
 		maximizable: false,
 		title: "Textfresser Settings",
+		backgroundColor: "#141416",
 		parent: options.parent ?? undefined,
 		show: false,
 		webPreferences: {
@@ -237,6 +238,15 @@ export function createSettingsWindow(options: {
 			sandbox: true,
 		},
 	});
+
+	win.webContents.on(
+		"did-fail-load",
+		(_event, errorCode, errorDescription, validatedURL) => {
+			process.stderr.write(
+				`[tf-desktop] Settings window failed to load ${validatedURL}: (${errorCode}) ${errorDescription}\n`,
+			);
+		},
+	);
 
 	win.once("ready-to-show", () => {
 		win.show();

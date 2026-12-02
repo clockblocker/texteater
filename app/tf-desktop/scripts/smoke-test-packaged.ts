@@ -92,9 +92,13 @@ let stdoutBuffer = "";
 let stderrBuffer = "";
 
 try {
-	const convexUrl = await new Promise<string>((resolveUrl, rejectUrl) => {
+	const ready = await new Promise<{
+		readonly convexUrl: string;
+		readonly bridgeUrl: string;
+		readonly settingsUrl: string;
+	}>((resolveReady, rejectReady) => {
 		const timer = setTimeout(() => {
-			rejectUrl(
+			rejectReady(
 				new Error(
 					`Timed out waiting for [tf-desktop] READY.\nstdout:\n${stdoutBuffer}\nstderr:\n${stderrBuffer}`,
 				),
@@ -105,12 +109,16 @@ try {
 			const text = chunk.toString("utf8");
 			stdoutBuffer += text;
 			const match =
-				/\[tf-desktop\] READY convexUrl=(http:\/\/127\.0\.0\.1:\d+)/u.exec(
+				/\[tf-desktop\] READY convexUrl=(http:\/\/127\.0\.0\.1:\d+) bridgeUrl=(\S*) settingsUrl=(\S*)/u.exec(
 					stdoutBuffer,
 				);
 			if (match?.[1]) {
 				clearTimeout(timer);
-				resolveUrl(match[1]);
+				resolveReady({
+					convexUrl: match[1],
+					bridgeUrl: match[2] ?? "",
+					settingsUrl: match[3] ?? "",
+				});
 			}
 		});
 
@@ -120,7 +128,7 @@ try {
 
 		child.once("exit", (code, signal) => {
 			clearTimeout(timer);
-			rejectUrl(
+			rejectReady(
 				new Error(
 					`App exited before READY (code=${code}, signal=${signal}).\nstdout:\n${stdoutBuffer}\nstderr:\n${stderrBuffer}`,
 				),
@@ -128,7 +136,20 @@ try {
 		});
 	});
 
-	process.stdout.write(`[smoke] App ready! Local Convex URL: ${convexUrl}\n`);
+	const { convexUrl, bridgeUrl, settingsUrl } = ready;
+	if (bridgeUrl !== convexUrl) {
+		throw new Error(
+			`Main preload bridge mismatch: expected ${convexUrl}, got "${bridgeUrl}"`,
+		);
+	}
+	if (settingsUrl !== convexUrl) {
+		throw new Error(
+			`Settings window IPC mismatch: expected ${convexUrl}, got "${settingsUrl}"`,
+		);
+	}
+	process.stdout.write(
+		`[smoke] App ready! Local Convex URL: ${convexUrl} (preload bridge & Settings IPC verified)\n`,
+	);
 
 	// 1. Verify Convex V8 query + env var sync
 	const flags = (await callConvex(

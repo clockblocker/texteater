@@ -35,8 +35,9 @@ function resolveRuntimePaths(): {
 	readonly rendererDir: string;
 	readonly convexPaths: LocalConvexPaths;
 } {
-	const distDir = __dirname;
 	const appRoot = Electron.app.getAppPath();
+	// Never rely on `__dirname`: Bun.build statically inlines `__dirname` to the source path.
+	const distDir = join(appRoot, "dist");
 	const userDataDir = Electron.app.getPath("userData");
 	const isPackaged = Electron.app.isPackaged;
 
@@ -187,6 +188,15 @@ function createMainWindow(options: {
 	win.on("closed", () => {
 		if (mainWindow === win) mainWindow = null;
 	});
+
+	win.webContents.on(
+		"did-fail-load",
+		(_event, errorCode, errorDescription, validatedURL) => {
+			process.stderr.write(
+				`[tf-desktop] Main window failed to load ${validatedURL}: (${errorCode}) ${errorDescription}\n`,
+			);
+		},
+	);
 
 	void win.loadURL(options.startUrl);
 	return win;
@@ -356,10 +366,43 @@ if (!singleInstanceLock) {
 			});
 
 			if (process.env.TF_DESKTOP_SMOKE_TEST === "1") {
-				mainWindow.webContents.once("did-finish-load", () => {
-					process.stdout.write(
-						`[tf-desktop] READY convexUrl=${runningBackend?.cloudUrl ?? ""}\n`,
-					);
+				const loadedMain = mainWindow;
+				loadedMain.webContents.once("did-finish-load", () => {
+					void (async () => {
+						const bridgeUrl =
+							(await loadedMain.webContents.executeJavaScript(
+								"window.tfDesktop?.convexUrl ?? ''",
+							)) as string;
+						openSettings();
+						const loadedSettings = settingsWindow;
+						let settingsUrl = "";
+						if (loadedSettings) {
+							await new Promise<void>((resolveLoad) => {
+								loadedSettings.webContents.once(
+									"did-finish-load",
+									() => resolveLoad(),
+								);
+							});
+							// Wait for async getSettings() IPC to populate #backend-url.
+							settingsUrl =
+								(await loadedSettings.webContents.executeJavaScript(`
+								new Promise((resolve) => {
+									const check = () => {
+										const el = document.getElementById("backend-url");
+										if (el && el.textContent && el.textContent.startsWith("http://")) {
+											resolve(el.textContent);
+										} else {
+											setTimeout(check, 25);
+										}
+									};
+									check();
+								})
+							`)) as string;
+						}
+						process.stdout.write(
+							`[tf-desktop] READY convexUrl=${runningBackend?.cloudUrl ?? ""} bridgeUrl=${bridgeUrl} settingsUrl=${settingsUrl}\n`,
+						);
+					})();
 				});
 			} else {
 				const snapshot = secretStore.buildSnapshot(
@@ -375,10 +418,21 @@ if (!singleInstanceLock) {
 			if (!splash.isDestroyed()) splash.close();
 			const message =
 				error instanceof Error ? error.message : String(error);
-			Electron.dialog.showErrorBox(
-				"Textfresser failed to start",
-				`${message}\n\nLogs: ${join(runtimePaths.convexPaths.userDataDir, "logs", "convex-backend.log")}`,
+			const logPath = join(
+				runtimePaths.convexPaths.userDataDir,
+				"logs",
+				"convex-backend.log",
 			);
+			if (process.env.TF_DESKTOP_SMOKE_TEST === "1") {
+				process.stderr.write(
+					`[tf-desktop] Startup failed: ${message}\nLogs: ${logPath}\n`,
+				);
+			} else {
+				Electron.dialog.showErrorBox(
+					"Textfresser failed to start",
+					`${message}\n\nLogs: ${logPath}`,
+				);
+			}
 			Electron.app.exit(1);
 		}
 	});

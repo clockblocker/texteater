@@ -68,7 +68,7 @@ export async function buildElectron(
 				outdir: outDir,
 				naming: "settings-renderer.js",
 				target: "browser",
-				format: "esm",
+				format: "iife",
 				sourcemap: "linked",
 			},
 			"settings-renderer",
