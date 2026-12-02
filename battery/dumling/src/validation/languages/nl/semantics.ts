@@ -146,10 +146,7 @@ type DutchValencySlot = {
  * Dutch pronominal adverb holding it (`er-`, `daar-`, `hier-`, `waar-` +
  * preposition, with `mee` for `met` and `toe` for `tot`; nl/ADR-0009).
  */
-export function spellsDutchPreposition(
-	word: string,
-	preposition: string,
-): boolean {
+function spellsDutchPreposition(word: string, preposition: string): boolean {
 	const adverbForm =
 		preposition === "met"
 			? "mee"
