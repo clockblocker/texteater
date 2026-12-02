@@ -1,7 +1,11 @@
 import type * as Dumcorpus from "dumcorpus/types";
 import { cn, ReaderPlainSegment, ReaderSegment } from "lego";
 import { useMemo } from "react";
-import type { UnitView } from "../shared/contract";
+import {
+	directionOf,
+	type RecordLanguage,
+	type UnitView,
+} from "../shared/contract";
 
 /**
  * What the reader points at: one unit, or one No Target entry, which may hold
@@ -24,6 +28,7 @@ export const sameFocus = (left: Focus | null, right: Focus | null) =>
  * or No Target entry stays faint.
  */
 export function Sentence({
+	language,
 	segments,
 	units,
 	noTarget,
@@ -32,6 +37,7 @@ export function Sentence({
 	onHover,
 	onSelect,
 }: {
+	language: RecordLanguage;
 	segments: readonly Dumcorpus.Segment[];
 	units: readonly UnitView[];
 	noTarget: readonly Dumcorpus.NoTarget[];
@@ -62,7 +68,12 @@ export function Sentence({
 				: "idle";
 
 	return (
-		<p className="text-2xl leading-loose" lang="de" data-sentence>
+		<p
+			className="text-2xl leading-loose"
+			lang={language}
+			dir={directionOf(language)}
+			data-sentence
+		>
 			{segments.map((segment, index) => {
 				const key = `${index}:${segment.text}`;
 				if (segment.kind !== "ResolvableText")

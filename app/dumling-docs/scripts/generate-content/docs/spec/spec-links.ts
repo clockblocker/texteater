@@ -3,12 +3,6 @@ import { publicHrefForRouteId } from "../../../../src/lib/navigation.ts";
 import type { EvidenceField } from "./schema-routes";
 import { evidenceFieldDefinitions } from "./universal-definitions";
 
-export const languageNames: Readonly<Record<Dumling.Language, string>> = {
-	de: "German",
-	en: "English",
-	he: "Hebrew",
-};
-
 function kebab(name: string): string {
 	return name
 		.replace(/\[(\w+)\]/gu, "-$1")

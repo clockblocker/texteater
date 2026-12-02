@@ -8,6 +8,14 @@ import type * as Dumcorpus from "dumcorpus/types";
 
 export type Split = "held-out" | "dev";
 
+export type RecordLanguage = Dumcorpus.SpecSegmentation["language"];
+
+const RTL_LANGUAGES: ReadonlySet<RecordLanguage> = new Set(["he"]);
+
+export function directionOf(language: RecordLanguage): "rtl" | undefined {
+	return RTL_LANGUAGES.has(language) ? "rtl" : undefined;
+}
+
 /** A question on a GitHub issue that must be ruled before a row is approved. */
 export interface OpenQuestion {
 	issue: number;
@@ -77,6 +85,7 @@ interface RecordHead {
 /** A record file that parses as a Spec Record. */
 export interface ReadableRecordView extends RecordHead {
 	status: "readable";
+	language: RecordLanguage;
 	sha256: string;
 	sentence: string;
 	segments: readonly Dumcorpus.Segment[];

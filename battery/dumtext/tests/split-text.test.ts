@@ -251,3 +251,84 @@ test("splits a Text mixing German, English, French and Hebrew paragraphs the sam
 		"זה היה מצחיק!",
 	]);
 });
+
+test("splits Dutch proclitic Sentence openings, straight or curly, without merging", () => {
+	expect(
+		sentencesOf(
+			"Hij bleef thuis. 's Morgens ging hij weg. ’t Was koud! 'n Mooie dag? 'k Heb geen tijd. Hij woont in Nederland. 's-Hertogenbosch is mooi.",
+		),
+	).toEqual([
+		"Hij bleef thuis.",
+		"'s Morgens ging hij weg.",
+		"’t Was koud!",
+		"'n Mooie dag?",
+		"'k Heb geen tijd.",
+		"Hij woont in Nederland.",
+		"'s-Hertogenbosch is mooi.",
+	]);
+	expect(
+		sentencesOf("Het was laat! '’t Was koud.' Het was laat. ''s Morgens.'"),
+	).toEqual([
+		"Het was laat!",
+		"'’t Was koud.'",
+		"Het was laat.",
+		"''s Morgens.'",
+	]);
+	expect(
+		splitText("De ochtend\n’s Morgens ging hij vroeg naar het station.")
+			.paragraphs,
+	).toEqual([
+		{ sentences: ["De ochtend"] },
+		{ sentences: ["’s Morgens ging hij vroeg naar het station."] },
+	]);
+});
+
+test("splits Dutch and Hebrew Sentences ending in 1–2 digit numbers while keeping German ordinals", () => {
+	expect(
+		sentencesOf(
+			"Ik kocht er 3. De volgende dag begon het om 10. Het was koud. Het begon om 10. 't Was koud. Er waren er 5. Maar niemand kwam.",
+		),
+	).toEqual([
+		"Ik kocht er 3.",
+		"De volgende dag begon het om 10.",
+		"Het was koud.",
+		"Het begon om 10.",
+		"'t Was koud.",
+		"Er waren er 5.",
+		"Maar niemand kwam.",
+	]);
+	expect(sentencesOf("היה שם 12. אחר כך הלכנו הביתה.")).toEqual([
+		"היה שם 12.",
+		"אחר כך הלכנו הביתה.",
+	]);
+	expect(
+		sentencesOf("Er hat den 3. Dan im Judo. Am 3. Mai ist Ruhe."),
+	).toEqual(["Er hat den 3. Dan im Judo.", "Am 3. Mai ist Ruhe."]);
+});
+
+test("keeps Dutch sentence-internal abbreviations joined and splits sentence-closing or French-colliding ones", () => {
+	expect(
+		sentencesOf(
+			"Dhr. Jansen las o.a. Jan en bijv. een boek, d.w.z. Nederland (blz. 12). O.a. Jan en I.v.m. Kerstmis (Incl. BTW) kwamen mee. Hij zag o.a. 's Morgens veel mensen. Wij kopen appels, peren enz. Kom binnen, a.u.b. Op maandag a.s. Daarna gaan we naar huis. Op 3 mei jl. Hij zei iets over e.d. Daarna vertrok hij.",
+		),
+	).toEqual([
+		"Dhr. Jansen las o.a. Jan en bijv. een boek, d.w.z. Nederland (blz. 12).",
+		"O.a. Jan en I.v.m. Kerstmis (Incl. BTW) kwamen mee.",
+		"Hij zag o.a. 's Morgens veel mensen.",
+		"Wij kopen appels, peren enz.",
+		"Kom binnen, a.u.b.",
+		"Op maandag a.s.",
+		"Daarna gaan we naar huis.",
+		"Op 3 mei jl.",
+		"Hij zei iets over e.d.",
+		"Daarna vertrok hij.",
+	]);
+	expect(sentencesOf("C'est mon prof. Il arrive.")).toEqual([
+		"C'est mon prof.",
+		"Il arrive.",
+	]);
+	expect(sentencesOf("That is John's. Next.")).toEqual([
+		"That is John's.",
+		"Next.",
+	]);
+});

@@ -2,10 +2,16 @@
  * Splits a Text into paragraphs and Sentences before any judge or
  * segmenter sees it. Splitting happens above the segmenters (Dumgen ADR
  * 0007) and is code only. It runs before a Sentence's Language is judged
- * (Dumgen ADR 0001, #1177), so it is language-neutral: one set of rules for
- * German, English and Hebrew, with one shared abbreviation list, and no
- * re-split once Languages are known (#1187).
+ * (Dumgen ADR 0001, #1177), so it is language-neutral: per-language rule
+ * modules compose into one shared splitter, with no re-split once
+ * Languages are known (#1187).
  */
+import {
+	procliticOpening,
+	sentenceInternalEnding,
+	sentenceOpeningWords,
+	splitAtProcliticBoundaries,
+} from "./split-rules/index.js";
 
 /** A Text's non-empty paragraphs, each with its non-empty Sentences in order. */
 export type SplitText = {
@@ -18,18 +24,6 @@ const sentenceSegmenter = new Intl.Segmenter("und", {
 });
 
 /**
- * A piece ending in an abbreviation that never closes a sentence (a title,
- * a reference, a sentence-internal connector) or in a single Latin letter
- * (an initial, French `M.`, German `z. B.`) continues into the next piece.
- * The list is shared by every language; Hebrew marks its abbreviations with
- * gershayim, not periods, so it needs none. Abbreviations that can close a
- * sentence (`usw.`, `o.Ä.`, `etc.`) are not listed, so `Gemüse usw. Dann …`
- * still splits before the capital.
- */
-const sentenceInternalEnding =
-	/(?:^|[\s"„“‚‘»«›‹([])(?:\p{Script=Latin}|Dr|Prof|Nr|Abb|ca|bzw|vgl|evtl|ggf|inkl|sog|bspw|z\.\s?B|d\.\s?h|u\.\s?a|z\.\s?T|v\.\s?a|i\.\s?A|u\.\s?U|Dipl\.-Ing|Mr|Mrs|Ms|Messrs|St|Mt|Gov|Capt|Col|Lt|Sgt|Rev|Hon|vs|cf|viz|e\.\s?g|i\.\s?e|approx|Mme|Mlle|Mgr|MM)\.$/u;
-
-/**
  * A short abbreviation before a number (`Jan. 3`, `Nr. 5`, `Vol. 2`,
  * `S. 45`) continues into it: prose rarely opens a Sentence with digits.
  */
@@ -39,95 +33,8 @@ const numberOpening = /^\d/u;
 /** A German ordinal (`am 3. Mai`, `der 1. Sieger`) continues into its noun. */
 const ordinalEnding = /(?:^|\s)\d{1,2}\.$/u;
 
-/**
- * Words that open a Sentence but never follow an ordinal: after one of them
- * the number closed its Sentence (`… on Jan. 3. They talked`, `… bis 10.
- * Dann …`).
- */
-const sentenceOpeningWords = new Set([
-	// German
-	"Der",
-	"Die",
-	"Das",
-	"Den",
-	"Dem",
-	"Des",
-	"Ein",
-	"Eine",
-	"Einen",
-	"Er",
-	"Sie",
-	"Es",
-	"Wir",
-	"Ich",
-	"Du",
-	"Ihr",
-	"Man",
-	"Dann",
-	"Danach",
-	"Doch",
-	"Aber",
-	"Und",
-	"Oder",
-	"Denn",
-	"Da",
-	"Dort",
-	"Hier",
-	"Jetzt",
-	"Nun",
-	"So",
-	"Wenn",
-	"Als",
-	"Dies",
-	// English
-	"The",
-	"A",
-	"An",
-	"He",
-	"She",
-	"It",
-	"We",
-	"I",
-	"You",
-	"They",
-	"Then",
-	"But",
-	"And",
-	"Or",
-	"This",
-	"That",
-	"There",
-	"Here",
-	"His",
-	"Her",
-	"Its",
-	"Our",
-	"Their",
-	"My",
-	"Your",
-	"What",
-	"When",
-	// French
-	"Il",
-	"Elle",
-	"Ils",
-	"Elles",
-	"Le",
-	"La",
-	"Les",
-	"Un",
-	"Une",
-	"Je",
-	"Nous",
-	"Vous",
-	"On",
-	"Puis",
-	"Mais",
-	"Et",
-]);
-
 const firstWordOf = (text: string) =>
-	/^["'„“‚‘»«›‹([]*([\p{L}\p{N}]+)/u.exec(text.trimStart())?.[1];
+	/^["'’„“‚‘»«›‹([]*([\p{L}\p{N}׳״]+)/u.exec(text.trimStart())?.[1];
 
 /**
  * Whether a piece of text (a line, or one of ICU's sentence pieces) runs on
@@ -138,14 +45,16 @@ function continuesInto(piece: string, next: string | undefined): boolean {
 	const trimmed = piece.trimEnd();
 	if (sentenceInternalEnding.test(trimmed)) return true;
 	if (next === undefined) return ordinalEnding.test(trimmed);
-	if (
-		abbreviationEnding.test(trimmed) &&
-		numberOpening.test(next.trimStart())
-	)
+	const nextTrimmed = next.trimStart();
+	if (abbreviationEnding.test(trimmed) && numberOpening.test(nextTrimmed))
 		return true;
 	if (!ordinalEnding.test(trimmed)) return false;
-	const word = firstWordOf(next);
-	return word === undefined || !sentenceOpeningWords.has(word);
+	if (procliticOpening.test(nextTrimmed)) return false;
+	const word = firstWordOf(nextTrimmed);
+	return (
+		word === undefined ||
+		(/^\p{Script=Latin}/u.test(word) && !sentenceOpeningWords.has(word))
+	);
 }
 
 const paragraphBreak = /\r?\n[^\S\r\n]*(?:\r?\n\s*)+/u;
@@ -153,7 +62,7 @@ const lineBreak = /[^\S\r\n]*\r?\n[^\S\r\n]*/u;
 const sentenceFinalEnding = /[.!?…]["'“”‘’»«›‹)\]]*$/u;
 const titleEnding = /[\p{L}\p{N}]$/u;
 /** A capital, or a letter of a script without case such as Hebrew. */
-const sentenceOpening = /^["'„“‚‘»«›‹([]*[\p{Lu}\p{Lo}]/u;
+const sentenceOpening = /^["'’„“‚‘»«›‹([]*[\p{Lu}\p{Lo}]/u;
 
 /**
  * A line ends a Sentence when it ends in sentence-final punctuation, maybe
@@ -179,7 +88,7 @@ function isTitle(line: string, next: string, width: number): boolean {
 	const firstWord = opening.split(/\s/u, 1)[0] ?? "";
 	return (
 		titleEnding.test(title) &&
-		sentenceOpening.test(opening) &&
+		(sentenceOpening.test(opening) || procliticOpening.test(opening)) &&
 		title.length + 1 + firstWord.length <= width
 	);
 }
@@ -227,19 +136,19 @@ function blocksOf(paragraph: string, width: number): readonly Block[] {
 const strandedClosingQuote = /^[»›”’"](?:\s|$)/u;
 
 /** A piece opening in lower case continues the Sentence before it. */
-const lowercaseOpening = /^["'„“‚‘»«›‹([]*\p{Ll}/u;
+const lowercaseOpening = /^["'’„“‚‘»«›‹([]*\p{Ll}/u;
 
 /**
  * ICU's sentence pieces of a block, rejoined where they run on: after an
  * abbreviation or ordinal, and before a lower-case continuation such as a
- * dialogue tag (`"Go!" he said.`). A stranded closing quote goes back to
- * the piece it closes.
+ * dialogue tag (`"Go!" he shouted.`), unless that piece opens with a
+ * Sentence-opening proclitic (`'s Morgens`, `’t Was`). A stranded closing
+ * quote goes back to the piece it closes.
  */
 function splitBlock(block: string): string[] {
-	const pieces = Array.from(
-		sentenceSegmenter.segment(block),
-		({ segment }) => segment,
-	);
+	const pieces = Array.from(sentenceSegmenter.segment(block), ({ segment }) =>
+		splitAtProcliticBoundaries(segment),
+	).flat();
 	for (let index = 1; index < pieces.length; index++) {
 		const piece = pieces[index] ?? "";
 		if (!strandedClosingQuote.test(piece)) continue;
@@ -254,7 +163,8 @@ function splitBlock(block: string): string[] {
 		const next = pieces[index + 1];
 		if (
 			next !== undefined &&
-			(continuesInto(pending, next) || lowercaseOpening.test(next))
+			(continuesInto(pending, next) ||
+				(lowercaseOpening.test(next) && !procliticOpening.test(next)))
 		)
 			continue;
 		const sentence = pending.trim();

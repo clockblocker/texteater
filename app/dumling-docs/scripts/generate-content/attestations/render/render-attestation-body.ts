@@ -1,15 +1,6 @@
-import type * as Dumling from "dumling/types";
+import { languageNames } from "../../shared/languages";
 import type { AttestationSource } from "../../shared/types";
 import { renderTsValue } from "../entity/render-ts-value";
-
-function languageLabelFor(language: Dumling.Language): string {
-	const labels: Record<Dumling.Language, string> = {
-		de: "German",
-		en: "English",
-		he: "Hebrew",
-	};
-	return labels[language];
-}
 
 function camelCaseIdentifier(text: string, fallback: string): string {
 	const words = text
@@ -41,7 +32,7 @@ export function renderAttestationBody(source: AttestationSource): string {
 	const displayName = attestation.surface.normalizedSurface;
 	const entityVariable = `${camelCaseIdentifier(displayName, "attested")}Attestation`;
 
-	return `# ${languageLabelFor(attestation.surface.language)} attestation: ${displayName}
+	return `# ${languageNames[attestation.surface.language]} attestation: ${displayName}
 
 Attested Sentence:
 ${source.sentenceMarkdown}

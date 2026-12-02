@@ -85,6 +85,7 @@ describe("reading", () => {
 	test("checks each record on its own and splits its issues by layer", async () => {
 		const { review } = await setup();
 		const record = await readable(review, "de/er-schlaeft");
+		expect(record.language).toBe("de");
 		expect(record.sha256).toMatch(/^[0-9a-f]{64}$/u);
 		expect(record.reviewDepth).toBeUndefined();
 		expect(record.validThrough).toBe("Segmentation");
@@ -102,10 +103,61 @@ describe("reading", () => {
 		expect(record.dirty).toBeNull();
 
 		const broken = await readable(review, "de/broken");
+		expect(broken.language).toBe("de");
 		expect(broken.segmentationIssues.map((issue) => issue.check)).toEqual([
 			"Coverage",
 		]);
 		expect(broken.approve.allowed).toBe(false);
+	});
+
+	test("reports the language of non-German records, including broken Segmentations", async () => {
+		const englishRecord = {
+			...draftRecord(),
+			sentence: "She sleeps.",
+			segments: [
+				{ kind: "ResolvableText", text: "She" },
+				{ kind: "Whitespace", text: " " },
+				{ kind: "ResolvableText", text: "sleeps" },
+				{ kind: "Punctuation", text: "." },
+			],
+			sources: { adrs: [], rules: [], references: [] },
+		};
+		const brokenHebrew = {
+			...draftRecord(),
+			sentence: "הוא ישן.",
+			segments: [
+				{ kind: "ResolvableText", text: "הוא" },
+				{ kind: "Whitespace", text: " " },
+				{ kind: "ResolvableText", text: "ישן" },
+				{ kind: "Punctuation", text: "." },
+			],
+			sources: { adrs: [], rules: [], references: [] },
+			targets: [
+				{
+					memberSegmentIndices: [0],
+					route: { family: "Lexeme", kind: "PRON" },
+				},
+			],
+		};
+		const root = await recordsRoot({
+			"en/she-sleeps": englishRecord,
+			"he/broken": brokenHebrew,
+		});
+		directories.push(root);
+		const directory = join(root, "records");
+		const batchPath = join(root, "batch.json");
+		await writeFile(
+			batchPath,
+			JSON.stringify({
+				rows: [
+					batchRow("E1", "en/she-sleeps"),
+					batchRow("H9", "he/broken"),
+				],
+			}),
+		);
+		const review = createReview({ batchPath, recordsDirectory: directory });
+		expect((await readable(review, "en/she-sleeps")).language).toBe("en");
+		expect((await readable(review, "he/broken")).language).toBe("he");
 	});
 
 	test("reads a No Target entry over several Segments as one entry", async () => {

@@ -251,3 +251,92 @@ test.each([
 		);
 	},
 );
+
+test("a Dutch plain-text book: parts, chapters, Dutch ordinals/cardinals and [Illustratie] notes", () => {
+	const source = [
+		"Deel één",
+		"",
+		"Eerste hoofdstuk",
+		"",
+		"[Illustratie: De haven]",
+		"",
+		"Het was vroeg in de ochtend. 's Morgens vertrok het schip.",
+		"",
+		"Tweede hoofdstuk",
+		"",
+		"De zee was rustig.",
+		"",
+		"Deel twee",
+		"",
+		"Tweeëntwintigste hoofdstuk",
+		"",
+		"Ze bereikten de kust.",
+	].join("\n");
+	const text = extractPlainText(source, "De reis");
+	expect(text.contents.map(outlineOf)).toEqual([
+		{
+			"De reis": [
+				{ "Deel één": ["Eerste hoofdstuk", "Tweede hoofdstuk"] },
+				{ "Deel twee": ["Tweeëntwintigste hoofdstuk"] },
+			],
+		},
+	]);
+	expect(allText(text)).not.toContain("Illustratie");
+});
+
+test("Dutch abbreviated chapter headings (Hfst.), boek/afdeling and ordinal articles share patterns", () => {
+	const source = [
+		"Hfst. 1",
+		"",
+		"Eerste alinea.",
+		"",
+		"Hoofdstuk 2",
+		"",
+		"Tweede alinea.",
+	].join("\n");
+	const text = extractPlainText(source, "Verhalen");
+	expect(text.contents.map(outlineOf)).toEqual([
+		{ Verhalen: ["Hfst. 1", "Hoofdstuk 2"] },
+	]);
+
+	const partsAndArticles = [
+		"Boek 1",
+		"",
+		"Het eerste hoofdstuk",
+		"",
+		"Begin.",
+		"",
+		"Het laatste hoofdstuk",
+		"",
+		"Slot.",
+		"",
+		"Boek 2",
+		"",
+		"De eerste afdeling",
+		"",
+		"Vervolg.",
+	].join("\n");
+	expect(
+		extractPlainText(partsAndArticles, "Roman").contents.map(outlineOf),
+	).toEqual([
+		{
+			Roman: [
+				{ "Boek 1": ["Het eerste hoofdstuk", "Het laatste hoofdstuk"] },
+				{ "Boek 2": ["—"] },
+			],
+		},
+	]);
+
+	const sections = [
+		"De eerste afdeling",
+		"",
+		"Eerste stuk.",
+		"",
+		"De tweede afdeling",
+		"",
+		"Tweede stuk.",
+	].join("\n");
+	expect(
+		extractPlainText(sections, "Bundel").contents.map(outlineOf),
+	).toEqual([{ Bundel: ["De eerste afdeling", "De tweede afdeling"] }]);
+});

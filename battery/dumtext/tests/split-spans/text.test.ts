@@ -235,6 +235,21 @@ describe("splitTextSpans, the tricky cases", () => {
 		]);
 	});
 
+	test("Dutch proclitic Sentence openings keep exact UTF-16 spans", () => {
+		expect(
+			spans("Het was laat. 's Morgens ging hij weg. ’t Was koud."),
+		).toEqual([
+			{
+				kind: "Paragraph",
+				sentences: [
+					["Het was laat.", "Het was laat."],
+					["'s Morgens ging hij weg.", "'s Morgens ging hij weg."],
+					["’t Was koud.", "’t Was koud."],
+				],
+			},
+		]);
+	});
+
 	test("a blank text has no paragraph", () => {
 		expect(splitTextSpans(" \n\t ")).toEqual({ paragraphs: [] });
 	});

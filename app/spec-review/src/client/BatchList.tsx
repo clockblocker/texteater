@@ -78,7 +78,10 @@ export function BatchList({
 							/>
 							<DirtyBadge dirty={row.dirty} />
 						</span>
-						<span className="truncate text-ink-soft text-sm">
+						<span
+							className="truncate text-ink-soft text-sm"
+							dir="auto"
+						>
 							{row.sentence ?? row.record}
 						</span>
 						{row.problem && (

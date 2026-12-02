@@ -34,9 +34,16 @@ import {
 	type TextBlock,
 	withoutStrayBreaks,
 } from "./blocks.js";
+import {
+	headingAliases,
+	headingKeywordPattern,
+	headingLevels,
+	headingPreArticlePattern,
+	type HeadingLevel as Level,
+	ordinalArticlePattern,
+	ordinalWord,
+} from "./languages/index.js";
 import { numberOf } from "./numbers.js";
-
-type Level = "Part" | "Chapter";
 
 /**
  * How a block marks a chapter or part: a heading line, a number alone, or
@@ -50,37 +57,22 @@ type Marker = {
 	readonly number: number | undefined;
 };
 
-const levels: Readonly<Record<string, Level>> = {
-	chapter: "Chapter",
-	"chap.": "Chapter",
-	kapitel: "Chapter",
-	פרק: "Chapter",
-	part: "Part",
-	book: "Part",
-	volume: "Part",
-	teil: "Part",
-	buch: "Part",
-	band: "Part",
-	חלק: "Part",
-	ספר: "Part",
-};
-
-const keyword = `(${Object.keys(levels).join("|").replace(".", "\\.")})`;
 const numbering = `(\\d{1,4}|[\\p{L}׳״'"]+)`;
 /** What may follow a heading's number: a full stop, or a title. */
 const rest = `(?:\\s*[.:—–-]+\\s*\\S.*|\\s*[.:])?`;
 
 const keywordFirst = new RegExp(
-	`^${keyword}\\s+(?:the\\s+)?${numbering}${rest}$`,
+	`^${headingKeywordPattern}\\s+${headingPreArticlePattern}${numbering}${rest}$`,
 	"iu",
 );
-const numberFirst = new RegExp(`^(\\d{1,4})\\.\\s*${keyword}${rest}$`, "iu");
+const numberFirst = new RegExp(
+	`^(\\d{1,4})\\.\\s*${headingKeywordPattern}${rest}$`,
+	"iu",
+);
 const ordinalFirst = new RegExp(
-	`^(?:(?:the|das|der|die)\\s+)?(\\p{L}+)\\s+${keyword}(?:[.:]|\\s+\\S.*)?$`,
+	`^${ordinalArticlePattern}(\\p{L}+)\\s+${headingKeywordPattern}(?:[.:]|\\s+\\S.*)?$`,
 	"iu",
 );
-const ordinalWord =
-	/^(?:\p{L}+(?:st|nd|rd|th)|\p{L}+te[snrm]?|last|final|letzte[snrm]?)$/iu;
 const numberAlone = /^(\d{1,3}|[IVXLCDM]+)\.?$/u;
 const firstVerse = /^(\d{1,3}):1\s/u;
 
@@ -117,9 +109,9 @@ function headingMarker(line: string): Marker | undefined {
 					: [];
 	if (shape === undefined || word === undefined) return undefined;
 	if (shape !== "ordinal" && number === undefined) return undefined;
-	const name =
-		word.toLowerCase() === "chap." ? "chapter" : word.toLowerCase();
-	const level = levels[name];
+	const lower = word.toLowerCase();
+	const name = headingAliases[lower] ?? lower;
+	const level = headingLevels[name];
 	if (level === undefined) return undefined;
 	return {
 		key: `${level}:${shape}:${name}`,

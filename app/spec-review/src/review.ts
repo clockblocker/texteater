@@ -20,6 +20,7 @@ import type {
 	BatchRowView,
 	BatchView,
 	IssueView,
+	RecordLanguage,
 	RecordView,
 	SaveRequest,
 	SaveResponse,
@@ -39,6 +40,17 @@ interface RecordFile {
 		notes?: { rationale?: string };
 		attestation?: unknown;
 	}[];
+}
+
+function recordLanguageOf(record: ReadableRecord): RecordLanguage {
+	const segmented = record.check.segmentation?.language;
+	if (segmented !== undefined) return segmented;
+	const slash = record.id.indexOf("/");
+	if (slash <= 0)
+		throw new Error(
+			`Readable record id lacks a language prefix: ${record.id}`,
+		);
+	return record.id.slice(0, slash) as RecordLanguage;
 }
 
 function lemmaHint(attestation: unknown): string | undefined {
@@ -162,9 +174,11 @@ export function createReview(options: {
 			};
 		});
 		const { reviewDepth, validThrough } = record.check;
+		const language = recordLanguageOf(record);
 		return {
 			...head,
 			status: "readable",
+			language,
 			sha256: record.sha256,
 			sentence: file.sentence,
 			segments: file.segments,

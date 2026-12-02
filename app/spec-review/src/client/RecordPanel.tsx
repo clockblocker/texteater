@@ -1,12 +1,13 @@
 import type * as Dumcorpus from "dumcorpus/types";
 import { Badge, Button, cn } from "lego";
 import { type ReactNode, useState } from "react";
-import type {
-	ActionView,
-	IssueView,
-	ReadableRecordView,
-	RecordView,
-	RuleCitationView,
+import {
+	type ActionView,
+	directionOf,
+	type IssueView,
+	type ReadableRecordView,
+	type RecordView,
+	type RuleCitationView,
 } from "../shared/contract";
 import { postSave } from "./api";
 import { DirtyBadge } from "./BatchList";
@@ -200,7 +201,14 @@ function SelectionDetails({
 		return (
 			<dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-1 text-sm">
 				<dt className="text-ink-muted">Members</dt>
-				<dd>{memberText(entry, record.segments)}</dd>
+				<dd>
+					<bdi
+						lang={record.language}
+						dir={directionOf(record.language)}
+					>
+						{memberText(entry, record.segments)}
+					</bdi>
+				</dd>
 				<dt className="text-ink-muted">No Target</dt>
 				<dd>{entry.reason}</dd>
 			</dl>
@@ -210,11 +218,24 @@ function SelectionDetails({
 	if (!unit) return null;
 	return (
 		<UnitRows
-			members={memberText(unit, record.segments)}
+			members={
+				<bdi lang={record.language} dir={directionOf(record.language)}>
+					{memberText(unit, record.segments)}
+				</bdi>
+			}
 			route={`${unit.route.family} / ${unit.route.kind}`}
 			lemma={
 				<>
-					{unit.lemmaHint ?? "—"}{" "}
+					{unit.lemmaHint ? (
+						<bdi
+							lang={record.language}
+							dir={directionOf(record.language)}
+						>
+							{unit.lemmaHint}
+						</bdi>
+					) : (
+						"—"
+					)}{" "}
 					<span className="text-ink-faint">
 						(a hint; not reviewed here)
 					</span>
@@ -384,6 +405,7 @@ export function RecordPanel({
 		<div className="flex max-w-3xl flex-col gap-6 p-8">
 			{header}
 			<Sentence
+				language={record.language}
 				segments={record.segments}
 				units={record.units}
 				noTarget={record.noTarget}
@@ -427,7 +449,12 @@ export function RecordPanel({
 											"bg-raised/50",
 									)}
 								>
-									{memberText(unit, record.segments)}{" "}
+									<bdi
+										lang={record.language}
+										dir={directionOf(record.language)}
+									>
+										{memberText(unit, record.segments)}
+									</bdi>{" "}
 									<span className="text-ink-faint text-xs">
 										{unit.route.kind}
 									</span>
@@ -459,7 +486,12 @@ export function RecordPanel({
 											"bg-raised/50",
 									)}
 								>
-									{memberText(entry, record.segments)}{" "}
+									<bdi
+										lang={record.language}
+										dir={directionOf(record.language)}
+									>
+										{memberText(entry, record.segments)}
+									</bdi>{" "}
 									<span className="text-xs">No Target</span>
 								</button>
 							</li>

@@ -15,6 +15,7 @@
  * `[Illustration]` notes are dropped, and its `_underscores_` are Italic.
  */
 import type { Heading, Paragraph, Run, SceneBreak } from "../extracted-text.js";
+import { illustrationMarker } from "./languages/index.js";
 
 /** A block of the file, its Paragraph's lines with their wraps joined. */
 export type TextBlock =
@@ -23,7 +24,6 @@ export type TextBlock =
 
 const sceneBreak =
 	/^(?:(?:[*#~•·∗⁂]\s*)+|(?:-\s*){3,}|(?:_\s*){3,}|(?:=\s*){3,}|[—–]{1,3})$/u;
-const illustration = /^\[Illustration(?:[:.][^\]]*)?\]$/iu;
 
 /** Lines of a Paragraph without their wraps joined. */
 type Lines = readonly string[];
@@ -114,7 +114,8 @@ export function readBlocks(text: string): TextBlock[] {
 				.filter((line) => line.length > 0),
 		)
 		.filter(
-			(lines) => lines.length > 0 && !illustration.test(lines.join(" ")),
+			(lines) =>
+				lines.length > 0 && !illustrationMarker.test(lines.join(" ")),
 		);
 	const width = wrapWidth(paragraphs);
 	return paragraphs.flatMap((lines): TextBlock[] => {

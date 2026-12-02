@@ -1,5 +1,6 @@
 import type * as Dumcorpus from "dumcorpus/types";
 import type * as Dumling from "dumling/types";
+import { languageNames } from "../../shared/languages";
 import {
 	evidencePage,
 	featurePage,
@@ -19,7 +20,6 @@ import type { EvidenceField, RouteFeature, SchemaRoute } from "./schema-routes";
 import {
 	featurePageId,
 	featureTitle,
-	languageNames,
 	link,
 	routePageId,
 	rulesPageId,

@@ -1,5 +1,6 @@
 import type * as Dumling from "dumling/types";
 import { spellingTagLabels } from "../../../../src/lib/unit-presentation";
+import { languageNames } from "../../shared/languages";
 import {
 	inPageOrder,
 	type RecordTarget,
@@ -17,7 +18,6 @@ import {
 	featurePageId,
 	featureRowAnchor,
 	featureTitle,
-	languageNames,
 	link,
 	routePageId,
 	universalFeatureLink,
