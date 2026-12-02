@@ -1,0 +1,40 @@
+{
+	"name": "@texteater/tf-desktop",
+	"private": true,
+	"version": "0.1.0",
+	"description": "Local-first Electron desktop shell for Textfresser with bundled local Convex backend",
+	"type": "module",
+	"main": "dist/main.cjs",
+	"packageManager": "bun@1.4.2",
+	"engines": {
+		"node": "24.x"
+	},
+	"scripts": {
+		"build": "turbo run build:package",
+		"build:package": "bun ../../tooling/manifest-policy.ts package && bun scripts/build-electron.ts",
+		"build:convex-bundle": "bun scripts/build-convex-bundle.ts",
+		"build:icons": "bun scripts/build-icons.ts",
+		"check": "bun ../../tooling/check-package-types.ts",
+		"dev": "turbo run dev:package",
+		"dev:package": "bun scripts/dev.ts",
+		"ensure:electron": "bun scripts/ensure-electron-runtime.ts",
+		"fix": "bun run --silent biome check --write .",
+		"knip": "bun ../../tooling/knip.ts",
+		"lint": "bun run --silent biome check --error-on-warnings .",
+		"oxlint": "bun ../../tooling/oxlint.ts",
+		"package:mac": "bun scripts/package-desktop.ts --platform mac",
+		"package:win": "bun scripts/package-desktop.ts --platform win",
+		"smoke": "bun scripts/smoke-test-packaged.ts",
+		"test": "bun ../../tooling/run-package-tests.ts",
+		"validate": "bun ../../tooling/validate-package.ts",
+		"validate:imports": "bun ../../tooling/validate-repository-architecture.ts",
+		"validate:manifests": "bun ../../tooling/manifest-policy.ts repository"
+	},
+	"dependencies": {
+		"zod": "4.4.3"
+	},
+	"devDependencies": {
+		"electron": "44.12.0",
+		"electron-builder": "26.18.0"
+	}
+}

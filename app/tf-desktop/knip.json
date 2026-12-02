@@ -1,0 +1,13 @@
+{
+	"entry": [
+		"src/main/main.ts",
+		"src/main/preload.ts",
+		"src/main/settings-preload.ts",
+		"src/main/settings-renderer.ts",
+		"scripts/*.ts",
+		"tests/**/*.test.ts"
+	],
+	"project": ["**/*.ts"],
+	"ignoreBinaries": ["ditto", "iconutil", "sips", "unzip", "powershell"],
+	"ignoreDependencies": ["electron-builder"]
+}

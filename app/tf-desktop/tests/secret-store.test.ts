@@ -1,0 +1,106 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+	DesktopSecretStore,
+	type SafeStorageAdapter,
+} from "../src/main/secret-store.ts";
+
+function makeMockSafeStorage(available: boolean): SafeStorageAdapter {
+	return {
+		isEncryptionAvailable: () => available,
+		encryptString: (plainText: string) =>
+			Buffer.from(`enc:${plainText}`, "utf8"),
+		decryptString: (encrypted: Buffer) => {
+			const text = encrypted.toString("utf8");
+			if (!text.startsWith("enc:")) throw new Error("corrupt ciphertext");
+			return text.slice(4);
+		},
+	};
+}
+
+describe("DesktopSecretStore", () => {
+	test("encrypts API keys at rest and resolves effective Convex env changes", () => {
+		const userDataDir = mkdtempSync(join(tmpdir(), "tf-desktop-secrets-"));
+		try {
+			const store = new DesktopSecretStore({
+				userDataDir,
+				safeStorage: makeMockSafeStorage(true),
+				processEnv: {},
+			});
+
+			store.applySettingsUpdate({
+				typesafeApiKey: "ts_live_123",
+				openaiApiKey: "sk_live_456",
+				knowledgeProduction: true,
+				demoAdmin: true,
+				inspection: false,
+				clickCallDeadlineMs: "20000",
+			});
+
+			const onDisk = readFileSync(
+				join(userDataDir, "settings.json"),
+				"utf8",
+			);
+			expect(onDisk).not.toContain("ts_live_123");
+			expect(onDisk).not.toContain("sk_live_456");
+
+			const changes = store.buildConvexEnvChanges();
+			expect(changes).toEqual([
+				{ name: "TYPESAFE_API_KEY", value: "ts_live_123" },
+				{ name: "OPENAI_API_KEY", value: "sk_live_456" },
+				{ name: "TF_KNOWLEDGE_PRODUCTION", value: "1" },
+				{ name: "CLICK_CALL_DEADLINE_MS", value: "20000" },
+				{ name: "TF_DEMO_ADMIN", value: "1" },
+				{ name: "TF_INSPECTION", value: null },
+			]);
+
+			const snapshot = store.buildSnapshot("http://127.0.0.1:41234");
+			expect(snapshot.hasTypesafeApiKey).toBe(true);
+			expect(snapshot.typesafeKeySource).toBe("stored");
+			expect(snapshot.hasOpenaiApiKey).toBe(true);
+			expect(snapshot.openaiKeySource).toBe("stored");
+		} finally {
+			rmSync(userDataDir, { recursive: true, force: true });
+		}
+	});
+
+	test("falls back to process env and userData .env.local, and allows explicit clear", () => {
+		const userDataDir = mkdtempSync(
+			join(tmpdir(), "tf-desktop-secrets-env-"),
+		);
+		try {
+			writeFileSync(
+				join(userDataDir, ".env.local"),
+				'OPENAI_API_KEY="sk_from_dotenv"\n',
+			);
+
+			const store = new DesktopSecretStore({
+				userDataDir,
+				safeStorage: makeMockSafeStorage(false),
+				processEnv: { TYPESAFE_API_KEY: "ts_from_env" },
+			});
+
+			const initial = store.buildSnapshot("http://127.0.0.1:41234");
+			expect(initial.typesafeKeySource).toBe("env");
+			expect(initial.openaiKeySource).toBe("env");
+			expect(initial.demoAdmin).toBe(true);
+
+			store.applySettingsUpdate({
+				clearTypesafeApiKey: true,
+				knowledgeProduction: false,
+				demoAdmin: false,
+				inspection: false,
+			});
+
+			const afterClear = store.buildSnapshot("http://127.0.0.1:41234");
+			expect(afterClear.hasTypesafeApiKey).toBe(false);
+			expect(afterClear.typesafeKeySource).toBe("missing");
+			expect(afterClear.hasOpenaiApiKey).toBe(true);
+			expect(afterClear.openaiKeySource).toBe("env");
+		} finally {
+			rmSync(userDataDir, { recursive: true, force: true });
+		}
+	});
+});

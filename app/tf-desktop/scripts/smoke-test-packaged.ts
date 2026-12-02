@@ -1,0 +1,211 @@
+import { spawn } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DESKTOP_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
+
+function defaultPackagedExecutable(): string {
+	if (process.platform === "darwin") {
+		const arch = process.arch === "arm64" ? "arm64" : "x64";
+		return join(
+			DESKTOP_ROOT,
+			"out",
+			`mac-${arch}`,
+			`mac-${arch}`,
+			"Textfresser.app",
+			"Contents",
+			"MacOS",
+			"Textfresser",
+		);
+	}
+	if (process.platform === "win32") {
+		return join(
+			DESKTOP_ROOT,
+			"out",
+			"win-x64",
+			"win-unpacked",
+			"Textfresser.exe",
+		);
+	}
+	throw new Error(`Unsupported smoke test platform: ${process.platform}`);
+}
+
+async function callConvex(
+	baseUrl: string,
+	endpoint: "/api/query" | "/api/mutation" | "/api/action",
+	path: string,
+	args: Record<string, unknown>,
+): Promise<unknown> {
+	const response = await fetch(`${baseUrl}${endpoint}`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ path, args, format: "json" }),
+	});
+	const body = (await response.json()) as {
+		status?: string;
+		value?: unknown;
+		errorMessage?: string;
+	};
+	if (!response.ok || body.status !== "success") {
+		throw new Error(
+			`Convex ${endpoint} ${path} failed: ${body.errorMessage ?? JSON.stringify(body)}`,
+		);
+	}
+	return body.value;
+}
+
+const executable = process.argv[2] ?? defaultPackagedExecutable();
+if (!existsSync(executable)) {
+	throw new Error(
+		`Packaged executable not found at ${executable}. Build it first with \`bun run desktop:dmg\`.`,
+	);
+}
+
+const userDataDir = mkdtempSync(join(tmpdir(), "tf-desktop-smoke-"));
+// Deliberately omit global Node from PATH to verify our ELECTRON_RUN_AS_NODE shim.
+const minimalPath =
+	process.platform === "win32"
+		? process.env.SystemRoot
+			? `${process.env.SystemRoot}\\System32`
+			: "C:\\Windows\\System32"
+		: "/usr/bin:/bin";
+
+process.stdout.write(
+	`[smoke] Launching ${executable}\n[smoke] Isolated userData: ${userDataDir}\n[smoke] PATH=${minimalPath}\n`,
+);
+
+const childEnv: NodeJS.ProcessEnv = {
+	...process.env,
+	PATH: minimalPath,
+	TF_DESKTOP_SMOKE_TEST: "1",
+};
+delete childEnv.ELECTRON_RUN_AS_NODE;
+
+const child = spawn(executable, [`--user-data-dir=${userDataDir}`], {
+	stdio: ["ignore", "pipe", "pipe"],
+	env: childEnv,
+});
+
+let stdoutBuffer = "";
+let stderrBuffer = "";
+
+try {
+	const convexUrl = await new Promise<string>((resolveUrl, rejectUrl) => {
+		const timer = setTimeout(() => {
+			rejectUrl(
+				new Error(
+					`Timed out waiting for [tf-desktop] READY.\nstdout:\n${stdoutBuffer}\nstderr:\n${stderrBuffer}`,
+				),
+			);
+		}, 45_000);
+
+		child.stdout.on("data", (chunk: Buffer) => {
+			const text = chunk.toString("utf8");
+			stdoutBuffer += text;
+			const match =
+				/\[tf-desktop\] READY convexUrl=(http:\/\/127\.0\.0\.1:\d+)/u.exec(
+					stdoutBuffer,
+				);
+			if (match?.[1]) {
+				clearTimeout(timer);
+				resolveUrl(match[1]);
+			}
+		});
+
+		child.stderr.on("data", (chunk: Buffer) => {
+			stderrBuffer += chunk.toString("utf8");
+		});
+
+		child.once("exit", (code, signal) => {
+			clearTimeout(timer);
+			rejectUrl(
+				new Error(
+					`App exited before READY (code=${code}, signal=${signal}).\nstdout:\n${stdoutBuffer}\nstderr:\n${stderrBuffer}`,
+				),
+			);
+		});
+	});
+
+	process.stdout.write(`[smoke] App ready! Local Convex URL: ${convexUrl}\n`);
+
+	// 1. Verify Convex V8 query + env var sync
+	const flags = (await callConvex(
+		convexUrl,
+		"/api/query",
+		"deploymentFlags:get",
+		{},
+	)) as { admin: boolean; inspection: boolean };
+	if (flags.admin !== true) {
+		throw new Error(`Expected admin=true, got ${JSON.stringify(flags)}`);
+	}
+	process.stdout.write(
+		`[smoke] Query deploymentFlags:get OK: ${JSON.stringify(flags)}\n`,
+	);
+
+	// 2. Verify local storage upload + "use node" action (runs under ELECTRON_RUN_AS_NODE shim)
+	const uploadUrl = (await callConvex(
+		convexUrl,
+		"/api/mutation",
+		"textFiles:generateUploadUrl",
+		{ visitorId: "smoke-test-visitor" },
+	)) as string;
+	const sampleText =
+		"Die Sonne scheint heute hell. Ein kleiner Hund rennt durch den Park.\n";
+	const uploadResp = await fetch(uploadUrl, {
+		method: "POST",
+		headers: { "Content-Type": "text/plain" },
+		body: sampleText,
+	});
+	if (!uploadResp.ok) {
+		throw new Error(`Upload failed with HTTP ${uploadResp.status}`);
+	}
+	const { storageId } = (await uploadResp.json()) as { storageId: string };
+
+	const intakeResult = (await callConvex(
+		convexUrl,
+		"/api/action",
+		"textFileIntake:submitTextFile",
+		{
+			visitorId: "smoke-test-visitor",
+			storageId,
+			fileName: "smoke-test.txt",
+			language: "de",
+		},
+	)) as { status: string; title?: string; message?: string };
+
+	if (intakeResult.status !== "Accepted") {
+		throw new Error(
+			`Expected Accepted from "use node" action, got ${JSON.stringify(intakeResult)}`,
+		);
+	}
+	process.stdout.write(
+		`[smoke] "use node" action textFileIntake:submitTextFile OK: ${JSON.stringify(intakeResult)}\n`,
+	);
+} catch (error) {
+	const logPath = join(userDataDir, "logs", "convex-backend.log");
+	if (existsSync(logPath)) {
+		process.stderr.write(
+			`\n--- convex-backend.log ---\n${readFileSync(logPath, "utf8")}\n`,
+		);
+	}
+	throw error;
+} finally {
+	if (child.exitCode === null) {
+		child.kill("SIGTERM");
+		await new Promise<void>((resolveExit) => {
+			const killTimer = setTimeout(() => {
+				if (child.exitCode === null) child.kill("SIGKILL");
+				resolveExit();
+			}, 5_000);
+			child.once("exit", () => {
+				clearTimeout(killTimer);
+				resolveExit();
+			});
+		});
+	}
+	rmSync(userDataDir, { recursive: true, force: true });
+}
+
+process.stdout.write("[smoke] All packaged desktop checks passed!\n");

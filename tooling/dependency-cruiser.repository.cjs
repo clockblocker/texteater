@@ -23,6 +23,7 @@ const layers = [
 		"@texteater/spec-review",
 		"@texteater/tf-demo",
 	],
+	["@texteater/tf-desktop"],
 ];
 
 const directories = new Map();

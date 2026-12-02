@@ -6,8 +6,20 @@ import { ThemeProvider, TooltipProvider } from "lego";
 import type { ReactNode } from "react";
 import { MotionPreferenceSync } from "@/lib/motion-preference";
 
+type DesktopBridge = {
+	readonly convexUrl?: string;
+};
+
+function readDesktopConvexUrl(): string | undefined {
+	if (typeof window === "undefined") return undefined;
+	const bridge = (window as { tfDesktop?: DesktopBridge }).tfDesktop;
+	return typeof bridge?.convexUrl === "string" && bridge.convexUrl.length > 0
+		? bridge.convexUrl
+		: undefined;
+}
+
 function requireConvexUrl() {
-	const convexUrl = import.meta.env.VITE_CONVEX_URL;
+	const convexUrl = readDesktopConvexUrl() ?? import.meta.env.VITE_CONVEX_URL;
 
 	if (!convexUrl) {
 		throw new Error(

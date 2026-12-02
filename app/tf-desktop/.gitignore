@@ -1,0 +1,5 @@
+dist/
+out/
+.cache/
+.stage/
+build-resources/

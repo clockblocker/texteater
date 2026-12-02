@@ -1,0 +1,12 @@
+{
+	"extends": "//",
+	"files": {
+		"includes": [
+			"!!dist",
+			"!!out",
+			"!!.cache",
+			"!!.stage",
+			"!!build-resources"
+		]
+	}
+}
