@@ -109,10 +109,15 @@ function isDutchShorteningOf(
 	if (base.kind !== kind) return false;
 	const short = plain(word);
 	const long = plain(base.canonicalForm);
+	// Dutch clippings may respell long /i/ as `ie` (`bieb` ← `bibliotheek`).
+	const phonetic = (s: string) => s.replace(/ie/gu, "i");
 	return (
 		short.length >= 2 &&
 		short.length < long.length &&
-		((short[0] === long[0] && inOrder(short, long)) || long.endsWith(short))
+		((short[0] === long[0] &&
+			(inOrder(short, long) ||
+				inOrder(phonetic(short), phonetic(long)))) ||
+			long.endsWith(short))
 	);
 }
 

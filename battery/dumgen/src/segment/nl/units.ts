@@ -179,10 +179,10 @@ function buildTokenGroupSpec(
 		return buildTargetChoiceSpec(
 			idx,
 			candidates,
-			`In this Dutch sentence, which word does ${tokenLabel(segments, idx)} belong to? Pick the HEAD noun/proper noun (never an intervening adjective like 'groot'/'oude'/'mooi'), or for impersonal 'het' its verb (including inverted 'Regent het?'), or for superlative 'het' its superlative adjective/adverb ('het beste').`,
+			`In this Dutch sentence, which word does ${tokenLabel(segments, idx)} belong to? Pick the HEAD noun/proper noun (NEVER an intervening adjective, even a superlative like 'het beste boek' → pick 'boek', or 'het oude huis' → pick 'huis'); for impersonal 'het' pick its verb (including inverted 'Regent het?'); ONLY pick a superlative adjective/adverb when NO noun follows ('dat is het beste', 'hij loopt het snelst').`,
 			(t) =>
 				isHet
-					? `Belongs to ${tokenLabel(segments, t)} (as article of this noun, subject expletive of this impersonal/weather verb, or superlative marker)`
+					? `Belongs to ${tokenLabel(segments, t)} (as article of this noun, subject expletive of this impersonal/weather verb, or predicative superlative with no following noun)`
 					: `Article of noun/proper noun ${tokenLabel(segments, t)}`,
 			isHet
 				? "Standalone pronoun `het` (not an article, not subject expletive, and not superlative `het`)"

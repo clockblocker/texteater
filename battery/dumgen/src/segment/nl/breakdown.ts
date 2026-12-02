@@ -167,6 +167,165 @@ function candidateWordSplit(
 	);
 }
 
+const dutchCompoundInterfixes = ["en", "er", "s", "e"] as const;
+const hasDutchVowel = /[aeiouyäëïöü]/iu;
+
+type BinaryCut = {
+	readonly left: string;
+	readonly right: string;
+};
+
+function dutchBinaryCuts(form: string, lower: string): readonly BinaryCut[] {
+	if (lower.length < 6) return [];
+	const cuts: BinaryCut[] = [];
+	for (let i = 3; i <= lower.length - 3; i++) {
+		const left = form.slice(0, i);
+		const right = form.slice(i);
+		if (hasDutchVowel.test(left) && hasDutchVowel.test(right)) {
+			cuts.push({ left, right });
+		}
+	}
+	return cuts.slice(0, 16);
+}
+
+const leftModifierKinds = [
+	"NOUN",
+	"ADJ",
+	"ADV",
+	"ADP",
+	"NUM",
+] as const satisfies readonly Dumling.Kind<"nl", "Lexeme">[];
+
+function candidateInterfix(
+	left: string,
+): { readonly base: string; readonly interfix: string } | undefined {
+	const lower = foldCase(left, "nl");
+	for (const interfix of dutchCompoundInterfixes) {
+		if (
+			lower.endsWith(interfix) &&
+			lower.length - interfix.length >= 3 &&
+			hasDutchVowel.test(lower.slice(0, -interfix.length))
+		) {
+			return {
+				base: left.slice(0, -interfix.length),
+				interfix: left.slice(-interfix.length),
+			};
+		}
+	}
+	return undefined;
+}
+
+function buildCompoundPieces(
+	baseLeft: string,
+	interfix: string | null,
+	right: string,
+	leftKind: Dumling.Kind<"nl", "Lexeme">,
+	headKind: Dumling.Kind<"nl", "Lexeme">,
+): readonly ProducedPiece[] {
+	const leftPiece: ProducedPiece = {
+		letters: baseLeft,
+		target: lexemeShadow(leftKind, foldCase(baseLeft, "nl")),
+	};
+	const rightPiece: ProducedPiece = {
+		letters: right,
+		target: lexemeShadow(headKind, foldCase(right, "nl")),
+	};
+	if (interfix !== null) {
+		return [
+			leftPiece,
+			{
+				letters: interfix,
+				target: morphemeShadow(
+					"Interfix",
+					`-${foldCase(interfix, "nl")}-`,
+				),
+			},
+			rightPiece,
+		];
+	}
+	return [leftPiece, rightPiece];
+}
+
+const splitDutchCompound = (
+	input: BreakdownInput,
+	headKind: "NOUN" | "ADJ" | "ADV",
+	ask: Ask,
+): Effect.Effect<Constituents, AskFailure> =>
+	Effect.gen(function* () {
+		const form = input.reading.lemma.canonicalForm;
+		const lower = foldCase(form, "nl");
+		const cuts = dutchBinaryCuts(form, lower);
+		if (cuts.length === 0) return { kind: "NoConstituents" };
+		const criteria: Record<string, string> = {
+			Bottom: "No split: simple root word, loanword, or not a Dutch two-part compound",
+		};
+		for (const [idx, c] of cuts.entries()) {
+			criteria[`c${idx}`] = `${c.left} + ${c.right}`;
+		}
+		const answers = yield* ask({
+			stage: "nl-constituents-compound",
+			state: breakdownState(input, "word"),
+			questions: {
+				compound: choice(
+					`How is the Dutch word ${JSON.stringify(form)} (${headKind}) built one level down? If it is a Dutch compound of two real words (including with a linking -s-/-en-/-er-/-e- attached to the first part, e.g. stads + park, bloemen + pot, fiets + bel), pick that exact split; otherwise pick Bottom.`,
+					criteria,
+				),
+			},
+		});
+		const ans = choiceOf(answers, "compound");
+		if (ans.choice === "Bottom" || ans.confidence < 0.55) {
+			return { kind: "NoConstituents" };
+		}
+		const picked = cuts[Number(ans.choice.slice(1))];
+		if (!picked) return { kind: "NoConstituents" };
+
+		const maybeLink = candidateInterfix(picked.left);
+		const followUpQuestions = {
+			leftKind: choice(
+				`In Dutch compound ${JSON.stringify(form)} (${picked.left} + ${picked.right}), what word class is the first constituent?`,
+				{
+					NOUN: `Dutch noun (e.g. stad, bloem, fiets)`,
+					ADJ: `Dutch adjective`,
+					ADV: `Dutch adverb`,
+					ADP: `Dutch preposition`,
+					NUM: `Dutch numeral`,
+				},
+			),
+			...(maybeLink
+				? {
+						interfix: choice(
+							`In Dutch compound ${JSON.stringify(form)}, is ${JSON.stringify(picked.left)} the base word ${JSON.stringify(maybeLink.base)} plus Dutch linking interfix -${foldCase(maybeLink.interfix, "nl")}- (e.g. stad + -s- in stadspark, bloem + -en- in bloemenpot, ei + -er- in eierdoos), or is ${JSON.stringify(picked.left)} already the full base word (like fiets in fietsbel)?`,
+							{
+								Strip: `Base ${JSON.stringify(maybeLink.base)} + linking interfix -${foldCase(maybeLink.interfix, "nl")}-`,
+								Keep: `Full base word ${JSON.stringify(picked.left)} (no linking interfix)`,
+							},
+						),
+					}
+				: {}),
+		};
+		const detail = yield* ask({
+			stage: "nl-constituents-kind",
+			state: breakdownState(input, "word"),
+			questions: followUpQuestions,
+		});
+		const rawLeft = choiceOf(detail, "leftKind").choice;
+		const leftKind = leftModifierKinds.find((k) => k === rawLeft) ?? "NOUN";
+		const stripInterfix =
+			maybeLink !== undefined &&
+			"interfix" in detail &&
+			choiceOf(detail, "interfix").choice === "Strip";
+		return {
+			kind: "Constituents",
+			pieces: buildCompoundPieces(
+				stripInterfix ? maybeLink.base : picked.left,
+				stripInterfix ? maybeLink.interfix : null,
+				picked.right,
+				leftKind,
+				headKind,
+			),
+		};
+	});
+
 /** Body of `segment.inConstituents` for Dutch. */
 export const dutchConstituents = (
 	input: BreakdownInput,
@@ -176,25 +335,34 @@ export const dutchConstituents = (
 		const { lemma } = input.reading;
 		if (!isSingleWordLexeme(lemma)) return { kind: "NoConstituents" };
 		const proposed = candidateWordSplit(lemma);
-		if (!proposed) return { kind: "NoConstituents" };
-		const splitDesc = proposed.map((p) => p.letters).join(" + ");
-		const answers = yield* ask({
-			stage: "nl-constituents",
-			state: breakdownState(input, "word"),
-			questions: {
-				split: choice(
-					`In Dutch, is ${JSON.stringify(lemma.canonicalForm)} transparently formed as ${JSON.stringify(splitDesc)}, or is it a single unanalyzable root word?`,
-					{
-						Split: `Yes, transparently formed as ${splitDesc}`,
-						Bottom: "No, it is a single root word (no one-step split)",
-					},
-				),
-			},
-		});
-		const ans = choiceOf(answers, "split");
-		return ans.choice === "Split" && ans.confidence >= 0.65
-			? { kind: "Constituents", pieces: proposed }
-			: { kind: "NoConstituents" };
+		if (proposed) {
+			const splitDesc = proposed.map((p) => p.letters).join(" + ");
+			const answers = yield* ask({
+				stage: "nl-constituents",
+				state: breakdownState(input, "word"),
+				questions: {
+					split: choice(
+						`In Dutch, is ${JSON.stringify(lemma.canonicalForm)} transparently formed as ${JSON.stringify(splitDesc)}, or is it a single unanalyzable root word?`,
+						{
+							Split: `Yes, transparently formed as ${splitDesc}`,
+							Bottom: "No, it is a single root word (no one-step split)",
+						},
+					),
+				},
+			});
+			const ans = choiceOf(answers, "split");
+			if (ans.choice === "Split" && ans.confidence >= 0.65) {
+				return { kind: "Constituents", pieces: proposed };
+			}
+		}
+		if (
+			lemma.kind === "NOUN" ||
+			lemma.kind === "ADJ" ||
+			lemma.kind === "ADV"
+		) {
+			return yield* splitDutchCompound(input, lemma.kind, ask);
+		}
+		return { kind: "NoConstituents" };
 	});
 
 function stripLeadingPrefix(

@@ -59,7 +59,7 @@ const routeDescriptions: Readonly<Record<DutchRouteKey, string>> = {
 	"Lexeme/CCONJ":
 		"Coordinating conjunction (`en`, `of`, `maar` as conjunction, `want`, `dus`, `noch`)",
 	"Lexeme/DET":
-		"Determiner modifying a noun other than plain `de`/`het`/`een` owned by a noun (`mijn`, `deze`, `die`, `dit`, `dat`, `geen`, `alle`, `elke`, `welk`, `veel`)",
+		"Determiner modifying a following noun (other than plain `de`/`het`/`een` owned by a noun): possessive determiners before a noun (`mijn`, `jouw`, `je`, `zijn`, `haar`, `ons`, `onze`, `jullie`, `uw`, `hun` — e.g. `jullie boek`, `haar huis`, `onze kat`), demonstratives before a noun (`deze`, `die`, `dit`, `dat`), negative/indefinite/interrogative (`geen`, `alle`, `elke`, `welk`, `veel`)",
 	"Lexeme/INTJ":
 		"Interjection or one-word response/formula (`ja`, `nee`, `jawel`, `hoi`, `dank`, `ach`, `sorry`)",
 	"Lexeme/NOUN":
@@ -68,7 +68,7 @@ const routeDescriptions: Readonly<Record<DutchRouteKey, string>> = {
 	"Lexeme/PART":
 		"Dutch closed particle: negation `niet`, infinitive marker `te`, or a modal/discourse particle (`maar`, `eens`, `even`, `toch`, `wel`, `hoor`, `nou`, `gewoon`, `eigenlijk`, `immers`, `al`, `pas`, `nog`, `soms`, `dan`, `vast`)",
 	"Lexeme/PRON":
-		"Standalone Dutch pronoun: personal strong/weak (`ik`, `jij`, `je`, `hij`, `ie`, `zij`, `ze`, `het`, `wij`, `we`, `jullie`, `haar`, `hem`, `hun`, `hen`), standalone reflexive/reciprocal (`zichzelf`, `elkaar`), demonstrative/relative (`die`, `dat`, `deze`, `dit`), interrogative (`wie`, `wat`), indefinite (`men`, `iemand`, `niets`, `alles`)",
+		"Standalone Dutch pronoun NOT modifying a following noun: personal strong/weak (`ik`, `jij`, `je`, `hij`, `ie`, `zij`, `ze`, `het`, `wij`, `we`, `jullie` as subject/object like `jullie komen`, `haar` as object like `ik bel haar`, `hem`, `hun`, `hen`), standalone reflexive/reciprocal (`zichzelf`, `elkaar`), standalone demonstrative/relative (`die`, `dat`, `deze`, `dit`), interrogative (`wie`, `wat`), indefinite (`men`, `iemand`, `niets`, `alles`)",
 	"Lexeme/PROPN":
 		"Proper name (person, place, organization, brand), with its article when fixed (`de Rijn`, `Den Haag`)",
 	"Lexeme/SCONJ":

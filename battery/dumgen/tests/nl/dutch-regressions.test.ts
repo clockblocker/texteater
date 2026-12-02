@@ -464,4 +464,133 @@ describe("Dutch open-route verb, noun & generic regressions", () => {
 		);
 		expect(enMorph[0]?.target?.kind).toBe("Root");
 	});
+
+	test("splits Dutch compounds with linking interfixes and accepts phonetic Dutch clippings", async () => {
+		const dorpsplein: Dumling.Lemma<"nl", "Lexeme", "NOUN"> = {
+			unitKind: "Lemma",
+			language: "nl",
+			family: "Lexeme",
+			kind: "NOUN",
+			canonicalForm: "dorpsplein",
+			coreFeatures: { gender: "Neut" },
+		};
+		// Cuts for "dorpsplein": c0=dor+psplein, c1=dorp+splein, c2=dorps+plein
+		const compoundRes = await Effect.runPromise(
+			operations.segment
+				.inConstituents({ reading: parseNlReading(dorpsplein, "🏘") })
+				.pipe(
+					Effect.provide(
+						liveOver({
+							jev: fakeJev({
+								compound: "c2",
+								leftKind: "NOUN",
+								interfix: "Strip",
+							}).ask,
+							luna: fakeLuna(() => null).ask,
+						}),
+					),
+				),
+		);
+		expect(compoundRes).toEqual({
+			kind: "Constituents",
+			pieces: [
+				{
+					letters: "dorp",
+					target: {
+						language: "nl",
+						family: "Lexeme",
+						kind: "NOUN",
+						canonicalForm: "dorp",
+					},
+				},
+				{
+					letters: "s",
+					target: {
+						language: "nl",
+						family: "Morpheme",
+						kind: "Interfix",
+						canonicalForm: "-s-",
+					},
+				},
+				{
+					letters: "plein",
+					target: {
+						language: "nl",
+						family: "Lexeme",
+						kind: "NOUN",
+						canonicalForm: "plein",
+					},
+				},
+			],
+		});
+
+		const biebSent = writtenDutchSegments("Ik ga naar de bieb.");
+		const biebLemma: Dumling.Lemma<"nl", "Lexeme", "NOUN"> = {
+			unitKind: "Lemma",
+			language: "nl",
+			family: "Lexeme",
+			kind: "NOUN",
+			canonicalForm: "bieb",
+			coreFeatures: { gender: "Com" },
+		};
+		const biebAttestation: Dumling.Attestation<"nl"> = {
+			unitKind: "Attestation",
+			members: [
+				{ attested: "de", orthography: "Standard" },
+				{ attested: "bieb", orthography: "Standard" },
+			],
+			realizationCoverage: "Full",
+			articleEvidence: { kind: "Owned", member: 0 },
+			valencyEvidence: [],
+			surface: {
+				unitKind: "Surface",
+				language: "nl",
+				lemma: biebLemma,
+				normalizedSurface: "bieb",
+				spelling: { kind: "Canonical" },
+				surfaceFeatures: null,
+				inflectionalFeatures: { number: "Sing" },
+			},
+		};
+		const biebKnow = await Effect.runPromise(
+			operations.knowledge
+				.produce({
+					language: "nl",
+					reading: parseNlReading(biebLemma, "📚"),
+					attestation: biebAttestation,
+					sentence: { segments: biebSent.segments, target: [6, 8] },
+					request: { source: null },
+					origin: "New",
+				})
+				.pipe(
+					Effect.provide(
+						liveOver({
+							jev: fakeJev({
+								formation: "Clipping",
+								shortening: "Short",
+							}).ask,
+							luna: fakeLuna(() => ({
+								base: "bibliotheek",
+								kind: "NOUN",
+							})).ask,
+						}),
+					),
+				),
+		);
+		expect(biebKnow.failures).toEqual([]);
+		expect(biebKnow.changes).toEqual([
+			{
+				kind: "Contribute",
+				aspect: "source",
+				value: {
+					target: {
+						language: "nl",
+						family: "Lexeme",
+						kind: "NOUN",
+						canonicalForm: "bibliotheek",
+					},
+				},
+			},
+		]);
+	});
 });

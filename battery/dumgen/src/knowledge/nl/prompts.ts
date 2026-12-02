@@ -20,7 +20,7 @@ export const dutchTranscription = {
 } as const;
 
 export const dutchDefinition = {
-	task: "Write a concise Dutch definition of the Reading's meaning, in the style of a Dutch learner's dictionary (Van Dale Basiswoordenboek / ANW): one phrase or short sentence in natural Dutch that fits every use with this meaning, built from simpler Dutch words than the Lemma, and never repeating the Lemma itself, an inflected form of it, or a second meaning. Define what the emoji picture, in its literal use when they picture a literal one, even when this sentence uses the word figuratively.",
+	task: "Write a concise Dutch definition of the Reading's meaning, in the style of a Dutch learner's dictionary (Van Dale Basiswoordenboek / ANW): one phrase or short sentence in natural Dutch that fits every use with this meaning, built from simpler Dutch words than the Lemma, and never repeating the Lemma itself, an inflected/comparative/superlative form of it (e.g. for «groot» never write «groter» or «grootst»), or a second meaning. Define what the emoji picture, in its literal use when they picture a literal one, even when this sentence uses the word figuratively.",
 	multiword:
 		"Define a Locution or a Saying by the meaning of the whole unit, not of its individual words, and a function word, modal particle or routine formula by what it does in a sentence or conversation.",
 	output: "Answer with the Dutch definition alone as the JSON string.",
