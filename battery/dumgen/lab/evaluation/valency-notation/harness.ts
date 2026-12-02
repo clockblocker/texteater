@@ -31,7 +31,7 @@ const quietLog: CallLog["Service"] = {
 	event: () => {},
 };
 
-function contextOf(goldCase: KnowledgeCase, write: Write): AspectContext {
+function contextOf(goldCase: KnowledgeCase, write: Write): AspectContext<"de"> {
 	const { reading, attestation, sentence } = goldCase;
 	const { lemma } = reading;
 	return {

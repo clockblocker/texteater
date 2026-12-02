@@ -205,6 +205,13 @@ describe("lab language seam", () => {
 				family: "Lexeme",
 				kind: "NOUN",
 			}),
+		).toBe(true);
+		expect(
+			isRegisteredRoute({
+				language: "he",
+				family: "Lexeme",
+				kind: "NOUN",
+			}),
 		).toBe(false);
 		expect(
 			unitSchema.safeParse({
@@ -216,6 +223,12 @@ describe("lab language seam", () => {
 			unitSchema.safeParse({
 				segments: [0],
 				route: { language: "nl", family: "Lexeme", kind: "NOUN" },
+			}).success,
+		).toBe(true);
+		expect(
+			unitSchema.safeParse({
+				segments: [0],
+				route: { language: "he", family: "Lexeme", kind: "NOUN" },
 			}).success,
 		).toBe(false);
 	});
@@ -231,15 +244,17 @@ describe("lab language seam", () => {
 			"in <TARGET>dem</TARGET> <TARGET>Haus</TARGET>",
 		);
 		expect(() =>
-			markTargetInSentenceFor("nl" as SegmentLanguage, segments, [1]),
-		).toThrow('markTargetInSentenceFor supports "de" only, not "nl"');
+			markTargetInSentenceFor("he" as SegmentLanguage, segments, [1]),
+		).toThrow('markTargetInSentenceFor supports "de", "nl" only, not "he"');
 		expect(() =>
 			markTargetInSentenceFor(
 				"toString" as SegmentLanguage,
 				segments,
 				[1],
 			),
-		).toThrow('markTargetInSentenceFor supports "de" only, not "toString"');
+		).toThrow(
+			'markTargetInSentenceFor supports "de", "nl" only, not "toString"',
+		);
 		const source = segmentedSourceOf(
 			{ text: "im Haus", segments, unresolved: [] },
 			"de",
@@ -299,7 +314,10 @@ describe("lab language seam", () => {
 		const deExamples = ruleExampleRecords("de");
 		expect(deExamples.size).toBeGreaterThan(0);
 		expect([...deExamples].every((id) => id.startsWith("de/"))).toBe(true);
-		expect(ruleExampleRecords(nl).size).toBe(0);
+		const nlExamples = ruleExampleRecords(nl);
+		expect(nlExamples.size).toBeGreaterThan(0);
+		expect([...nlExamples].every((id) => id.startsWith("nl/"))).toBe(true);
+		expect(ruleExampleRecords("he" as SegmentLanguage).size).toBe(0);
 
 		const syntheticRecords = [
 			{
@@ -400,8 +418,8 @@ describe("lab language seam", () => {
 								);
 							},
 						},
-						[{ kind: "ResolvableText", text: "huis" }],
-						"nl" as SegmentLanguage,
+						[{ kind: "ResolvableText", text: "בית" }],
+						"he" as SegmentLanguage,
 					),
 				),
 				undefined,
@@ -409,7 +427,7 @@ describe("lab language seam", () => {
 			expect(groupExit._tag).toBe("Failure");
 			if (groupExit._tag === "Failure") {
 				expect(String(groupExit.cause)).toContain(
-					'segment.inUnits supports "de" only, not "nl"',
+					'segment.inUnits supports "de", "nl" only, not "he"',
 				);
 			}
 

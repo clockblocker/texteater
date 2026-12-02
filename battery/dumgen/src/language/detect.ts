@@ -22,7 +22,7 @@ import { type AskFailure, choice, choiceOf } from "../segment/ask.js";
  * A Sentence's Detected Language: a language Intake names, or `other` for
  * any language it does not. An undetermined Sentence has none.
  */
-export type DetectedLanguage = "de" | "en" | "he" | "other";
+export type DetectedLanguage = "de" | "en" | "he" | "nl" | "other";
 
 export type DetectLanguagesInput = {
 	/** As `splitText` gives them: non-blank Sentences, paragraph by paragraph. */
@@ -50,8 +50,9 @@ const options = {
 	German: { criterion: "German", language: "de" },
 	English: { criterion: "English", language: "en" },
 	Hebrew: { criterion: "Hebrew", language: "he" },
+	Dutch: { criterion: "Dutch", language: "nl" },
 	Other: {
-		criterion: "Another language, such as French, Dutch or Spanish",
+		criterion: "Another language, such as French, Spanish or Italian",
 		language: "other",
 	},
 	Unknown: {

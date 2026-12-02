@@ -9,7 +9,7 @@ import type * as Dumling from "dumling/types";
 /**
  * The languages Dumgen runs, each with a module in `languages.ts`.
  */
-export const segmentLanguages = ["de"] as const;
+export const segmentLanguages = ["de", "nl"] as const;
 
 export type SegmentLanguage = (typeof segmentLanguages)[number];
 

@@ -177,11 +177,14 @@ export function unitOf(
 export async function resolveOnce(
 	options: FakeDumgenOptions,
 	input: Omit<
-		ResolveGrammarInput,
+		ResolveGrammarInput<"de">,
 		"language" | "neighbours" | "lemmaCandidates"
 	> &
-		Partial<ResolveGrammarInput>,
-): Promise<{ result: GrammarResolution; trace: OperationTrace | undefined }> {
+		Partial<ResolveGrammarInput<"de">>,
+): Promise<{
+	result: GrammarResolution<"de">;
+	trace: OperationTrace | undefined;
+}> {
 	const traces: OperationTrace[] = [];
 	const result = await Effect.runPromise(
 		operations.resolve
@@ -204,7 +207,9 @@ export async function resolveOnce(
 }
 
 /** The Attestation of a Resolved click; anything else fails the test. */
-export function attested(result: GrammarResolution): Dumling.Attestation<"de"> {
+export function attested(
+	result: GrammarResolution<"de">,
+): Dumling.Attestation<"de"> {
 	if (result._tag !== "Resolved")
 		throw Error(`Expected a Resolved click, got ${result._tag}`);
 	return result.attestation;

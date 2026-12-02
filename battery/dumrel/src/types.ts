@@ -13,6 +13,7 @@ export type {
 	ConjugationClass,
 	DimensionId,
 	DirectSemanticRelation,
+	DutchValencyComplement,
 	GermanValencyComplement,
 	GovernedCase,
 	LinkTarget,

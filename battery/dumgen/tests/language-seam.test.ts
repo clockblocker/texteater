@@ -7,6 +7,7 @@ import {
 	unsupportedLanguageMessage,
 } from "../src/language-module.js";
 import { Languages, languageModules } from "../src/languages.js";
+import { dutchLanguage } from "../src/nl/language.js";
 import { operations } from "../src/operations.js";
 import { Questionnaire } from "../src/resolve/questions.js";
 import { markTargetSegments } from "../src/resolve/reading-helpers.js";
@@ -66,14 +67,16 @@ const moduleWithoutReflexivePolicy = () => {
 describe("language seam and lifted helpers", () => {
 	test("isSegmentLanguage and unsupportedLanguageMessage reflect registered modules", () => {
 		const modules = languageModules({});
-		expect([...segmentLanguages]).toEqual(["de"]);
+		expect([...segmentLanguages]).toEqual(["de", "nl"]);
 		expect(isSegmentLanguage("de")).toBe(true);
+		expect(isSegmentLanguage("nl")).toBe(true);
 		expect(isSegmentLanguage("he")).toBe(false);
 		expect(languageModuleOf(modules, "de")).toBeDefined();
-		expect(languageModuleOf(modules, "nl")).toBeUndefined();
+		expect(languageModuleOf(modules, "nl")).toBeDefined();
+		expect(languageModuleOf(modules, "he")).toBeUndefined();
 		expect(
-			unsupportedLanguageMessage("resolve.reading", modules, "nl"),
-		).toBe('resolve.reading supports "de" only, not "nl"');
+			unsupportedLanguageMessage("resolve.reading", modules, "he"),
+		).toBe('resolve.reading supports "de", "nl" only, not "he"');
 	});
 
 	test("languageModules forwards per-language inventories overrides", () => {
@@ -157,7 +160,10 @@ describe("language seam and lifted helpers", () => {
 					candidates: ["🧠", "💭"],
 				})
 				.pipe(
-					Effect.provideService(Languages, { de: customModule }),
+					Effect.provideService(Languages, {
+						de: customModule,
+						nl: dutchLanguage(),
+					}),
 					Effect.provide(layer),
 				),
 		);
@@ -191,7 +197,10 @@ describe("language seam and lifted helpers", () => {
 					candidates: ["🪞🧠"],
 				})
 				.pipe(
-					Effect.provideService(Languages, { de: customModule }),
+					Effect.provideService(Languages, {
+						de: customModule,
+						nl: dutchLanguage(),
+					}),
 					Effect.provide(plainLayer),
 				),
 		);

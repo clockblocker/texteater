@@ -320,7 +320,7 @@ testEffect(
 						paragraphs: [{ sentences: ["Hello."] }],
 					})
 					.pipe(Effect.provide(live)),
-				'supports "de" only, not "en"',
+				'supports "de", "nl" only, not "en"',
 			);
 			yield* expectDefect(
 				operations.segment

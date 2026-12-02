@@ -78,11 +78,12 @@ testEffect(
 			const jev = fakeJev({
 				"Lies den Text.": "German",
 				"Read the text.": "English",
+				"Lees de tekst.": "Dutch",
 				"Je ne sais pas.": "Other",
 			});
 			expect(
 				yield* detect(jev.ask, [
-					["Lies den Text.", "Read the text."],
+					["Lies den Text.", "Read the text.", "Lees de tekst."],
 					["Je ne sais pas."],
 				]),
 			).toEqual({
@@ -91,6 +92,7 @@ testEffect(
 						sentences: [
 							{ text: "Lies den Text.", language: "de" },
 							{ text: "Read the text.", language: "en" },
+							{ text: "Lees de tekst.", language: "nl" },
 						],
 					},
 					{
@@ -189,7 +191,14 @@ testEffect(
 				question?.type === "choice"
 					? Object.keys(question.criteria)
 					: [],
-			).toEqual(["German", "English", "Hebrew", "Other", "Unknown"]);
+			).toEqual([
+				"German",
+				"English",
+				"Hebrew",
+				"Dutch",
+				"Other",
+				"Unknown",
+			]);
 		}),
 );
 

@@ -71,7 +71,7 @@ testEffect(
 				operations.resolve
 					.grammar({ ...input, language: "en" as "de" })
 					.pipe(Effect.provide(live)),
-				'supports "de" only',
+				'supports "de", "nl" only',
 			);
 			yield* expectDefect(
 				operations.resolve

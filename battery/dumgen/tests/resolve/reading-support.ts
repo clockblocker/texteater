@@ -112,9 +112,12 @@ export async function readOnce(
 export const authoredLemma = (canonicalForm: string, kind: string) => {
 	const first = authoredMembers.find(
 		({ lemma }) =>
-			lemma.canonicalForm === canonicalForm && lemma.kind === kind,
+			lemma.language === "de" &&
+			lemma.canonicalForm === canonicalForm &&
+			lemma.kind === kind,
 	);
-	if (!first) throw Error(`No authored ${kind} ${canonicalForm}`);
+	if (first?.lemma.language !== "de")
+		throw Error(`No authored ${kind} ${canonicalForm}`);
 	return {
 		lemma: first.lemma,
 		readings: authoredFor(first.lemma).map(

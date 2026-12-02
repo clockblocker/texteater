@@ -30,7 +30,9 @@ export const particlesSpelled = (form: string) => [
 export function authoredParticle(
 	target: Target,
 	written: Written | undefined,
-): AuthoredMember | { readonly _tag: "CatalogMiss"; readonly message: string } {
+):
+	| AuthoredMember<"de">
+	| { readonly _tag: "CatalogMiss"; readonly message: string } {
 	const [opening] = target.members;
 	const spelled = written?.canonicalForm ?? (opening && spellingOf(opening));
 	const [authored, ...others] =

@@ -114,6 +114,25 @@ export {
 	germanSeparablePrefixes,
 } from "./inventories/de/verb-prefixes.js";
 export type { AuthoredMember } from "./inventories/member.js";
+export { dutchCorePrepositions } from "./inventories/nl/adpositions.js";
+export { dutchSplitAdverbParts } from "./inventories/nl/adverbs.js";
+export {
+	dutchFiniteAuxiliaries,
+	dutchModalVerbs,
+} from "./inventories/nl/auxiliaries.js";
+export { dutchInventory } from "./inventories/nl/inventory.js";
+export {
+	dutchAbbreviations,
+	dutchClitics,
+	dutchFusions,
+	dutchInseparablePrefixes,
+	dutchMorphemePolicy,
+	dutchReflexiveForms,
+	dutchSeparableParticles,
+	isDutchFreeGenderNoun,
+	isDutchPluralOnlyNoun,
+} from "./inventories/nl/morphology.js";
+export { dutchParticleMember } from "./inventories/nl/particles.js";
 export { authoredMembers } from "./inventories/registry.js";
 export {
 	authoredFor,

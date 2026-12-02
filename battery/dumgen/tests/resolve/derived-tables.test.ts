@@ -93,7 +93,9 @@ test("the AUX question's prompt text names exactly the authored AUX uses", () =>
 	// A re-emojied AUX member would otherwise drop out of the question.
 	expect(Object.keys(auxiliaryUses).sort()).toEqual(
 		authoredMembers
-			.filter(({ lemma }) => lemma.kind === "AUX")
+			.filter(
+				({ lemma }) => lemma.language === "de" && lemma.kind === "AUX",
+			)
 			.map(auxiliaryUse)
 			.sort(),
 	);

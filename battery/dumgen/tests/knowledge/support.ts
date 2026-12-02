@@ -244,10 +244,10 @@ export function knowledgeInput<E = never>(
 	emoji: string,
 	sentence: string,
 	target: readonly string[],
-	overrides: Partial<ProduceKnowledgeInput<E>> & {
+	overrides: Partial<ProduceKnowledgeInput<E, "de">> & {
 		readonly valencyEvidence?: readonly unknown[];
 	} = {},
-): ProduceKnowledgeInput<E> {
+): ProduceKnowledgeInput<E, "de"> {
 	const words = sentence.split(/(\s+|[.,!?])/u).filter((piece) => piece);
 	const segments = words.map((text) => ({ text }));
 	const indices = target.map((word) => {
@@ -306,9 +306,9 @@ export function knowledgeInput<E = never>(
 /** Runs one `knowledge.produce` and keeps its trace. */
 export async function produceOnce<E = never>(
 	models: { readonly jev: JevAsk; readonly luna: LunaAsk },
-	input: ProduceKnowledgeInput<E>,
+	input: ProduceKnowledgeInput<E, "de">,
 ): Promise<{
-	readonly result: KnowledgeProduction;
+	readonly result: KnowledgeProduction<"de">;
 	readonly trace: OperationTrace | undefined;
 }> {
 	const traces: OperationTrace[] = [];

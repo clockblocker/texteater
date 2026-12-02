@@ -8,10 +8,13 @@ import { isRecord } from "common-utils";
 import * as Context from "effect/Context";
 import { germanLanguage, germanLunaAheadStages } from "./de/language.js";
 import type { LanguageModule, LanguageModules } from "./language-module.js";
+import { dutchLanguage, dutchLunaAheadStages } from "./nl/language.js";
 import { markGermanTarget } from "./resolve/de/reading.js";
+import { markDutchTarget } from "./resolve/nl/reading.js";
 import type { MarkTargetSegment } from "./resolve/reading-helpers.js";
 import type { GermanInventory } from "./segment/de/inventory.js";
 import { isRoute as isGermanRoute } from "./segment/de/routes.js";
+import { isDutchRoute } from "./segment/nl/routes.js";
 import {
 	isSegmentLanguage,
 	type Route,
@@ -20,7 +23,7 @@ import {
 
 /** Static list of Luna-ahead stages across all registered languages (no module instantiation at import time). */
 export const registeredLunaAheadStages: readonly string[] = [
-	...germanLunaAheadStages,
+	...new Set([...germanLunaAheadStages, ...dutchLunaAheadStages]),
 ];
 
 const routeValidators: {
@@ -29,6 +32,7 @@ const routeValidators: {
 	) => value is Extract<Route, { language: L }>;
 } = {
 	de: isGermanRoute,
+	nl: isDutchRoute,
 };
 
 /** Whether `value` is a valid click Route for any registered `SegmentLanguage`. */
@@ -42,6 +46,7 @@ const targetMarkers: Readonly<
 	Record<SegmentLanguage, LanguageModule["markTargetInSentence"]>
 > = {
 	de: markGermanTarget,
+	nl: markDutchTarget,
 };
 
 /** Marks a unit's Segments in a Sentence for `language` without instantiating inventories. */
@@ -75,7 +80,7 @@ export type LanguageOptions = {
 
 /** Every registered language's module, built from the instance's options. */
 export function languageModules(options: LanguageOptions): LanguageModules {
-	return { de: germanLanguage(options) };
+	return { de: germanLanguage(options), nl: dutchLanguage() };
 }
 
 /** The language modules the operations run: `languageModules({})` by default. */

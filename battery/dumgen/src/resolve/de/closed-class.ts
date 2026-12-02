@@ -55,7 +55,7 @@ type Possessor = Pick<Inflection<"PRON">, "gender[psor]" | "number[psor]">;
 
 /** One answer the cell question can give: an authored member with the spelling it matched. */
 export type ClosedOption = {
-	readonly member: AuthoredMember;
+	readonly member: AuthoredMember<"de">;
 	readonly realization: MatchedRealization;
 	/** The Surface cell a stem's spelling marks; none for a pillar cell. */
 	readonly cell: Cell | undefined;
@@ -134,21 +134,22 @@ function referentDecides(options: readonly ClosedOption[]): boolean {
 	);
 }
 
-let authoredByKey: ReadonlyMap<string, AuthoredMember> | undefined;
+let authoredByKey: ReadonlyMap<string, AuthoredMember<"de">> | undefined;
 let authoredSyncretisms:
 	| readonly {
-			readonly member: AuthoredMember;
+			readonly member: AuthoredMember<"de">;
 			readonly unitKeys: readonly string[];
 	  }[]
 	| undefined;
 
-function authoredMemberByKey(key: string): AuthoredMember | undefined {
+function authoredMemberByKey(key: string): AuthoredMember<"de"> | undefined {
 	if (authoredByKey === undefined) {
-		const map = new Map<string, AuthoredMember>();
+		const map = new Map<string, AuthoredMember<"de">>();
 		for (const member of authoredMembers) {
 			if (member.lemma.language !== "de") continue;
 			const memberKey = lemmaIdentityKey(member.lemma);
-			if (!map.has(memberKey)) map.set(memberKey, member);
+			if (!map.has(memberKey))
+				map.set(memberKey, member as AuthoredMember<"de">);
 		}
 		authoredByKey = map;
 	}
@@ -161,7 +162,7 @@ function authoredMemberByKey(key: string): AuthoredMember | undefined {
  */
 function syncretismOptions(
 	options: readonly ClosedOption[],
-): readonly AuthoredMember[] {
+): readonly AuthoredMember<"de">[] {
 	const cells = new Set(
 		options
 			.filter(({ cell }) => cell === undefined)
@@ -171,7 +172,7 @@ function syncretismOptions(
 		member.lemma.language === "de" && isSyncretism(member.lemma)
 			? [
 					{
-						member,
+						member: member as AuthoredMember<"de">,
 						unitKeys:
 							member.lemma.syncretized.map(lemmaIdentityKey),
 					},
@@ -229,7 +230,7 @@ function stemSyncretismOptions(
 }
 
 /** An answer that leaves the referent open: a Lemma Syncretism or a stem's Surface one. */
-export type OpenAnswer = AuthoredMember | StemOpenOption;
+export type OpenAnswer = AuthoredMember<"de"> | StemOpenOption;
 
 /** The answers that leave the referent open, Lemma Syncretisms first (ADR 0046). */
 export function openOptions(
@@ -240,7 +241,10 @@ export function openOptions(
 }
 
 /** How an option reads to the judge: its form, its coordinates and its English glosses. */
-function describe(member: AuthoredMember, cell: Cell | undefined): string {
+function describe(
+	member: AuthoredMember<"de">,
+	cell: Cell | undefined,
+): string {
 	const values = { ...coreOf(member), ...cell };
 	const coordinates = [
 		values.case ? cellCoordinates.case[values.case] : undefined,
@@ -258,7 +262,10 @@ function describe(member: AuthoredMember, cell: Cell | undefined): string {
 }
 
 /** Compact summary of one cell's coordinates for open-syncretism labels. */
-function shortCell(member: AuthoredMember, cell: Cell | undefined): string {
+function shortCell(
+	member: AuthoredMember<"de">,
+	cell: Cell | undefined,
+): string {
 	const values = { ...coreOf(member), ...cell };
 	return [
 		values.case,
@@ -362,7 +369,7 @@ function possessorFeatures(
  * marks its cell alone. A pillar cell marks none.
  */
 function closedSurface(
-	lemma: AuthoredMember["lemma"],
+	lemma: AuthoredMember<"de">["lemma"],
 	realization: MatchedRealization,
 	cell: Cell | undefined,
 ): ClosedSurface {
@@ -466,7 +473,7 @@ export function closedAttestation(
 /** The Attestation of one authored cell, a stem's or a pillar's, or of a Lemma Syncretism. */
 function unitAttestation(
 	target: Target,
-	answer: ClosedOption | AuthoredMember,
+	answer: ClosedOption | AuthoredMember<"de">,
 	realization: MatchedRealization,
 ): ClosedAttestation {
 	const option = "realization" in answer ? answer : undefined;

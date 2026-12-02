@@ -70,8 +70,10 @@ const written = (canonicalForm: string) =>
 		{ input_tokens: 1500, output_tokens: 20 },
 	);
 
-const clickOver = (luna: LunaAsk, input: ResolveGrammarInput = merkwürdige) =>
-	resolveOnce({ jev: fakeJev().ask, luna }, input);
+const clickOver = (
+	luna: LunaAsk,
+	input: ResolveGrammarInput<"de"> = merkwürdige,
+) => resolveOnce({ jev: fakeJev().ask, luna }, input);
 
 test("the request asked ahead is the one the click sends before jev answers, with Luna's configuration", async () => {
 	const luna = fakeLuna();

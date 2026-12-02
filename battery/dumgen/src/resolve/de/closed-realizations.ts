@@ -30,7 +30,7 @@ export type MatchedRealization = Omit<AuthoredRealization, "orthography"> & {
 };
 
 /** A closed member's Core Features; a Locution, or a member of another route, sets none. */
-export function coreOf({ lemma }: AuthoredMember): Core {
+export function coreOf({ lemma }: AuthoredMember<"de">): Core {
 	return lemma.family === "Lexeme" &&
 		(lemma.kind === "DET" || lemma.kind === "PRON")
 		? lemma.coreFeatures
@@ -80,7 +80,10 @@ function indexOfRealizations(): RealizationIndex {
 }
 
 /** Whether an authored member has the stored identity, its Canonical Form compared without case. */
-function hasIdentity(member: AuthoredMember, identity: ClosedClassIdentity) {
+function hasIdentity(
+	member: AuthoredMember<"de">,
+	identity: ClosedClassIdentity,
+) {
 	const core = coreOf(member);
 	return (
 		member.lemma.family === "Lexeme" &&

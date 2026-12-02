@@ -113,11 +113,11 @@ export function licencesOf(
 }
 
 export const later = <E>(
-	input: ProduceKnowledgeInput<E>,
+	input: ProduceKnowledgeInput<E, "de">,
 	stored: Dumrel.LemmaParadigm,
 	readings: readonly Dumling.Reading<"de">[],
 	dimensions: readonly Dumrel.DimensionId[],
-): ProduceKnowledgeInput<E> => ({
+): ProduceKnowledgeInput<E, "de"> => ({
 	...input,
 	paradigm: { dimensions, stored, readings },
 });
