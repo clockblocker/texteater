@@ -2,6 +2,7 @@ import type * as Dumling from "dumling/types";
 import { germanAttestationChecks } from "./de/attestation-checks.js";
 import { englishAttestationChecks } from "./en/attestation-checks.js";
 import type { SpecCheck } from "./issues.js";
+import { dutchAttestationChecks } from "./nl/attestation-checks.js";
 
 /** An issue a language's Attestation check finds, at a path inside the Attestation. */
 type LocatedIssue = { readonly path: string; readonly message: string };
@@ -25,7 +26,7 @@ const attestationChecks: {
 	de: germanAttestationChecks,
 	en: englishAttestationChecks,
 	he: [],
-	nl: [],
+	nl: dutchAttestationChecks,
 };
 
 /** What the Attestation's language checks find, each under its check. */

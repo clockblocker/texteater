@@ -1,0 +1,179 @@
+{
+	"$schema": "../../schema/spec-record.nl.json",
+	"sentence": "Ik bel haar morgen op.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Ik"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "bel"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "haar"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "morgen"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "op"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Partial",
+	"reviewDepth": "Reading",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["nl/ADR-0001", "nl/ADR-0005", "nl/ADR-0007"],
+		"rules": [
+			{
+				"rule": "nl/separable-verb-and-te-infinitive",
+				"hash": "a0474595547e1fa4"
+			},
+			{
+				"rule": "nl/weak-pronouns-and-syncretisms",
+				"hash": "d3d87e64eb101837"
+			}
+		],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [2, 8],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			},
+			"reading": {
+				"emojiDescription": "📞"
+			},
+			"notes": {
+				"rationale": "Split separable verb bel ... op joins in base order as opbel (nl/ADR-0007)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "bel",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "op",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"expletiveEvidence": null,
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "VERB",
+						"canonicalForm": "opbellen",
+						"coreFeatures": {
+							"hasSepPrefix": "op"
+						}
+					},
+					"normalizedSurface": "opbel",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"verbForm": "Fin",
+						"mood": "Ind",
+						"tense": "Pres",
+						"person": "1",
+						"number": "Sing",
+						"expletive": null,
+						"perfect": null,
+						"future": null,
+						"voice": null,
+						"passive": null
+					}
+				}
+			}
+		},
+		{
+			"memberSegmentIndices": [4],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PRON"
+			},
+			"reading": {
+				"emojiDescription": "👩🎯"
+			},
+			"notes": {
+				"rationale": "Strong 3sg Fem Acc personal pronoun pillar cell."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "haar",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"articleEvidence": null,
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "PRON",
+						"canonicalForm": "haar",
+						"coreFeatures": {
+							"case": "Acc",
+							"gender": "Fem",
+							"number": "Sing",
+							"person": "3",
+							"polite": null,
+							"poss": null,
+							"pronType": "Prs",
+							"variant": null
+						}
+					},
+					"normalizedSurface": "haar",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": null
+				}
+			}
+		}
+	],
+	"noTarget": []
+}

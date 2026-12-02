@@ -6,6 +6,7 @@ import {
 	stemSyncretismFor,
 } from "./inventories/de/surface-syncretisms.js";
 import { syncretismFor } from "./inventories/de/syncretisms.js";
+import { dutchSyncretismFor } from "./inventories/nl/syncretisms.js";
 import { sameValue } from "./same-value.js";
 
 /** A Syncretism the inventory does not generate, at a path inside the checked Attestation. */
@@ -86,12 +87,48 @@ function germanSurfaceSyncretismIssues(
 	return [];
 }
 
+function dutchLemmaSyncretismIssues(
+	lemma: Dumling.Lemma<"nl">,
+): SyncretismIssue[] {
+	const issue = (message: string) => [{ path: "surface.lemma", message }];
+	if (!isSyncretism(lemma))
+		return issue(
+			"A Spec Record stores the whole Syncretism, with its units (ADR 0046)",
+		);
+	const generated = dutchSyncretismFor(lemma);
+	if (!generated)
+		return issue(
+			"A Syncretism is generated, never authored; the Dutch inventory has none with this identity (ADR 0046, nl/ADR-0005)",
+		);
+	if (!sameValue(lemma, generated.lemma))
+		return issue(
+			"Store the Syncretism as the inventory generates it (ADR 0046)",
+		);
+	return [];
+}
+
+function dutchSurfaceSyncretismIssues(
+	_surface: Dumling.Surface<"nl">,
+): SyncretismIssue[] {
+	return [
+		{
+			path: "surface",
+			message:
+				"Dutch has no stem Surface Syncretisms; use a Lemma Syncretism or specific cell (ADR 0046, nl/ADR-0005)",
+		},
+	];
+}
+
 const syncretismCheckers: {
 	readonly [L in Dumling.Language]?: SyncretismChecker<L>;
 } = {
 	de: {
 		lemma: germanLemmaSyncretismIssues,
 		surface: germanSurfaceSyncretismIssues,
+	},
+	nl: {
+		lemma: dutchLemmaSyncretismIssues,
+		surface: dutchSurfaceSyncretismIssues,
 	},
 };
 

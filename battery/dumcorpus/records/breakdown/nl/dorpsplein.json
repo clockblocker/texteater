@@ -1,0 +1,66 @@
+{
+	"$schema": "../../../schema/breakdown-record.nl.json",
+	"reading": {
+		"unitKind": "Reading",
+		"lemma": {
+			"unitKind": "Lemma",
+			"language": "nl",
+			"family": "Lexeme",
+			"kind": "NOUN",
+			"canonicalForm": "dorpsplein",
+			"coreFeatures": {
+				"gender": "Neut"
+			}
+		},
+		"emojiDescription": "🏘"
+	},
+	"knowledge": {
+		"breakdown": {
+			"constituents": [
+				{
+					"letters": "dorp",
+					"target": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "NOUN",
+						"canonicalForm": "dorp",
+						"coreFeatures": {
+							"gender": "Neut"
+						}
+					}
+				},
+				{
+					"letters": "s",
+					"target": {
+						"language": "nl",
+						"family": "Morpheme",
+						"kind": "Interfix",
+						"canonicalForm": "-s-"
+					}
+				},
+				{
+					"letters": "plein",
+					"target": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "NOUN",
+						"canonicalForm": "plein",
+						"coreFeatures": {
+							"gender": "Neut"
+						}
+					}
+				}
+			]
+		}
+	},
+	"sources": {
+		"adrs": ["ADR-0050", "nl/ADR-0006"],
+		"rules": [],
+		"references": []
+	},
+	"notes": {
+		"rationale": "Compound dorpsplein joins dorp + Interfix -s- + plein (nl/ADR-0006)."
+	}
+}

@@ -10,7 +10,7 @@ import { member as negationNicht } from "./members/lexeme/particle/nicht.js";
  * Reading. German PART is closed, so a PART no member here is fails dumcorpus's
  * closed-PART check.
  */
-export const germanParticles: readonly AuthoredMember[] = [
+export const germanParticles: readonly AuthoredMember<"de">[] = [
 	negationNicht,
 	infinitiveZu,
 	softeningMal,
@@ -26,7 +26,7 @@ const coreKeys = ["partType", "polarity"] as const;
 export function germanParticleMember(lemma: {
 	readonly canonicalForm: string;
 	readonly coreFeatures: Readonly<Record<string, unknown>>;
-}): AuthoredMember | undefined {
+}): AuthoredMember<"de"> | undefined {
 	const form = lemma.canonicalForm.toLocaleLowerCase("de");
 	const core = lemma.coreFeatures;
 	return germanParticles.find((member) => {

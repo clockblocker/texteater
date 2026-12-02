@@ -11,8 +11,11 @@ type NavigableFeature = NavigableLemma extends infer Lemma extends Dumling.Lemma
 	: never;
 
 type NavigationIndex = {
-	readonly byLemmaKey: ReadonlyMap<string, readonly AuthoredMember[]>;
-	readonly pillarCellsByKind: ReadonlyMap<string, readonly AuthoredMember[]>;
+	readonly byLemmaKey: ReadonlyMap<string, readonly AuthoredMember<"de">[]>;
+	readonly pillarCellsByKind: ReadonlyMap<
+		string,
+		readonly AuthoredMember<"de">[]
+	>;
 	readonly coreKeysByKind: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
@@ -20,8 +23,8 @@ let cachedIndex: NavigationIndex | undefined;
 
 function navigationIndex(): NavigationIndex {
 	if (cachedIndex !== undefined) return cachedIndex;
-	const byLemmaKey = new Map<string, AuthoredMember[]>();
-	const pillarCellsByKind = new Map<string, AuthoredMember[]>();
+	const byLemmaKey = new Map<string, AuthoredMember<"de">[]>();
+	const pillarCellsByKind = new Map<string, AuthoredMember<"de">[]>();
 	const coreKeysByKind = new Map<string, Set<string>>();
 	for (const member of authoredMembers) {
 		const lemmaKey = sameValueKey(member.lemma);

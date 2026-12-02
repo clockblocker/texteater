@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { authoredMembers, authoredRealizations } from "../src/inventories.js";
+import { germanInventory } from "../src/inventories/de/inventory.js";
+import { authoredRealizations } from "../src/inventories.js";
 import { field } from "./inventory-helpers.js";
+
+const authoredMembers = germanInventory.members;
 
 describe("the German authored inventory", () => {
 	test("DET and PRON beide have no weak beiden, which stands only after a determiner (de/pron-or-det-by-use)", () => {

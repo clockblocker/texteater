@@ -1,0 +1,53 @@
+{
+	"$schema": "../../../schema/breakdown-record.nl.json",
+	"reading": {
+		"unitKind": "Reading",
+		"lemma": {
+			"unitKind": "Lemma",
+			"language": "nl",
+			"family": "Lexeme",
+			"kind": "VERB",
+			"canonicalForm": "opbellen",
+			"coreFeatures": {
+				"hasSepPrefix": "op"
+			}
+		},
+		"emojiDescription": "📞"
+	},
+	"knowledge": {
+		"breakdown": {
+			"constituents": [
+				{
+					"letters": "op",
+					"target": {
+						"language": "nl",
+						"family": "Morpheme",
+						"kind": "Prefix",
+						"canonicalForm": "op-"
+					}
+				},
+				{
+					"letters": "bellen",
+					"target": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "VERB",
+						"canonicalForm": "bellen",
+						"coreFeatures": {
+							"hasSepPrefix": null
+						}
+					}
+				}
+			]
+		}
+	},
+	"sources": {
+		"adrs": ["ADR-0050", "nl/ADR-0006"],
+		"rules": [],
+		"references": []
+	},
+	"notes": {
+		"rationale": "Separable verb opbellen splits into true separable Prefix Morpheme op- + VERB bellen."
+	}
+}

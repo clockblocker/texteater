@@ -1,0 +1,111 @@
+{
+	"$schema": "../../schema/spec-record.nl.json",
+	"sentence": "Het regent vandaag.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Het"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "regent"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "vandaag"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Partial",
+	"reviewDepth": "Reading",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["nl/ADR-0001"],
+		"rules": [
+			{
+				"rule": "nl/compositional-verbal-surface",
+				"hash": "780052007adf59f1"
+			}
+		],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [0, 2],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			},
+			"reading": {
+				"emojiDescription": "🌧"
+			},
+			"notes": {
+				"rationale": "Subject-expletive het joins the weather verb regenen into one verbal Surface (nl/ADR-0001)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "Het",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "regent",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"expletiveEvidence": {
+					"attested": "Het",
+					"orthography": "Standard"
+				},
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "VERB",
+						"canonicalForm": "regenen",
+						"coreFeatures": {
+							"hasSepPrefix": null
+						}
+					},
+					"normalizedSurface": "het regent",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"verbForm": "Fin",
+						"mood": "Ind",
+						"tense": "Pres",
+						"person": "3",
+						"number": "Sing",
+						"expletive": "Subject",
+						"perfect": null,
+						"future": null,
+						"voice": null,
+						"passive": null
+					}
+				}
+			}
+		}
+	],
+	"noTarget": []
+}

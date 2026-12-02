@@ -1,12 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { parseUnit } from "dumling";
 import type * as Dumling from "dumling/types";
+import { germanInventory } from "../src/inventories/de/inventory.js";
 import { member as subjectExpletiveEs } from "../src/inventories/de/members/lexeme/pronoun/personal/es-subject-expletive.js";
 import {
 	type AuthoredMember,
 	authoredComponent,
 	authoredFor,
-	authoredMembers,
 	authoredReading,
 	closedRoute,
 	deriveGrammaticalComponent,
@@ -15,11 +15,17 @@ import {
 } from "../src/inventories.js";
 import { sameValue } from "../src/same-value.js";
 
+const authoredMembers = germanInventory.members;
+
 type Core = Readonly<Record<string, unknown>>;
 type NavigableLemma = Dumling.Lemma<"de", "Lexeme", "DET" | "PRON">;
 
 /** The one authored Lexeme of this Kind and Canonical Form whose Core has these values. */
-function member(kind: string, form: string, core: Core = {}): AuthoredMember {
+function member(
+	kind: string,
+	form: string,
+	core: Core = {},
+): AuthoredMember<"de"> {
 	const found = authoredMembers.filter(
 		({ lemma }) =>
 			lemma.family === "Lexeme" &&
@@ -126,7 +132,9 @@ describe("authored members by Reading and Lemma", () => {
 			"pronType" in lemma.coreFeatures &&
 			lemma.coreFeatures.pronType === "Art";
 		const positions = (members: readonly AuthoredMember[]) =>
-			members.map((member) => authoredMembers.indexOf(member));
+			members.map((member) =>
+				(authoredMembers as readonly AuthoredMember[]).indexOf(member),
+			);
 		for (const found of authoredMembers) {
 			const lemma = reversed(found.lemma);
 			const reading = reversed(found.reading);

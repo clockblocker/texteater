@@ -1,0 +1,252 @@
+{
+	"$schema": "../../schema/spec-record.nl.json",
+	"sentence": "Zij herinnert zich het oude huis.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Zij"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "herinnert"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "zich"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "het"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "oude"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "huis"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Partial",
+	"reviewDepth": "Reading",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["nl/ADR-0008", "nl/ADR-0009"],
+		"rules": [
+			{
+				"rule": "nl/caseless-valency-and-reflexive",
+				"hash": "3221c7fa8d996a8d"
+			},
+			{
+				"rule": "nl/noun-gender-and-article",
+				"hash": "141072d332a06cff"
+			},
+			{
+				"rule": "nl/adjective-definite-gender-agreement",
+				"hash": "06d5fde7bacfbe94"
+			}
+		],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [2, 4],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			},
+			"reading": {
+				"emojiDescription": "🪞🧠"
+			},
+			"notes": {
+				"rationale": "Lexical reflexive zich is an owned Reflexive valency member omitted from normalizedSurface (nl/ADR-0009)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "herinnert",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "zich",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"expletiveEvidence": null,
+				"valencyEvidence": [
+					{
+						"member": 1,
+						"complement": {
+							"kind": "Reflexive"
+						}
+					}
+				],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "VERB",
+						"canonicalForm": "herinneren",
+						"coreFeatures": {
+							"hasSepPrefix": null
+						}
+					},
+					"normalizedSurface": "herinnert",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"verbForm": "Fin",
+						"mood": "Ind",
+						"tense": "Pres",
+						"person": "3",
+						"number": "Sing",
+						"expletive": null,
+						"perfect": null,
+						"future": null,
+						"voice": null,
+						"passive": null
+					}
+				}
+			}
+		},
+		{
+			"memberSegmentIndices": [8],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADJ"
+			},
+			"reading": {
+				"emojiDescription": "🏚"
+			},
+			"notes": {
+				"rationale": "Definite neuter singular attributive adjective takes -e (het oude huis)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "oude",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"articleEvidence": null,
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "ADJ",
+						"canonicalForm": "oud",
+						"coreFeatures": {
+							"comparable": "Yes"
+						}
+					},
+					"normalizedSurface": "oude",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"case": null,
+						"definite": "Def",
+						"degree": "Pos",
+						"gender": "Neut",
+						"number": "Sing"
+					}
+				}
+			}
+		},
+		{
+			"memberSegmentIndices": [6, 10],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			},
+			"reading": {
+				"emojiDescription": "🏠"
+			},
+			"notes": {
+				"rationale": "Neuter noun huis owns definite article het across intervening adjective oude."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "het",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "huis",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"articleEvidence": {
+					"kind": "Owned",
+					"member": 0
+				},
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "NOUN",
+						"canonicalForm": "huis",
+						"coreFeatures": {
+							"gender": "Neut"
+						}
+					},
+					"normalizedSurface": "huis",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"number": "Sing"
+					}
+				}
+			}
+		}
+	],
+	"noTarget": []
+}

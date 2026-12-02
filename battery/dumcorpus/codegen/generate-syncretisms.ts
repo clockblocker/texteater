@@ -167,7 +167,7 @@ for (const cell of cells.values()) {
 	groups.set(key, [...(groups.get(key) ?? []), cell]);
 }
 
-const generated: { label: string; member: AuthoredMember }[] = [];
+const generated: { label: string; member: AuthoredMember<"de"> }[] = [];
 for (const group of groups.values())
 	for (const part of subsetsOfAtLeastTwo(group)) {
 		const syncretism = syncretize(part.map(({ lemma }) => lemma));
@@ -197,7 +197,11 @@ for (const group of groups.values())
 			throw Error(
 				`${label}: each unit needs exactly one Reading, the one they share (ADR 0046)`,
 			);
-		const lemma = parsed(label, "Lemma", syncretism);
+		const lemma = parsed(
+			label,
+			"Lemma",
+			syncretism,
+		) as AuthoredMember<"de">["lemma"];
 		const knowledge = units.map(
 			({ members }) => members[0]?.knowledge ?? {},
 		);
@@ -209,7 +213,7 @@ for (const group of groups.values())
 					unitKind: "Reading",
 					lemma,
 					emojiDescription,
-				}),
+				}) as AuthoredMember<"de">["reading"],
 				knowledge: joinedKnowledge(
 					label,
 					knowledge,
@@ -276,7 +280,7 @@ const source = [
 	" * PRON cells that only the referent tells apart, each with its Reading and",
 	" * the Knowledge its units share.",
 	" */",
-	"export const germanSyncretisms: readonly AuthoredMember[] = [",
+	'export const germanSyncretisms: readonly AuthoredMember<"de">[] = [',
 	...generated.map(
 		({ member: { reading, knowledge, coverage } }, index) =>
 			`{lemma: ${names[index]}, reading: {unitKind: "Reading", lemma: ${names[index]}, emojiDescription: ${json(reading.emojiDescription)}}, knowledge: ${json(knowledge)}, coverage: ${json(coverage)}},`,

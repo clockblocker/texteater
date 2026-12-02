@@ -1,0 +1,132 @@
+{
+	"$schema": "../../schema/spec-record.nl.json",
+	"sentence": "Het boek wordt door haar gelezen.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Het"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "boek"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "wordt"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "door"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "haar"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "gelezen"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Partial",
+	"reviewDepth": "Reading",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["nl/ADR-0001", "nl/ADR-0002"],
+		"rules": [
+			{
+				"rule": "nl/compositional-verbal-surface",
+				"hash": "780052007adf59f1"
+			}
+		],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [4, 10],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			},
+			"reading": {
+				"emojiDescription": "📖"
+			},
+			"notes": {
+				"rationale": "Process passive auxiliary worden folds into lezen as wordt gelezen (nl/ADR-0002)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "wordt",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "gelezen",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"expletiveEvidence": null,
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "VERB",
+						"canonicalForm": "lezen",
+						"coreFeatures": {
+							"hasSepPrefix": null
+						}
+					},
+					"normalizedSurface": "wordt gelezen",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"verbForm": "Fin",
+						"mood": "Ind",
+						"tense": "Pres",
+						"person": "3",
+						"number": "Sing",
+						"expletive": null,
+						"perfect": null,
+						"future": null,
+						"voice": "Pass",
+						"passive": "Process"
+					}
+				}
+			}
+		}
+	],
+	"noTarget": []
+}

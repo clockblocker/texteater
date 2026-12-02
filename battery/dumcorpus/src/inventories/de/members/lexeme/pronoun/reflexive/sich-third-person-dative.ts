@@ -17,7 +17,7 @@ const lemma = {
 	},
 	unitKind: "Lemma",
 } satisfies Dumling.Lemma<"de">;
-export const member: AuthoredMember = {
+export const member: AuthoredMember<"de"> = {
 	lemma,
 	reading: { unitKind: "Reading", emojiDescription: "🪞", lemma },
 	knowledge: {

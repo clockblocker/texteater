@@ -78,7 +78,7 @@ const pronominalForm = (entry: Series, preposition: Preposition) =>
 function pronominalAdverb(
 	entry: Series,
 	preposition: Preposition,
-): AuthoredMember {
+): AuthoredMember<"de"> {
 	const form = pronominalForm(entry, preposition);
 	// Without the linking r a vowel-initial preposition starts with a glottal stop.
 	const onset =
@@ -133,7 +133,7 @@ function adverbReading(
 	definition: string,
 	en: readonly string[],
 	ru: readonly string[],
-): AuthoredMember {
+): AuthoredMember<"de"> {
 	const lemma = {
 		unitKind: "Lemma",
 		language: "de",
@@ -312,7 +312,7 @@ const reciprocals: readonly Reciprocal[] = [
 
 const reciprocalMarker = "🤝";
 
-function reciprocalAdverb(reciprocal: Reciprocal): AuthoredMember {
+function reciprocalAdverb(reciprocal: Reciprocal): AuthoredMember<"de"> {
 	const preposition = prepositions.find(
 		({ text }) => text === reciprocal.preposition,
 	);
@@ -369,7 +369,7 @@ export const pronominalAdverbParts: readonly SplitAdverbParts[] = [
  * preposition joined to einander. Classification keeps each one a singleton
  * ADV; a verb that governs the fused preposition does not absorb it.
  */
-export const pronominalAdverbs: readonly AuthoredMember[] = [
+export const pronominalAdverbs: readonly AuthoredMember<"de">[] = [
 	...series.flatMap((entry) =>
 		prepositions.map((preposition) => pronominalAdverb(entry, preposition)),
 	),

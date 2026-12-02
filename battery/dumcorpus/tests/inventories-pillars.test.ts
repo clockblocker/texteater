@@ -1,12 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { isSyncreticUnit, parseUnit } from "dumling";
 import { loadSpecRecords } from "../src/index.js";
+import { germanInventory } from "../src/inventories/de/inventory.js";
 import {
 	type AuthoredMember,
-	authoredMembers,
 	authoredRealizations,
 } from "../src/inventories.js";
 import { field, name, pronounSurface } from "./inventory-helpers.js";
+
+const authoredMembers = germanInventory.members;
 
 describe("the German authored inventory", () => {
 	test("authors per cell only the pillars (system ADR 0032)", () => {

@@ -1,0 +1,179 @@
+{
+	"$schema": "../../schema/spec-record.nl.json",
+	"sentence": "Ik probeer hem op te bellen.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Ik"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "probeer"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "hem"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "op"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "te"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "bellen"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Partial",
+	"reviewDepth": "Reading",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["nl/ADR-0001", "nl/ADR-0008"],
+		"rules": [
+			{
+				"rule": "nl/separable-verb-and-te-infinitive",
+				"hash": "a0474595547e1fa4"
+			},
+			{
+				"rule": "nl/closed-part-inventory",
+				"hash": "2c13fbc7fcdc09c1"
+			}
+		],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [8],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PART"
+			},
+			"reading": {
+				"emojiDescription": "🔗"
+			},
+			"notes": {
+				"rationale": "Infinitival te stays a separate PART token outside the separable verb opbellen (nl/ADR-0001)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "te",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "PART",
+						"canonicalForm": "te",
+						"coreFeatures": {
+							"partType": "Inf",
+							"polarity": null
+						}
+					},
+					"normalizedSurface": "te",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null
+				}
+			}
+		},
+		{
+			"memberSegmentIndices": [6, 10],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			},
+			"reading": {
+				"emojiDescription": "📞"
+			},
+			"notes": {
+				"rationale": "Separable infinitive op ... bellen joins to opbellen; te is its own PART unit."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "op",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "bellen",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"expletiveEvidence": null,
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "VERB",
+						"canonicalForm": "opbellen",
+						"coreFeatures": {
+							"hasSepPrefix": "op"
+						}
+					},
+					"normalizedSurface": "opbellen",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"verbForm": "Inf",
+						"mood": null,
+						"tense": null,
+						"person": null,
+						"number": null,
+						"expletive": null,
+						"perfect": null,
+						"future": null,
+						"voice": null,
+						"passive": null
+					}
+				}
+			}
+		}
+	],
+	"noTarget": []
+}

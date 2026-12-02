@@ -15,7 +15,7 @@ import type { SurfaceCell, SurfaceSpelling } from "./stem-lemma.js";
  * order, and `spelled` the spelling without letter case.
  */
 export type StemSyncretism = {
-	readonly member: AuthoredMember;
+	readonly member: AuthoredMember<"de">;
 	readonly spelled: string;
 	readonly spelling: SurfaceSpelling;
 	readonly cells: readonly [SurfaceCell, SurfaceCell, ...SurfaceCell[]];

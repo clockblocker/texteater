@@ -1,0 +1,294 @@
+{
+	"$schema": "../../schema/spec-record.nl.json",
+	"sentence": "Een groot huis en een grote hond.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Een"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "groot"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "huis"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "en"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "een"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "grote"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "hond"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Partial",
+	"reviewDepth": "Reading",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["nl/ADR-0008"],
+		"rules": [
+			{
+				"rule": "nl/noun-gender-and-article",
+				"hash": "141072d332a06cff"
+			},
+			{
+				"rule": "nl/adjective-definite-gender-agreement",
+				"hash": "06d5fde7bacfbe94"
+			}
+		],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [2],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADJ"
+			},
+			"reading": {
+				"emojiDescription": "📏"
+			},
+			"notes": {
+				"rationale": "Indefinite neuter singular adjective stays bare (een groot huis)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "groot",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"articleEvidence": null,
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "ADJ",
+						"canonicalForm": "groot",
+						"coreFeatures": {
+							"comparable": "Yes"
+						}
+					},
+					"normalizedSurface": "groot",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"case": null,
+						"definite": "Ind",
+						"degree": "Pos",
+						"gender": "Neut",
+						"number": "Sing"
+					}
+				}
+			}
+		},
+		{
+			"memberSegmentIndices": [0, 4],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			},
+			"reading": {
+				"emojiDescription": "🏠"
+			},
+			"notes": {
+				"rationale": "Neuter noun huis owns indefinite article Een."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "Een",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "huis",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"articleEvidence": {
+					"kind": "Owned",
+					"member": 0
+				},
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "NOUN",
+						"canonicalForm": "huis",
+						"coreFeatures": {
+							"gender": "Neut"
+						}
+					},
+					"normalizedSurface": "huis",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"number": "Sing"
+					}
+				}
+			}
+		},
+		{
+			"memberSegmentIndices": [10],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADJ"
+			},
+			"reading": {
+				"emojiDescription": "📏"
+			},
+			"notes": {
+				"rationale": "Indefinite common-gender singular adjective takes -e (een grote hond)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "grote",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"articleEvidence": null,
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "ADJ",
+						"canonicalForm": "groot",
+						"coreFeatures": {
+							"comparable": "Yes"
+						}
+					},
+					"normalizedSurface": "grote",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"case": null,
+						"definite": "Ind",
+						"degree": "Pos",
+						"gender": "Com",
+						"number": "Sing"
+					}
+				}
+			}
+		},
+		{
+			"memberSegmentIndices": [8, 12],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			},
+			"reading": {
+				"emojiDescription": "🐕"
+			},
+			"notes": {
+				"rationale": "Common-gender noun hond owns indefinite article een."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "een",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "hond",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"articleEvidence": {
+					"kind": "Owned",
+					"member": 0
+				},
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "NOUN",
+						"canonicalForm": "hond",
+						"coreFeatures": {
+							"gender": "Com"
+						}
+					},
+					"normalizedSurface": "hond",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"number": "Sing"
+					}
+				}
+			}
+		}
+	],
+	"noTarget": []
+}

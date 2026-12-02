@@ -10,20 +10,22 @@ import type * as Dumling from "dumling/types";
 import { translationText } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import { authoredReadingIssues } from "../src/check-authored-readings.js";
+import { germanInventory } from "../src/inventories/de/inventory.js";
 import { syncretismDefinitions } from "../src/inventories/de/syncretism-definitions.js";
 import { syncretismFor } from "../src/inventories/de/syncretisms.js";
 import {
 	type AuthoredMember,
-	authoredMembers,
 	authoredRealizations,
 	referentCanLeaveOpen,
 	stemSyncretisms,
 } from "../src/inventories.js";
 import { name } from "./inventory-helpers.js";
 
+const authoredMembers = germanInventory.members;
+
 describe("the German pronoun Syncretisms (system ADR 0046)", () => {
 	type Core = Readonly<Record<string, unknown>>;
-	type Lemma = AuthoredMember["lemma"];
+	type Lemma = AuthoredMember<"de">["lemma"];
 	type Pronoun = Dumling.Lemma<"de", "Lexeme", "PRON">;
 	const coreOf = (lemma: Lemma): Core => lemma.coreFeatures;
 	const syncreticOf = (lemma: Lemma): readonly string[] =>
@@ -31,7 +33,7 @@ describe("the German pronoun Syncretisms (system ADR 0046)", () => {
 	const unitsOf = (lemma: Lemma): readonly Lemma[] =>
 		(lemma as Pronoun).syncretized ?? [];
 	/** A Syncretism member's Lemma, typed as the PRON Lemma it is. */
-	const pronounOf = ({ lemma }: AuthoredMember) => lemma as Pronoun;
+	const pronounOf = ({ lemma }: AuthoredMember<"de">) => lemma as Pronoun;
 	const glossesOf = (
 		{ translations }: Dumrel.ReadingKnowledge,
 		language: string,
@@ -43,7 +45,7 @@ describe("the German pronoun Syncretisms (system ADR 0046)", () => {
 				>
 			)?.[language] ?? []
 		).map(translationText);
-	const label = ({ lemma }: AuthoredMember) =>
+	const label = ({ lemma }: AuthoredMember<"de">) =>
 		`${lemma.kind} ${lemma.canonicalForm} ${String(coreOf(lemma).case)} ${String(coreOf(lemma).pronType)}: ${syncreticOf(lemma).join(" ")}`;
 	const fold = (lemma: Lemma) => foldCase(lemma.canonicalForm, "de");
 	const syncretisms = authoredMembers.filter(({ lemma }) =>

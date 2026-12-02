@@ -32,7 +32,7 @@ type RealizationInflection = Partial<SurfaceCell> & {
 };
 /** One spelling that realizes an authored DET, PRON or AUX member. */
 export type AuthoredRealization = RealizationSpelling & {
-	readonly member: AuthoredMember;
+	readonly member: AuthoredMember<"de">;
 	/** The letters a member attests. */
 	readonly spelled: string;
 	/** The cell a stem Lemma's Surface marks with this spelling (system ADR 0032). */

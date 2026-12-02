@@ -381,7 +381,7 @@ function lemmaOf(text: string): Lemma {
 function whAdverbReadings(
 	adverb: WhAdverb,
 	use: "Int" | "Rel",
-): AuthoredMember[] {
+): AuthoredMember<"de">[] {
 	const meanings = adverb[use];
 	return "definition" in meanings
 		? [whAdverb(adverb, use, { ...meanings, emoji: adverb.emoji })]
@@ -392,7 +392,7 @@ function whAdverb(
 	adverb: Pick<WhAdverb, "text" | "ipa" | "synonymOf">,
 	use: Use | null,
 	meaning: EmojiMeaning,
-): AuthoredMember {
+): AuthoredMember<"de"> {
 	const lemma = lemmaOf(adverb.text);
 	const synonym = adverb.synonymOf ? [lemmaOf(adverb.synonymOf)] : undefined;
 	return {
@@ -440,7 +440,7 @@ function whAdverb(
  * Reading's marker shows its series.
  * The wo(r)- pronominal adverbs are in pronominal-adverbs.ts.
  */
-export const whAdverbs: readonly AuthoredMember[] = [
+export const whAdverbs: readonly AuthoredMember<"de">[] = [
 	...(["Int", "Rel"] as const).flatMap((use) =>
 		adverbs.flatMap((adverb) => whAdverbReadings(adverb, use)),
 	),

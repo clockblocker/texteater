@@ -1,0 +1,116 @@
+{
+	"$schema": "../../schema/spec-record.nl.json",
+	"sentence": "Zij zou morgen komen.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Zij"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "zou"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "morgen"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "komen"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Partial",
+	"reviewDepth": "Reading",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["nl/ADR-0001", "nl/ADR-0002"],
+		"rules": [
+			{
+				"rule": "nl/compositional-verbal-surface",
+				"hash": "780052007adf59f1"
+			}
+		],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [2, 6],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			},
+			"reading": {
+				"emojiDescription": "🚶"
+			},
+			"notes": {
+				"rationale": "Conditional zou + infinitive encodes Past tense + future: Yes in compositional Dutch verbal Surfaces (nl/ADR-0001)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "zou",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "komen",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"expletiveEvidence": null,
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "VERB",
+						"canonicalForm": "komen",
+						"coreFeatures": {
+							"hasSepPrefix": null
+						}
+					},
+					"normalizedSurface": "zou komen",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"verbForm": "Fin",
+						"mood": "Ind",
+						"tense": "Past",
+						"person": "3",
+						"number": "Sing",
+						"expletive": null,
+						"perfect": null,
+						"future": "Yes",
+						"voice": null,
+						"passive": null
+					}
+				}
+			}
+		}
+	],
+	"noTarget": []
+}

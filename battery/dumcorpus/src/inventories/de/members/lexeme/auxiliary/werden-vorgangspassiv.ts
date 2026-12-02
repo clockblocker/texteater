@@ -10,7 +10,7 @@ const lemma = {
 	unitKind: "Lemma",
 } satisfies Dumling.Lemma<"de">;
 /** One grammatical use of werden; the serving verb's form selects it (ADR 0026). */
-export const member: AuthoredMember = {
+export const member: AuthoredMember<"de"> = {
 	lemma,
 	reading: { unitKind: "Reading", emojiDescription: "🔄", lemma },
 	knowledge: {

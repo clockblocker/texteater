@@ -1,0 +1,264 @@
+{
+	"$schema": "../../schema/spec-record.nl.json",
+	"sentence": "Ze komen 's morgens wel even.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Ze"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "komen"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "'s"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "morgens"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "wel"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "even"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Partial",
+	"reviewDepth": "Reading",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["nl/ADR-0005", "nl/ADR-0008", "nl/ADR-0010"],
+		"rules": [
+			{
+				"rule": "nl/weak-pronouns-and-syncretisms",
+				"hash": "d3d87e64eb101837"
+			},
+			{
+				"rule": "nl/closed-part-inventory",
+				"hash": "2c13fbc7fcdc09c1"
+			},
+			{
+				"rule": "nl/fusions-clitics-and-frozen-locutions",
+				"hash": "154adb838669bbea"
+			}
+		],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [0],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PRON"
+			},
+			"reading": {
+				"emojiDescription": "👤💬"
+			},
+			"notes": {
+				"rationale": "Weak 3pl Nom pronoun ze carries Core variant Short; plural verb komen settles number."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "Ze",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"articleEvidence": null,
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "PRON",
+						"canonicalForm": "ze",
+						"coreFeatures": {
+							"case": "Nom",
+							"gender": null,
+							"number": "Plur",
+							"person": "3",
+							"polite": null,
+							"poss": null,
+							"pronType": "Prs",
+							"variant": "Short"
+						}
+					},
+					"normalizedSurface": "ze",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": null
+				}
+			}
+		},
+		{
+			"memberSegmentIndices": [4, 6],
+			"route": {
+				"family": "Locution",
+				"kind": "ADV"
+			},
+			"reading": {
+				"emojiDescription": "🌅"
+			},
+			"notes": {
+				"rationale": "Frozen 's-adverbial 's morgens stays unsplit as Locution/ADV (nl/ADR-0010)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "'s",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "morgens",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Locution",
+						"kind": "ADV",
+						"canonicalForm": "'s morgens",
+						"coreFeatures": {
+							"comparable": null
+						}
+					},
+					"normalizedSurface": "'s morgens",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": null
+				}
+			}
+		},
+		{
+			"memberSegmentIndices": [8],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PART"
+			},
+			"reading": {
+				"emojiDescription": "👍"
+			},
+			"notes": {
+				"rationale": "Authored Dutch modal particle wel."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "wel",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "PART",
+						"canonicalForm": "wel",
+						"coreFeatures": {
+							"partType": "Mod",
+							"polarity": null
+						}
+					},
+					"normalizedSurface": "wel",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null
+				}
+			}
+		},
+		{
+			"memberSegmentIndices": [10],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PART"
+			},
+			"reading": {
+				"emojiDescription": "⏱"
+			},
+			"notes": {
+				"rationale": "Authored Dutch modal particle even."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "even",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "PART",
+						"canonicalForm": "even",
+						"coreFeatures": {
+							"partType": "Mod",
+							"polarity": null
+						}
+					},
+					"normalizedSurface": "even",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null
+				}
+			}
+		}
+	],
+	"noTarget": []
+}

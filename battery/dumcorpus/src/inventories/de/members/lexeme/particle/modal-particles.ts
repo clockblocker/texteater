@@ -517,7 +517,7 @@ const particles: readonly ModalParticle[] = [
 function modalMember(
 	particle: ModalParticle,
 	sense: ModalSense,
-): AuthoredMember {
+): AuthoredMember<"de"> {
 	const lemma = modalParticleLemma(particle.text);
 	const related = (forms: readonly string[] | undefined) =>
 		forms?.length ? forms.map(modalParticleLemma) : undefined;
@@ -561,6 +561,7 @@ function modalMember(
  * The authored German modal particles other than mal, one member per
  * Reading: PART with partType Mod (#734, Rule de/modal-particle-is-part).
  */
-export const modalParticles: readonly AuthoredMember[] = particles.flatMap(
-	(particle) => particle.senses.map((sense) => modalMember(particle, sense)),
-);
+export const modalParticles: readonly AuthoredMember<"de">[] =
+	particles.flatMap((particle) =>
+		particle.senses.map((sense) => modalMember(particle, sense)),
+	);

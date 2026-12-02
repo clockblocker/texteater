@@ -1305,7 +1305,7 @@ const sieNomPrsPolite = {
  * PRON cells that only the referent tells apart, each with its Reading and
  * the Knowledge its units share.
  */
-export const germanSyncretisms: readonly AuthoredMember[] = [
+export const germanSyncretisms: readonly AuthoredMember<"de">[] = [
 	{
 		lemma: demDatDemGender,
 		reading: {

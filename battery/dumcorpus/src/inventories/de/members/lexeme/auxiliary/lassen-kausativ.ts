@@ -15,7 +15,7 @@ const lemma = {
  * VERB lassen, its 🪞 modal-passive Reading included (lässt sich öffnen,
  * ADR 0052), or a member of an Idiom (Rule de/idiom).
  */
-export const member: AuthoredMember = {
+export const member: AuthoredMember<"de"> = {
 	lemma,
 	reading: { unitKind: "Reading", emojiDescription: "🗣👉", lemma },
 	knowledge: {

@@ -70,7 +70,7 @@ const antonyms: Readonly<Record<string, readonly string[]>> = {
 	hinter: ["vor"],
 };
 
-function adpositionMember(sense: Sense, ipa: string): AuthoredMember {
+function adpositionMember(sense: Sense, ipa: string): AuthoredMember<"de"> {
 	const lemma = adpositionLemma(sense.text);
 	const antonym = sense.antonym ?? [];
 	return {
@@ -111,7 +111,7 @@ function adpositionMember(sense: Sense, ipa: string): AuthoredMember {
  * then the senses gold names apart. The transcription drops the linking r a
  * vowel-initial preposition takes after da and wo (daran: an).
  */
-export const adpositions: readonly AuthoredMember[] = [
+export const adpositions: readonly AuthoredMember<"de">[] = [
 	...prepositions.map((preposition) => ({
 		text: preposition.text,
 		emoji: preposition.emoji,

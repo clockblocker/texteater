@@ -143,7 +143,9 @@ reviewed.push(
 	),
 );
 /** The referential es cell of a case, whose Lemma the correlate and expletive es share. */
-export function referentialEs(grammaticalCase: "Nom" | "Acc"): AuthoredMember {
+export function referentialEs(
+	grammaticalCase: "Nom" | "Acc",
+): AuthoredMember<"de"> {
 	const found = thirdPerson.find(
 		({ member: { lemma } }) =>
 			lemma.canonicalForm === "es" &&

@@ -36,15 +36,44 @@ const pieces = (record: BreakdownRecord, part: "constituents" | "morphemes") =>
 describe("Breakdown Records", () => {
 	test("load the German phrasemes and the single-word seeds, each owned by a Reading", () => {
 		expect(
-			breakdowns.map(({ id, reading, knowledge }) => [
-				id.replace("breakdown/de/", ""),
-				`${reading.lemma.family} ${reading.lemma.kind} ${"emojiDescription" in reading ? reading.emojiDescription : ""}`,
-				[
-					...Object.keys(knowledge.breakdown ?? {}),
-					...(knowledge.source ? ["source"] : []),
-				].join(" "),
-			]),
+			breakdowns
+				.filter(({ reading }) => reading.lemma.language === "de")
+				.map(({ id, reading, knowledge }) => [
+					id.replace("breakdown/de/", ""),
+					`${reading.lemma.family} ${reading.lemma.kind} ${"emojiDescription" in reading ? reading.emojiDescription : ""}`,
+					[
+						...Object.keys(knowledge.breakdown ?? {}),
+						...(knowledge.source ? ["source"] : []),
+					].join(" "),
+				]),
 		).toEqual(breakdownRecordList);
+	});
+
+	test("load the Dutch single-word breakdown seeds (nl/ADR-0006)", () => {
+		expect(
+			breakdowns
+				.filter(({ reading }) => reading.lemma.language === "nl")
+				.map(({ id, reading, knowledge }) => [
+					id.replace("breakdown/nl/", ""),
+					`${reading.lemma.family} ${reading.lemma.kind} ${"emojiDescription" in reading ? reading.emojiDescription : ""}`,
+					Object.keys(knowledge.breakdown ?? {}).join(" "),
+				]),
+		).toEqual([
+			["dorpsplein", "Lexeme NOUN 🏘", "constituents"],
+			["hondje", "Lexeme NOUN 🐶", "constituents"],
+			["opbellen", "Lexeme VERB 📞", "constituents"],
+		]);
+		expect(pieces(byId("breakdown/nl/opbellen"), "constituents")).toEqual([
+			"op → op-",
+			"bellen → bellen",
+		]);
+		expect(pieces(byId("breakdown/nl/hondje"), "constituents")).toEqual([
+			"hond → hond",
+			"je → -je",
+		]);
+		expect(pieces(byId("breakdown/nl/dorpsplein"), "constituents")).toEqual(
+			["dorp → dorp", "s → -s-", "plein → plein"],
+		);
 	});
 
 	test("group a phraseme's article with its noun and split a fused word by component", () => {

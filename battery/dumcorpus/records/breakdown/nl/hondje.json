@@ -1,0 +1,53 @@
+{
+	"$schema": "../../../schema/breakdown-record.nl.json",
+	"reading": {
+		"unitKind": "Reading",
+		"lemma": {
+			"unitKind": "Lemma",
+			"language": "nl",
+			"family": "Lexeme",
+			"kind": "NOUN",
+			"canonicalForm": "hondje",
+			"coreFeatures": {
+				"gender": "Neut"
+			}
+		},
+		"emojiDescription": "🐶"
+	},
+	"knowledge": {
+		"breakdown": {
+			"constituents": [
+				{
+					"letters": "hond",
+					"target": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "NOUN",
+						"canonicalForm": "hond",
+						"coreFeatures": {
+							"gender": "Com"
+						}
+					}
+				},
+				{
+					"letters": "je",
+					"target": {
+						"language": "nl",
+						"family": "Morpheme",
+						"kind": "Suffix",
+						"canonicalForm": "-je"
+					}
+				}
+			]
+		}
+	},
+	"sources": {
+		"adrs": ["ADR-0050", "nl/ADR-0004", "nl/ADR-0006"],
+		"rules": [],
+		"references": []
+	},
+	"notes": {
+		"rationale": "Transparent diminutive hondje links one step back to NOUN hond + diminutive Suffix -je (nl/ADR-0004)."
+	}
+}

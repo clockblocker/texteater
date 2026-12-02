@@ -1,0 +1,155 @@
+{
+	"$schema": "../../schema/spec-record.nl.json",
+	"sentence": "Wij hebben op de trein gewacht.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Wij"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "hebben"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "op"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "de"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "trein"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "gewacht"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Partial",
+	"reviewDepth": "Reading",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["nl/ADR-0001", "nl/ADR-0002", "nl/ADR-0009"],
+		"rules": [
+			{
+				"rule": "nl/compositional-verbal-surface",
+				"hash": "780052007adf59f1"
+			},
+			{
+				"rule": "nl/caseless-valency-and-reflexive",
+				"hash": "3221c7fa8d996a8d"
+			}
+		],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [2, 4, 10],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			},
+			"reading": {
+				"emojiDescription": "⏳"
+			},
+			"notes": {
+				"rationale": "Perfect auxiliary hebben folds into wachten in red order (hebben gewacht) and governed preposition op is owned caseless Preposition valency evidence."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "hebben",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "op",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "gewacht",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"expletiveEvidence": null,
+				"valencyEvidence": [
+					{
+						"member": 1,
+						"complement": {
+							"kind": "Preposition",
+							"preposition": {
+								"unitKind": "Lemma",
+								"language": "nl",
+								"family": "Lexeme",
+								"kind": "ADP",
+								"canonicalForm": "op",
+								"coreFeatures": {}
+							}
+						}
+					}
+				],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "VERB",
+						"canonicalForm": "wachten",
+						"coreFeatures": {
+							"hasSepPrefix": null
+						}
+					},
+					"normalizedSurface": "hebben gewacht",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"verbForm": "Fin",
+						"mood": "Ind",
+						"tense": "Pres",
+						"person": "1",
+						"number": "Plur",
+						"expletive": null,
+						"perfect": "Yes",
+						"future": null,
+						"voice": null,
+						"passive": null
+					}
+				}
+			}
+		}
+	],
+	"noTarget": []
+}

@@ -6,10 +6,16 @@ import { inflectionPacks } from "../../src/inflection.js";
 import { authoredMembers } from "../../src/inventories/registry.js";
 import { lexeme, noun, pack, verb } from "./support.js";
 
-const stem = authoredMembers.find(
-	({ lemma }) => lemma.kind === "PRON" && pack.schemaFor(lemma) !== undefined,
+const germanMembers = authoredMembers.filter(
+	({ lemma }) => lemma.language === "de",
+);
+const stem = germanMembers.find(
+	({ lemma }) =>
+		lemma.language === "de" &&
+		lemma.kind === "PRON" &&
+		pack.schemaFor(lemma) !== undefined,
 )?.lemma as Dumling.Lemma<"de">;
-const sein = authoredMembers.find(
+const sein = germanMembers.find(
 	({ lemma }) => lemma.kind === "AUX" && lemma.canonicalForm === "sein",
 )?.lemma as Dumling.Lemma<"de">;
 const lemmas: readonly Dumling.Lemma<"de">[] = [
@@ -18,7 +24,7 @@ const lemmas: readonly Dumling.Lemma<"de">[] = [
 	sein,
 	lexeme("ADJ", "schnell", { comparable: "Yes" }),
 	lexeme("ADV", "gern", { comparable: "Yes" }),
-	authoredMembers.find(
+	germanMembers.find(
 		({ lemma }) => lemma.kind === "DET" && lemma.canonicalForm === "dieser",
 	)?.lemma as Dumling.Lemma<"de">,
 	stem,
@@ -26,7 +32,7 @@ const lemmas: readonly Dumling.Lemma<"de">[] = [
 
 describe("the German Inflection Pack", () => {
 	it("is the registry's de pack, versioned", () => {
-		expect(Object.keys(inflectionPacks)).toEqual(["de"]);
+		expect(Object.keys(inflectionPacks)).toEqual(["de", "nl"]);
 		expect(pack.language).toBe("de");
 		expect(pack.version).toBe("3");
 	});
@@ -71,9 +77,9 @@ describe("the German Inflection Pack", () => {
 		expect(
 			pack.schemaFor(lexeme("ADJ", "tot", { comparable: null })),
 		).toBeUndefined();
-		const conjunction = authoredMembers.find(
+		const conjunction = germanMembers.find(
 			({ lemma }) => lemma.kind === "CCONJ",
-		)?.lemma;
+		)?.lemma as Dumling.Lemma<"de"> | undefined;
 		if (conjunction) expect(pack.schemaFor(conjunction)).toBeUndefined();
 	});
 

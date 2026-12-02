@@ -41,7 +41,7 @@ export type AuthoredSpelling = {
 };
 /** One reviewed PRON or DET member with every spelling that realizes it. */
 export type ReviewedMember = {
-	readonly member: AuthoredMember;
+	readonly member: AuthoredMember<"de">;
 	readonly spellings: readonly AuthoredSpelling[];
 };
 export type StemDescription<Core> = {

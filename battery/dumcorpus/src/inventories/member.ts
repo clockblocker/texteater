@@ -5,7 +5,7 @@ import type * as Dumrel from "dumrel/types";
  * The languages with an Authored Inventory. Registering a language's
  * inventory in `registry.ts` adds it here.
  */
-export type InventoryLanguage = "de";
+export type InventoryLanguage = "de" | "nl";
 
 /** An authored unit is closed-class, never Foreign, so its Reading has an Emoji Description. */
 type AuthoredFamily<L extends Dumling.Language> = Exclude<

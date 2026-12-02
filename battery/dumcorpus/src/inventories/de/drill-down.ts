@@ -5,7 +5,7 @@ import type { AuthoredMember } from "../member.js";
 import { member as reflexivity } from "./members/lexeme/pronoun/reflexive/sich-reflexivity.js";
 
 /** The German unit that explains reflexivity; no spelling realizes it. */
-export const reflexivityUnit: AuthoredMember = reflexivity;
+export const reflexivityUnit: AuthoredMember<"de"> = reflexivity;
 
 export { reflexiveMarker };
 
@@ -32,7 +32,7 @@ export const germanReflexiveForms: {
 export function reflexiveDrillDown(
 	reading: Pick<Dumling.Reading, "lemma">,
 	knowledge: Pick<Dumrel.ReadingKnowledge, "valency"> | undefined,
-): AuthoredMember | undefined {
+): AuthoredMember<"de"> | undefined {
 	const reflexive = (knowledge?.valency ?? []).some((pattern) =>
 		pattern.some(({ kind }) => kind === "Reflexive"),
 	);

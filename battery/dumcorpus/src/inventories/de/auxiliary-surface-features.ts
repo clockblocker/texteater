@@ -27,7 +27,7 @@ type AuxiliarySurfaceFeatures = {
  * set none of these features.
  */
 export const auxiliarySurfaceFeatures: readonly {
-	readonly member: AuthoredMember;
+	readonly member: AuthoredMember<"de">;
 	readonly features: AuxiliarySurfaceFeatures;
 }[] = [
 	{ member: habenPerfekt, features: { perfect: "Yes" } },

@@ -100,7 +100,9 @@ describe("comparison", () => {
 function authoredLemma(
 	predicate: (lemma: Dumling.Lemma<"de">) => boolean,
 ): Dumling.Lemma<"de"> {
-	const member = authoredMembers.find(({ lemma }) => predicate(lemma));
+	const member = authoredMembers.find(
+		({ lemma }) => lemma.language === "de" && predicate(lemma),
+	);
 	if (member === undefined) throw new Error("No such authored member");
 	return member.lemma as Dumling.Lemma<"de">;
 }

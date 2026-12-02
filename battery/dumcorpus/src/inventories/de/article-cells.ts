@@ -59,7 +59,7 @@ export function germanArticleSpellings(
 export function germanArticleCell(
 	member: ArticleMember,
 	head: ArticleAgreement,
-): AuthoredMember | undefined {
+): AuthoredMember<"de"> | undefined {
 	const spellings = germanArticleSpellings(member) ?? [];
 	return germanArticles.find(({ lemma }) => {
 		const core: Readonly<Record<string, unknown>> = lemma.coreFeatures;

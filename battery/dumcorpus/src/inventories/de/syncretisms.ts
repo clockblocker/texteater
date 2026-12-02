@@ -3,11 +3,11 @@ import type * as Dumling from "dumling/types";
 import type { AuthoredMember } from "../member.js";
 import { germanSyncretisms } from "./generated/syncretisms.js";
 
-let byIdentity: ReadonlyMap<string, AuthoredMember> | undefined;
+let byIdentity: ReadonlyMap<string, AuthoredMember<"de">> | undefined;
 
-function syncretismsByIdentity(): ReadonlyMap<string, AuthoredMember> {
+function syncretismsByIdentity(): ReadonlyMap<string, AuthoredMember<"de">> {
 	if (byIdentity === undefined) {
-		const index = new Map<string, AuthoredMember>();
+		const index = new Map<string, AuthoredMember<"de">>();
 		for (const member of germanSyncretisms) {
 			const key = lemmaIdentityKey(member.lemma);
 			if (!index.has(key)) index.set(key, member);
@@ -27,7 +27,7 @@ function syncretismsByIdentity(): ReadonlyMap<string, AuthoredMember> {
  */
 export function syncretismFor(
 	lemma: Dumling.Lemma,
-): AuthoredMember | undefined {
+): AuthoredMember<"de"> | undefined {
 	if (
 		!("syncretic" in lemma) ||
 		lemma.syncretic === undefined ||

@@ -15,7 +15,7 @@ import { build } from "esbuild";
  *   dictionary transaction needs and dominates that share on its own.
  */
 // Budgeted for 4 language packs (de, en, he, nl) in Dum validation + authored inventories.
-const MAX_DUM_PACKAGE_BYTES = 1120 * 1024;
+const MAX_DUM_PACKAGE_BYTES = 1168 * 1024;
 const MAX_OTHER_BYTES = 640 * 1024;
 const FORBIDDEN_INPUTS = [
 	/node_modules\/effect\//,

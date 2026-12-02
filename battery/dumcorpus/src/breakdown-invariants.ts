@@ -10,6 +10,12 @@ import {
 	germanLexemePartTargets,
 	germanSeparableParticles,
 } from "./inventories/de/verb-prefixes.js";
+import { dutchArticles } from "./inventories/nl/articles.js";
+import {
+	dutchInterfixes,
+	dutchReflexiveForms,
+	dutchSeparableParticles,
+} from "./inventories/nl/morphology.js";
 
 /** One failed invariant, at a path inside the record file. */
 export type BreakdownIssue = {
@@ -28,22 +34,25 @@ const phrasemeFamilies: readonly Dumling.Family[] = ["Locution", "Saying"];
  */
 const citationEndings: Partial<Record<Dumling.Language, readonly string[]>> = {
 	de: ["en", "n"],
+	nl: ["en", "n"],
 };
 
-/** Each language's closed Interfix set, where it has one (ADR 0054). */
+/** Each language's closed Interfix set, where it has one (ADR 0054, nl/ADR-0006). */
 const interfixes: Partial<Record<Dumling.Language, ReadonlySet<string>>> = {
 	de: germanInterfixes,
+	nl: dutchInterfixes,
 };
 
 /**
  * Each language's closed list of true separable particles, where it has one
- * (ADR 0054): a particle verb's first part links to the particle's Prefix
- * Morpheme, any other first part to its own Lexeme.
+ * (ADR 0054, nl/ADR-0006): a particle verb's first part links to the particle's
+ * Prefix Morpheme, any other first part to its own Lexeme.
  */
 const separableParticles: Partial<
 	Record<Dumling.Language, ReadonlySet<string>>
 > = {
 	de: germanSeparableParticles,
+	nl: dutchSeparableParticles,
 };
 
 /**
@@ -108,7 +117,7 @@ const reflexiveForms: Partial<
 		Dumling.Language,
 		{ canonicalForm: string; forms: ReadonlySet<string> }
 	>
-> = { de: germanReflexiveForms };
+> = { de: germanReflexiveForms, nl: dutchReflexiveForms };
 
 /**
  * Each language's article forms (ADR 0040): in a phrasal compound, an
@@ -117,6 +126,7 @@ const reflexiveForms: Partial<
  */
 const articleForms: Partial<Record<Dumling.Language, ReadonlySet<string>>> = {
 	de: new Set(germanArticles.map(({ lemma }) => lemma.canonicalForm)),
+	nl: new Set(dutchArticles.map(({ lemma }) => lemma.canonicalForm)),
 };
 
 /** A noun's shown letters without the article joined to them by a hyphen. */
@@ -297,7 +307,7 @@ function targetIssues(
 	return issues;
 }
 
-/** The separable particle a German VERB's hasSepPrefix names, if any. */
+/** The separable particle a VERB's hasSepPrefix names, if any. */
 function sepPrefix(reading: Dumling.Reading): string | undefined {
 	const core: Readonly<Record<string, unknown>> = reading.lemma.coreFeatures;
 	const value = core.hasSepPrefix;

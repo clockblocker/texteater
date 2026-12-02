@@ -1,0 +1,144 @@
+{
+	"$schema": "../../schema/spec-record.nl.json",
+	"sentence": "Hij heeft zo'n mooi hondje.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Hij"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "heeft"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "zo"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "'n"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "mooi"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "hondje"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Partial",
+	"reviewDepth": "Reading",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["nl/ADR-0004", "nl/ADR-0008", "nl/ADR-0010"],
+		"rules": [
+			{
+				"rule": "nl/noun-gender-and-article",
+				"hash": "141072d332a06cff"
+			},
+			{
+				"rule": "nl/diminutive-is-separate-neut-noun",
+				"hash": "9b174a7fca72875d"
+			},
+			{
+				"rule": "nl/fusions-clitics-and-frozen-locutions",
+				"hash": "154adb838669bbea"
+			}
+		],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [5, 9],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			},
+			"reading": {
+				"emojiDescription": "🐶"
+			},
+			"notes": {
+				"rationale": "Diminutive hondje is its own Neut NOUN Lemma owning the Fused article piece 'n of zo'n (nl/ADR-0004, nl/ADR-0010)."
+			},
+			"attestation": {
+				"unitKind": "Attestation",
+				"members": [
+					{
+						"attested": "'n",
+						"orthography": "Fused",
+						"fusion": {
+							"spelling": "zo'n",
+							"components": [
+								{
+									"span": "zo",
+									"surface": "zo"
+								},
+								{
+									"span": "'n",
+									"surface": "een"
+								}
+							]
+						},
+						"component": 1
+					},
+					{
+						"attested": "hondje",
+						"orthography": "Standard"
+					}
+				],
+				"realizationCoverage": "Full",
+				"articleEvidence": {
+					"kind": "Owned",
+					"member": 0
+				},
+				"valencyEvidence": [],
+				"surface": {
+					"unitKind": "Surface",
+					"language": "nl",
+					"lemma": {
+						"unitKind": "Lemma",
+						"language": "nl",
+						"family": "Lexeme",
+						"kind": "NOUN",
+						"canonicalForm": "hondje",
+						"coreFeatures": {
+							"gender": "Neut"
+						}
+					},
+					"normalizedSurface": "hondje",
+					"spelling": {
+						"kind": "Canonical"
+					},
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"number": "Sing"
+					}
+				}
+			}
+		}
+	],
+	"noTarget": []
+}

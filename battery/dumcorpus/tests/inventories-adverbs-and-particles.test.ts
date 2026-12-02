@@ -1,13 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { parseUnit } from "dumling";
 import { attestationParticleIssues } from "../src/de/check-particles.js";
+import { germanInventory } from "../src/inventories/de/inventory.js";
 import {
 	type AuthoredMember,
-	authoredMembers,
 	germanParticleMember,
 	germanParticles,
 } from "../src/inventories.js";
 import { field } from "./inventory-helpers.js";
+
+const authoredMembers = germanInventory.members;
 
 describe("the German authored inventory", () => {
 	test("authors each w-adverb as one ADV with an interrogative and a relative Reading (system ADR 0029)", () => {

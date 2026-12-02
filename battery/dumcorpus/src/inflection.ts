@@ -8,6 +8,7 @@
  * Like `dumcorpus/inventories`, this entry reads no files and loads no Zod.
  */
 import { germanInflectionPack } from "./inflection/de/pack.js";
+import { dutchInflectionPack } from "./inflection/nl/pack.js";
 
 export { germanAuthoredParadigm } from "./inflection/de/authored-paradigm.js";
 export type {
@@ -18,4 +19,7 @@ export type {
 export { germanSelectionIssues } from "./inflection/de/selection-checks.js";
 
 /** The Inflection Packs by language. A language with no pack has no tables. */
-export const inflectionPacks = { de: germanInflectionPack } as const;
+export const inflectionPacks = {
+	de: germanInflectionPack,
+	nl: dutchInflectionPack,
+} as const;

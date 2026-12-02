@@ -15,8 +15,9 @@ its root and affixes directly.
 
 **Interfixes (*tussenklanken*).** Dutch uses a closed Interfix set of `-s-`,
 `-e-`, `-en-`, and `-er-` (*arbeidsmarkt*, *zonnebloem*, *boekenkast*,
-*kinderwagen*). Linking letters sit between constituents as unlinked filler
-in Constituents and as `Morpheme/Interfix` pieces in Morphemes.
+*kinderwagen*). Linking letters sit between constituents as `Morpheme/Interfix`
+pieces in both Constituents and Morphemes (matching
+[ADR 0050](../0050-break-a-reading-down-into-its-constituents.md)).
 
 **Separable verb prefixes vs compound first parts.** Closed separable particles
 (`aan-`, `af-`, `bij-`, `binnen-`, `door-`, `in-`, `mee-`, `na-`, `neer-`,
