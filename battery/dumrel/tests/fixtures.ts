@@ -76,6 +76,16 @@ export const onLemma = {
 	coreFeatures: { abbr: null, extPos: null },
 } as const satisfies Dumling.Lemma<"en", "Lexeme", "ADP">;
 
+/** Dutch preposition: Dutch complements mark no case (nl/ADR-0009). */
+export const opLemma = {
+	unitKind: "Lemma",
+	language: "nl",
+	family: "Lexeme",
+	kind: "ADP",
+	canonicalForm: "op",
+	coreFeatures: {},
+} as const satisfies Dumling.Lemma<"nl", "Lexeme", "ADP">;
+
 export const wartenReading = {
 	unitKind: "Reading",
 	lemma: {

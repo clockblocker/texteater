@@ -2,6 +2,7 @@ import { foldCase, normalizeForm } from "dumling";
 import type * as Dumling from "dumling/types";
 import type { DimensionId } from "./generated/types.js";
 import { germanParadigm } from "./paradigm-policy-de.js";
+import { dutchParadigm } from "./paradigm-policy-nl.js";
 import type {
 	DimensionRule,
 	LanguageParadigm,
@@ -13,20 +14,23 @@ const languageParadigms: {
 	readonly [L in Dumling.Language]?: LanguageParadigm<L>;
 } = {
 	de: germanParadigm,
+	nl: dutchParadigm,
 };
 
 const paradigmPolicies: {
 	readonly [L in Dumling.Language]?: ParadigmPolicy<L>;
 } = {
 	de: germanParadigm.policy,
+	nl: dutchParadigm.policy,
 };
 
 /**
  * The Variation Dimensions a route's Paradigm Policy names, in policy order
- * (ADR 0048): a German NOUN has `plural`, and a German VERB `preterite`,
- * `present1`, `present2`, `present3`, `pastParticiple` and
- * `subjunctivePast`. Every other route has none, so its Lemmas have no
- * Paradigm and derive their forms from the language's rules alone.
+ * (ADR 0048): German and Dutch NOUNs have `plural`, German VERBs have
+ * `preterite`, `present1`, `present2`, `present3`, `pastParticiple` and
+ * `subjunctivePast` (ADR 0038), and Dutch VERBs have `preterite`,
+ * `preteritePlur` and `pastParticiple` (nl/ADR-0004). Every other route has
+ * none, so its Lemmas have no Paradigm and derive their forms from rules.
  */
 export function paradigmDimensions(
 	route: Dumling.LemmaRoute,

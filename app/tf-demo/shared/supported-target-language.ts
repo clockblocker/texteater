@@ -8,6 +8,7 @@ export const SCROLL_LANGUAGE_VALUES = [
 	"de",
 	"en",
 	"he",
+	"nl",
 ] as const satisfies readonly Dumling.Language[];
 
 export type ScrollLanguage = (typeof SCROLL_LANGUAGE_VALUES)[number];

@@ -3,6 +3,7 @@ import { germanRules } from "./de.js";
 import { englishRules } from "./en.js";
 import type { GrundformRule } from "./features.js";
 import { hebrewRules } from "./he.js";
+import { dutchRules } from "./nl.js";
 
 type InflectableRoute = {
 	[R in keyof Dumling.UnitMap]: "inflectionalFeatures" extends keyof Dumling.UnitMap[R]["Surface"]
@@ -16,6 +17,7 @@ const rules = {
 	...germanRules,
 	...englishRules,
 	...hebrewRules,
+	...dutchRules,
 } satisfies Record<InflectableRoute, Rule>;
 
 export function ruleFor(surface: Dumling.Surface): GrundformRule {

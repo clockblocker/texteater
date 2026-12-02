@@ -150,7 +150,45 @@ export type KnowledgeSelectionInput = {
 		| { language: "he"; family: "Morpheme"; kind: "Suffix" }
 		| { language: "he"; family: "Morpheme"; kind: "Suffixoid" }
 		| { language: "he"; family: "Morpheme"; kind: "Transfix" }
-		| { language: "he"; family: "Saying"; kind: "Saying" };
+		| { language: "he"; family: "Saying"; kind: "Saying" }
+		| { language: "nl"; family: "Foreign"; kind: "Foreign" }
+		| { language: "nl"; family: "Lexeme"; kind: "ADJ" }
+		| { language: "nl"; family: "Lexeme"; kind: "ADP" }
+		| { language: "nl"; family: "Lexeme"; kind: "ADV" }
+		| { language: "nl"; family: "Lexeme"; kind: "AUX" }
+		| { language: "nl"; family: "Lexeme"; kind: "CCONJ" }
+		| { language: "nl"; family: "Lexeme"; kind: "DET" }
+		| { language: "nl"; family: "Lexeme"; kind: "INTJ" }
+		| { language: "nl"; family: "Lexeme"; kind: "NOUN" }
+		| { language: "nl"; family: "Lexeme"; kind: "NUM" }
+		| { language: "nl"; family: "Lexeme"; kind: "PART" }
+		| { language: "nl"; family: "Lexeme"; kind: "PRON" }
+		| { language: "nl"; family: "Lexeme"; kind: "PROPN" }
+		| { language: "nl"; family: "Lexeme"; kind: "PUNCT" }
+		| { language: "nl"; family: "Lexeme"; kind: "SCONJ" }
+		| { language: "nl"; family: "Lexeme"; kind: "SYM" }
+		| { language: "nl"; family: "Lexeme"; kind: "VERB" }
+		| { language: "nl"; family: "Locution"; kind: "ADJ" }
+		| { language: "nl"; family: "Locution"; kind: "ADP" }
+		| { language: "nl"; family: "Locution"; kind: "ADV" }
+		| { language: "nl"; family: "Locution"; kind: "CCONJ" }
+		| { language: "nl"; family: "Locution"; kind: "DET" }
+		| { language: "nl"; family: "Locution"; kind: "INTJ" }
+		| { language: "nl"; family: "Locution"; kind: "NOUN" }
+		| { language: "nl"; family: "Locution"; kind: "NUM" }
+		| { language: "nl"; family: "Locution"; kind: "PRON" }
+		| { language: "nl"; family: "Locution"; kind: "SCONJ" }
+		| { language: "nl"; family: "Locution"; kind: "VERB" }
+		| { language: "nl"; family: "Morpheme"; kind: "Circumfix" }
+		| { language: "nl"; family: "Morpheme"; kind: "Duplifix" }
+		| { language: "nl"; family: "Morpheme"; kind: "Ending" }
+		| { language: "nl"; family: "Morpheme"; kind: "Infix" }
+		| { language: "nl"; family: "Morpheme"; kind: "Interfix" }
+		| { language: "nl"; family: "Morpheme"; kind: "Prefix" }
+		| { language: "nl"; family: "Morpheme"; kind: "Root" }
+		| { language: "nl"; family: "Morpheme"; kind: "Suffix" }
+		| { language: "nl"; family: "Morpheme"; kind: "Suffixoid" }
+		| { language: "nl"; family: "Saying"; kind: "Saying" };
 	settings?: KnowledgeSettings | undefined;
 };
 export type DirectSemanticRelation =
@@ -479,6 +517,129 @@ export type UnitShadow =
 			canonicalForm: string;
 			family: "Saying";
 			kind: "Saying";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Foreign";
+			kind: "Foreign";
+	  }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "ADJ" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "ADP" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "ADV" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "AUX" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "CCONJ" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "DET" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "INTJ" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "NOUN" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "NUM" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "PART" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "PRON" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "PROPN" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "PUNCT" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "SCONJ" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "SYM" }
+	| { language: "nl"; canonicalForm: string; family: "Lexeme"; kind: "VERB" }
+	| { language: "nl"; canonicalForm: string; family: "Locution"; kind: "ADJ" }
+	| { language: "nl"; canonicalForm: string; family: "Locution"; kind: "ADP" }
+	| { language: "nl"; canonicalForm: string; family: "Locution"; kind: "ADV" }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Locution";
+			kind: "CCONJ";
+	  }
+	| { language: "nl"; canonicalForm: string; family: "Locution"; kind: "DET" }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Locution";
+			kind: "INTJ";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Locution";
+			kind: "NOUN";
+	  }
+	| { language: "nl"; canonicalForm: string; family: "Locution"; kind: "NUM" }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Locution";
+			kind: "PRON";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Locution";
+			kind: "SCONJ";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Locution";
+			kind: "VERB";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Morpheme";
+			kind: "Circumfix";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Morpheme";
+			kind: "Duplifix";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Morpheme";
+			kind: "Ending";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Morpheme";
+			kind: "Infix";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Morpheme";
+			kind: "Interfix";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Morpheme";
+			kind: "Prefix";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Morpheme";
+			kind: "Root";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Morpheme";
+			kind: "Suffix";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Morpheme";
+			kind: "Suffixoid";
+	  }
+	| {
+			language: "nl";
+			canonicalForm: string;
+			family: "Saying";
+			kind: "Saying";
 	  };
 export type LinkTarget =
 	| (
@@ -581,6 +742,44 @@ export type LinkTarget =
 			| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 			| Dumling.Lemma<"he", "Morpheme", "Transfix">
 			| Dumling.Lemma<"he", "Saying", "Saying">
+			| Dumling.Lemma<"nl", "Foreign", "Foreign">
+			| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+			| Dumling.Lemma<"nl", "Lexeme", "ADP">
+			| Dumling.Lemma<"nl", "Lexeme", "ADV">
+			| Dumling.Lemma<"nl", "Lexeme", "AUX">
+			| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+			| Dumling.Lemma<"nl", "Lexeme", "DET">
+			| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+			| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+			| Dumling.Lemma<"nl", "Lexeme", "NUM">
+			| Dumling.Lemma<"nl", "Lexeme", "PART">
+			| Dumling.Lemma<"nl", "Lexeme", "PRON">
+			| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+			| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+			| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+			| Dumling.Lemma<"nl", "Lexeme", "SYM">
+			| Dumling.Lemma<"nl", "Lexeme", "VERB">
+			| Dumling.Lemma<"nl", "Locution", "ADJ">
+			| Dumling.Lemma<"nl", "Locution", "ADP">
+			| Dumling.Lemma<"nl", "Locution", "ADV">
+			| Dumling.Lemma<"nl", "Locution", "CCONJ">
+			| Dumling.Lemma<"nl", "Locution", "DET">
+			| Dumling.Lemma<"nl", "Locution", "INTJ">
+			| Dumling.Lemma<"nl", "Locution", "NOUN">
+			| Dumling.Lemma<"nl", "Locution", "NUM">
+			| Dumling.Lemma<"nl", "Locution", "PRON">
+			| Dumling.Lemma<"nl", "Locution", "SCONJ">
+			| Dumling.Lemma<"nl", "Locution", "VERB">
+			| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+			| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+			| Dumling.Lemma<"nl", "Morpheme", "Ending">
+			| Dumling.Lemma<"nl", "Morpheme", "Infix">
+			| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+			| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+			| Dumling.Lemma<"nl", "Morpheme", "Root">
+			| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+			| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+			| Dumling.Lemma<"nl", "Saying", "Saying">
 	  )
 	| UnitShadow;
 export type Breakdown = {
@@ -700,6 +899,44 @@ export type SemanticRelations =
 						| Dumling.Reading<"he", "Morpheme", "Suffixoid">
 						| Dumling.Reading<"he", "Morpheme", "Transfix">
 						| Dumling.Reading<"he", "Saying", "Saying">
+						| Dumling.Reading<"nl", "Foreign", "Foreign">
+						| Dumling.Reading<"nl", "Lexeme", "ADJ">
+						| Dumling.Reading<"nl", "Lexeme", "ADP">
+						| Dumling.Reading<"nl", "Lexeme", "ADV">
+						| Dumling.Reading<"nl", "Lexeme", "AUX">
+						| Dumling.Reading<"nl", "Lexeme", "CCONJ">
+						| Dumling.Reading<"nl", "Lexeme", "DET">
+						| Dumling.Reading<"nl", "Lexeme", "INTJ">
+						| Dumling.Reading<"nl", "Lexeme", "NOUN">
+						| Dumling.Reading<"nl", "Lexeme", "NUM">
+						| Dumling.Reading<"nl", "Lexeme", "PART">
+						| Dumling.Reading<"nl", "Lexeme", "PRON">
+						| Dumling.Reading<"nl", "Lexeme", "PROPN">
+						| Dumling.Reading<"nl", "Lexeme", "PUNCT">
+						| Dumling.Reading<"nl", "Lexeme", "SCONJ">
+						| Dumling.Reading<"nl", "Lexeme", "SYM">
+						| Dumling.Reading<"nl", "Lexeme", "VERB">
+						| Dumling.Reading<"nl", "Locution", "ADJ">
+						| Dumling.Reading<"nl", "Locution", "ADP">
+						| Dumling.Reading<"nl", "Locution", "ADV">
+						| Dumling.Reading<"nl", "Locution", "CCONJ">
+						| Dumling.Reading<"nl", "Locution", "DET">
+						| Dumling.Reading<"nl", "Locution", "INTJ">
+						| Dumling.Reading<"nl", "Locution", "NOUN">
+						| Dumling.Reading<"nl", "Locution", "NUM">
+						| Dumling.Reading<"nl", "Locution", "PRON">
+						| Dumling.Reading<"nl", "Locution", "SCONJ">
+						| Dumling.Reading<"nl", "Locution", "VERB">
+						| Dumling.Reading<"nl", "Morpheme", "Circumfix">
+						| Dumling.Reading<"nl", "Morpheme", "Duplifix">
+						| Dumling.Reading<"nl", "Morpheme", "Ending">
+						| Dumling.Reading<"nl", "Morpheme", "Infix">
+						| Dumling.Reading<"nl", "Morpheme", "Interfix">
+						| Dumling.Reading<"nl", "Morpheme", "Prefix">
+						| Dumling.Reading<"nl", "Morpheme", "Root">
+						| Dumling.Reading<"nl", "Morpheme", "Suffix">
+						| Dumling.Reading<"nl", "Morpheme", "Suffixoid">
+						| Dumling.Reading<"nl", "Saying", "Saying">
 				  >
 				| undefined;
 	  }
@@ -806,6 +1043,44 @@ export type SemanticRelations =
 						| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 						| Dumling.Lemma<"he", "Morpheme", "Transfix">
 						| Dumling.Lemma<"he", "Saying", "Saying">
+						| Dumling.Lemma<"nl", "Foreign", "Foreign">
+						| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+						| Dumling.Lemma<"nl", "Lexeme", "ADP">
+						| Dumling.Lemma<"nl", "Lexeme", "ADV">
+						| Dumling.Lemma<"nl", "Lexeme", "AUX">
+						| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "DET">
+						| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+						| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+						| Dumling.Lemma<"nl", "Lexeme", "NUM">
+						| Dumling.Lemma<"nl", "Lexeme", "PART">
+						| Dumling.Lemma<"nl", "Lexeme", "PRON">
+						| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+						| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+						| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "SYM">
+						| Dumling.Lemma<"nl", "Lexeme", "VERB">
+						| Dumling.Lemma<"nl", "Locution", "ADJ">
+						| Dumling.Lemma<"nl", "Locution", "ADP">
+						| Dumling.Lemma<"nl", "Locution", "ADV">
+						| Dumling.Lemma<"nl", "Locution", "CCONJ">
+						| Dumling.Lemma<"nl", "Locution", "DET">
+						| Dumling.Lemma<"nl", "Locution", "INTJ">
+						| Dumling.Lemma<"nl", "Locution", "NOUN">
+						| Dumling.Lemma<"nl", "Locution", "NUM">
+						| Dumling.Lemma<"nl", "Locution", "PRON">
+						| Dumling.Lemma<"nl", "Locution", "SCONJ">
+						| Dumling.Lemma<"nl", "Locution", "VERB">
+						| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+						| Dumling.Lemma<"nl", "Morpheme", "Ending">
+						| Dumling.Lemma<"nl", "Morpheme", "Infix">
+						| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+						| Dumling.Lemma<"nl", "Morpheme", "Root">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+						| Dumling.Lemma<"nl", "Saying", "Saying">
 				  >
 				| undefined;
 			nearSynonym?:
@@ -909,6 +1184,44 @@ export type SemanticRelations =
 						| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 						| Dumling.Lemma<"he", "Morpheme", "Transfix">
 						| Dumling.Lemma<"he", "Saying", "Saying">
+						| Dumling.Lemma<"nl", "Foreign", "Foreign">
+						| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+						| Dumling.Lemma<"nl", "Lexeme", "ADP">
+						| Dumling.Lemma<"nl", "Lexeme", "ADV">
+						| Dumling.Lemma<"nl", "Lexeme", "AUX">
+						| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "DET">
+						| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+						| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+						| Dumling.Lemma<"nl", "Lexeme", "NUM">
+						| Dumling.Lemma<"nl", "Lexeme", "PART">
+						| Dumling.Lemma<"nl", "Lexeme", "PRON">
+						| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+						| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+						| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "SYM">
+						| Dumling.Lemma<"nl", "Lexeme", "VERB">
+						| Dumling.Lemma<"nl", "Locution", "ADJ">
+						| Dumling.Lemma<"nl", "Locution", "ADP">
+						| Dumling.Lemma<"nl", "Locution", "ADV">
+						| Dumling.Lemma<"nl", "Locution", "CCONJ">
+						| Dumling.Lemma<"nl", "Locution", "DET">
+						| Dumling.Lemma<"nl", "Locution", "INTJ">
+						| Dumling.Lemma<"nl", "Locution", "NOUN">
+						| Dumling.Lemma<"nl", "Locution", "NUM">
+						| Dumling.Lemma<"nl", "Locution", "PRON">
+						| Dumling.Lemma<"nl", "Locution", "SCONJ">
+						| Dumling.Lemma<"nl", "Locution", "VERB">
+						| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+						| Dumling.Lemma<"nl", "Morpheme", "Ending">
+						| Dumling.Lemma<"nl", "Morpheme", "Infix">
+						| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+						| Dumling.Lemma<"nl", "Morpheme", "Root">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+						| Dumling.Lemma<"nl", "Saying", "Saying">
 				  >
 				| undefined;
 			antonym?:
@@ -1012,6 +1325,44 @@ export type SemanticRelations =
 						| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 						| Dumling.Lemma<"he", "Morpheme", "Transfix">
 						| Dumling.Lemma<"he", "Saying", "Saying">
+						| Dumling.Lemma<"nl", "Foreign", "Foreign">
+						| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+						| Dumling.Lemma<"nl", "Lexeme", "ADP">
+						| Dumling.Lemma<"nl", "Lexeme", "ADV">
+						| Dumling.Lemma<"nl", "Lexeme", "AUX">
+						| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "DET">
+						| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+						| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+						| Dumling.Lemma<"nl", "Lexeme", "NUM">
+						| Dumling.Lemma<"nl", "Lexeme", "PART">
+						| Dumling.Lemma<"nl", "Lexeme", "PRON">
+						| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+						| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+						| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "SYM">
+						| Dumling.Lemma<"nl", "Lexeme", "VERB">
+						| Dumling.Lemma<"nl", "Locution", "ADJ">
+						| Dumling.Lemma<"nl", "Locution", "ADP">
+						| Dumling.Lemma<"nl", "Locution", "ADV">
+						| Dumling.Lemma<"nl", "Locution", "CCONJ">
+						| Dumling.Lemma<"nl", "Locution", "DET">
+						| Dumling.Lemma<"nl", "Locution", "INTJ">
+						| Dumling.Lemma<"nl", "Locution", "NOUN">
+						| Dumling.Lemma<"nl", "Locution", "NUM">
+						| Dumling.Lemma<"nl", "Locution", "PRON">
+						| Dumling.Lemma<"nl", "Locution", "SCONJ">
+						| Dumling.Lemma<"nl", "Locution", "VERB">
+						| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+						| Dumling.Lemma<"nl", "Morpheme", "Ending">
+						| Dumling.Lemma<"nl", "Morpheme", "Infix">
+						| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+						| Dumling.Lemma<"nl", "Morpheme", "Root">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+						| Dumling.Lemma<"nl", "Saying", "Saying">
 				  >
 				| undefined;
 			nearAntonym?:
@@ -1115,6 +1466,44 @@ export type SemanticRelations =
 						| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 						| Dumling.Lemma<"he", "Morpheme", "Transfix">
 						| Dumling.Lemma<"he", "Saying", "Saying">
+						| Dumling.Lemma<"nl", "Foreign", "Foreign">
+						| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+						| Dumling.Lemma<"nl", "Lexeme", "ADP">
+						| Dumling.Lemma<"nl", "Lexeme", "ADV">
+						| Dumling.Lemma<"nl", "Lexeme", "AUX">
+						| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "DET">
+						| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+						| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+						| Dumling.Lemma<"nl", "Lexeme", "NUM">
+						| Dumling.Lemma<"nl", "Lexeme", "PART">
+						| Dumling.Lemma<"nl", "Lexeme", "PRON">
+						| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+						| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+						| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "SYM">
+						| Dumling.Lemma<"nl", "Lexeme", "VERB">
+						| Dumling.Lemma<"nl", "Locution", "ADJ">
+						| Dumling.Lemma<"nl", "Locution", "ADP">
+						| Dumling.Lemma<"nl", "Locution", "ADV">
+						| Dumling.Lemma<"nl", "Locution", "CCONJ">
+						| Dumling.Lemma<"nl", "Locution", "DET">
+						| Dumling.Lemma<"nl", "Locution", "INTJ">
+						| Dumling.Lemma<"nl", "Locution", "NOUN">
+						| Dumling.Lemma<"nl", "Locution", "NUM">
+						| Dumling.Lemma<"nl", "Locution", "PRON">
+						| Dumling.Lemma<"nl", "Locution", "SCONJ">
+						| Dumling.Lemma<"nl", "Locution", "VERB">
+						| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+						| Dumling.Lemma<"nl", "Morpheme", "Ending">
+						| Dumling.Lemma<"nl", "Morpheme", "Infix">
+						| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+						| Dumling.Lemma<"nl", "Morpheme", "Root">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+						| Dumling.Lemma<"nl", "Saying", "Saying">
 				  >
 				| undefined;
 			hypernym?:
@@ -1218,6 +1607,44 @@ export type SemanticRelations =
 						| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 						| Dumling.Lemma<"he", "Morpheme", "Transfix">
 						| Dumling.Lemma<"he", "Saying", "Saying">
+						| Dumling.Lemma<"nl", "Foreign", "Foreign">
+						| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+						| Dumling.Lemma<"nl", "Lexeme", "ADP">
+						| Dumling.Lemma<"nl", "Lexeme", "ADV">
+						| Dumling.Lemma<"nl", "Lexeme", "AUX">
+						| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "DET">
+						| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+						| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+						| Dumling.Lemma<"nl", "Lexeme", "NUM">
+						| Dumling.Lemma<"nl", "Lexeme", "PART">
+						| Dumling.Lemma<"nl", "Lexeme", "PRON">
+						| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+						| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+						| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "SYM">
+						| Dumling.Lemma<"nl", "Lexeme", "VERB">
+						| Dumling.Lemma<"nl", "Locution", "ADJ">
+						| Dumling.Lemma<"nl", "Locution", "ADP">
+						| Dumling.Lemma<"nl", "Locution", "ADV">
+						| Dumling.Lemma<"nl", "Locution", "CCONJ">
+						| Dumling.Lemma<"nl", "Locution", "DET">
+						| Dumling.Lemma<"nl", "Locution", "INTJ">
+						| Dumling.Lemma<"nl", "Locution", "NOUN">
+						| Dumling.Lemma<"nl", "Locution", "NUM">
+						| Dumling.Lemma<"nl", "Locution", "PRON">
+						| Dumling.Lemma<"nl", "Locution", "SCONJ">
+						| Dumling.Lemma<"nl", "Locution", "VERB">
+						| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+						| Dumling.Lemma<"nl", "Morpheme", "Ending">
+						| Dumling.Lemma<"nl", "Morpheme", "Infix">
+						| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+						| Dumling.Lemma<"nl", "Morpheme", "Root">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+						| Dumling.Lemma<"nl", "Saying", "Saying">
 				  >
 				| undefined;
 			holonym?:
@@ -1321,6 +1748,44 @@ export type SemanticRelations =
 						| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 						| Dumling.Lemma<"he", "Morpheme", "Transfix">
 						| Dumling.Lemma<"he", "Saying", "Saying">
+						| Dumling.Lemma<"nl", "Foreign", "Foreign">
+						| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+						| Dumling.Lemma<"nl", "Lexeme", "ADP">
+						| Dumling.Lemma<"nl", "Lexeme", "ADV">
+						| Dumling.Lemma<"nl", "Lexeme", "AUX">
+						| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "DET">
+						| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+						| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+						| Dumling.Lemma<"nl", "Lexeme", "NUM">
+						| Dumling.Lemma<"nl", "Lexeme", "PART">
+						| Dumling.Lemma<"nl", "Lexeme", "PRON">
+						| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+						| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+						| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "SYM">
+						| Dumling.Lemma<"nl", "Lexeme", "VERB">
+						| Dumling.Lemma<"nl", "Locution", "ADJ">
+						| Dumling.Lemma<"nl", "Locution", "ADP">
+						| Dumling.Lemma<"nl", "Locution", "ADV">
+						| Dumling.Lemma<"nl", "Locution", "CCONJ">
+						| Dumling.Lemma<"nl", "Locution", "DET">
+						| Dumling.Lemma<"nl", "Locution", "INTJ">
+						| Dumling.Lemma<"nl", "Locution", "NOUN">
+						| Dumling.Lemma<"nl", "Locution", "NUM">
+						| Dumling.Lemma<"nl", "Locution", "PRON">
+						| Dumling.Lemma<"nl", "Locution", "SCONJ">
+						| Dumling.Lemma<"nl", "Locution", "VERB">
+						| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+						| Dumling.Lemma<"nl", "Morpheme", "Ending">
+						| Dumling.Lemma<"nl", "Morpheme", "Infix">
+						| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+						| Dumling.Lemma<"nl", "Morpheme", "Root">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+						| Dumling.Lemma<"nl", "Saying", "Saying">
 				  >
 				| undefined;
 			endonym?:
@@ -1424,6 +1889,44 @@ export type SemanticRelations =
 						| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 						| Dumling.Lemma<"he", "Morpheme", "Transfix">
 						| Dumling.Lemma<"he", "Saying", "Saying">
+						| Dumling.Lemma<"nl", "Foreign", "Foreign">
+						| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+						| Dumling.Lemma<"nl", "Lexeme", "ADP">
+						| Dumling.Lemma<"nl", "Lexeme", "ADV">
+						| Dumling.Lemma<"nl", "Lexeme", "AUX">
+						| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "DET">
+						| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+						| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+						| Dumling.Lemma<"nl", "Lexeme", "NUM">
+						| Dumling.Lemma<"nl", "Lexeme", "PART">
+						| Dumling.Lemma<"nl", "Lexeme", "PRON">
+						| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+						| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+						| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+						| Dumling.Lemma<"nl", "Lexeme", "SYM">
+						| Dumling.Lemma<"nl", "Lexeme", "VERB">
+						| Dumling.Lemma<"nl", "Locution", "ADJ">
+						| Dumling.Lemma<"nl", "Locution", "ADP">
+						| Dumling.Lemma<"nl", "Locution", "ADV">
+						| Dumling.Lemma<"nl", "Locution", "CCONJ">
+						| Dumling.Lemma<"nl", "Locution", "DET">
+						| Dumling.Lemma<"nl", "Locution", "INTJ">
+						| Dumling.Lemma<"nl", "Locution", "NOUN">
+						| Dumling.Lemma<"nl", "Locution", "NUM">
+						| Dumling.Lemma<"nl", "Locution", "PRON">
+						| Dumling.Lemma<"nl", "Locution", "SCONJ">
+						| Dumling.Lemma<"nl", "Locution", "VERB">
+						| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+						| Dumling.Lemma<"nl", "Morpheme", "Ending">
+						| Dumling.Lemma<"nl", "Morpheme", "Infix">
+						| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+						| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+						| Dumling.Lemma<"nl", "Morpheme", "Root">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+						| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+						| Dumling.Lemma<"nl", "Saying", "Saying">
 				  >
 				| undefined;
 	  };
@@ -1563,6 +2066,44 @@ export type KnowledgeChange =
 				| Dumling.Reading<"he", "Morpheme", "Suffixoid">
 				| Dumling.Reading<"he", "Morpheme", "Transfix">
 				| Dumling.Reading<"he", "Saying", "Saying">
+				| Dumling.Reading<"nl", "Foreign", "Foreign">
+				| Dumling.Reading<"nl", "Lexeme", "ADJ">
+				| Dumling.Reading<"nl", "Lexeme", "ADP">
+				| Dumling.Reading<"nl", "Lexeme", "ADV">
+				| Dumling.Reading<"nl", "Lexeme", "AUX">
+				| Dumling.Reading<"nl", "Lexeme", "CCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "DET">
+				| Dumling.Reading<"nl", "Lexeme", "INTJ">
+				| Dumling.Reading<"nl", "Lexeme", "NOUN">
+				| Dumling.Reading<"nl", "Lexeme", "NUM">
+				| Dumling.Reading<"nl", "Lexeme", "PART">
+				| Dumling.Reading<"nl", "Lexeme", "PRON">
+				| Dumling.Reading<"nl", "Lexeme", "PROPN">
+				| Dumling.Reading<"nl", "Lexeme", "PUNCT">
+				| Dumling.Reading<"nl", "Lexeme", "SCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "SYM">
+				| Dumling.Reading<"nl", "Lexeme", "VERB">
+				| Dumling.Reading<"nl", "Locution", "ADJ">
+				| Dumling.Reading<"nl", "Locution", "ADP">
+				| Dumling.Reading<"nl", "Locution", "ADV">
+				| Dumling.Reading<"nl", "Locution", "CCONJ">
+				| Dumling.Reading<"nl", "Locution", "DET">
+				| Dumling.Reading<"nl", "Locution", "INTJ">
+				| Dumling.Reading<"nl", "Locution", "NOUN">
+				| Dumling.Reading<"nl", "Locution", "NUM">
+				| Dumling.Reading<"nl", "Locution", "PRON">
+				| Dumling.Reading<"nl", "Locution", "SCONJ">
+				| Dumling.Reading<"nl", "Locution", "VERB">
+				| Dumling.Reading<"nl", "Morpheme", "Circumfix">
+				| Dumling.Reading<"nl", "Morpheme", "Duplifix">
+				| Dumling.Reading<"nl", "Morpheme", "Ending">
+				| Dumling.Reading<"nl", "Morpheme", "Infix">
+				| Dumling.Reading<"nl", "Morpheme", "Interfix">
+				| Dumling.Reading<"nl", "Morpheme", "Prefix">
+				| Dumling.Reading<"nl", "Morpheme", "Root">
+				| Dumling.Reading<"nl", "Morpheme", "Suffix">
+				| Dumling.Reading<"nl", "Morpheme", "Suffixoid">
+				| Dumling.Reading<"nl", "Saying", "Saying">
 			>;
 	  }
 	| {
@@ -1670,6 +2211,44 @@ export type KnowledgeChange =
 				| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 				| Dumling.Lemma<"he", "Morpheme", "Transfix">
 				| Dumling.Lemma<"he", "Saying", "Saying">
+				| Dumling.Lemma<"nl", "Foreign", "Foreign">
+				| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+				| Dumling.Lemma<"nl", "Lexeme", "ADP">
+				| Dumling.Lemma<"nl", "Lexeme", "ADV">
+				| Dumling.Lemma<"nl", "Lexeme", "AUX">
+				| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+				| Dumling.Lemma<"nl", "Lexeme", "DET">
+				| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+				| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+				| Dumling.Lemma<"nl", "Lexeme", "NUM">
+				| Dumling.Lemma<"nl", "Lexeme", "PART">
+				| Dumling.Lemma<"nl", "Lexeme", "PRON">
+				| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+				| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+				| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+				| Dumling.Lemma<"nl", "Lexeme", "SYM">
+				| Dumling.Lemma<"nl", "Lexeme", "VERB">
+				| Dumling.Lemma<"nl", "Locution", "ADJ">
+				| Dumling.Lemma<"nl", "Locution", "ADP">
+				| Dumling.Lemma<"nl", "Locution", "ADV">
+				| Dumling.Lemma<"nl", "Locution", "CCONJ">
+				| Dumling.Lemma<"nl", "Locution", "DET">
+				| Dumling.Lemma<"nl", "Locution", "INTJ">
+				| Dumling.Lemma<"nl", "Locution", "NOUN">
+				| Dumling.Lemma<"nl", "Locution", "NUM">
+				| Dumling.Lemma<"nl", "Locution", "PRON">
+				| Dumling.Lemma<"nl", "Locution", "SCONJ">
+				| Dumling.Lemma<"nl", "Locution", "VERB">
+				| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+				| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+				| Dumling.Lemma<"nl", "Morpheme", "Ending">
+				| Dumling.Lemma<"nl", "Morpheme", "Infix">
+				| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+				| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+				| Dumling.Lemma<"nl", "Morpheme", "Root">
+				| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+				| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+				| Dumling.Lemma<"nl", "Saying", "Saying">
 			>;
 	  }
 	| {
@@ -1833,7 +2412,45 @@ export type SemanticRelationProjection = {
 		| Dumling.Reading<"he", "Morpheme", "Suffix">
 		| Dumling.Reading<"he", "Morpheme", "Suffixoid">
 		| Dumling.Reading<"he", "Morpheme", "Transfix">
-		| Dumling.Reading<"he", "Saying", "Saying">;
+		| Dumling.Reading<"he", "Saying", "Saying">
+		| Dumling.Reading<"nl", "Foreign", "Foreign">
+		| Dumling.Reading<"nl", "Lexeme", "ADJ">
+		| Dumling.Reading<"nl", "Lexeme", "ADP">
+		| Dumling.Reading<"nl", "Lexeme", "ADV">
+		| Dumling.Reading<"nl", "Lexeme", "AUX">
+		| Dumling.Reading<"nl", "Lexeme", "CCONJ">
+		| Dumling.Reading<"nl", "Lexeme", "DET">
+		| Dumling.Reading<"nl", "Lexeme", "INTJ">
+		| Dumling.Reading<"nl", "Lexeme", "NOUN">
+		| Dumling.Reading<"nl", "Lexeme", "NUM">
+		| Dumling.Reading<"nl", "Lexeme", "PART">
+		| Dumling.Reading<"nl", "Lexeme", "PRON">
+		| Dumling.Reading<"nl", "Lexeme", "PROPN">
+		| Dumling.Reading<"nl", "Lexeme", "PUNCT">
+		| Dumling.Reading<"nl", "Lexeme", "SCONJ">
+		| Dumling.Reading<"nl", "Lexeme", "SYM">
+		| Dumling.Reading<"nl", "Lexeme", "VERB">
+		| Dumling.Reading<"nl", "Locution", "ADJ">
+		| Dumling.Reading<"nl", "Locution", "ADP">
+		| Dumling.Reading<"nl", "Locution", "ADV">
+		| Dumling.Reading<"nl", "Locution", "CCONJ">
+		| Dumling.Reading<"nl", "Locution", "DET">
+		| Dumling.Reading<"nl", "Locution", "INTJ">
+		| Dumling.Reading<"nl", "Locution", "NOUN">
+		| Dumling.Reading<"nl", "Locution", "NUM">
+		| Dumling.Reading<"nl", "Locution", "PRON">
+		| Dumling.Reading<"nl", "Locution", "SCONJ">
+		| Dumling.Reading<"nl", "Locution", "VERB">
+		| Dumling.Reading<"nl", "Morpheme", "Circumfix">
+		| Dumling.Reading<"nl", "Morpheme", "Duplifix">
+		| Dumling.Reading<"nl", "Morpheme", "Ending">
+		| Dumling.Reading<"nl", "Morpheme", "Infix">
+		| Dumling.Reading<"nl", "Morpheme", "Interfix">
+		| Dumling.Reading<"nl", "Morpheme", "Prefix">
+		| Dumling.Reading<"nl", "Morpheme", "Root">
+		| Dumling.Reading<"nl", "Morpheme", "Suffix">
+		| Dumling.Reading<"nl", "Morpheme", "Suffixoid">
+		| Dumling.Reading<"nl", "Saying", "Saying">;
 	relation: SemanticRelation;
 	target:
 		| (
@@ -1936,6 +2553,44 @@ export type SemanticRelationProjection = {
 				| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 				| Dumling.Lemma<"he", "Morpheme", "Transfix">
 				| Dumling.Lemma<"he", "Saying", "Saying">
+				| Dumling.Lemma<"nl", "Foreign", "Foreign">
+				| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+				| Dumling.Lemma<"nl", "Lexeme", "ADP">
+				| Dumling.Lemma<"nl", "Lexeme", "ADV">
+				| Dumling.Lemma<"nl", "Lexeme", "AUX">
+				| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+				| Dumling.Lemma<"nl", "Lexeme", "DET">
+				| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+				| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+				| Dumling.Lemma<"nl", "Lexeme", "NUM">
+				| Dumling.Lemma<"nl", "Lexeme", "PART">
+				| Dumling.Lemma<"nl", "Lexeme", "PRON">
+				| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+				| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+				| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+				| Dumling.Lemma<"nl", "Lexeme", "SYM">
+				| Dumling.Lemma<"nl", "Lexeme", "VERB">
+				| Dumling.Lemma<"nl", "Locution", "ADJ">
+				| Dumling.Lemma<"nl", "Locution", "ADP">
+				| Dumling.Lemma<"nl", "Locution", "ADV">
+				| Dumling.Lemma<"nl", "Locution", "CCONJ">
+				| Dumling.Lemma<"nl", "Locution", "DET">
+				| Dumling.Lemma<"nl", "Locution", "INTJ">
+				| Dumling.Lemma<"nl", "Locution", "NOUN">
+				| Dumling.Lemma<"nl", "Locution", "NUM">
+				| Dumling.Lemma<"nl", "Locution", "PRON">
+				| Dumling.Lemma<"nl", "Locution", "SCONJ">
+				| Dumling.Lemma<"nl", "Locution", "VERB">
+				| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+				| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+				| Dumling.Lemma<"nl", "Morpheme", "Ending">
+				| Dumling.Lemma<"nl", "Morpheme", "Infix">
+				| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+				| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+				| Dumling.Lemma<"nl", "Morpheme", "Root">
+				| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+				| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+				| Dumling.Lemma<"nl", "Saying", "Saying">
 		  )
 		| (
 				| Dumling.Reading<"de", "Foreign", "Foreign">
@@ -2037,6 +2692,44 @@ export type SemanticRelationProjection = {
 				| Dumling.Reading<"he", "Morpheme", "Suffixoid">
 				| Dumling.Reading<"he", "Morpheme", "Transfix">
 				| Dumling.Reading<"he", "Saying", "Saying">
+				| Dumling.Reading<"nl", "Foreign", "Foreign">
+				| Dumling.Reading<"nl", "Lexeme", "ADJ">
+				| Dumling.Reading<"nl", "Lexeme", "ADP">
+				| Dumling.Reading<"nl", "Lexeme", "ADV">
+				| Dumling.Reading<"nl", "Lexeme", "AUX">
+				| Dumling.Reading<"nl", "Lexeme", "CCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "DET">
+				| Dumling.Reading<"nl", "Lexeme", "INTJ">
+				| Dumling.Reading<"nl", "Lexeme", "NOUN">
+				| Dumling.Reading<"nl", "Lexeme", "NUM">
+				| Dumling.Reading<"nl", "Lexeme", "PART">
+				| Dumling.Reading<"nl", "Lexeme", "PRON">
+				| Dumling.Reading<"nl", "Lexeme", "PROPN">
+				| Dumling.Reading<"nl", "Lexeme", "PUNCT">
+				| Dumling.Reading<"nl", "Lexeme", "SCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "SYM">
+				| Dumling.Reading<"nl", "Lexeme", "VERB">
+				| Dumling.Reading<"nl", "Locution", "ADJ">
+				| Dumling.Reading<"nl", "Locution", "ADP">
+				| Dumling.Reading<"nl", "Locution", "ADV">
+				| Dumling.Reading<"nl", "Locution", "CCONJ">
+				| Dumling.Reading<"nl", "Locution", "DET">
+				| Dumling.Reading<"nl", "Locution", "INTJ">
+				| Dumling.Reading<"nl", "Locution", "NOUN">
+				| Dumling.Reading<"nl", "Locution", "NUM">
+				| Dumling.Reading<"nl", "Locution", "PRON">
+				| Dumling.Reading<"nl", "Locution", "SCONJ">
+				| Dumling.Reading<"nl", "Locution", "VERB">
+				| Dumling.Reading<"nl", "Morpheme", "Circumfix">
+				| Dumling.Reading<"nl", "Morpheme", "Duplifix">
+				| Dumling.Reading<"nl", "Morpheme", "Ending">
+				| Dumling.Reading<"nl", "Morpheme", "Infix">
+				| Dumling.Reading<"nl", "Morpheme", "Interfix">
+				| Dumling.Reading<"nl", "Morpheme", "Prefix">
+				| Dumling.Reading<"nl", "Morpheme", "Root">
+				| Dumling.Reading<"nl", "Morpheme", "Suffix">
+				| Dumling.Reading<"nl", "Morpheme", "Suffixoid">
+				| Dumling.Reading<"nl", "Saying", "Saying">
 		  );
 	provenance: "direct" | "inferred";
 };
@@ -2084,6 +2777,30 @@ export type EnglishValencyComplement =
 			kind: "Reflexive";
 			preposition?: Dumling.Lemma<"en", "Lexeme", "ADP"> | undefined;
 	  };
+export type DutchValencyComplement =
+	| { kind: "Subject" }
+	| { kind: "DirectObject" }
+	| { kind: "IndirectObject" }
+	| { kind: "Preposition"; preposition: Dumling.Lemma<"nl", "Lexeme", "ADP"> }
+	| {
+			kind: "Adverbial";
+			standIn:
+				| "Ergens"
+				| "ErgensNaartoe"
+				| "OpEenManier"
+				| "Zolang"
+				| "Zoveel";
+	  }
+	| { kind: "Predicative"; marker: "None" | "Als" | "Voor" }
+	| {
+			kind: "Clause";
+			form: "TeInfinitive" | "BareInfinitive" | "Dat" | "Of" | "W";
+			preposition?: Dumling.Lemma<"nl", "Lexeme", "ADP"> | undefined;
+	  }
+	| {
+			kind: "Reflexive";
+			preposition?: Dumling.Lemma<"nl", "Lexeme", "ADP"> | undefined;
+	  };
 export type ValencyComplement =
 	| { kind: "Case"; governedCase: "Nom" | "Acc" | "Dat" | "Gen" }
 	| {
@@ -2121,6 +2838,29 @@ export type ValencyComplement =
 	| {
 			kind: "Reflexive";
 			preposition?: Dumling.Lemma<"en", "Lexeme", "ADP"> | undefined;
+	  }
+	| { kind: "Subject" }
+	| { kind: "DirectObject" }
+	| { kind: "IndirectObject" }
+	| { kind: "Preposition"; preposition: Dumling.Lemma<"nl", "Lexeme", "ADP"> }
+	| {
+			kind: "Adverbial";
+			standIn:
+				| "Ergens"
+				| "ErgensNaartoe"
+				| "OpEenManier"
+				| "Zolang"
+				| "Zoveel";
+	  }
+	| { kind: "Predicative"; marker: "None" | "Als" | "Voor" }
+	| {
+			kind: "Clause";
+			form: "TeInfinitive" | "BareInfinitive" | "Dat" | "Of" | "W";
+			preposition?: Dumling.Lemma<"nl", "Lexeme", "ADP"> | undefined;
+	  }
+	| {
+			kind: "Reflexive";
+			preposition?: Dumling.Lemma<"nl", "Lexeme", "ADP"> | undefined;
 	  };
 export type ValencyPattern = Array<ValencyComplement>;
 type GovernmentRelation = "governs" | "governedBy";
@@ -2224,7 +2964,45 @@ export type GovernmentProjection = {
 		| Dumling.Reading<"he", "Morpheme", "Suffix">
 		| Dumling.Reading<"he", "Morpheme", "Suffixoid">
 		| Dumling.Reading<"he", "Morpheme", "Transfix">
-		| Dumling.Reading<"he", "Saying", "Saying">;
+		| Dumling.Reading<"he", "Saying", "Saying">
+		| Dumling.Reading<"nl", "Foreign", "Foreign">
+		| Dumling.Reading<"nl", "Lexeme", "ADJ">
+		| Dumling.Reading<"nl", "Lexeme", "ADP">
+		| Dumling.Reading<"nl", "Lexeme", "ADV">
+		| Dumling.Reading<"nl", "Lexeme", "AUX">
+		| Dumling.Reading<"nl", "Lexeme", "CCONJ">
+		| Dumling.Reading<"nl", "Lexeme", "DET">
+		| Dumling.Reading<"nl", "Lexeme", "INTJ">
+		| Dumling.Reading<"nl", "Lexeme", "NOUN">
+		| Dumling.Reading<"nl", "Lexeme", "NUM">
+		| Dumling.Reading<"nl", "Lexeme", "PART">
+		| Dumling.Reading<"nl", "Lexeme", "PRON">
+		| Dumling.Reading<"nl", "Lexeme", "PROPN">
+		| Dumling.Reading<"nl", "Lexeme", "PUNCT">
+		| Dumling.Reading<"nl", "Lexeme", "SCONJ">
+		| Dumling.Reading<"nl", "Lexeme", "SYM">
+		| Dumling.Reading<"nl", "Lexeme", "VERB">
+		| Dumling.Reading<"nl", "Locution", "ADJ">
+		| Dumling.Reading<"nl", "Locution", "ADP">
+		| Dumling.Reading<"nl", "Locution", "ADV">
+		| Dumling.Reading<"nl", "Locution", "CCONJ">
+		| Dumling.Reading<"nl", "Locution", "DET">
+		| Dumling.Reading<"nl", "Locution", "INTJ">
+		| Dumling.Reading<"nl", "Locution", "NOUN">
+		| Dumling.Reading<"nl", "Locution", "NUM">
+		| Dumling.Reading<"nl", "Locution", "PRON">
+		| Dumling.Reading<"nl", "Locution", "SCONJ">
+		| Dumling.Reading<"nl", "Locution", "VERB">
+		| Dumling.Reading<"nl", "Morpheme", "Circumfix">
+		| Dumling.Reading<"nl", "Morpheme", "Duplifix">
+		| Dumling.Reading<"nl", "Morpheme", "Ending">
+		| Dumling.Reading<"nl", "Morpheme", "Infix">
+		| Dumling.Reading<"nl", "Morpheme", "Interfix">
+		| Dumling.Reading<"nl", "Morpheme", "Prefix">
+		| Dumling.Reading<"nl", "Morpheme", "Root">
+		| Dumling.Reading<"nl", "Morpheme", "Suffix">
+		| Dumling.Reading<"nl", "Morpheme", "Suffixoid">
+		| Dumling.Reading<"nl", "Saying", "Saying">;
 	relation: GovernmentRelation;
 	target:
 		| (
@@ -2327,6 +3105,44 @@ export type GovernmentProjection = {
 				| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 				| Dumling.Lemma<"he", "Morpheme", "Transfix">
 				| Dumling.Lemma<"he", "Saying", "Saying">
+				| Dumling.Lemma<"nl", "Foreign", "Foreign">
+				| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+				| Dumling.Lemma<"nl", "Lexeme", "ADP">
+				| Dumling.Lemma<"nl", "Lexeme", "ADV">
+				| Dumling.Lemma<"nl", "Lexeme", "AUX">
+				| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+				| Dumling.Lemma<"nl", "Lexeme", "DET">
+				| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+				| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+				| Dumling.Lemma<"nl", "Lexeme", "NUM">
+				| Dumling.Lemma<"nl", "Lexeme", "PART">
+				| Dumling.Lemma<"nl", "Lexeme", "PRON">
+				| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+				| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+				| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+				| Dumling.Lemma<"nl", "Lexeme", "SYM">
+				| Dumling.Lemma<"nl", "Lexeme", "VERB">
+				| Dumling.Lemma<"nl", "Locution", "ADJ">
+				| Dumling.Lemma<"nl", "Locution", "ADP">
+				| Dumling.Lemma<"nl", "Locution", "ADV">
+				| Dumling.Lemma<"nl", "Locution", "CCONJ">
+				| Dumling.Lemma<"nl", "Locution", "DET">
+				| Dumling.Lemma<"nl", "Locution", "INTJ">
+				| Dumling.Lemma<"nl", "Locution", "NOUN">
+				| Dumling.Lemma<"nl", "Locution", "NUM">
+				| Dumling.Lemma<"nl", "Locution", "PRON">
+				| Dumling.Lemma<"nl", "Locution", "SCONJ">
+				| Dumling.Lemma<"nl", "Locution", "VERB">
+				| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+				| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+				| Dumling.Lemma<"nl", "Morpheme", "Ending">
+				| Dumling.Lemma<"nl", "Morpheme", "Infix">
+				| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+				| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+				| Dumling.Lemma<"nl", "Morpheme", "Root">
+				| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+				| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+				| Dumling.Lemma<"nl", "Saying", "Saying">
 		  )
 		| (
 				| Dumling.Reading<"de", "Foreign", "Foreign">
@@ -2428,6 +3244,44 @@ export type GovernmentProjection = {
 				| Dumling.Reading<"he", "Morpheme", "Suffixoid">
 				| Dumling.Reading<"he", "Morpheme", "Transfix">
 				| Dumling.Reading<"he", "Saying", "Saying">
+				| Dumling.Reading<"nl", "Foreign", "Foreign">
+				| Dumling.Reading<"nl", "Lexeme", "ADJ">
+				| Dumling.Reading<"nl", "Lexeme", "ADP">
+				| Dumling.Reading<"nl", "Lexeme", "ADV">
+				| Dumling.Reading<"nl", "Lexeme", "AUX">
+				| Dumling.Reading<"nl", "Lexeme", "CCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "DET">
+				| Dumling.Reading<"nl", "Lexeme", "INTJ">
+				| Dumling.Reading<"nl", "Lexeme", "NOUN">
+				| Dumling.Reading<"nl", "Lexeme", "NUM">
+				| Dumling.Reading<"nl", "Lexeme", "PART">
+				| Dumling.Reading<"nl", "Lexeme", "PRON">
+				| Dumling.Reading<"nl", "Lexeme", "PROPN">
+				| Dumling.Reading<"nl", "Lexeme", "PUNCT">
+				| Dumling.Reading<"nl", "Lexeme", "SCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "SYM">
+				| Dumling.Reading<"nl", "Lexeme", "VERB">
+				| Dumling.Reading<"nl", "Locution", "ADJ">
+				| Dumling.Reading<"nl", "Locution", "ADP">
+				| Dumling.Reading<"nl", "Locution", "ADV">
+				| Dumling.Reading<"nl", "Locution", "CCONJ">
+				| Dumling.Reading<"nl", "Locution", "DET">
+				| Dumling.Reading<"nl", "Locution", "INTJ">
+				| Dumling.Reading<"nl", "Locution", "NOUN">
+				| Dumling.Reading<"nl", "Locution", "NUM">
+				| Dumling.Reading<"nl", "Locution", "PRON">
+				| Dumling.Reading<"nl", "Locution", "SCONJ">
+				| Dumling.Reading<"nl", "Locution", "VERB">
+				| Dumling.Reading<"nl", "Morpheme", "Circumfix">
+				| Dumling.Reading<"nl", "Morpheme", "Duplifix">
+				| Dumling.Reading<"nl", "Morpheme", "Ending">
+				| Dumling.Reading<"nl", "Morpheme", "Infix">
+				| Dumling.Reading<"nl", "Morpheme", "Interfix">
+				| Dumling.Reading<"nl", "Morpheme", "Prefix">
+				| Dumling.Reading<"nl", "Morpheme", "Root">
+				| Dumling.Reading<"nl", "Morpheme", "Suffix">
+				| Dumling.Reading<"nl", "Morpheme", "Suffixoid">
+				| Dumling.Reading<"nl", "Saying", "Saying">
 		  );
 	governedCase: GovernedCase | null;
 	provenance: "direct" | "inferred";
@@ -2538,7 +3392,45 @@ export type SourceProjection =
 				| Dumling.Reading<"he", "Morpheme", "Suffix">
 				| Dumling.Reading<"he", "Morpheme", "Suffixoid">
 				| Dumling.Reading<"he", "Morpheme", "Transfix">
-				| Dumling.Reading<"he", "Saying", "Saying">;
+				| Dumling.Reading<"he", "Saying", "Saying">
+				| Dumling.Reading<"nl", "Foreign", "Foreign">
+				| Dumling.Reading<"nl", "Lexeme", "ADJ">
+				| Dumling.Reading<"nl", "Lexeme", "ADP">
+				| Dumling.Reading<"nl", "Lexeme", "ADV">
+				| Dumling.Reading<"nl", "Lexeme", "AUX">
+				| Dumling.Reading<"nl", "Lexeme", "CCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "DET">
+				| Dumling.Reading<"nl", "Lexeme", "INTJ">
+				| Dumling.Reading<"nl", "Lexeme", "NOUN">
+				| Dumling.Reading<"nl", "Lexeme", "NUM">
+				| Dumling.Reading<"nl", "Lexeme", "PART">
+				| Dumling.Reading<"nl", "Lexeme", "PRON">
+				| Dumling.Reading<"nl", "Lexeme", "PROPN">
+				| Dumling.Reading<"nl", "Lexeme", "PUNCT">
+				| Dumling.Reading<"nl", "Lexeme", "SCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "SYM">
+				| Dumling.Reading<"nl", "Lexeme", "VERB">
+				| Dumling.Reading<"nl", "Locution", "ADJ">
+				| Dumling.Reading<"nl", "Locution", "ADP">
+				| Dumling.Reading<"nl", "Locution", "ADV">
+				| Dumling.Reading<"nl", "Locution", "CCONJ">
+				| Dumling.Reading<"nl", "Locution", "DET">
+				| Dumling.Reading<"nl", "Locution", "INTJ">
+				| Dumling.Reading<"nl", "Locution", "NOUN">
+				| Dumling.Reading<"nl", "Locution", "NUM">
+				| Dumling.Reading<"nl", "Locution", "PRON">
+				| Dumling.Reading<"nl", "Locution", "SCONJ">
+				| Dumling.Reading<"nl", "Locution", "VERB">
+				| Dumling.Reading<"nl", "Morpheme", "Circumfix">
+				| Dumling.Reading<"nl", "Morpheme", "Duplifix">
+				| Dumling.Reading<"nl", "Morpheme", "Ending">
+				| Dumling.Reading<"nl", "Morpheme", "Infix">
+				| Dumling.Reading<"nl", "Morpheme", "Interfix">
+				| Dumling.Reading<"nl", "Morpheme", "Prefix">
+				| Dumling.Reading<"nl", "Morpheme", "Root">
+				| Dumling.Reading<"nl", "Morpheme", "Suffix">
+				| Dumling.Reading<"nl", "Morpheme", "Suffixoid">
+				| Dumling.Reading<"nl", "Saying", "Saying">;
 			relation: "source";
 			target: LinkTarget;
 			meaning?: ParticipleMeaning | undefined;
@@ -2644,7 +3536,45 @@ export type SourceProjection =
 				| Dumling.Lemma<"he", "Morpheme", "Suffix">
 				| Dumling.Lemma<"he", "Morpheme", "Suffixoid">
 				| Dumling.Lemma<"he", "Morpheme", "Transfix">
-				| Dumling.Lemma<"he", "Saying", "Saying">;
+				| Dumling.Lemma<"he", "Saying", "Saying">
+				| Dumling.Lemma<"nl", "Foreign", "Foreign">
+				| Dumling.Lemma<"nl", "Lexeme", "ADJ">
+				| Dumling.Lemma<"nl", "Lexeme", "ADP">
+				| Dumling.Lemma<"nl", "Lexeme", "ADV">
+				| Dumling.Lemma<"nl", "Lexeme", "AUX">
+				| Dumling.Lemma<"nl", "Lexeme", "CCONJ">
+				| Dumling.Lemma<"nl", "Lexeme", "DET">
+				| Dumling.Lemma<"nl", "Lexeme", "INTJ">
+				| Dumling.Lemma<"nl", "Lexeme", "NOUN">
+				| Dumling.Lemma<"nl", "Lexeme", "NUM">
+				| Dumling.Lemma<"nl", "Lexeme", "PART">
+				| Dumling.Lemma<"nl", "Lexeme", "PRON">
+				| Dumling.Lemma<"nl", "Lexeme", "PROPN">
+				| Dumling.Lemma<"nl", "Lexeme", "PUNCT">
+				| Dumling.Lemma<"nl", "Lexeme", "SCONJ">
+				| Dumling.Lemma<"nl", "Lexeme", "SYM">
+				| Dumling.Lemma<"nl", "Lexeme", "VERB">
+				| Dumling.Lemma<"nl", "Locution", "ADJ">
+				| Dumling.Lemma<"nl", "Locution", "ADP">
+				| Dumling.Lemma<"nl", "Locution", "ADV">
+				| Dumling.Lemma<"nl", "Locution", "CCONJ">
+				| Dumling.Lemma<"nl", "Locution", "DET">
+				| Dumling.Lemma<"nl", "Locution", "INTJ">
+				| Dumling.Lemma<"nl", "Locution", "NOUN">
+				| Dumling.Lemma<"nl", "Locution", "NUM">
+				| Dumling.Lemma<"nl", "Locution", "PRON">
+				| Dumling.Lemma<"nl", "Locution", "SCONJ">
+				| Dumling.Lemma<"nl", "Locution", "VERB">
+				| Dumling.Lemma<"nl", "Morpheme", "Circumfix">
+				| Dumling.Lemma<"nl", "Morpheme", "Duplifix">
+				| Dumling.Lemma<"nl", "Morpheme", "Ending">
+				| Dumling.Lemma<"nl", "Morpheme", "Infix">
+				| Dumling.Lemma<"nl", "Morpheme", "Interfix">
+				| Dumling.Lemma<"nl", "Morpheme", "Prefix">
+				| Dumling.Lemma<"nl", "Morpheme", "Root">
+				| Dumling.Lemma<"nl", "Morpheme", "Suffix">
+				| Dumling.Lemma<"nl", "Morpheme", "Suffixoid">
+				| Dumling.Lemma<"nl", "Saying", "Saying">;
 			relation: "participialAdjective";
 			target:
 				| Dumling.Reading<"de", "Foreign", "Foreign">
@@ -2745,7 +3675,45 @@ export type SourceProjection =
 				| Dumling.Reading<"he", "Morpheme", "Suffix">
 				| Dumling.Reading<"he", "Morpheme", "Suffixoid">
 				| Dumling.Reading<"he", "Morpheme", "Transfix">
-				| Dumling.Reading<"he", "Saying", "Saying">;
+				| Dumling.Reading<"he", "Saying", "Saying">
+				| Dumling.Reading<"nl", "Foreign", "Foreign">
+				| Dumling.Reading<"nl", "Lexeme", "ADJ">
+				| Dumling.Reading<"nl", "Lexeme", "ADP">
+				| Dumling.Reading<"nl", "Lexeme", "ADV">
+				| Dumling.Reading<"nl", "Lexeme", "AUX">
+				| Dumling.Reading<"nl", "Lexeme", "CCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "DET">
+				| Dumling.Reading<"nl", "Lexeme", "INTJ">
+				| Dumling.Reading<"nl", "Lexeme", "NOUN">
+				| Dumling.Reading<"nl", "Lexeme", "NUM">
+				| Dumling.Reading<"nl", "Lexeme", "PART">
+				| Dumling.Reading<"nl", "Lexeme", "PRON">
+				| Dumling.Reading<"nl", "Lexeme", "PROPN">
+				| Dumling.Reading<"nl", "Lexeme", "PUNCT">
+				| Dumling.Reading<"nl", "Lexeme", "SCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "SYM">
+				| Dumling.Reading<"nl", "Lexeme", "VERB">
+				| Dumling.Reading<"nl", "Locution", "ADJ">
+				| Dumling.Reading<"nl", "Locution", "ADP">
+				| Dumling.Reading<"nl", "Locution", "ADV">
+				| Dumling.Reading<"nl", "Locution", "CCONJ">
+				| Dumling.Reading<"nl", "Locution", "DET">
+				| Dumling.Reading<"nl", "Locution", "INTJ">
+				| Dumling.Reading<"nl", "Locution", "NOUN">
+				| Dumling.Reading<"nl", "Locution", "NUM">
+				| Dumling.Reading<"nl", "Locution", "PRON">
+				| Dumling.Reading<"nl", "Locution", "SCONJ">
+				| Dumling.Reading<"nl", "Locution", "VERB">
+				| Dumling.Reading<"nl", "Morpheme", "Circumfix">
+				| Dumling.Reading<"nl", "Morpheme", "Duplifix">
+				| Dumling.Reading<"nl", "Morpheme", "Ending">
+				| Dumling.Reading<"nl", "Morpheme", "Infix">
+				| Dumling.Reading<"nl", "Morpheme", "Interfix">
+				| Dumling.Reading<"nl", "Morpheme", "Prefix">
+				| Dumling.Reading<"nl", "Morpheme", "Root">
+				| Dumling.Reading<"nl", "Morpheme", "Suffix">
+				| Dumling.Reading<"nl", "Morpheme", "Suffixoid">
+				| Dumling.Reading<"nl", "Saying", "Saying">;
 			provenance: "inferred";
 	  };
 export type PluralPattern =
@@ -2762,6 +3730,7 @@ export type ConjugationClass = "Strong" | "Weak" | "Mixed";
 export type DimensionId =
 	| "plural"
 	| "preterite"
+	| "preteritePlur"
 	| "present1"
 	| "present2"
 	| "present3"
@@ -2883,7 +3852,45 @@ export type ParadigmChange =
 				| Dumling.Reading<"he", "Morpheme", "Suffix">
 				| Dumling.Reading<"he", "Morpheme", "Suffixoid">
 				| Dumling.Reading<"he", "Morpheme", "Transfix">
-				| Dumling.Reading<"he", "Saying", "Saying">;
+				| Dumling.Reading<"he", "Saying", "Saying">
+				| Dumling.Reading<"nl", "Foreign", "Foreign">
+				| Dumling.Reading<"nl", "Lexeme", "ADJ">
+				| Dumling.Reading<"nl", "Lexeme", "ADP">
+				| Dumling.Reading<"nl", "Lexeme", "ADV">
+				| Dumling.Reading<"nl", "Lexeme", "AUX">
+				| Dumling.Reading<"nl", "Lexeme", "CCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "DET">
+				| Dumling.Reading<"nl", "Lexeme", "INTJ">
+				| Dumling.Reading<"nl", "Lexeme", "NOUN">
+				| Dumling.Reading<"nl", "Lexeme", "NUM">
+				| Dumling.Reading<"nl", "Lexeme", "PART">
+				| Dumling.Reading<"nl", "Lexeme", "PRON">
+				| Dumling.Reading<"nl", "Lexeme", "PROPN">
+				| Dumling.Reading<"nl", "Lexeme", "PUNCT">
+				| Dumling.Reading<"nl", "Lexeme", "SCONJ">
+				| Dumling.Reading<"nl", "Lexeme", "SYM">
+				| Dumling.Reading<"nl", "Lexeme", "VERB">
+				| Dumling.Reading<"nl", "Locution", "ADJ">
+				| Dumling.Reading<"nl", "Locution", "ADP">
+				| Dumling.Reading<"nl", "Locution", "ADV">
+				| Dumling.Reading<"nl", "Locution", "CCONJ">
+				| Dumling.Reading<"nl", "Locution", "DET">
+				| Dumling.Reading<"nl", "Locution", "INTJ">
+				| Dumling.Reading<"nl", "Locution", "NOUN">
+				| Dumling.Reading<"nl", "Locution", "NUM">
+				| Dumling.Reading<"nl", "Locution", "PRON">
+				| Dumling.Reading<"nl", "Locution", "SCONJ">
+				| Dumling.Reading<"nl", "Locution", "VERB">
+				| Dumling.Reading<"nl", "Morpheme", "Circumfix">
+				| Dumling.Reading<"nl", "Morpheme", "Duplifix">
+				| Dumling.Reading<"nl", "Morpheme", "Ending">
+				| Dumling.Reading<"nl", "Morpheme", "Infix">
+				| Dumling.Reading<"nl", "Morpheme", "Interfix">
+				| Dumling.Reading<"nl", "Morpheme", "Prefix">
+				| Dumling.Reading<"nl", "Morpheme", "Root">
+				| Dumling.Reading<"nl", "Morpheme", "Suffix">
+				| Dumling.Reading<"nl", "Morpheme", "Suffixoid">
+				| Dumling.Reading<"nl", "Saying", "Saying">;
 			variants: Array<string>;
 	  }
 	| { kind: "Retract"; dimension: DimensionId; variant: string };

@@ -111,7 +111,7 @@ import {
 
 describe("lightweight Dumdict parser differential", () => {
 	test("preserves private Reading guard paths, ordering, and language failures", () => {
-		for (const language of ["de", "en", "he"] as const) {
+		for (const language of ["de", "en", "he", "nl"] as const) {
 			const reading = languageFixtures[language].reading;
 			expectReadingGuardParity(language, reading);
 			expectReadingGuardParity(language, {

@@ -4,6 +4,7 @@ const valid = {
 	de: { Lexeme: { VERB: ["Case"] }, Locution: { NOUN: ["Preposition"] } },
 	he: { Lexeme: { NOUN: ["Preposition"] } },
 	en: {},
+	nl: { Lexeme: { VERB: ["Preposition", "Reflexive"] } },
 } satisfies ValencyPolicy;
 
 const misspelledKind = {
@@ -15,6 +16,7 @@ const misspelledKind = {
 	},
 	he: {},
 	en: {},
+	nl: {},
 } satisfies ValencyPolicy;
 
 const misspelledFamily = {
@@ -24,6 +26,7 @@ const misspelledFamily = {
 	},
 	he: {},
 	en: {},
+	nl: {},
 } satisfies ValencyPolicy;
 
 const missingRoute = {
@@ -33,6 +36,7 @@ const missingRoute = {
 		Locution: { VERB: ["Preposition"] },
 	},
 	en: {},
+	nl: {},
 } satisfies ValencyPolicy;
 
 const foreignComplement = {
@@ -40,6 +44,7 @@ const foreignComplement = {
 	he: {},
 	// @ts-expect-error Case is a German complement, not an English one.
 	en: { Lexeme: { VERB: ["Case"] } },
+	nl: {},
 } satisfies ValencyPolicy;
 
 void [valid, misspelledKind, misspelledFamily, missingRoute, foreignComplement];

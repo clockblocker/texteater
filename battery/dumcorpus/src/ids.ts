@@ -4,6 +4,7 @@ const languages: Readonly<Record<Dumling.Language, true>> = {
 	de: true,
 	en: true,
 	he: true,
+	nl: true,
 };
 
 /**

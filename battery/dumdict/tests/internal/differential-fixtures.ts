@@ -10,6 +10,40 @@ import { germanGehenLemma, germanGehenReading } from "../fixtures/de-notes";
 import { englishWalkLemma, englishWalkReading } from "../fixtures/en-notes";
 import { hebrewKatavLemma, hebrewKatavReading } from "../fixtures/he-notes";
 
+const dutchGaanLemma = {
+	unitKind: "Lemma",
+	language: "nl",
+	family: "Lexeme",
+	kind: "VERB",
+	canonicalForm: "gaan",
+	coreFeatures: { hasSepPrefix: null },
+} as const satisfies Dumling.Lemma<"nl", "Lexeme", "VERB">;
+
+const dutchGaanReading = {
+	unitKind: "Reading",
+	lemma: dutchGaanLemma,
+	emojiDescription: "🚶",
+} as const satisfies Dumling.Reading<"nl", "Lexeme", "VERB">;
+
+const dutchHuisLemma = {
+	unitKind: "Lemma",
+	language: "nl",
+	family: "Lexeme",
+	kind: "NOUN",
+	canonicalForm: "huis",
+	coreFeatures: { gender: "Neut" },
+} as const satisfies Dumling.Lemma<"nl", "Lexeme", "NOUN">;
+
+const dutchHuisCitationSurface = {
+	unitKind: "Surface",
+	language: "nl",
+	lemma: dutchHuisLemma,
+	normalizedSurface: "huis",
+	spelling: { kind: "Canonical" },
+	inflectionalFeatures: { number: "Sing" },
+	surfaceFeatures: null,
+} as const satisfies Dumling.Surface<"nl", "Lexeme", "NOUN">;
+
 export const languageFixtures = {
 	de: {
 		lemma: germanGehenLemma,
@@ -28,6 +62,12 @@ export const languageFixtures = {
 		reading: hebrewKatavReading,
 		surface: hebrewKatvuPastThirdPluralInflectionSurface,
 		surfaceOwner: hebrewKatavLemma,
+	},
+	nl: {
+		lemma: dutchGaanLemma,
+		reading: dutchGaanReading,
+		surface: dutchHuisCitationSurface,
+		surfaceOwner: dutchHuisLemma,
 	},
 } as const;
 
@@ -101,7 +141,7 @@ export function successfulInputs(): Record<DumdictValidationRouteKey, unknown> {
 			nextRevision: "revision-2",
 		},
 	} as Record<DumdictValidationRouteKey, unknown>;
-	for (const language of ["de", "en", "he"] as const) {
+	for (const language of ["de", "en", "he", "nl"] as const) {
 		const fixture = fixturesFor(language);
 		inputs[`parseAsChangePrecondition:${language}`] =
 			fixture.changePrecondition;

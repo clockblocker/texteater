@@ -1,6 +1,9 @@
-import type { DetectedLanguage, JudgedGrammar } from "dumgen";
+import type { JudgedGrammar } from "dumgen";
 import type * as Dumling from "dumling/types";
-import type { SupportedTargetLanguage } from "../shared/supported-target-language";
+import type {
+	ScrollLanguage,
+	SupportedTargetLanguage,
+} from "../shared/supported-target-language";
 import type {
 	LemmaCandidate,
 	NeighbourSentences,
@@ -23,8 +26,8 @@ import type { StoredSegment, StoredUnit } from "./storedSegments";
 export type PersistedSentence = {
 	readonly sentenceId: string;
 	readonly scrollId: string;
-	/** The Detected Language; only a German Sentence is clicked. */
-	readonly language?: DetectedLanguage;
+	/** The Detected Language stored on the persisted Sentence. */
+	readonly language?: ScrollLanguage | "other";
 	readonly stitchedText: string;
 	readonly segments: readonly StoredSegment[];
 	/** The biggest units intake stored with the Sentence, if it still has them. */

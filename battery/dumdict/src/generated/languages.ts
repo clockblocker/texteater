@@ -4,4 +4,5 @@ export const dumdictLanguages = [
 	"de",
 	"en",
 	"he",
+	"nl",
 ] as const satisfies readonly Dumling.Language[];

@@ -21,7 +21,8 @@
 		"language-learning",
 		"english",
 		"german",
-		"hebrew"
+		"hebrew",
+		"dutch"
 	],
 	"exports": {
 		".": {

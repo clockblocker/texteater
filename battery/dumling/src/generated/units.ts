@@ -2,7 +2,8 @@
 import type { UnitMap as DeUnitMap } from "./languages/de/units.js";
 import type { UnitMap as EnUnitMap } from "./languages/en/units.js";
 import type { UnitMap as HeUnitMap } from "./languages/he/units.js";
-export interface UnitMap extends DeUnitMap, EnUnitMap, HeUnitMap {}
+import type { UnitMap as NlUnitMap } from "./languages/nl/units.js";
+export interface UnitMap extends DeUnitMap, EnUnitMap, HeUnitMap, NlUnitMap {}
 
 export type UnitKind = "Lemma" | "Surface" | "Reading" | "Attestation";
 export type VariantTag = "Licensed" | "Historical" | "Regional" | "Expressive";

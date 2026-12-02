@@ -69,8 +69,10 @@ export const licenceQuestion = paragraph(
 	rules.doublets,
 );
 
-/** Each Variation Dimension as the judge's `part` names it. */
-export const dimensionParts: Readonly<Record<Dumrel.DimensionId, string>> = {
+/** Each German Variation Dimension as the judge's `part` names it. */
+export const dimensionParts: Readonly<
+	Partial<Record<Dumrel.DimensionId, string>>
+> = {
 	plural: paragraph(
 		"part.plural",
 		"the nominative plural (Nominativ Plural)",

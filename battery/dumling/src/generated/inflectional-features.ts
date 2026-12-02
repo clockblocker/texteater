@@ -2,6 +2,7 @@
 import { inflectionalFeatures as deInflectionalFeatures } from "./languages/de/inflectional-features.js";
 import { inflectionalFeatures as enInflectionalFeatures } from "./languages/en/inflectional-features.js";
 import { inflectionalFeatures as heInflectionalFeatures } from "./languages/he/inflectional-features.js";
+import { inflectionalFeatures as nlInflectionalFeatures } from "./languages/nl/inflectional-features.js";
 /**
  * Each inflecting route's inflectional bag as plain data: every feature it
  * may mark and every value it may mark it with, over all of the bag's
@@ -13,4 +14,5 @@ export const inflectionalFeatures: Readonly<
 	...deInflectionalFeatures,
 	...enInflectionalFeatures,
 	...heInflectionalFeatures,
+	...nlInflectionalFeatures,
 };

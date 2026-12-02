@@ -21,7 +21,12 @@ export type AttestationCheck<L extends Dumling.Language> = {
 /** Each language's Attestation checks, in the order a record reports them. */
 const attestationChecks: {
 	readonly [L in Dumling.Language]: readonly AttestationCheck<L>[];
-} = { de: germanAttestationChecks, en: englishAttestationChecks, he: [] };
+} = {
+	de: germanAttestationChecks,
+	en: englishAttestationChecks,
+	he: [],
+	nl: [],
+};
 
 /** What the Attestation's language checks find, each under its check. */
 export function languageAttestationIssues(

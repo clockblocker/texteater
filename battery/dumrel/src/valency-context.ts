@@ -12,6 +12,9 @@ import { allowedComplementKinds } from "./valency-policy.js";
 import {
 	adverbialStandInValues,
 	clauseFormValues,
+	dutchAdverbialStandInValues,
+	dutchClauseFormValues,
+	dutchPredicativeMarkerValues,
 	predicativeMarkerValues,
 } from "./vocabulary.js";
 
@@ -20,6 +23,11 @@ const germanPredicativeMarkers: ReadonlySet<string> = new Set(
 	predicativeMarkerValues,
 );
 const germanClauseForms: ReadonlySet<string> = new Set(clauseFormValues);
+const dutchStandIns: ReadonlySet<string> = new Set(dutchAdverbialStandInValues);
+const dutchPredicativeMarkers: ReadonlySet<string> = new Set(
+	dutchPredicativeMarkerValues,
+);
+const dutchClauseForms: ReadonlySet<string> = new Set(dutchClauseFormValues);
 
 type ComplementLanguageCheck = (
 	complement: ValencyComplement,
@@ -127,19 +135,66 @@ const complementLanguageChecks: {
 				);
 		}
 	},
+	nl(complement, path) {
+		switch (complement.kind) {
+			case "Preposition":
+				return "governedCase" in complement
+					? issue(
+							path,
+							"A Dutch Preposition complement names no governedCase",
+						)
+					: undefined;
+			case "Reflexive":
+				return "governedCase" in complement
+					? issue(
+							path,
+							"A German Reflexive names its case; another language's names none",
+						)
+					: undefined;
+			case "Adverbial":
+				return dutchStandIns.has(complement.standIn)
+					? undefined
+					: issue(
+							[...path, "standIn"],
+							`Unsupported Dutch Adverbial stand-in: ${complement.standIn}`,
+						);
+			case "Predicative":
+				return dutchPredicativeMarkers.has(complement.marker)
+					? undefined
+					: issue(
+							[...path, "marker"],
+							`Unsupported Dutch Predicative marker: ${complement.marker}`,
+						);
+			case "Clause":
+				return dutchClauseForms.has(complement.form)
+					? undefined
+					: issue(
+							[...path, "form"],
+							`Unsupported Dutch Clause form: ${complement.form}`,
+						);
+			case "Subject":
+			case "DirectObject":
+			case "IndirectObject":
+				return undefined;
+			default:
+				return issue(
+					[...path, "kind"],
+					`Dutch Readings take no ${complement.kind} complement`,
+				);
+		}
+	},
 };
 
 /**
  * A complement the source's route allows. A Preposition complement names an
  * ADP Lemma of the source Language. A German one names an oblique case, and
- * dumcorpus checks it against the ADP Case Table (ADR 0041). A Hebrew or
- * English one names no case (`סמך על`, `depend on`). A German Reflexive names
- * its case, another language's none. A Reflexive that is the object of a
- * fixed phrase's preposition names that ADP Lemma too, and the preposition is
- * a word of the source's Canonical Form, since the phrase holds it (`außer
- * sein` for `außer sich sein`); dumcorpus checks its case as a Preposition's
- * (ADR 0052). A German Clause with a `da(r)-` correlate names that ADP Lemma
- * as its `preposition` (`achten` `darauf, dass …`).
+ * dumcorpus checks it against the ADP Case Table (ADR 0041). A Hebrew,
+ * English or Dutch one names no case (`סמך על`, `depend on`, `wachten op`). A
+ * German Reflexive names its case, another language's none. A Reflexive that
+ * is the object of a fixed phrase's preposition names that ADP Lemma too, and
+ * the preposition is a word of the source's Canonical Form (`außer sein`, `op
+ * nemen`); dumcorpus checks German's case (ADR 0052). A German or Dutch Clause
+ * with a `da(r)-`/`er-` correlate names that ADP Lemma as its `preposition`.
  */
 function parseValencyComplement<R extends Dumling.Reading>(
 	source: R,

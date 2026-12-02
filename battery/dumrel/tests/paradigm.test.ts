@@ -461,6 +461,17 @@ describe("the Paradigm Policy", () => {
 		> = {
 			plural: [noun("Bank", "Fem"), "Bänke"],
 			preterite: [verb("fahren"), "fuhr"],
+			preteritePlur: [
+				{
+					unitKind: "Lemma",
+					language: "nl",
+					family: "Lexeme",
+					kind: "VERB",
+					canonicalForm: "nemen",
+					coreFeatures: { hasSepPrefix: null },
+				},
+				"namen",
+			],
 			present1: [verb("fahren"), "fahre"],
 			present2: [verb("fahren"), "fährst"],
 			present3: [verb("fahren"), "fährt"],

@@ -5,6 +5,7 @@ import {
 	houseLemma,
 	houseReading,
 	onLemma,
+	opLemma,
 	prefixLemma,
 	wartenReading,
 } from "./fixtures";
@@ -280,6 +281,18 @@ export const samples: Record<string, unknown[]> = {
 		{ kind: "Preposition", preposition: onLemma },
 		{ kind: "Preposition", preposition: alLemma },
 		{ kind: "Case", governedCase: "Dat" },
+		{ kind: "Clause", form: "Dass" },
+	],
+	dutchValencyComplement: [
+		{ kind: "Subject" },
+		{ kind: "IndirectObject" },
+		{ kind: "Preposition", preposition: opLemma },
+		{ kind: "Adverbial", standIn: "Ergens" },
+		{ kind: "Predicative", marker: "Voor" },
+		{ kind: "Clause", form: "TeInfinitive", preposition: opLemma },
+		{ kind: "Reflexive", preposition: opLemma },
+		{ kind: "Case", governedCase: "Dat" },
+		{ kind: "Preposition", preposition: opLemma, governedCase: "Acc" },
 		{ kind: "Clause", form: "Dass" },
 	],
 	valencyPattern: [

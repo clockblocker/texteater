@@ -57,8 +57,10 @@ export const governedCaseValidator = v.union(
 	v.literal("Gen"),
 );
 
-type GermanComplement<Kind extends Dumrel.GermanValencyComplement["kind"]> =
-	Extract<Dumrel.GermanValencyComplement, { kind: Kind }>;
+type ComplementOfKind<Kind extends Dumrel.ValencyComplement["kind"]> = Extract<
+	Dumrel.ValencyComplement,
+	{ kind: Kind }
+>;
 
 const adverbialStandInValues = [
 	"Irgendwo",
@@ -66,19 +68,28 @@ const adverbialStandInValues = [
 	"Irgendwie",
 	"IrgendwieLange",
 	"IrgendwieViel",
-] as const satisfies readonly GermanComplement<"Adverbial">["standIn"][];
+	"Ergens",
+	"ErgensNaartoe",
+	"OpEenManier",
+	"Zolang",
+	"Zoveel",
+] as const satisfies readonly ComplementOfKind<"Adverbial">["standIn"][];
 const predicativeMarkerValues = [
 	"None",
 	"Als",
 	"Für",
-] as const satisfies readonly GermanComplement<"Predicative">["marker"][];
+	"Voor",
+] as const satisfies readonly ComplementOfKind<"Predicative">["marker"][];
 const clauseFormValues = [
 	"ZuInfinitive",
+	"TeInfinitive",
 	"BareInfinitive",
 	"Dass",
+	"Dat",
 	"Ob",
+	"Of",
 	"W",
-] as const satisfies readonly GermanComplement<"Clause">["form"][];
+] as const satisfies readonly ComplementOfKind<"Clause">["form"][];
 
 /**
  * One concrete Valency Pattern realized by an occurrence of a Reading

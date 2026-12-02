@@ -99,6 +99,44 @@ import * as R95 from "dumling/schema/he/morpheme/suffix";
 import * as R96 from "dumling/schema/he/morpheme/suffixoid";
 import * as R97 from "dumling/schema/he/morpheme/transfix";
 import * as R98 from "dumling/schema/he/saying/saying";
+import * as R99 from "dumling/schema/nl/foreign/foreign";
+import * as R100 from "dumling/schema/nl/lexeme/adjective";
+import * as R101 from "dumling/schema/nl/lexeme/adposition";
+import * as R102 from "dumling/schema/nl/lexeme/adverb";
+import * as R103 from "dumling/schema/nl/lexeme/auxiliary";
+import * as R104 from "dumling/schema/nl/lexeme/coordinating-conjunction";
+import * as R105 from "dumling/schema/nl/lexeme/determiner";
+import * as R106 from "dumling/schema/nl/lexeme/interjection";
+import * as R107 from "dumling/schema/nl/lexeme/noun";
+import * as R108 from "dumling/schema/nl/lexeme/numeral";
+import * as R109 from "dumling/schema/nl/lexeme/particle";
+import * as R110 from "dumling/schema/nl/lexeme/pronoun";
+import * as R111 from "dumling/schema/nl/lexeme/proper-noun";
+import * as R112 from "dumling/schema/nl/lexeme/punctuation";
+import * as R113 from "dumling/schema/nl/lexeme/subordinating-conjunction";
+import * as R114 from "dumling/schema/nl/lexeme/symbol";
+import * as R115 from "dumling/schema/nl/lexeme/verb";
+import * as R116 from "dumling/schema/nl/locution/adjective";
+import * as R117 from "dumling/schema/nl/locution/adposition";
+import * as R118 from "dumling/schema/nl/locution/adverb";
+import * as R119 from "dumling/schema/nl/locution/coordinating-conjunction";
+import * as R120 from "dumling/schema/nl/locution/determiner";
+import * as R121 from "dumling/schema/nl/locution/interjection";
+import * as R122 from "dumling/schema/nl/locution/noun";
+import * as R123 from "dumling/schema/nl/locution/numeral";
+import * as R124 from "dumling/schema/nl/locution/pronoun";
+import * as R125 from "dumling/schema/nl/locution/subordinating-conjunction";
+import * as R126 from "dumling/schema/nl/locution/verb";
+import * as R127 from "dumling/schema/nl/morpheme/circumfix";
+import * as R128 from "dumling/schema/nl/morpheme/duplifix";
+import * as R129 from "dumling/schema/nl/morpheme/ending";
+import * as R130 from "dumling/schema/nl/morpheme/infix";
+import * as R131 from "dumling/schema/nl/morpheme/interfix";
+import * as R132 from "dumling/schema/nl/morpheme/prefix";
+import * as R133 from "dumling/schema/nl/morpheme/root";
+import * as R134 from "dumling/schema/nl/morpheme/suffix";
+import * as R135 from "dumling/schema/nl/morpheme/suffixoid";
+import * as R136 from "dumling/schema/nl/saying/saying";
 import type * as Dumling from "dumling/types";
 import { type ZodType, z } from "zod";
 
@@ -534,6 +572,168 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R96.attestationSchema,
 			R97.attestationSchema,
 			R98.attestationSchema,
+		]),
+	},
+	nl: {
+		lemma: z.union([
+			R99.lemmaSchema,
+			R100.lemmaSchema,
+			R101.lemmaSchema,
+			R102.lemmaSchema,
+			R103.lemmaSchema,
+			R104.lemmaSchema,
+			R105.lemmaSchema,
+			R106.lemmaSchema,
+			R107.lemmaSchema,
+			R108.lemmaSchema,
+			R109.lemmaSchema,
+			R110.lemmaSchema,
+			R111.lemmaSchema,
+			R112.lemmaSchema,
+			R113.lemmaSchema,
+			R114.lemmaSchema,
+			R115.lemmaSchema,
+			R116.lemmaSchema,
+			R117.lemmaSchema,
+			R118.lemmaSchema,
+			R119.lemmaSchema,
+			R120.lemmaSchema,
+			R121.lemmaSchema,
+			R122.lemmaSchema,
+			R123.lemmaSchema,
+			R124.lemmaSchema,
+			R125.lemmaSchema,
+			R126.lemmaSchema,
+			R127.lemmaSchema,
+			R128.lemmaSchema,
+			R129.lemmaSchema,
+			R130.lemmaSchema,
+			R131.lemmaSchema,
+			R132.lemmaSchema,
+			R133.lemmaSchema,
+			R134.lemmaSchema,
+			R135.lemmaSchema,
+			R136.lemmaSchema,
+		]),
+		reading: z.union([
+			R99.readingSchema,
+			R100.readingSchema,
+			R101.readingSchema,
+			R102.readingSchema,
+			R103.readingSchema,
+			R104.readingSchema,
+			R105.readingSchema,
+			R106.readingSchema,
+			R107.readingSchema,
+			R108.readingSchema,
+			R109.readingSchema,
+			R110.readingSchema,
+			R111.readingSchema,
+			R112.readingSchema,
+			R113.readingSchema,
+			R114.readingSchema,
+			R115.readingSchema,
+			R116.readingSchema,
+			R117.readingSchema,
+			R118.readingSchema,
+			R119.readingSchema,
+			R120.readingSchema,
+			R121.readingSchema,
+			R122.readingSchema,
+			R123.readingSchema,
+			R124.readingSchema,
+			R125.readingSchema,
+			R126.readingSchema,
+			R127.readingSchema,
+			R128.readingSchema,
+			R129.readingSchema,
+			R130.readingSchema,
+			R131.readingSchema,
+			R132.readingSchema,
+			R133.readingSchema,
+			R134.readingSchema,
+			R135.readingSchema,
+			R136.readingSchema,
+		]),
+		surface: z.union([
+			R99.surfaceSchema,
+			R100.surfaceSchema,
+			R101.surfaceSchema,
+			R102.surfaceSchema,
+			R103.surfaceSchema,
+			R104.surfaceSchema,
+			R105.surfaceSchema,
+			R106.surfaceSchema,
+			R107.surfaceSchema,
+			R108.surfaceSchema,
+			R109.surfaceSchema,
+			R110.surfaceSchema,
+			R111.surfaceSchema,
+			R112.surfaceSchema,
+			R113.surfaceSchema,
+			R114.surfaceSchema,
+			R115.surfaceSchema,
+			R116.surfaceSchema,
+			R117.surfaceSchema,
+			R118.surfaceSchema,
+			R119.surfaceSchema,
+			R120.surfaceSchema,
+			R121.surfaceSchema,
+			R122.surfaceSchema,
+			R123.surfaceSchema,
+			R124.surfaceSchema,
+			R125.surfaceSchema,
+			R126.surfaceSchema,
+			R127.surfaceSchema,
+			R128.surfaceSchema,
+			R129.surfaceSchema,
+			R130.surfaceSchema,
+			R131.surfaceSchema,
+			R132.surfaceSchema,
+			R133.surfaceSchema,
+			R134.surfaceSchema,
+			R135.surfaceSchema,
+			R136.surfaceSchema,
+		]),
+		attestation: z.union([
+			R99.attestationSchema,
+			R100.attestationSchema,
+			R101.attestationSchema,
+			R102.attestationSchema,
+			R103.attestationSchema,
+			R104.attestationSchema,
+			R105.attestationSchema,
+			R106.attestationSchema,
+			R107.attestationSchema,
+			R108.attestationSchema,
+			R109.attestationSchema,
+			R110.attestationSchema,
+			R111.attestationSchema,
+			R112.attestationSchema,
+			R113.attestationSchema,
+			R114.attestationSchema,
+			R115.attestationSchema,
+			R116.attestationSchema,
+			R117.attestationSchema,
+			R118.attestationSchema,
+			R119.attestationSchema,
+			R120.attestationSchema,
+			R121.attestationSchema,
+			R122.attestationSchema,
+			R123.attestationSchema,
+			R124.attestationSchema,
+			R125.attestationSchema,
+			R126.attestationSchema,
+			R127.attestationSchema,
+			R128.attestationSchema,
+			R129.attestationSchema,
+			R130.attestationSchema,
+			R131.attestationSchema,
+			R132.attestationSchema,
+			R133.attestationSchema,
+			R134.attestationSchema,
+			R135.attestationSchema,
+			R136.attestationSchema,
 		]),
 	},
 };

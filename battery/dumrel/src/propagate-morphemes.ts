@@ -76,6 +76,53 @@ const fold = (text: string, language: Dumling.Language) =>
 		.replace(/\p{M}/gu, "")
 		.replace(/[ךםןףץ]/gu, (letter) => hebrewFinalFolds[letter] ?? letter);
 
+type FoldedText = {
+	readonly text: string;
+	readonly starts: readonly number[];
+	readonly ends: readonly number[];
+};
+
+/**
+ * Folds `original` while tracking each folded code unit back to its source
+ * code-unit span so multi-character expansions (such as Dutch `Ĳ`/`ĳ` → `ij`)
+ * and stripped combining marks never corrupt slices of `original`.
+ */
+function foldWithOffsets(
+	original: string,
+	language: Dumling.Language,
+): FoldedText {
+	let text = "";
+	const starts: number[] = [];
+	const ends: number[] = [];
+	for (let index = 0; index < original.length; ) {
+		const codePoint = original.codePointAt(index);
+		if (codePoint === undefined) break;
+		const raw = String.fromCodePoint(codePoint);
+		const next = index + raw.length;
+		const folded = fold(raw, language);
+		if (folded.length === 0) {
+			if (ends.length > 0) ends[ends.length - 1] = next;
+		} else {
+			text += folded;
+			for (let offset = 0; offset < folded.length; offset++) {
+				starts.push(index);
+				ends.push(next);
+			}
+		}
+		index = next;
+	}
+	return { text, starts, ends };
+}
+
+/** Whether `boundary` cuts inside one expanded source character (e.g. `Ĳ` → `ij`). */
+function splitsExpandedChar(folded: FoldedText, boundary: number): boolean {
+	return (
+		boundary > 0 &&
+		boundary < folded.text.length &&
+		folded.starts[boundary] === folded.starts[boundary - 1]
+	);
+}
+
 const endingKindByLanguage = new Map<Dumling.Language, boolean>();
 
 /**
@@ -133,22 +180,29 @@ function alignFromStart(
 	shown: string,
 	language: Dumling.Language,
 ): ShownMorpheme[] | undefined {
+	const shownFolded = foldWithOffsets(shown, language);
 	const result: ShownMorpheme[] = [];
 	let position = 0;
 	for (const piece of inherited) {
-		if (piece.letters.length === 0) continue;
-		if (position >= shown.length) break;
-		const take = Math.min(piece.letters.length, shown.length - position);
-		const letters = shown.slice(position, position + take);
+		const pieceFolded = fold(piece.letters, language);
+		if (pieceFolded.length === 0) continue;
+		if (position >= shownFolded.text.length) break;
+		const take = Math.min(
+			pieceFolded.length,
+			shownFolded.text.length - position,
+		);
+		const end = position + take;
 		if (
-			fold(letters, language) !==
-			fold(piece.letters.slice(0, take), language)
+			splitsExpandedChar(shownFolded, end) ||
+			shownFolded.text.slice(position, end) !== pieceFolded.slice(0, take)
 		)
 			return undefined;
-		result.push({ ...piece, letters });
-		position += take;
+		const origStart = shownFolded.starts[position] ?? shown.length;
+		const origEnd = shownFolded.ends[end - 1] ?? origStart;
+		result.push({ ...piece, letters: shown.slice(origStart, origEnd) });
+		position = end;
 	}
-	return position === shown.length ? result : undefined;
+	return position === shownFolded.text.length ? result : undefined;
 }
 
 export type RootMatcherRule = {
@@ -156,6 +210,11 @@ export type RootMatcherRule = {
 	readonly vowels: string;
 	readonly vowelDigraphs?: readonly string[];
 	readonly consonantAlternations?: Readonly<Record<string, string>>;
+	/**
+	 * When true, a single or doubled consonant matches either length (`{1,2}`),
+	 * handling orthographic gemination/degemination such as Dutch `pak`/`pakken`.
+	 */
+	readonly collapseGeminateConsonants?: boolean;
 };
 
 const defaultRootMatcher: RootMatcherRule = {
@@ -166,7 +225,57 @@ const rootMatcherByLanguage: Readonly<
 	Partial<Record<Dumling.Language, RootMatcherRule>>
 > = {
 	de: defaultRootMatcher,
+	nl: {
+		vowels: "aeiouy",
+		vowelDigraphs: ["ij"],
+		consonantAlternations: {
+			f: "f|v",
+			v: "f|v",
+			s: "s|z",
+			z: "s|z",
+		},
+		collapseGeminateConsonants: true,
+	},
 };
+
+const escapeRegex = (value: string) =>
+	value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
+
+function buildVowelAtom(rule: RootMatcherRule): string {
+	const digraphs = rule.vowelDigraphs ?? [];
+	const vowelUnits = [
+		...digraphs.map(escapeRegex),
+		...(rule.vowels.length > 0
+			? [`[${rule.vowels.replace(/[\\\]^-]/gu, "\\$&")}]`]
+			: []),
+	];
+	return vowelUnits.length > 0 ? `(?:${vowelUnits.join("|")})+` : "";
+}
+
+function consonantToken(
+	folded: string,
+	index: number,
+	letter: string,
+	rule: RootMatcherRule,
+	afterVowel: boolean,
+): { readonly part: string; readonly nextIndex: number } {
+	const alternation = rule.consonantAlternations?.[letter];
+	let nextIndex = index + letter.length;
+	const geminate = Boolean(rule.collapseGeminateConsonants && afterVowel);
+	if (geminate) {
+		// Collapse consecutive identical post-vocalic consonants (`pakk` -> `k{1,2}`).
+		while (folded.startsWith(letter, nextIndex)) nextIndex += letter.length;
+	}
+	if (alternation !== undefined) {
+		const branches = alternation.split("|").map(escapeRegex);
+		const part = geminate
+			? `(?:${branches.map((branch) => `${branch}{1,2}`).join("|")})`
+			: `(?:${branches.join("|")})`;
+		return { part, nextIndex };
+	}
+	const atom = escapeRegex(letter);
+	return { part: geminate ? `${atom}{1,2}` : atom, nextIndex };
+}
 
 /**
  * Builds a regex source matching a Root's consonant skeleton while allowing
@@ -181,22 +290,17 @@ export function buildRootPattern(
 		defaultRootMatcher,
 ): string {
 	const digraphs = rule.vowelDigraphs ?? [];
-	const vowelUnits = [
-		...digraphs.map((unit) => unit.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")),
-		...(rule.vowels.length > 0
-			? [`[${rule.vowels.replace(/[\\\]^-]/gu, "\\$&")}]`]
-			: []),
-	];
-	const vowelAtom =
-		vowelUnits.length > 0 ? `(?:${vowelUnits.join("|")})+` : "";
+	const vowelAtom = buildVowelAtom(rule);
 	const folded = fold(rootLetters, language);
 	const parts: string[] = [];
 	let inVowelRun = false;
+	let seenVowel = false;
 	for (let index = 0; index < folded.length; ) {
 		const digraph = digraphs.find((unit) => folded.startsWith(unit, index));
 		if (digraph !== undefined) {
 			if (!inVowelRun && vowelAtom.length > 0) parts.push(vowelAtom);
 			inVowelRun = true;
+			seenVowel = true;
 			index += digraph.length;
 			continue;
 		}
@@ -206,13 +310,14 @@ export function buildRootPattern(
 		if (rule.vowels.includes(letter)) {
 			if (!inVowelRun && vowelAtom.length > 0) parts.push(vowelAtom);
 			inVowelRun = true;
+			seenVowel = true;
+			index += letter.length;
 		} else {
 			inVowelRun = false;
-			const alternation = rule.consonantAlternations?.[letter];
-			if (alternation !== undefined) parts.push(`(?:${alternation})`);
-			else parts.push(letter.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+			const step = consonantToken(folded, index, letter, rule, seenVowel);
+			parts.push(step.part);
+			index = step.nextIndex;
 		}
-		index += letter.length;
 	}
 	return parts.join("");
 }
@@ -237,18 +342,26 @@ function alignByRoot(
 	const [root] = roots;
 	if (roots.length !== 1 || root === undefined) return undefined;
 	const pattern = buildRootPattern(root.letters, language);
-	const folded = fold(shown, language);
-	const matches = [...folded.matchAll(new RegExp(pattern, "gu"))];
+	const shownFolded = foldWithOffsets(shown, language);
+	const matches = [...shownFolded.text.matchAll(new RegExp(pattern, "gu"))];
 	const [match] = matches;
 	if (matches.length !== 1 || match?.index === undefined) return undefined;
 	const start = match.index;
 	const end = start + match[0].length;
+	if (
+		end <= start ||
+		splitsExpandedChar(shownFolded, start) ||
+		splitsExpandedChar(shownFolded, end)
+	)
+		return undefined;
+	const origStart = shownFolded.starts[start] ?? 0;
+	const origEnd = shownFolded.ends[end - 1] ?? origStart;
 	const around = (letters: string): ShownMorpheme[] =>
 		letters.length > 0 ? [{ kind: "Unsplit", letters }] : [];
 	return [
-		...around(shown.slice(0, start)),
-		{ ...root, letters: shown.slice(start, end) },
-		...around(shown.slice(end)),
+		...around(shown.slice(0, origStart)),
+		{ ...root, letters: shown.slice(origStart, origEnd) },
+		...around(shown.slice(origEnd)),
 	];
 }
 

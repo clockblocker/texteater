@@ -13,6 +13,8 @@ import { validationRegistry as enValidationRegistry } from "../src/generated/lan
 import { encodedValidation as enEncodedValidation } from "../src/generated/languages/en/validation.js";
 import { validationRegistry as heValidationRegistry } from "../src/generated/languages/he/linked-validation.js";
 import { encodedValidation as heEncodedValidation } from "../src/generated/languages/he/validation.js";
+import { validationRegistry as nlValidationRegistry } from "../src/generated/languages/nl/linked-validation.js";
+import { encodedValidation as nlEncodedValidation } from "../src/generated/languages/nl/validation.js";
 import { validationRegistry as combinedValidationRegistry } from "../src/generated/linked-validation.js";
 import { encodedValidation as combinedEncodedValidation } from "../src/generated/validation.js";
 import { canonicalFormKey, foldCase, parseUnit } from "../src/index.js";
@@ -29,6 +31,7 @@ const languageEncoded = {
 	de: deEncodedValidation,
 	en: enEncodedValidation,
 	he: heEncodedValidation,
+	nl: nlEncodedValidation,
 } as const satisfies Record<Language, string>;
 
 function verifyLanguageRegistry<R extends string>(
@@ -75,6 +78,7 @@ describe("per-language generated validation splitting", () => {
 		verifyLanguageRegistry("de", deValidationRegistry);
 		verifyLanguageRegistry("en", enValidationRegistry);
 		verifyLanguageRegistry("he", heValidationRegistry);
+		verifyLanguageRegistry("nl", nlValidationRegistry);
 	});
 
 	test("composed validation artifact merges all per-language roots and preserves the linked fingerprint", () => {
@@ -82,7 +86,7 @@ describe("per-language generated validation splitting", () => {
 			roots: Record<string, unknown>;
 			definitions: Record<string, unknown>;
 		};
-		const perLanguageRoots = (["de", "en", "he"] as const).flatMap(
+		const perLanguageRoots = (["de", "en", "he", "nl"] as const).flatMap(
 			(language) => {
 				const parsed = JSON.parse(languageEncoded[language]) as {
 					roots: Record<string, unknown>;
@@ -109,6 +113,7 @@ describe("per-language normalization hooks", () => {
 			["de", " Um ... WILLEN "],
 			["en", "  Cafe\u0301 ... Bar "],
 			["he", "  שלום ... עולם "],
+			["nl", "  \u0132ssel ... meer "],
 		] as const) {
 			expect(foldCase(sample, language)).toBe(
 				languageNormalizations[language].foldCase(sample),

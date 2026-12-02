@@ -135,5 +135,5 @@ Each concrete path exports `lemmaSchema`, `surfaceSchema`, `readingSchema`, and
 npm install dumling
 ```
 
-`dumling` supports German (`de`), English (`en`), and Hebrew (`he`) on Node.js
-24 as ESM.
+`dumling` supports German (`de`), English (`en`), Hebrew (`he`), and Dutch
+(`nl`) on Node.js 24 as ESM.

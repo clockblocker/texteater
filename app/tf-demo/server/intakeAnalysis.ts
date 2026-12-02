@@ -91,6 +91,7 @@ const scriptOf = {
 	de: /^\p{Script=Latin}/u,
 	en: /^\p{Script=Latin}/u,
 	he: /^\p{Script=Hebrew}/u,
+	nl: /^\p{Script=Latin}/u,
 } as const satisfies Record<ScrollLanguage, RegExp>;
 
 /**

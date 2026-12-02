@@ -55,6 +55,7 @@ const languages: Readonly<Record<Dumling.Language, true>> = {
 	de: true,
 	en: true,
 	he: true,
+	nl: true,
 };
 function isLanguage(value: unknown): value is Dumling.Language {
 	return typeof value === "string" && Object.hasOwn(languages, value);

@@ -100,6 +100,44 @@ import * as Route95 from "dumling/schema/he/morpheme/suffix";
 import * as Route96 from "dumling/schema/he/morpheme/suffixoid";
 import * as Route97 from "dumling/schema/he/morpheme/transfix";
 import * as Route98 from "dumling/schema/he/saying/saying";
+import * as Route99 from "dumling/schema/nl/foreign/foreign";
+import * as Route100 from "dumling/schema/nl/lexeme/adjective";
+import * as Route101 from "dumling/schema/nl/lexeme/adposition";
+import * as Route102 from "dumling/schema/nl/lexeme/adverb";
+import * as Route103 from "dumling/schema/nl/lexeme/auxiliary";
+import * as Route104 from "dumling/schema/nl/lexeme/coordinating-conjunction";
+import * as Route105 from "dumling/schema/nl/lexeme/determiner";
+import * as Route106 from "dumling/schema/nl/lexeme/interjection";
+import * as Route107 from "dumling/schema/nl/lexeme/noun";
+import * as Route108 from "dumling/schema/nl/lexeme/numeral";
+import * as Route109 from "dumling/schema/nl/lexeme/particle";
+import * as Route110 from "dumling/schema/nl/lexeme/pronoun";
+import * as Route111 from "dumling/schema/nl/lexeme/proper-noun";
+import * as Route112 from "dumling/schema/nl/lexeme/punctuation";
+import * as Route113 from "dumling/schema/nl/lexeme/subordinating-conjunction";
+import * as Route114 from "dumling/schema/nl/lexeme/symbol";
+import * as Route115 from "dumling/schema/nl/lexeme/verb";
+import * as Route116 from "dumling/schema/nl/locution/adjective";
+import * as Route117 from "dumling/schema/nl/locution/adposition";
+import * as Route118 from "dumling/schema/nl/locution/adverb";
+import * as Route119 from "dumling/schema/nl/locution/coordinating-conjunction";
+import * as Route120 from "dumling/schema/nl/locution/determiner";
+import * as Route121 from "dumling/schema/nl/locution/interjection";
+import * as Route122 from "dumling/schema/nl/locution/noun";
+import * as Route123 from "dumling/schema/nl/locution/numeral";
+import * as Route124 from "dumling/schema/nl/locution/pronoun";
+import * as Route125 from "dumling/schema/nl/locution/subordinating-conjunction";
+import * as Route126 from "dumling/schema/nl/locution/verb";
+import * as Route127 from "dumling/schema/nl/morpheme/circumfix";
+import * as Route128 from "dumling/schema/nl/morpheme/duplifix";
+import * as Route129 from "dumling/schema/nl/morpheme/ending";
+import * as Route130 from "dumling/schema/nl/morpheme/infix";
+import * as Route131 from "dumling/schema/nl/morpheme/interfix";
+import * as Route132 from "dumling/schema/nl/morpheme/prefix";
+import * as Route133 from "dumling/schema/nl/morpheme/root";
+import * as Route134 from "dumling/schema/nl/morpheme/suffix";
+import * as Route135 from "dumling/schema/nl/morpheme/suffixoid";
+import * as Route136 from "dumling/schema/nl/saying/saying";
 import { z } from "zod";
 
 const normalizedTextSchema = z.string().overwrite(normalizeForm).min(1);
@@ -203,6 +241,44 @@ export const lemmaSchema = z.union([
 	Route96.lemmaSchema,
 	Route97.lemmaSchema,
 	Route98.lemmaSchema,
+	Route99.lemmaSchema,
+	Route100.lemmaSchema,
+	Route101.lemmaSchema,
+	Route102.lemmaSchema,
+	Route103.lemmaSchema,
+	Route104.lemmaSchema,
+	Route105.lemmaSchema,
+	Route106.lemmaSchema,
+	Route107.lemmaSchema,
+	Route108.lemmaSchema,
+	Route109.lemmaSchema,
+	Route110.lemmaSchema,
+	Route111.lemmaSchema,
+	Route112.lemmaSchema,
+	Route113.lemmaSchema,
+	Route114.lemmaSchema,
+	Route115.lemmaSchema,
+	Route116.lemmaSchema,
+	Route117.lemmaSchema,
+	Route118.lemmaSchema,
+	Route119.lemmaSchema,
+	Route120.lemmaSchema,
+	Route121.lemmaSchema,
+	Route122.lemmaSchema,
+	Route123.lemmaSchema,
+	Route124.lemmaSchema,
+	Route125.lemmaSchema,
+	Route126.lemmaSchema,
+	Route127.lemmaSchema,
+	Route128.lemmaSchema,
+	Route129.lemmaSchema,
+	Route130.lemmaSchema,
+	Route131.lemmaSchema,
+	Route132.lemmaSchema,
+	Route133.lemmaSchema,
+	Route134.lemmaSchema,
+	Route135.lemmaSchema,
+	Route136.lemmaSchema,
 ]);
 export const readingSchema = z.union([
 	Route0.readingSchema,
@@ -304,11 +380,50 @@ export const readingSchema = z.union([
 	Route96.readingSchema,
 	Route97.readingSchema,
 	Route98.readingSchema,
+	Route99.readingSchema,
+	Route100.readingSchema,
+	Route101.readingSchema,
+	Route102.readingSchema,
+	Route103.readingSchema,
+	Route104.readingSchema,
+	Route105.readingSchema,
+	Route106.readingSchema,
+	Route107.readingSchema,
+	Route108.readingSchema,
+	Route109.readingSchema,
+	Route110.readingSchema,
+	Route111.readingSchema,
+	Route112.readingSchema,
+	Route113.readingSchema,
+	Route114.readingSchema,
+	Route115.readingSchema,
+	Route116.readingSchema,
+	Route117.readingSchema,
+	Route118.readingSchema,
+	Route119.readingSchema,
+	Route120.readingSchema,
+	Route121.readingSchema,
+	Route122.readingSchema,
+	Route123.readingSchema,
+	Route124.readingSchema,
+	Route125.readingSchema,
+	Route126.readingSchema,
+	Route127.readingSchema,
+	Route128.readingSchema,
+	Route129.readingSchema,
+	Route130.readingSchema,
+	Route131.readingSchema,
+	Route132.readingSchema,
+	Route133.readingSchema,
+	Route134.readingSchema,
+	Route135.readingSchema,
+	Route136.readingSchema,
 ]);
 export const adpositionLemmaSchemas = {
 	de: Route2.lemmaSchema,
 	en: Route40.lemmaSchema,
 	he: Route72.lemmaSchema,
+	nl: Route101.lemmaSchema,
 };
 export const unitShadowSchema = z.union([
 	z.strictObject({
@@ -905,6 +1020,234 @@ export const unitShadowSchema = z.union([
 		family: Route98.lemmaSchema.shape.family,
 		kind: Route98.lemmaSchema.shape.kind,
 	}),
+	z.strictObject({
+		language: Route99.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route99.lemmaSchema.shape.family,
+		kind: Route99.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route100.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route100.lemmaSchema.shape.family,
+		kind: Route100.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route101.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route101.lemmaSchema.shape.family,
+		kind: Route101.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route102.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route102.lemmaSchema.shape.family,
+		kind: Route102.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route103.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route103.lemmaSchema.shape.family,
+		kind: Route103.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route104.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route104.lemmaSchema.shape.family,
+		kind: Route104.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route105.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route105.lemmaSchema.shape.family,
+		kind: Route105.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route106.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route106.lemmaSchema.shape.family,
+		kind: Route106.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route107.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route107.lemmaSchema.shape.family,
+		kind: Route107.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route108.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route108.lemmaSchema.shape.family,
+		kind: Route108.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route109.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route109.lemmaSchema.shape.family,
+		kind: Route109.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route110.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route110.lemmaSchema.shape.family,
+		kind: Route110.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route111.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route111.lemmaSchema.shape.family,
+		kind: Route111.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route112.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route112.lemmaSchema.shape.family,
+		kind: Route112.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route113.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route113.lemmaSchema.shape.family,
+		kind: Route113.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route114.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route114.lemmaSchema.shape.family,
+		kind: Route114.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route115.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route115.lemmaSchema.shape.family,
+		kind: Route115.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route116.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route116.lemmaSchema.shape.family,
+		kind: Route116.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route117.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route117.lemmaSchema.shape.family,
+		kind: Route117.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route118.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route118.lemmaSchema.shape.family,
+		kind: Route118.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route119.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route119.lemmaSchema.shape.family,
+		kind: Route119.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route120.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route120.lemmaSchema.shape.family,
+		kind: Route120.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route121.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route121.lemmaSchema.shape.family,
+		kind: Route121.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route122.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route122.lemmaSchema.shape.family,
+		kind: Route122.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route123.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route123.lemmaSchema.shape.family,
+		kind: Route123.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route124.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route124.lemmaSchema.shape.family,
+		kind: Route124.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route125.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route125.lemmaSchema.shape.family,
+		kind: Route125.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route126.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route126.lemmaSchema.shape.family,
+		kind: Route126.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route127.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route127.lemmaSchema.shape.family,
+		kind: Route127.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route128.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route128.lemmaSchema.shape.family,
+		kind: Route128.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route129.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route129.lemmaSchema.shape.family,
+		kind: Route129.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route130.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route130.lemmaSchema.shape.family,
+		kind: Route130.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route131.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route131.lemmaSchema.shape.family,
+		kind: Route131.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route132.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route132.lemmaSchema.shape.family,
+		kind: Route132.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route133.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route133.lemmaSchema.shape.family,
+		kind: Route133.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route134.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route134.lemmaSchema.shape.family,
+		kind: Route134.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route135.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route135.lemmaSchema.shape.family,
+		kind: Route135.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route136.lemmaSchema.shape.language,
+		canonicalForm: normalizedTextSchema,
+		family: Route136.lemmaSchema.shape.family,
+		kind: Route136.lemmaSchema.shape.kind,
+	}),
 ]);
 export const knowledgeRouteSchema = z.union([
 	z.strictObject({
@@ -1401,5 +1744,195 @@ export const knowledgeRouteSchema = z.union([
 		language: Route98.lemmaSchema.shape.language,
 		family: Route98.lemmaSchema.shape.family,
 		kind: Route98.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route99.lemmaSchema.shape.language,
+		family: Route99.lemmaSchema.shape.family,
+		kind: Route99.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route100.lemmaSchema.shape.language,
+		family: Route100.lemmaSchema.shape.family,
+		kind: Route100.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route101.lemmaSchema.shape.language,
+		family: Route101.lemmaSchema.shape.family,
+		kind: Route101.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route102.lemmaSchema.shape.language,
+		family: Route102.lemmaSchema.shape.family,
+		kind: Route102.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route103.lemmaSchema.shape.language,
+		family: Route103.lemmaSchema.shape.family,
+		kind: Route103.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route104.lemmaSchema.shape.language,
+		family: Route104.lemmaSchema.shape.family,
+		kind: Route104.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route105.lemmaSchema.shape.language,
+		family: Route105.lemmaSchema.shape.family,
+		kind: Route105.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route106.lemmaSchema.shape.language,
+		family: Route106.lemmaSchema.shape.family,
+		kind: Route106.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route107.lemmaSchema.shape.language,
+		family: Route107.lemmaSchema.shape.family,
+		kind: Route107.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route108.lemmaSchema.shape.language,
+		family: Route108.lemmaSchema.shape.family,
+		kind: Route108.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route109.lemmaSchema.shape.language,
+		family: Route109.lemmaSchema.shape.family,
+		kind: Route109.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route110.lemmaSchema.shape.language,
+		family: Route110.lemmaSchema.shape.family,
+		kind: Route110.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route111.lemmaSchema.shape.language,
+		family: Route111.lemmaSchema.shape.family,
+		kind: Route111.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route112.lemmaSchema.shape.language,
+		family: Route112.lemmaSchema.shape.family,
+		kind: Route112.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route113.lemmaSchema.shape.language,
+		family: Route113.lemmaSchema.shape.family,
+		kind: Route113.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route114.lemmaSchema.shape.language,
+		family: Route114.lemmaSchema.shape.family,
+		kind: Route114.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route115.lemmaSchema.shape.language,
+		family: Route115.lemmaSchema.shape.family,
+		kind: Route115.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route116.lemmaSchema.shape.language,
+		family: Route116.lemmaSchema.shape.family,
+		kind: Route116.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route117.lemmaSchema.shape.language,
+		family: Route117.lemmaSchema.shape.family,
+		kind: Route117.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route118.lemmaSchema.shape.language,
+		family: Route118.lemmaSchema.shape.family,
+		kind: Route118.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route119.lemmaSchema.shape.language,
+		family: Route119.lemmaSchema.shape.family,
+		kind: Route119.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route120.lemmaSchema.shape.language,
+		family: Route120.lemmaSchema.shape.family,
+		kind: Route120.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route121.lemmaSchema.shape.language,
+		family: Route121.lemmaSchema.shape.family,
+		kind: Route121.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route122.lemmaSchema.shape.language,
+		family: Route122.lemmaSchema.shape.family,
+		kind: Route122.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route123.lemmaSchema.shape.language,
+		family: Route123.lemmaSchema.shape.family,
+		kind: Route123.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route124.lemmaSchema.shape.language,
+		family: Route124.lemmaSchema.shape.family,
+		kind: Route124.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route125.lemmaSchema.shape.language,
+		family: Route125.lemmaSchema.shape.family,
+		kind: Route125.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route126.lemmaSchema.shape.language,
+		family: Route126.lemmaSchema.shape.family,
+		kind: Route126.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route127.lemmaSchema.shape.language,
+		family: Route127.lemmaSchema.shape.family,
+		kind: Route127.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route128.lemmaSchema.shape.language,
+		family: Route128.lemmaSchema.shape.family,
+		kind: Route128.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route129.lemmaSchema.shape.language,
+		family: Route129.lemmaSchema.shape.family,
+		kind: Route129.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route130.lemmaSchema.shape.language,
+		family: Route130.lemmaSchema.shape.family,
+		kind: Route130.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route131.lemmaSchema.shape.language,
+		family: Route131.lemmaSchema.shape.family,
+		kind: Route131.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route132.lemmaSchema.shape.language,
+		family: Route132.lemmaSchema.shape.family,
+		kind: Route132.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route133.lemmaSchema.shape.language,
+		family: Route133.lemmaSchema.shape.family,
+		kind: Route133.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route134.lemmaSchema.shape.language,
+		family: Route134.lemmaSchema.shape.family,
+		kind: Route134.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route135.lemmaSchema.shape.language,
+		family: Route135.lemmaSchema.shape.family,
+		kind: Route135.lemmaSchema.shape.kind,
+	}),
+	z.strictObject({
+		language: Route136.lemmaSchema.shape.language,
+		family: Route136.lemmaSchema.shape.family,
+		kind: Route136.lemmaSchema.shape.kind,
 	}),
 ]);

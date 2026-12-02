@@ -81,6 +81,38 @@ export const clauseFormValues = [
 ] as const;
 
 /**
+ * Stand-ins for a Dutch Adverbial complement (nl/ADR-0009): place (`wonen`
+ * ergens), direction (`leggen` ergens naartoe), manner (`zich gedragen` op een
+ * manier), duration (`duren` zolang), or measure (`kosten` zoveel).
+ */
+export const dutchAdverbialStandInValues = [
+	"Ergens",
+	"ErgensNaartoe",
+	"OpEenManier",
+	"Zolang",
+	"Zoveel",
+] as const;
+
+/**
+ * The free word marking a Dutch Predicative (nl/ADR-0009): none (`eruitzien`),
+ * `als` (`beschouwen als`), or `voor` (`houden voor`).
+ */
+export const dutchPredicativeMarkerValues = ["None", "Als", "Voor"] as const;
+
+/**
+ * The forms a Dutch Clause complement takes (nl/ADR-0009): a te-infinitive
+ * (`proberen`), a bare infinitive (modals, perception verbs), or a clause with
+ * `dat`, `of`, or a w-word (`weten`).
+ */
+export const dutchClauseFormValues = [
+	"TeInfinitive",
+	"BareInfinitive",
+	"Dat",
+	"Of",
+	"W",
+] as const;
+
+/**
  * How a German noun forms its plural from its singular: no ending
  * (`Lehrer`), umlaut only (`Mutter` → `Mütter`), `-e` (`Tag`), umlaut + `-e`
  * (`Bank` → `Bänke`), `-er` (`Kind`), umlaut + `-er` (`Haus` → `Häuser`),
@@ -105,13 +137,16 @@ export const pluralPatternValues = [
 export const pluralMarkerValues = ["NoPlural", "PluralOnly"] as const;
 
 /**
- * The Variation Dimensions a Paradigm Policy may name (ADR 0048): a German
- * noun's `plural`, and a German verb's Präteritum, the Präsens of each
- * singular person, Partizip II and Konjunktiv II (ADR 0038).
+ * The Variation Dimensions a Paradigm Policy may name (ADR 0048): a noun's
+ * `plural`, a German verb's Präteritum, singular Präsens forms, Partizip II
+ * and Konjunktiv II (ADR 0038), and a Dutch verb's `preterite`,
+ * `preteritePlur` (singular/plural vowel shifts such as `nam`/`namen`) and
+ * `pastParticiple` (nl/ADR-0004).
  */
 export const dimensionIdValues = [
 	"plural",
 	"preterite",
+	"preteritePlur",
 	"present1",
 	"present2",
 	"present3",

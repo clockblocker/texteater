@@ -34,8 +34,8 @@ const morphemeKindValues = [
 ] as const;
 /** Root-and-pattern morphology is Semitic, so only Hebrew picks Transfix. */
 const hebrewMorphemeKindValues = [...morphemeKindValues, "Transfix"] as const;
-/** Only German picks the Ending, a word's inflectional ending (system ADR 0051). */
-const germanMorphemeKindValues = [...morphemeKindValues, "Ending"] as const;
+/** German and Dutch pick the Ending, a word's inflectional ending (system ADR 0051, nl/ADR-0006). */
+const endingMorphemeKindValues = [...morphemeKindValues, "Ending"] as const;
 
 /**
  * Every Dumling Lemma route as language → Family → Kinds. A Kind name may
@@ -60,7 +60,7 @@ export const lemmaRouteKinds = {
 		],
 		Saying: ["Saying"],
 		Foreign: ["Foreign"],
-		Morpheme: germanMorphemeKindValues,
+		Morpheme: endingMorphemeKindValues,
 	},
 	en: {
 		Lexeme: lexemeKindValues,
@@ -75,6 +75,25 @@ export const lemmaRouteKinds = {
 		Saying: ["Saying"],
 		Foreign: ["Foreign"],
 		Morpheme: hebrewMorphemeKindValues,
+	},
+	nl: {
+		Lexeme: lexemeKindValues,
+		Locution: [
+			"ADJ",
+			"ADP",
+			"ADV",
+			"CCONJ",
+			"DET",
+			"INTJ",
+			"NOUN",
+			"NUM",
+			"PRON",
+			"SCONJ",
+			"VERB",
+		],
+		Saying: ["Saying"],
+		Foreign: ["Foreign"],
+		Morpheme: endingMorphemeKindValues,
 	},
 } as const;
 type ListedRoutes = typeof lemmaRouteKinds;

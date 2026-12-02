@@ -1,5 +1,6 @@
 import type * as Dumling from "dumling/types";
 import type {
+	DutchValencyComplement,
 	EnglishValencyComplement,
 	HebrewValencyComplement,
 } from "./generated/types.js";
@@ -12,6 +13,7 @@ type ComplementsByLanguage = {
 	de: GermanValencyComplement;
 	he: HebrewValencyComplement;
 	en: EnglishValencyComplement;
+	nl: DutchValencyComplement;
 };
 /** Every language's table, each keyed by that language's routes and holding its own complement kinds. */
 export type ValencyPolicy = {
@@ -48,6 +50,25 @@ const positionOrPreposition = [
 	"Preposition",
 ] as const;
 const englishVerbComplements = [...positionOrPreposition, "Reflexive"] as const;
+const dutchVerbComplements = [
+	"Subject",
+	"DirectObject",
+	"IndirectObject",
+	"Preposition",
+	"Adverbial",
+	"Predicative",
+	"Clause",
+	"Reflexive",
+] as const;
+const dutchAdjectiveComplements = [
+	"Subject",
+	"DirectObject",
+	"IndirectObject",
+	"Preposition",
+	"Adverbial",
+	"Clause",
+] as const;
+const dutchNounComplements = ["Preposition", "Clause"] as const;
 
 /**
  * The complements each language × Family × Kind route lets its Valency Frame
@@ -60,7 +81,10 @@ const englishVerbComplements = [...positionOrPreposition, "Reflexive"] as const;
  * 0039): `Angst haben vor`. Hebrew mirrors the German choices with its own
  * complements: nouns take only governed prepositions, and it has no framed
  * Locution route yet. English makes the same choices with its own complements,
- * and only its verbs take a Reflexive (`pride oneself on`). Hebrew takes none:
+ * and only its verbs take a Reflexive (`pride oneself on`). Dutch mirrors
+ * German's route coverage with caseless complements (`Subject`,
+ * `DirectObject`, `IndirectObject`, `Preposition`, `Adverbial`, `Predicative`,
+ * `Clause`, and verbal `Reflexive`; nl/ADR-0009). Hebrew takes no Reflexive:
  * HITPAEL is a binyan, not a pronoun (ADR 0052).
  */
 const valencyPolicy = {
@@ -92,6 +116,18 @@ const valencyPolicy = {
 		Locution: {
 			VERB: englishVerbComplements,
 			NOUN: ["Preposition"],
+		},
+	},
+	nl: {
+		Lexeme: {
+			VERB: dutchVerbComplements,
+			ADJ: dutchAdjectiveComplements,
+			NOUN: dutchNounComplements,
+		},
+		Locution: {
+			VERB: dutchVerbComplements,
+			ADJ: dutchAdjectiveComplements,
+			NOUN: dutchNounComplements,
 		},
 	},
 } satisfies ValencyPolicy;

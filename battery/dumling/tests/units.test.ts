@@ -55,7 +55,7 @@ function* corruptions(
 }
 describe("compiled unit interface", () => {
 	test("all unit routes preserve canonical outputs and malformed nested acceptance", () => {
-		expect(routes).toHaveLength(99);
+		expect(routes).toHaveLength(137);
 		for (const route of routes) {
 			const fixtures = unitFixtures(route, z);
 			for (const kind of UnitKindSchema.options) {
@@ -400,7 +400,7 @@ describe("compiled unit interface", () => {
 		).toBe(true);
 	});
 	test("a Foreign unit has a source language, one Surface and a Reading without an Emoji Description", () => {
-		for (const language of ["de", "en", "he"]) {
+		for (const language of ["de", "en", "he", "nl"]) {
 			const route = routes.find(
 				(candidate) => candidate.key === `${language}/Foreign/Foreign`,
 			);

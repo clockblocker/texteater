@@ -46,6 +46,8 @@ describe("case folding", () => {
 		expect(foldCase("Straße", "de")).toBe("straße");
 		expect(foldCase("Hello", "en")).toBe("hello");
 		expect(foldCase("שלום", "he")).toBe("שלום");
+		expect(foldCase("\u0132sland", "nl")).toBe("ijsland");
+		expect(foldCase("b\u0133na", "nl")).toBe("bijna");
 	});
 });
 
