@@ -201,6 +201,7 @@ export function mayLoadCodegenOnlyEntry(
 export const runtimeCorpusEntries = new Set([
 	"dumcorpus/inventories",
 	"dumcorpus/inflection",
+	"dumcorpus/adposition-cases",
 ]);
 const runtimeCorpusConsumers = [
 	/^battery\/dumdict\/src\//,

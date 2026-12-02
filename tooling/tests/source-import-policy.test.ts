@@ -266,11 +266,12 @@ test("only generators, scripts and tests may load dumling/codegen", async () => 
 	]);
 });
 
-test("runtime code may load only dumcorpus/inventories or dumcorpus/inflection, and name any corpus type", async () => {
+test("runtime code may load only dumcorpus/inventories, dumcorpus/inflection or dumcorpus/adposition-cases, and name any corpus type", async () => {
 	const root = await temporaryRepository();
 	await addWorkspace(root, {
 		exports: {
 			".": "./dist/index.js",
+			"./adposition-cases": "./dist/adposition-cases.js",
 			"./inflection": "./dist/inflection.js",
 			"./inventories": "./dist/inventories.js",
 			"./types": "./dist/types.js",
@@ -298,6 +299,8 @@ test("runtime code may load only dumcorpus/inventories or dumcorpus/inflection, 
 		'import { authoredFor } from "dumcorpus/inventories";\n';
 	const inflection =
 		'import { inflectionPackFor } from "dumcorpus/inflection";\n';
+	const adpositionCases =
+		'import { frameAdpositionCaseIssues } from "dumcorpus/adposition-cases";\n';
 	const types = 'import type { CitingPrompt } from "dumcorpus/types";\n';
 	const gold = 'import { loadSpecRecords } from "dumcorpus";\n';
 	for (const [workspace, path] of [
@@ -305,7 +308,11 @@ test("runtime code may load only dumcorpus/inventories or dumcorpus/inflection, 
 		[dumgen, "src/resolve/grammar.ts"],
 		[tfDemo, "convex/persistence.ts"],
 	] as const)
-		await writeSource(workspace, path, inventories + inflection + types);
+		await writeSource(
+			workspace,
+			path,
+			inventories + inflection + adpositionCases + types,
+		);
 	// Development and evaluation code may read the gold.
 	for (const [workspace, path] of [
 		[dumgen, "lab/evaluation/spec-corpus/gold.ts"],

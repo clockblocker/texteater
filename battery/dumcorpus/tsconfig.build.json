@@ -16,6 +16,7 @@
 		}
 	},
 	"include": [
+		"src/adposition-cases.ts",
 		"src/index.ts",
 		"src/inflection.ts",
 		"src/inventories.ts",

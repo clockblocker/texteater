@@ -142,6 +142,8 @@ export function readingsMayExist(
 		fold(lemma.canonicalForm) === fold(canonicalForm);
 	return (
 		hints.some(({ lemma }) => same(lemma)) ||
-		authoredMembers.some(({ lemma }) => same(lemma))
+		authoredMembers.some(
+			({ lemma }) => lemma.language === "de" && same(lemma),
+		)
 	);
 }

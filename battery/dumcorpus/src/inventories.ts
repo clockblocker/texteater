@@ -33,7 +33,6 @@
  * ones its callers read.
  */
 
-export { frameAdpositionCaseIssues } from "./de/check-adposition-cases.js";
 export { checkIfGrundform } from "./grundform/check-if-grundform.js";
 export {
 	germanAttributiveEndings,

@@ -1,4 +1,4 @@
-import { frameAdpositionCaseIssues } from "dumcorpus/inventories";
+import { frameAdpositionCaseIssues } from "dumcorpus/adposition-cases";
 import { readingIdentityKey, sameLemma, sameReading } from "dumling";
 import type * as Dumling from "dumling/types";
 import { directSemanticRelationValues } from "dumrel";

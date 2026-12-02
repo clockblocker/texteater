@@ -146,6 +146,7 @@ function authoredMemberByKey(key: string): AuthoredMember | undefined {
 	if (authoredByKey === undefined) {
 		const map = new Map<string, AuthoredMember>();
 		for (const member of authoredMembers) {
+			if (member.lemma.language !== "de") continue;
 			const memberKey = lemmaIdentityKey(member.lemma);
 			if (!map.has(memberKey)) map.set(memberKey, member);
 		}
@@ -167,7 +168,7 @@ function syncretismOptions(
 			.map(({ member }) => lemmaIdentityKey(member.lemma)),
 	);
 	authoredSyncretisms ??= authoredMembers.flatMap((member) =>
-		isSyncretism(member.lemma)
+		member.lemma.language === "de" && isSyncretism(member.lemma)
 			? [
 					{
 						member,

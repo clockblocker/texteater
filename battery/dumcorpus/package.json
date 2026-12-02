@@ -33,6 +33,13 @@
 			"import": "./dist/types.js",
 			"default": "./dist/types.js"
 		},
+		"./adposition-cases": {
+			"bun": "./src/adposition-cases.ts",
+			"convex": "./src/adposition-cases.ts",
+			"types": "./dist/adposition-cases.d.ts",
+			"import": "./dist/adposition-cases.js",
+			"default": "./dist/adposition-cases.js"
+		},
 		"./inventories": {
 			"bun": "./src/inventories.ts",
 			"convex": "./src/inventories.ts",
@@ -66,7 +73,7 @@
 	"scripts": {
 		"build": "turbo run build:package",
 		"build:package": "bun ../../tooling/manifest-policy.ts package && bun run generate:check && bun run build:js && bun run build:types",
-		"build:js": "rm -rf dist && ../../node_modules/.bin/esbuild src/index.ts src/types.ts src/inventories.ts src/inflection.ts --bundle --external:dumling --external:dumrel --splitting --outdir=dist --platform=node --format=esm --packages=external --tsconfig=tsconfig.build.json",
+		"build:js": "rm -rf dist && ../../node_modules/.bin/esbuild src/index.ts src/types.ts src/inventories.ts src/inflection.ts --bundle --external:dumling --external:dumrel --splitting --outdir=dist --platform=node --format=esm --packages=external --tsconfig=tsconfig.build.json && ../../node_modules/.bin/esbuild src/adposition-cases.ts --bundle --external:dumling --external:dumrel --outfile=dist/adposition-cases.js --platform=node --format=esm --packages=external --tsconfig=tsconfig.build.json",
 		"build:types": "bun ../../node_modules/typescript/bin/tsc -p tsconfig.build.json",
 		"check": "bun ../../tooling/check-package-types.ts",
 		"demote-broken-reviewed": "bun scripts/demote-broken-reviewed.ts",

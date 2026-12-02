@@ -167,7 +167,9 @@ const ordinalStem =
 export const bareWWords: ReadonlySet<string> = (() => {
 	const adverbs = new Set(
 		authoredMembers.flatMap(({ lemma }) =>
-			lemma.kind === "ADV" ? [lemma.canonicalForm] : [],
+			lemma.language === "de" && lemma.kind === "ADV"
+				? [lemma.canonicalForm]
+				: [],
 		),
 	);
 	return new Set([...adverbs].filter((word) => adverbs.has(`irgend${word}`)));

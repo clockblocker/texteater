@@ -72,7 +72,11 @@ function identityIndex(): Map<string, IdentityCandidate[]> {
 	const map = new Map<string, Map<string, IdentityCandidate>>();
 	for (const realization of authoredRealizations) {
 		const { lemma } = realization.member;
-		if (lemma.kind !== "DET" && lemma.kind !== "PRON") continue;
+		if (
+			lemma.language !== "de" ||
+			(lemma.kind !== "DET" && lemma.kind !== "PRON")
+		)
+			continue;
 		const features: Readonly<Record<string, unknown>> = lemma.coreFeatures;
 		const pronType =
 			typeof features.pronType === "string" ? features.pronType : null;
@@ -126,6 +130,7 @@ export function germanInventory(
 				authoredRealizations
 					.filter(
 						({ member }) =>
+							member.lemma.language === "de" &&
 							member.lemma.kind === "AUX" &&
 							(options.auxiliaryLemmas?.has(
 								member.lemma.canonicalForm,
