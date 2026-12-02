@@ -44,6 +44,7 @@ import type { LunaAsk } from "../../../src/luna.js";
 import { LunaTransport } from "../../../src/luna-call.js";
 import { operations } from "../../../src/operations.js";
 import type { BreakdownInput } from "../../../src/segment/breakdown-pieces.js";
+import type { SegmentLanguage } from "../../../src/segment/segmented-sentence.js";
 import {
 	type CallRecord,
 	JevCache,
@@ -117,11 +118,13 @@ type Segmenter<O extends z.ZodType> = {
 	}) => unknown;
 };
 
-const constituents: Segmenter<typeof constituentsOutputSchema> = {
-	route: "segment-in-constituents/de",
+const constituentsFor = (
+	language: SegmentLanguage,
+): Segmenter<typeof constituentsOutputSchema> => ({
+	route: `segment-in-constituents/${language}`,
 	set: "breakdown",
 	outputSchema: constituentsOutputSchema,
-	cases: () => constituentsCases("breakdown"),
+	cases: () => constituentsCases("breakdown", undefined, undefined, language),
 	operation: (input) =>
 		Effect.map(operations.segment.inConstituents(input), (result) =>
 			result.kind === "Constituents"
@@ -132,36 +135,40 @@ const constituents: Segmenter<typeof constituentsOutputSchema> = {
 				: { kind: "NoConstituents" as const },
 		),
 	evaluator: evaluateConstituents,
-};
+});
 
 /** A held-out set's constituents cases, scored only once prompts are settled. */
 const heldOutConstituents = (
+	language: SegmentLanguage,
 	set: HeldOutSetName,
 ): Segmenter<typeof constituentsOutputSchema> => ({
-	...constituents,
+	...constituentsFor(language),
 	set,
-	cases: () => constituentsCases(set),
+	cases: () => constituentsCases(set, undefined, undefined, language),
 });
 
-const morphemes: Segmenter<typeof morphemesOutputSchema> = {
-	route: "segment-in-morphemes/de",
+const morphemesFor = (
+	language: SegmentLanguage,
+): Segmenter<typeof morphemesOutputSchema> => ({
+	route: `segment-in-morphemes/${language}`,
 	set: "breakdown",
 	outputSchema: morphemesOutputSchema,
-	cases: () => morphemesCases("breakdown"),
+	cases: () => morphemesCases("breakdown", undefined, undefined, language),
 	operation: (input) =>
 		Effect.map(operations.segment.inMorphemes(input), (pieces) => ({
 			pieces: pieces.map(comparablePiece),
 		})),
 	evaluator: evaluateMorphemes,
-};
+});
 
 /** A held-out set's bottom words as `segment.inMorphemes` cases. */
 const heldOutMorphemes = (
+	language: SegmentLanguage,
 	set: HeldOutSetName,
 ): Segmenter<typeof morphemesOutputSchema> => ({
-	...morphemes,
+	...morphemesFor(language),
 	set,
-	cases: () => morphemesCases(set),
+	cases: () => morphemesCases(set, undefined, undefined, language),
 });
 
 /** The operation over the cached jev at one repetition, its calls kept in `calls`. */
@@ -408,14 +415,22 @@ function experimentOf<O extends z.ZodType>(
 	};
 }
 
-/** The Breakdown segmenters' experiments, in the table's order. */
-export const breakdownExperiments: readonly Experiment[] = [
-	experimentOf(constituents),
-	...heldOutSetNames.map((set) => experimentOf(heldOutConstituents(set))),
-	experimentOf(morphemes),
-	...heldOutSetNames.map((set) => experimentOf(heldOutMorphemes(set))),
-];
+/** The Breakdown segmenters' experiments for `language`, in the table's order. */
+export function breakdownExperimentsFor(
+	language: SegmentLanguage = "de",
+): readonly Experiment[] {
+	return [
+		experimentOf(constituentsFor(language)),
+		...heldOutSetNames.map((set) =>
+			experimentOf(heldOutConstituents(language, set)),
+		),
+		experimentOf(morphemesFor(language)),
+		...heldOutSetNames.map((set) =>
+			experimentOf(heldOutMorphemes(language, set)),
+		),
+	];
+}
 
 /** Whether `id` names a Breakdown segmenter's experiment. */
 export const isBreakdownExperiment = (id: string) =>
-	breakdownExperiments.some((experiment) => experiment.id === id);
+	/^(segment-in-constituents|segment-in-morphemes)\/[^/:]+:[^:]+$/u.test(id);

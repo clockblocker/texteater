@@ -12,6 +12,10 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { z } from "zod";
+import {
+	type SegmentLanguage,
+	segmentLanguages,
+} from "../../src/segment/segmented-sentence.js";
 import { readStoredJsonSync, storedAs } from "../stored-json.js";
 
 /** `splitText`'s contract: a Text in, its paragraphs of Sentences out. */
@@ -20,7 +24,7 @@ export type Splitter = (text: string) => {
 };
 
 export const splitTextInputSchema = z.strictObject({
-	language: z.literal("de"),
+	language: z.enum(segmentLanguages),
 	text: z.string().min(1),
 });
 
@@ -67,7 +71,10 @@ const udDraftsDirectory = join(
  * The ud-drafts Texts: `manifest.json` gives each Text's source and how its
  * Sentences fall into paragraphs, `paragraphs.json` each Sentence's text.
  */
-export function udDraftTexts(directory = udDraftsDirectory): DraftedText[] {
+export function udDraftTexts(
+	directory = udDraftsDirectory,
+	language: SegmentLanguage = "de",
+): DraftedText[] {
 	const manifest = readStoredJsonSync(
 		udDraftsManifestSchema,
 		join(directory, "manifest.json"),
@@ -92,7 +99,7 @@ export function udDraftTexts(directory = udDraftsDirectory): DraftedText[] {
 			throw Error(`ud-drafts ${draft.id} has Sentences in no paragraph`);
 		return {
 			id: draft.id,
-			input: { language: "de", text: text.sourceText },
+			input: { language, text: text.sourceText },
 			idealOutput: { paragraphs },
 		};
 	});

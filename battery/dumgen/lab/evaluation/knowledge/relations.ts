@@ -4,14 +4,26 @@ import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
 
 export type Shadow = {
+	readonly language?: string;
 	readonly family: string;
 	readonly kind: string;
 	readonly canonicalForm: string;
 };
 
+const dumlingLanguages: Readonly<Record<Dumling.Language, true>> = {
+	de: true,
+	en: true,
+	he: true,
+};
+
+export const isDumlingLanguage = (
+	language: string | undefined,
+): language is Dumling.Language =>
+	language !== undefined && Object.hasOwn(dumlingLanguages, language);
+
 /** A Unit Shadow's identity, as relations are matched (#884 ruling 3). */
-export const shadowKey = ({ family, kind, canonicalForm }: Shadow) =>
-	`${family}/${kind}/${foldCase(canonicalForm, "de")}`;
+export const shadowKey = ({ language, family, kind, canonicalForm }: Shadow) =>
+	`${family}/${kind}/${foldCase(canonicalForm, isDumlingLanguage(language) ? language : "de")}`;
 
 /**
  * Gold's targets of each Semantic Relation, by relation, in gold's order. A

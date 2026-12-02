@@ -161,6 +161,8 @@ export function evaluateKnowledge(
 		paradigm: goldCase.gold?.paradigm ?? {},
 	};
 	const produced: Readonly<Record<string, unknown>> = producedValues;
+	const scored = { knowledge: producedValues, paradigm: producedForms };
+	const { language } = goldCase.reading.lemma;
 	const goldKnowledge: Dumrel.ReadingKnowledge =
 		goldCase.gold?.knowledge ?? {};
 	const failure = (aspect: string, leaf?: string) =>
@@ -245,7 +247,8 @@ export function evaluateKnowledge(
 			sameAspect(
 				exact,
 				{ knowledge: authored, paradigm: {} },
-				{ knowledge: producedValues, paradigm: producedForms },
+				scored,
+				language,
 			);
 		verdicts.push({
 			...base,
@@ -290,10 +293,7 @@ export function evaluateKnowledge(
 			gold: status,
 			correct:
 				failed === undefined &&
-				sameAspect(dimension, authored, {
-					knowledge: producedValues,
-					paradigm: producedForms,
-				}),
+				sameAspect(dimension, authored, scored, language),
 		});
 	}
 	return { verdicts };

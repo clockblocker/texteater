@@ -5,11 +5,11 @@ import { applyKnowledgeChange, applyParadigmChanges } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 
 /** The Knowledge an attempt's changes add up to, each change Dumrel takes applied in order. */
-export function producedKnowledge(
-	reading: Dumling.Reading<"de">,
+export function producedKnowledge<L extends Dumling.Language>(
+	reading: Dumling.Reading<L>,
 	changes: readonly unknown[],
-): Dumrel.ReadingKnowledge<Dumling.Reading<"de">> {
-	let knowledge: Dumrel.ReadingKnowledge<Dumling.Reading<"de">> = {};
+): Dumrel.ReadingKnowledge<Dumling.Reading<L>> {
+	let knowledge: Dumrel.ReadingKnowledge<Dumling.Reading<L>> = {};
 	for (const change of changes) {
 		const applied = applyKnowledgeChange({
 			source: reading,
@@ -25,8 +25,8 @@ export function producedKnowledge(
  * What the Reading licenses once an attempt's Paradigm Changes are applied,
  * per dimension its forms; changes Dumrel refuses as a list add nothing.
  */
-export function producedParadigm(
-	reading: Dumling.Reading<"de">,
+export function producedParadigm<L extends Dumling.Language>(
+	reading: Dumling.Reading<L>,
 	changes: readonly unknown[],
 ): Dumcorpus.ReadingParadigm {
 	const applied = applyParadigmChanges({

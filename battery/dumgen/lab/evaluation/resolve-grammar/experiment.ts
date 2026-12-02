@@ -40,7 +40,10 @@ import { LunaTransport } from "../../../src/luna-call.js";
 import type { OperationTrace } from "../../../src/operation-trace.js";
 import { operations } from "../../../src/operations.js";
 import { type JevAsk, pinnedJevModel } from "../../../src/segment/jev.js";
-import type { Unit } from "../../../src/segment/segmented-sentence.js";
+import type {
+	SegmentLanguage,
+	Unit,
+} from "../../../src/segment/segmented-sentence.js";
 import {
 	type CaseFilter,
 	judgmentSettings,
@@ -100,7 +103,8 @@ const defaultSegmentLabRoot = fileURLToPath(
 /** The package root a subset's path in the manifest is relative to. */
 const packageRoot = fileURLToPath(new URL("../../../", import.meta.url));
 
-const grammarRoute = "resolve-grammar/de";
+const grammarRouteFor = (language: SegmentLanguage) =>
+	`resolve-grammar/${language}`;
 /** Each case runs three times; each repetition is its own cached answer. */
 const grammarRepetitions = 3;
 
@@ -202,7 +206,7 @@ const attempt = (
 		const traces: OperationTrace[] = [];
 		const result = yield* operations.resolve
 			.grammar({
-				language: "de",
+				language: goldCase.ideal.surface.lemma.language,
 				sentence: goldCase.sentence,
 				unit,
 				neighbours: {},
@@ -286,6 +290,7 @@ async function cachedUnits(
 							groupSegments(
 								{ ask: jev.ask(repetition), model: jev.model },
 								labCase.input.segments,
+								labCase.input.language,
 							).pipe(Effect.catchCause(() => noUnits)),
 						),
 					)
@@ -382,9 +387,11 @@ async function grammarRequests(
 async function evaluateGrammarSet(
 	setName: GrammarSetName,
 	e2e: boolean,
+	language: SegmentLanguage,
 	args: GrammarEvaluateArgs,
 	runtime: LabRuntime,
 ): Promise<GrammarEvaluated> {
+	const grammarRoute = grammarRouteFor(language);
 	const id = `${grammarRoute}:${setName}${e2e ? ":e2e" : ""}`;
 	const directory = join(args.root ?? defaultGrammarRoot, "cache");
 	const { set, repetitions } = await openFrozenSet({
@@ -537,7 +544,12 @@ async function evaluateGrammarSet(
 }
 
 /** The table's entry for one set and input. */
-export function grammarExperiment(setName: GrammarSetName, e2e: boolean) {
+export function grammarExperiment(
+	setName: GrammarSetName,
+	e2e: boolean,
+	language: SegmentLanguage = "de",
+) {
+	const grammarRoute = grammarRouteFor(language);
 	const id = `${grammarRoute}:${setName}${e2e ? ":e2e" : ""}`;
 	return {
 		id,
@@ -561,7 +573,7 @@ export function grammarExperiment(setName: GrammarSetName, e2e: boolean) {
 				}),
 		evaluate: (args: GrammarEvaluateArgs): Promise<GrammarEvaluated> =>
 			onLabRuntime(args.runtime, (runtime) =>
-				evaluateGrammarSet(setName, e2e, args, runtime),
+				evaluateGrammarSet(setName, e2e, language, args, runtime),
 			),
 	};
 }

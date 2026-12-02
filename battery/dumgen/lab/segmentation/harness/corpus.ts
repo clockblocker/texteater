@@ -16,25 +16,29 @@ import { join } from "node:path";
 import { gunzipSync, gzipSync } from "node:zlib";
 import { rules } from "dumcorpus";
 import { z } from "zod";
+import type { SegmentLanguage } from "../../../src/segment/segmented-sentence.js";
 import { loadGold } from "../../evaluation/spec-corpus/gold.js";
 import { projectCorpus } from "../../evaluation/spec-corpus/projection.js";
 import {
 	type SegmentInUnitsFacts,
 	type SegmentInUnitsInput,
 	type SegmentInUnitsOutput,
-	segmentInUnits,
 	segmentInUnitsInputSchema,
 	segmentInUnitsOutputSchema,
+	segmentInUnitsProjection,
 } from "../../evaluation/spec-corpus/segment-in-units.js";
 import { git } from "../../git.js";
 import { parseStoredJson, readStoredJsonSync } from "../../stored-json.js";
 import { hashOf } from "./jev-cache.js";
 
-/** Records the German Rules name as their examples (the guide may quote them). */
-function ruleExampleRecords(): ReadonlySet<string> {
+/** Records the Rules of `language` name as their examples (the guide may quote them). */
+export function ruleExampleRecords(
+	language: SegmentLanguage = "de",
+): ReadonlySet<string> {
+	const prefix = `${language}/`;
 	return new Set(
 		rules
-			.filter((rule) => rule.id.startsWith("de/"))
+			.filter((rule) => rule.id.startsWith(prefix))
 			.flatMap((rule) => rule.records),
 	);
 }
@@ -173,13 +177,18 @@ export async function freezeSets(
 	root: string,
 	repository: string,
 	names: readonly SetName[] = ["dev", "heldout"],
+	language: SegmentLanguage = "de",
 ): Promise<LabSet[]> {
 	const gold = loadGold();
-	const projected = projectCorpus(segmentInUnits, gold);
+	const projected = projectCorpus(segmentInUnitsProjection(language), gold);
 	const byId = new Map(gold.records.map((record) => [record.id, record]));
-	const examples = ruleExampleRecords();
+	const examples = ruleExampleRecords(language);
 	const excluded = new Set(projected.excluded.ids);
-	const withheld = Object.keys(withheldRecords).sort();
+	const languagePrefix = `${language}/`;
+	const withheld = Object.keys(withheldRecords)
+		.filter((record) => record.startsWith(languagePrefix))
+		.sort();
+	const withheldSet = new Set(withheld);
 	const ids = new Set(gold.records.map((record) => record.id));
 	const missing = withheld.filter((record) => !ids.has(record));
 	if (missing.length > 0)
@@ -203,7 +212,7 @@ export async function freezeSets(
 			const origin = projected.origins[id];
 			const facts = projected.facts[id];
 			if (!golden || !origin || !facts) throw Error(`Missing case ${id}`);
-			if (origin.record in withheldRecords) return [];
+			if (withheldSet.has(origin.record)) return [];
 			const record = byId.get(origin.record);
 			return [
 				{

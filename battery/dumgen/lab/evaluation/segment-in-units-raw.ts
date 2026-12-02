@@ -14,6 +14,7 @@
  */
 import { canonicalJson } from "common-utils";
 import { z } from "zod";
+import { segmentLanguages } from "../../src/segment/segmented-sentence.js";
 import {
 	evaluateSourceAndUnits,
 	type SourceSpan,
@@ -39,7 +40,7 @@ import {
 
 /** A raw case's input: the record's Sentence as written. */
 export const rawInputSchema = z.strictObject({
-	language: z.literal("de"),
+	language: z.enum(segmentLanguages),
 	sentence: z.string().min(1),
 });
 
@@ -63,7 +64,7 @@ export function rawCaseOf(golden: {
 }): { readonly input: RawInput; readonly idealOutput: RawOutput } {
 	return {
 		input: {
-			language: "de",
+			language: golden.input.language,
 			sentence: golden.input.segments.map(({ text }) => text).join(""),
 		},
 		idealOutput: {
@@ -124,8 +125,9 @@ export function evaluateRawSegmentInUnits(
 		readonly idealOutput: RawOutput;
 		readonly output: RawOutput;
 	}): RawEvaluation => {
+		const { language } = args.input;
 		const gold: SegmentInUnitsInput = {
-			language: "de",
+			language,
 			segments: args.idealOutput.segments,
 		};
 		const predicted = args.output.segments;
@@ -133,7 +135,7 @@ export function evaluateRawSegmentInUnits(
 			gold,
 			{ units: args.idealOutput.units },
 			{
-				input: { language: "de", segments: predicted },
+				input: { language, segments: predicted },
 				spans: sourceSpans(predicted),
 				unresolved: args.output.unresolved ?? [],
 			},
@@ -162,7 +164,7 @@ export function evaluateRawSegmentInUnits(
 		});
 		const evaluation = evaluateUnits({
 			caseId: args.caseId,
-			input: { language: "de", segments: [...gold.segments, ...extra] },
+			input: { language, segments: [...gold.segments, ...extra] },
 			idealOutput: { units: args.idealOutput.units },
 			output: { units },
 		});

@@ -24,6 +24,7 @@ import { loadBreakdownRecords } from "dumcorpus";
 import type * as Dumcorpus from "dumcorpus/types";
 import type * as Dumrel from "dumrel/types";
 import { z } from "zod";
+import type { SegmentLanguage } from "../../../src/segment/segmented-sentence.js";
 
 const shadowSchema = z.strictObject({
 	language: z.string(),
@@ -139,15 +140,17 @@ const groupOf = (record: Dumcorpus.BreakdownRecord) => {
 };
 
 /**
- * Every record without a Source in `set` as a `segment.inConstituents`
- * case, sorted by id.
+ * Every record without a Source in `set` for `language` as a
+ * `segment.inConstituents` case, sorted by id.
  */
 export function constituentsCases(
 	set: BreakdownSetName = "breakdown",
 	records: readonly Dumcorpus.BreakdownRecord[] = loadBreakdownRecords(),
 	heldOut: ReadonlyMap<string, HeldOutSetName> = heldOutBreakdownIds(),
+	language: SegmentLanguage = "de",
 ): BreakdownCase<ConstituentsOutput>[] {
 	return records.flatMap((record) => {
+		if (record.reading.lemma.language !== language) return [];
 		if (record.knowledge.source !== undefined) return [];
 		if ((heldOut.get(record.id) ?? "breakdown") !== set) return [];
 		const constituents = record.knowledge.breakdown?.constituents;
@@ -168,16 +171,18 @@ export function constituentsCases(
 }
 
 /**
- * The records in `set` that hold a bottom word's morphemes, as
- * `segment.inMorphemes` cases: a held-out batch's bottom words are its
+ * The records in `set` for `language` that hold a bottom word's morphemes,
+ * as `segment.inMorphemes` cases: a held-out batch's bottom words are its
  * set's, as its Constituents cases are.
  */
 export function morphemesCases(
 	set: BreakdownSetName = "breakdown",
 	records: readonly Dumcorpus.BreakdownRecord[] = loadBreakdownRecords(),
 	heldOut: ReadonlyMap<string, HeldOutSetName> = heldOutBreakdownIds(),
+	language: SegmentLanguage = "de",
 ): BreakdownCase<MorphemesOutput>[] {
 	return records.flatMap((record) => {
+		if (record.reading.lemma.language !== language) return [];
 		const morphemes = record.knowledge.breakdown?.morphemes;
 		return morphemes === undefined ||
 			(heldOut.get(record.id) ?? "breakdown") !== set

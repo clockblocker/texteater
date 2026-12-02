@@ -4,6 +4,7 @@
  * to its port's experiment, with the transports, price guard and caps
  * resolve.grammar's runs take.
  */
+import type { SegmentLanguage } from "../../src/segment/segmented-sentence.js";
 import type { EvaluateArgs, Experiment } from "./experiment-types.js";
 import {
 	type KnowledgeEvaluated,
@@ -21,8 +22,9 @@ import { readingExperiment } from "./resolve-reading/experiment.js";
 export function resolveGrammarEntry(
 	set: "dev" | "heldout",
 	e2e: boolean,
+	language: SegmentLanguage = "de",
 ): Experiment {
-	const experiment = grammarExperiment(set, e2e);
+	const experiment = grammarExperiment(set, e2e, language);
 	const { requests } = experiment;
 	return {
 		id: experiment.id,
@@ -89,8 +91,11 @@ export function resolveGrammarEntry(
  * A resolve.reading entry, its arguments taken from the table's: the
  * transports, price guard and caps resolve.grammar's runs take.
  */
-export function resolveReadingEntry(set: "dev" | "heldout"): Experiment {
-	const experiment = readingExperiment(set);
+export function resolveReadingEntry(
+	set: "dev" | "heldout",
+	language: SegmentLanguage = "de",
+): Experiment {
+	const experiment = readingExperiment(set, language);
 	return {
 		id: experiment.id,
 		caseCount: experiment.caseCount,
@@ -190,8 +195,9 @@ const knowledgeEvaluated = (
 /** A knowledge.produce entry, its arguments taken from the table's. */
 export function knowledgeEntry(
 	set: "dev" | "heldout" | "spot-check",
+	language: SegmentLanguage = "de",
 ): Experiment {
-	const experiment = knowledgeExperiment(set);
+	const experiment = knowledgeExperiment(set, language);
 	return {
 		id: experiment.id,
 		caseCount: experiment.caseCount,
@@ -223,8 +229,11 @@ export function knowledgeEntry(
  * #1260): the Knowledge arguments, the set holding no subset and every
  * case gold.
  */
-export function licenceEntry(split: DoubletSplit): Experiment {
-	const experiment = licenceExperiment(split);
+export function licenceEntry(
+	split: DoubletSplit,
+	language: SegmentLanguage = "de",
+): Experiment {
+	const experiment = licenceExperiment(split, language);
 	return {
 		id: experiment.id,
 		caseCount: experiment.caseCount,

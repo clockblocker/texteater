@@ -69,8 +69,9 @@ import {
 	runOperationExperiment,
 } from "promptsmith/evaluation";
 import { saveRun } from "promptsmith/storage";
+import type { SegmentLanguage } from "../../src/segment/segmented-sentence.js";
 import type { LabRun } from "../segmentation/harness/run.js";
-import { breakdownExperiments } from "./breakdown/experiment.js";
+import { breakdownExperimentsFor } from "./breakdown/experiment.js";
 import type {
 	BuiltRequests,
 	EvaluateArgs,
@@ -87,7 +88,6 @@ import {
 	setNames,
 } from "./segment-in-units-experiment.js";
 import { goldMode, rawMode } from "./segment-in-units-modes.js";
-import { segmentInUnitsRoute } from "./spec-corpus/segment-in-units.js";
 import {
 	evaluateSplitText,
 	splitTextInputSchema,
@@ -105,89 +105,94 @@ export type {
 export { unitConfigs } from "./experiment-types.js";
 export { defaultLabRoot } from "./segment-in-units-experiment.js";
 
-const splitTextRoute = "split-text/de";
-
-const splitTextExperiment: Experiment = {
-	id: `${splitTextRoute}:ud-drafts`,
-	caseCount: () => udDraftTexts().length,
-	metrics: splitTextMetrics,
-	async evaluate(args) {
-		const split = args.split ?? splitText;
-		if (args.estimate) return {};
-		const texts = udDraftTexts();
-		const corpus = defineGoldenCorpus({
-			route: splitTextRoute,
-			inputSchema: splitTextInputSchema,
-			outputSchema: splitTextOutputSchema,
-			collections: {
-				udDrafts: defineGoldenCaseCollection({
-					groups: {
-						texts: defineGoldenCaseGroup(
-							Object.fromEntries(
-								texts.map((text) => [
-									text.id,
-									{
-										input: text.input,
-										idealOutput: text.idealOutput,
-										contaminationKeys: [text.id],
-									},
-								]),
+function splitTextExperimentFor(language: SegmentLanguage): Experiment {
+	const route = `split-text/${language}`;
+	const id = `${route}:ud-drafts`;
+	return {
+		id,
+		caseCount: () => udDraftTexts(undefined, language).length,
+		metrics: splitTextMetrics,
+		async evaluate(args) {
+			const split = args.split ?? splitText;
+			if (args.estimate) return {};
+			const texts = udDraftTexts(undefined, language);
+			const corpus = defineGoldenCorpus({
+				route,
+				inputSchema: splitTextInputSchema,
+				outputSchema: splitTextOutputSchema,
+				collections: {
+					udDrafts: defineGoldenCaseCollection({
+						groups: {
+							texts: defineGoldenCaseGroup(
+								Object.fromEntries(
+									texts.map((text) => [
+										text.id,
+										{
+											input: text.input,
+											idealOutput: text.idealOutput,
+											contaminationKeys: [text.id],
+										},
+									]),
+								),
 							),
-						),
-					},
-					cases: {},
-				}),
-			},
-		});
-		const configuration = { model: "code", settings: { ...args.settings } };
-		const run = await runOperationExperiment({
-			experiment: {
-				corpus,
-				evaluation: corpus.select(texts.map(({ id }) => id)),
-				demonstrations: corpus.select([]),
-				run: async (input) => {
-					const { paragraphs } = split(input.text);
-					return {
-						paragraphs: paragraphs.map(({ sentences }) => ({
-							sentences: [...sentences],
-						})),
-					};
+						},
+						cases: {},
+					}),
 				},
-				evaluator: evaluateSplitText,
-			},
-			experimentId: splitTextExperiment.id,
-			operationVersion: `${splitTextRoute}@splitText`,
-			evaluatorVersion: "split-text-1",
-			sourceRevision: args.sourceRevision,
-			// Code splits; no model runs.
-			configurations: {
-				generation: configuration,
-				judgment: configuration,
-			},
-			...(args.signal ? { signal: args.signal } : {}),
-		});
-		if (args.outputDirectory) await saveRun(args.outputDirectory, run);
-		return { run };
-	},
-};
+			});
+			const configuration = {
+				model: "code",
+				settings: { ...args.settings },
+			};
+			const run = await runOperationExperiment({
+				experiment: {
+					corpus,
+					evaluation: corpus.select(texts.map(({ id }) => id)),
+					demonstrations: corpus.select([]),
+					run: async (input) => {
+						const { paragraphs } = split(input.text);
+						return {
+							paragraphs: paragraphs.map(({ sentences }) => ({
+								sentences: [...sentences],
+							})),
+						};
+					},
+					evaluator: evaluateSplitText,
+				},
+				experimentId: id,
+				operationVersion: `${route}@splitText`,
+				evaluatorVersion: "split-text-1",
+				sourceRevision: args.sourceRevision,
+				// Code splits; no model runs.
+				configurations: {
+					generation: configuration,
+					judgment: configuration,
+				},
+				...(args.signal ? { signal: args.signal } : {}),
+			});
+			if (args.outputDirectory) await saveRun(args.outputDirectory, run);
+			return { run };
+		},
+	};
+}
 
 const experiments: readonly Experiment[] = [
 	...setNames.flatMap((set) => [
-		segmentInUnitsExperiment(goldMode, set),
-		segmentInUnitsExperiment(rawMode, set),
+		segmentInUnitsExperiment(goldMode, set, "de"),
+		segmentInUnitsExperiment(rawMode, set, "de"),
 	]),
-	splitTextExperiment,
-	resolveGrammarEntry("dev", false),
-	resolveGrammarEntry("heldout", false),
-	resolveGrammarEntry("dev", true),
-	resolveReadingEntry("dev"),
-	resolveReadingEntry("heldout"),
-	knowledgeEntry("dev"),
-	knowledgeEntry("heldout"),
-	knowledgeEntry("spot-check"),
-	licenceEntry("tuning"),
-	licenceEntry("heldout"),
-	...breakdownExperiments,
+	splitTextExperimentFor("de"),
+	resolveGrammarEntry("dev", false, "de"),
+	resolveGrammarEntry("heldout", false, "de"),
+	resolveGrammarEntry("dev", true, "de"),
+	resolveReadingEntry("dev", "de"),
+	resolveReadingEntry("heldout", "de"),
+	knowledgeEntry("dev", "de"),
+	knowledgeEntry("heldout", "de"),
+	knowledgeEntry("spot-check", "de"),
+	licenceEntry("tuning", "de"),
+	licenceEntry("heldout", "de"),
+	...breakdownExperimentsFor("de"),
 ];
 
 function experimentOf(id: string): Experiment {
@@ -215,7 +220,7 @@ export function listExperiments() {
 
 /** Whether the experiment asks jev, so its runs count against a round. */
 export const spendsJev = (id: string) =>
-	experimentOf(id).id.startsWith(`${segmentInUnitsRoute}:`);
+	experimentOf(id).id.startsWith("segment-in-units/");
 
 /** candidates4's policy that production's unit stage runs (#843): gold mode's parity reference. */
 export const productionPolicy = "step0+saying+maxim@0.7+closed";

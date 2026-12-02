@@ -6,9 +6,11 @@
 import { canonicalJson, isRecord } from "common-utils";
 import type * as Dumcorpus from "dumcorpus/types";
 import { foldCase } from "dumling";
+import type * as Dumling from "dumling/types";
 import { dimensionIdValues } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import type { KnowledgeCase } from "./cases.js";
+import { isDumlingLanguage } from "./relations.js";
 
 type Values = Readonly<Record<string, unknown>>;
 
@@ -38,18 +40,25 @@ const sameFrame = (left: readonly Pattern[], right: readonly Pattern[]) =>
 	canonicalJson(right.map(patternKey).sort());
 
 /** A dimension's forms or marker, in any order and letter case. */
-const formsKey = (value: readonly string[] | undefined) =>
-	canonicalJson((value ?? []).map((form) => foldCase(form, "de")).sort());
+const formsKey = (
+	value: readonly string[] | undefined,
+	language: Dumling.Language,
+) =>
+	canonicalJson((value ?? []).map((form) => foldCase(form, language)).sort());
 
-const verbKey = (source: unknown) => {
+const verbKey = (source: unknown, language: Dumling.Language) => {
 	if (!source) return null;
 	// A produced source has passed Dumrel and gold's is Dumrel-checked, so
 	// both are participles' Sources; the reads only keep the unknown typed.
 	const { target: verb, meaning } = isRecord(source) ? source : {};
 	const lemma = isRecord(verb) ? verb : {};
 	const core = isRecord(lemma.coreFeatures) ? lemma.coreFeatures : {};
+	const verbLanguage =
+		typeof lemma.language === "string" && isDumlingLanguage(lemma.language)
+			? lemma.language
+			: language;
 	return canonicalJson({
-		verb: foldCase(String(lemma.canonicalForm), "de"),
+		verb: foldCase(String(lemma.canonicalForm), verbLanguage),
 		hasSepPrefix: core.hasSepPrefix ?? null,
 		meaning,
 	});
@@ -88,9 +97,11 @@ const sameValue: {
 	readonly [Aspect in ExactKnowledgeAspect]: (
 		gold: Dumrel.ReadingKnowledge[Aspect],
 		produced: Dumrel.ReadingKnowledge[Aspect],
+		language: Dumling.Language,
 	) => boolean;
 } = {
-	source: (gold, produced) => verbKey(gold) === verbKey(produced),
+	source: (gold, produced, language) =>
+		verbKey(gold, language) === verbKey(produced, language),
 	locutionType: (gold, produced) => gold === produced,
 	formulaRole: (gold, produced) => gold === produced,
 	sayingType: (gold, produced) => gold?.type === produced?.type,
@@ -110,17 +121,19 @@ export const sameAspect = (
 	aspect: ExactAspect,
 	gold: ScoredValues,
 	produced: ScoredValues,
+	language: Dumling.Language = "de",
 ): boolean =>
 	isKnowledgeAspect(aspect)
-		? sameKnowledge(aspect, gold.knowledge, produced.knowledge)
-		: formsKey(gold.paradigm[aspect]) ===
-			formsKey(produced.paradigm[aspect]);
+		? sameKnowledge(aspect, gold.knowledge, produced.knowledge, language)
+		: formsKey(gold.paradigm[aspect], language) ===
+			formsKey(produced.paradigm[aspect], language);
 
 const sameKnowledge = <Aspect extends ExactKnowledgeAspect>(
 	aspect: Aspect,
 	gold: Dumrel.ReadingKnowledge,
 	produced: Dumrel.ReadingKnowledge,
-) => sameValue[aspect](gold[aspect], produced[aspect]);
+	language: Dumling.Language,
+) => sameValue[aspect](gold[aspect], produced[aspect], language);
 
 /** What gold's coverage says of an aspect, or of one of its leaves. */
 export const coverageOf = (

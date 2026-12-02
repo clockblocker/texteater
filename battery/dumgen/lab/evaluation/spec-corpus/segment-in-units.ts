@@ -1,10 +1,14 @@
 /**
- * The German `segment.inUnits` projection (Dumgen ADR 0007): a Spec Record's
+ * The `segment.inUnits` projection (Dumgen ADR 0007): a Spec Record's
  * Sentence becomes one case whose ideal output is the units its targets and
  * No Target entries assert.
  */
 import type * as Dumcorpus from "dumcorpus/types";
 import { z } from "zod";
+import {
+	type SegmentLanguage,
+	segmentLanguages,
+} from "../../../src/segment/segmented-sentence.js";
 import type { Projection } from "./projection.js";
 
 const segmentSchema = z.strictObject({
@@ -21,7 +25,7 @@ const segmentSchema = z.strictObject({
  * segmenters see one Sentence each, so the case is the Sentence.
  */
 export const segmentInUnitsInputSchema = z.strictObject({
-	language: z.literal("de"),
+	language: z.enum(segmentLanguages),
 	segments: z.array(segmentSchema).min(1),
 });
 
@@ -114,13 +118,18 @@ export type SegmentInUnitsFacts = {
 	readonly sources: readonly GoldUnitSource[];
 };
 
-export const segmentInUnitsRoute = "segment-in-units/de";
+/** The `segment.inUnits` corpus route for `language`. */
+export const segmentInUnitsRouteFor = (language: SegmentLanguage) =>
+	`segment-in-units/${language}`;
+
+export const segmentInUnitsRoute = segmentInUnitsRouteFor("de");
 
 function segmentInUnitsInput(
 	record: Dumcorpus.SpecSegmentation,
+	language: SegmentLanguage,
 ): SegmentInUnitsInput {
 	return {
-		language: "de",
+		language,
 		segments: record.segments.map(({ kind, text, surface }) => ({
 			kind,
 			text,
@@ -130,57 +139,67 @@ function segmentInUnitsInput(
 }
 
 /**
- * One case per German record whose Segmentation passes: each target is a
- * unit with its members' Segments and its route, and each No Target entry an
- * `Unresolved` unit of its Segments, so a nonce noun and its article
- * (`[der, Blarg]`) are one unit, ordered by first Segment. A case is
+ * One case per `language` record whose Segmentation passes: each target is
+ * a unit with its members' Segments and its route, and each No Target entry
+ * an `Unresolved` unit of its Segments, ordered by first Segment. A case is
  * Reviewed when its record is reviewed through Segmentation.
  */
-export const segmentInUnits: Projection<
+export function segmentInUnitsProjection(
+	language: SegmentLanguage,
+): Projection<
 	typeof segmentInUnitsInputSchema,
 	typeof segmentInUnitsOutputSchema,
 	SegmentInUnitsFacts
-> = {
-	route: segmentInUnitsRoute,
-	language: "de",
-	layer: "Segmentation",
-	inputSchema: segmentInUnitsInputSchema,
-	outputSchema: segmentInUnitsOutputSchema,
-	project(record) {
-		if (record.targets.length === 0 && record.noTarget.length === 0)
-			return { skip: "Annotates no Segment" };
-		const units = [
-			...record.targets.map((target, index) => {
-				const { language, family, kind } = target.route;
-				return {
-					source: { target: index },
+> {
+	return {
+		route: segmentInUnitsRouteFor(language),
+		language,
+		layer: "Segmentation",
+		inputSchema: segmentInUnitsInputSchema,
+		outputSchema: segmentInUnitsOutputSchema,
+		project(record) {
+			if (record.targets.length === 0 && record.noTarget.length === 0)
+				return { skip: "Annotates no Segment" };
+			const units = [
+				...record.targets.map((target, index) => {
+					const {
+						language: routeLanguage,
+						family,
+						kind,
+					} = target.route;
+					return {
+						source: { target: index },
+						unit: {
+							segments: [...target.memberSegmentIndices],
+							route: { language: routeLanguage, family, kind },
+						},
+					};
+				}),
+				...record.noTarget.map(({ memberSegmentIndices }, index) => ({
+					source: { noTarget: index },
 					unit: {
-						segments: [...target.memberSegmentIndices],
-						route: { language, family, kind },
+						segments: [...memberSegmentIndices],
+						route: "Unresolved" as const,
 					},
-				};
-			}),
-			...record.noTarget.map(({ memberSegmentIndices }, index) => ({
-				source: { noTarget: index },
-				unit: {
-					segments: [...memberSegmentIndices],
-					route: "Unresolved" as const,
+				})),
+			].sort(
+				(left, right) =>
+					Math.min(...left.unit.segments) -
+					Math.min(...right.unit.segments),
+			);
+			return [
+				{
+					input: segmentInUnitsInput(record, language),
+					idealOutput: { units: units.map(({ unit }) => unit) },
+					facts: {
+						coverage: record.coverage,
+						sources: units.map(({ source }) => source),
+					},
 				},
-			})),
-		].sort(
-			(left, right) =>
-				Math.min(...left.unit.segments) -
-				Math.min(...right.unit.segments),
-		);
-		return [
-			{
-				input: segmentInUnitsInput(record),
-				idealOutput: { units: units.map(({ unit }) => unit) },
-				facts: {
-					coverage: record.coverage,
-					sources: units.map(({ source }) => source),
-				},
-			},
-		];
-	},
-};
+			];
+		},
+	};
+}
+
+/** The German `segment.inUnits` projection. */
+export const segmentInUnits = segmentInUnitsProjection("de");

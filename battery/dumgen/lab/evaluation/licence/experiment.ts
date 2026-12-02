@@ -31,12 +31,13 @@ import { saveRun } from "promptsmith/storage";
 import { z } from "zod";
 import { DumgenCore } from "../../../src/dumgen-live.js";
 import { JevTransport } from "../../../src/jev-call.js";
+import { markTargetInSentenceFor } from "../../../src/languages.js";
 import { defaultLunaConfiguration } from "../../../src/luna.js";
 import { LunaTransport } from "../../../src/luna-call.js";
 import type { OperationTrace } from "../../../src/operation-trace.js";
 import { operations } from "../../../src/operations.js";
-import { markGermanTarget as markedSentence } from "../../../src/resolve/de/reading.js";
 import { pinnedJevModel } from "../../../src/segment/jev.js";
+import type { SegmentLanguage } from "../../../src/segment/segmented-sentence.js";
 import { storedAs } from "../../stored-json.js";
 import type {
 	KnowledgeEvaluateArgs,
@@ -84,7 +85,7 @@ const defaultRoot = fileURLToPath(
 	new URL("../../../.runs/knowledge/", import.meta.url),
 );
 
-const route = "knowledge/de";
+const routeFor = (language: SegmentLanguage) => `knowledge/${language}`;
 
 const maximumRepetitions = 3;
 
@@ -98,7 +99,7 @@ const maximumRepetitions = 3;
  * forms differ from the stored ones goes to one Choice over every
  * selection of the stored and new forms together (#1260).
  */
-const operationVersion = `${route}@licence-5`;
+const operationVersionFor = (route: string) => `${route}@licence-5`;
 
 /**
  * The evaluator. 1: the judge per dimension and variant, and the Licences
@@ -139,7 +140,7 @@ const attempt = (
 		const { later, stored } = licenceCase;
 		const result = yield* operations.knowledge
 			.produce({
-				language: "de",
+				language: later.reading.lemma.language,
 				reading: later.reading,
 				attestation: later.attestation,
 				sentence: later.sentence,
@@ -262,9 +263,11 @@ export type LicenceEvaluated = Omit<KnowledgeEvaluated, "set"> & {
 /** A run of one half on `runtime`: priced, filled when live, then run case by case. */
 async function evaluateDoubletHalf(
 	split: DoubletSplit,
+	language: SegmentLanguage,
 	args: LicenceEvaluateArgs,
 	runtime: LabRuntime,
 ): Promise<LicenceEvaluated> {
+	const route = routeFor(language);
 	const experimentId = `${route}:doublets:${split}`;
 	const directory = join(args.root ?? defaultRoot, "cache");
 	const { set, repetitions } = await openFrozenSet({
@@ -320,7 +323,8 @@ async function evaluateDoubletHalf(
 										control: entry.control,
 										later: emojiOf(entry.later.reading),
 										stored: emojiOf(entry.stored.reading),
-										markedSentence: markedSentence(
+										markedSentence: markTargetInSentenceFor(
+											entry.later.reading.lemma.language,
 											entry.later.sentence.segments,
 											entry.later.sentence.target,
 										),
@@ -368,7 +372,7 @@ async function evaluateDoubletHalf(
 			},
 		},
 		experimentId,
-		operationVersion,
+		operationVersion: operationVersionFor(route),
 		evaluatorVersion,
 		sourceRevision: args.sourceRevision,
 		configurations: {
@@ -400,8 +404,11 @@ async function evaluateDoubletHalf(
 }
 
 /** The table's entry for one half of the doublets set. */
-export function licenceExperiment(split: DoubletSplit) {
-	const experimentId = `${route}:doublets:${split}`;
+export function licenceExperiment(
+	split: DoubletSplit,
+	language: SegmentLanguage = "de",
+) {
+	const experimentId = `${routeFor(language)}:doublets:${split}`;
 	return {
 		id: experimentId,
 		caseCount: () => frozenSplitCases(trackedLicenceSetsRoot, split).length,
@@ -419,7 +426,7 @@ export function licenceExperiment(split: DoubletSplit) {
 			),
 		evaluate: (args: LicenceEvaluateArgs): Promise<LicenceEvaluated> =>
 			onLabRuntime(args.runtime, (runtime) =>
-				evaluateDoubletHalf(split, args, runtime),
+				evaluateDoubletHalf(split, language, args, runtime),
 			),
 	};
 }

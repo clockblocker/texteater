@@ -7,8 +7,15 @@
 import * as Effect from "effect/Effect";
 import type { OperationEvaluationRun } from "promptsmith/evaluation";
 import type { z } from "zod";
-import { segmentGermanSentence } from "../../src/segment/de/segments.js";
-import type { Segment } from "../../src/segment/segmented-sentence.js";
+import {
+	languageModuleOf,
+	unsupportedLanguageMessage,
+} from "../../src/language-module.js";
+import { Languages } from "../../src/languages.js";
+import type {
+	Segment,
+	SegmentLanguage,
+} from "../../src/segment/segmented-sentence.js";
 import { askOf } from "../segmentation/de/arm.js";
 import { referenceArm } from "../segmentation/de/arms/reference.js";
 import type { LabCase } from "../segmentation/harness/corpus.js";
@@ -60,16 +67,23 @@ const unitStages: Readonly<
 		(
 			segments: SegmentInUnitsInput["segments"],
 			context: Context,
+			language: SegmentLanguage,
 		) => LabEffect<Unit[]>
 	>
 > = {
-	production: (segments, context) =>
-		groupSegments(productionJev(context), segments),
-	// The reference arm is the segmentation lab's, asking through its port.
-	reference: (segments, context) =>
+	production: (segments, context, language) =>
+		groupSegments(productionJev(context), segments, language),
+	// The reference arm is the German segmentation lab's, asking through its port.
+	reference: (segments, context, language) =>
 		Effect.gen(function* () {
+			if (language !== "de")
+				return yield* Effect.fail(
+					Error(
+						`The reference arm supports "de" only, not ${JSON.stringify(language)}`,
+					),
+				);
 			const result = yield* referenceArm.run(
-				{ language: "de", segments },
+				{ language, segments },
 				{ ...context, options: {} },
 			);
 			const output = result.outputs[result.primary];
@@ -112,7 +126,7 @@ export const goldMode: Mode<
 	caseOf: ({ input, idealOutput }) => ({ input, idealOutput }),
 	run: (units) => (input, context) =>
 		Effect.map(
-			unitStages[units](input.segments, context),
+			unitStages[units](input.segments, context, input.language),
 			(produced): SegmentInUnitsOutput => ({ units: produced }),
 		),
 	evaluator: evaluateSegmentInUnits,
@@ -138,6 +152,7 @@ export const rawMode: Mode<typeof rawInputSchema, typeof rawOutputSchema> = {
 				const segmented = yield* segmentSentence(
 					productionJev(context),
 					input.sentence,
+					input.language,
 				);
 				return {
 					segments: plainSegments(segmented.segments),
@@ -145,15 +160,38 @@ export const rawMode: Mode<typeof rawInputSchema, typeof rawOutputSchema> = {
 					unresolved: [...segmented.unresolved],
 				} satisfies RawOutput;
 			}
+			// The reference arm is German-only; fail before calling the Segment stage.
+			if (input.language !== "de")
+				return yield* Effect.fail(
+					Error(
+						`The reference arm supports "de" only, not ${JSON.stringify(input.language)}`,
+					),
+				);
 			// The reference takes the Segment stage's cut through the lab's port.
-			const segmentation = yield* segmentGermanSentence(
+			const modules = yield* Languages;
+			const module = languageModuleOf(modules, input.language);
+			if (!module)
+				return yield* Effect.die(
+					Error(
+						unsupportedLanguageMessage(
+							"segment.inUnits",
+							modules,
+							input.language,
+						),
+					),
+				);
+			const segmentation = yield* module.segment.segments(
 				input.sentence,
 				yield* askOf(context),
 			);
 			const segments = plainSegments(segmentation.segments);
 			return {
 				segments,
-				units: yield* unitStages[units](segments, context),
+				units: yield* unitStages[units](
+					segments,
+					context,
+					input.language,
+				),
 				unresolved: [...segmentation.unresolved],
 			} satisfies RawOutput;
 		}),

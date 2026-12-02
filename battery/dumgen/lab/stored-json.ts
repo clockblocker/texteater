@@ -14,9 +14,9 @@ import { readFile } from "node:fs/promises";
 import { parseUnit } from "dumling";
 import type * as Dumling from "dumling/types";
 import { z } from "zod";
+import { isRegisteredRoute } from "../src/languages.js";
 import type { LunaRequest, LunaResponse } from "../src/luna.js";
 import type { Answer } from "../src/segment/ask.js";
-import { isRoute } from "../src/segment/de/routes.js";
 import type { JevResponse } from "../src/segment/jev.js";
 import type {
 	Route,
@@ -85,28 +85,80 @@ export const readStoredJson = async <T>(
 export const readStoredJsonSync = <T>(schema: z.ZodType<T>, path: string): T =>
 	parseStoredJson(schema, readFileSync(path, "utf8"), path);
 
-/** A German Reading Dumling accepts. */
-export const germanReadingSchema = z.custom<Dumling.Reading<"de">>((value) => {
-	const parsed = parseUnit(value);
-	return (
-		parsed.success &&
-		parsed.chain.unitKind === "Reading" &&
-		parsed.chain.language === "de"
-	);
-}, "Expected a German Dumling Reading");
+/** A Reading in `language` that Dumling accepts. */
+export function readingSchemaFor<L extends Dumling.Language>(
+	language: L,
+): z.ZodType<Dumling.Reading<L>> {
+	return z.custom<Dumling.Reading<L>>((value) => {
+		const parsed = parseUnit(value);
+		return (
+			parsed.success &&
+			parsed.chain.unitKind === "Reading" &&
+			parsed.chain.language === language
+		);
+	}, `Expected a ${language} Dumling Reading`);
+}
 
-/** A German Attestation Dumling accepts. */
-export const germanAttestationSchema = z.custom<Dumling.Attestation<"de">>(
-	(value) => {
+/** An Attestation in `language` that Dumling accepts. */
+export function attestationSchemaFor<L extends Dumling.Language>(
+	language: L,
+): z.ZodType<Dumling.Attestation<L>> {
+	return z.custom<Dumling.Attestation<L>>((value) => {
 		const parsed = parseUnit(value);
 		return (
 			parsed.success &&
 			parsed.chain.unitKind === "Attestation" &&
-			parsed.chain.language === "de"
+			parsed.chain.language === language
 		);
-	},
-	"Expected a German Dumling Attestation",
-);
+	}, `Expected a ${language} Dumling Attestation`);
+}
+
+const isAttestationOf = <L extends Dumling.Language>(
+	attestation: Dumling.Attestation,
+	language: L,
+): attestation is Dumling.Attestation<L> =>
+	attestation.surface.lemma.language === language;
+
+/**
+ * A corpus Attestation narrowed to `language`; one whose Lemma is in
+ * another language throws.
+ */
+export function attestationFor<L extends Dumling.Language>(
+	attestation: Dumling.Attestation,
+	language: L,
+): Dumling.Attestation<L> {
+	if (!isAttestationOf(attestation, language))
+		throw Error(
+			`Expected a ${language} Attestation, not ${attestation.surface.lemma.language}`,
+		);
+	return attestation;
+}
+
+const isReadingOf = <L extends Dumling.Language>(
+	reading: Dumling.Reading,
+	language: L,
+): reading is Dumling.Reading<L> => reading.lemma.language === language;
+
+/**
+ * A corpus Reading narrowed to `language`; one whose Lemma is in another
+ * language throws.
+ */
+export function readingFor<L extends Dumling.Language>(
+	reading: Dumling.Reading,
+	language: L,
+): Dumling.Reading<L> {
+	if (!isReadingOf(reading, language))
+		throw Error(
+			`Expected a ${language} Reading, not ${reading.lemma.language}`,
+		);
+	return reading;
+}
+
+/** A German Reading Dumling accepts. */
+export const germanReadingSchema = readingSchemaFor("de");
+
+/** A German Attestation Dumling accepts. */
+export const germanAttestationSchema = attestationSchemaFor("de");
 
 /**
  * A corpus Attestation as the German one its record's language makes it;
@@ -115,34 +167,22 @@ export const germanAttestationSchema = z.custom<Dumling.Attestation<"de">>(
 export function germanAttestation(
 	attestation: Dumling.Attestation,
 ): Dumling.Attestation<"de"> {
-	if (!isGermanAttestation(attestation))
-		throw Error(
-			`Expected a German Attestation, not ${attestation.surface.lemma.language}`,
-		);
-	return attestation;
+	return attestationFor(attestation, "de");
 }
-
-const isGermanAttestation = (
-	attestation: Dumling.Attestation,
-): attestation is Dumling.Attestation<"de"> =>
-	attestation.surface.lemma.language === "de";
 
 /**
  * A corpus Reading as the German one its record's language makes it; one
  * whose Lemma is in another language throws.
  */
 export function germanReading(reading: Dumling.Reading): Dumling.Reading<"de"> {
-	if (!isGermanReading(reading))
-		throw Error(`Expected a German Reading, not ${reading.lemma.language}`);
-	return reading;
+	return readingFor(reading, "de");
 }
 
-const isGermanReading = (
-	reading: Dumling.Reading,
-): reading is Dumling.Reading<"de"> => reading.lemma.language === "de";
-
-/** A German route a click routes to. */
-const routeSchema = z.custom<Route>(isRoute, "Expected a German route");
+/** A registered route a click routes to. */
+const routeSchema = z.custom<Route>(
+	isRegisteredRoute,
+	"Expected a registered route",
+);
 
 const segmentSchema = z.object({
 	kind: z.enum(["ResolvableText", "OpaqueText", "Whitespace", "Punctuation"]),

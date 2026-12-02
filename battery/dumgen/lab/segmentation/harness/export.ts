@@ -20,7 +20,7 @@ import { saveRun } from "promptsmith/storage";
 import {
 	segmentInUnitsInputSchema,
 	segmentInUnitsOutputSchema,
-	segmentInUnitsRoute,
+	segmentInUnitsRouteFor,
 } from "../../evaluation/spec-corpus/segment-in-units.js";
 import { evaluateSegmentInUnits } from "../../evaluation/spec-corpus/segment-in-units-evaluation.js";
 import type { LabCase } from "./corpus.js";
@@ -38,7 +38,9 @@ export async function exportPolicy(args: {
 		return labCase ? [{ caseRun, labCase }] : [];
 	});
 	const corpus = defineGoldenCorpus({
-		route: segmentInUnitsRoute,
+		route: segmentInUnitsRouteFor(
+			selected[0]?.labCase.input.language ?? "de",
+		),
 		inputSchema: segmentInUnitsInputSchema,
 		outputSchema: segmentInUnitsOutputSchema,
 		collections: {

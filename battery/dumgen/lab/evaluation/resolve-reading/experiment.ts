@@ -39,14 +39,15 @@ import { saveRun } from "promptsmith/storage";
 import { z } from "zod";
 import { DumgenCore } from "../../../src/dumgen-live.js";
 import { JevTransport } from "../../../src/jev-call.js";
+import { markTargetInSentenceFor } from "../../../src/languages.js";
 import { defaultLunaConfiguration, type LunaAsk } from "../../../src/luna.js";
 import type { LunaBatch } from "../../../src/luna-batch.js";
 import { LunaTransport } from "../../../src/luna-call.js";
 import type { OperationTrace } from "../../../src/operation-trace.js";
 import { operations } from "../../../src/operations.js";
-import { markGermanTarget as markedSentence } from "../../../src/resolve/de/reading.js";
 import { draftsEmojiDescription } from "../../../src/resolve/reading-helpers.js";
 import { type JevAsk, pinnedJevModel } from "../../../src/segment/jev.js";
+import type { SegmentLanguage } from "../../../src/segment/segmented-sentence.js";
 import {
 	type CaseFilter,
 	judgmentSettings,
@@ -107,7 +108,8 @@ const defaultReadingRoot = fileURLToPath(
 	new URL("../../../.runs/resolve-reading/", import.meta.url),
 );
 
-const readingRoute = "resolve-reading/de";
+const readingRouteFor = (language: SegmentLanguage) =>
+	`resolve-reading/${language}`;
 
 /** The package root a subset's path in the manifest is relative to. */
 const packageRoot = fileURLToPath(new URL("../../../", import.meta.url));
@@ -127,7 +129,7 @@ const readingRepetitions = 3;
  * that call, as production does; a two-sense Lemma's first click runs as
  * its own arm (#1165).
  */
-const readingOperationVersion = `${readingRoute}@production-5`;
+const readingOperationVersionFor = (route: string) => `${route}@production-5`;
 
 /** A run's projected spend, shaped as resolve.grammar's so one budget guard reads both. */
 type ReadingPrice = GrammarPrice;
@@ -233,7 +235,7 @@ const draftOf = (
 		const { lemma, normalizedSurface } = goldCase.attestation.surface;
 		const grammar = yield* operations.resolve
 			.grammar({
-				language: "de",
+				language: lemma.language,
 				sentence: goldCase.sentence,
 				unit: goldCase.unit,
 				neighbours: {},
@@ -392,9 +394,11 @@ async function readingRequests(
 /** A run of one set on `runtime`: priced, filled when live, then run case by case. */
 async function evaluateReadingSet(
 	setName: ReadingSetName,
+	language: SegmentLanguage,
 	args: ReadingEvaluateArgs,
 	runtime: LabRuntime,
 ): Promise<ReadingEvaluated> {
+	const readingRoute = readingRouteFor(language);
 	const id = `${readingRoute}:${setName}`;
 	const directory = join(args.root ?? defaultReadingRoot, "cache");
 	const { set, repetitions } = await openFrozenSet({
@@ -466,7 +470,9 @@ async function evaluateReadingSet(
 										route: routeKey(goldCase),
 										lemma: goldCase.attestation.surface
 											.lemma.canonicalForm,
-										markedSentence: markedSentence(
+										markedSentence: markTargetInSentenceFor(
+											goldCase.attestation.surface.lemma
+												.language,
 											goldCase.sentence.segments,
 											goldCase.unit.segments,
 										),
@@ -534,7 +540,7 @@ async function evaluateReadingSet(
 			},
 		},
 		experimentId: id,
-		operationVersion: readingOperationVersion,
+		operationVersion: readingOperationVersionFor(readingRoute),
 		evaluatorVersion: "resolve-reading-1",
 		sourceRevision: args.sourceRevision,
 		configurations: {
@@ -574,8 +580,11 @@ async function evaluateReadingSet(
 }
 
 /** The table's entry for one set. */
-export function readingExperiment(setName: ReadingSetName) {
-	const id = `${readingRoute}:${setName}`;
+export function readingExperiment(
+	setName: ReadingSetName,
+	language: SegmentLanguage = "de",
+) {
+	const id = `${readingRouteFor(language)}:${setName}`;
 	return {
 		id,
 		caseCount: () => frozenSetSize(trackedReadingSetsRoot, setName),
@@ -593,7 +602,7 @@ export function readingExperiment(setName: ReadingSetName) {
 			),
 		evaluate: (args: ReadingEvaluateArgs): Promise<ReadingEvaluated> =>
 			onLabRuntime(args.runtime, (runtime) =>
-				evaluateReadingSet(setName, args, runtime),
+				evaluateReadingSet(setName, language, args, runtime),
 			),
 	};
 }

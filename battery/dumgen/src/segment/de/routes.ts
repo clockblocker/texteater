@@ -156,7 +156,9 @@ const routes: ReadonlyMap<RouteKey, Route> = new Map<RouteKey, Route>([
  * Whether `value` is one of the German routes, as a stored or answered
  * route is checked before it is read as one.
  */
-export function isRoute(value: unknown): value is Route {
+export function isRoute(
+	value: unknown,
+): value is Extract<Route, { language: "de" }> {
 	if (
 		!isRecord(value) ||
 		typeof value.family !== "string" ||

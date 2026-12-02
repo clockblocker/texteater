@@ -10,14 +10,15 @@ import {
 } from "../lab/evaluation/spec-corpus/coverage.js";
 import { loadGold } from "../lab/evaluation/spec-corpus/gold.js";
 import { projectCorpus } from "../lab/evaluation/spec-corpus/projection.js";
-import { segmentInUnits } from "../lab/evaluation/spec-corpus/segment-in-units.js";
+import { segmentInUnitsProjection } from "../lab/evaluation/spec-corpus/segment-in-units.js";
+import { segmentLanguages } from "../src/segment/segmented-sentence.js";
 
 const { values } = parseArgs({
 	args: Bun.argv.slice(2),
 	options: { list: { type: "string", default: "8" } },
 });
 const gold = loadGold();
-for (const projection of [segmentInUnits])
+for (const projection of segmentLanguages.map(segmentInUnitsProjection))
 	process.stdout.write(
 		formatCoverage(
 			coverageOf(

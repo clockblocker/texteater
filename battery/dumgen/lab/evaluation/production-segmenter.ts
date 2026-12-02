@@ -24,16 +24,21 @@ import { type RequestBudget, runOperation } from "../../src/call.js";
 import { DumgenCore } from "../../src/dumgen-live.js";
 import type { InvalidModelOutput, ProviderFailure } from "../../src/errors.js";
 import { JevTransport, stageAsk } from "../../src/jev-call.js";
+import {
+	languageModuleOf,
+	unsupportedLanguageMessage,
+} from "../../src/language-module.js";
+import { Languages } from "../../src/languages.js";
 import type { LunaAsk } from "../../src/luna.js";
 import { LunaTransport } from "../../src/luna-call.js";
 import type { OperationTrace } from "../../src/operation-trace.js";
 import { operations } from "../../src/operations.js";
-import {
-	productionUnitSettings,
-	segmentGermanUnits,
-} from "../../src/segment/de/units.js";
 import type { JevAsk } from "../../src/segment/jev.js";
-import type { Segment, Unit } from "../../src/segment/segmented-sentence.js";
+import type {
+	Segment,
+	SegmentLanguage,
+	Unit,
+} from "../../src/segment/segmented-sentence.js";
 
 /** Segmentation never receives Luna; `DumgenCore` still asks for one. */
 const noLuna: LunaAsk = () =>
@@ -105,12 +110,13 @@ const coreOver = (
 export const segmentSentence = (
 	jev: ProductionJev,
 	sentence: string,
+	language: SegmentLanguage = "de",
 ): Effect.Effect<SegmentedRaw, Error, RequestBudget> =>
 	Effect.gen(function* () {
 		const traces: OperationTrace[] = [];
 		const text = yield* operations.segment
 			.inUnits({
-				language: "de",
+				language,
 				paragraphs: [{ sentences: [sentence] }],
 			})
 			.pipe(Effect.provide(coreOver(jev, (trace) => traces.push(trace))));
@@ -149,14 +155,36 @@ export const segmentSentence = (
 export const groupSegments = (
 	jev: ProductionJev,
 	segments: readonly Segment[],
+	language: SegmentLanguage = "de",
 ): Effect.Effect<Unit[], ProviderFailure | InvalidModelOutput, RequestBudget> =>
 	runOperation(
 		"segment.inUnits",
-		Effect.flatMap(stageAsk, (ask) =>
-			Effect.flatMap(
-				segmentGermanUnits({ segments }, ask, productionUnitSettings),
-				({ units, degraded: [first] }) =>
-					first ? Effect.fail(first.failure) : Effect.succeed(units),
-			),
-		),
+		Effect.gen(function* () {
+			const modules = yield* Languages;
+			const module = languageModuleOf(modules, language);
+			if (!module)
+				return yield* Effect.die(
+					Error(
+						unsupportedLanguageMessage(
+							"segment.inUnits",
+							modules,
+							language,
+						),
+					),
+				);
+			const ask = yield* stageAsk;
+			const {
+				units,
+				degraded: [first],
+			} = yield* module.segment.units(
+				{
+					text: segments.map(({ text }) => text).join(""),
+					segments,
+					unresolved: [],
+				},
+				ask,
+			);
+			if (first) return yield* first.failure;
+			return [...units];
+		}),
 	).pipe(Effect.provide(coreOver(jev)));

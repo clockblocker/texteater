@@ -4,15 +4,62 @@
  * operations read the modules from `Languages`, the registry built with
  * dumcorpus's inventories unless the host provides others.
  */
+import { isRecord } from "common-utils";
 import * as Context from "effect/Context";
 import { germanLanguage, germanLunaAheadStages } from "./de/language.js";
-import type { LanguageModules } from "./language-module.js";
+import type { LanguageModule, LanguageModules } from "./language-module.js";
+import { markGermanTarget } from "./resolve/de/reading.js";
+import type { MarkTargetSegment } from "./resolve/reading-helpers.js";
 import type { GermanInventory } from "./segment/de/inventory.js";
+import { isRoute as isGermanRoute } from "./segment/de/routes.js";
+import {
+	isSegmentLanguage,
+	type Route,
+	type SegmentLanguage,
+} from "./segment/segmented-sentence.js";
 
 /** Static list of Luna-ahead stages across all registered languages (no module instantiation at import time). */
 export const registeredLunaAheadStages: readonly string[] = [
 	...germanLunaAheadStages,
 ];
+
+const routeValidators: {
+	readonly [L in SegmentLanguage]: (
+		value: unknown,
+	) => value is Extract<Route, { language: L }>;
+} = {
+	de: isGermanRoute,
+};
+
+/** Whether `value` is a valid click Route for any registered `SegmentLanguage`. */
+export function isRegisteredRoute(value: unknown): value is Route {
+	if (!isRecord(value) || typeof value.language !== "string") return false;
+	if (!isSegmentLanguage(value.language)) return false;
+	return routeValidators[value.language](value);
+}
+
+const targetMarkers: Readonly<
+	Record<SegmentLanguage, LanguageModule["markTargetInSentence"]>
+> = {
+	de: markGermanTarget,
+};
+
+/** Marks a unit's Segments in a Sentence for `language` without instantiating inventories. */
+export function markTargetInSentenceFor(
+	language: SegmentLanguage,
+	segments: readonly MarkTargetSegment[],
+	targetSegments: readonly number[],
+): string {
+	if (!isSegmentLanguage(language)) {
+		const registered = Object.keys(targetMarkers).map((code) =>
+			JSON.stringify(code),
+		);
+		throw Error(
+			`markTargetInSentenceFor supports ${registered.join(", ")} only, not ${JSON.stringify(language)}`,
+		);
+	}
+	return targetMarkers[language](segments, targetSegments);
+}
 
 /** Per-language authored inventory overrides. */
 export type LanguageInventories = {

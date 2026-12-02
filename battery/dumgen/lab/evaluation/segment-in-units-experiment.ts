@@ -19,6 +19,7 @@ import {
 } from "promptsmith/evaluation";
 import { saveRun } from "promptsmith/storage";
 import type { z } from "zod";
+import type { SegmentLanguage } from "../../src/segment/segmented-sentence.js";
 import {
 	currentSetSize,
 	type LabCase,
@@ -61,7 +62,7 @@ import {
 	sortedRequests,
 } from "./request-diff.js";
 import type { Context, Mode } from "./segment-in-units-modes.js";
-import { segmentInUnitsRoute } from "./spec-corpus/segment-in-units.js";
+import { segmentInUnitsRouteFor } from "./spec-corpus/segment-in-units.js";
 
 export const defaultLabRoot = fileURLToPath(
 	new URL("../../.runs/segment-in-units-lab/", import.meta.url),
@@ -88,8 +89,8 @@ export const setNames = [
 	"heldout",
 ] as const satisfies readonly SetName[];
 
-const idOf = (set: SetName, suffix: string) =>
-	`${segmentInUnitsRoute}:${set}${suffix}`;
+const idOf = (route: string, set: SetName, suffix: string) =>
+	`${route}:${set}${suffix}`;
 
 /**
  * The cases a segment.inUnits run takes: the whole set, or the cases
@@ -306,10 +307,12 @@ async function segmentInUnitsRequests<I extends z.ZodType, O extends z.ZodType>(
 async function evaluateSegmentInUnits<I extends z.ZodType, O extends z.ZodType>(
 	mode: Mode<I, O>,
 	setName: SetName,
+	language: SegmentLanguage,
 	args: EvaluateArgs,
 	runtime: LabRuntime,
 ): Promise<Evaluated> {
-	const id = idOf(setName, mode.suffix);
+	const route = segmentInUnitsRouteFor(language);
+	const id = idOf(route, setName, mode.suffix);
 	const labRoot = args.labRoot ?? defaultLabRoot;
 	const set = await loadSet(args.setsRoot ?? trackedSetsRoot, setName);
 	const units = args.units ?? "production";
@@ -369,7 +372,7 @@ async function evaluateSegmentInUnits<I extends z.ZodType, O extends z.ZodType>(
 		);
 	const calls: CallRecord[] = [];
 	const corpus = defineGoldenCorpus({
-		route: segmentInUnitsRoute,
+		route,
 		inputSchema: mode.inputSchema,
 		outputSchema: mode.outputSchema,
 		collections: {
@@ -416,7 +419,7 @@ async function evaluateSegmentInUnits<I extends z.ZodType, O extends z.ZodType>(
 			),
 		},
 		experimentId: id,
-		operationVersion: `${segmentInUnitsRoute}${mode.suffix}@${units}`,
+		operationVersion: `${route}${mode.suffix}@${units}`,
 		evaluatorVersion: "segment-in-units-2",
 		sourceRevision: args.sourceRevision,
 		// jev cuts, groups and routes; nothing else generates.
@@ -451,8 +454,13 @@ async function evaluateSegmentInUnits<I extends z.ZodType, O extends z.ZodType>(
 export function segmentInUnitsExperiment<
 	I extends z.ZodType,
 	O extends z.ZodType,
->(mode: Mode<I, O>, setName: SetName): Experiment {
-	const id = idOf(setName, mode.suffix);
+>(
+	mode: Mode<I, O>,
+	setName: SetName,
+	language: SegmentLanguage = "de",
+): Experiment {
+	const route = segmentInUnitsRouteFor(language);
+	const id = idOf(route, setName, mode.suffix);
 	return {
 		id,
 		caseCount: () => currentSetSize(trackedSetsRoot, setName),
@@ -463,7 +471,7 @@ export function segmentInUnitsExperiment<
 			),
 		evaluate: (args) =>
 			onLabRuntime(args.runtime, (runtime) =>
-				evaluateSegmentInUnits(mode, setName, args, runtime),
+				evaluateSegmentInUnits(mode, setName, language, args, runtime),
 			),
 	};
 }

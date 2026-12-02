@@ -1,10 +1,11 @@
 /**
- * Scores the German Segment stage against gold Segments by exact source
- * spans, and units over predicted Segments by the gold Segments they map
- * to (#701's raw mode).
+ * Scores a Segment stage against gold Segments by exact source spans, and
+ * units over predicted Segments by the gold Segments they map to (#701's
+ * raw mode).
  */
 
-import type { GermanSegmentation } from "../../src/segment/de/segments.js";
+import type { SentenceSegmentation } from "../../src/language-module.js";
+import type { SegmentLanguage } from "../../src/segment/segmented-sentence.js";
 import type {
 	SegmentInUnitsInput,
 	SegmentInUnitsOutput,
@@ -20,27 +21,38 @@ export type SourceSpan = {
 };
 
 /** The Segment stage's output as the evaluator reads it. */
-export type GermanSource = {
+export type SegmentedSource = {
 	readonly input: SegmentInUnitsInput;
 	/** One coordinate per input Segment, including whitespace and punctuation. */
 	readonly spans: readonly SourceSpan[];
-	/** Segments whose written run kept its spelling undecided; see `GermanSegmentation`. */
+	/** Segments whose written run kept its spelling undecided; see `SentenceSegmentation`. */
 	readonly unresolved: readonly number[];
 };
 
+/** Alias retained for existing German source-evaluation callers. */
+export type GermanSource = SegmentedSource;
+
 /** A Segment stage result with its spans in its Stitched Text. */
-export function germanSourceOf(segmentation: GermanSegmentation): GermanSource {
+export function segmentedSourceOf(
+	segmentation: SentenceSegmentation,
+	language: SegmentLanguage = "de",
+): SegmentedSource {
 	const segments = segmentation.segments.map(({ kind, text, surface }) => ({
 		kind,
 		text,
 		...(surface === undefined ? {} : { surface }),
 	}));
 	return {
-		input: { language: "de", segments },
+		input: { language, segments },
 		spans: sourceSpans(segments),
 		unresolved: segmentation.unresolved,
 	};
 }
+
+/** Alias retained for existing German source-evaluation callers. */
+export const germanSourceOf = (
+	segmentation: SentenceSegmentation & { readonly language?: "de" },
+): SegmentedSource => segmentedSourceOf(segmentation, "de");
 
 export type SourceEvaluation = {
 	readonly textPreserved: boolean;
@@ -99,7 +111,7 @@ const spanKey = ({ start, end }: SourceSpan) => `${start}:${end}`;
 const overlaps = (a: SourceSpan, b: SourceSpan) =>
 	a.start < b.end && b.start < a.end;
 
-function aligned(input: SegmentInUnitsInput, source: GermanSource) {
+function aligned(input: SegmentInUnitsInput, source: SegmentedSource) {
 	const goldSpans = sourceSpans(input.segments);
 	const actualSpans = sourceSpans(source.input.segments);
 	const goldBySpan = new Map(
@@ -127,7 +139,7 @@ function aligned(input: SegmentInUnitsInput, source: GermanSource) {
  */
 export function evaluateSource(
 	input: SegmentInUnitsInput,
-	source: GermanSource,
+	source: SegmentedSource,
 ): SourceEvaluation {
 	const text = input.segments.map(({ text }) => text).join("");
 	const { boundaryMapping, mapping } = aligned(input, source);
@@ -205,7 +217,7 @@ const sameRoute = (a: Unit["route"], b: Unit["route"]) =>
 export function evaluateSourceAndUnits(
 	input: SegmentInUnitsInput,
 	idealOutput: SegmentInUnitsOutput,
-	source: GermanSource,
+	source: SegmentedSource,
 	output: SegmentInUnitsOutput,
 	coverage: "Full" | "Partial" = "Partial",
 ): SourceUnitEvaluation {

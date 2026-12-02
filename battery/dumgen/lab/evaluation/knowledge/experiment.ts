@@ -32,13 +32,14 @@ import { saveRun } from "promptsmith/storage";
 import { z } from "zod";
 import { DumgenCore } from "../../../src/dumgen-live.js";
 import { JevTransport } from "../../../src/jev-call.js";
+import { markTargetInSentenceFor } from "../../../src/languages.js";
 import { defaultLunaConfiguration, type LunaAsk } from "../../../src/luna.js";
 import type { LunaBatch } from "../../../src/luna-batch.js";
 import { LunaTransport } from "../../../src/luna-call.js";
 import type { OperationTrace } from "../../../src/operation-trace.js";
 import { operations } from "../../../src/operations.js";
-import { markGermanTarget as markedSentence } from "../../../src/resolve/de/reading.js";
 import { type JevAsk, pinnedJevModel } from "../../../src/segment/jev.js";
+import type { SegmentLanguage } from "../../../src/segment/segmented-sentence.js";
 import {
 	judgmentSettings,
 	judgmentSettingsSchema,
@@ -101,7 +102,8 @@ const defaultKnowledgeRoot = fileURLToPath(
 	new URL("../../../.runs/knowledge/", import.meta.url),
 );
 
-const knowledgeRoute = "knowledge/de";
+const knowledgeRouteFor = (language: SegmentLanguage) =>
+	`knowledge/${language}`;
 
 /** Each case runs three times; each repetition is its own cached answer. */
 const knowledgeRepetitions = 3;
@@ -114,7 +116,7 @@ const knowledgeRepetitions = 3;
  * chooses among the stored and written forms together (#1260); a first
  * Reading's requests are unchanged.
  */
-const knowledgeOperationVersion = `${knowledgeRoute}@production-9`;
+const knowledgeOperationVersionFor = (route: string) => `${route}@production-9`;
 
 export type KnowledgeEvaluateArgs = {
 	readonly experimentId: string;
@@ -203,7 +205,7 @@ const attempt = (
 		const at: KnowledgeAttempt = { goldCase, scope };
 		const result = yield* operations.knowledge
 			.produce({
-				language: "de",
+				language: goldCase.reading.lemma.language,
 				reading: goldCase.reading,
 				attestation: goldCase.attestation,
 				sentence: goldCase.sentence,
@@ -368,9 +370,11 @@ function runnableCases(
 /** A run of one set on `runtime`: priced, filled when live, then run case by case. */
 async function evaluateKnowledgeSet(
 	setName: KnowledgeSetName,
+	language: SegmentLanguage,
 	args: KnowledgeEvaluateArgs,
 	runtime: LabRuntime,
 ): Promise<KnowledgeEvaluated> {
+	const knowledgeRoute = knowledgeRouteFor(language);
 	const id = `${knowledgeRoute}:${setName}`;
 	const scope = scopeOf(setName);
 	const directory = join(args.root ?? defaultKnowledgeRoot, "cache");
@@ -428,7 +432,8 @@ async function evaluateKnowledgeSet(
 										lemma: goldCase.reading.lemma
 											.canonicalForm,
 										emojiDescription: emojiOf(goldCase),
-										markedSentence: markedSentence(
+										markedSentence: markTargetInSentenceFor(
+											goldCase.reading.lemma.language,
 											goldCase.sentence.segments,
 											goldCase.sentence.target,
 										),
@@ -485,7 +490,7 @@ async function evaluateKnowledgeSet(
 			},
 		},
 		experimentId: id,
-		operationVersion: knowledgeOperationVersion,
+		operationVersion: knowledgeOperationVersionFor(knowledgeRoute),
 		evaluatorVersion: "knowledge-2",
 		sourceRevision: args.sourceRevision,
 		configurations: {
@@ -531,8 +536,11 @@ async function evaluateKnowledgeSet(
 }
 
 /** The table's entry for one set. */
-export function knowledgeExperiment(setName: KnowledgeSetName) {
-	const id = `${knowledgeRoute}:${setName}`;
+export function knowledgeExperiment(
+	setName: KnowledgeSetName,
+	language: SegmentLanguage = "de",
+) {
+	const id = `${knowledgeRouteFor(language)}:${setName}`;
 	return {
 		id,
 		caseCount: () => frozenSetSize(trackedKnowledgeSetsRoot, setName),
@@ -550,7 +558,7 @@ export function knowledgeExperiment(setName: KnowledgeSetName) {
 			),
 		evaluate: (args: KnowledgeEvaluateArgs): Promise<KnowledgeEvaluated> =>
 			onLabRuntime(args.runtime, (runtime) =>
-				evaluateKnowledgeSet(setName, args, runtime),
+				evaluateKnowledgeSet(setName, language, args, runtime),
 			),
 	};
 }

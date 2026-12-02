@@ -151,6 +151,11 @@ function passesNounOrVerb(
 	const [goldFirst, ...goldRest] = gold;
 	const [returnedFirst, ...returnedRest] = returned;
 	if (!goldFirst || !returnedFirst) return false;
+	if (
+		goldFirst.target?.language !== "de" ||
+		returnedFirst.target?.language !== "de"
+	)
+		return false;
 	if (goldFirst.letters !== returnedFirst.letters) return false;
 	if (!samePieces(goldRest, returnedRest)) return false;
 	if (!goldRest.some((piece) => piece.target?.family === "Lexeme"))
