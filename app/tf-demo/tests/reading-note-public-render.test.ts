@@ -45,7 +45,9 @@ test("the public renderer preserves ordered German Reading output, workspace com
 	expect(markup).not.toMatch(/<button[^>]*>A <\/button>/);
 	expect(markup).toContain('aria-label="traurig, not yet in dictionary"');
 	// A Sheet's translations are a row per language: `en`, then its words.
-	expect(markup).toContain('>en</dt><dd lang="en">to be happy</dd>');
+	expect(markup).toContain(
+		'>en</dt><dd lang="en" dir="ltr">to be happy</dd>',
+	);
 	expect(markup).toContain("To experience happiness.");
 	expect(markup).toContain("Remember the reflexive form.");
 	expect(markup.match(/<textarea/g)).toHaveLength(1);

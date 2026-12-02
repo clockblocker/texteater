@@ -16,6 +16,7 @@ const linkButtonVariants = cva(
 				feminine: `text-link ${linkToneClasses.feminine}`,
 				masculine: `text-link ${linkToneClasses.masculine}`,
 				neuter: `text-link ${linkToneClasses.neuter}`,
+				common: `text-link ${linkToneClasses.common}`,
 				shadow: "text-link-shadow",
 				quiet: "text-ink-soft",
 			},

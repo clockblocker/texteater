@@ -17,6 +17,7 @@ export const grammaticalGenderValidator = v.union(
 	v.literal("Fem"),
 	v.literal("Masc"),
 	v.literal("Neut"),
+	v.literal("Com"),
 );
 
 const presentedSegmentResolutionStateValidator = v.union(

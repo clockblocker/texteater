@@ -87,6 +87,8 @@ export function FolioRequest({ folio }: { readonly folio: FolioView }) {
 		<div
 			data-slot="folio-request"
 			data-state={running ? "running" : failed ? "failed" : "idle"}
+			lang="en"
+			dir="ltr"
 			aria-live="polite"
 			className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1"
 		>

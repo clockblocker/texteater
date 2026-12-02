@@ -2,6 +2,7 @@ import { LinkButton } from "lego";
 import { Fragment, type ReactNode } from "react";
 
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
+import { dirOf } from "../../../../../../../shared/text-direction";
 import type { NoteDataFor } from "../../../../note/data";
 
 export type BreakdownData = NonNullable<NoteDataFor<"Reading">["breakdown"]>;
@@ -64,7 +65,9 @@ function PhrasemeConstituents({
 					{" · "}
 				</span>
 			) : (
-				<Filler key={key}>{piece.letters}</Filler>
+				<Filler key={key}>
+					<bdi>{piece.letters}</bdi>
+				</Filler>
 			);
 		}
 		return (
@@ -78,7 +81,7 @@ function PhrasemeConstituents({
 						: `${piece.letters}, ${piece.target.canonicalForm}`
 				}
 			>
-				{piece.letters}
+				<bdi>{piece.letters}</bdi>
 			</PieceLink>
 		);
 	});
@@ -112,10 +115,12 @@ function DictionaryForms({
 							: `${piece.target.canonicalForm}, shown as ${piece.letters}`
 					}
 				>
-					{piece.target.canonicalForm}
+					<bdi>{piece.target.canonicalForm}</bdi>
 				</PieceLink>
 			) : (
-				<Filler>{piece.letters}</Filler>
+				<Filler>
+					<bdi>{piece.letters}</bdi>
+				</Filler>
 			)}
 		</Fragment>
 	));
@@ -125,15 +130,22 @@ function DictionaryForms({
 export function ConstituentsLine({
 	pieces,
 	ownerFamily,
+	language,
 	follow,
 }: {
 	readonly pieces: readonly Constituent[];
 	readonly ownerFamily: string;
+	readonly language: string;
 	readonly follow: (target: WorkspaceTarget) => void;
 }) {
 	const phraseme = ownerFamily === "Locution" || ownerFamily === "Saying";
 	return (
-		<div data-breakdown-line="constituents" className="text-pretty">
+		<div
+			data-breakdown-line="constituents"
+			lang={language}
+			dir={dirOf(language)}
+			className="text-pretty"
+		>
 			{phraseme ? (
 				<PhrasemeConstituents pieces={pieces} follow={follow} />
 			) : (

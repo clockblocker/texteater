@@ -32,6 +32,7 @@ import type {
 	UnitRoute,
 } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
+import { SCROLL_TARGET_LANGUAGE } from "../../shared/supported-target-language";
 
 type Presentation = "Card" | "Sheet";
 
@@ -173,13 +174,16 @@ function ResolvingAttestationNote({
 				presentation={presentation}
 			/>
 		);
+	const language =
+		note.unit && note.unit.route !== "Unresolved"
+			? note.unit.route.language
+			: SCROLL_TARGET_LANGUAGE;
 	const parts = resolvingAttestationNoteParts({
 		title: resolvingUnitTitle(note),
 		caption: resolvingAttestationCaption(note),
 		segments: note.source.segments,
 		memberSegmentIndices: note.source.memberSegmentIndices,
-		// A Resolution Session resolves German.
-		language: "de",
+		language,
 		settled: failedSession(note),
 		presentation,
 		follow: () =>

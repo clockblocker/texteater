@@ -2,7 +2,9 @@ import { LinkButton, type NoteTitleTone, Quote } from "lego";
 import type { ReactNode } from "react";
 
 import type { ReflexiveSlot } from "../../../../../../shared/reflexive-slot";
+import { dirOf } from "../../../../../../shared/text-direction";
 import { type CitationPresenter, citationText } from "../../citation";
+import { GENDER_TONES } from "./feature-values";
 import { linkMembers, type SourceSegment } from "./link-members";
 import { phraseOpenersFor } from "./phrase-openers";
 import { excerptSourceSentence } from "./source-excerpt";
@@ -83,17 +85,11 @@ export function SourceQuote({
 		memberGenders.size === 1
 			? memberGenders.values().next().value
 			: undefined;
-	const tone: NoteTitleTone =
-		gender === "Fem"
-			? "feminine"
-			: gender === "Masc"
-				? "masculine"
-				: gender === "Neut"
-					? "neuter"
-					: "default";
+	const tone: NoteTitleTone = gender ? GENDER_TONES[gender] : "default";
 	const quote = {
 		tone,
 		lang: language,
+		dir: dirOf(language),
 		onFollow: follow,
 		followLabel: `Open in ${destination}`,
 	};
@@ -112,7 +108,7 @@ export function SourceQuote({
 				<span aria-hidden="true" className="me-[0.35em] text-ink">
 					{origin.emojiDescription}
 				</span>
-				{origin.citation}:
+				<bdi>{origin.citation}</bdi>:
 			</LinkButton>
 			{members}
 		</Quote>

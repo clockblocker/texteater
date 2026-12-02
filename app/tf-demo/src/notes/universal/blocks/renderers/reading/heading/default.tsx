@@ -107,7 +107,7 @@ export function ReadingHeading({
 									: undefined
 							}
 						>
-							{headword}
+							<bdi>{headword}</bdi>
 						</span>
 					) : (
 						<NoteTitleLink
@@ -119,7 +119,7 @@ export function ReadingHeading({
 								})
 							}
 						>
-							{headword}
+							<bdi>{headword}</bdi>
 						</NoteTitleLink>
 					)}
 				</NoteTitle>
@@ -162,7 +162,7 @@ function ResolvingHeadword({
 					: undefined
 			}
 		>
-			{words}
+			<bdi>{words}</bdi>
 		</span>
 	);
 }

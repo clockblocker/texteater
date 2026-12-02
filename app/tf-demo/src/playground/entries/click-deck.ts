@@ -34,7 +34,7 @@ function canonicalOccurrence(
 	const reading = snapshot.notes[`Reading:${readingId}`];
 	const surface =
 		snapshot.notes[
-			`Surface:${attestation.surfaceTarget.normalizedSurface}`
+			`Surface:${attestation.surfaceTarget.language}:${attestation.surfaceTarget.normalizedSurface}`
 		];
 	if (reading?.kind !== "Reading" || surface?.kind !== "Surface") return null;
 	const { lemmaId } = reading.reading.lemma;
@@ -57,7 +57,7 @@ function canonicalOccurrence(
 			readingId,
 			lemmaId,
 			surfaceId: analysis.surfaceId,
-			surfaceLanguage: "de",
+			surfaceLanguage: attestation.surfaceTarget.language,
 			normalizedSurface: attestation.surfaceTarget.normalizedSurface,
 			attestationId,
 			steps: {

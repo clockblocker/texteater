@@ -1,5 +1,6 @@
 import { NoteSection } from "lego";
 
+import { dirOf } from "../../../../../../../shared/text-direction";
 import type { GrammaticalDefaultRenderer } from "../../../renderer";
 
 /**
@@ -9,22 +10,26 @@ import type { GrammaticalDefaultRenderer } from "../../../renderer";
  * marked; the others belong to a neighbouring Attestation.
  */
 export const renderDefaultAttestationFusion = (({ noteData }) => {
-	const { fusions } = noteData.presented;
+	const { fusions, surface } = noteData.presented;
 	if (fusions.length === 0) return null;
+	const { language } = surface;
 	return (
 		<NoteSection label="Fusion">
 			<ul className="grid gap-3">
 				{fusions.map((fusion) => (
 					<li key={JSON.stringify(fusion.components)}>
-						<p data-fusion-breakdown="" className="text-ink">
-							<span className="font-medium">
-								{fusion.spelling}
-							</span>
+						<p
+							data-fusion-breakdown=""
+							lang={language}
+							dir={dirOf(language)}
+							className="text-ink"
+						>
+							<bdi className="font-medium">{fusion.spelling}</bdi>
 							{" = "}
 							{fusion.components.map((component, position) => (
 								<span key={`${position}:${component.span}`}>
 									{position > 0 ? " + " : null}
-									<span
+									<bdi
 										data-realized={
 											fusion.realized.includes(
 												position,
@@ -37,7 +42,7 @@ export const renderDefaultAttestationFusion = (({ noteData }) => {
 										}
 									>
 										{component.surface}
-									</span>
+									</bdi>
 								</span>
 							))}
 						</p>

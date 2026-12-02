@@ -72,12 +72,14 @@ function ShadowRelations({
 									>
 										{referrer.reading.emojiDescription}
 									</span>
-									{citationText(
-										Citation({
-											...referrer.reading,
-											lemma: referrer.reading,
-										}),
-									)}
+									<bdi>
+										{citationText(
+											Citation({
+												...referrer.reading,
+												lemma: referrer.reading,
+											}),
+										)}
+									</bdi>
 								</LinkButton>
 								{referrer.pendingRelations.length > 0 ||
 								referrer.structuralReferences.length > 0 ? (
@@ -183,7 +185,7 @@ function ShadowRelations({
 									}
 								>
 									<RouteMark hop="candidate" />
-									{candidate.canonicalForm}
+									<bdi>{candidate.canonicalForm}</bdi>
 								</LinkButton>
 								<RouteAside>
 									{[

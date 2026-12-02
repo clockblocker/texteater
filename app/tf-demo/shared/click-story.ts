@@ -1,4 +1,8 @@
-import { coreGenders } from "./grammatical-gender";
+import {
+	coreGenders,
+	GRAMMATICAL_GENDERS,
+	type GrammaticalGender,
+} from "./grammatical-gender";
 
 /**
  * Which Cards of a click's Deck say something about how the clicked text led
@@ -43,23 +47,30 @@ export function unitSaysSomething(
  * that is not Grundform says something.
  */
 export function surfaceSaysSomething(surface: {
+	readonly language?: string;
 	readonly grundform: boolean | null;
 	readonly spelling: { readonly kind: string };
 	readonly normalizedSurface: string;
 	readonly inflectionalFeatures?: FormFeatureBag;
-	readonly lemma: FormLemma & { readonly canonicalForm: string };
+	readonly lemma: FormLemma & {
+		readonly language?: string;
+		readonly canonicalForm: string;
+	};
 }): boolean {
 	if (surface.spelling.kind === "Variant") return true;
 	if (surface.grundform === true) return false;
+	const language = surface.language ?? surface.lemma.language ?? "de";
 	const { inflectionalFeatures } = surface;
 	if (inflectionalFeatures === undefined)
 		return (
 			surface.grundform === false ||
-			spelledOtherwise(surface.normalizedSurface, surface.lemma)
+			spelledOtherwise(surface.normalizedSurface, surface.lemma, language)
 		);
 	return (
-		namesForm(formFeatures({ ...surface, inflectionalFeatures })) ||
-		spelledOtherwise(surface.normalizedSurface, surface.lemma)
+		namesForm(
+			formFeatures({ ...surface, language, inflectionalFeatures }),
+		) ||
+		spelledOtherwise(surface.normalizedSurface, surface.lemma, language)
 	);
 }
 
@@ -71,10 +82,11 @@ export function surfaceSaysSomething(surface: {
 function spelledOtherwise(
 	normalizedSurface: string,
 	lemma: { readonly canonicalForm: string },
+	language: string,
 ): boolean {
 	return (
-		wordsOf(normalizedSurface).join("") !==
-		wordsOf(lemma.canonicalForm).join("")
+		wordsOf(normalizedSurface, language).join("") !==
+		wordsOf(lemma.canonicalForm, language).join("")
 	);
 }
 
@@ -88,9 +100,10 @@ function spelledOtherwise(
 function quotesPart(
 	normalizedSurface: string,
 	lemma: { readonly canonicalForm: string },
+	language: string,
 ): boolean {
-	const quoted = wordsOf(normalizedSurface);
-	const cited = wordsOf(lemma.canonicalForm);
+	const quoted = wordsOf(normalizedSurface, language);
+	const cited = wordsOf(lemma.canonicalForm, language);
 	if (quoted.length === 0 || quoted.length >= cited.length) return false;
 	let next = 0;
 	for (const word of cited) if (word === quoted[next]) next++;
@@ -101,9 +114,9 @@ function quotesPart(
 // hyphen, as dumcorpus's Grundform check reads them.
 const WORD = /[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu;
 
-/** A form's words, case-folded, without punctuation or `…` gaps. */
-function wordsOf(form: string): string[] {
-	return form.toLocaleLowerCase("de").match(WORD) ?? [];
+/** A form's words, case-folded for `language`, without punctuation or `…` gaps. */
+function wordsOf(form: string, language: string): string[] {
+	return form.toLocaleLowerCase(language || "de").match(WORD) ?? [];
 }
 
 type FormFeatureBag = Readonly<Record<string, unknown>>;
@@ -131,7 +144,7 @@ export type VerbFormKey =
 	| "presentParticiple";
 
 type Case = "Nom" | "Acc" | "Dat" | "Gen";
-type Gender = "Masc" | "Fem" | "Neut";
+type Gender = GrammaticalGender;
 
 /**
  * What a Surface's inflection tells a learner, by its Lemma's Kind. Each
@@ -144,11 +157,12 @@ type Gender = "Masc" | "Fem" | "Neut";
  *   noun whose Lemma has no gender (`Verletzte`), the singular form's.
  * - An adjective: its degree when comparative or superlative, and its
  *   declension: the case, the nominative too, since its citation form is
- *   undeclined; the gender when singular; the number when plural.
+ *   undeclined; its gender (suppressed on German plurals, where gender is
+ *   neutralized); the number when plural.
  * - An adverb: its degree.
  * - A determiner, pronoun or numeral: its degree (`weniger`), its case
- *   unless nominative, its gender when singular and not masculine (its
- *   citation form's), its number when plural.
+ *   unless nominative, its gender when not masculine (its citation form's;
+ *   suppressed on German plurals), its number when plural.
  * - Any Surface not its Grundform that quotes only some of its Lemma's
  *   words, in order: that it is a part.
  */
@@ -171,14 +185,19 @@ export type FormFeatures = {
 };
 
 export function formFeatures(surface: {
+	readonly language?: string;
 	readonly grundform: boolean | null;
 	readonly normalizedSurface: string;
 	readonly inflectionalFeatures: FormFeatureBag;
-	readonly lemma: FormLemma & { readonly canonicalForm: string };
+	readonly lemma: FormLemma & {
+		readonly language?: string;
+		readonly canonicalForm: string;
+	};
 }): FormFeatures {
+	const language = surface.language ?? surface.lemma.language ?? "de";
 	const part =
 		surface.grundform !== true &&
-		quotesPart(surface.normalizedSurface, surface.lemma)
+		quotesPart(surface.normalizedSurface, surface.lemma, language)
 			? { part: true as const }
 			: {};
 	return {
@@ -186,30 +205,37 @@ export function formFeatures(surface: {
 		...inflectionOf(
 			surface.lemma,
 			surface.inflectionalFeatures,
-			holdsEs(surface.normalizedSurface),
+			holdsExpletive(surface.normalizedSurface, language),
+			language,
 		),
 	};
 }
 
 /**
- * Whether a stored Surface holds the word `es`. An expletive subject is a
- * member of its unit, so its Surface holds it (`es regnet`); a referential
- * `es` is a free unit of its own and never does (ADR 0003, #1293).
+ * Whether a stored Surface holds the language's overt expletive subject
+ * pronoun (`es` in German). An expletive subject is a member of its unit, so
+ * its Surface holds it (`es regnet`); a referential `es` is a free unit of
+ * its own and never does (ADR 0003, #1293).
  */
-function holdsEs(normalizedSurface: string): boolean {
-	return wordsOf(normalizedSurface).includes("es");
+function holdsExpletive(normalizedSurface: string, language: string): boolean {
+	return language === "de"
+		? wordsOf(normalizedSurface, language).includes("es")
+		: false;
 }
 
 function inflectionOf(
 	lemma: FormLemma,
 	features: FormFeatureBag,
 	expletiveHeld: boolean,
+	language: string,
 ): FormFeatures {
 	const plural = features.number === "Plur";
 	const cases = valuesOf(features.case, ["Nom", "Acc", "Dat", "Gen"]);
-	const genders = plural
-		? []
-		: valuesOf(features.gender, ["Masc", "Fem", "Neut"]);
+	// German neutralizes gender in the plural; languages like Hebrew keep gender on plurals.
+	const genders =
+		language === "de" && plural
+			? []
+			: valuesOf(features.gender, GRAMMATICAL_GENDERS);
 	const declension = ({
 		nominative,
 		masculine,

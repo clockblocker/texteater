@@ -1,6 +1,9 @@
 import type { ReactElement } from "react";
 
-import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
+import {
+	isSupportedTargetLanguage,
+	type SupportedTargetLanguage,
+} from "../../shared/supported-target-language";
 import { germanCitation } from "./de/citation";
 import { DE_RENDERER_REGISTRY } from "./de/registry";
 import {
@@ -21,7 +24,9 @@ const CITATION_PRESENTERS = {
 } satisfies Record<SupportedTargetLanguage, CitationPresenter>;
 
 export function citationFor(language: string): CitationPresenter {
-	return language === "de" ? CITATION_PRESENTERS.de : bareCitation;
+	return isSupportedTargetLanguage(language)
+		? CITATION_PRESENTERS[language]
+		: bareCitation;
 }
 
 export type RegisteredBlockMap = Partial<
@@ -32,8 +37,8 @@ export function registeredBlockMap(
 	coordinates: NoteCoordinates,
 ): RegisteredBlockMap | null {
 	const { language, noteKind, family, kind } = coordinates;
-	if (language !== "de") return null;
-	const noteRegistry = RENDERER_REGISTRY.de[noteKind];
+	if (!isSupportedTargetLanguage(language)) return null;
+	const noteRegistry = RENDERER_REGISTRY[language][noteKind];
 	if (noteKind === "Surface") return noteRegistry as RegisteredBlockMap;
 	if (!family || !kind) return null;
 	return (

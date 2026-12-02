@@ -1,4 +1,6 @@
-export type GrammaticalGender = "Fem" | "Masc" | "Neut";
+export const GRAMMATICAL_GENDERS = ["Fem", "Masc", "Neut", "Com"] as const;
+
+export type GrammaticalGender = (typeof GRAMMATICAL_GENDERS)[number];
 
 type LemmaFeatures = {
 	readonly family: string;
@@ -6,13 +8,16 @@ type LemmaFeatures = {
 	readonly coreFeatures: unknown;
 };
 
-const isGender = (value: unknown): value is GrammaticalGender =>
-	value === "Fem" || value === "Masc" || value === "Neut";
+export const isGrammaticalGender = (
+	value: unknown,
+): value is GrammaticalGender =>
+	value === "Fem" || value === "Masc" || value === "Neut" || value === "Com";
 
 /**
  * The genders a noun's or pronoun's Core names: one, each member of a
- * `mixed` gender in its catalog order (der oder das Balg is Masc, Neut),
- * or none. Agreement supplies none.
+ * plain array (`["Fem", "Masc"]` in Hebrew) or a `mixed` object (`{ mixed:
+ * ["Masc", "Neut"] }` for German der/das Balg) in catalog order, or none.
+ * Agreement supplies none.
  */
 export function coreGenders(
 	lemma: LemmaFeatures,
@@ -27,16 +32,17 @@ export function coreGenders(
 	const core = lemma.coreFeatures;
 	if (!core || typeof core !== "object" || !("gender" in core)) return [];
 	const { gender } = core;
-	if (isGender(gender)) return [gender];
+	if (isGrammaticalGender(gender)) return [gender];
+	if (Array.isArray(gender)) return gender.filter(isGrammaticalGender);
 	if (!gender || typeof gender !== "object" || !("mixed" in gender))
 		return [];
 	const { mixed } = gender;
-	return Array.isArray(mixed) ? mixed.filter(isGender) : [];
+	return Array.isArray(mixed) ? mixed.filter(isGrammaticalGender) : [];
 }
 
 /**
  * Only noun and pronoun Core Features supply gender colour; agreement does
- * not. A `mixed` gender has no one colour, so it supplies none.
+ * not. A multi-gender set has no one colour, so it supplies none.
  */
 export function coreGender(
 	lemma: LemmaFeatures,

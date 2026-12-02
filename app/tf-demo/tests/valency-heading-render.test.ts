@@ -259,7 +259,7 @@ test("the Valency Block and translations print prepositions and slots in the sam
 		`${preposition("mit")} ${tokenSlot("jM")} zu tun haben`,
 	);
 	const row = (language: string) =>
-		`>${language}</dt><dd lang="${language}">`;
+		`>${language}</dt><dd lang="${language}" dir="ltr">`;
 	expect(markup).toContain(
 		`${row("en")}have to do ${preposition("with")} ${glossSlot("something")}`,
 	);

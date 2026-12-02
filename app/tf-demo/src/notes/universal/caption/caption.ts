@@ -41,11 +41,12 @@ type SurfaceSpelling =
 
 /** What a Surface caption reads: the presented Surface. */
 export type CaptionSurface = {
+	readonly language?: string;
 	readonly normalizedSurface: string;
 	readonly grundform: boolean | null;
 	readonly spelling: SurfaceSpelling;
 	readonly inflectionalFeatures: Features;
-	readonly lemma: CaptionLemma;
+	readonly lemma: CaptionLemma & { readonly language?: string };
 };
 
 type CaptionFusion = {
@@ -94,9 +95,14 @@ export function surfaceCaption(
 	next: string,
 	languages: CaptionLanguages,
 ): Caption | null {
-	if (!surfaceSaysSomething(surface)) return null;
+	const localized = {
+		...surface,
+		language:
+			surface.language ?? surface.lemma.language ?? languages.target,
+	};
+	if (!surfaceSaysSomething(localized)) return null;
 	const ui: UiWording = uiWordings[languages.ui];
-	const form = surfaceForm(surface, ui, targetWordings[languages.target]);
+	const form = surfaceForm(localized, ui, targetWordings[languages.target]);
 	return relationCaption(ui.relations.form, { form }, next);
 }
 
@@ -200,7 +206,7 @@ function pronounOf(
 	person: NonNullable<FormFeatures["person"]>,
 	target: TargetWording,
 ): string | null {
-	if (person.kind === "Expletive") return target.expletivePronoun;
+	if (person.kind === "Expletive") return target.expletivePronoun ?? null;
 	const cell = `${person.person}.${person.number}` as const;
 	return (
 		(person.imperative ? target.imperativePronoun[cell] : undefined) ??
@@ -237,6 +243,8 @@ export function lemmaTitle(
 	targetLanguage: SupportedTargetLanguage,
 ): string {
 	const target: TargetWording = targetWordings[targetLanguage];
+	const articleMap = target.article;
+	if (!articleMap || !target.nounWithArticle) return lemma.canonicalForm;
 	const cited =
 		lemma.family === "Lexeme" &&
 		(lemma.kind === "NOUN" ||
@@ -247,10 +255,11 @@ export function lemmaTitle(
 				lemma.coreFeatures.article === "Definite"));
 	const genders = cited ? coreGenders(lemma) : [];
 	if (genders.length === 0) return lemma.canonicalForm;
+	const articles = genders.map((gender) => articleMap[gender]);
+	if (articles.some((article) => article === undefined))
+		return lemma.canonicalForm;
 	return fillText(target.nounWithArticle, {
-		article: genders
-			.map((gender) => target.article[gender])
-			.join(target.articleSeparator),
+		article: articles.join(target.articleSeparator ?? "/"),
 		noun: lemma.canonicalForm,
 	});
 }

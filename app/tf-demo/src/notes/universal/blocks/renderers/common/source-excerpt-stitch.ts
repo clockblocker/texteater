@@ -86,25 +86,31 @@ function trimAtCuts(
 	let { from, to } = range;
 	if (from > 0) {
 		from = skipToFirstWord(segments, from, to);
+		if (from < to) from = expandWordStart(segments, from);
 		for (let taken = 0; taken < MAX_OPENERS_TAKEN; taken += 1) {
 			const previous = from - 2;
 			if (
 				segments[from - 1]?.kind !== "Whitespace" ||
 				previous < 0 ||
+				(previous > 0 &&
+					isWord(segments[previous - 1] as SourceSegment)) ||
 				!(
 					phraseOpeners.determiners.has(textAt(previous)) ||
 					phraseOpeners.prepositions.has(textAt(previous))
 				)
 			)
 				break;
-			from = previous;
+			from = expandWordStart(segments, previous);
 		}
 	}
 	if (to < segments.length) {
 		to = settleEnd(segments, from, to);
+		to = expandWordEnd(segments, to);
 		const droppable = (index: number, words: ReadonlySet<string>) =>
 			index > from &&
 			isWord(segments[index] as SourceSegment) &&
+			(index + 1 >= segments.length ||
+				!isWord(segments[index + 1] as SourceSegment)) &&
 			!members.has(index) &&
 			words.has(textAt(index)) &&
 			segments[index - 1]?.kind === "Whitespace";
@@ -124,8 +130,38 @@ function trimAtCuts(
 			droppable(to - 1, phraseOpeners.prepositions)
 		)
 			to = settleEnd(segments, from, to - 1);
+		to = expandWordEnd(segments, to);
 	}
 	return { from, to };
+}
+
+/** Keeps adjacent word Segments together (e.g. Hebrew `[ב, בית]` or fused `[i, m]`). */
+function expandWordStart(
+	segments: readonly SourceSegment[],
+	from: number,
+): number {
+	let at = from;
+	while (
+		at > 0 &&
+		at < segments.length &&
+		isWord(segments[at] as SourceSegment) &&
+		isWord(segments[at - 1] as SourceSegment)
+	)
+		at -= 1;
+	return at;
+}
+
+/** Keeps adjacent word Segments together at the end of a cut range. */
+function expandWordEnd(segments: readonly SourceSegment[], to: number): number {
+	let at = to;
+	while (
+		at > 0 &&
+		at < segments.length &&
+		isWord(segments[at - 1] as SourceSegment) &&
+		isWord(segments[at] as SourceSegment)
+	)
+		at += 1;
+	return at;
 }
 
 /** The first word or opening mark at or after `from`. */

@@ -16,6 +16,7 @@ import {
 } from "@/views/reader-sentence";
 import { READER_PROSE_CLASS } from "@/views/scroll-view";
 import type { Id } from "../../../convex/_generated/dataModel";
+import type { GrammaticalGender } from "../../../shared/grammatical-gender";
 import { Stage } from "./staged-presentation";
 
 /* ---------- The two axes a word can sit on ---------- */
@@ -23,7 +24,7 @@ import { Stage } from "./staged-presentation";
 type ToneRow = {
 	readonly label: string;
 	readonly tone: ReaderSegmentTone;
-	readonly gender?: "Fem" | "Masc" | "Neut";
+	readonly gender?: GrammaticalGender;
 	readonly sample: string;
 	readonly meaning: string;
 };

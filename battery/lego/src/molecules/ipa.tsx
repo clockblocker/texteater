@@ -18,6 +18,7 @@ export function Ipa({
 		<span
 			data-slot="ipa"
 			lang="und-fonipa"
+			dir="ltr"
 			className={cn(
 				"shrink-0 whitespace-nowrap not-italic text-ink-muted",
 				className,

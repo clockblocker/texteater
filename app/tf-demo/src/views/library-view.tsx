@@ -242,6 +242,7 @@ export function LibraryView() {
 								<Textarea
 									id="library-source-text"
 									name="text"
+									dir="auto"
 									className="min-h-36 max-h-[40vh] resize-y"
 									value={sourceText}
 									onChange={(event) =>

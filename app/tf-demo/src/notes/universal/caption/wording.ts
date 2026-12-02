@@ -1,4 +1,5 @@
 import type { VerbFormKey } from "../../../../shared/click-story";
+import type { GrammaticalGender } from "../../../../shared/grammatical-gender";
 import type { SupportedTargetLanguage } from "../../../../shared/supported-target-language";
 
 /**
@@ -75,7 +76,7 @@ export type UiWording = {
 	readonly passive: string;
 	readonly case: Readonly<Record<"Nom" | "Acc" | "Dat" | "Gen", string>>;
 	readonly number: Readonly<Record<"Sing" | "Plur", string>>;
-	readonly gender: Readonly<Record<"Masc" | "Fem" | "Neut", string>>;
+	readonly gender: Readonly<Record<GrammaticalGender, string>>;
 	readonly degree: Readonly<Record<"Cmp" | "Sup", string>>;
 	readonly variant: Readonly<
 		Record<"Licensed" | "Historical" | "Regional" | "Expressive", string>
@@ -137,7 +138,12 @@ export const uiWordings = {
 			Gen: "genitive",
 		},
 		number: { Sing: "singular", Plur: "plural" },
-		gender: { Masc: "masculine", Fem: "feminine", Neut: "neuter" },
+		gender: {
+			Masc: "masculine",
+			Fem: "feminine",
+			Neut: "neuter",
+			Com: "common",
+		},
 		degree: { Cmp: "comparative", Sup: "superlative" },
 		variant: {
 			Licensed: "also correct",
@@ -167,13 +173,14 @@ export type TargetWording = {
 	readonly pronoun: Readonly<Partial<Record<PersonNumber, string>>>;
 	/** An imperative addresses someone; a third-person plural one is polite. */
 	readonly imperativePronoun: Readonly<Partial<Record<PersonNumber, string>>>;
-	/** A form whose subject is an expletive (`es regnet`). */
-	readonly expletivePronoun: string;
-	readonly article: Readonly<Record<"Masc" | "Fem" | "Neut", string>>;
+	/** A form whose subject is an expletive (`es regnet`), when the language has one. */
+	readonly expletivePronoun?: string;
+	/** Definite citation article by grammatical gender, when the language cites nouns with one. */
+	readonly article?: Readonly<Partial<Record<GrammaticalGender, string>>>;
 	/** Between the articles of a noun in free gender variation: `der/das`. */
-	readonly articleSeparator: string;
+	readonly articleSeparator?: string;
 	/** `{article}` and `{noun}`: `der Bahnhof`. */
-	readonly nounWithArticle: string;
+	readonly nounWithArticle?: string;
 	/** Between the words a fused word stands for: `zu dem`. */
 	readonly wordSeparator: string;
 };

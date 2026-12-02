@@ -75,8 +75,8 @@ test("a Lemma Note keeps its heading bare and cites each Reading by its frame", 
 
 	const markup = renderToStaticMarkup(renderNote({ noteData: note }));
 	expect(markup).toMatch(/data-lemma-title=""[^>]*><bdi>erinnern<\/bdi>/);
-	expect(markup).toContain("💭</span>erinnern<");
-	expect(markup).toContain("🪞🧠</span>sich erinnern<");
+	expect(markup).toContain("💭</span><bdi>erinnern</bdi><");
+	expect(markup).toContain("🪞🧠</span><bdi>sich erinnern</bdi><");
 });
 
 test("a Reading Note's heading cites the reflexive its frame holds", async () => {

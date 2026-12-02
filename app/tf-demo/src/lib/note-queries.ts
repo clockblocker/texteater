@@ -2,6 +2,10 @@ import { convexQuery } from "@convex-dev/react-query";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { RouteNoteTarget } from "../../shared/navigation";
+import {
+	isSupportedTargetLanguage,
+	SCROLL_TARGET_LANGUAGE,
+} from "../../shared/supported-target-language";
 
 // The queries a Note's view asks for its data. They live apart from the views
 // so that prefetching a Deck's Notes needs no view, and no Note renderer.
@@ -18,7 +22,9 @@ export function readingBlockLayoutQuery(
 	return convexQuery(api.readingBlockLayouts.getFamilyKind, {
 		visitorId,
 		route: {
-			targetLanguage: lemma.language as "de",
+			targetLanguage: isSupportedTargetLanguage(lemma.language)
+				? lemma.language
+				: SCROLL_TARGET_LANGUAGE,
 			family: lemma.family,
 			kind: lemma.kind,
 		},

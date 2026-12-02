@@ -253,14 +253,16 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 	expect(markup).toMatch(/data-reading-title=""[^>]*lang="de"/);
 	expect(markup).toMatch(/<div data-slot="note-prose"[^>]*lang="de"/);
 	expect(markup).toMatch(/<blockquote data-slot="quote"[^>]*lang="de"/);
-	expect(markup).toMatch(/data-slot="note-list"[^>]*lang="de"/);
+	expect(markup).toMatch(
+		/data-breakdown-line="constituents"[^>]*lang="de"[^>]*dir="ltr"/,
+	);
 
 	// MorphemesLine wrapped in NoteMorphReveal, scaled, quiet resting marks, focus-visible & min-w-6
 	expect(markup).toContain(
 		'<div data-slot="note-morph-reveal" data-visibility="sheet"',
 	);
 	expect(markup).toContain(
-		'data-breakdown-line="morphemes" class="text-[1.0625em] tracking-[0.02em]"',
+		'data-breakdown-line="morphemes" lang="de" dir="ltr" class="text-[1.0625em] tracking-[0.02em]"',
 	);
 	const morphemesHtml =
 		markup.match(

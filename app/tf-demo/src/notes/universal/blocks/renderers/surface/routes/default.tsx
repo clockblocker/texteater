@@ -60,7 +60,7 @@ export const renderDefaultSurfaceRoutes = (({
 										isActive ? "text-ink" : undefined
 									}
 								/>
-								{lemma.canonicalForm}
+								<bdi>{lemma.canonicalForm}</bdi>
 							</LinkButton>
 							<RouteAside>
 								{[

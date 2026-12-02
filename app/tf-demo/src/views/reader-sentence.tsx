@@ -19,6 +19,7 @@ import {
 import type { api } from "../../convex/_generated/api";
 import { isPronounUnit, unitKey } from "../../shared/pronoun-explanation";
 import { isPlainSentence } from "../../shared/supported-target-language";
+import { dirOf } from "../../shared/text-direction";
 
 /** A stored Segment as a Visitor sees it in the reader. */
 type SentenceSegmentView = NonNullable<
@@ -111,6 +112,11 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		? groups.get(selectedSegment.index)
 		: undefined;
 
+	const sentenceLang =
+		sentence.language && sentence.language !== "other"
+			? sentence.language
+			: undefined;
+
 	return (
 		<p
 			className={className}
@@ -118,12 +124,10 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			data-sentence={sentence.sentenceId}
 			data-segmentation={notSegmented ? "failed" : undefined}
 			data-plain={plain || undefined}
-			lang={
-				plain && sentence.language !== "other"
-					? sentence.language
-					: undefined
+			lang={sentenceLang}
+			dir={
+				sentenceLang ? dirOf(sentenceLang) : plain ? "auto" : undefined
 			}
-			dir={plain ? "auto" : undefined}
 			title={notSegmented ? "Not segmented" : undefined}
 		>
 			{sentence.segments.length === 0 ? (

@@ -42,6 +42,7 @@ const readerSegmentVariants = cva(
 				Fem: "",
 				Masc: "",
 				Neut: "",
+				Com: "",
 			},
 			interaction: {
 				idle: "",
@@ -65,6 +66,11 @@ const readerSegmentVariants = cva(
 				tone: "known",
 				gender: "Neut",
 				className: linkToneClasses.neuter,
+			},
+			{
+				tone: "known",
+				gender: "Com",
+				className: linkToneClasses.common,
 			},
 			{
 				tone: "failed",

@@ -1,10 +1,11 @@
 import { ReaderPlainSegment, ReaderSegment } from "lego";
 import { createElement, type MouseEvent, type ReactNode } from "react";
+import type { GrammaticalGender } from "../../../../../../shared/grammatical-gender";
 
 export type SourceSegment = {
 	readonly kind: string;
 	readonly text: string;
-	readonly gender?: "Fem" | "Masc" | "Neut";
+	readonly gender?: GrammaticalGender;
 };
 
 /**

@@ -32,6 +32,7 @@ import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { useGroundPlace } from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
+import { dirOf } from "../../shared/text-direction";
 
 /**
  * The reading column: the Ground column (`GROUND_COLUMN_STYLE`), so a
@@ -397,52 +398,79 @@ export function SentenceList({
 		return () => window.cancelAnimationFrame(frame);
 	}, [focusSentenceId, sentenceCount]);
 
+	const scrollLanguage =
+		sentences.find(
+			(sentence) =>
+				!sentence.plain &&
+				sentence.language &&
+				sentence.language !== "other",
+		)?.language ??
+		sentences.find(
+			(sentence) => sentence.language && sentence.language !== "other",
+		)?.language;
+
 	return (
 		<article
 			className={`space-y-7 ${READER_PROSE_CLASS} @max-md:space-y-6 @max-md:text-base`}
 			aria-label="Text"
+			lang={scrollLanguage}
+			dir={scrollLanguage ? dirOf(scrollLanguage) : undefined}
 		>
-			{paragraphsOf(sentences).map((paragraph) => (
-				<section key={paragraph[0].sentenceId}>
-					{sceneBreakBefore(paragraph[0], breaks, drawn) ? (
-						<SceneBreak />
-					) : null}
-					{leadIn?.(paragraph[0])}
-					{paragraph[0].heading ? (
-						<h2 className="mb-2 text-base font-semibold tracking-normal">
-							{paragraph[0].heading}
-						</h2>
-					) : null}
-					{paragraph.map((sentence, index) => (
-						<Fragment key={sentence.sentenceId}>
-							{index > 0 ? " " : null}
-							<ReaderSentence
-								sentence={sentence}
-								selectedSegmentKey={selectedSegmentKey}
-								focusMemberIndices={
-									sentence.sentenceId === focusSentenceId
-										? focus?.memberSegmentIndices
-										: undefined
-								}
-								onSegmentClick={onSegmentClick}
-								className="text-reader__sentence inline"
-								onSentenceElement={(element) => {
-									if (element) {
-										sentenceElements.current.set(
-											sentence.sentenceId,
-											element,
-										);
-									} else {
-										sentenceElements.current.delete(
-											sentence.sentenceId,
-										);
+			{paragraphsOf(sentences).map((paragraph) => {
+				const paragraphLanguage = paragraph.find(
+					(sentence) =>
+						sentence.language && sentence.language !== "other",
+				)?.language;
+				return (
+					<section
+						key={paragraph[0].sentenceId}
+						lang={paragraphLanguage}
+						dir={
+							paragraphLanguage
+								? dirOf(paragraphLanguage)
+								: undefined
+						}
+					>
+						{sceneBreakBefore(paragraph[0], breaks, drawn) ? (
+							<SceneBreak />
+						) : null}
+						{leadIn?.(paragraph[0])}
+						{paragraph[0].heading ? (
+							<h2 className="mb-2 text-base font-semibold tracking-normal">
+								{paragraph[0].heading}
+							</h2>
+						) : null}
+						{paragraph.map((sentence, index) => (
+							<Fragment key={sentence.sentenceId}>
+								{index > 0 ? " " : null}
+								<ReaderSentence
+									sentence={sentence}
+									selectedSegmentKey={selectedSegmentKey}
+									focusMemberIndices={
+										sentence.sentenceId === focusSentenceId
+											? focus?.memberSegmentIndices
+											: undefined
 									}
-								}}
-							/>
-						</Fragment>
-					))}
-				</section>
-			))}
+									onSegmentClick={onSegmentClick}
+									className="text-reader__sentence inline"
+									onSentenceElement={(element) => {
+										if (element) {
+											sentenceElements.current.set(
+												sentence.sentenceId,
+												element,
+											);
+										} else {
+											sentenceElements.current.delete(
+												sentence.sentenceId,
+											);
+										}
+									}}
+								/>
+							</Fragment>
+						))}
+					</section>
+				);
+			})}
 		</article>
 	);
 }

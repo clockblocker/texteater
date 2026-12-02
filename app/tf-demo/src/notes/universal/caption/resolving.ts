@@ -1,5 +1,6 @@
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../../../../convex/_generated/api";
+import { SCROLL_TARGET_LANGUAGE } from "../../../../shared/supported-target-language";
 import { attestationCaption, attestationNextTitle } from "./caption";
 import { captionLanguages } from "./heading-caption";
 import { type UnitTitlePart, unitTitleParts } from "./unit-title";
@@ -17,8 +18,11 @@ export function resolvingAttestationCaption(
 	note: ResolutionNote,
 ): Caption | null {
 	const { grammar } = note;
-	// A Resolution Session resolves German.
-	const languages = captionLanguages("de");
+	const language =
+		note.unit && note.unit.route !== "Unresolved"
+			? note.unit.route.language
+			: SCROLL_TARGET_LANGUAGE;
+	const languages = captionLanguages(language);
 	if (!grammar || !languages) return null;
 	return attestationCaption(
 		{
@@ -29,6 +33,7 @@ export function resolvingAttestationCaption(
 			memberSegmentIndices: note.source.memberSegmentIndices,
 		},
 		attestationNextTitle({
+			language,
 			normalizedSurface: grammar.normalizedSurface,
 			grundform: grammar.grundform,
 			spelling: grammar.spelling,

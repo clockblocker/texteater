@@ -34,7 +34,7 @@ export const renderDefaultAttestationRoutes = (({
 						}
 					>
 						<RouteMark hop="leadsTo" />
-						{surface.normalizedSurface}
+						<bdi>{surface.normalizedSurface}</bdi>
 					</LinkButton>
 					{spelling ||
 					inflection ||
@@ -65,12 +65,14 @@ export const renderDefaultAttestationRoutes = (({
 						>
 							{noteData.reading.emojiDescription}
 						</span>
-						{citationText(
-							Citation({
-								...noteData.reading,
-								lemma: surface.lemma,
-							}),
-						)}
+						<bdi>
+							{citationText(
+								Citation({
+									...noteData.reading,
+									lemma: surface.lemma,
+								}),
+							)}
+						</bdi>
 					</LinkButton>
 					<RouteAside>
 						{formatLemmaClassLine(

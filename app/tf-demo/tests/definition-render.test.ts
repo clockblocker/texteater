@@ -210,7 +210,7 @@ test("a definition-sourced Source Context is prefixed with the defined Reading a
 	expect(markup).toContain('data-origin="Definition"');
 	expect(markup).toContain('aria-label="Gebäude, open its definition"');
 	expect(markup).toContain("🏡");
-	expect(markup).toContain("Gebäude:");
+	expect(markup).toContain("<bdi>Gebäude</bdi>:");
 	expect(markup).toContain(
 		'aria-label="Dach, open in the definition of Gebäude"',
 	);

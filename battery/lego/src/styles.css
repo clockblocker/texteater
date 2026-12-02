@@ -97,6 +97,7 @@
 	--color-gender-feminine: var(--gender-feminine);
 	--color-gender-masculine: var(--gender-masculine);
 	--color-gender-neuter: var(--gender-neuter);
+	--color-gender-common: var(--gender-common);
 
 	/* Word knowledge states. Colour answers one question only: what does
 	   the dictionary know about this word? Blue means "a Unit"; the shadow
@@ -207,7 +208,7 @@
 		inset 0 1px 0 oklch(1 0 0 / 0.06), 0 -10px 36px -8px oklch(0 0 0 / 0.55);
 
 	/* Primitives. One accent ramp on hue 257, plus one step per status hue.
-	   The link and the three gender hues share one lightness (82%) and
+	   The link and the four gender hues share one lightness (82%) and
 	   chroma (0.08), the most any of those hues can carry at that
 	   lightness inside sRGB, so a gendered headword is exactly as bright as
 	   a link. Never used in a component; roles below point here. */
@@ -219,10 +220,12 @@
 	--rose-500: oklch(82% 0.08 17);
 	--violet-500: oklch(82% 0.08 305);
 	--green-500: oklch(82% 0.08 142);
+	--teal-500: oklch(82% 0.08 195);
 
 	--gender-feminine: var(--rose-500);
 	--gender-masculine: var(--violet-500);
 	--gender-neuter: var(--green-500);
+	--gender-common: var(--teal-500);
 
 	/* Words the dictionary holds nothing about stay ink: a hovered unknown
 	   word and a word being resolved are not Units yet. A word that could
@@ -310,6 +313,7 @@
 	--rose-500: oklch(46% 0.14 15);
 	--violet-500: oklch(45% 0.14 295);
 	--green-500: oklch(44% 0.12 150);
+	--teal-500: oklch(44% 0.075 195);
 
 	--primary: oklch(44% 0.14 257);
 	--primary-foreground: oklch(98.5% 0.004 257);

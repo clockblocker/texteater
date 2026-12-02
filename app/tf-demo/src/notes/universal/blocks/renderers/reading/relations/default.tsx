@@ -53,15 +53,17 @@ export const renderDefaultReadingRelations = (({
 							>
 								<RelationMark relation={relation.relation} />
 								{/* A Lemma target has no frame, so it cites the bare form. */}
-								{citationText(
-									Citation({
-										lemma: {
-											canonicalForm:
-												relation.targetCanonicalForm,
-										},
-										reflexive: relation.targetReflexive,
-									}),
-								)}
+								<bdi>
+									{citationText(
+										Citation({
+											lemma: {
+												canonicalForm:
+													relation.targetCanonicalForm,
+											},
+											reflexive: relation.targetReflexive,
+										}),
+									)}
+								</bdi>
 							</LinkButton>
 						</li>
 					))}
@@ -81,7 +83,7 @@ export const renderDefaultReadingRelations = (({
 									aria-hidden="true"
 									strokeWidth={1.5}
 								/>
-								{relation.targetCanonicalForm}
+								<bdi>{relation.targetCanonicalForm}</bdi>
 							</LinkButton>
 						</li>
 					))}
@@ -114,7 +116,7 @@ export const renderDefaultReadingRelations = (({
 										.catch(() => {});
 								}}
 							>
-								{alternative.canonicalForm}{" "}
+								<bdi>{alternative.canonicalForm}</bdi>{" "}
 								<span className="sr-only">
 									— vary {alternative.feature}
 								</span>

@@ -60,7 +60,7 @@ export function Quote({
 				tabIndex={-1}
 				aria-hidden
 				title={followLabel}
-				className="absolute inset-0 cursor-pointer appearance-none rounded-r-md border-0 bg-transparent p-0 transition-colors duration-150 motion-reduce:transition-none"
+				className="absolute inset-0 cursor-pointer appearance-none rounded-e-md border-0 bg-transparent p-0 transition-colors duration-150 motion-reduce:transition-none"
 				onClick={(event) => {
 					if (event.detail > 0) event.currentTarget.blur();
 					onFollow();

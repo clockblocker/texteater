@@ -1,5 +1,15 @@
 import { featureValueText } from "../../../../shared/feature-values";
-import { targetWordings, UI_LANGUAGE, uiWordings } from "./wording";
+import {
+	type GrammaticalGender,
+	isGrammaticalGender,
+} from "../../../../shared/grammatical-gender";
+import { isSupportedTargetLanguage } from "../../../../shared/supported-target-language";
+import {
+	type TargetWording,
+	targetWordings,
+	UI_LANGUAGE,
+	uiWordings,
+} from "./wording";
 
 const LEXEME_KIND_LABELS: Readonly<Record<string, string>> = {
 	ADJ: "Adjective",
@@ -30,6 +40,17 @@ const MORPHEME_KIND_LABELS: Readonly<Record<string, string>> = {
 	Root: "Root",
 	Suffix: "Suffix",
 	Suffixoid: "Suffixoid",
+	Transfix: "Transfix",
+};
+
+const HEB_BINYAN_LABELS: Readonly<Record<string, string>> = {
+	PAAL: "pa'al",
+	NIFAL: "nif'al",
+	PIEL: "pi'el",
+	PUAL: "pu'al",
+	HIFIL: "hif'il",
+	HUFAL: "huf'al",
+	HITPAEL: "hitpa'el",
 };
 
 const PRON_TYPE_LABELS: Readonly<Record<string, string>> = {
@@ -60,26 +81,22 @@ const COVERAGE_LABELS: Readonly<Record<string, string>> = {
 	Partial: "partial",
 };
 
-type GenderCode = keyof (typeof uiWordings)[typeof UI_LANGUAGE]["gender"];
-
-function isGenderCode(value: string): value is GenderCode {
-	return value === "Masc" || value === "Fem" || value === "Neut";
-}
-
-function genderCodesFrom(value: unknown): GenderCode[] {
+function genderCodesFrom(value: unknown): GrammaticalGender[] {
 	if (typeof value === "string") {
-		return value.split("/").filter(isGenderCode);
+		return value.split("/").filter(isGrammaticalGender);
 	}
 	const members =
 		typeof value === "object" && value !== null && "mixed" in value
 			? (value as { readonly mixed?: unknown }).mixed
 			: value;
 	if (!Array.isArray(members)) return [];
-	return members.map(String).filter(isGenderCode);
+	return members.map(String).filter(isGrammaticalGender);
 }
 
-function targetWordingFor(language: string) {
-	return language === "de" ? targetWordings.de : null;
+function targetWordingFor(language: string): TargetWording | null {
+	return isSupportedTargetLanguage(language)
+		? targetWordings[language]
+		: null;
 }
 
 function formatGenderFeature(
@@ -91,10 +108,11 @@ function formatGenderFeature(
 	const ui = uiWordings[UI_LANGUAGE];
 	const target = targetWordingFor(language);
 	const names = codes.map((code) => ui.gender[code]).join("/");
-	if (!target) return names;
-	const articles = codes
-		.map((code) => target.article[code])
-		.join(target.articleSeparator);
+	const articleMap = target?.article;
+	if (!articleMap) return names;
+	const resolved = codes.map((code) => articleMap[code]);
+	if (resolved.some((article) => article === undefined)) return names;
+	const articles = resolved.join(target.articleSeparator ?? "/");
 	return `${names} (${articles})`;
 }
 
@@ -140,8 +158,14 @@ function formatCoreFeature(
 			return value in ui.degree
 				? ui.degree[value as keyof typeof ui.degree]
 				: value.toLowerCase();
+		case "hebBinyan":
+			return HEB_BINYAN_LABELS[value] ?? value.toLowerCase();
+		case "hebExistential":
+			return value.toLowerCase() === "yes"
+				? "existential"
+				: value.toLowerCase();
 		default:
-			return value === "yes"
+			return value.toLowerCase() === "yes"
 				? humanizeFeatureName(name)
 				: `${humanizeFeatureName(name)}: ${value.toLowerCase()}`;
 	}

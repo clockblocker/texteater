@@ -1,6 +1,7 @@
 import { NoteLinesSkeleton, NoteProse, NoteSection } from "lego";
 
 import { ReaderSentence } from "@/views/reader-sentence";
+import { dirOf } from "../../../../../../../shared/text-direction";
 import type { DefinitionCapabilities } from "../../../../note/capabilities";
 import type { ReadingDefaultRenderer } from "../../../renderer";
 
@@ -43,7 +44,7 @@ export const renderReadingDefinition = (({
 					className="rounded-lg border border-destructive/40 px-2 py-1"
 					role="alert"
 				>
-					<NoteProse as="div" lang={language}>
+					<NoteProse as="div" lang={language} dir={dirOf(language)}>
 						{text}
 					</NoteProse>
 					<p className="mt-1 text-sm text-destructive">
@@ -69,7 +70,7 @@ export const renderReadingDefinition = (({
 
 	return (
 		<NoteSection label="Definition">
-			<NoteProse as="div" lang={language}>
+			<NoteProse as="div" lang={language} dir={dirOf(language)}>
 				{text}
 			</NoteProse>
 		</NoteSection>
@@ -86,24 +87,31 @@ function DefinitionSentence({
 	readonly capabilities: DefinitionCapabilities;
 }) {
 	return (
-		<NoteProse as="div" data-slot="definition-sentence" lang={language}>
-			<ReaderSentence
-				sentence={sentence}
-				className="text-reader__sentence"
-				selectedSegmentKey={capabilities.selectedSegmentKey}
-				onSegmentClick={(clicked, index, anchor) =>
-					capabilities.selectSegment(
-						clicked.sentenceId,
-						index,
-						anchor,
-					)
-				}
-			/>
+		<>
+			<NoteProse
+				as="div"
+				data-slot="definition-sentence"
+				lang={language}
+				dir={dirOf(language)}
+			>
+				<ReaderSentence
+					sentence={sentence}
+					className="text-reader__sentence"
+					selectedSegmentKey={capabilities.selectedSegmentKey}
+					onSegmentClick={(clicked, index, anchor) =>
+						capabilities.selectSegment(
+							clicked.sentenceId,
+							index,
+							anchor,
+						)
+					}
+				/>
+			</NoteProse>
 			{capabilities.error ? (
 				<p className="mt-2 text-sm text-destructive" role="alert">
 					{capabilities.error}
 				</p>
 			) : null}
-		</NoteProse>
+		</>
 	);
 }

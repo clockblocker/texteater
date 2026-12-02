@@ -19,6 +19,7 @@ import type { UnitRoute } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
 import type { Id, TableNames } from "../../convex/_generated/dataModel";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../../shared/knowledge-preferences";
+import { SCROLL_TARGET_LANGUAGE } from "../../shared/supported-target-language";
 
 type Presentation = "Card" | "Sheet";
 type ReadingNoteData = Extract<
@@ -54,11 +55,11 @@ export function resolvingReadingNoteData(
 ): ReadingNoteData | null {
 	const { requestId, note } = resolving;
 	const grammar = note?.grammar;
-	const route =
-		grammar ??
-		(note ? knownUnitRoute(note) : undefined) ??
-		resolving.unitRoute;
+	const unitRoute =
+		(note ? knownUnitRoute(note) : undefined) ?? resolving.unitRoute;
+	const route = grammar ?? unitRoute;
 	if (!route) return null;
+	const language = unitRoute?.language ?? SCROLL_TARGET_LANGUAGE;
 	const animateArrivals = options.animateArrivals ?? true;
 	const placeholder = <Table extends TableNames>(table: Table) =>
 		`resolving:${requestId}:${table}` as Id<Table>;
@@ -69,7 +70,7 @@ export function resolvingReadingNoteData(
 		ownerKind: "Lemma" as const,
 		ownerKey: `resolving:${requestId}:Lemma`,
 		lemmaId: placeholder("lemmas"),
-		language: "de",
+		language,
 		family: route.family,
 		kind: route.kind,
 		canonicalForm: grammar?.canonicalForm ?? "",

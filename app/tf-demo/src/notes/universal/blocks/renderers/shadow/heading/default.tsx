@@ -22,7 +22,7 @@ export const renderDefaultShadowHeading = (({ noteData }) => {
 						aria-label="Not in the dictionary yet"
 						className="size-[0.8em] shrink-0"
 					/>
-					<span>{descriptor.canonicalForm}</span>
+					<bdi>{descriptor.canonicalForm}</bdi>
 				</NoteTitle>
 				<span className="text-sm tabular-nums text-ink-muted">
 					{inspection.candidates.length === 0

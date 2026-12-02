@@ -1,6 +1,9 @@
 import type { NoteTitleTone } from "lego";
 import { featureValueText } from "../../../../../../shared/feature-values";
-import { coreGender } from "../../../../../../shared/grammatical-gender";
+import {
+	coreGender,
+	type GrammaticalGender,
+} from "../../../../../../shared/grammatical-gender";
 
 /**
  * A presented feature value as `featureValueText` reads it: a value, a set,
@@ -16,11 +19,13 @@ type PresentedFeatureValue =
 
 type PresentedFeatures = Readonly<Record<string, PresentedFeatureValue>>;
 
-const GENDER_TONES: Readonly<Record<string, NoteTitleTone>> = {
-	Fem: "feminine",
-	Masc: "masculine",
-	Neut: "neuter",
-};
+export const GENDER_TONES: Readonly<Record<GrammaticalGender, NoteTitleTone>> =
+	{
+		Fem: "feminine",
+		Masc: "masculine",
+		Neut: "neuter",
+		Com: "common",
+	};
 
 /** The headword tone for a Lemma's grammatical gender, when it has one. */
 export function genderTone(lemma: {
@@ -29,7 +34,7 @@ export function genderTone(lemma: {
 	coreFeatures: unknown;
 }): NoteTitleTone | undefined {
 	const gender = coreGender(lemma);
-	return typeof gender === "string" ? GENDER_TONES[gender] : undefined;
+	return gender ? GENDER_TONES[gender] : undefined;
 }
 
 /** Non-null feature values as short readable pairs, e.g. `case Dat`. */

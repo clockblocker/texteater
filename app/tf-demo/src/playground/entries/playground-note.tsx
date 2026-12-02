@@ -33,18 +33,18 @@ function subjectFor(target: WorkspaceTarget): WorkspaceSubject {
 
 /** The fake db's key for a Note target, or null for a target that is no Note. */
 export function fixtureNoteKey(target: WorkspaceTarget): string | null {
+	if (target.kind === "Surface")
+		return `Surface:${target.language}:${target.normalizedSurface}`;
 	const id =
 		target.kind === "Reading"
 			? target.readingId
 			: target.kind === "Lemma"
 				? target.lemmaId
-				: target.kind === "Surface"
-					? target.normalizedSurface
-					: target.kind === "Attestation"
-						? target.attestationId
-						: target.kind === "Shadow"
-							? target.shadowId
-							: null;
+				: target.kind === "Attestation"
+					? target.attestationId
+					: target.kind === "Shadow"
+						? target.shadowId
+						: null;
 	return id ? `${target.kind}:${id}` : null;
 }
 

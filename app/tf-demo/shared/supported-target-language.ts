@@ -19,6 +19,18 @@ const SUPPORTED_TARGET_LANGUAGE_VALUES = [
 export type SupportedTargetLanguage =
 	(typeof SUPPORTED_TARGET_LANGUAGE_VALUES)[number];
 
+/** Whether `language` is one of the target languages tf-demo resolves and holds Notes for. */
+export function isSupportedTargetLanguage(
+	language: unknown,
+): language is SupportedTargetLanguage {
+	return (
+		typeof language === "string" &&
+		(SUPPORTED_TARGET_LANGUAGE_VALUES as readonly string[]).includes(
+			language,
+		)
+	);
+}
+
 /**
  * The target language of every Scroll for now: intake turns away a Scroll
  * that names another. A Sentence detected in any other language, or in

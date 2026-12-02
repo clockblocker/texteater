@@ -412,7 +412,9 @@ test("before Grammar, the Reading step is headed by the clicked words, resolving
 		unit,
 		updatedAt: 1,
 	});
-	expect(markup).toMatch(/data-resolving="true"[^>]*>Die Banken</);
+	expect(markup).toMatch(
+		/data-resolving="true"[^>]*><bdi>Die Banken<\/bdi></,
+	);
 	expect(markup).toContain("word-sheen");
 	expect(markup).toContain("<span>Noun</span>");
 	expect(markup).not.toContain("Loading headword");
@@ -439,7 +441,7 @@ test("with no route known, the Reading step shows a Reading Note's bones under t
 		renderStep({ stepKind: "Attestation", note: null }, "body"),
 	).toContain('aria-label="Loading Attestation Note"');
 	expect(renderStep({ stepKind: "Reading", note }, "heading")).toMatch(
-		/data-resolving="true"[^>]*>Banken</,
+		/data-resolving="true"[^>]*><bdi>Banken<\/bdi></,
 	);
 });
 

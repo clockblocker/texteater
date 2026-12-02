@@ -7,7 +7,7 @@ import { citedNoteReading } from "../../../../universal/blocks/citation";
 import type { NoteBlockRenderer } from "../../../../universal/blocks/renderer";
 import { ReadingHeading } from "../../../../universal/blocks/renderers/reading/heading/default";
 
-const definiteArticle: Readonly<Record<GrammaticalGender, string>> = {
+const definiteArticle: Readonly<Partial<Record<GrammaticalGender, string>>> = {
 	Masc: "der",
 	Fem: "die",
 	Neut: "das",
@@ -53,9 +53,10 @@ function articles(lemma: {
 }): ReactNode {
 	const genders = coreGenders(lemma);
 	if (genders.length < 2) return null;
-	return (
-		<span className="text-ink-muted">
-			{genders.map((gender) => definiteArticle[gender]).join("/")}{" "}
-		</span>
-	);
+	const resolved = genders.flatMap((gender) => {
+		const article = definiteArticle[gender];
+		return article ? [article] : [];
+	});
+	if (resolved.length < 2) return null;
+	return <span className="text-ink-muted">{resolved.join("/")} </span>;
 }

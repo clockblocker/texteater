@@ -24,6 +24,16 @@ export function NoteTranslationList({
 	);
 }
 
+const isRtlLanguage = (language: string): boolean => {
+	const normalized = language.toLowerCase();
+	return (
+		normalized === "he" ||
+		normalized.startsWith("he-") ||
+		normalized === "ar" ||
+		normalized.startsWith("ar-")
+	);
+};
+
 /** One language row inside `NoteTranslationList`. */
 export function NoteTranslationRow({
 	language,
@@ -37,7 +47,9 @@ export function NoteTranslationRow({
 			<dt className="font-mono text-[0.6875rem] leading-[1.45] font-medium tracking-[0.06em] text-ink-muted uppercase">
 				{language}
 			</dt>
-			<dd lang={language}>{children}</dd>
+			<dd lang={language} dir={isRtlLanguage(language) ? "rtl" : "ltr"}>
+				{children}
+			</dd>
 		</div>
 	);
 }

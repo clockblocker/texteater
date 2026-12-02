@@ -150,4 +150,74 @@ describe("excerptSourceSentence", () => {
 			"Der Professor (ein [hagerer] Mann mit grauem Spitzbart, der seine Vorlesungen stets mit einem Zitat aus dem Faust …",
 		);
 	});
+
+	test("never splits adjacent non-whitespace ResolvableText segments (Hebrew proclitics and German fusions)", () => {
+		// 35+ words in a single clause so excerpt cuts by words around the target.
+		// Place adjacent Hebrew proclitic+noun `[ב, בית]` right on a cut boundary.
+		const words = (count: number, prefix: string): SourceSegment[] =>
+			Array.from({ length: count }, (_, index) => [
+				...(index > 0
+					? [{ kind: "Whitespace", text: " " } as SourceSegment]
+					: []),
+				{
+					kind: "ResolvableText",
+					text: `${prefix}${index}`,
+				} as SourceSegment,
+			]).flat();
+		const heSegments: SourceSegment[] = [
+			...words(10, "מילה"),
+			{ kind: "Whitespace", text: " " },
+			{ kind: "ResolvableText", text: "ב" },
+			{ kind: "ResolvableText", text: "בית" },
+			{ kind: "Whitespace", text: " " },
+			...words(8, "אמצע"),
+			{ kind: "Whitespace", text: " " },
+			{ kind: "ResolvableText", text: "מטרה" },
+			{ kind: "Whitespace", text: " " },
+			...words(7, "סוף"),
+			{ kind: "Whitespace", text: " " },
+			{ kind: "ResolvableText", text: "ל" },
+			{ kind: "ResolvableText", text: "ספר" },
+			{ kind: "Whitespace", text: " " },
+			...words(10, "אחר"),
+		];
+		const targetIndex = heSegments.findIndex(({ text }) => text === "מטרה");
+		const result = excerptSourceSentence(heSegments, [targetIndex]);
+		const rendered = result.segments.map(({ text }) => text).join("");
+		// Both `[ב, בית]` on the leading cut and `[ל, ספר]` on the trailing cut stay whole.
+		expect(rendered).toContain("… בבית ");
+		expect(rendered).toContain(" לספר …");
+		expect(rendered).not.toContain("… בית ");
+		expect(rendered).not.toContain(" ל …");
+
+		// German fusion `[i, m]` on the leading cut and `[z, um]` on the trailing cut stay whole.
+		const deSegments: SourceSegment[] = [
+			...words(10, "wort"),
+			{ kind: "Whitespace", text: " " },
+			{ kind: "ResolvableText", text: "i" },
+			{ kind: "ResolvableText", text: "m" },
+			{ kind: "Whitespace", text: " " },
+			...words(8, "mitte"),
+			{ kind: "Whitespace", text: " " },
+			{ kind: "ResolvableText", text: "Ziel" },
+			{ kind: "Whitespace", text: " " },
+			...words(7, "ende"),
+			{ kind: "Whitespace", text: " " },
+			{ kind: "ResolvableText", text: "z" },
+			{ kind: "ResolvableText", text: "um" },
+			{ kind: "Whitespace", text: " " },
+			...words(10, "rest"),
+		];
+		const deTarget = deSegments.findIndex(({ text }) => text === "Ziel");
+		const deResult = excerptSourceSentence(
+			deSegments,
+			[deTarget],
+			phraseOpenersFor("de"),
+		);
+		const deRendered = deResult.segments.map(({ text }) => text).join("");
+		expect(deRendered).toContain("… im ");
+		expect(deRendered).toContain(" zum …");
+		expect(deRendered).not.toContain("… m ");
+		expect(deRendered).not.toContain(" z …");
+	});
 });

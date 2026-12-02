@@ -54,7 +54,7 @@ export function SourceLine({
 						className="me-1"
 					/>
 				) : null}
-				{link.targetCanonicalForm}
+				<bdi>{link.targetCanonicalForm}</bdi>
 			</LinkButton>
 		</div>
 	);

@@ -1,4 +1,5 @@
 import { api } from "../convex/_generated/api";
+import { isSupportedTargetLanguage } from "../shared/supported-target-language";
 import {
 	createPlaygroundConvex,
 	playgroundFixtures,
@@ -47,17 +48,19 @@ export async function createPlaygroundSnapshot(): Promise<PlaygroundSnapshot> {
 				target: { kind: "Lemma", lemmaId: row._id },
 			}),
 		);
-	for (const row of rows.surfaces)
+	for (const row of rows.surfaces) {
+		if (!isSupportedTargetLanguage(row.language)) continue;
 		add(
-			`Surface:${row.normalizedSurface}`,
+			`Surface:${row.language}:${row.normalizedSurface}`,
 			await t.query(api.routeNotes.get, {
 				target: {
 					kind: "Surface",
-					language: "de",
+					language: row.language,
 					normalizedSurface: row.normalizedSurface,
 				},
 			}),
 		);
+	}
 	for (const row of rows.attestations)
 		add(
 			`Attestation:${row._id}`,

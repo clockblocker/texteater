@@ -55,7 +55,7 @@ function FormationLine({
 						<span className="text-ink-muted"> · </span>
 					) : null}
 					<LinkButton onClick={() => follow(formation.target)}>
-						{cited(formation)}
+						<bdi>{cited(formation)}</bdi>
 						{/* Two Readings cited alike tell themselves apart by emoji. */}
 						{ambiguous.has(cited(formation)) ? (
 							<span aria-hidden="true" className="ms-[0.25em]">

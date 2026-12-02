@@ -1,5 +1,6 @@
 import { cn, NoteTitleRow, useNoteSurface } from "lego";
 import type { ReactNode } from "react";
+import { isSupportedTargetLanguage } from "../../../../shared/supported-target-language";
 import type { CaptionLanguages } from "./caption";
 import {
 	type Caption,
@@ -13,7 +14,9 @@ import {
  * language has no wording yet.
  */
 export function captionLanguages(language: string): CaptionLanguages | null {
-	return language === "de" ? { ui: UI_LANGUAGE, target: language } : null;
+	return isSupportedTargetLanguage(language)
+		? { ui: UI_LANGUAGE, target: language }
+		: null;
 }
 
 /**

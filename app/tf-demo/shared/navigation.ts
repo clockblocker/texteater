@@ -1,4 +1,5 @@
 import type { Id } from "../convex/_generated/dataModel";
+import type { SupportedTargetLanguage } from "./supported-target-language";
 
 /**
  * A Scroll to open. `focusAttestationId` names the occurrence Go to source
@@ -44,7 +45,7 @@ export type LemmaNoteTarget = {
 
 export type SurfaceNoteTarget = {
 	readonly kind: "Surface";
-	readonly language: "de";
+	readonly language: SupportedTargetLanguage;
 	readonly normalizedSurface: string;
 };
 

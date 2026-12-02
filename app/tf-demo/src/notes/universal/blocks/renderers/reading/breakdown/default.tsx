@@ -37,11 +37,12 @@ function ReadingBreakdown({
 		>
 			{/* the morphemes line keeps room above its letters for the school
 			    marks, and that room is the gap: the lines read as one block */}
-			<NoteList as="div" gap="tight" lang={language}>
+			<NoteList as="div" gap="tight">
 				{constituents ? (
 					<ConstituentsLine
 						pieces={constituents}
 						ownerFamily={family}
+						language={language}
 						follow={follow}
 					/>
 				) : null}
@@ -61,6 +62,7 @@ function ReadingBreakdown({
 						<MorphemesLine
 							owner={readingId}
 							pieces={morphemes}
+							language={language}
 							follow={follow}
 						/>
 					</NoteMorphReveal>

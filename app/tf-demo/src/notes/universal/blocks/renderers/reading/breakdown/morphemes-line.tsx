@@ -8,6 +8,7 @@ import {
 } from "react";
 
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
+import { dirOf } from "../../../../../../../shared/text-direction";
 import {
 	AboveMark,
 	FrameMark,
@@ -169,11 +170,13 @@ function nextMorpheme(
 export function MorphemesLine({
 	owner,
 	pieces,
+	language,
 	follow,
 }: {
 	/** Names the line, so a pinned reveal survives leaving the Note. */
 	readonly owner: string;
 	readonly pieces: readonly Morpheme[];
+	readonly language: string;
 	readonly follow: (target: WorkspaceTarget) => void;
 }) {
 	const lineRef = useRef<HTMLDivElement>(null);
@@ -255,6 +258,8 @@ export function MorphemesLine({
 	return (
 		<div
 			data-breakdown-line="morphemes"
+			lang={language}
+			dir={dirOf(language)}
 			className="text-[1.0625em] tracking-[0.02em]"
 		>
 			<div

@@ -43,9 +43,14 @@ export const renderDefaultLemmaRoutes = (({
 								>
 									{reading.emojiDescription}
 								</span>
-								{citationText(
-									Citation({ ...reading, lemma: presented }),
-								)}
+								<bdi>
+									{citationText(
+										Citation({
+											...reading,
+											lemma: presented,
+										}),
+									)}
+								</bdi>
 							</LinkButton>
 						</li>
 					))}
@@ -77,7 +82,7 @@ export const renderDefaultLemmaRoutes = (({
 								>
 									{adjective.emojiDescription}
 								</span>
-								{adjective.canonicalForm}
+								<bdi>{adjective.canonicalForm}</bdi>
 							</LinkButton>
 						</li>
 					))}
@@ -117,7 +122,7 @@ export const renderDefaultLemmaRoutes = (({
 									hop="reachedFrom"
 									className="me-1.5"
 								/>
-								{surface.normalizedSurface}
+								<bdi>{surface.normalizedSurface}</bdi>
 							</LinkButton>
 						</li>
 					))}
@@ -144,7 +149,7 @@ export const renderDefaultLemmaRoutes = (({
 								}
 							>
 								<RouteMark hop="sameWrittenForm" />
-								{lemma.canonicalForm}
+								<bdi>{lemma.canonicalForm}</bdi>
 							</LinkButton>
 							<RouteAside>
 								{formatLemmaClassLine(lemma.family, lemma.kind)}
