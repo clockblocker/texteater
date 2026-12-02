@@ -3,7 +3,7 @@ import { referentialEs } from "../../../../pronoun-paradigms.js";
 
 const referential = referentialEs("Nom");
 
-export const member: AuthoredMember = {
+export const member: AuthoredMember<"de"> = {
 	lemma: referential.lemma,
 	reading: { ...referential.reading, emojiDescription: "⚪" },
 	knowledge: {

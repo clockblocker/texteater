@@ -5,13 +5,9 @@ type ValencySlot = {
 	member: number | null;
 	complement:
 		| {
-				kind:
-					| "Case"
-					| "Subject"
-					| "DirectObject"
-					| "IndirectObject"
-					| "Reflexive";
+				kind: "Case" | "Subject" | "DirectObject" | "IndirectObject";
 		  }
+		| { kind: "Reflexive"; preposition?: { canonicalForm: string } }
 		| { kind: "Preposition"; preposition: { canonicalForm: string } };
 };
 
@@ -46,7 +42,7 @@ export function namesMarkerMembers(
 			(member.orthography === "Typo" ||
 				matchesPreposition(
 					normalization.canonicalFormKey(member.attested),
-					normalization.foldCase(
+					normalization.canonicalFormKey(
 						complement.preposition.canonicalForm,
 					),
 				))
@@ -54,28 +50,64 @@ export function namesMarkerMembers(
 	});
 }
 
-/**
- * A caseless governor Attestation (such as Hebrew or English VERB, ADJ, NOUN)
- * may name the valency slots it realizes, with no case (ADR 0034): `on` of
- * `depend on`, spelled in any case, or `על` of `סמך על`. A Fused member spells
- * its Fusion component, so `ב` of `בבית` in `בחר בבית` counts. A Subject,
- * DirectObject or IndirectObject slot has no marker member. The language comes
- * from the Attestation's Surface.
- */
-export function isCaselessValencyAttestation(value: {
+type CaselessValencyInput = {
 	surface: { language: Language };
-	valencyEvidence?: ValencySlot[];
-	members: { attested: string; orthography: string }[];
-}): boolean {
+	valencyEvidence?: readonly ValencySlot[];
+	members: readonly { attested: string; orthography: string }[];
+};
+
+/**
+ * Shared caseless valency check, parameterized by `matchesPreposition` so a
+ * language with pronominal adverbs (such as Dutch `erop`/`daarop`/`waarop`)
+ * can supply its own preposition matcher while keeping the 1-arg
+ * `isCaselessValencyAttestation` operation safe for Zod `.refine(...)`.
+ */
+export function checkCaselessValencyAttestation(
+	value: CaselessValencyInput,
+	matchesPreposition: (
+		word: string,
+		preposition: string,
+	) => boolean = exactPrepositionMatch,
+): boolean {
 	const evidence = value.valencyEvidence ?? [];
+	const reflexives = evidence.filter(
+		({ complement }) => complement.kind === "Reflexive",
+	);
 	return (
-		namesMarkerMembers(evidence, value.members, value.surface.language) &&
+		reflexives.length <= 1 &&
+		reflexives.every(
+			({ member }) =>
+				member !== null && value.members[member] !== undefined,
+		) &&
+		namesMarkerMembers(
+			evidence,
+			value.members,
+			value.surface.language,
+			matchesPreposition,
+		) &&
 		evidence.every(
 			({ member, complement }) =>
-				member === null || complement.kind === "Preposition",
+				member === null ||
+				complement.kind === "Preposition" ||
+				complement.kind === "Reflexive",
 		)
 	);
 }
+
+/**
+ * A caseless governor Attestation (such as Hebrew, English or Dutch VERB, ADJ,
+ * NOUN) may name the valency slots it realizes, with no case (ADR 0034): `on`
+ * of `depend on`, spelled in any case, or `על` of `סמך על`, or a lexical
+ * reflexive member (`oneself`, `zich`; ADR 0052). A Fused member spells its
+ * Fusion component, so `ב` of `בבית` in `בחר בבית` counts. A Subject,
+ * DirectObject or IndirectObject slot has no marker member. The language comes
+ * from the Attestation's Surface.
+ */
+export function isCaselessValencyAttestation(
+	value: CaselessValencyInput,
+): boolean {
+	return checkCaselessValencyAttestation(value);
+}
 export function caselessValencyAttestationError(): string {
-	return "Valency evidence must name distinct owned members spelling its preposition; a Subject, DirectObject or IndirectObject slot names no member";
+	return "Valency evidence must name distinct owned members spelling its preposition or reflexive; a Subject, DirectObject or IndirectObject slot names no member";
 }

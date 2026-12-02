@@ -6,6 +6,7 @@ import {
 	type ZodValidationOperationRegistration,
 } from "common-utils/validation-compiler";
 import { registrations as dumlingOperations } from "dumling/codegen";
+import type * as Dumling from "dumling/types";
 import { encodedValidation as dumlingValidation } from "dumling/validation-artifact";
 import {
 	knowledgeChangeSchema,
@@ -14,6 +15,7 @@ import {
 	readingKnowledgeSchema,
 } from "dumrel/schema";
 import { encodedValidation as dumrelValidation } from "dumrel/validation-artifact";
+import { dumdictLanguages } from "../src/generated/languages.js";
 import { unitSchemas } from "../src/generated/unit-schemas.js";
 import {
 	commitChangesResultSchema,
@@ -65,7 +67,7 @@ const operations: ZodValidationOperationRegistration[] = [
 type ParserName<Key extends string> = Key extends `${infer Name}Schema`
 	? `parseAs${Capitalize<Name>}`
 	: never;
-function languageSchemas<L extends "de" | "en" | "he">(language: L) {
+function languageSchemas<L extends Dumling.Language>(language: L) {
 	type Schemas = {
 		[Key in keyof DumdictSchemasFor<L> as `${ParserName<Key>}:${L}`]: DumdictSchemasFor<L>[Key];
 	};
@@ -76,10 +78,21 @@ function languageSchemas<L extends "de" | "en" | "he">(language: L) {
 		]),
 	) as Schemas;
 }
+type AllLanguageSchemas = {
+	[L in Dumling.Language]: ReturnType<typeof languageSchemas<L>>;
+}[Dumling.Language];
+type UnionToIntersection<U> = (
+	U extends unknown
+		? (value: U) => void
+		: never
+) extends (value: infer I) => void
+	? I
+	: never;
 export const canonicalDumdictValidationSchemas = {
-	...languageSchemas("de"),
-	...languageSchemas("en"),
-	...languageSchemas("he"),
+	...(Object.assign(
+		{},
+		...dumdictLanguages.map((language) => languageSchemas(language)),
+	) as UnionToIntersection<AllLanguageSchemas>),
 	parseAsCommitChangesResult: commitChangesResultSchema,
 };
 const allSchemas = {
@@ -89,7 +102,7 @@ const allSchemas = {
 	"internal:reading-knowledge": readingKnowledgeSchema,
 	"internal:pending-semantic-relation": pendingSemanticRelationSchema,
 	...Object.fromEntries(
-		(["de", "en", "he"] as const).map((language) => [
+		dumdictLanguages.map((language) => [
 			`internal:reading:${language}`,
 			unitSchemas[language].reading,
 		]),

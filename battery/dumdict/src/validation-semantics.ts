@@ -12,6 +12,7 @@ import {
 import { paradigmFitsLemma } from "./core/occurrence/paradigm.js";
 import type { DeepReadonly, PendingEntryId } from "./domain-types.js";
 import { makeSurfaceId } from "./dumling-id.js";
+import { dumdictLanguages } from "./generated/languages.js";
 
 export function retainDumdictPlan<Value>(value: Value): DeepReadonly<Value> {
 	// A read-only view of the parsed plan; TypeScript can't relate a generic
@@ -44,11 +45,18 @@ function bindPendingEntryIdFor<Language extends Dumling.Language>(
 	return value as PendingEntryId<Language>;
 }
 
-export const dumdictNamedValidationTransforms = {
-	"dumdict.pending-entry-id.de": bindPendingEntryIdFor<"de">,
-	"dumdict.pending-entry-id.en": bindPendingEntryIdFor<"en">,
-	"dumdict.pending-entry-id.he": bindPendingEntryIdFor<"he">,
-} as const;
+// Object.fromEntries widens keys to string; dumdictLanguages covers every
+// Dumling.Language, and bindPendingEntryIdFor brands the returned string for L.
+export const dumdictNamedValidationTransforms = Object.fromEntries(
+	dumdictLanguages.map((language) => [
+		`dumdict.pending-entry-id.${language}`,
+		bindPendingEntryIdFor,
+	]),
+) as {
+	readonly [L in Dumling.Language as `dumdict.pending-entry-id.${L}`]: (
+		value: string,
+	) => PendingEntryId<L>;
+};
 
 function lemmaUsesLanguage(
 	lemma: Dumling.Lemma,
@@ -148,7 +156,8 @@ function valencyUsesLanguage(
 			if (complement.kind === "Preposition")
 				return lemmaUsesLanguage(complement.preposition, language);
 			if (
-				complement.kind === "Clause" &&
+				(complement.kind === "Clause" ||
+					complement.kind === "Reflexive") &&
 				"preposition" in complement &&
 				complement.preposition !== undefined
 			)
@@ -159,10 +168,10 @@ function valencyUsesLanguage(
 }
 
 /**
- * Each German Preposition complement and Clause correlate preposition names a
- * preposition the ADP Case Table lists and a case it allows. The table and
- * its frame check are dumcorpus's (ADR 0034). A Hebrew or English complement
- * names no case, so it has nothing to check.
+ * Each German Preposition complement, Clause correlate preposition, and
+ * fixed-phrase Reflexive preposition names a preposition the German ADP Case
+ * Table lists and a case it allows (ADR 0034, ADR 0052). `schema.ts` attaches
+ * these refinements only to German schemas.
  */
 function knowledgePrepositionCasesAllowed(
 	knowledge: Dumrel.ReadingKnowledge,
@@ -316,35 +325,46 @@ function namedPredicate<Value>(
 	return (value) => predicate(value as Value);
 }
 
-export const dumdictNamedValidationNames = [
+const staticValidationNames = [
 	"dumdict.attestation-link.surface-owner",
-	"dumdict.knowledge-change.language.de",
-	"dumdict.knowledge-change.language.en",
-	"dumdict.knowledge-change.language.he",
 	"dumdict.knowledge-change.preposition-case",
 	"dumdict.knowledge-change.reading-matches-patched",
 	"dumdict.lemma-record.paradigm",
 	"dumdict.pending.locator-matches-relation",
 	"dumdict.pending.locator-source",
 	"dumdict.pending.resolution-matches",
-	"dumdict.pending.target-language.de",
-	"dumdict.pending.target-language.en",
-	"dumdict.pending.target-language.he",
 	"dumdict.reading-entry.attestation-links",
 	"dumdict.reading-entry.no-same-lemma",
 	"dumdict.reading-entry.source-family",
-	"dumdict.reading-knowledge.language.de",
-	"dumdict.reading-knowledge.language.en",
-	"dumdict.reading-knowledge.language.he",
 	"dumdict.reading-knowledge.preposition-case",
-	"dumdict.reading.language.de",
-	"dumdict.reading.language.en",
-	"dumdict.reading.language.he",
 	"dumdict.surface.id-matches",
 	"dumdict.surface.owner-matches",
 ] as const;
 
-type PredicateName = (typeof dumdictNamedValidationNames)[number];
+type StaticPredicateName = (typeof staticValidationNames)[number];
+
+const languageValidationPrefixes = [
+	"dumdict.knowledge-change.language",
+	"dumdict.pending.target-language",
+	"dumdict.reading-knowledge.language",
+	"dumdict.reading.language",
+] as const;
+
+type LanguageValidationPrefix = (typeof languageValidationPrefixes)[number];
+
+type PredicateName =
+	| StaticPredicateName
+	| `${LanguageValidationPrefix}.${Dumling.Language}`;
+
+export const dumdictNamedValidationNames: readonly PredicateName[] = [
+	...staticValidationNames,
+	...languageValidationPrefixes.flatMap((prefix) =>
+		dumdictLanguages.map(
+			(language): PredicateName => `${prefix}.${language}`,
+		),
+	),
+].toSorted();
+
 type NamedPredicate = (value: unknown) => boolean;
 
 function lazyNamedRegistry<Name extends string, Value>(
@@ -376,20 +396,58 @@ function lazyNamedRegistry<Name extends string, Value>(
 	}) as Readonly<Record<Name, Value>>;
 }
 
+type ClassifiedValidationName =
+	| {
+			readonly kind: "language";
+			readonly prefix: LanguageValidationPrefix;
+			readonly language: Dumling.Language;
+	  }
+	| { readonly kind: "static"; readonly name: StaticPredicateName };
+
+function classifyValidationName(name: PredicateName): ClassifiedValidationName {
+	for (const prefix of languageValidationPrefixes) {
+		if (name.startsWith(`${prefix}.`)) {
+			const suffix = name.slice(prefix.length + 1);
+			const language = dumdictLanguages.find(
+				(candidate) => candidate === suffix,
+			);
+			if (language !== undefined)
+				return { kind: "language", prefix, language };
+		}
+	}
+	// Sound: every PredicateName either starts with a languageValidationPrefix
+	// followed by a Dumling.Language or belongs to StaticPredicateName.
+	return { kind: "static", name: name as StaticPredicateName };
+}
+
 function constructNamedPredicate(name: PredicateName): NamedPredicate {
-	switch (name) {
+	const classified = classifyValidationName(name);
+	if (classified.kind === "language") {
+		switch (classified.prefix) {
+			case "dumdict.knowledge-change.language":
+				return forLanguage(
+					classified.language,
+					knowledgeChangeUsesLanguage,
+				);
+			case "dumdict.pending.target-language":
+				return forLanguage(
+					classified.language,
+					(pending: PendingSemanticRelationLike, language) =>
+						pending.target.language === language,
+				);
+			case "dumdict.reading-knowledge.language":
+				return forLanguage(classified.language, knowledgeUsesLanguage);
+			case "dumdict.reading.language":
+				return forLanguage(classified.language, readingUsesLanguage);
+		}
+	}
+	switch (classified.name) {
 		case "dumdict.attestation-link.surface-owner":
 			return namedPredicate(linkNamesOwnSurface);
 		case "dumdict.lemma-record.paradigm":
 			return namedPredicate(paradigmFitsLemma);
 		case "dumdict.reading-entry.attestation-links":
 			return namedPredicate(entryLinksAreItsOwn);
-		case "dumdict.knowledge-change.language.de":
-			return forLanguage("de", knowledgeChangeUsesLanguage);
-		case "dumdict.knowledge-change.language.en":
-			return forLanguage("en", knowledgeChangeUsesLanguage);
-		case "dumdict.knowledge-change.language.he":
-			return forLanguage("he", knowledgeChangeUsesLanguage);
 		case "dumdict.knowledge-change.preposition-case":
 			return namedPredicate(knowledgeChangePrepositionCasesAllowed);
 		case "dumdict.knowledge-change.reading-matches-patched":
@@ -400,42 +458,12 @@ function constructNamedPredicate(name: PredicateName): NamedPredicate {
 			return namedPredicate(pendingLocatorIdentifiesSource);
 		case "dumdict.pending.resolution-matches":
 			return namedPredicate(pendingResolutionMatches);
-		case "dumdict.pending.target-language.de":
-			return forLanguage(
-				"de",
-				(pending: PendingSemanticRelationLike, language) =>
-					pending.target.language === language,
-			);
-		case "dumdict.pending.target-language.en":
-			return forLanguage(
-				"en",
-				(pending: PendingSemanticRelationLike, language) =>
-					pending.target.language === language,
-			);
-		case "dumdict.pending.target-language.he":
-			return forLanguage(
-				"he",
-				(pending: PendingSemanticRelationLike, language) =>
-					pending.target.language === language,
-			);
 		case "dumdict.reading-entry.source-family":
 			return namedPredicate(readingEntryTargetsShareFamily);
 		case "dumdict.reading-entry.no-same-lemma":
 			return namedPredicate(readingEntryHasNoDirectSameLemma);
-		case "dumdict.reading-knowledge.language.de":
-			return forLanguage("de", knowledgeUsesLanguage);
-		case "dumdict.reading-knowledge.language.en":
-			return forLanguage("en", knowledgeUsesLanguage);
-		case "dumdict.reading-knowledge.language.he":
-			return forLanguage("he", knowledgeUsesLanguage);
 		case "dumdict.reading-knowledge.preposition-case":
 			return namedPredicate(knowledgePrepositionCasesAllowed);
-		case "dumdict.reading.language.de":
-			return forLanguage("de", readingUsesLanguage);
-		case "dumdict.reading.language.en":
-			return forLanguage("en", readingUsesLanguage);
-		case "dumdict.reading.language.he":
-			return forLanguage("he", readingUsesLanguage);
 		case "dumdict.surface.id-matches":
 			return namedPredicate(surfaceIdMatches);
 		case "dumdict.surface.owner-matches":
@@ -456,7 +484,28 @@ function constantError(message: string): () => string {
 }
 
 function constructNamedError(name: PredicateName): () => string {
-	switch (name) {
+	const classified = classifyValidationName(name);
+	if (classified.kind === "language") {
+		switch (classified.prefix) {
+			case "dumdict.knowledge-change.language":
+				return constantError(
+					`Reading Knowledge Change references must use ${classified.language}.`,
+				);
+			case "dumdict.pending.target-language":
+				return constantError(
+					`Pending Semantic Relation target must use ${classified.language}.`,
+				);
+			case "dumdict.reading-knowledge.language":
+				return constantError(
+					`Reading Knowledge references must use ${classified.language}.`,
+				);
+			case "dumdict.reading.language":
+				return constantError(
+					`Reading must use ${classified.language}.`,
+				);
+		}
+	}
+	switch (classified.name) {
 		case "dumdict.attestation-link.surface-owner":
 			return constantError(
 				"An Attestation Link's Surface must be one its Reading's Lemma owns.",
@@ -468,18 +517,6 @@ function constructNamedError(name: PredicateName): () => string {
 		case "dumdict.reading-entry.attestation-links":
 			return constantError(
 				"A Reading Entry's Attestation Links must name its Reading, each ref once.",
-			);
-		case "dumdict.knowledge-change.language.de":
-			return constantError(
-				"Reading Knowledge Change references must use de.",
-			);
-		case "dumdict.knowledge-change.language.en":
-			return constantError(
-				"Reading Knowledge Change references must use en.",
-			);
-		case "dumdict.knowledge-change.language.he":
-			return constantError(
-				"Reading Knowledge Change references must use he.",
 			);
 		case "dumdict.knowledge-change.preposition-case":
 			return constantError(prepositionCaseError);
@@ -499,18 +536,6 @@ function constructNamedError(name: PredicateName): () => string {
 			return constantError(
 				"A resolved Pending Semantic Relation must name a Lemma its Shadow matches, other than its source Reading's.",
 			);
-		case "dumdict.pending.target-language.de":
-			return constantError(
-				"Pending Semantic Relation target must use de.",
-			);
-		case "dumdict.pending.target-language.en":
-			return constantError(
-				"Pending Semantic Relation target must use en.",
-			);
-		case "dumdict.pending.target-language.he":
-			return constantError(
-				"Pending Semantic Relation target must use he.",
-			);
 		case "dumdict.reading-entry.source-family":
 			return constantError(
 				"Semantic Relation targets must share the source Family.",
@@ -519,20 +544,8 @@ function constructNamedError(name: PredicateName): () => string {
 			return constantError(
 				"Reading Knowledge cannot contain a direct same-Lemma relation.",
 			);
-		case "dumdict.reading-knowledge.language.de":
-			return constantError("Reading Knowledge references must use de.");
-		case "dumdict.reading-knowledge.language.en":
-			return constantError("Reading Knowledge references must use en.");
-		case "dumdict.reading-knowledge.language.he":
-			return constantError("Reading Knowledge references must use he.");
 		case "dumdict.reading-knowledge.preposition-case":
 			return constantError(prepositionCaseError);
-		case "dumdict.reading.language.de":
-			return constantError("Reading must use de.");
-		case "dumdict.reading.language.en":
-			return constantError("Reading must use en.");
-		case "dumdict.reading.language.he":
-			return constantError("Reading must use he.");
 		case "dumdict.surface.id-matches":
 			return constantError("Surface Entry id must match its Surface.");
 		case "dumdict.surface.owner-matches":

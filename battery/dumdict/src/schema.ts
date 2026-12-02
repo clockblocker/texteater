@@ -23,6 +23,7 @@ import type {
 	SurfaceEntry,
 } from "./domain-types.js";
 import type { SurfaceId } from "./dumling-id";
+import { dumdictLanguages } from "./generated/languages.js";
 import { unitSchemas } from "./generated/unit-schemas.js";
 import {
 	dumdictNamedValidationErrors,
@@ -122,25 +123,28 @@ function createSchemasFor<const L extends Dumling.Language>(
 		),
 		namedValidationError(`dumdict.reading.language.${language}`),
 	);
-	const languageReadingKnowledgeSchema = (
+	const baseLanguageReadingKnowledgeSchema = (
 		readingKnowledgeSchema as unknown as ZodType<
 			Dumrel.ReadingKnowledge<Dumling.Reading<L>>
 		>
-	)
-		.refine(
-			namedValidationPredicate<
-				Dumrel.ReadingKnowledge<Dumling.Reading<L>>
-			>(`dumdict.reading-knowledge.language.${language}`),
-			namedValidationError(
-				`dumdict.reading-knowledge.language.${language}`,
-			),
-		)
-		.refine(
-			namedValidationPredicate<
-				Dumrel.ReadingKnowledge<Dumling.Reading<L>>
-			>("dumdict.reading-knowledge.preposition-case"),
-			namedValidationError("dumdict.reading-knowledge.preposition-case"),
-		);
+	).refine(
+		namedValidationPredicate<Dumrel.ReadingKnowledge<Dumling.Reading<L>>>(
+			`dumdict.reading-knowledge.language.${language}`,
+		),
+		namedValidationError(`dumdict.reading-knowledge.language.${language}`),
+	);
+	// German ADP Case Table check applies only to German Readings (ADR 0034, 0053).
+	const languageReadingKnowledgeSchema =
+		language === "de"
+			? baseLanguageReadingKnowledgeSchema.refine(
+					namedValidationPredicate<
+						Dumrel.ReadingKnowledge<Dumling.Reading<L>>
+					>("dumdict.reading-knowledge.preposition-case"),
+					namedValidationError(
+						"dumdict.reading-knowledge.preposition-case",
+					),
+				)
+			: baseLanguageReadingKnowledgeSchema;
 	const languagePendingSemanticRelationSchema = (
 		pendingSemanticRelationSchema as unknown as ZodType<{
 			relation: z.output<typeof directSemanticRelationSchema>;
@@ -295,21 +299,24 @@ function createSchemasFor<const L extends Dumling.Language>(
 	]);
 
 	// As above: Dumrel's schema, narrowed to L after its language refinement.
-	const languageReadingKnowledgeChangeValueSchema = knowledgeChangeSchema
-		.refine(
-			namedValidationPredicate<Dumrel.KnowledgeChange>(
-				`dumdict.knowledge-change.language.${language}`,
-			),
-			namedValidationError(
-				`dumdict.knowledge-change.language.${language}`,
-			),
-		)
-		.refine(
-			namedValidationPredicate<Dumrel.KnowledgeChange>(
-				"dumdict.knowledge-change.preposition-case",
-			),
-			namedValidationError("dumdict.knowledge-change.preposition-case"),
-		) as unknown as ZodType<Dumrel.KnowledgeChange<Dumling.Reading<L>>>;
+	const baseKnowledgeChangeValueSchema = knowledgeChangeSchema.refine(
+		namedValidationPredicate<Dumrel.KnowledgeChange>(
+			`dumdict.knowledge-change.language.${language}`,
+		),
+		namedValidationError(`dumdict.knowledge-change.language.${language}`),
+	);
+	const languageReadingKnowledgeChangeValueSchema = (language === "de"
+		? baseKnowledgeChangeValueSchema.refine(
+				namedValidationPredicate<Dumrel.KnowledgeChange>(
+					"dumdict.knowledge-change.preposition-case",
+				),
+				namedValidationError(
+					"dumdict.knowledge-change.preposition-case",
+				),
+			)
+		: baseKnowledgeChangeValueSchema) as unknown as ZodType<
+		Dumrel.KnowledgeChange<Dumling.Reading<L>>
+	>;
 	const readingKnowledgeChangeSchema = z.strictObject({
 		reading: languageReadingSchema,
 		change: languageReadingKnowledgeChangeValueSchema,
@@ -421,11 +428,11 @@ function createSchemasFor<const L extends Dumling.Language>(
 	};
 }
 
-const schemasByLanguage = {
-	de: createSchemasFor("de"),
-	en: createSchemasFor("en"),
-	he: createSchemasFor("he"),
-} satisfies { [L in Dumling.Language]: DumdictSchemasFor<L> };
+// Object.fromEntries widens keys to string; dumdictLanguages covers every
+// Dumling.Language and pairs each key with createSchemasFor(language).
+const schemasByLanguage = Object.fromEntries(
+	dumdictLanguages.map((language) => [language, createSchemasFor(language)]),
+) as { [L in Dumling.Language]: DumdictSchemasFor<L> };
 
 export function getDumdictSchemasFor<L extends Dumling.Language>(
 	language: L,

@@ -1,5 +1,6 @@
 import type { Syncretism, SyncretismView } from "../generated/units.js";
 import {
+	canonicalFormKey,
 	foldCase,
 	identityKeyOf,
 	type LemmaIdentity,
@@ -125,13 +126,13 @@ export function syncretismViewError(): string {
  * that holds no units passes.
  */
 export function isLemmaSyncretism(lemma: LemmaFields): boolean {
-	const form = foldCase(lemma.canonicalForm, lemma.language);
+	const form = canonicalFormKey(lemma.canonicalForm, lemma.language);
 	return isUnitSyncretism(lemma, {
 		keyOf: identityKeyOf,
 		formOf: (unit) => unit.canonicalForm,
 		bagOf: (unit) => unit.coreFeatures,
 		compatible: (unit) =>
-			foldCase(unit.canonicalForm, lemma.language) === form,
+			canonicalFormKey(unit.canonicalForm, lemma.language) === form,
 	});
 }
 export function lemmaSyncretismError(): string {
@@ -156,7 +157,7 @@ type SurfaceFields = {
 function surfaceKey(surface: SurfaceFields): string {
 	return JSON.stringify([
 		identityKeyOf(surface.lemma),
-		foldCase(surface.normalizedSurface, surface.language),
+		canonicalFormKey(surface.normalizedSurface, surface.language),
 		sortedNonNullEntries(surface.inflectionalFeatures ?? {}),
 	]);
 }
@@ -193,7 +194,7 @@ export function surfaceSyncretismViewError(): string {
 export function isSurfaceSyncretism(surface: SurfaceFields): boolean {
 	if (surface.syncretized === undefined) return true;
 	const lemma = identityKeyOf(surface.lemma);
-	const form = foldCase(surface.normalizedSurface, surface.language);
+	const form = canonicalFormKey(surface.normalizedSurface, surface.language);
 	const spellingKey = valueKey(surface.spelling);
 	const surfaceFeaturesKey = valueKey(surface.surfaceFeatures);
 	return isUnitSyncretism(surface, {
@@ -202,7 +203,7 @@ export function isSurfaceSyncretism(surface: SurfaceFields): boolean {
 		bagOf: (unit) => unit.inflectionalFeatures ?? {},
 		compatible: (unit) =>
 			identityKeyOf(unit.lemma) === lemma &&
-			foldCase(unit.normalizedSurface, unit.language) === form &&
+			canonicalFormKey(unit.normalizedSurface, unit.language) === form &&
 			valueKey(unit.spelling) === spellingKey &&
 			valueKey(unit.surfaceFeatures) === surfaceFeaturesKey,
 	});

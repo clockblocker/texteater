@@ -1,11 +1,11 @@
 import type * as Dumling from "dumling/types";
 import {
+	type ArticleAgreement,
 	type ArticleAgreementIssue,
 	attestedArticle,
 	headAgreement,
 } from "../article-evidence.js";
 import {
-	type ArticleAgreement,
 	germanArticleCell,
 	germanArticleSpellings,
 } from "../inventories/de/article-cells.js";
@@ -41,7 +41,10 @@ export function germanArticleAgreementIssues(
 	if (found === undefined) return [];
 	const { article, path } = found;
 	const { surface } = attestation;
-	const head = headAgreement(surface);
+	const rawHead = headAgreement(surface);
+	// German plural agreement has no gender distinction.
+	const head: ArticleAgreement =
+		rawHead.number === "Plur" ? { ...rawHead, gender: null } : rawHead;
 	if (
 		found.kind === "Owned" &&
 		surface.lemma.kind === "PROPN" &&

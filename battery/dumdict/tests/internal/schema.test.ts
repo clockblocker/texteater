@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { readingIdentityKey } from "dumling";
-import { makeSurfaceId, type StoreRevision } from "../../src";
+import {
+	makeSurfaceId,
+	ParsingError,
+	parseAsPlannedChangeOp,
+	parseAsReadingEntry,
+	type StoreRevision,
+} from "../../src";
 import {
 	commitChangesResultSchema,
 	dumdictPlanSchema,
@@ -279,6 +285,101 @@ describe("public storage-facing schemas", () => {
 			},
 		])
 			expect(schema.safeParse(entry(complement)).success).toBe(false);
+	});
+
+	test("English Reflexive with preposition passes Zod and compiled validators without German ADP checks, and rejects foreign prepositions", () => {
+		const beside = {
+			unitKind: "Lemma" as const,
+			language: "en" as const,
+			family: "Lexeme" as const,
+			kind: "ADP" as const,
+			canonicalForm: "beside",
+			coreFeatures: { abbr: null, extPos: null },
+		};
+		const ausser = {
+			unitKind: "Lemma" as const,
+			language: "de" as const,
+			family: "Lexeme" as const,
+			kind: "ADP" as const,
+			canonicalForm: "außer",
+			coreFeatures: {},
+		};
+		const beBesideReading = {
+			unitKind: "Reading" as const,
+			lemma: {
+				unitKind: "Lemma" as const,
+				language: "en" as const,
+				family: "Locution" as const,
+				kind: "VERB" as const,
+				canonicalForm: "be beside",
+				coreFeatures: {},
+			},
+			emojiDescription: "🤯",
+		};
+		const validEntry = {
+			reading: beBesideReading,
+			attestedTranslations: [],
+			attestationLinks: [],
+			notes: "",
+			knowledge: {
+				valency: [
+					[{ kind: "Reflexive" as const, preposition: beside }],
+				],
+			},
+		};
+		const validPatch = {
+			type: "patchReading" as const,
+			reading: beBesideReading,
+			ops: [
+				{
+					kind: "applyKnowledgeChange" as const,
+					envelope: {
+						reading: beBesideReading,
+						change: {
+							kind: "Contribute" as const,
+							aspect: "valency" as const,
+							value: [
+								[
+									{
+										kind: "Reflexive" as const,
+										preposition: beside,
+									},
+								],
+							],
+						},
+					},
+				},
+			],
+			preconditions: [],
+		};
+		const schema = getDumdictSchemasFor("en");
+		expect(schema.readingEntrySchema.safeParse(validEntry).success).toBe(
+			true,
+		);
+		expect(parseAsReadingEntry(validEntry, "en")).not.toBeInstanceOf(
+			ParsingError,
+		);
+		expect(schema.plannedChangeOpSchema.safeParse(validPatch).success).toBe(
+			true,
+		);
+		expect(parseAsPlannedChangeOp(validPatch, "en")).not.toBeInstanceOf(
+			ParsingError,
+		);
+
+		const foreignEntry = {
+			...validEntry,
+			knowledge: {
+				valency: [
+					[{ kind: "Reflexive" as const, preposition: ausser }],
+				],
+			},
+		};
+		expect(schema.readingEntrySchema.safeParse(foreignEntry).success).toBe(
+			false,
+		);
+		expect(parseAsReadingEntry(foreignEntry, "en")).toBeInstanceOf(
+			ParsingError,
+		);
 	});
 
 	test("Surface Entries compose Dumling's concrete Surface schemas", () => {

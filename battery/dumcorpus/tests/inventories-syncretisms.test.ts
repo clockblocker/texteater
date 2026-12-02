@@ -361,3 +361,50 @@ describe("the German stem Surface Syncretisms (system ADR 0046)", () => {
 		).toEqual([]);
 	});
 });
+
+test("attestationSyncretismIssues skips non-syncretic non-German attestations and reports missing inventory for syncretic ones", async () => {
+	const { attestationSyncretismIssues } = await import(
+		"../src/check-syncretisms.js"
+	);
+	const englishPlain = {
+		unitKind: "Attestation",
+		surface: {
+			unitKind: "Surface",
+			language: "en",
+			lemma: {
+				unitKind: "Lemma",
+				language: "en",
+				family: "Lexeme",
+				kind: "NOUN",
+				canonicalForm: "book",
+				coreFeatures: {},
+			},
+		},
+	} as unknown as Dumling.Attestation;
+	expect(attestationSyncretismIssues(englishPlain)).toEqual([]);
+
+	const englishSyncreticSurface = {
+		...englishPlain,
+		surface: { ...englishPlain.surface, syncretic: ["number"] },
+	} as unknown as Dumling.Attestation;
+	expect(attestationSyncretismIssues(englishSyncreticSurface)).toEqual([
+		{
+			path: "surface",
+			message: "No Syncretism inventory is defined for en (ADR 0046)",
+		},
+	]);
+
+	const englishSyncreticLemma = {
+		...englishPlain,
+		surface: {
+			...englishPlain.surface,
+			lemma: { ...englishPlain.surface.lemma, syncretic: ["number"] },
+		},
+	} as unknown as Dumling.Attestation;
+	expect(attestationSyncretismIssues(englishSyncreticLemma)).toEqual([
+		{
+			path: "surface.lemma",
+			message: "No Syncretism inventory is defined for en (ADR 0046)",
+		},
+	]);
+});

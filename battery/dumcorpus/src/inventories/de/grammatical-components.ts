@@ -31,11 +31,11 @@ const cellKey = (
 	gender: string | null,
 ): string => `${grammaticalCase}|${number}|${gender ?? ""}`;
 
-let definiteArticleIndex: ReadonlyMap<string, AuthoredMember> | undefined;
+let definiteArticleIndex: ReadonlyMap<string, AuthoredMember<"de">> | undefined;
 
-function definiteArticlesByCell(): ReadonlyMap<string, AuthoredMember> {
+function definiteArticlesByCell(): ReadonlyMap<string, AuthoredMember<"de">> {
 	if (definiteArticleIndex !== undefined) return definiteArticleIndex;
-	const index = new Map<string, AuthoredMember>();
+	const index = new Map<string, AuthoredMember<"de">>();
 	for (const member of germanArticles) {
 		const { lemma } = member;
 		if (!definiteArticleForms.has(lemma.canonicalForm)) continue;
@@ -65,20 +65,19 @@ function definiteArticleCell(cell: {
 /** The Canonical Surface fields every component shares; its Lemma spells the rest. */
 const canonical = {
 	unitKind: "Surface",
-	language: "de",
 	spelling: { kind: "Canonical" },
 	surfaceFeatures: null,
 	inflectionalFeatures: null,
 } as const;
 
 /**
- * An authored DET or PRON member as a grammatical component: its Reading
- * and the Canonical Surface its Canonical Form spells, both copies, so a
- * stored entry never shares the inventory's objects. Throws for any other
- * member.
+ * An authored German DET or PRON member as a grammatical component: its
+ * Reading and the Canonical Surface its Canonical Form spells, both copies,
+ * so a stored entry never shares the inventory's objects. Throws for any
+ * other member.
  */
 export function authoredComponent(
-	member: AuthoredMember,
+	member: AuthoredMember<"de">,
 ): GrammaticalComponent {
 	const lemma = structuredClone(member.lemma);
 	const { emojiDescription } = member.reading;
@@ -87,6 +86,7 @@ export function authoredComponent(
 		return {
 			surface: {
 				...canonical,
+				language: lemma.language,
 				lemma,
 				normalizedSurface: lemma.canonicalForm,
 			},
@@ -96,6 +96,7 @@ export function authoredComponent(
 		return {
 			surface: {
 				...canonical,
+				language: lemma.language,
 				lemma,
 				normalizedSurface: lemma.canonicalForm,
 			},

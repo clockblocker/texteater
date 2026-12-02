@@ -1,31 +1,11 @@
+import type {
+	ArticleAgreement,
+	ArticleMember,
+} from "../../article-evidence.js";
 import type { AuthoredMember } from "../member.js";
 import { germanArticles } from "./determiner-paradigms.js";
 
-/**
- * An article as its Head's Attestation records it: an owned member, or the
- * shared article of `articleEvidence`. A Fused piece names the Fusion
- * component it realizes (`m` of `im`).
- */
-export type ArticleMember = {
-	readonly attested: string;
-	readonly orthography: string;
-	readonly fusion?: {
-		readonly components: readonly { readonly surface: string }[];
-	};
-	readonly component?: number;
-};
-
-/**
- * The Head's coordinates its article agrees with. A null coordinate is one
- * the Head does not mark, and any cell matches it. A noun in free gender
- * variation lists its genders, and a cell of any of them agrees: `das` and
- * `der` both agree with *Balg*, Masc and Neut, and `die` does not.
- */
-export type ArticleAgreement = {
-	readonly case: string | null;
-	readonly number: string | null;
-	readonly gender: string | readonly string[] | null;
-};
+export type { ArticleAgreement, ArticleMember };
 
 /**
  * The shortened articles a Shorthand member may spell, with or without the

@@ -2,6 +2,10 @@ import { describe, expect, test } from "bun:test";
 import type * as Dumling from "dumling/types";
 import { propagateMorphemes } from "dumrel";
 import type * as Dumrel from "dumrel/types";
+import {
+	buildRootPattern,
+	type RootMatcherRule,
+} from "../src/propagate-morphemes.js";
 
 /**
  * ADR 0051's propagation on the German gold chains: `spannen` →
@@ -481,5 +485,155 @@ test("a verb's filler n links to the Ending -en its policy names, not to an -n o
 		kind: "Morpheme",
 		letters: "n",
 		target: ending("-en"),
+	});
+});
+
+describe("Hebrew propagation (no Morpheme/Ending route and final-letter folding)", () => {
+	const hebrewShadow = (
+		family: Dumling.Family<"he">,
+		kind: string,
+		canonicalForm: string,
+	) => ({ language: "he", canonicalForm, family, kind }) as Dumrel.LinkTarget;
+
+	const hebrewReading = (kind: string, canonicalForm: string) =>
+		({
+			unitKind: "Reading",
+			lemma: {
+				unitKind: "Lemma",
+				language: "he",
+				family: "Lexeme",
+				kind,
+				canonicalForm,
+				coreFeatures: {},
+			},
+			emojiDescription: "🧪",
+		}) as Dumling.Reading;
+
+	test("never fabricates an Ending Shadow for Hebrew even if policy lists zeroEndingKinds or filler has letters", () => {
+		const overlyBroadPolicy: Dumrel.MorphemePolicy = {
+			zeroEndingKinds: new Set(["NOUN", "VERB"]),
+			endings: new Map([["ית", "-ית"]]),
+		};
+		const sefer: Dumrel.MorphemeSources = {
+			breakdown: {
+				morphemes: [
+					{
+						letters: "ספר",
+						target: hebrewShadow("Morpheme", "Root", "ס-פ-ר"),
+					},
+				],
+			},
+		};
+		const pieces = propagateMorphemes(
+			{
+				reading: hebrewReading("NOUN", "ספרית"),
+				knowledge: {
+					breakdown: {
+						constituents: [
+							{
+								letters: "ספר",
+								target: hebrewShadow("Lexeme", "NOUN", "ספר"),
+							},
+							{ letters: "ית" },
+						],
+					},
+				},
+			},
+			lookupIn({ ספר: sefer }),
+			overlyBroadPolicy,
+		);
+		expect(pieces).toEqual([
+			{
+				kind: "Morpheme",
+				letters: "ספר",
+				target: hebrewShadow("Morpheme", "Root", "ס-פ-ר"),
+			},
+			{ kind: "Filler", letters: "ית" },
+		]);
+		expect(
+			pieces?.some(
+				(piece) =>
+					piece.kind === "Morpheme" && piece.target.kind === "Ending",
+			),
+		).toBe(false);
+	});
+
+	test("folds Hebrew final letters (ךםןףץ) when aligning a constituent with its base", () => {
+		const hebrewPolicy: Dumrel.MorphemePolicy = {
+			zeroEndingKinds: new Set(),
+			endings: new Map(),
+		};
+		// Base ends in final mem (שלום), constituent spells medial mem (שלומ + י).
+		const shalom: Dumrel.MorphemeSources = {
+			breakdown: {
+				morphemes: [
+					{
+						letters: "שלום",
+						target: hebrewShadow("Morpheme", "Root", "ש-ל-מ"),
+					},
+				],
+			},
+		};
+		const pieces = propagateMorphemes(
+			{
+				reading: hebrewReading("NOUN", "שלומי"),
+				knowledge: {
+					breakdown: {
+						constituents: [
+							{
+								letters: "שלומ",
+								target: hebrewShadow("Lexeme", "NOUN", "שלום"),
+							},
+							{
+								letters: "י",
+								target: hebrewShadow(
+									"Morpheme",
+									"Suffix",
+									"-י",
+								),
+							},
+						],
+					},
+				},
+			},
+			lookupIn({ שלום: shalom }),
+			hebrewPolicy,
+		);
+		expect(shown(pieces)).toEqual(["שלומ:Root", "י:Suffix"]);
+	});
+});
+
+describe("buildRootPattern language rules (digraphs, voicing alternations, empty vowels)", () => {
+	test("collapses consecutive vowel runs and wraps consonant alternations safely", () => {
+		const dutchRule: RootMatcherRule = {
+			vowels: "aeiouy",
+			vowelDigraphs: ["ij"],
+			consonantAlternations: { f: "f|v", v: "f|v", s: "s|z", z: "s|z" },
+		};
+		// Symmetric across single vowels, double vowels, and `ij` digraph + f/v alternation.
+		const fromSchrijf = new RegExp(
+			buildRootPattern("schrijf", "de", dutchRule),
+			"gu",
+		);
+		expect("geschreven".match(fromSchrijf)).toEqual(["schrev"]);
+		expect("schreef".match(fromSchrijf)).toEqual(["schreef"]);
+
+		const fromSchreef = new RegExp(
+			buildRootPattern("schreef", "de", dutchRule),
+			"gu",
+		);
+		expect("schrijf".match(fromSchreef)).toEqual(["schrijf"]);
+		expect("geschreven".match(fromSchreef)).toEqual(["schrev"]);
+
+		// German diphthong → monophthong ablaut (`flieg` → `flog`).
+		const fromFlieg = new RegExp(buildRootPattern("flieg", "de"), "gu");
+		expect("geflogen".match(fromFlieg)).toEqual(["flog"]);
+
+		// Empty vowel set (e.g., consonantal root) builds a valid regex without `[]+`.
+		const consonantal = new RegExp(
+			buildRootPattern("כתב", "he", { vowels: "" }),
+			"gu",
+		);
+		expect("מכתב".match(consonantal)).toEqual(["כתב"]);
 	});
 });

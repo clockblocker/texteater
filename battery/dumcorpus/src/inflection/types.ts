@@ -39,6 +39,37 @@ export type PackDeriveInput<L extends Dumling.Language> = {
 	readonly schema: Dumling.TableSchema;
 };
 
+/** One run of a displayed form (`dumdict/inflection`'s `DisplayRun`). */
+type PackDisplayRun = {
+	readonly text: string;
+	readonly role: "Form" | "Context" | "Gap";
+};
+
+/**
+ * One language's Inflection Pack contract (`dumdict/inflection`'s
+ * `InflectionPack<L, F>` spelled out in dumcorpus).
+ */
+export type LanguageInflectionPack<
+	L extends Dumling.Language,
+	F,
+	DisplayRun extends PackDisplayRun = PackDisplayRun,
+> = {
+	readonly language: L;
+	readonly version: string;
+	readonly schemaFor: (
+		lemma: Dumling.Lemma<L>,
+	) => Dumling.TableSchema | undefined;
+	readonly derive: (input: PackDeriveInput<L>) => PackDerivedTable<F>;
+	readonly formOfSurface: (surface: Dumling.Surface<L>) => F;
+	readonly codec: { readonly key: (form: F) => string };
+	readonly display: (form: F) => readonly DisplayRun[];
+	readonly labels: {
+		readonly panel: (panelId: string) => string;
+		readonly axis: (bundle: Dumling.FeatureBundle) => string;
+		readonly bundle: (bundle: Dumling.FeatureBundle) => string;
+	};
+};
+
 /** A table being derived: cells by key, each form added in order. */
 export class Cells<F> {
 	readonly #cells: Partial<

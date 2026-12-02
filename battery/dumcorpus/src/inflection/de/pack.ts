@@ -1,6 +1,10 @@
 import type * as Dumling from "dumling/types";
 
-import type { PackDerivedTable, PackDeriveInput } from "../types.js";
+import type {
+	LanguageInflectionPack,
+	PackDerivedTable,
+	PackDeriveInput,
+} from "../types.js";
 import {
 	closedVerbTableOf,
 	deriveClosedVerb,
@@ -24,24 +28,11 @@ import { conjugateGermanVerb } from "./verb-conjugation.js";
  * The German Inflection Pack's shape: `dumdict/inflection`'s
  * `InflectionPack<"de", GermanForm>`.
  */
-export type GermanInflectionPack = {
-	readonly language: "de";
-	readonly version: string;
-	readonly schemaFor: (
-		lemma: Dumling.Lemma<"de">,
-	) => Dumling.TableSchema | undefined;
-	readonly derive: (
-		input: PackDeriveInput<"de">,
-	) => PackDerivedTable<GermanForm>;
-	readonly formOfSurface: (surface: Dumling.Surface<"de">) => GermanForm;
-	readonly codec: { readonly key: (form: GermanForm) => string };
-	readonly display: (form: GermanForm) => readonly GermanDisplayRun[];
-	readonly labels: {
-		readonly panel: (panelId: string) => string;
-		readonly axis: (bundle: Dumling.FeatureBundle) => string;
-		readonly bundle: (bundle: Dumling.FeatureBundle) => string;
-	};
-};
+export type GermanInflectionPack = LanguageInflectionPack<
+	"de",
+	GermanForm,
+	GermanDisplayRun
+>;
 
 /**
  * The Table Schema of a German Lexeme whose Surfaces the pack tabulates:

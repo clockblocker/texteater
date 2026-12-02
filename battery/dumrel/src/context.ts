@@ -239,14 +239,16 @@ function repeatedTargetIssue(
  */
 export function checkKnowledgeInvariants(
 	knowledge: ReadingKnowledge,
+	language: Dumling.Language,
 ): ParsingError | undefined {
 	const both = sourceAndConstituentsIssue(knowledge, ["knowledge"]);
 	if (both) return both;
 	if (knowledge.valency) {
-		const valencyFailure = checkValencyFrameInvariants(knowledge.valency, [
-			"knowledge",
-			"valency",
-		]);
+		const valencyFailure = checkValencyFrameInvariants(
+			knowledge.valency,
+			language,
+			["knowledge", "valency"],
+		);
 		if (valencyFailure) return valencyFailure;
 	}
 	if (knowledge.semanticRelations) {

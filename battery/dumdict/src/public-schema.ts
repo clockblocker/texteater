@@ -1,13 +1,12 @@
 import type * as Dumling from "dumling/types";
 import { type ZodType, z } from "zod/v4";
+import { dumdictLanguages } from "./generated/languages.js";
 import {
 	commitChangesResultSchema,
 	commitConflictCodeSchema,
 	type DumdictSchemasFor,
 	getDumdictSchemasFor,
 } from "./schema.js";
-
-const supportedLanguages = ["de", "en", "he"] as const;
 
 type DumdictSchemaKey = keyof DumdictSchemasFor<Dumling.Language>;
 type AggregateSchemaOutput<Key extends DumdictSchemaKey> = {
@@ -17,7 +16,7 @@ type AggregateSchemaOutput<Key extends DumdictSchemaKey> = {
 function aggregateSchema<Key extends DumdictSchemaKey>(
 	key: Key,
 ): ZodType<AggregateSchemaOutput<Key>> {
-	const schemas: ZodType[] = supportedLanguages.map(
+	const schemas: ZodType[] = dumdictLanguages.map(
 		(language) => getDumdictSchemasFor(language)[key],
 	);
 	const [first, second, ...rest] = schemas;

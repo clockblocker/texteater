@@ -54,10 +54,9 @@ type InternalDumdictValidationRouteOutputMap = {
 	"internal:knowledge-change": Dumrel.KnowledgeChange;
 	"internal:paradigm-change": Dumrel.ParadigmChange;
 	"internal:pending-semantic-relation": Dumrel.PendingSemanticRelation;
-	"internal:reading:de": ReadingEntry<"de">["reading"];
-	"internal:reading:en": ReadingEntry<"en">["reading"];
-	"internal:reading:he": ReadingEntry<"he">["reading"];
 	"internal:reading-knowledge": Dumrel.ReadingKnowledge;
+} & {
+	[L in Dumling.Language as `internal:reading:${L}`]: ReadingEntry<L>["reading"];
 };
 
 export type InternalDumdictValidationRouteOutput<

@@ -148,7 +148,7 @@ function adjectivalGenitive(stem: string, ipa: string): PronounTable {
 // The definite and indefinite articles are pillars: one Lemma per Paradigm
 // Cell (system ADR 0032), each named in its definition. ein has no plural.
 /** The der and ein articles, one DET Lemma per Paradigm Cell. */
-export const germanArticles: readonly AuthoredMember[] = [
+export const germanArticles: readonly AuthoredMember<"de">[] = [
 	...determinerParadigm(
 		{
 			Masc: [

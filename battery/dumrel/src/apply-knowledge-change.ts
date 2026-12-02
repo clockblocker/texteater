@@ -75,7 +75,10 @@ export function applyKnowledgeChanges<const R extends Dumling.Reading>(input: {
 		const failure = apply(next, contextual);
 		if (failure) return { success: false, error: failure } as const;
 	}
-	const invariantFailure = checkKnowledgeInvariants(next);
+	const invariantFailure = checkKnowledgeInvariants(
+		next,
+		source.lemma.language,
+	);
 	if (invariantFailure)
 		return { success: false, error: invariantFailure } as const;
 	return { success: true, value: next as ReadingKnowledge<R> } as const;

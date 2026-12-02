@@ -1,9 +1,31 @@
 import type * as Dumling from "dumling/types";
 import { inflectionalBagOf } from "./inflectional-bag.js";
-import type {
-	ArticleAgreement,
-	ArticleMember,
-} from "./inventories/de/article-cells.js";
+
+/**
+ * An article as its Head's Attestation records it: an owned member, or the
+ * shared article of `articleEvidence`. A Fused piece names the Fusion
+ * component it realizes (`m` of `im`).
+ */
+export type ArticleMember = {
+	readonly attested: string;
+	readonly orthography: string;
+	readonly fusion?: {
+		readonly components: readonly { readonly surface: string }[];
+	};
+	readonly component?: number;
+};
+
+/**
+ * The Head's coordinates its article agrees with. A null coordinate is one
+ * the Head does not mark, and any cell matches it. A noun in free gender
+ * variation lists its genders, and a cell of any of them agrees: `das` and
+ * `der` both agree with *Balg*, Masc and Neut, and `die` does not.
+ */
+export type ArticleAgreement = {
+	readonly case: string | null;
+	readonly number: string | null;
+	readonly gender: string | readonly string[] | null;
+};
 
 /** An article that does not agree with its Head, at a path inside the checked Attestation. */
 export type ArticleAgreementIssue = {
@@ -18,10 +40,11 @@ type ArticleEvidence =
 
 /**
  * The case, number and gender a Head shows, whether its Surface or its Core
- * marks them: a noun's or name's gender is its Lemma's, or its singular
- * Surface's when the Lemma has none (`der Reisende`, `der junge
- * Schwarzkopf`). A noun in free gender variation shows each gender of its
- * `mixed` value (der or das Balg). Plural agreement has no gender.
+ * marks them: a noun's or name's gender is its Lemma's, or its Surface's when
+ * the Lemma has none (`der Reisende`, `der junge Schwarzkopf`). A noun with a
+ * gender set (German `{ mixed: [...] }` or Hebrew `["Fem", "Masc"]`) shows
+ * every gender in that set. Languages whose plural drops gender (such as
+ * German) discard plural gender in their own checker.
  */
 export function headAgreement(surface: Dumling.Surface): ArticleAgreement {
 	const core: Readonly<Record<string, unknown>> = surface.lemma.coreFeatures;
@@ -30,17 +53,20 @@ export function headAgreement(surface: Dumling.Surface): ArticleAgreement {
 		const value = bag[name] ?? core[name];
 		return typeof value === "string" ? value : null;
 	};
-	const number = coordinate("number");
 	return {
 		case: coordinate("case"),
-		number,
-		gender:
-			number === "Plur" ? null : genderShown(bag.gender ?? core.gender),
+		number: coordinate("number"),
+		gender: genderShown(bag.gender ?? core.gender),
 	};
 }
 
 function genderShown(value: unknown): string | readonly string[] | null {
 	if (typeof value === "string") return value;
+	if (
+		Array.isArray(value) &&
+		value.every((gender) => typeof gender === "string")
+	)
+		return value;
 	if (typeof value !== "object" || value === null || !("mixed" in value))
 		return null;
 	const { mixed } = value;

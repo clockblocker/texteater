@@ -1,18 +1,13 @@
 import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
+import { reflexiveMarker } from "../../reflexive-marker.js";
 import type { AuthoredMember } from "../member.js";
 import { member as reflexivity } from "./members/lexeme/pronoun/reflexive/sich-reflexivity.js";
 
 /** The German unit that explains reflexivity; no spelling realizes it. */
 export const reflexivityUnit: AuthoredMember = reflexivity;
 
-/**
- * The emoji that starts the Emoji Description of a Reading whose frame has a
- * Required Reflexive Slot (ADR 0052): the reflexivity unit's own Reading, as
- * a reciprocal starts with the Reading of `einander`. `fürchten` has 😨 and
- * 🪞😨.
- */
-export const reflexiveMarker: string = reflexivity.reading.emojiDescription;
+export { reflexiveMarker };
 
 /**
  * The forms German's reflexivity unit shows in a word or wording, each

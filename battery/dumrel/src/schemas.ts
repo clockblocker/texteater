@@ -323,15 +323,24 @@ export const semanticRelationsSchema = z.union([
 	lemmaRelationsSchema,
 ]);
 
+function translationLanguagesObjectSchema<Value extends z.ZodType>(
+	value: Value,
+) {
+	// Object.fromEntries widens keys to string; every key comes from
+	// translationLanguageValues, matching the Record shape.
+	return z.strictObject(
+		Object.fromEntries(
+			translationLanguageValues.map((language) => [language, value]),
+		) as Record<(typeof translationLanguageValues)[number], Value>,
+	);
+}
+
 export const readingKnowledgeSchema = z.strictObject({
 	transcription: normalizedTextSchema.optional(),
 	definition: normalizedTextSchema.optional(),
-	translations: z
-		.strictObject({
-			en: translationListSchema.optional(),
-			ru: translationListSchema.optional(),
-		})
-		.optional(),
+	translations: translationLanguagesObjectSchema(
+		translationListSchema.optional(),
+	).optional(),
 	breakdown: breakdownSchema.optional(),
 	semanticRelations: semanticRelationsSchema.optional(),
 	valency: valencyFrameSchema.optional(),
@@ -481,7 +490,7 @@ function knowledgeAspectsSchema<Leaf extends z.ZodType>(leaf: Leaf) {
 		locutionType: leaf,
 		sayingType: leaf,
 		formulaRole: leaf,
-		translations: z.strictObject({ en: leaf, ru: leaf }).optional(),
+		translations: translationLanguagesObjectSchema(leaf).optional(),
 		semanticRelations: z
 			.strictObject({
 				synonym: leaf,

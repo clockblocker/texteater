@@ -37,8 +37,11 @@ const emit = (name: string, schema: object) =>
 	write("schema", `${name}.json`, `${JSON.stringify(schema, null, "\t")}\n`);
 
 const routesByLanguage: Record<string, { family: string; kind: string }[]> = {};
+const languages = [
+	...new Set(dumlingRoutes.map((route) => route.language)),
+].toSorted();
 
-for (const language of ["de", "en", "he"] as const) {
+for (const language of languages) {
 	const schemas = await Promise.all(
 		dumlingRoutes
 			.filter((route) => route.language === language)

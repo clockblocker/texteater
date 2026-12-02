@@ -9,6 +9,125 @@ import type {
 	ValencyPattern,
 } from "./types.js";
 import { allowedComplementKinds } from "./valency-policy.js";
+import {
+	adverbialStandInValues,
+	clauseFormValues,
+	predicativeMarkerValues,
+} from "./vocabulary.js";
+
+const germanStandIns: ReadonlySet<string> = new Set(adverbialStandInValues);
+const germanPredicativeMarkers: ReadonlySet<string> = new Set(
+	predicativeMarkerValues,
+);
+const germanClauseForms: ReadonlySet<string> = new Set(clauseFormValues);
+
+type ComplementLanguageCheck = (
+	complement: ValencyComplement,
+	path: Path,
+) => ParsingError | undefined;
+
+/**
+ * Per-language complement shape checks over the shared `ValencyComplement`
+ * union so one language's complement payload (such as German `governedCase`,
+ * `standIn`, `marker`, or `form`) can never leak into another language's
+ * Reading even when both languages allow the same complement `kind`.
+ */
+const complementLanguageChecks: {
+	readonly [L in Dumling.Language]: ComplementLanguageCheck;
+} = {
+	de(complement, path) {
+		switch (complement.kind) {
+			case "Preposition":
+				return "governedCase" in complement
+					? undefined
+					: issue(
+							path,
+							"A German Preposition complement names its governedCase",
+						);
+			case "Reflexive":
+				return "governedCase" in complement
+					? undefined
+					: issue(
+							path,
+							"A German Reflexive names its case; another language's names none",
+						);
+			case "Adverbial":
+				return germanStandIns.has(complement.standIn)
+					? undefined
+					: issue(
+							[...path, "standIn"],
+							`Unsupported German Adverbial stand-in: ${complement.standIn}`,
+						);
+			case "Predicative":
+				return germanPredicativeMarkers.has(complement.marker)
+					? undefined
+					: issue(
+							[...path, "marker"],
+							`Unsupported German Predicative marker: ${complement.marker}`,
+						);
+			case "Clause":
+				return germanClauseForms.has(complement.form)
+					? undefined
+					: issue(
+							[...path, "form"],
+							`Unsupported German Clause form: ${complement.form}`,
+						);
+			case "Case":
+				return undefined;
+			default:
+				return issue(
+					[...path, "kind"],
+					`German Readings take no ${complement.kind} complement`,
+				);
+		}
+	},
+	en(complement, path) {
+		switch (complement.kind) {
+			case "Preposition":
+				return "governedCase" in complement
+					? issue(
+							path,
+							"An English Preposition complement names no governedCase",
+						)
+					: undefined;
+			case "Reflexive":
+				return "governedCase" in complement
+					? issue(
+							path,
+							"A German Reflexive names its case; another language's names none",
+						)
+					: undefined;
+			case "Subject":
+			case "DirectObject":
+			case "IndirectObject":
+				return undefined;
+			default:
+				return issue(
+					[...path, "kind"],
+					`English Readings take no ${complement.kind} complement`,
+				);
+		}
+	},
+	he(complement, path) {
+		switch (complement.kind) {
+			case "Preposition":
+				return "governedCase" in complement
+					? issue(
+							path,
+							"A Hebrew Preposition complement names no governedCase",
+						)
+					: undefined;
+			case "Subject":
+			case "DirectObject":
+				return undefined;
+			default:
+				return issue(
+					[...path, "kind"],
+					`Hebrew Readings take no ${complement.kind} complement`,
+				);
+		}
+	},
+};
 
 /**
  * A complement the source's route allows. A Preposition complement names an
@@ -33,14 +152,11 @@ function parseValencyComplement<R extends Dumling.Reading>(
 			[...path, "kind"],
 			`${family} ${kind} Readings take no ${complement.kind} complement`,
 		);
-	if (
-		complement.kind === "Reflexive" &&
-		"governedCase" in complement !== (language === "de")
-	)
-		return issue(
-			path,
-			"A German Reflexive names its case; another language's names none",
-		);
+	const languageFailure = complementLanguageChecks[language](
+		complement,
+		path,
+	);
+	if (languageFailure) return languageFailure;
 	if (!("preposition" in complement) || complement.preposition === undefined)
 		return complement;
 	const preposition = parsePreposition(source, complement.preposition, [
@@ -98,12 +214,41 @@ const onceInPattern: ReadonlySet<ValencyComplement["kind"]> = new Set([
 	"IndirectObject",
 ]);
 
+type PatternLanguageCheck = (
+	pattern: ValencyPattern,
+	path: Path,
+) => ParsingError | undefined;
+
+/**
+ * Per-language pattern-level invariants (e.g., German `Nom` stands only first
+ * in a Valency Pattern, as its subject).
+ */
+const patternLanguageChecks: {
+	readonly [L in Dumling.Language]?: PatternLanguageCheck;
+} = {
+	de(pattern, path) {
+		for (const [index, complement] of pattern.entries()) {
+			if (
+				index > 0 &&
+				complement.kind === "Case" &&
+				complement.governedCase === "Nom"
+			)
+				return issue(
+					[...path, index, "governedCase"],
+					"A Nom Case complement stands only first in a Valency Pattern, as its subject",
+				);
+		}
+		return undefined;
+	},
+};
+
 /**
  * Checks structural invariants of one concrete pattern: at most one Reflexive
- * per pattern, and a German Nom only at index 0 (the subject position).
+ * per pattern universally, plus any language-specific pattern invariants.
  */
 function checkPatternInvariants(
 	pattern: ValencyPattern,
+	language: Dumling.Language,
 	path: Path,
 ): ParsingError | undefined {
 	let seenReflexive = false;
@@ -116,17 +261,8 @@ function checkPatternInvariants(
 				);
 			seenReflexive = true;
 		}
-		if (
-			index > 0 &&
-			complement.kind === "Case" &&
-			complement.governedCase === "Nom"
-		)
-			return issue(
-				[...path, index, "governedCase"],
-				"A Nom Case complement stands only first in a Valency Pattern, as its subject",
-			);
 	}
-	return undefined;
+	return patternLanguageChecks[language]?.(pattern, path);
 }
 
 /**
@@ -144,7 +280,6 @@ export function parseValencyPattern<R extends Dumling.Reading>(
 	const key = structuralKeys();
 	const complements: ValencyComplement[] = [];
 	const seenOnce = new Set<string>();
-	let seenReflexive = false;
 	for (const [index, value] of pattern.entries()) {
 		const complementPath = [...path, index];
 		const complement = parseValencyComplement(
@@ -153,14 +288,6 @@ export function parseValencyPattern<R extends Dumling.Reading>(
 			complementPath,
 		);
 		if (complement instanceof ParsingError) return complement;
-		if (complement.kind === "Reflexive") {
-			if (seenReflexive)
-				return issue(
-					complementPath,
-					"A Valency Pattern has at most one Reflexive",
-				);
-			seenReflexive = true;
-		}
 		if (onceInPattern.has(complement.kind)) {
 			const identity = key(complement);
 			if (seenOnce.has(identity))
@@ -170,17 +297,14 @@ export function parseValencyPattern<R extends Dumling.Reading>(
 				);
 			seenOnce.add(identity);
 		}
-		if (
-			index > 0 &&
-			complement.kind === "Case" &&
-			complement.governedCase === "Nom"
-		)
-			return issue(
-				[...complementPath, "governedCase"],
-				"A Nom Case complement stands only first in a Valency Pattern, as its subject",
-			);
 		complements.push(complement);
 	}
+	const invariantFailure = checkPatternInvariants(
+		complements,
+		source.lemma.language,
+		path,
+	);
+	if (invariantFailure) return invariantFailure;
 	return complements;
 }
 
@@ -214,13 +338,14 @@ export function parseValencyFrame<R extends Dumling.Reading>(
 
 export function checkValencyFrameInvariants(
 	frame: ValencyFrame,
+	language: Dumling.Language,
 	path: Path,
 ): ParsingError | undefined {
 	const key = structuralKeys();
 	const seen = new Set<string>();
 	for (const [index, pattern] of frame.entries()) {
 		const patternPath = [...path, index];
-		const failure = checkPatternInvariants(pattern, patternPath);
+		const failure = checkPatternInvariants(pattern, language, patternPath);
 		if (failure) return failure;
 		const identity = key(pattern);
 		if (seen.has(identity))

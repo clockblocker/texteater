@@ -74,6 +74,7 @@ const morphemeSpellings: Readonly<
 	Ending: { pattern: /^-.*[^-]$/u, example: "-en" },
 	Interfix: { pattern: /^-.+-$/u, example: "-e-" },
 	Root: { pattern: /^[^-](?:.*[^-])?$/u, example: "spann" },
+	Transfix: { pattern: /^[^-](?:.*[^-])?$/u, example: "התפעל" },
 };
 
 /** Letters with umlauts and Hebrew final forms folded to their base letter. */

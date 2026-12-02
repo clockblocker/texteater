@@ -61,12 +61,14 @@ describe("the German authored inventory", () => {
 	});
 
 	test("every Valency Frame takes cases the ADP Case Table allows", () => {
-		const failures = authoredMembers.flatMap((member) =>
-			frameAdpositionCaseIssues(member.knowledge.valency ?? []).map(
-				(found) =>
-					`${name(member)}: valency.${found.path}: ${found.message}`,
-			),
-		);
+		const failures = authoredMembers
+			.filter((member) => member.lemma.language === "de")
+			.flatMap((member) =>
+				frameAdpositionCaseIssues(member.knowledge.valency ?? []).map(
+					(found) =>
+						`${name(member)}: valency.${found.path}: ${found.message}`,
+				),
+			);
 		expect(failures).toEqual([]);
 	});
 

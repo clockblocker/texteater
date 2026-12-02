@@ -14,23 +14,19 @@ export type SyncretismIssue = {
 	readonly message: string;
 };
 
-/**
- * A Syncretism is generated, never authored (system ADR 0046). An
- * Attestation whose Lemma lists the features it leaves open must store the
- * whole Syncretism, with its units, exactly as the inventory generates it
- * with that identity. Its view, without units, is what a classifier answers,
- * not what gold stores. A hand-built Syncretism would otherwise pass, because
- * the authored-Reading check lets through any Lemma no member is. A stem's
- * Surface Syncretism is checked against the stem cells the inventory
- * generates it from.
- */
-export function attestationSyncretismIssues(
-	attestation: Dumling.Attestation,
+type SyncretismChecker<L extends Dumling.Language> = {
+	readonly lemma: (lemma: Dumling.Lemma<L>) => SyncretismIssue[];
+	readonly surface: (surface: Dumling.Surface<L>) => SyncretismIssue[];
+};
+
+type Bag = Readonly<Record<string, unknown>>;
+function bagOf(surface: Dumling.Surface): Bag {
+	return inflectionalBagOf(surface) ?? {};
+}
+
+function germanLemmaSyncretismIssues(
+	lemma: Dumling.Lemma<"de">,
 ): SyncretismIssue[] {
-	const { surface } = attestation;
-	if (isSyncreticUnit(surface)) return surfaceSyncretismIssues(surface);
-	const { lemma } = surface;
-	if (!isSyncreticUnit(lemma)) return [];
 	const issue = (message: string) => [{ path: "surface.lemma", message }];
 	if (!isSyncretism(lemma))
 		return issue(
@@ -48,11 +44,6 @@ export function attestationSyncretismIssues(
 	return [];
 }
 
-type Bag = Readonly<Record<string, unknown>>;
-function bagOf(surface: Dumling.Surface): Bag {
-	return inflectionalBagOf(surface) ?? {};
-}
-
 /**
  * A stem's Surface Syncretism (system ADR 0046) is stored whole, and its
  * units are exactly the cells the inventory generates for its Lemma,
@@ -61,7 +52,9 @@ function bagOf(surface: Dumling.Surface): Bag {
  * alles and allem attest their Neut cell instead (Rule
  * de/standalone-alles-means-everything).
  */
-function surfaceSyncretismIssues(surface: Dumling.Surface): SyncretismIssue[] {
+function germanSurfaceSyncretismIssues(
+	surface: Dumling.Surface<"de">,
+): SyncretismIssue[] {
 	const issue = (message: string) => [{ path: "surface", message }];
 	if (!isSyncretism(surface))
 		return issue(
@@ -91,4 +84,55 @@ function surfaceSyncretismIssues(surface: Dumling.Surface): SyncretismIssue[] {
 			"Store the stem Surface Syncretism with the cells the inventory generates, open in gender alone (ADR 0046)",
 		);
 	return [];
+}
+
+const syncretismCheckers: {
+	readonly [L in Dumling.Language]?: SyncretismChecker<L>;
+} = {
+	de: {
+		lemma: germanLemmaSyncretismIssues,
+		surface: germanSurfaceSyncretismIssues,
+	},
+};
+
+/**
+ * A Syncretism is generated, never authored (system ADR 0046). An
+ * Attestation whose Lemma lists the features it leaves open must store the
+ * whole Syncretism, with its units, exactly as its language's inventory
+ * generates it with that identity. A stem's Surface Syncretism is checked
+ * against the stem cells its language's inventory generates it from.
+ */
+export function attestationSyncretismIssues(
+	attestation: Dumling.Attestation,
+): SyncretismIssue[] {
+	const { surface } = attestation;
+	if (isSyncreticUnit(surface)) {
+		const checker = syncretismCheckers[surface.language];
+		if (!checker)
+			return [
+				{
+					path: "surface",
+					message: `No Syncretism inventory is defined for ${surface.language} (ADR 0046)`,
+				},
+			];
+		// Sound: `checker` was looked up by `surface.language`, matching its
+		// concrete language parameter `L`, which TS can't correlate generically.
+		return (
+			checker.surface as (value: Dumling.Surface) => SyncretismIssue[]
+		)(surface);
+	}
+	const { lemma } = surface;
+	if (!isSyncreticUnit(lemma)) return [];
+	const checker = syncretismCheckers[lemma.language];
+	if (!checker)
+		return [
+			{
+				path: "surface.lemma",
+				message: `No Syncretism inventory is defined for ${lemma.language} (ADR 0046)`,
+			},
+		];
+	// Sound: `checker` was looked up by `lemma.language`, matching its `L`.
+	return (checker.lemma as (value: Dumling.Lemma) => SyncretismIssue[])(
+		lemma,
+	);
 }

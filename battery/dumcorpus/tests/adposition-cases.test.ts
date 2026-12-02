@@ -515,3 +515,20 @@ test("a caseless Reflexive names the case its fixed phrase's preposition shows (
 		},
 	]);
 });
+
+test("frameAdpositionCaseIssues ignores non-German prepositions", () => {
+	const beside = {
+		unitKind: "Lemma",
+		language: "en",
+		family: "Lexeme",
+		kind: "ADP",
+		canonicalForm: "beside",
+		coreFeatures: { abbr: null, extPos: null },
+	};
+	expect(
+		frameAdpositionCaseIssues([
+			[{ kind: "Preposition", preposition: beside }],
+			[{ kind: "Reflexive", preposition: beside }],
+		] as unknown as Dumrel.ValencyFrame),
+	).toEqual([]);
+});

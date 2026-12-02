@@ -124,16 +124,7 @@ function parseLanguageRoute<
 	name: Name,
 	language: Language,
 ): DumdictParse<LanguageParserOutput<Name, Language>> {
-	const parsed = (() => {
-		switch (language) {
-			case "de":
-				return parseDumdictRoute(input, `${name}:de`);
-			case "en":
-				return parseDumdictRoute(input, `${name}:en`);
-			case "he":
-				return parseDumdictRoute(input, `${name}:he`);
-		}
-	})();
+	const parsed = parseDumdictRoute(input, `${name}:${language}`);
 	// The generated route proof binds every concrete key to its actual canonical
 	// z.output. TypeScript cannot reduce the same mapping for a generic language,
 	// so this is the sole parser-internal reconstruction of that proven relation.

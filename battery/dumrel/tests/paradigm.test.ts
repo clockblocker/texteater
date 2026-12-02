@@ -449,8 +449,73 @@ describe("the Paradigm Policy", () => {
 			{ language: "de", family: "Lexeme", kind: "ADJ" },
 			{ language: "de", family: "Locution", kind: "VERB" },
 			{ language: "en", family: "Lexeme", kind: "NOUN" },
+			{ language: "he", family: "Lexeme", kind: "NOUN" },
+			{ language: "he", family: "Lexeme", kind: "VERB" },
 		] as const)
 			expect(paradigmDimensions(route)).toEqual([]);
+	});
+
+	test("every dimension declared by a German route has a working rule", () => {
+		const validByDimension: Readonly<
+			Record<Dumrel.DimensionId, readonly [Dumling.Lemma, string]>
+		> = {
+			plural: [noun("Bank", "Fem"), "Bänke"],
+			preterite: [verb("fahren"), "fuhr"],
+			present1: [verb("fahren"), "fahre"],
+			present2: [verb("fahren"), "fährst"],
+			present3: [verb("fahren"), "fährt"],
+			pastParticiple: [verb("fahren"), "gefahren"],
+			subjunctivePast: [verb("fahren"), "führe"],
+		};
+		const routes = [noun("Bank", "Fem"), verb("fahren")] as const;
+		for (const lemma of routes) {
+			const dims = paradigmDimensions(lemma);
+			expect(dims.length).toBeGreaterThan(0);
+			for (const dimension of dims) {
+				const [, validForm] = validByDimension[dimension];
+				const accepted = parseParadigmChange({
+					lemma,
+					change: {
+						kind: "Contribute",
+						dimension,
+						value: validForm,
+						provenance: "Produced",
+					},
+				});
+				expect(accepted.success).toBe(true);
+				expect(variantIdOf(lemma, dimension, validForm)).toBe(
+					validForm.toLocaleLowerCase("de"),
+				);
+			}
+		}
+		// A route with no paradigm rejects every dimension with the missing-dimension error.
+		const englishNoun: Dumling.Lemma = {
+			unitKind: "Lemma",
+			language: "en",
+			family: "Lexeme",
+			kind: "NOUN",
+			canonicalForm: "book",
+			coreFeatures: {
+				abbr: null,
+				extPos: null,
+				numForm: null,
+				numType: null,
+			},
+		};
+		const rejected = parseParadigmChange({
+			lemma: englishNoun,
+			change: {
+				kind: "Contribute",
+				dimension: "plural",
+				value: "books",
+				provenance: "Produced",
+			},
+		});
+		expect(rejected.success).toBe(false);
+		if (!rejected.success)
+			expect(rejected.error.issues[0]?.message).toContain(
+				"has no plural dimension",
+			);
 	});
 
 	test("principal parts are no Reading Knowledge aspect a route requests", () => {

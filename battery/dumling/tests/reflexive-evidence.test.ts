@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
 import { parseUnit } from "../src/index.js";
+import {
+	checkCaselessValencyAttestation,
+	isCaselessValencyAttestation,
+} from "../src/validation/evidence-semantics.js";
 
 const lemma = (kind: "VERB" | "ADJ", canonicalForm: string) => ({
 	unitKind: "Lemma",
@@ -153,4 +157,66 @@ test("a Reflexive inside a fixed phrase names the preposition it follows (ADR 00
 		expect(
 			parseUnit({ ...erinnert, valencyEvidence: [invalid] }).success,
 		).toBe(false);
+});
+
+test("caseless valency evidence accepts a member-backed Reflexive and custom preposition matcher", () => {
+	const base = {
+		surface: { language: "en" as const },
+		members: [
+			{ attested: "prides", orthography: "Standard" },
+			{ attested: "himself", orthography: "Standard" },
+			{ attested: "ON", orthography: "Standard" },
+		],
+	};
+	const onSlot = {
+		member: 2,
+		complement: {
+			kind: "Preposition" as const,
+			preposition: { canonicalForm: "On" },
+		},
+	};
+	const reflSlot = {
+		member: 1,
+		complement: { kind: "Reflexive" as const },
+	};
+	// Symmetric case folding on both attested word and canonicalForm, plus member-backed Reflexive.
+	expect(
+		isCaselessValencyAttestation({
+			...base,
+			valencyEvidence: [reflSlot, onSlot],
+		}),
+	).toBe(true);
+	// Missing member, out-of-bounds member, or duplicate Reflexive must fail.
+	for (const bad of [
+		[{ member: null, complement: { kind: "Reflexive" as const } }],
+		[{ member: 9, complement: { kind: "Reflexive" as const } }],
+		[reflSlot, { member: 0, complement: { kind: "Reflexive" as const } }],
+	])
+		expect(
+			isCaselessValencyAttestation({ ...base, valencyEvidence: bad }),
+		).toBe(false);
+	// Custom preposition matcher allows pronominal adverbs (e.g., erop matching op).
+	const pronominal = {
+		surface: { language: "en" as const },
+		members: [
+			{ attested: "wacht", orthography: "Standard" },
+			{ attested: "erop", orthography: "Standard" },
+		],
+		valencyEvidence: [
+			{
+				member: 1,
+				complement: {
+					kind: "Preposition" as const,
+					preposition: { canonicalForm: "op" },
+				},
+			},
+		],
+	};
+	expect(isCaselessValencyAttestation(pronominal)).toBe(false);
+	expect(
+		checkCaselessValencyAttestation(
+			pronominal,
+			(word, prep) => word === prep || word === `er${prep}`,
+		),
+	).toBe(true);
 });

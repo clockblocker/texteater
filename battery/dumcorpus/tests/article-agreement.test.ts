@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { parseUnit } from "dumling";
 import type * as Dumling from "dumling/types";
+import { headAgreement } from "../src/article-evidence.js";
 import { languageAttestationIssues } from "../src/attestation-checks.js";
 import { germanArticleCell } from "../src/inventories/de/article-cells.js";
 
@@ -415,4 +416,52 @@ test("a NOUN Locution's article agrees with its Core gender (system ADR 0040)", 
 	]);
 	// A Locution recorded before it could own an article names no evidence.
 	expect(issues(walk("a", "Sing", {}))).toEqual([]);
+});
+
+test("headAgreement preserves plural gender and plain-array gender sets while German drops plural gender", () => {
+	// German plural keeps its Lemma gender in shared headAgreement; German's
+	// checker is what discards gender in the plural.
+	const parsedHouses = attest({
+		surface: houses,
+		members: [standard("die"), standard("Häuser")],
+		articleEvidence: { kind: "Owned", member: 0 },
+		valencyEvidence: [],
+	});
+	expect(headAgreement(parsedHouses.surface)).toEqual({
+		case: "Nom",
+		number: "Plur",
+		gender: "Neut",
+	});
+	expect(issues(parsedHouses)).toEqual([]);
+
+	// Hebrew noun with plain-array gender set ["Fem", "Masc"] in the plural.
+	const derech = attest({
+		surface: {
+			unitKind: "Surface",
+			language: "he",
+			normalizedSurface: "דרכים",
+			spelling: { kind: "Canonical" },
+			surfaceFeatures: null,
+			lemma: {
+				unitKind: "Lemma",
+				language: "he",
+				family: "Lexeme",
+				kind: "NOUN",
+				canonicalForm: "דרך",
+				coreFeatures: { abbr: null, gender: ["Fem", "Masc"] },
+			},
+			inflectionalFeatures: {
+				definite: null,
+				number: "Plur",
+			},
+		},
+		members: [standard("דרכים")],
+		articleEvidence: null,
+		valencyEvidence: [],
+	});
+	expect(headAgreement(derech.surface)).toEqual({
+		case: null,
+		number: "Plur",
+		gender: ["Fem", "Masc"],
+	});
 });

@@ -14,7 +14,9 @@ export type AdpositionCaseIssue = {
 	readonly message: string;
 };
 
-type AdpositionLemma = Parameters<typeof germanAdpositionEntry>[0];
+type AdpositionLemma = Parameters<typeof germanAdpositionEntry>[0] & {
+	readonly language?: string;
+};
 type Complement =
 	| { readonly kind: "Case"; readonly governedCase: string }
 	| {
@@ -51,6 +53,7 @@ function caseIssue(
 	grammaticalCase: string | undefined,
 	paths: { lemma: string; case: string },
 ): AdpositionCaseIssue[] {
+	if (lemma.language !== undefined && lemma.language !== "de") return [];
 	const entry = germanAdpositionEntry(lemma);
 	if (!entry)
 		return [
@@ -105,6 +108,8 @@ function prepositionIssue(
 	)
 		return [];
 	const { preposition } = complement;
+	if (preposition.language !== undefined && preposition.language !== "de")
+		return [];
 	const unlisted = caseIssue(preposition, undefined, {
 		lemma: `${path}.preposition`,
 		case: "",

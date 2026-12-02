@@ -1,4 +1,4 @@
-import { foldCase, zeroEndingCanonicalForm } from "dumling";
+import { foldCase, parseUnit, zeroEndingCanonicalForm } from "dumling";
 import type * as Dumling from "dumling/types";
 import type {
 	BreakdownPiece,
@@ -61,9 +61,41 @@ export type ShownMorpheme =
 /** Real chains are short; a longer one is a cycle or bad data. */
 const maxDepth = 8;
 
-/** Letters as shown letters compare to a part's: case and umlaut aside (ADR 0050). */
+const hebrewFinalFolds: Readonly<Record<string, string>> = {
+	ך: "כ",
+	ם: "מ",
+	ן: "נ",
+	ף: "פ",
+	ץ: "צ",
+};
+
+/** Letters as shown letters compare to a part's: case, marks and Hebrew finals aside (ADR 0050). */
 const fold = (text: string, language: Dumling.Language) =>
-	foldCase(text, language).normalize("NFD").replace(/\p{M}/gu, "");
+	foldCase(text, language)
+		.normalize("NFD")
+		.replace(/\p{M}/gu, "")
+		.replace(/[ךםןףץ]/gu, (letter) => hebrewFinalFolds[letter] ?? letter);
+
+const endingKindByLanguage = new Map<Dumling.Language, boolean>();
+
+/**
+ * Whether `language` defines a `Morpheme/Ending` route in Dumling (German
+ * does; Hebrew uses `Transfix` and has no `Ending`).
+ */
+function hasEndingKind(language: Dumling.Language): boolean {
+	const cached = endingKindByLanguage.get(language);
+	if (cached !== undefined) return cached;
+	const supported = parseUnit({
+		unitKind: "Lemma",
+		language,
+		family: "Morpheme",
+		kind: "Ending",
+		canonicalForm: zeroEndingCanonicalForm,
+		coreFeatures: {},
+	}).success;
+	endingKindByLanguage.set(language, supported);
+	return supported;
+}
 
 const isEnding = (piece: ShownMorpheme) =>
 	piece.kind === "Morpheme" &&
@@ -119,8 +151,71 @@ function alignFromStart(
 	return position === shown.length ? result : undefined;
 }
 
-/** Vowels a stem may alternate (`sing`, `sang`, `sung`). */
-const vowels = "aeiouäöüy";
+export type RootMatcherRule = {
+	/** Folded vowel letters (marks already stripped by `fold`). */
+	readonly vowels: string;
+	readonly vowelDigraphs?: readonly string[];
+	readonly consonantAlternations?: Readonly<Record<string, string>>;
+};
+
+const defaultRootMatcher: RootMatcherRule = {
+	vowels: "aeiouy",
+};
+
+const rootMatcherByLanguage: Readonly<
+	Partial<Record<Dumling.Language, RootMatcherRule>>
+> = {
+	de: defaultRootMatcher,
+};
+
+/**
+ * Builds a regex source matching a Root's consonant skeleton while allowing
+ * consecutive vowel runs (single vowels or multi-letter digraphs such as Dutch
+ * `ij`) to alternate symmetrically, and wrapping any consonant alternation
+ * group in `(?:...)` so `|` never splits the surrounding pattern.
+ */
+export function buildRootPattern(
+	rootLetters: string,
+	language: Dumling.Language,
+	rule: RootMatcherRule = rootMatcherByLanguage[language] ??
+		defaultRootMatcher,
+): string {
+	const digraphs = rule.vowelDigraphs ?? [];
+	const vowelUnits = [
+		...digraphs.map((unit) => unit.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")),
+		...(rule.vowels.length > 0
+			? [`[${rule.vowels.replace(/[\\\]^-]/gu, "\\$&")}]`]
+			: []),
+	];
+	const vowelAtom =
+		vowelUnits.length > 0 ? `(?:${vowelUnits.join("|")})+` : "";
+	const folded = fold(rootLetters, language);
+	const parts: string[] = [];
+	let inVowelRun = false;
+	for (let index = 0; index < folded.length; ) {
+		const digraph = digraphs.find((unit) => folded.startsWith(unit, index));
+		if (digraph !== undefined) {
+			if (!inVowelRun && vowelAtom.length > 0) parts.push(vowelAtom);
+			inVowelRun = true;
+			index += digraph.length;
+			continue;
+		}
+		const codePoint = folded.codePointAt(index);
+		if (codePoint === undefined) break;
+		const letter = String.fromCodePoint(codePoint);
+		if (rule.vowels.includes(letter)) {
+			if (!inVowelRun && vowelAtom.length > 0) parts.push(vowelAtom);
+			inVowelRun = true;
+		} else {
+			inVowelRun = false;
+			const alternation = rule.consonantAlternations?.[letter];
+			if (alternation !== undefined) parts.push(`(?:${alternation})`);
+			else parts.push(letter.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"));
+		}
+		index += letter.length;
+	}
+	return parts.join("");
+}
 
 /**
  * A Source's base found inside the word by its Root alone, its vowels
@@ -141,13 +236,7 @@ function alignByRoot(
 	);
 	const [root] = roots;
 	if (roots.length !== 1 || root === undefined) return undefined;
-	const pattern = [...fold(root.letters, language)]
-		.map((letter) =>
-			vowels.includes(letter)
-				? `[${vowels}]+`
-				: letter.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&"),
-		)
-		.join("");
+	const pattern = buildRootPattern(root.letters, language);
 	const folded = fold(shown, language);
 	const matches = [...folded.matchAll(new RegExp(pattern, "gu"))];
 	const [match] = matches;
@@ -249,9 +338,11 @@ function walked(
 			const { letters, target } = piece;
 			if (target === undefined)
 				// Only a word's citation ending, last, is filler with letters
-				// (ADR 0050); the walk labels it the Ending it is.
+				// (ADR 0050); the walk labels it the Ending it is when the
+				// language has a Morpheme/Ending route.
 				return index === constituents.length - 1 &&
-					/\p{L}/u.test(letters)
+					/\p{L}/u.test(letters) &&
+					hasEndingKind(walk.language)
 					? [
 							{
 								kind: "Morpheme",
@@ -276,8 +367,8 @@ function walked(
 
 /** The Unit Shadow of an Ending Morpheme of `language`. */
 function endingOf(language: Dumling.Language, canonicalForm: string) {
-	// Sound: every language's Morpheme route has the Ending Kind's Shadow
-	// shape; a language that picks no Ending never stores a filler ending.
+	// Sound: every caller guards `endingOf` with `hasEndingKind(language)`, so
+	// `language` is guaranteed to define a `Morpheme/Ending` route.
 	return {
 		language,
 		family: "Morpheme",
@@ -331,7 +422,7 @@ export function propagateMorphemes(
 	const last = shown.at(-1);
 	if (last !== undefined && (isEnding(last) || last.kind === "Unsplit"))
 		return shown;
-	return policy.zeroEndingKinds.has(kind)
+	return policy.zeroEndingKinds.has(kind) && hasEndingKind(language)
 		? [
 				...shown,
 				{

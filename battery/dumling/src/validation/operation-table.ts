@@ -54,7 +54,7 @@ const universalOperations = [
 		implementation: isCaselessValencyAttestation,
 		error: caselessValencyAttestationError,
 		name: "dumling.caseless-valency.attestation",
-		version: 1,
+		version: 2,
 	},
 	{
 		construct: "custom",
@@ -103,7 +103,7 @@ const universalOperations = [
 		implementation: isLemmaSyncretism,
 		error: lemmaSyncretismError,
 		name: "dumling.syncretism.lemma",
-		version: 1,
+		version: 2,
 	},
 	{
 		construct: "custom",
@@ -117,7 +117,7 @@ const universalOperations = [
 		implementation: isSurfaceSyncretism,
 		error: surfaceSyncretismError,
 		name: "dumling.syncretism.surface",
-		version: 1,
+		version: 2,
 	},
 	{
 		construct: "custom",

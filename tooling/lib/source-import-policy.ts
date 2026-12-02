@@ -23,7 +23,7 @@ import {
 	type ModuleBoundary,
 	mayLoadCodegenOnlyEntry,
 	moduleBoundaries,
-	runtimeCorpusEntry,
+	runtimeCorpusEntries,
 	toolingReaches,
 } from "./source-import-rules";
 import { stringRecord, type Workspace } from "./workspaces";
@@ -352,7 +352,7 @@ function checkWorkspacePackageImport(
 	}
 	if (loadsCorpusOutsideRuntimeEntry(importer, specifier, reference)) {
 		report(
-			`runtime code may load only ${runtimeCorpusEntry}; the gold loader and review tooling are for development and evaluation`,
+			`runtime code may load only ${[...runtimeCorpusEntries].join(" or ")}; the gold loader and review tooling are for development and evaluation`,
 		);
 	}
 	if (target.dir === context.workspace.dir) return { edges, issues };

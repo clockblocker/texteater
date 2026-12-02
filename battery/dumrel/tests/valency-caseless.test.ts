@@ -281,6 +281,7 @@ test("an English pattern takes only its route's English complements", () => {
 		aufAcc,
 		al,
 		{ ...on, governedCase: "Acc" },
+		{ kind: "Reflexive", governedCase: "Acc" },
 		{ kind: "Clause", form: "Dass" },
 		{ ...on, preposition: { ...onLemma, language: "de" } },
 	] as unknown[])
@@ -290,6 +291,50 @@ test("an English pattern takes only its route's English complements", () => {
 				knowledge: { valency: [[complement]] },
 			} as never).success,
 		).toBe(false);
+	// German Readings reject caseless Preposition and caseless Reflexive complements.
+	for (const complement of [
+		{ kind: "Preposition", preposition: aufLemma },
+		{ kind: "Reflexive" },
+	] as unknown[])
+		expect(
+			parseReadingKnowledge({
+				source: wartenReading,
+				knowledge: { valency: [[complement]] },
+			} as never).success,
+		).toBe(false);
+	// English fixed-phrase Reflexive with an English preposition passes; foreign preposition fails.
+	const besideLemma = {
+		...onLemma,
+		canonicalForm: "beside",
+	} as const;
+	const beBesideReading = {
+		unitKind: "Reading",
+		lemma: {
+			unitKind: "Lemma",
+			language: "en",
+			family: "Locution",
+			kind: "VERB",
+			canonicalForm: "be beside",
+			coreFeatures: {},
+		},
+		emojiDescription: "🤯",
+	} as const satisfies Dumling.Reading<"en", "Locution", "VERB">;
+	expect(
+		parseReadingKnowledge({
+			source: beBesideReading,
+			knowledge: {
+				valency: [[{ kind: "Reflexive", preposition: besideLemma }]],
+			},
+		}).success,
+	).toBe(true);
+	expect(
+		parseReadingKnowledge({
+			source: beBesideReading,
+			knowledge: {
+				valency: [[{ kind: "Reflexive", preposition: aufLemma }]],
+			},
+		} as never).success,
+	).toBe(false);
 	// Neither German nor Hebrew has an IndirectObject.
 	for (const source of [wartenReading, samachReading])
 		expect(

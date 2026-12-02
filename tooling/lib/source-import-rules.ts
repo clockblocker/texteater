@@ -14,6 +14,7 @@ export interface ModuleBoundary {
 	from?: RegExp;
 	fromNot?: RegExp;
 	to: RegExp;
+	allow?: (importer: string, target: string) => boolean;
 	allowTypeOnly?: boolean;
 }
 
@@ -99,14 +100,25 @@ export const moduleBoundaries = new Map<string, readonly ModuleBoundary[]>([
 				comment:
 					"Universal Note rendering must not depend on a language module.",
 				from: /^app\/tf-demo\/src\/notes\/universal\//,
-				to: /^app\/tf-demo\/src\/notes\/de\//,
+				to: /^app\/tf-demo\/src\/notes\/(?!universal\/)[^/]+\//,
 			},
 			{
-				name: "tf-demo-german-renderer-overrides-are-private",
+				name: "tf-demo-language-renderer-overrides-are-private",
 				comment:
-					"Private German renderer leaves may only be imported by the auditable German registry.",
-				fromNot: /^app\/tf-demo\/src\/notes\/de\/registry\.ts$/,
-				to: /^app\/tf-demo\/src\/notes\/de\/block-renderer-overrides\//,
+					"Private language renderer leaves may only be imported by their own language's registry.",
+				to: /^app\/tf-demo\/src\/notes\/([^/]+)\/block-renderer-overrides\//,
+				allow: (importer, target) => {
+					const language =
+						/^app\/tf-demo\/src\/notes\/([^/]+)\/block-renderer-overrides\//.exec(
+							target,
+						)?.[1];
+					return (
+						language !== undefined &&
+						language !== "universal" &&
+						importer ===
+							`app/tf-demo/src/notes/${language}/registry.ts`
+					);
+				},
 			},
 		],
 	],
@@ -124,6 +136,7 @@ export function breaksBoundary(
 	if (boundary.from && !boundary.from.test(importer)) return false;
 	if (boundary.fromNot?.test(importer)) return false;
 	if (!boundary.to.test(target)) return false;
+	if (boundary.allow?.(importer, target)) return false;
 	return !(boundary.allowTypeOnly && reference.typeOnly);
 }
 
@@ -178,13 +191,17 @@ export function mayLoadCodegenOnlyEntry(
 }
 
 /**
- * The one dumcorpus entry runtime code may load: the Authored Inventories,
- * which read no files and load no Zod (ADR 0025). The package root carries
- * the gold loader, which reads records with `node:fs`, and the review
- * tooling; both are for development and evaluation only. Type-only imports
- * erase, so runtime code may still name a corpus type.
+ * The dumcorpus entries runtime code may load: the Authored Inventories
+ * (ADR 0025) and the Inflection Packs (ADR 0049), neither of which reads
+ * files or loads Zod. The package root carries the gold loader, which reads
+ * records with `node:fs`, and the review tooling; both are for development
+ * and evaluation only. Type-only imports erase, so runtime code may still
+ * name a corpus type.
  */
-export const runtimeCorpusEntry = "dumcorpus/inventories";
+export const runtimeCorpusEntries = new Set([
+	"dumcorpus/inventories",
+	"dumcorpus/inflection",
+]);
 const runtimeCorpusConsumers = [
 	/^battery\/dumdict\/src\//,
 	/^app\/tf-demo\/(?:convex|server)\//,
@@ -199,7 +216,7 @@ export function loadsCorpusOutsideRuntimeEntry(
 ): boolean {
 	return (
 		(specifier === "dumcorpus" || specifier.startsWith("dumcorpus/")) &&
-		specifier !== runtimeCorpusEntry &&
+		!runtimeCorpusEntries.has(specifier) &&
 		!reference.typeOnly &&
 		runtimeCorpusConsumers.some((consumer) => consumer.test(importer))
 	);

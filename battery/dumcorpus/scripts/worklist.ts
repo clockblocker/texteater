@@ -5,13 +5,15 @@
  * records stop at each layer, the imported cases per source file, and last
  * the Rules whose statement is too long.
  *
- *   bun run worklist
+ *   bun run worklist [--language <lang>]
  */
+import type * as Dumling from "dumling/types";
 import { longStatements, rulesNeedingRecords } from "../src/check-rules.js";
 import {
 	germanOpenSplits,
 	germanSplitRulings,
 } from "../src/de/worklist/identity-split-rulings.js";
+import { isLanguage } from "../src/ids.js";
 import { annotationLayers, layerRank } from "../src/layers.js";
 import { loadSpecRecords, loadSpecWorklist } from "../src/load.js";
 import { rules } from "../src/rules.js";
@@ -20,6 +22,8 @@ import { uncitedRecordsByStatus } from "../src/worklist/evidence-gaps.js";
 import {
 	formatIdentity,
 	identitySplits,
+	type OpenSplit,
+	type SplitRuling,
 	type SplitSort,
 	sortSplit,
 	splitsFamilyOrKind,
@@ -27,10 +31,51 @@ import {
 import { germanKeptValues } from "../src/worklist/kept-values.js";
 import { readRecordFiles } from "../src/worklist/record-files.js";
 import {
+	type KeptValue,
 	loadSchemaValues,
 	reviewedValueKeys,
 	unkeptValues,
 } from "../src/worklist/schema-values.js";
+
+function requestedLanguage(argv: readonly string[]): Dumling.Language {
+	const eqArg = argv.find((arg) => arg.startsWith("--language="));
+	if (eqArg !== undefined) {
+		const raw = eqArg.slice("--language=".length);
+		if (!isLanguage(raw))
+			throw new Error(
+				`Unsupported worklist language: ${raw || "(empty)"}`,
+			);
+		return raw;
+	}
+	const flagIndex = argv.indexOf("--language");
+	if (flagIndex === -1) return "de";
+	const raw = argv[flagIndex + 1];
+	if (raw === undefined || !isLanguage(raw))
+		throw new Error(`Unsupported worklist language: ${raw ?? "(missing)"}`);
+	return raw;
+}
+
+const language = requestedLanguage(process.argv.slice(2));
+
+const splitRulingsByLanguage: Readonly<
+	Partial<
+		Record<
+			Dumling.Language,
+			{
+				readonly rulings: readonly SplitRuling[];
+				readonly open: readonly OpenSplit[];
+			}
+		>
+	>
+> = {
+	de: { rulings: germanSplitRulings, open: germanOpenSplits },
+};
+
+const keptValuesByLanguage: Readonly<
+	Partial<Record<Dumling.Language, readonly KeptValue[]>>
+> = {
+	de: germanKeptValues,
+};
 
 const worklist = loadSpecWorklist();
 const perSource = new Map<string, number>();
@@ -74,14 +119,18 @@ if (long.length > 0) {
 	for (const { rule, length } of long) console.log(`${length}\t${rule}`);
 }
 
-const germanFiles = readRecordFiles("de");
-const splits = identitySplits(germanFiles).map((split) => ({
+const languageFiles = readRecordFiles(language);
+const languageSplits = splitRulingsByLanguage[language] ?? {
+	rulings: [],
+	open: [],
+};
+const splits = identitySplits(languageFiles).map((split) => ({
 	split,
-	sorted: sortSplit(split, germanSplitRulings, germanOpenSplits),
+	sorted: sortSplit(split, languageSplits.rulings, languageSplits.open),
 }));
 const sorts: SplitSort["sort"][] = ["Decided", "Open", "Unexplained"];
 console.log(
-	`\nIdentity splits: ${splits.length} German Canonical Forms have more than one identity, ${
+	`\nIdentity splits: ${splits.length} ${language} Canonical Forms have more than one identity, ${
 		splits.filter(({ split }) => splitsFamilyOrKind(split)).length
 	} of them in Family or Kind; ${sorts
 		.map(
@@ -123,11 +172,11 @@ for (const sort of sorts) {
 		}
 	}
 }
-const uncited = uncitedRecordsByStatus(germanFiles);
+const uncited = uncitedRecordsByStatus(languageFiles);
 console.log(
 	`\nEvidence gaps: ${uncited.reduce((sum, [, count]) => sum + count, 0)} of ${
-		germanFiles.length
-	} German records cite no Rule (${uncited
+		languageFiles.length
+	} ${language} records cite no Rule (${uncited
 		.map(([status, count]) => `${status} ${count}`)
 		.join(", ")})`,
 );
@@ -152,16 +201,17 @@ for (const rule of needing) {
 	);
 }
 
-const schemaValues = await loadSchemaValues("de");
+const schemaValues = await loadSchemaValues(language);
+const keptValues = keptValuesByLanguage[language] ?? [];
 const unkept = unkeptValues(
 	schemaValues,
 	reviewedValueKeys(
-		loadSpecRecords().filter((record) => record.language === "de"),
+		loadSpecRecords().filter((record) => record.language === language),
 	),
-	germanKeptValues,
+	keptValues,
 );
 console.log(
-	`\nSchema values nothing keeps: ${unkept.length} of the ${schemaValues.length} Core and inflectional values German routes allow; no record reviewed through Attestation uses them and no keep-list entry (${germanKeptValues.length}) keeps them`,
+	`\nSchema values nothing keeps: ${unkept.length} of the ${schemaValues.length} Core and inflectional values ${language} routes allow; no record reviewed through Attestation uses them and no keep-list entry (${keptValues.length}) keeps them`,
 );
 const unkeptByRoute = Map.groupBy(unkept, (value) => value.route);
 for (const [route, values] of unkeptByRoute)
