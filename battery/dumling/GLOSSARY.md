@@ -136,7 +136,7 @@ _Avoid_: Gradability
 
 **Paradigm Cell**:
 One combination of case, number and gender in a closed, authored paradigm.
-It is identity, unlike a Table Cell. See [ADR 0032] and [ADR 0044].
+It is identity, unlike a Table Cell. See [ADR 0032] and [de/ADR-0005].
 _Avoid_: Paradigm form, inflected closed-class Surface
 
 **Syncretism**:
@@ -155,18 +155,10 @@ _Avoid_: Headword, Vocable, Page, Homograph Set
 
 **Surface**:
 A reusable grammatical form that realizes exactly one Lemma under one
-analysis. A German Surface is its Base-Order Form; its slots are shown, never
-stored. A Morpheme's Surfaces are its allomorphs, spelled Canonical. See
-[ADR 0040] for nouns, [ADR 0022] for verbs, [ADR 0056] for word order and
-[ADR 0051] for Morphemes.
-
-**Base-Order Form**:
-What a German Surface stores: its Lemma's fixed words, inflected, in the
-Canonical Form's order, with the verbal complex last (`mit zu tun hatte`).
-Word-order variants share it, and inflection alone turns it into the
-Canonical Form. The slotted line (`jD mit jM zu tun hatte`) is a projection
-of it and the Reading's Valency Frame. See [ADR 0056].
-_Avoid_: sentence order, slotted Surface, for what is stored
+analysis. A Morpheme's Surfaces are its allomorphs, spelled Canonical. Each
+language defines how its Surfaces are spelled and ordered (for German, see
+[de/ADR-0001] for verbs and [de/ADR-0007] for Base-Order Form; see [ADR 0040]
+for nouns and [ADR 0051] for Morphemes).
 
 **Variant**:
 A spelling of a Surface's Lemma that is neither its standard spelling nor a
@@ -245,7 +237,6 @@ _Avoid_: Paradigm Cell, slot
 
 [ADR 0002]: ../../docs/adr/0002-lemma-is-grammatical-identity-and-reading-is-semantic-identity.md
 [ADR 0003]: ../../docs/adr/0003-attestation-supersedes-selection-and-owns-realization-coverage.md
-[ADR 0022]: ../../docs/adr/0022-describe-whole-verbal-surfaces-compositionally.md
 [ADR 0027]: ../../docs/adr/0027-retire-the-construction-family.md
 [ADR 0031]: ../../docs/adr/0031-resolve-readings-through-the-emoji-description-alone.md
 [ADR 0032]: ../../docs/adr/0032-choose-core-features-per-route-for-the-learner.md
@@ -255,7 +246,6 @@ _Avoid_: Paradigm Cell, slot
 [ADR 0040]: ../../docs/adr/0040-make-the-article-a-satellite-of-its-phrase-head.md
 [ADR 0041]: ../../docs/adr/0041-judge-dumling-fields-by-the-learner-and-by-classification.md
 [ADR 0042]: ../../docs/adr/0042-record-comparability-on-adv-and-adj-lemmas.md
-[ADR 0044]: ../../docs/adr/0044-identify-german-pronouns-by-pillar-stem-and-referent.md
 [ADR 0045]: ../../docs/adr/0045-give-foreign-material-a-foreign-family-and-retire-lexeme-x.md
 [ADR 0046]: ../../docs/adr/0046-generate-a-syncretism-for-each-form-only-its-referent-resolves.md
 [ADR 0048]: ../../docs/adr/0048-keep-paradigm-variants-on-the-lemma-and-license-them-per-reading.md
@@ -263,5 +253,7 @@ _Avoid_: Paradigm Cell, slot
 [ADR 0050]: ../../docs/adr/0050-break-a-reading-down-into-its-constituents.md
 [ADR 0051]: ../../docs/adr/0051-copy-school-morphemic-analysis-into-a-readings-morphemes.md
 [ADR 0052]: ../../docs/adr/0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md
-[ADR 0056]: ../../docs/adr/0056-store-a-german-surface-in-base-order-and-project-its-slots.md
 [ADR 0057]: ../../docs/adr/0057-name-a-valency-complement-by-its-case-never-its-referent.md
+[de/ADR-0001]: ../../docs/adr/de/0001-describe-whole-german-verbal-surfaces-compositionally.md
+[de/ADR-0005]: ../../docs/adr/de/0005-identify-german-pronouns-by-pillar-stem-and-referent.md
+[de/ADR-0007]: ../../docs/adr/de/0007-store-a-german-surface-in-base-order-and-project-its-slots.md

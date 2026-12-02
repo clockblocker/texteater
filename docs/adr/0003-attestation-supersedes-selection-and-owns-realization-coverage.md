@@ -13,7 +13,7 @@ or omitted entity-owned material does not change Surface identity. Word order
 does not change it either: a German Surface is its base-order form, so
 `Damit hatte es zu tun` and `hatte es damit zu tun` attest one Surface, `mit
 zu tun hatte`
-([ADR 0056](./0056-store-a-german-surface-in-base-order-and-project-its-slots.md)).
+([de/ADR-0007](./de/0007-store-a-german-surface-in-base-order-and-project-its-slots.md)).
 
 **Members.** Every fixed realized component of a unit is one member, aligned
 with its position in the sentence, so a click on any member reaches the same

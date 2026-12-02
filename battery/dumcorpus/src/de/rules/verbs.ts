@@ -6,7 +6,7 @@ export const verbs: Rule[] = [
 		id: "de/verb-owns-its-scattered-members",
 		statement:
 			"A verb's target includes its separable particle, its lexical reflexive and the auxiliaries of its own perfect, future and passive, wherever they stand: zog … an gives [zog, an] VERB anziehen. The reflexive is lexical when this sense needs it coreferent with the subject and a non-reflexive object would change the sense; it fills the Reading's Reflexive Slot, never the Canonical Form. The same test decides a reflexive in Locutions of every type: macht sich Sorgen gives Locution VERB Sorgen machen. A reflexive that alternates with other objects in the same sense is a PRON target of its own.",
-		adrs: ["ADR-0003", "ADR-0022", "ADR-0039", "ADR-0052"],
+		adrs: ["ADR-0003", "de/ADR-0001", "ADR-0039", "ADR-0052"],
 		routes: [...lexeme("VERB"), ...everyLocution],
 		records: [
 			"de/es-zog-der-wilde-jaegersmann",
@@ -38,7 +38,7 @@ export const verbs: Rule[] = [
 		id: "de/expletive-es-joins-its-verb",
 		statement:
 			"A subject es that the verb selects and that refers to nothing belongs to the verb's target, across word order changes and free words in between: es gibt (Lemma geben), es regnet. The es of weather or time is such an es with sein too: Es war gegen halb zwölf gives [Es, war] VERB sein. Referential es, positional es (Es kamen Gäste) and anticipatory es (Es freut mich, dass du kommst) are PRON targets of their own; an object es is a member only as de/fixed-member-test says. A clitic 's takes the same test as es: Mir geht's gut gives [geht, 's] gehen. An omitted es is never added.",
-		adrs: ["ADR-0022"],
+		adrs: ["de/ADR-0001"],
 		routes: lexeme("VERB", "PRON"),
 		records: [
 			"de/es-brennt-die-hand-es-brennt-das-haar",
@@ -59,7 +59,7 @@ export const verbs: Rule[] = [
 		id: "de/governed-preposition-joins-its-governor",
 		statement:
 			"A preposition that a verb, adjective or noun, or a routine formula's head word, selects for its complement is a member of that word's target, even standing apart: Auf ihn bin ich stolz gives [stolz, auf] ADJ. It joins the smallest unit its government survives in, never the Lemma. Government is read from E-VALBU, else Duden. A participial ADJ takes its source verb's preposition unless Duden gives the ADJ its own: interessiert an, but sich interessieren für. An adjunct's preposition is no member, nor is one inside an Adverbial complement, which needs a place or direction, not that word.",
-		adrs: ["ADR-0029", "ADR-0034", "ADR-0036", "ADR-0039"],
+		adrs: ["ADR-0029", "ADR-0034", "de/ADR-0003", "ADR-0039"],
 		routes: [
 			...lexeme("VERB", "ADJ", "NOUN", "INTJ"),
 			...locution("VERB", "ADJ", "NOUN", "INTJ"),
@@ -90,7 +90,7 @@ export const verbs: Rule[] = [
 		id: "de/bracket-particle-or-circumposition",
 		statement:
 			"A directional or locative word (vorbei, hinaus, entlang, gegenüber) in the verbal bracket is the verb's separable particle when verb and word form a particle verb in this sense, one a dictionary lists or a productive series it describes yields (herschreiten like hergehen): führt an der Schule vorbei gives [führt, an, vorbei] VERB vorbeiführen. Coordinated with a free directional phrase under one shared verb, the word is an ADV. Preposition and word form a circumposition, a Locution ADP, only as one constituent outside the bracket or when no such particle verb exists (um … willen).",
-		adrs: ["ADR-0003", "ADR-0022", "ADR-0034", "ADR-0039"],
+		adrs: ["ADR-0003", "de/ADR-0001", "ADR-0034", "ADR-0039"],
 		routes: [...lexeme("VERB"), ...locution("ADP")],
 		records: [
 			"de/der-radweg-fuehrt-an-der-schule-vorbei",
@@ -118,7 +118,7 @@ export const verbs: Rule[] = [
 		id: "de/r-adverb-is-her-or-hin-shorthand",
 		statement:
 			"A colloquial r- adverb (raus, rein, rüber, runter, rauf, ran, rum) is the Shorthand of the her- or hin- word it shortens, never a Lemma or Variant of its own: the target is the full word, with the r- word as its member in Shorthand orthography. Movement towards the speaker or the scene's viewpoint gives the her- word, movement away the hin- word; ran is always heran and rum always herum. In the verbal bracket the r- word is the particle of that word's particle verb, and the Surface spells the full particle: Komm sofort raus! gives [Komm, raus] VERB herauskommen.",
-		adrs: ["ADR-0022", "ADR-0026", "ADR-0035"],
+		adrs: ["de/ADR-0001", "de/ADR-0002", "ADR-0035"],
 		routes: lexeme("ADV", "VERB"),
 		records: [
 			"de/die-zahnaerztin-sieht-sich-das-roentgenbild-an-der-zahn-muss",
@@ -184,7 +184,7 @@ export const verbs: Rule[] = [
 		id: "de/modal-is-a-verb",
 		statement:
 			"A modal (dürfen, können, mögen, müssen, sollen, wollen) is a VERB with its own meaning, whether or not an infinitive follows. Without one, a directional word after it is an ADV, never its particle, though dictionaries list herausmüssen. It owns the auxiliaries that serve it, and the infinitive it governs is a separate VERB target: hat … schreiben müssen gives [hat, müssen] and [schreiben]. Verbs that add a meaning beside a construction (lassen with sich, gehören with a participle, brauchen, scheinen, drohen, versprechen or pflegen with zu, copular bleiben) are VERBs in the same way.",
-		adrs: ["ADR-0026", "ADR-0022"],
+		adrs: ["de/ADR-0002", "de/ADR-0001"],
 		routes: lexeme("VERB"),
 		records: [
 			"de/er-muss-heute-arbeiten",
@@ -198,7 +198,7 @@ export const verbs: Rule[] = [
 		id: "de/auxiliary-joins-the-verb-it-serves",
 		statement:
 			"sein, haben or werden marking perfect, future or passive is never a target on its own. It joins the verb it serves as that unit's auxiliary, and a click on it selects that verb. Standing alone, the same verbs are VERBs with their own meaning: copular sein, haben 'to own', werden 'to become'.",
-		adrs: ["ADR-0026", "ADR-0022"],
+		adrs: ["de/ADR-0002", "de/ADR-0001"],
 		routes: lexeme("VERB", "AUX"),
 		records: [
 			"de/der-faehrmann-hat-uns-uebergesetzt",
@@ -215,7 +215,7 @@ export const verbs: Rule[] = [
 		id: "de/causative-lassen",
 		statement:
 			"lassen with an infinitive joins that infinitive's target as its causative, voice Cau on the Surface, only when the clause names no doer in any form and is not the modal passive: Ich lasse mir die Haare schneiden gives [lasse, schneiden] VERB schneiden. With an intransitive infinitive, the accusative is its doer. Otherwise lassen, permissive let included, is VERB lassen and the infinitive a target of its own; in the modal passive ('can be done') lassen's sich is a member and fills a Reflexive Slot. All of this holds unless the combination is an Idiom under de/idiom.",
-		adrs: ["ADR-0026", "ADR-0022", "ADR-0052"],
+		adrs: ["de/ADR-0002", "de/ADR-0001", "ADR-0052"],
 		routes: lexeme("VERB", "AUX"),
 		records: [
 			"de/ich-lasse-mir-morgen-die-haare-schneiden",
@@ -232,7 +232,7 @@ export const verbs: Rule[] = [
 		id: "de/bleiben-with-an-infinitive",
 		statement:
 			"bleiben with an infinitive is one Locution VERB, an Idiom, over both verbs when the combination meets de/idiom and has its own Duden headword: Der Wagen ist liegen geblieben ('broke down') gives [ist, liegen, geblieben] VERB liegen bleiben. Its Canonical Form is the separate spelling Duden recommends, and the joined spelling (liegengeblieben) is a Licensed Variant split into Fused pieces (de/fused-word-pieces). Otherwise bleiben is a VERB of its own and the infinitive a separate VERB target, as in sitzen geblieben ('stayed seated').",
-		adrs: ["ADR-0039", "ADR-0035", "ADR-0026"],
+		adrs: ["ADR-0039", "ADR-0035", "de/ADR-0002"],
 		routes: [...lexeme("VERB"), ...locution("VERB")],
 		records: [
 			"de/obwohl-der-wagen-am-morgen-noch-liegen-geblieben-war-hat-die",
@@ -244,7 +244,13 @@ export const verbs: Rule[] = [
 		id: "de/copula-stays-apart",
 		statement:
 			"A copula (sein, werden, bleiben, scheinen, wirken, zeigen with sich) never joins its predicate: in Das Wetter ist schön, ist is a single-member VERB and schön an ADJ of its own. A copula and a predicative adjective never form a Collocation, so Er ist stolz auf seinen Sohn gives [ist] VERB and [stolz, auf] ADJ. The one exception is a copula expression with a reflexive the copula alone lacks, a member by de/verb-owns-its-scattered-members: copula, reflexive and predicate form one Locution VERB, not a Collocation (wird sich schlüssig gives schlüssig werden).",
-		adrs: ["ADR-0026", "ADR-0034", "ADR-0036", "ADR-0039", "ADR-0052"],
+		adrs: [
+			"de/ADR-0002",
+			"ADR-0034",
+			"de/ADR-0003",
+			"ADR-0039",
+			"ADR-0052",
+		],
 		routes: [...lexeme("VERB", "ADJ"), ...locution("VERB")],
 		records: [
 			"de/das-wetter-ist-xqzt",
@@ -261,7 +267,7 @@ export const verbs: Rule[] = [
 		id: "de/recipient-passive",
 		statement:
 			"bekommen, kriegen or erhalten with a Partizip II that adds nothing lexical is the recipient passive and joins the participle's verb: bekommt … geliefert is one VERB target. Lexical bekommen with an object (Sie bekommt ein Paket) and resultative bekommen (Sie bekommt das Glas geöffnet, she manages to open it) are the VERB, and the participle stays outside.",
-		adrs: ["ADR-0026", "ADR-0036"],
+		adrs: ["de/ADR-0002", "de/ADR-0003"],
 		routes: lexeme("VERB", "AUX"),
 		records: [
 			"de/sie-bekommt-das-paket-geliefert-2",

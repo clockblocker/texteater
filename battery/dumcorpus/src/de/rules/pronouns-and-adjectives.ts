@@ -133,8 +133,8 @@ export const pronounsAndAdjectives: Rule[] = [
 	{
 		id: "de/adjective-stays-adj",
 		statement:
-			"A Reading's Kind is the part of speech DWDS gives its sense, in the entry or its etymology's labels, else en.wiktionary's (ADR 0036). A DWDS class that maps to no single Kind leaves it to UD's guidelines: answer ja, DWDS's Partikel, is INTJ, and desto, its Konjunktion, ADV. So an adjective used adverbially, compared, or as a sentence or degree adverb stays ADJ when DWDS files that sense under its Adjektiv: sie singt laut gives [laut] ADJ, as do wirklich 'in der Tat', offenbar 'apparently', früh 'in the morning' and ziemlich 'fairly'. A sense DWDS labels Adv. is ADV: ganz 'quite', lange 'for a long time'. Earlier rulings stand as named exceptions (ADR 0036): modal particles and nicht stay PART (de/modal-particle-is-part), focus auch ADV (de/focus-word-is-adv), adverbial viel and wenig ADV (de/quantifier-by-use), and gleichzeitig 'at the same time', genug in scharf genug and echt in Echt? ADV.",
-		adrs: ["ADR-0036", "ADR-0054"],
+			"A Reading's Kind is the part of speech DWDS gives its sense, in the entry or its etymology's labels, else en.wiktionary's (de/ADR-0003). A DWDS class that maps to no single Kind leaves it to UD's guidelines: answer ja, DWDS's Partikel, is INTJ, and desto, its Konjunktion, ADV. So an adjective used adverbially, compared, or as a sentence or degree adverb stays ADJ when DWDS files that sense under its Adjektiv: sie singt laut gives [laut] ADJ, as do wirklich 'in der Tat', offenbar 'apparently', früh 'in the morning' and ziemlich 'fairly'. A sense DWDS labels Adv. is ADV: ganz 'quite', lange 'for a long time'. Earlier rulings stand as named exceptions (de/ADR-0003): modal particles and nicht stay PART (de/modal-particle-is-part), focus auch ADV (de/focus-word-is-adv), adverbial viel and wenig ADV (de/quantifier-by-use), and gleichzeitig 'at the same time', genug in scharf genug and echt in Echt? ADV.",
+		adrs: ["de/ADR-0003", "de/ADR-0006"],
 		routes: lexeme("ADJ", "ADV"),
 		records: [
 			"de/sie-kam-lachend-herein",
@@ -159,7 +159,7 @@ export const pronounsAndAdjectives: Rule[] = [
 		id: "de/comparability-is-lexical",
 		statement:
 			"An ADV or ADJ Lemma is comparable when Duden, or else DWDS, gives it comparison forms, suppletive ones included (gern → lieber); forms marked colloquial or rare do not count. A participle no dictionary lists as an adjective is not comparable. Two Duden headwords are two Lemmas, as for entschieden; one headword with mixed senses is one Lemma, comparable if any sense compares. Every Surface of a comparable Lemma marks Degree, Pos in every uncompared use. No Surface of a non-comparable Lemma marks Degree, and it has no inflection, except that an attributive ADJ marks case, gender and number.",
-		adrs: ["ADR-0036", "ADR-0042"],
+		adrs: ["de/ADR-0003", "ADR-0042"],
 		routes: lexeme("ADJ", "ADV"),
 		records: [
 			"de/als-grundform-wird-mild-angegeben",
@@ -209,7 +209,7 @@ export const pronounsAndAdjectives: Rule[] = [
 		id: "de/attributive-adjective-stands-alone",
 		statement:
 			"An attributive adjective or participle is a target of its own, joined only by a preposition it governs. The article before it and the noun after it belong to the noun: in ein alter Mann, alter gives [alter] ADJ, and in der wartende Kunde, der belongs to [der, Kunde].",
-		adrs: ["ADR-0036", "ADR-0040"],
+		adrs: ["de/ADR-0003", "ADR-0040"],
 		routes: lexeme("ADJ"),
 		records: [
 			"de/der-geschriebene-brief-lag-auf-dem-tisch",

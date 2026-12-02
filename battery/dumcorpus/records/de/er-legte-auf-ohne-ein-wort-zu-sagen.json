@@ -77,7 +77,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": ["ADR-0003", "ADR-0022", "ADR-0039", "ADR-0048"],
+		"adrs": ["ADR-0003", "de/ADR-0001", "ADR-0039", "ADR-0048"],
 		"rules": [
 			{
 				"rule": "de/meaning-conditioned-paradigm-doublets",

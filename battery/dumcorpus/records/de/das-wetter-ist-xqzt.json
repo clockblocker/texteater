@@ -14,7 +14,7 @@
 	"coverage": "Full",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0026", "ADR-0035", "ADR-0040"],
+		"adrs": ["de/ADR-0002", "ADR-0035", "ADR-0040"],
 		"rules": [
 			{ "rule": "de/noun-owns-its-article", "hash": "c2b1f74a61545177" }
 		],

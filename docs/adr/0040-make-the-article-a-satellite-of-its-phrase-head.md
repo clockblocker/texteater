@@ -5,186 +5,84 @@ status: accepted
 # Make the article a satellite of its phrase's Head
 
 [ADR 0035](./0035-attest-articles-and-fused-words-segment-by-segment.md) made
-the article a member of its noun's Attestation, so a click on `der`, `the` or
-the `m` of `im` opens the noun. It also recorded the article twice: as that
-member and as the Surface feature `article: Definite | Indefinite | None` on
-German and English nouns. The feature caused every problem that followed:
+the article a member of its phrase Head's Attestation, so a click on an
+article opens its Head. Common nouns in analytic-article languages carry no
+`article` Surface feature; recording the article both as a member and as a
+Surface feature split identical noun forms (`books` into three Surfaces) and
+left elided-noun Heads without a rule.
 
-- English `books` became three Surfaces that look the same, because English
-  displays no article.
-- Nothing checked the English feature, so *a books* validated.
-- `None` meant "owns no article", so it lumped bare `Haus` with `kein Haus` and
-  `diesem Haus`.
-- An article with no noun to own it (*den roten*, *the rich*) had no rule.
-- ADR 0035 rejected an English article of its own because the noun's feature
-  would count it twice, but ADR 0035 introduced that English feature.
-
-What a learner needs from an article decides the model. Articles are so
-common that a click resolving to DET `dem` stops teaching anything after the
-first session. The article still has to be reachable when it hides in a
-fused word (`im`, Hebrew `בבית`). German inflects the article together with
-its noun, so the occurrence shows the pair. The DET keeps its own Lemma and
-Reading for the learner to drill down to from other Notes. A German noun's
-header shows its article so the learner remembers the gender, and that
-article comes from the Lemma's gender.
-
-**The article is a satellite, not a feature.** German and English common
-nouns have no `article` feature. A noun Surface is the noun's own form:
-`books` is one Surface. The article is a member of the Attestation, and the
-Attestation's `articleEvidence` names it; no Member Role records it
+**The article is a satellite, not a feature.** Analytic-article languages
+(such as German, English and Dutch) put no `article` feature on common noun
+Surfaces. A noun Surface is the noun's own form (`books` is one Surface). The
+article is an Attestation member and the Attestation's `articleEvidence` names
+it; no Member Role records it
 ([ADR 0041](./0041-judge-dumling-fields-by-the-learner-and-by-classification.md)).
-dumcorpus checks agreement on the Attestation: the article's spelling, read
-through its Fusion or Shorthand (`m` is `dem`, `'ne` is `eine`), must name a
-cell of its paradigm for the Head's case, number and gender. *ein Häuser* and
-*a books* fail that check.
+`dumcorpus` checks agreement on the Attestation for each language (e.g.,
+*a books* and *ein Häuser* fail).
 
-**Which words are articles.** Only the forms of German `der` and `ein`,
-English `the` and `a`/`an`, and Hebrew `ה` are articles, with their fused and
-shortened pieces. `kein`, `dieser`, `mein` and every other determiner carry
-meaning of their own and stay DET units: `kein Haus` is `[kein]` DET and
-`[Haus]` NOUN. Words spelled like articles that do other work keep their own
-Lemmas: demonstrative and relative `der` are PRON (*Der kommt nicht*), and
-`the` in *the more, the merrier* is ADV.
-
-The `der-` of `derselbe` and `derjenige` belongs to the word, not an article.
-Both are DETs written with their article inside (`demselben`, `desselben`),
-so the article rule never splits them, and their noun gets no article from
-them. A fused piece counts the same way: in *am selben Morgen*, `am` is still
-`a` (`an`) and `m` (`dem`), but `m` is the `dem-` of `demselben`, so
-`[m, selben]` attests DET `derselbe` with Full coverage, and `Morgen` has no
-article member. DET Attestations carry no article evidence, so the fused
-piece creates no article identity inside `derselbe`.
+**Which words are articles.** Each language defines its closed article set
+(with fused and shortened pieces) — English `the` and `a`/`an`, Hebrew prefix
+`ה`, German `der` and `ein`
+([de/ADR-0008](./de/0008-author-german-closed-class-inventories-and-route-choices.md)).
+Determiners that carry meaning of their own (`this`, `no`, `my`) stay DET
+units, and homographs with other functions (`the` in *the more, the merrier*
+as ADV) keep their own Lemmas.
 
 **The Head of the phrase owns the article.** The Head is usually the noun,
-and a noun owns the article that opens its phrase across adjectives and
-numerals: `Die drei Mädchen` attests `[Die, Mädchen]`. A Locution NOUN is the
-Head of its phrase and owns its article as a Lexeme NOUN does: *This exam was
-a walk in the park* attests `walk in the park` over `[a, walk, in, the,
-park]`, with `a` as its owned article and the inner `the` one of its fixed
-words. When the noun is elided, the word standing in for it is the Head and
-owns the article, as UD's promotion attaches it:
+and a noun (Lexeme or Locution `NOUN`) owns the article that opens its phrase
+across adjectives and numerals (*This exam was a walk in the park* attests
+`walk in the park` over `[a, walk, in, the, park]`). When the noun is elided,
+the word standing in for it is the Head and owns the article (`[the, rich]`,
+`[den, roten]`). A proper noun cited bare owns any article it takes in a
+sentence; Core `article: Definite` stays only on names canonically cited with
+their article (`the Netherlands`, `הירדן`, `die Schweiz`).
 
-- `Ich nehme den roten` attests ADJ `rot` over `[den, roten]`.
-- `the rich` attests ADJ `rich` over `[the, rich]`. UD tags an adjective
-  heading a nominal ADJ.
-- After an article, the weak possessive is ADJ, as `beide` is in *die
-  beiden*. It is cited in its weak form after `der`, as Duden's headword
-  `meine` (*Ist es der meine?*) and the ordinal `erste` are: `der meine`
-  attests ADJ `meine` over `[der, meine]`, `der meinige` ADJ `meinige`, and
-  `der eine` ADJ `eine`. The possessive PRON has no weak forms.
-- `das alte Berlin` attests PROPN `Berlin` over `[das, Berlin]`. A proper
-  noun cited bare owns the article it takes in a sentence. Core
-  `article: Definite` stays only on names cited with their article, where it
-  says how the name is cited: *die Schweiz* is the PROPN `Schweiz` with Core
-  `article: Definite`.
+Hebrew marks definiteness morphologically on each word of the phrase via
+`definite`, so its prefix `ה` belongs to the word it prefixes (`הבית הגדול`,
+ADR 0035).
 
-Hebrew marks definiteness on each word of the phrase, so its `ה` belongs to
-the word it prefixes, noun or adjective (`הבית הגדול`), as ADR 0035 has it.
+**Drilling down and display.** A click never resolves to an article's DET
+Lemma. Where a language models articles as DET pillar cells, `dumcorpus`
+derives the DET cell from the article's spelling and its Head's grammatical
+coordinates
+([ADR 0032](./0032-choose-core-features-per-route-for-the-learner.md)). Each
+language's presentation decides whether a noun header shows an article (e.g.,
+gendered articles from Lemma gender in German; no article in English).
 
-A nominalized adjective is a NOUN, as a substantivized participle already is:
-German capitalizes it (§57) and STTS tags it `NN`. `der Alte`, `das Gute` and
-`die Reichen` own their articles like any noun. Their endings follow the
-determiner (`der Alte`, `ein Alter`, `kein Alter`), and the Surface's letters
-record the ending. An adjective whose noun is elided stays lowercase (§58.1)
-and stays ADJ.
+**Shared and hidden articles.** An article serving two coordinated Heads
+belongs to the closest one; the other records `Shared` article evidence with
+Partial coverage. A zero-span fused article component (such as the hidden `ה`
+of Hebrew `בבית`) records `Hidden` article evidence with Partial coverage.
+Both apply to any Head, not only nouns.
 
-**Gender of German proper nouns.** A proper noun's Core gender may be null.
-A surname or a coined name has none: one surname names a man and a woman
-alike (*der* and *die junge Schwarzkopf*), and a coined name such as Kafka's
-*Odradek* gets a gender only from what refers to it. An initial standing for
-a surname, such as *K.*, counts as a surname, and so does a full name, a
-first name plus a surname (*Gregor Samsa*, *Josef K.*). A brand with no
-established gender (*eBay*: no Duden entry, used without an article) has no
-Core gender either. Such a name's singular Surface takes the gender the
-sentence shows through an owned article or an agreeing adjective, as an
-adjectival noun's does (`der Reisende`). It must mark that gender wherever
-the name owns its article, so the agreement check never passes an unmarked
-gender: `der junge Schwarzkopf` attests PROPN `Schwarzkopf` over
-`[der, Schwarzkopf]` with Surface gender Masc. Without such an article or
-adjective, the Surface's gender is null.
+**DegreeMarker.** A word marking an analytic comparative or superlative is a
+satellite of the Lexeme whose degree it marks (`[most, beautiful]` Sup,
+`[more, beautiful]` Cmp, German `[am, liebsten]` Sup). No Member Role records
+it (ADR 0041); the Lexeme's Surface carries the degree. The Hebrew owner
+decides whether `הכי` and `יותר` are DegreeMarkers and whether noun `definite`
+survives beyond the construct state.
 
-A gender that usage or a dictionary fixes stays in Core. First names on their
-own, places, rivers, brands with an established gender and work titles keep
-it (*Anna*, *das alte Berlin*, *der Rhein*, *das iPhone*). A work
-title names one work and has one gender by convention, even when it is a
-full name. A title named after its hero takes his gender, so *„Tonio
-Kröger“* is Masc, like *der „Werther“*.
-
-**Drilling down to the DET.** A click never resolves to an article's DET
-Lemma. dumcorpus derives the DET cell from the article's spelling and the
-Head's case, number and gender: `dem` before `Wald` is `dem` Dat.Masc.Sg
-([ADR 0032](./0032-choose-core-features-per-route-for-the-learner.md)). The
-DET's Note reaches its occurrences through the article members that derive
-to it.
-
-**Display.** A German noun's header takes its article from the Lemma's
-gender: `der Wald`, and `die Leute` for a plural-only noun. An occurrence
-shows the members it attests (`im Wald`, `dem Wald`). English displays no
-article in a header.
-
-**Shared and hidden articles.** An article that serves two Heads belongs to
-the closest one. The other Head records it as shared article evidence with
-Partial coverage: `der Aufstieg und Abstieg`. A hidden component such as the
-`ה` of `בבית` stays hidden article evidence with Partial coverage. Both apply
-to any Head, not only nouns.
-
-**DegreeMarker.** The word that marks an analytic comparative or superlative
-is a satellite, like the article: a member, not a Head, of the Lexeme whose
-degree it marks. No Member Role records it (ADR 0041); the Lexeme's Surface
-carries the degree:
-
-- `Mina reist am liebsten` attests ADV `gern` (Sup) over `[am, liebsten]`,
-  and `am schnellsten` attests ADJ `schnell` (Sup) the same way.
-- `most beautiful` attests ADJ `beautiful` (Sup) over `[most, beautiful]`,
-  and `more beautiful` is Cmp.
-
-Before a superlative, `am` is one DegreeMarker member and stands for no other
-words, because it no longer means `an dem`. In `am Fenster`, `am` still splits
-into the Segments `a` (standing for `an`) and `m` (standing for `dem`). Intake
-decides between the two readings by grammar, as it does for Hebrew prefixes. A
-Locution applies only where the meaning has moved away from the superlative.
-The Hebrew owner decides whether `הכי` and `יותר` are DegreeMarkers and
-whether noun `definite` survives beyond the construct state.
+For German-specific article, nominalized-adjective, proper-noun gender and
+superlative `am` rules, see
+[de/ADR-0008](./de/0008-author-german-closed-class-inventories-and-route-choices.md)
+and [de/ADR-0010](./de/0010-classify-german-phrasemes-fusions-and-constituents.md).
 
 ## Considered Options
 
-- Keeping `article` on the Surface (ADR 0035). Rejected for the reasons
-  above. The member already records the article, and the feature only
-  duplicated it.
-- Moving `article` to the Attestation as a feature. Rejected: the article
-  member states the same fact.
-- Making an article without a noun a DET of its own, as in `das alte Berlin`
-  and `der meine`. Rejected: a click on it teaches as little as a click on
-  `den` in `den roten Faden`, and German inflects `den roten` as a pair just
-  as it does `dem Wald`.
-- Making `den roten`, `the rich` or `am schnellsten` Locutions. Rejected: each
-  has one Head, and every adjective forms them. They would give one Lemma
-  per adjective and move the superlative off grammatical navigation.
-- Splitting `am` before a superlative. Rejected: `m` would derive a DET cell
-  with no noun to agree with, and the `am` Fusion entry already says the word
-  is no Fusion there.
-- Core gender on every German proper noun. Rejected
-  ([#743](https://github.com/clockblocker/texteater/issues/743)): a surname
-  names men and women alike, so *Herr* and *Frau Treibel* became two Lemmas,
-  and a coined name took its gender from a pronoun in another sentence.
+- Keeping `article` on the Surface (ADR 0035) or moving it to the Attestation
+  as a feature. Rejected: duplicated the article member and multiplied
+  identical Surfaces.
+- Making an article without a noun a standalone DET. Rejected: clicking an
+  article teaches little and splits elided-noun agreement pairs.
+- Making elided-noun phrases (`the rich`) or analytic superlatives (`most
+  beautiful`) Locutions. Rejected: each has one Head and belongs to
+  productive grammatical inflection.
 
 ## Consequences
 
-- This amends ADR 0035's `A noun owns its article` section and its rejection
-  of an English article of its own. It adds DegreeMarker to the satellites of
-  [ADR 0039](./0039-split-phrasemes-into-locutions-and-sayings.md), and it
-  amends ADR 0032's article derivation, which reads the article's spelling
-  instead of a noun feature.
-- Dumling drops `article` from the German and English NOUN inflectional
-  features. The Surface check that the feature names an article form becomes
-  a dumcorpus check that the article member agrees with its Head, for every
-  Head and in German and English alike.
-- Dumgen drops the article feature question. Its noun-article resolution
-  judges the article of any Head. Intake decides whether `am` splits, and a
-  whole `am` before a superlative is a valid Segment.
-- In dumcorpus, `de/noun-article-feature` is retired and
-  `de/possessive-after-article` reverses. `de/proper-noun-article` gives a
-  bare-cited name the article that opens its phrase, and nominalized
-  adjectives join the substantivized participle rule. The Reviewed
-  `am liebsten` record changes from `[a, m, liebsten]` to `[am, liebsten]`.
-- tf-demo's German noun header derives its article from the Lemma's gender.
+- Amends ADR 0035's noun-article section, adds `DegreeMarker` to the
+  satellites of [ADR 0039](./0039-split-phrasemes-into-locutions-and-sayings.md),
+  and amends ADR 0032's article derivation to read the article member instead
+  of a noun Surface feature.
+- Analytic-article noun schemas carry no `article` feature; `dumcorpus`
+  enforces per-language article agreement on the Attestation.

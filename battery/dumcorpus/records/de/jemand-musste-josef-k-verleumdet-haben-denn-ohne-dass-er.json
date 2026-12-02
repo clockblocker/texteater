@@ -172,11 +172,11 @@
 	},
 	"sources": {
 		"adrs": [
-			"ADR-0022",
-			"ADR-0026",
+			"de/ADR-0001",
+			"de/ADR-0002",
 			"ADR-0031",
 			"ADR-0039",
-			"ADR-0044"
+			"de/ADR-0005"
 		],
 		"rules": [
 			{

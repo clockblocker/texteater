@@ -18,7 +18,7 @@
 	"coverage": "Partial",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0022", "ADR-0026"],
+		"adrs": ["de/ADR-0001", "de/ADR-0002"],
 		"rules": [
 			{ "rule": "de/causative-lassen", "hash": "af12a3e45b1d22a6" },
 			{ "rule": "de/verbal-surface-is-whole", "hash": "ab79bbe68ce12d4c" }

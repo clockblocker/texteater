@@ -7,8 +7,10 @@ that code, configuration, tests, command help, or GitHub does not already own.
 
 - `GLOSSARY-MAP.md` routes between domain contexts.
 - A scoped `GLOSSARY.md` is a glossary and contains no implementation detail.
-- System decisions live in `docs/adr/`; scoped decisions live beside their app
-  or battery in `docs/adr/`.
+- System decisions live in `docs/adr/`; language-specific linguistic decisions
+  live in `docs/adr/<lang>/` (cited as `<lang>/ADR-NNNN`, numbered in their own
+  directory's sequence); scoped decisions live beside their app or battery in
+  `docs/adr/`.
 - Current technical rules and contracts live in `docs/reference/`.
 - Repeatable procedures with checkable completion conditions live in
   `docs/runbooks/`.

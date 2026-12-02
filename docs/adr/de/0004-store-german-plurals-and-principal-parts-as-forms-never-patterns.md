@@ -8,10 +8,10 @@ Homonyms that differ only in how they inflect share one Lemma: `Mutter`
 'mother' (`Mütter`) and `Mutter` 'nut' (`Muttern`), `Bank` 'bench' (`Bänke`)
 and 'bank' (`Banken`), `wiegen` 'weigh' (`wog`) and 'rock' (`wiegte`). Their
 Readings tell them apart, as the Emoji Description splits any two senses
-([ADR 0031](./0031-resolve-readings-through-the-emoji-description-alone.md)).
+([ADR 0031](../0031-resolve-readings-through-the-emoji-description-alone.md)).
 The Lemma's Paradigm holds each alternative form once, and each Reading
 licenses those of its sense
-([ADR 0048](./0048-keep-paradigm-variants-on-the-lemma-and-license-them-per-reading.md)).
+([ADR 0048](../0048-keep-paradigm-variants-on-the-lemma-and-license-them-per-reading.md)).
 This ADR decides what the German Variation Dimensions hold.
 
 Two alternatives were rejected. A Core plural or conjugation class would make

@@ -106,11 +106,26 @@ test("enforces canonical developer-documentation paths", () => {
 			"app/tf-demo/README.md",
 			"battery/dumgen/GLOSSARY.md",
 			"docs/adr/0001-use-a-contract.md",
+			"docs/adr/de/0001-german-decision.md",
 			"battery/dumgen/docs/reference/prompt-contract.md",
 			"docs/runbooks/release.md",
 			"app/tf-demo/.agents/skills/convex-reviewer/SKILL.md",
 		]),
 	).toEqual([]);
+	expect(
+		auditAllowedPaths([
+			"docs/adr/notalang/0001-bad-scope.md",
+			"docs/adr/de/nested/0001-too-deep.md",
+			"battery/dumgen/docs/adr/de/0001-package-lang.md",
+		]),
+	).toMatchObject([
+		{ file: "docs/adr/notalang/0001-bad-scope.md", kind: "allowed-path" },
+		{ file: "docs/adr/de/nested/0001-too-deep.md", kind: "allowed-path" },
+		{
+			file: "battery/dumgen/docs/adr/de/0001-package-lang.md",
+			kind: "allowed-path",
+		},
+	]);
 	expect(auditAllowedPaths(["docs/research/notes.md"])).toEqual([
 		{
 			detail: "developer documentation must use an agent-instruction, glossary, ADR, reference, runbook, protected Vision, or root maintainer-README path",
@@ -290,14 +305,28 @@ test("allows present-tense Amends, fenced examples and non-ADR documents", async
 		"docs/adr/0001-use-events.md",
 		"---\nstatus: accepted\n---\n\n# Use events\n\nReason.\n\nAmended on 2026-10-01: an old note.\n",
 	);
+	await writeSource(
+		root,
+		"docs/adr/de/0001-use-german-rules.md",
+		"---\nstatus: accepted\n---\n\n# Use German rules\n\nReason.\n\nAmended on 2026-10-01: an old note.\n",
+	);
 	expect(
 		await auditAdrs(root, [
 			"docs/reference/history.md",
 			"docs/adr/0001-use-events.md",
+			"docs/adr/de/0001-use-german-rules.md",
 		]),
 	).toMatchObject([
 		{ file: "docs/adr/0001-use-events.md", kind: "adr-logbook", line: 9 },
+		{
+			file: "docs/adr/de/0001-use-german-rules.md",
+			kind: "adr-logbook",
+			line: 9,
+		},
 	]);
+	expect(isAdrCitationScanPath("docs/adr/de/0001-use-german-rules.md")).toBe(
+		false,
+	);
 });
 
 test("rejects every amendment-style ADR citation in code with its line", () => {
@@ -307,6 +336,7 @@ test("rejects every amendment-style ADR citation in code with its line", () => {
 		"// (Dumgen ADR 0004, amended for #767)",
 		"// ADR 0036 amended on #653",
 		"// (ADR 0037, amended)",
+		"// (de/ADR-0001, amended)",
 		" * (Dumgen ADR 0007, amended",
 		" * Segments are flat (amended 2026-09-30).",
 		'"rationale": "Closed (#725, ADR-0036 amended)."',
@@ -437,10 +467,12 @@ test("detects empty and placeholder scaffolding", () => {
 	).toBeFalse();
 });
 
-test("detects an empty documentation category directory", async () => {
+test("detects an empty documentation category directory and empty language ADR directory", async () => {
 	const root = await temporaryRepository();
 	await mkdir(`${root}/docs/reference`, { recursive: true });
+	await mkdir(`${root}/docs/adr/nl`, { recursive: true });
 	expect(await auditEmptyScaffolding(root, [])).toMatchObject([
+		{ file: "docs/adr/nl", kind: "empty-scaffolding" },
 		{ file: "docs/reference", kind: "empty-scaffolding" },
 	]);
 });

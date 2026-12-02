@@ -32,7 +32,7 @@
 	"reviewDepth": "Segmentation",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0026", "ADR-0035", "ADR-0039", "ADR-0040"],
+		"adrs": ["de/ADR-0002", "ADR-0035", "ADR-0039", "ADR-0040"],
 		"rules": [
 			{ "rule": "de/saying-needs-uptake", "hash": "b191e72860fbbf9c" },
 			{ "rule": "de/largest-fixed-unit", "hash": "9a404db30f2b7c82" },

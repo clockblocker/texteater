@@ -5,7 +5,7 @@ status: accepted
 # Identify German pronouns by pillar, stem and referent
 
 German PRON follows the pillar test of
-[ADR 0032](./0032-choose-core-features-per-route-for-the-learner.md): a closed
+[ADR 0032](../0032-choose-core-features-per-route-for-the-learner.md): a closed
 paradigm is a pillar only when its forms cannot be derived from another
 paradigm.
 
@@ -65,10 +65,10 @@ already says who is meant.
 same sense is a unit of its own and fills an ordinary Acc or Dat Slot (*er
 wäscht sich*, *er wäscht ihn*). A lexical reflexive, which none can replace,
 is a member of its verb's target
-([ADR 0003](./0003-attestation-supersedes-selection-and-owns-realization-coverage.md))
+([ADR 0003](../0003-attestation-supersedes-selection-and-owns-realization-coverage.md))
 and fills the Reflexive Slot of its Reading: *sie erinnert sich* attests
 `erinnern` 🪞🧠
-([ADR 0052](./0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md)).
+([ADR 0052](../0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md)).
 Free `sich` is the reflexive's Acc or Dat cell, with person 3 in Core.
 Reflexive `mich`, `uns` and `euch` stay their personal cells, and no Surface
 marks the reflexive use, which the sentence shows. A reciprocal use
@@ -76,7 +76,7 @@ marks the reflexive use, which the sentence shows. A reciprocal use
 plural context makes the clause reciprocal, and no `sich` has `pronType` Rcp.
 The `sich` with no case in Core is the reflexivity unit a lexical reflexive
 drills down to
-([ADR 0041](./0041-judge-dumling-fields-by-the-learner-and-by-classification.md)),
+([ADR 0041](../0041-judge-dumling-fields-by-the-learner-and-by-classification.md)),
 and no spelling realizes it.
 
 **The referent chooses between cells, and a Syncretism stands in when it
@@ -102,10 +102,10 @@ own there.
 Dumgen reads the referent from the sentence. When the sentence cannot settle
 it, Dumgen reads the sentence before and the sentence after. If those don't
 settle it either, the occurrence attests the form's Syncretism
-([ADR 0046](./0046-generate-a-syncretism-for-each-form-only-its-referent-resolves.md)),
+([ADR 0046](../0046-generate-a-syncretism-for-each-form-only-its-referent-resolves.md)),
 the generated unit that keeps the features its cells agree on and names the
 others as open. A Spec Record judges by its own sentence. A wrong cell is
-corrected by moving the occurrence (ADR 0043), and an uncertain encounter
+corrected by moving the occurrence ([ADR 0043](../0043-correct-identity-by-moving-occurrences.md)), and an uncertain encounter
 never merges reviewed members.
 
 **`derer` is its own Lemma.** Standalone demonstrative `deren` points back

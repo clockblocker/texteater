@@ -24,7 +24,7 @@
 	"reviewDepth": "Segmentation",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0026", "ADR-0029", "ADR-0034"],
+		"adrs": ["de/ADR-0002", "ADR-0029", "ADR-0034"],
 		"rules": [
 			{
 				"rule": "de/governed-preposition-joins-its-governor",

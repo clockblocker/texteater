@@ -12,8 +12,9 @@ import type * as Dumrel from "dumrel/types";
 export type SpecRecordId = string;
 
 /**
- * An ADR: `ADR-0035` for a system ADR in `docs/adr/`, `dumgen/ADR-0007` for
- * one scoped to an app or battery.
+ * An ADR: `ADR-0035` for a system ADR in `docs/adr/`, `de/ADR-0001` for a
+ * language-scoped ADR in `docs/adr/<lang>/`, and `dumgen/ADR-0007` for one
+ * scoped to an app or battery.
  */
 export type AdrId = string;
 

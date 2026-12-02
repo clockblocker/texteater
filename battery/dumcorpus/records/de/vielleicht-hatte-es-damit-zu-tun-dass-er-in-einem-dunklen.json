@@ -219,7 +219,7 @@
 		"year": 1998
 	},
 	"sources": {
-		"adrs": ["ADR-0003", "ADR-0029", "ADR-0034", "ADR-0056"],
+		"adrs": ["ADR-0003", "ADR-0029", "ADR-0034", "de/ADR-0007"],
 		"rules": [
 			{
 				"rule": "de/largest-fixed-unit",

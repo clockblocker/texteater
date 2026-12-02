@@ -21,7 +21,7 @@
 	"reviewDepth": "Reading",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0031", "ADR-0035", "ADR-0038"],
+		"adrs": ["ADR-0031", "ADR-0035", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/core-features-are-identity",

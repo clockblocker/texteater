@@ -23,7 +23,7 @@
 	"reviewDepth": "Segmentation",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0044"],
+		"adrs": ["de/ADR-0005"],
 		"rules": [
 			{ "rule": "de/pron-or-det-by-use", "hash": "b7ac2bf4eaaf25be" },
 			{

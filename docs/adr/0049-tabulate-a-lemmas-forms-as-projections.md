@@ -67,7 +67,7 @@ spelling and can't point at this form of this Lemma.
 **Placement.** A Surface Covers the cells it fills, is OneOf several
 candidate cells, or is Unplaced. It fits a cell only when it matches on every
 key feature, and a null is literal, never a wildcard
-([ADR 0044](./0044-identify-german-pronouns-by-pillar-stem-and-referent.md)).
+([de/ADR-0005](./de/0005-identify-german-pronouns-by-pillar-stem-and-referent.md)).
 
 - A form that realizes several values, such as a Hebrew `number` of Sing and
   Dual, Covers each of their cells.
@@ -111,8 +111,8 @@ and Grammatical Resolution records the pieces as Fused members
 so `im Wald` reaches Dumdict as ADP `in` and `Wald` Dat Sg. A periphrastic or
 discontinuous form (`hat … geschlossen`, `fährt … ab`) is one Surface with a
 whole-verbal bundle
-([ADR 0022](./0022-describe-whole-verbal-surfaces-compositionally.md)),
-stored in base order (`geschlossen hat`, `abfährt`; [ADR 0056](./0056-store-a-german-surface-in-base-order-and-project-its-slots.md)). The
+([de/ADR-0001](./de/0001-describe-whole-german-verbal-surfaces-compositionally.md)),
+stored in base order (`geschlossen hat`, `abfährt`; [de/ADR-0007](./de/0007-store-a-german-surface-in-base-order-and-project-its-slots.md)). The
 pack's form type carries its parts and its display joins them, so Dumdict
 never models them.
 

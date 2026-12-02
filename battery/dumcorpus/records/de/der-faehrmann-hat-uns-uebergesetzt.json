@@ -50,10 +50,10 @@
 	},
 	"sources": {
 		"adrs": [
-			"ADR-0022",
-			"ADR-0026",
+			"de/ADR-0001",
+			"de/ADR-0002",
 			"ADR-0034",
-			"ADR-0038"
+			"de/ADR-0004"
 		],
 		"rules": [
 			{

@@ -14,7 +14,7 @@
 	"coverage": "Partial",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0026"],
+		"adrs": ["de/ADR-0002"],
 		"rules": [{ "rule": "de/modal-is-a-verb", "hash": "c979a55f5d5f98b0" }],
 		"references": []
 	},

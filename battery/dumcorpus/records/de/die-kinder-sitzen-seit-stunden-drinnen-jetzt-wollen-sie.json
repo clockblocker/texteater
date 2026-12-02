@@ -27,7 +27,7 @@
 	"coverage": "Partial",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0026"],
+		"adrs": ["de/ADR-0002"],
 		"rules": [
 			{
 				"rule": "de/r-adverb-is-her-or-hin-shorthand",

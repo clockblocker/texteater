@@ -17,7 +17,7 @@ export const sttsRowsAdjaToPds: readonly SttsRow[] = [
 		tag: "ADJA",
 		stts: "attributive adjective",
 		dumling:
-			"Lexeme ADJ; the Surface marks case, gender and number. An attributive participle is ADJ too (ADR 0036)",
+			"Lexeme ADJ; the Surface marks case, gender and number. An attributive participle is ADJ too (de/ADR-0003)",
 		mappings: [
 			{
 				use: "attributive adjective",
@@ -47,7 +47,7 @@ export const sttsRowsAdjaToPds: readonly SttsRow[] = [
 			"de/attributive-adjective-stands-alone",
 			"de/participial-adjective",
 		],
-		adrs: ["ADR-0036"],
+		adrs: ["de/ADR-0003"],
 		model: modeled,
 		gold: "Yes",
 		pipeline: waitsOnDumgen,
@@ -106,7 +106,7 @@ export const sttsRowsAdjaToPds: readonly SttsRow[] = [
 			"de/sein-perfect-or-copula",
 			"de/degree-word-stands-alone",
 		],
-		adrs: ["ADR-0036", "ADR-0042"],
+		adrs: ["de/ADR-0003", "ADR-0042"],
 		model: modeled,
 		gold: "Partial",
 		pipeline: waitsOnDumgen,
@@ -192,7 +192,7 @@ export const sttsRowsAdjaToPds: readonly SttsRow[] = [
 		stts: "preposition, left part of a circumposition",
 		dumling:
 			"Lexeme ADP; the first member of a circumposition Locution ADP; a member of the word governing it",
-		loss: "Position: no Lemma or Attestation records that the adposition stands before its complement, since the sentence shows it; the ADP Case Table lists the positions each adposition takes (ADR 0032)",
+		loss: "Position: no Lemma or Attestation records that the adposition stands before its complement, since the sentence shows it; the ADP Case Table lists the positions each adposition takes (ADR 0053, de/ADR-0008)",
 		mappings: [
 			{
 				use: "preposition",
@@ -260,7 +260,7 @@ export const sttsRowsAdjaToPds: readonly SttsRow[] = [
 		stts: "postposition",
 		dumling:
 			"Lexeme ADP, the same Lemma as the adposition standing before its complement",
-		loss: "Position: no Lemma or Attestation records that the adposition stands after its complement, since the sentence shows it; the ADP Case Table lists the positions each adposition takes (ADR 0032)",
+		loss: "Position: no Lemma or Attestation records that the adposition stands after its complement, since the sentence shows it; the ADP Case Table lists the positions each adposition takes (ADR 0053, de/ADR-0008)",
 		mappings: [
 			{
 				use: "postposition",
@@ -592,7 +592,7 @@ export const sttsRowsAdjaToPds: readonly SttsRow[] = [
 			},
 		],
 		rules: ["de/pron-or-det-by-use"],
-		adrs: ["ADR-0044"],
+		adrs: ["de/ADR-0005"],
 		model: modeled,
 		gold: "Yes",
 		pipeline: waitsOnDumgen,

@@ -43,7 +43,7 @@
 		"year": 1919
 	},
 	"sources": {
-		"adrs": ["ADR-0026", "ADR-0031"],
+		"adrs": ["de/ADR-0002", "ADR-0031"],
 		"rules": [
 			{
 				"rule": "de/modal-is-a-verb",

@@ -70,8 +70,8 @@ its meanings apart from the sentence.** Subtle functional or grammatical
 nuances of one meaning stay one Reading, and when in doubt, fold. `noch`
 'still' ⏳ and 'in addition' ➕ are two Readings. `so` of manner and of degree
 is one Reading, because no model would draw that line reliably. It is 🔧, the
-manner emoji of `wie`, since a demonstrative carries no series marker
-(ADR 0029). The test holds for authored and drafted Readings as well as
+manner emoji of `wie`, since a German demonstrative carries no series marker
+([de/ADR-0008](./de/0008-author-german-closed-class-inventories-and-route-choices.md)). The test holds for authored and drafted Readings as well as
 generated ones. It is the user's ruling on
 [#700](https://github.com/clockblocker/texteater/issues/700).
 
@@ -119,6 +119,7 @@ Conventions: see [Emoji Description conventions](../../battery/dumcorpus/docs/re
   as `öffnen` 🪟, stays the key, and later occurrences without that scene
   likely get a second Reading. The generation eval guards against this.
 - An authored description names the Reading's function and repeats no
-  grammar the Lemma or its Surfaces carry (ADR 0044), so every personal
-  pronoun is 👈 and every possessive is 🔐. `sein` is not 👨🔐, because a
-  picture standing in for grammatical gender claims sex.
+  grammar the Lemma or its Surfaces carry (for German pronouns, see
+  [de/ADR-0005](./de/0005-identify-german-pronouns-by-pillar-stem-and-referent.md)),
+  so every personal pronoun is 👈 and every possessive is 🔐. `sein` is not
+  👨🔐, because a picture standing in for grammatical gender claims sex.

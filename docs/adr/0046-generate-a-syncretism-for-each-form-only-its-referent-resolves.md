@@ -4,14 +4,11 @@ status: accepted
 
 # Generate a Syncretism for each form only its referent resolves
 
-Some German pronoun forms spell several Paradigm Cells that only the referent
-tells apart: `ihm` is the dative of `er` and of `es`, and accusative `sie` is
-3sg feminine, 3pl or, at a sentence's start, formal `Sie`.
-[ADR 0044](./0044-identify-german-pronouns-by-pillar-stem-and-referent.md)
-keeps each of those cells a Lemma of its own and lets the referent pick one,
-from the sentence or the sentences around it, so a sentence that names the
-referent (*Ihr Bruder zieht um; Anna hilft ihm*) records it. When no text
-settles the referent, the occurrence needs a unit that guesses no cell.
+Some closed-class forms spell several Paradigm Cells that only the referent
+tells apart. When a language keeps each cell as a distinct unit so sentences
+that name the referent can record it, occurrences where neither the sentence
+nor its surrounding Referent Context settles the referent need a unit that
+guesses no cell.
 
 **A Syncretism is one spelling of units only the referent tells apart.** It
 is that unit with two more fields:
@@ -24,21 +21,19 @@ type Syncretism<U extends "Lemma" | "Surface", L, F, K> = Unit<U, L, F, K> & {
 ```
 
 - `syncretized` holds its units by value. They share the route and the
-  Canonical Form, compared without letter case: `ihnen` and formal `Ihnen`
-  share one. They are distinct, listed in identity order, and none is a
-  Syncretism. The Syncretism is spelled as one of them.
+  Canonical Form, compared through the language's `canonicalFormKey`. They
+  are distinct, listed in identity order, and none is a Syncretism. The
+  Syncretism is spelled as one of them.
 - Its features keep the values its units agree on and are null where they
   disagree, and `syncretic` names those features in alphabetical order.
   Dumling checks both against the units. No other unit has `syncretic`.
 - Without `syncretized` it is still a valid unit, and that view is what a
-  classifier answers and a checker reads. `ihm` with `syncretic: ["gender"]`
-  says "the dative of `er` or `es`; the text does not say which". The list
-  keeps the view exact where a null cannot: `polite` is Form or null, so
-  only the list tells `ihnen` with `syncretic: ["polite"]`, *them* or formal
-  *you*, from plain `ihnen`, *them*.
+  classifier answers and a checker reads. The `syncretic` list keeps the view
+  exact even where a feature is binary/nullable and null alone would collide
+  with a plain cell.
 - Its identity is a Lemma's identity plus its `syncretic` list, and its units
-  are not part of it. The view and the whole Syncretism are one identity, so
-  an answer finds its Syncretism without a lookup table, and no Syncretism
+  are not part of it. The view and the whole Syncretism share one identity,
+  so an answer finds its Syncretism without a lookup table, and no Syncretism
   shares an identity with a unit, which has no list.
 - A Lemma Syncretism has Readings like any Lemma, and a Surface, Reading or
   Attestation may name it wherever it names a Lemma. Reading and Attestation
@@ -46,94 +41,56 @@ type Syncretism<U extends "Lemma" | "Surface", L, F, K> = Unit<U, L, F, K> & {
   apart ([ADR 0031](./0031-resolve-readings-through-the-emoji-description-alone.md)),
   and an occurrence attests one unit.
 - A Surface Syncretism stands for Surfaces of one Lemma that only the
-  referent tells apart: `jedem`, the dative of the stem `jeder` in the
-  masculine or the neuter. Its units share the Lemma, the form compared
-  without letter case, the spelling and the Surface features, and are listed
-  in key order: Lemma identity, form, then the inflectional features they
-  mark. Its inflectional features keep the values its units agree on, and
-  `syncretic` names the inflectional features they disagree on. It names one
-  Lemma, so it adds no Reading and no Knowledge.
+  referent tells apart. Its units share the Lemma, the form compared through
+  `canonicalFormKey`, the spelling and the Surface features, and are listed in
+  key order: Lemma identity, form, then marked inflectional features. Its
+  inflectional features keep the values its units agree on, and `syncretic`
+  names the inflectional features they disagree on. It names one Lemma, so it
+  adds no Reading and no Knowledge.
 
-A route accepts Syncretisms only where its schema allows them. German PRON
-allows Lemma Syncretisms and Surface Syncretisms.
+A route accepts Syncretisms only where its schema allows them.
 
-**Dumcorpus generates every Syncretism, and nobody authors one.** Its source is
-the German Authored Inventory
+**Dumcorpus generates every Syncretism per language, and nobody authors one.**
+Each language that allows Syncretisms generates them from its Authored
+Inventory
 ([ADR 0021](./0021-close-routes-in-dumgen-and-author-closed-class-inventories-in-dumcorpus.md)).
-A group is the PRON pillar cells that share a spelling, compared without
-letter case, and every Core Feature but gender, number and politeness. Each
-closed part of a group, two or more of its cells, gets a Syncretism; a part
-is closed when every cell of the group that has the part's shared values
-belongs to it. Accusative `sie` gets three: 3sg Fem or 3pl, 3pl or formal,
-and all three. No two closed parts share their features and list, so a
-Syncretism's units follow from its identity. The sentence's grammar settles
-every other shared spelling, and those get none: case (`uns`),
-demonstrative or relative (`dem`), PRON or DET, and an article, whose cell
-its Head decides
-([ADR 0040](./0040-make-the-article-a-satellite-of-its-phrase-head.md)). A
-Syncretism's Reading has the Emoji Description its units share, and
-generation fails if they differ. Its Knowledge joins theirs, and an authored
-definition replaces the joined one.
+Each closed subset of two or more units in a referent-ambiguous group gets a
+Syncretism — a subset is closed when every unit of the group that has the
+subset's shared values belongs to it — so a Syncretism's units follow
+deterministically from its identity. A Syncretism's Reading takes the Emoji Description its units share
+(generation fails if they differ); its Knowledge joins theirs, with an
+authored definition replacing the joined one where needed. For German's PRON
+pillar and stem Syncretism groups, see
+[de/ADR-0008](./de/0008-author-german-closed-class-inventories-and-route-choices.md)
+and [de/ADR-0005](./de/0005-identify-german-pronouns-by-pillar-stem-and-referent.md).
 
-A stem PRON Lemma marks its cell on its Surfaces
-([ADR 0032](./0032-choose-core-features-per-route-for-the-learner.md)), so its
-Syncretisms are Surface Syncretisms. Its Surfaces that share a spelling, a
-case and a number and differ in gender alone get one: `jedem`, `keinem`,
-`manchem`, `diesem` and genitive `keines`, each Masc or Neut. A stem's
-Syncretism leaves gender alone open. Dumcorpus generates them from the stem
-spellings of the Authored Inventory.
+**A referent no text settles attests the Syncretism.** When neither the
+sentence nor its Referent Context settles the referent, the occurrence
+attests the Syncretism of the cells still possible, and no cell is guessed. A
+Spec Record judges by its own sentence and stores the whole Syncretism.
 
-**A referent no text settles attests the Syncretism.** A pronoun attests the
-cell its referent settles, a pillar's Lemma or a stem's Surface. When
-neither its sentence nor its Referent Context settles the referent, it
-attests the Syncretism of the cells still possible, and no cell is guessed:
-*Von den Kindern helfe ich jedem* attests neuter `jedem`, and `jedem` with
-no referent in sight attests its Surface Syncretism. A Spec Record judges by
-its own sentence and stores the whole Syncretism.
-
-**Navigation reaches only cells.** Varying case from `er` reaches `ihm`
-Masc. No null is a wildcard, and a Syncretism is reached from its units'
-Notes.
+**Navigation reaches only cells.** Grammatical navigation never uses null as
+a wildcard and never lands on a Syncretism; a Syncretism is reached from its
+units' Notes.
 
 ## Considered Options
 
-- The referent always picks a cell, the most probable one when no text
-  settles it. Rejected: the learner sees a gloss the text does not support,
-  and a classifier is scored on a guess.
-- One cell with gender null for forms that differ in gender alone. Rejected:
-  it erases a referent the sentence names, and it cannot cover number or
-  politeness, which mean different people.
-- A Core value set such as `Masc|Neut`. Rejected: navigation compares Core
-  values literally.
-- The candidate cells listed on the Attestation. Rejected: the open case gets
-  no Reading or Knowledge, and every occurrence repeats the list.
-- Nulls alone as the view, with no list. Rejected: `polite` is Form or null,
-  so 3pl-or-formal `sie` would read as plain 3pl `sie`, and the three-way
-  `sie` as the two-way one.
-- An identity made of the units' identities. Rejected: the view has no
-  units, so an answer would need a lookup table to find its Syncretism.
-- One Syncretism per group, for all its cells. Rejected: lowercase `sie`
-  with an open referent would offer formal *you*, which its spelling rules
-  out, and *Sie gingen* would offer *she*, which its verb rules out.
-- A stem's gender-only Surfaces with no Syncretism, so an open referent
-  gets a guessed cell or Unresolved. Rejected: `jedem` with an open referent
-  is the case of `ihm`, and either answer misleads the learner or loses the
-  click.
-- Authored Syncretisms. Rejected: the cells hold every fact a Syncretism
-  needs, and generation keeps the two in step.
+- Always picking the most probable cell when no text settles the referent.
+  Rejected: shows the learner a gloss the text does not support and scores
+  classifiers on guesses.
+- Collapsing ambiguous cells into one cell with null features or a Core value
+  set. Rejected: erases settled referents and breaks literal Core comparison
+  in navigation.
+- Listing candidate cells on the Attestation. Rejected: leaves the open case
+  without a Reading or Knowledge and repeats the list on every occurrence.
+- Authoring Syncretisms by hand. Rejected: the cells hold every fact a
+  Syncretism needs, and generation keeps the two in step.
 
 ## Consequences
 
 - Amends [ADR 0002](./0002-lemma-is-grammatical-identity-and-reading-is-semantic-identity.md):
   a Syncretism's identity includes its `syncretic` list.
-- Amends ADR 0044: `ihm`, `seiner`, `dem`, `dessen`, `einem` and `eines` are
-  a Masc and a Neut cell each, navigation reaches only cells, and a referent
-  no text settles attests a Syncretism.
-- Amends [ADR 0032](./0032-choose-core-features-per-route-for-the-learner.md):
-  a stem's gender-only Surfaces have a Surface Syncretism.
-- In gold, sentence-initial *Sie gingen* and *Ihnen kann es keiner recht
-  machen* attest the 3pl-or-formal Syncretisms of `sie` and `ihnen`.
-- The user ruled the pillar Syncretisms on
-  [#829](https://github.com/clockblocker/texteater/issues/829) and the stem
-  Surface Syncretisms on
-  [#876](https://github.com/clockblocker/texteater/issues/876).
+- Amends [ADR 0032](./0032-choose-core-features-per-route-for-the-learner.md)
+  and [de/ADR-0005](./de/0005-identify-german-pronouns-by-pillar-stem-and-referent.md):
+  referent-ambiguous pillar cells and stem Surfaces use generated Syncretisms
+  when context leaves the referent open.

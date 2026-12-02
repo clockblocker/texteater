@@ -7,7 +7,7 @@ export const readings: Rule[] = [
 		id: "de/emoji-description-names-the-meaning",
 		statement:
 			"A Reading's Emoji Description is one to four emoji naming what the target means in its sentence, so it fits every sentence with that meaning. It shows neither the sentence's scene, participants or objects nor a neighbouring word's meaning, and it repeats no grammar the Lemma or its Surfaces carry: öffnen is 🔓, not a 🪟 taken from Sie öffnete das Fenster, and every personal pronoun is 👈.",
-		adrs: ["ADR-0002", "ADR-0031", "ADR-0044"],
+		adrs: ["ADR-0002", "ADR-0031", "de/ADR-0005"],
 		routes: [],
 		records: [
 			"de/das-fenster-laesst-sich-oeffnen",
@@ -73,7 +73,7 @@ export const readings: Rule[] = [
 		id: "de/existential-es-gibt-reading",
 		statement:
 			"Existential es gibt or es gab, 'there is', is a Reading of geben of its own, describing existence or availability. It never shares geben's giving Reading, whatever the sentence says is there: es gibt Brot is 🌍.",
-		adrs: ["ADR-0022", "ADR-0031"],
+		adrs: ["de/ADR-0001", "ADR-0031"],
 		routes: lexeme("VERB"),
 		records: [
 			"de/es-gibt-brot",

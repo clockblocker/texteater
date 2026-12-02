@@ -150,13 +150,13 @@ links to a Unit Shadow or a Lemma. A single NOUN, VERB or ADJ asks for it
 first: Dumgen's Knowledge stage produces every Source, and a Reading with
 one runs neither segmenter. The word's Morphemic Breakdown (Dumling)
 propagates through it. It is a grammatical link, not a Semantic Relation.
-See [ADR 0036], [ADR 0050] and [ADR 0051].
+See [ADR 0050], [ADR 0051] and [de/ADR-0003].
 _Avoid_: Participle Source, `participleSource`, base verb, derivation
 relation, etymology
 
 **Participle Meaning**:
 Whether a participle's Reading means a sense of the verb its Source names
-(Verbal) or has drifted from all of them (Drifted). See [ADR 0036].
+(Verbal) or has drifted from all of them (Drifted). See [ADR 0050].
 _Avoid_: lexicalized, etymology
 
 **Formations**:
@@ -186,7 +186,6 @@ _Avoid_: discourseFormulaRole, DiscourseFormula
 [ADR 0012]: ../../docs/adr/0012-store-only-direct-semantic-relation-claims.md
 [ADR 0020]: ../../docs/adr/0020-keep-semantic-relations-inside-one-family.md
 [ADR 0034]: ../../docs/adr/0034-store-valency-as-e-valbu-frames-on-the-reading.md
-[ADR 0036]: ../../docs/adr/0036-make-adjectival-german-participles-adj-linked-to-their-verb.md
 [ADR 0039]: ../../docs/adr/0039-split-phrasemes-into-locutions-and-sayings.md
 [ADR 0050]: ../../docs/adr/0050-break-a-reading-down-into-its-constituents.md
 [ADR 0051]: ../../docs/adr/0051-copy-school-morphemic-analysis-into-a-readings-morphemes.md
@@ -195,6 +194,7 @@ _Avoid_: discourseFormulaRole, DiscourseFormula
 [ADR 0049]: ../../docs/adr/0049-tabulate-a-lemmas-forms-as-projections.md
 [ADR 0047]: ../../docs/adr/0047-accumulate-a-readings-translations-click-by-click.md
 [ADR 0055]: ../../docs/adr/0055-write-a-translation-as-pieces-that-mark-its-own-preposition-and-slot.md
+[de/ADR-0003]: ../../docs/adr/de/0003-make-adjectival-german-participles-adj-linked-to-their-verb.md
 [Dumrel ADR 0001]: ./docs/adr/0001-keep-dumrel-ownerless-and-pure.md
 [Dumrel ADR 0005]: ./docs/adr/0005-claim-seven-direct-semantic-relations-only-from-a-dictionary-listing.md
 [Dumcorpus glossary]: ../dumcorpus/GLOSSARY.md

@@ -111,7 +111,7 @@
 		"adrs": [
 			"ADR-0034",
 			"ADR-0035",
-			"ADR-0038",
+			"de/ADR-0004",
 			"ADR-0039",
 			"ADR-0042"
 		],
@@ -146,7 +146,7 @@
 			},
 			{
 				"rule": "de/adjective-stays-adj",
-				"hash": "32d6fdacb9b0763e"
+				"hash": "f5d17c50febf2d8a"
 			},
 			{
 				"rule": "de/comparability-is-lexical",

@@ -20,7 +20,7 @@ separate word and does not make a Lemma comparable. Neither does a rare or
 colloquial form (*töter*, *toter*). Comparability is a fact about one Lemma,
 like a noun's gender, so it lives on the Lemma. Where one spelling has two
 Duden headwords that differ in comparing, they are two Lemmas
-([ADR 0036](./0036-make-adjectival-german-participles-adj-linked-to-their-verb.md)).
+([de/ADR-0003](./de/0003-make-adjectival-german-participles-adj-linked-to-their-verb.md)).
 
 **Comparability decides Degree on every Surface.**
 

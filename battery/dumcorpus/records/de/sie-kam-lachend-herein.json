@@ -15,14 +15,14 @@
 	"reviewDepth": "Reading",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0036"],
+		"adrs": ["de/ADR-0003"],
 		"rules": [
 			{ "rule": "de/participial-adjective", "hash": "5d4481bf31cb7267" },
 			{
 				"rule": "de/comparability-is-lexical",
 				"hash": "b72c043c004f9dc9"
 			},
-			{ "rule": "de/adjective-stays-adj", "hash": "32d6fdacb9b0763e" }
+			{ "rule": "de/adjective-stays-adj", "hash": "f5d17c50febf2d8a" }
 		],
 		"references": []
 	},

@@ -2,7 +2,7 @@
 status: accepted
 ---
 
-# Separate German Knowledge text from relation judgments by Family
+# Separate Knowledge text from relation judgments by Family
 
 The source Reading fixes the Family and request applicability. Lexeme,
 Locution and Saying routes may request Semantic Relations; Morpheme routes
@@ -47,7 +47,7 @@ writes no Breakdown: a Reading's Constituents come from
 **Production names every Source.** A single-word NOUN, VERB or ADJ asks for
 `source` (system ADR 0050). jev judges the formation first: a participle
 (ADJ only), a conversion, a clipping, an acronym or none. Luna writes only
-for a formation: a participle's verb as before (system ADR 0036), any
+for a formation: a participle's verb (system ADR 0050; German in de/ADR-0003), any
 other formation's base. Code checks the letters by type, and jev confirms,
 choosing a conversion's direction among both. A clipping or acronym whose
 base doesn't pass is Unresolved, so the host keeps no Breakdown for it

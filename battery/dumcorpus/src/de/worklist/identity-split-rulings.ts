@@ -20,11 +20,11 @@ const derSeries = [
 export const germanSplitRulings: readonly SplitRuling[] = [
 	// The referent chooses between pillar cells that differ only in gender,
 	// number or politeness, and a referent no text settles attests their
-	// Syncretism, whose syncretic list keeps it apart from each cell (ADR
-	// 0044, ADR 0046).
+	// Syncretism, whose syncretic list keeps it apart from each cell
+	// (de/ADR-0005, ADR 0046).
 	{
 		split: "Each cell of the personal-pronoun pillar is its own Lemma",
-		adrs: ["ADR-0044", "ADR-0032", "ADR-0046"],
+		adrs: ["de/ADR-0005", "ADR-0032", "ADR-0046"],
 		rules: ["de/core-features-are-identity", "de/open-referent"],
 		both: { kind: ["PRON"], pronType: ["Prs"], poss: [null] },
 		varies: [
@@ -32,7 +32,7 @@ export const germanSplitRulings: readonly SplitRuling[] = [
 			{ key: "gender" },
 			{ key: "number" },
 			{ key: "person" },
-			// Formal Sie and 3pl sie differ in polite alone (ADR 0044).
+			// Formal Sie and 3pl sie differ in polite alone (de/ADR-0005).
 			{ key: "polite", values: [null, "Form"] },
 			{ key: "polite", onlyWith: "person" },
 			{ key: "syncretic" },
@@ -40,7 +40,7 @@ export const germanSplitRulings: readonly SplitRuling[] = [
 	},
 	{
 		split: "Each cell of the der-series pillar is its own Lemma",
-		adrs: ["ADR-0044", "ADR-0032", "ADR-0046"],
+		adrs: ["de/ADR-0005", "ADR-0032", "ADR-0046"],
 		rules: ["de/core-features-are-identity", "de/open-referent"],
 		forms: derSeries,
 		both: { kind: ["PRON"] },
@@ -53,7 +53,7 @@ export const germanSplitRulings: readonly SplitRuling[] = [
 	},
 	{
 		split: "der-series demonstratives and relatives are separate Lemmas",
-		adrs: ["ADR-0044"],
+		adrs: ["de/ADR-0005"],
 		rules: [],
 		forms: derSeries,
 		both: { kind: ["PRON"] },
@@ -61,7 +61,7 @@ export const germanSplitRulings: readonly SplitRuling[] = [
 	},
 	{
 		split: "wer and was are each one Lemma for Int and one for Rel",
-		adrs: ["ADR-0044"],
+		adrs: ["de/ADR-0005"],
 		rules: ["de/core-features-are-identity"],
 		forms: ["wer", "was"],
 		both: { kind: ["PRON"] },
@@ -98,7 +98,7 @@ export const germanSplitRulings: readonly SplitRuling[] = [
 	},
 	{
 		split: "A personal pronoun's cell and the possessive of the same spelling are separate Lemmas",
-		adrs: ["ADR-0044"],
+		adrs: ["de/ADR-0005"],
 		rules: ["de/core-features-are-identity"],
 		both: { kind: ["PRON", "DET"], pronType: ["Prs"] },
 		varies: [
@@ -113,7 +113,7 @@ export const germanSplitRulings: readonly SplitRuling[] = [
 	},
 	{
 		split: "sein, haben, werden and bekommen are AUX only in their grammatical function",
-		adrs: ["ADR-0026", "ADR-0022"],
+		adrs: ["de/ADR-0002", "de/ADR-0001"],
 		rules: [
 			"de/auxiliary-joins-the-verb-it-serves",
 			"de/recipient-passive",
@@ -177,11 +177,11 @@ export const germanSplitRulings: readonly SplitRuling[] = [
 	},
 	{
 		split: "Formal Sie and Ihr- differ from sie, ihr and ihr- by Core, not by case",
-		adrs: ["ADR-0002", "ADR-0044"],
+		adrs: ["ADR-0002", "de/ADR-0005"],
 		rules: ["de/core-features-are-identity"],
 		both: { pronType: ["Prs"] },
 		// Formal address is the third person plural with polite Form, so
-		// politeness alone may tell it apart (ADR 0044).
+		// politeness alone may tell it apart (de/ADR-0005).
 		varies: [
 			{ key: "person", onlyWith: "polite" },
 			{ key: "polite", values: [null, "Form"] },
@@ -229,7 +229,7 @@ export const germanSplitRulings: readonly SplitRuling[] = [
 	},
 	{
 		split: "A sense DWDS labels Adv. is ADV apart from the ADJ: degree ganz",
-		adrs: ["ADR-0036"],
+		adrs: ["de/ADR-0003"],
 		rules: ["de/adjective-stays-adj", "de/degree-word-stands-alone"],
 		forms: ["ganz"],
 		both: { kind: ["ADV", "ADJ"] },

@@ -48,7 +48,7 @@
 		}
 	},
 	"sources": {
-		"adrs": ["ADR-0039", "ADR-0050", "ADR-0054"],
+		"adrs": ["ADR-0039", "ADR-0050", "de/ADR-0006"],
 		"rules": [
 			{
 				"rule": "de/comparability-is-lexical",

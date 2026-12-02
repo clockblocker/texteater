@@ -43,8 +43,8 @@
 	"sources": {
 		"adrs": [
 			"ADR-0034",
-			"ADR-0036",
-			"ADR-0038"
+			"de/ADR-0003",
+			"de/ADR-0004"
 		],
 		"rules": [
 			{

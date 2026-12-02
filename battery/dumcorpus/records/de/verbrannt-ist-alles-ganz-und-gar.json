@@ -122,7 +122,7 @@
 	"sources": {
 		"adrs": [
 			"ADR-0034",
-			"ADR-0038",
+			"de/ADR-0004",
 			"ADR-0039"
 		],
 		"rules": [

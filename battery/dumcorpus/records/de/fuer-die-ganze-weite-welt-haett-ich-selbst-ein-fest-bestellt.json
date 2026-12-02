@@ -28,7 +28,7 @@
 	"coverage": "Partial",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0026", "ADR-0035"],
+		"adrs": ["de/ADR-0002", "ADR-0035"],
 		"rules": [
 			{ "rule": "de/member-orthography", "hash": "66373ce319bd065a" },
 			{ "rule": "de/verbal-surface-is-whole", "hash": "ab79bbe68ce12d4c" }

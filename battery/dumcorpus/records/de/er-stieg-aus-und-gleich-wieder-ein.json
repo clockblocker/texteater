@@ -66,7 +66,7 @@
 	"sources": {
 		"adrs": [
 			"ADR-0003",
-			"ADR-0022",
+			"de/ADR-0001",
 			"ADR-0041"
 		],
 		"rules": [

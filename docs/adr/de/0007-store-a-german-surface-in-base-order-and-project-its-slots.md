@@ -35,18 +35,18 @@ tun* and *hatte es damit zu tun* are both `mit zu tun hatte`, and *es regnet*
 and *regnet es* are both `es regnet`.
 
 What fills a slot stays out. Free arguments are units of their own and never
-members ([ADR 0003](./0003-attestation-supersedes-selection-and-owns-realization-coverage.md)).
+members ([ADR 0003](../0003-attestation-supersedes-selection-and-owns-realization-coverage.md)).
 A Lexeme's governed preposition and a lexical reflexive are members, but they
 fill slots, so the Surface leaves them out
-([ADR 0034](./0034-store-valency-as-e-valbu-frames-on-the-reading.md),
-[ADR 0052](./0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md)).
+([ADR 0034](../0034-store-valency-as-e-valbu-frames-on-the-reading.md),
+[ADR 0052](../0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md)).
 A Locution's fixed preposition is one of its words and stays: the `mit` of
 `mit zu tun hatte`.
 
 `es` takes one of three places:
 
 - The subject expletive (`es regnet`, `es gibt`;
-  [ADR 0022](./0022-describe-whole-verbal-surfaces-compositionally.md)) is a
+  [de/ADR-0001](./0001-describe-whole-german-verbal-surfaces-compositionally.md)) is a
   member and leads, as in *dass es regnet*.
 - An `es` among a Locution's fixed words keeps its place in the Canonical
   Form: `es eilig hat`.
@@ -60,7 +60,7 @@ preposition: `damit` gives `mit`. Its `da-` stands for the slot's filler,
 which stays out like any filler. The Attestation's Preposition
 `valencyEvidence` names the adverb as the slot's marker, so Dumling lets a
 pronominal adverb spell its preposition.
-[ADR 0029](./0029-keep-preposition-government-out-of-lemma-identity.md)
+[de/ADR-0008](./0008-author-german-closed-class-inventories-and-route-choices.md)
 keeps pronominal adverbs single words, so `damit` never splits into `da`
 and `mit`.
 
@@ -75,15 +75,15 @@ null`. The dumcorpus Rule is `de/pronominal-adverb-stands-alone`.
   Dorf`, `pass auf`.
 - A modal or causative perfect with an Ersatzinfinitiv puts the finite
   auxiliary first, as a subordinate clause does: `hat müssen` (the modal's
-  unit in *hat … schreiben müssen*; ADR 0022) and `hat reparieren lassen`.
+  unit in *hat … schreiben müssen*; de/ADR-0001) and `hat reparieren lassen`.
 - A Locution whose Canonical Form fixes another order keeps it: `da liegt
   der Hase im Pfeffer`. So does a Saying, written as a sentence
-  ([ADR 0039](./0039-split-phrasemes-into-locutions-and-sayings.md)).
+  ([ADR 0039](../0039-split-phrasemes-into-locutions-and-sayings.md)).
 
 Variation (ADR 0039) is recorded in the wording, in base order. The passive
 of `den Nagel auf den Kopf treffen` is `der Nagel auf den Kopf getroffen
 wurde`. A Partial unit holds only its own members
-([ADR 0041](./0041-judge-dumling-fields-by-the-learner-and-by-classification.md)):
+([ADR 0041](../0041-judge-dumling-fields-by-the-learner-and-by-classification.md)):
 the shared `hatte` of *ihren Sonnenschirm aufgespannt* stays with the other
 verb, and the Surface is `aufgespannt`.
 
@@ -101,7 +101,7 @@ Reading has a Required lexical reflexive (`sich erinnert`, `außer sich war`,
 `es sich gemütlich machte`). Subject `jD` placeholders and open valency slots
 are not projected onto the Surface tail or Attestation caption; discovered
 Valency Patterns live in the Reading's dedicated Valency Block
-([ADR 0034](./0034-store-valency-as-e-valbu-frames-on-the-reading.md)).
+([ADR 0034](../0034-store-valency-as-e-valbu-frames-on-the-reading.md)).
 
 Because the lexical reflexive depends on the Reading and one Surface serves
 several (`erinnert` belongs to both `erinnern` 💭 and `sich erinnern` 🪞🧠),
@@ -114,7 +114,7 @@ changes with its form. The data is rewritten once, with no compatibility.
 
 **German only.** Another language's Surface keeps its members' spelling in
 sentence order, less its slot fillers. Nothing here fixes a word order for
-Hebrew, and Hebrew decides its own.
+Hebrew or any other language; each language decides its own.
 
 ## Considered Options
 
@@ -125,7 +125,7 @@ Hebrew, and Hebrew decides its own.
   Dat and Gen fillers aren't recorded, so the line would lose slots, and
   Surface → Lemma would stop being pure inflection.
 - `damit` split into a piece `da` filling `jM` and a piece `mit`. Rejected:
-  `da` would be a piece with no Lexeme to link, and ADR 0029 keeps
+  `da` would be a piece with no Lexeme to link, and de/ADR-0008 keeps
   pronominal adverbs single words.
 - The attested words in sentence order, as before. Rejected: each word order
   made a Surface of its own, and Surface → Lemma needed syntax as well as

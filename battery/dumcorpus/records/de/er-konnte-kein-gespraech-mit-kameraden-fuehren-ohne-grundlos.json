@@ -161,7 +161,7 @@
 	"sources": {
 		"adrs": [
 			"ADR-0034",
-			"ADR-0036",
+			"de/ADR-0003",
 			"ADR-0039",
 			"ADR-0041",
 			"ADR-0042"
@@ -169,7 +169,7 @@
 		"rules": [
 			{
 				"rule": "de/adjective-stays-adj",
-				"hash": "32d6fdacb9b0763e"
+				"hash": "f5d17c50febf2d8a"
 			},
 			{
 				"rule": "de/bare-infinitive-zu",

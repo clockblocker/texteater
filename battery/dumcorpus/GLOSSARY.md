@@ -109,24 +109,32 @@ _Avoid_: source, which names the ADRs and Rules a record cites
 
 ### German classifications
 
+**Base-Order Form**:
+What a German Surface stores: its Lemma's fixed words, inflected, in the
+Canonical Form's order, with the verbal complex last (`mit zu tun hatte`).
+Word-order variants share it, and inflection alone turns it into the
+Canonical Form. The slotted line (`jD mit jM zu tun hatte`) is a projection
+of it and the Reading's Valency Frame. See [de/ADR-0007].
+_Avoid_: sentence order, slotted Surface, for what is stored
+
 **Modal Verb**:
-A modal such as `können`: a VERB Lexeme, never AUX. See [ADR 0026].
+A modal such as `können`: a VERB Lexeme, never AUX. See [de/ADR-0002].
 _Avoid_: Modal auxiliary, modal AUX
 
 **Auxiliary**:
 A verb serving another verb's grammatical composition. An AUX Lexeme is one
 such use with its own Reading, authored in an Authored Inventory. See
-[ADR 0026] and [ADR 0021].
+[de/ADR-0002] and [ADR 0021].
 _Avoid_: lone auxiliary, copula AUX, per-form AUX Lemma
 
 **Verbal Participle**:
 A participle in a perfect or a passive, which joins its auxiliary in one VERB
-target. See [ADR 0036].
+target. See [de/ADR-0003].
 _Avoid_: state passive, as a verbal construction
 
 **Participial Adjective**:
 A participle used as an adjective: an ADJ Lexeme whose Reading names its verb
-as Source (Dumrel). See [ADR 0036].
+as Source (Dumrel). See [de/ADR-0003].
 _Avoid_: productive participle and lexicalized participle, as a Kind contrast
 
 **Lexical Reflexive**:
@@ -137,19 +145,19 @@ sein`, `zu sich kommen`). It is a member of its verb's or Locution's target
 and fills the Reading's Reflexive Slot (Dumrel), never the Canonical Form. Its
 Attestation's evidence names the case where the form (`mich`, `mir`) or the
 fixed preposition shows it, and may leave it out after `sich`, `uns` or
-`euch`. See [ADR 0052].
+`euch`. See [ADR 0052] and [de/ADR-0009].
 _Avoid_: reflexive verb, for a Lemma of its own; inherent reflexive, for all
 three
 
 **Free `sich`**:
 A reflexive that another noun phrase can replace in the same sense (*er
 wäscht sich*), a unit of its own rather than a member of its verb. It fills
-an ordinary Acc or Dat Slot. See [ADR 0044] and [ADR 0052].
+an ordinary Acc or Dat Slot. See [de/ADR-0005] and [de/ADR-0009].
 _Avoid_: Reciprocal `sich`, `pronType=Rcp` `sich`
 
 **Standalone `einander`**:
 The invariant reciprocal pronoun `einander`: one Lemma, with case unmarked.
-See [ADR 0044].
+See [de/ADR-0005].
 _Avoid_: Case-specific `einander`
 
 **Fixed Pronominal Adverb**:
@@ -157,24 +165,24 @@ A pronominal adverb (`damit`, `darauf`, `wovon`) that realizes a Locution's
 fixed preposition: one member of the Locution, whose Surface takes the
 preposition (`hatte es damit zu tun` is `mit zu tun hatte`). A pronominal
 adverb that only stands for a governed slot is an ADV unit of its own. See
-[ADR 0029] and [ADR 0056].
+[de/ADR-0008] and [de/ADR-0007].
 _Avoid_: split pronominal adverb, for this one-member use
 
 **Reciprocal Pronominal Adverb**:
 An ADV Lexeme whose whole form joins a preposition to `einander`. See
-[ADR 0029].
+[de/ADR-0008].
 _Avoid_: `preposition + einander` PRON, reciprocal PRON compound
 
 **Plural Pattern**:
 How a German noun forms its plural from its singular. It is derived from
 each plural form in a NOUN Lemma's Paradigm (Dumrel), never stored, and never
-splits a Lemma. See [ADR 0038].
+splits a Lemma. See [de/ADR-0004].
 _Avoid_: plural class, declension class
 
 **Conjugation Class**:
 How a German verb forms its Präteritum: Strong, Weak or Mixed. It is derived
 from each Präteritum form in a VERB Lemma's Paradigm (Dumrel), never stored,
-and never splits a Lemma. See [ADR 0038].
+and never splits a Lemma. See [de/ADR-0004].
 _Avoid_: verb type, irregular verb, Verbklasse
 
 **Principal Parts**:
@@ -182,35 +190,30 @@ The forms of a German verb a host can't rebuild from its infinitive or its
 Conjugation Class: its Präteritum, Präsens singular, Partizip II and
 Konjunktiv II. They are the Variation Dimensions (Dumrel) of a German VERB
 Lemma's Paradigm, each form cited as a dictionary cites it, and a host
-renders them. See [ADR 0038] and [ADR 0048].
+renders them. See [de/ADR-0004] and [ADR 0048].
 _Avoid_: irregular forms, conjugation table
 
 **Stand-in**:
 The adverb that names a German Adverbial complement in a Valency Frame
-(Dumling), as E-VALBU substitutes it. See [ADR 0034].
+(Dumling), as E-VALBU substitutes it. See [ADR 0034] and [de/ADR-0009].
 _Avoid_: meaning (that belongs to the Reading), Kadv subclass
 
 **Predicative**:
-A German complement that describes its subject or object. See [ADR 0034].
+A German complement that describes its subject or object. See [ADR 0034] and
+[de/ADR-0009].
 _Avoid_: prepositional object, for the `für` or `als` phrase
 
 **Correlate**:
 The word that anticipates a German Clause complement, derived from its Slot:
 `da(r)-` with the Slot's Preposition, else `es`, `dem` or `dessen` for its
-Case. It is a unit of its own. See [ADR 0034].
+Case. It is a unit of its own. See [ADR 0034] and [de/ADR-0009].
 _Avoid_: expletive `es` (an expletive fills no Slot), placeholder
 
 [ADR 0019]: ../../docs/adr/0019-select-grammatical-alternatives-from-reviewed-members.md
 [ADR 0021]: ../../docs/adr/0021-close-routes-in-dumgen-and-author-closed-class-inventories-in-dumcorpus.md
-[ADR 0026]: ../../docs/adr/0026-treat-modals-as-verbs-and-confine-aux-to-grammar-readings.md
-[ADR 0029]: ../../docs/adr/0029-keep-preposition-government-out-of-lemma-identity.md
 [ADR 0034]: ../../docs/adr/0034-store-valency-as-e-valbu-frames-on-the-reading.md
-[ADR 0036]: ../../docs/adr/0036-make-adjectival-german-participles-adj-linked-to-their-verb.md
 [ADR 0037]: ../../docs/adr/0037-make-dumcorpus-own-the-golden-corpus-and-classification-rules.md
-[ADR 0038]: ../../docs/adr/0038-store-german-plurals-and-principal-parts-as-forms-never-patterns.md
 [ADR 0041]: ../../docs/adr/0041-judge-dumling-fields-by-the-learner-and-by-classification.md
-[ADR 0044]: ../../docs/adr/0044-identify-german-pronouns-by-pillar-stem-and-referent.md
-[ADR 0045]: ../../docs/adr/0045-give-foreign-material-a-foreign-family-and-retire-lexeme-x.md
 [ADR 0046]: ../../docs/adr/0046-generate-a-syncretism-for-each-form-only-its-referent-resolves.md
 [ADR 0048]: ../../docs/adr/0048-keep-paradigm-variants-on-the-lemma-and-license-them-per-reading.md
 [ADR 0049]: ../../docs/adr/0049-tabulate-a-lemmas-forms-as-projections.md
@@ -218,7 +221,13 @@ _Avoid_: expletive `es` (an expletive fills no Slot), placeholder
 [ADR 0051]: ../../docs/adr/0051-copy-school-morphemic-analysis-into-a-readings-morphemes.md
 [ADR 0052]: ../../docs/adr/0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md
 [ADR 0053]: ../../docs/adr/0053-list-each-adpositions-cases-in-an-authored-adp-case-table.md
-[ADR 0056]: ../../docs/adr/0056-store-a-german-surface-in-base-order-and-project-its-slots.md
+[de/ADR-0002]: ../../docs/adr/de/0002-treat-german-modals-as-verbs-and-confine-aux-to-grammar-readings.md
+[de/ADR-0003]: ../../docs/adr/de/0003-make-adjectival-german-participles-adj-linked-to-their-verb.md
+[de/ADR-0004]: ../../docs/adr/de/0004-store-german-plurals-and-principal-parts-as-forms-never-patterns.md
+[de/ADR-0005]: ../../docs/adr/de/0005-identify-german-pronouns-by-pillar-stem-and-referent.md
+[de/ADR-0007]: ../../docs/adr/de/0007-store-a-german-surface-in-base-order-and-project-its-slots.md
+[de/ADR-0008]: ../../docs/adr/de/0008-author-german-closed-class-inventories-and-route-choices.md
+[de/ADR-0009]: ../../docs/adr/de/0009-define-german-valency-complements-adp-case-table-and-reflexive-rules.md
 [Dumcorpus ADR 0001]: ./docs/adr/0001-assess-grundform-with-language-owned-rules.md
 [Dumcorpus ADR 0002]: ./docs/adr/0002-count-a-knowledge-aspect-left-out-of-coverage-as-unreviewed.md
 [Dumgen ADR 0007]: ../dumgen/docs/adr/0007-segment-text-into-biggest-units-and-break-multiword-lemmas-down-apart.md

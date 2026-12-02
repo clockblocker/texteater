@@ -148,7 +148,7 @@ describe("sorting a split", () => {
 	};
 	const cells: SplitRuling = {
 		split: "Pillar cells",
-		adrs: ["ADR-0044"],
+		adrs: ["de/ADR-0005"],
 		rules: [],
 		both: { kind: ["PRON"], pronType: ["Prs"] },
 		varies: [
@@ -159,7 +159,7 @@ describe("sorting a split", () => {
 	};
 	const auxiliary: SplitRuling = {
 		split: "AUX in grammar only",
-		adrs: ["ADR-0026"],
+		adrs: ["de/ADR-0002"],
 		rules: [],
 		both: { kind: ["VERB", "AUX"] },
 		varies: [{ key: "kind", values: ["VERB", "AUX"] }],

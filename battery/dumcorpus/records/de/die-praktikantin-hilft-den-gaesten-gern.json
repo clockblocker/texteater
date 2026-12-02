@@ -20,7 +20,7 @@
 	"sources": {
 		"adrs": [],
 		"rules": [
-			{ "rule": "de/adjective-stays-adj", "hash": "32d6fdacb9b0763e" },
+			{ "rule": "de/adjective-stays-adj", "hash": "f5d17c50febf2d8a" },
 			{
 				"rule": "de/comparability-is-lexical",
 				"hash": "b72c043c004f9dc9"

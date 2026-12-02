@@ -19,7 +19,7 @@
 	"reviewDepth": "Segmentation",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0026", "ADR-0039"],
+		"adrs": ["de/ADR-0002", "ADR-0039"],
 		"rules": [
 			{
 				"rule": "de/funktionsverbgefuege-are-collocations",

@@ -134,8 +134,8 @@
 	},
 	"sources": {
 		"adrs": [
-			"ADR-0022",
-			"ADR-0026",
+			"de/ADR-0001",
+			"de/ADR-0002",
 			"ADR-0031",
 			"ADR-0035",
 			"ADR-0040",
@@ -144,7 +144,7 @@
 		"rules": [
 			{
 				"rule": "de/adjective-stays-adj",
-				"hash": "32d6fdacb9b0763e"
+				"hash": "f5d17c50febf2d8a"
 			},
 			{
 				"rule": "de/canonical-form-is-the-headword",

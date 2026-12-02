@@ -48,7 +48,7 @@
 	"coverage": "Partial",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0022"],
+		"adrs": ["de/ADR-0001"],
 		"rules": [
 			{ "rule": "de/verbal-participle", "hash": "8783a18791f95718" },
 			{

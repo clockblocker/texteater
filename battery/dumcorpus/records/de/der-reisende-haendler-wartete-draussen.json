@@ -51,7 +51,7 @@
 	"sources": {
 		"adrs": [
 			"ADR-0034",
-			"ADR-0036"
+			"de/ADR-0003"
 		],
 		"rules": [
 			{

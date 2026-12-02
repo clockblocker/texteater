@@ -49,6 +49,8 @@ describe("the stale-citation guard", () => {
 	test("reads ADR ids from the repository", () => {
 		expect(adrs.has("ADR-0035")).toBe(true);
 		expect(adrs.has("ADR-0033")).toBe(false);
+		expect(adrs.has("de/ADR-0001")).toBe(true);
+		expect(adrs.has("ADR-0022")).toBe(false);
 	});
 
 	test("fails a reviewed record or a Draft citing a deleted ADR", () => {
@@ -63,7 +65,7 @@ describe("the stale-citation guard", () => {
 	test("fails any record citing an ADR or Rule that does not exist", () => {
 		const unknown = citing(
 			{
-				adrs: ["ADR-9999"],
+				adrs: ["ADR-9999", "de/ADR-9999"],
 				rules: [
 					{ rule: rule.id, hash: ruleStatementHash(rule.statement) },
 				],
@@ -72,6 +74,7 @@ describe("the stale-citation guard", () => {
 		);
 		expect(checks(unknown)).toEqual([
 			["sources.adrs.0", "UnknownCitation"],
+			["sources.adrs.1", "UnknownCitation"],
 			["sources.rules.0", "UnknownCitation"],
 		]);
 	});

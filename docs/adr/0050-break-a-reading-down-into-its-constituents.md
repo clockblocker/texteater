@@ -8,13 +8,11 @@ A resolved unit lets the learner drill down to its parts from its Note
 ([ADR 0041](./0041-judge-dumling-fields-by-the-learner-and-by-classification.md)).
 Dictionaries show two analyses for this, and the model copies both:
 
-- The immediate parts a word or phraseme is built from, one level down, as
-  the DWDS Wortzerlegung and the en.wiktionary etymology line show them
-  (immediate-constituent analysis, словообразовательный разбор):
-  `Kohle + Kraftwerk`, `entspannen + -ung`, `[[Faden|den Faden]] + [[verlieren]]`.
-  A phraseme's are its words.
+- The immediate parts a word or phraseme is built from, one level down
+  (immediate-constituent analysis, словообразовательный разбор): compounds,
+  derivations, particle/phrasal verbs and phraseme words.
 - Every morpheme, flat, as school morphemic analysis shows it (разбор по
-  составу, Wortbausteine): `ent · spann · ung · ∅`.
+  составу).
 
 A Reading stores them as one Reading Knowledge aspect, `breakdown: {
 constituents, morphemes }`. `breakdown.constituents` holds the Constituents,
@@ -25,264 +23,138 @@ Constituents (below), a Knowledge aspect of its own outside `breakdown`.
 
 **The Reading owns every Breakdown.** Knowledge belongs to one exact Reading
 ([ADR 0002](./0002-lemma-is-grammatical-identity-and-reading-is-semantic-identity.md)),
-and a split can depend on the sense: `unlockable` 🔑 is `unlock + -able`,
-🔓🚫 is `un- + lockable`; `Wachstube` 💂 is `Wach + stube`, 🕯️ is `Wachs +
-tube`. A Locution's or Saying's Constituents belong to its Reading too. A
-spelling Variant has no Breakdown of its own and shows its Canonical Form's
-(`ice-cream` shows `ice cream`'s). A different linking element is a different
-formation, not a spelling: `Rinderbraten` and `Rindsbraten` are two Lemmas,
-each with a Breakdown, both linking to `Rind`.
+and a split can depend on the sense (`unlockable` 🔑 is `unlock + -able`, 🔓🚫
+is `un- + lockable`; `Wachstube` 💂 is `Wach + stube`, 🕯️ is `Wachs + tube`).
+A Locution's or Saying's Constituents belong to its Reading too. A spelling
+Variant has no Breakdown of its own and shows its Canonical Form's
+(`ice-cream` shows `ice cream`'s).
 
 **A piece is shown letters and a link.** Each piece pairs the letters it
-shows with its target: `[[Kraft|kraft]]`, `[[Schule|Schul]]`. The target is
-a Unit Shadow while the part is pending and a Lemma once resolved, never a
-Reading. It resolves as a Pending Semantic Relation does
+shows with its target. The target is a Unit Shadow while the part is pending
+and a Lemma once resolved, never a Reading. It resolves as a Pending Semantic
+Relation does
 ([ADR 0011](./0011-use-reading-owned-lemma-targeted-semantic-relations.md)),
 and the Shadow Note shows it until then. Sense lives in the owning Reading's
-split, not in the target: the literal and the figurative `Zugkraft` both link
-to `Kraft`, and no compound-only sense is authored. A Morpheme piece links
-the same way, `-ung` to the Shadow (de, Morpheme, Suffix, `-ung`).
+split, not in the target, and Morpheme pieces link the same way.
 
-- The shown letters spell the Canonical Form or cited wording back. They
-  compare case-insensitively and tolerate umlaut (`[[Gast|Gäst]]`), a dropped
-  final -e (`Schul`, `Erd`, `Morgenstund`), a verb stem without its
-  infinitive ending (`[[fahren|Fahr]] + [[Rad|rad]]`), a digit for its
-  numeral (`3` for NUM `drei`), a reflexive form for the reflexivity unit
-  (`dich` for PRON `sich`), a noun with its article joined by a hyphen
-  in a phrasal compound (`die-Uhr` for `Uhr`), an adjective's
-  declension stem with an attributive ending, and Hebrew final-letter
-  forms. Hyphens, ellipses, gershayim, spaces, punctuation and placeholders
-  are unlinked filler segments.
-- The attributive ending is an adjective's frozen ending, never an
-  Interfix: `Langeweile` = `[[lang|Lange]] + [[Weile|weile]]`,
-  `Hohepriester` = `[[hoch|Hohe]] + [[Priester|priester]]` (DWDS), on a
-  listed stem (`hoch` → `hoh`). The intended replacement, once dumcorpus
-  has adjective paradigms, is that a piece may show any inflected Surface
-  of its target, phraseme parts and Hebrew construct states included (the
-  user, 2026-10-25).
+- The shown letters spell the Canonical Form or cited wording back, compared
+  case-insensitively with language-appropriate letter tolerances (diacritics,
+  stem truncation, Hebrew final-letter forms, digits for numerals, and
+  inflected Surfaces inside phrasemes or construct states). Hyphens, ellipses,
+  gershayim, spaces, punctuation and placeholders are unlinked filler
+  segments.
 - A Breakdown describes the Canonical Form or cited wording, never an
   occurrence's alignment.
 - A piece stores no head or modifier role, no Surface and no Reading. A click
-  on `hat` inside a saying's wording already resolves through the click path
+  on a word inside a saying's wording already resolves through the click path
   ([Dumgen ADR 0007](../../battery/dumgen/docs/adr/0007-segment-text-into-biggest-units-and-break-multiword-lemmas-down-apart.md)).
-- `|`, `+` and grouping are display only. A fused word displays as in running
-  text, each component's letters linked to its own target (`i` → `in`, `m` →
-  `Pfeffer`). An Interfix may display glued to the part before it
-  (`Gäste|haus`).
+- Separators (`|`, `+`) and grouping are display only. Fused words display as
+  in running text with each component linked to its target.
 
 **Constituents are a word's immediate parts.** Every word built from a word
-plus pieces has them: compounds, affixal derivations and particle verbs
-alike (`Kohle + Kraftwerk`, `entspannen + -ung`, `ge- + Berg + -e`, `auf- +
-machen`). A part is a word where one exists, else a Morpheme: a formant, an
-Interfix, or a cranberry piece, which links to its Root Morpheme
-(`Himbeere` = `[[him|Him]] + [[Beere|beere]]`), so the morphemes walk stays
-unbroken (ADR 0051). There are usually two; a coordinative compound
-(`schwarzrotgold`), `Hals-Nasen-Ohren-Arzt` and a parasynthetic `Gebirge` may
-have more. Each Note shows one level, and a part's own Constituents are one
-click away. A word with no word inside (`spannen`, `receive`) has none.
+plus pieces has them: compounds, affixal derivations and particle/phrasal
+verbs alike (`give + up`, `Kohle + Kraftwerk`). A part is a word where one
+exists, else a Morpheme (a formant, Interfix, or cranberry Root so the
+morphemes walk stays unbroken, ADR 0051). Each Note shows one level, and a
+part's own Constituents are one click away. A word with no word inside
+(`receive`, `spannen`) has none. The rule is structural for every part of
+speech, and links follow form, not meaning; opaque formations get
+Constituents with no opacity mark.
 
-The rule is structural for every part of speech (`obwohl` = `ob + wohl`), and
-links follow form, not meaning. Opaque formations get Constituents
-(`bekommen` = `be- + kommen`), and no mark says a formation is opaque.
+Each language defines its dictionary and splitting rules: for German, see
+[de/ADR-0006](./de/0006-split-a-german-word-as-its-dictionary-does.md) and
+[de/ADR-0010](./de/0010-classify-german-phrasemes-fusions-and-constituents.md).
+English phrasal verbs (`give up` = `give + up`) link their movable particle
+to its ADV Lexeme, backed by an English particle list in `dumcorpus`, with no
+`Particle` Morpheme Kind.
 
-For German,
-[ADR 0054](./0054-split-a-german-word-as-its-dictionary-does.md)
-decides whether a word splits and what each German piece links to.
-
-**Satellites come from model data.** A Lexeme's reflexive, governed
+**Satellites come from model data.** A Lexeme's lexical reflexive, governed
 preposition, article and auxiliary are read from model data (ADR 0041) and
-are never Constituents. The judges agreed on this for the reflexive on
-[#1241](https://github.com/clockblocker/texteater/issues/1241#issuecomment-6393717905).
-Its other words are: `Frankfurt am Main` = `Frankfurt · am · Main`. A
-reflexive is in no Canonical Form
-([ADR 0052](./0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md)),
-so a reflexive Reading's Breakdown is its word's: `anschließen` 🪞 'join' is
-`an- + schließen`, as DWDS splits it, and the Note shows `sich` from the
-Reading's Reflexive Slot. `erinnern` has no Constituents and the
-morphemes `er · inner · n` (ADR 0051), since its base `innern` is Middle
-High German and has no modern headword (the user, 2026-10-25). A
-separable particle is a constituent, as above. English phrasal verbs work as
-German particle verbs do: `give up` = `give + up`, still one Lexeme VERB
-([ADR 0039](./0039-split-phrasemes-into-locutions-and-sayings.md)). The
-closed English particle list lives in dumcorpus, and English VERB `phrasal`
-need not name its particle, since the constituent link does. The particle
-links to its Lexeme, `up` (ADV) in `give up` and `take up`: English writes it
-as a separate word that can move (`give it up`), so it is a word, and no
-Morpheme Kind is added for it. German keeps the Prefix Morpheme, since it
-writes the particle attached (`aufgeben`). Either way the particle verb
-joins its base verb's Formations and the particle is one click away.
+are never Constituents; a reflexive is in no Canonical Form
+([ADR 0052](./0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md)).
 
-**A phraseme's Constituents are its words**, each linked to its own
-Lexeme, and no run of them is a part, even one that is a Locution of its
-own: `wie zu Hause fühlen`, printed `sich wie zu Hause fühlen`, = `wie ·
-zu · [[Haus|Hause]] · [[fühlen]]`; `Hand in Hand gehen` = `Hand · in ·
-Hand · gehen`; `mit zu tun haben` = `mit · zu · tun · haben`. An inflected
-word links to its Lemma (`Hause` to `Haus`). An article is grouped with
-its noun
-([ADR 0040](./0040-make-the-article-a-satellite-of-its-phrase-head.md)):
-`[[Faden|den Faden]] + [[verlieren]]`. Fused words split by component.
-There is no in-between state: no line between a run that is one part and
-a plain run of words can be drawn reliably (the user, 2026-10-30). This
-replaces the rule that a phraseme's Constituents were the biggest units
-inside its wording, a Locution among them (2026-10-24), and the ruling of
-the same day, 2026-10-30, that a run was one part only when it kept the
-meaning it has inside the whole, tested against the Reading's definition.
-Neither test held: `zu Hause` was judged a part of `wie zu Hause fühlen`
-or not as the wording of the question moved, and so was `Hand in Hand`.
-
-- Placeholders (`jdm.`, `etwas`) are never parts. Negation is a part.
-- A lexical reflexive is no part. It fills the Reading's Reflexive Slot and
-  is in no Locution's wording (ADR 0052). A verb inside the wording links to
-  its Lemma, whatever Reading it has there: `fühlen` in `wie zu Hause fühlen`
-  links to `fühlen`, whose 🪞 Reading DWDS gives as ⟨sich fühlen⟩. A Saying's
-  wording keeps its `sich`. There a lexical reflexive is grouped with its
-  verb, both pieces linking to the verb's Lemma, and a free one is a PRON
-  part of its own, linking to the unit that explains reflexivity.
-- A word found only in idioms is a Lexeme if Duden or DWDS has a headword for
-  it (`gäbe`), else unlinked filler.
-- An optional word in the Canonical Form is a part like any other (`genäht`
-  in `Doppelt genäht hält besser`).
-- An optional intensifier stays out of the Canonical Form, so it is never a
-  part: `aus dem Häuschen sein`, not `(ganz) aus dem Häuschen sein`. Where
-  `ganz` occurs, Rule `de/modification-attests-partially` handles it.
+**A phraseme's Constituents are its words**, each linked to its own Lexeme,
+with no nested Locution chunks: no line between a nested phrase and a plain
+run of words can be drawn reliably. Inflected words link to their Lemma, an
+article groups with its Head
+([ADR 0040](./0040-make-the-article-a-satellite-of-its-phrase-head.md)), and
+fused words split by component. Placeholders are never parts; negation is a
+part; lexical reflexives stay out of Locution wordings (while Sayings keep
+their wording intact, grouping a lexical reflexive with its verb so both
+pieces link to the verb's Lemma and leaving a free reflexive as its own PRON
+part); optional words in the Canonical Form are parts.
 
 **A Source names an unsegmentable formation's base.** It points one step
-back, at the immediate base, as ru.wiktionary, DWDS and en.wiktionary do:
+back at the immediate base:
 
-- conversion: `Lauf` ← `laufen`, and a verbal noun with no suffix,
-  `Ausgang` ← `ausgehen`, `Aufgabe` ← `aufgeben`
-- participle: `gesungen` ← `singen`
-  ([ADR 0036](./0036-make-adjectival-german-participles-adj-linked-to-their-verb.md))
-- acronym: `Kita` ← `Kindertagesstätte`
-- clipping: `Uni` ← `Universität`, so `Unibibliothek` = `Uni + Bibliothek`
+- conversion (`Lauf` ← `laufen`)
+- participial adjective (`gesungen` ← `singen`)
+- acronym (`Kita` ← `Kindertagesstätte`)
+- clipping (`Uni` ← `Universität`)
 
-A Source has one target, which links as a piece does. It records the
-formation, not how obvious the formation still is: `Band` 🎀 'ribbon' and
-`Band` 📚 'volume' both have the Source `binden`, as DWDS derives both. A
-blend takes
-Constituents instead. An affixal derivation has no Source, because its base
-is its word part (`Aufmachung` = `aufmachen + -ung`). The Reading Knowledge
-aspect `source` replaces `participleSource`.
+A Source has one target (a Lemma once stored, or a Unit Shadow while pending)
+and records the formation structurally, not by transparency. A blend takes
+Constituents instead, and an affixal derivation has no Source because its
+base is already a Constituent.
 
-Knowledge Production produces every Source, on a single-word NOUN, VERB or
-ADJ Reading. First jev judges the formation: a participle (ADJ only), a
-conversion, a clipping, an acronym or none. A participle's verb comes as
-ADR 0036 says. For any other formation, Luna writes the base and code
-checks its letters by type: a conversion changes the Kind and adds no
-listed affix, and a clipping or acronym keeps the Kind and shows the
-base's letters in order. Then jev confirms, choosing a conversion's
-direction among both (`Lauf` from `laufen`, not the reverse). The type is
-not stored, since nothing reads it.
+**Participle Meaning and Lemma-Note inverse.** When an ADJ Reading's Source
+is its verb Lemma, `source` also records its **Participle Meaning**,
+`Verbal` or `Drifted`, judged per Reading: a `Verbal` participle keeps the
+verb's meaning, while a `Drifted` Reading keeps its link ("historically the
+participle of") and produces no inverse. A host never creates a Reading for a
+missing source verb from the adjective's sentence; until the verb Lemma is
+stored, the Source points at its Unit Shadow. The verb stores nothing: its
+list of participial adjectives is a Dumrel projection (`participialAdjective`)
+from the verb's **Lemma** to each `Verbal` ADJ Reading, shown on the verb's
+Lemma Note rather than on any Reading (so ADR 0011's Reading-inverse rule
+does not apply). For German participle boundaries and DWDS word class, see
+[de/ADR-0003](./de/0003-make-adjectival-german-participles-adj-linked-to-their-verb.md).
 
-The Source decides whether the Breakdown stands. A Reading with a Source
-keeps no segmenter's answer. Any other runs `segment.inConstituents`, and
-when that finds none, the Reading is a bottom word and
-`segment.inMorphemes` splits it (ADR 0051). A failed or Unresolved
-`source` keeps no Breakdown either. The host starts the segmenters
-alongside `source`, so the Breakdown doesn't wait for Luna, and drops
-their answers when the Source holds them; a dropped Breakdown never
-publishes and fails nothing. A clipping or acronym whose base doesn't pass is Unresolved,
-not none, so no split is invented for `Kita`. A conversion that doesn't
-pass counts as none, since splitting `Lauf` as a bottom word shows the
-same `lauf · ∅`. The host also rejects a Source whose base's own stored
-Source points back at the word (`Fisch` ← `fischen` while `fischen` ←
-`Fisch`): the first stored direction wins, and the rejected Source counts
-as none. The judges agreed on this on
-[#1241](https://github.com/clockblocker/texteater/issues/1241#issuecomment-6361530506).
+**Producing Source vs Breakdown.** Knowledge Production produces every Source
+on a single-word NOUN, VERB or ADJ Reading: `jev` judges the formation type
+(participle on ADJ only, conversion, clipping, acronym, or none), Luna writes
+the base, code checks its letters by type, and `jev` confirms (choosing a
+conversion's direction). A Reading with a Source — or a failed/Unresolved
+clipping or acronym `source` — keeps no segmenter Breakdown, whereas a failed
+conversion counts as `none` and falls through to the segmenters; the host may
+run `segment.inConstituents` / `segment.inMorphemes` in parallel with `source`
+and drop their output when `source` holds (ADR 0051). A cycle where the base's
+stored Source already points back at the word is rejected (first stored
+direction wins).
 
-**Formations list the words built on a word.** A word's Note lists every
-stored word whose Constituents link to it, grouped by the Kind of the other
-piece: prefixed verbs, compounds, derivations. The `kaufen` Note lists
-`einkaufen`, `verkaufen` and `abkaufen`; the `take` Note lists `take up` and
-`take down`. The list is computed from the links, never stored, and grows only
-from words the learner has met. While the base is a pending Shadow, the Shadow
-Note carries them, and resolution moves them to the Lemma. It copies the DWDS
-word-formation panel. The name Formations is provisional.
+**Formations list the words built on a word.** A word's Note computes
+Formations from incoming Constituent links (grouped by the Kind of the other
+piece) without storing back-pointers; Shadow Notes carry them until
+resolution.
 
-**Who produces them.** `segment.inConstituents` produces the Constituents
-once per Reading that has no Source (Dumgen ADR 0007), and Knowledge
-Production produces the Source (above). An authored closed-class member carries
-authored Breakdowns
-([ADR 0021](./0021-close-routes-in-dumgen-and-author-closed-class-inventories-in-dumcorpus.md)):
-the reciprocal pronominal adverbs link their preposition to the ADP (`mit` in
-`miteinander`), and `einander` = `ein + ander`. A Breakdown Record in
-dumcorpus is gold for one Reading, a phraseme's or a single word's. It
-points at its owning Reading and holds that Reading's `breakdown` or
-`source` as dumrel stores them: a phraseme's or a word's Constituents,
-`segment.inConstituents` gold; a bottom word's morphemes,
-`segment.inMorphemes` gold; or a Source. Its parts have no Surface or
-Reading, and its check enforces this ADR's and ADR 0051's invariants.
-
-**Scope.** German is built first. Russian is deferred, and its examples here
-only illustrate. English follows the rules above when it is built. No
-decision excludes Hebrew: a construct chain is `[בית ספר] + תיכון`, and root
-and pattern authoring belongs to the Hebrew owner
-([#1246](https://github.com/clockblocker/texteater/issues/1246)).
-
-The user ruled the cranberry piece, `E-Mail`, phrasal compounds, optional
-intensifiers, the English particle, the particle list and `leid` on
-[#1241](https://github.com/clockblocker/texteater/issues/1241) on
-2026-10-24.
+**Who produces them.** `segment.inConstituents` produces Constituents once
+per Reading with no Source (Dumgen ADR 0007); Knowledge Production produces
+`source`; authored closed-class members carry authored Breakdowns
+([ADR 0021](./0021-close-routes-in-dumgen-and-author-closed-class-inventories-in-dumcorpus.md)).
+A Breakdown Record in `dumcorpus` is gold for one Reading's `breakdown` or
+`source`. No decision excludes Hebrew: construct chains split by parts
+(`[בית ספר] + תיכון`), and Semitic root-and-pattern authoring belongs to the
+Hebrew owner ([#1246](https://github.com/clockblocker/texteater/issues/1246)).
 
 ## Considered Options
 
-- The Lemma owns a phraseme's Breakdown, produced once per Lemma. Rejected:
-  splits depend on the sense, and Knowledge belongs to a Reading.
-- Parts link to Readings, or to a Reading where one fits. Rejected: it needs
-  compound-only senses and Readings for parts nobody met, while the owning
-  Reading's split already carries the sense.
-- A stored tree of parts. Rejected: it repeats each part's own Breakdown and
-  could contradict it.
-- Breakdowns per occurrence. Rejected: two sentences with one idiom would
-  repeat it and could disagree.
-- A flat phraseme Breakdown (`den + Faden`). Rejected: `m` would link to DET
-  `dem`, which ADR 0040 rules out.
-- A phraseme's Constituents as the biggest units inside its wording, a
-  Locution among them (`wie · [zu Hause] · fühlen`), the rule until
-  2026-10-30. Rejected: no line between a run that is one part and a plain
-  run of words can be drawn reliably, by the judge or by the authors, and
-  a part's own Constituents would hide the words one level further down.
-- A run as one part only when it keeps the meaning it has inside the
-  whole, tested against the Reading's definition (2026-10-30). Rejected the
-  same day for the same reason: the weights sat on the floor and moved
-  with the question's wording, and the segmenter needed a definition
-  input only that test read.
-- An opacity mark. Rejected: no consumer, it is graded, it can't be checked,
-  and Formations list opaque formations by form anyway.
-- No breakdown unless a piece's Reading contributes to the meaning (`receive`
-  gets none). Rejected: a link names a Lemma, so it can't say which Reading
-  contributes.
-- An unlinked cranberry piece in the Constituents (`Him + Beere`). Rejected:
-  the morphemes walk would break at it, and the Morphemic Breakdown links
-  the same piece to its Root anyway.
-- An optional intensifier as a part linking to ADV `ganz`. Rejected: it is
-  ordinary modification, not part of the citation form.
-- A new Morpheme Kind `Particle` for the English particle. Rejected: English
-  writes the particle as a separate, movable word, which makes it a Lexeme.
-- An adjective's frozen ending as an Interfix (`Lang + -e- + weile`).
-  Rejected: it is no Fuge, and `Langeweile` would join `Gästehaus` in the
-  Interfix's Formations.
-- A Source with two targets for a blend. Rejected: a blend's letters can be
-  cut.
-- `segment.inConstituents` returning a Source, with the base picked by jev
-  among bases code writes from the letters. Rejected: code can't write the
-  base of a clipping, an acronym or `Gang` ← `gehen`. Those words would be
-  split as bottom words (`kit · a`), and the participle's Source would
-  have a second producer.
-- `segment.inConstituents` deciding that a word has a Source, and Knowledge
-  writing the base. Rejected: whether `source` is requested would then
-  depend on a segmenter's answer, not on the route; a participle could get
-  both a Source and Constituents (`gekocht` as `ge- + kochen`); and a base
-  Luna can't write would leave the Reading with neither.
+- Lemma-owned Breakdowns or Reading-targeted parts. Rejected: splits depend
+  on sense, while linking to Lemmas avoids inventing compound-only Readings.
+- Stored trees of parts or per-occurrence Breakdowns. Rejected: duplicates
+  and contradicts each part's own Breakdown.
+- Nested Locution runs inside a phraseme's Constituents. Rejected: no
+  reliable boundary between a nested Locution and a plain run of words.
+- An opacity mark or a `Particle` Morpheme Kind for English phrasal verbs.
+  Rejected: opacity is graded and English particles are separate movable
+  Lexemes.
+- `segment.inConstituents` producing Sources. Rejected: code cannot recover
+  the base of clippings, acronyms or strong conversions, and would duplicate
+  the participle Source producer.
 
 ## Consequences
 
-- Amends ADR 0006, ADR 0036, ADR 0039 and ADR 0041.
-- Dumrel's `morphologicalTree` and `participleSource` give way to `breakdown`
-  and `source`, with no compatibility path. tf-demo's Shadows parsing, the
-  `MorphologicalTree` layout block and its settings toggle go with them.
-- The Breakdown Record check accepts Locution targets and an owning Reading;
-  its 15 Draft records are re-authored without Surfaces or Readings.
-- dumcorpus holds per language a policy saying which formation steps are
-  constituent steps (ADR 0051), and German's closed particle list and
-  Interfix set (ADR 0054).
+- Amends ADR 0006, ADR 0039 and ADR 0041; replaces `morphologicalTree` and
+  `participleSource` with `breakdown` and `source`.
+- `dumcorpus` holds each language's formation policy (ADR 0051) and
+  language-specific word-splitting tables (e.g. German's closed particle list
+  and Interfix set in [de/ADR-0006](./de/0006-split-a-german-word-as-its-dictionary-does.md)).

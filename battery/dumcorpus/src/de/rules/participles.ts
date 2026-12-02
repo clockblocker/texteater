@@ -6,7 +6,7 @@ export const participles: Rule[] = [
 		id: "de/verbal-participle",
 		statement:
 			"A participle is verbal only in a perfect with haben or sein (hat gebacken, ist abgereist) or a passive with werden, bekommen, kriegen or erhalten (wird gebacken). There it joins its auxiliaries in one VERB target: ist … aufgefunden worden includes all three.",
-		adrs: ["ADR-0036", "ADR-0022"],
+		adrs: ["de/ADR-0003", "de/ADR-0001"],
 		routes: lexeme("VERB"),
 		records: [
 			"de/der-faehrmann-hat-uns-uebergesetzt",
@@ -21,7 +21,7 @@ export const participles: Rule[] = [
 		id: "de/sein-perfect-or-copula",
 		statement:
 			"sein or haben with a participle is a perfect only when the clause reports the verb's own event, and sein only when the verb's perfect takes sein (kommen, werden). The context decides, and a simple past that says the same supports it: ist abgefahren is fuhr ab. Otherwise the participle is an ADJ describing a state and the verb stays apart: copular sein, the state passive included (Das Fenster ist geöffnet gives [ist] VERB and [geöffnet] ADJ; Sie ist verärgert gives verärgert ADJ with no reflexive), or the VERB haben (Der Laden hat bis 20 Uhr geöffnet gives [hat] VERB and [geöffnet] ADJ).",
-		adrs: ["ADR-0036"],
+		adrs: ["de/ADR-0003"],
 		routes: lexeme("VERB", "ADJ"),
 		records: [
 			"de/der-brief-ist-schon-geschrieben",
@@ -44,7 +44,7 @@ export const participles: Rule[] = [
 		id: "de/participial-adjective",
 		statement:
 			"A participle outside a perfect or passive is an ADJ, attributive, adverbial or predicative: die gebratenen Zwiebeln. Its own objects, adverbs and agents are free words, and so are its prepositional phrases, except a preposition it governs (de/governed-preposition-joins-its-governor). A substantivized participle or adjective is a NOUN, capitalized and owning its article like any noun (der Reisende). A participle or adjective whose noun is elided stays lowercase and ADJ, and owns the article as the Head of its phrase.",
-		adrs: ["ADR-0036", "ADR-0040"],
+		adrs: ["de/ADR-0003", "ADR-0040"],
 		routes: lexeme("ADJ", "NOUN"),
 		records: [
 			"de/der-reisende-wartete-draussen",

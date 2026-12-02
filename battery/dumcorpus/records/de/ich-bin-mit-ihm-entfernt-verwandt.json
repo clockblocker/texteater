@@ -19,14 +19,14 @@
 	"reviewDepth": "Segmentation",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0029", "ADR-0034", "ADR-0036"],
+		"adrs": ["ADR-0029", "ADR-0034", "de/ADR-0003"],
 		"rules": [
 			{
 				"rule": "de/governed-preposition-joins-its-governor",
 				"hash": "19c59bf41ed26810"
 			},
 			{ "rule": "de/copula-stays-apart", "hash": "8982593963a4d507" },
-			{ "rule": "de/adjective-stays-adj", "hash": "32d6fdacb9b0763e" },
+			{ "rule": "de/adjective-stays-adj", "hash": "f5d17c50febf2d8a" },
 			{ "rule": "de/participial-adjective", "hash": "5d4481bf31cb7267" }
 		],
 		"references": [

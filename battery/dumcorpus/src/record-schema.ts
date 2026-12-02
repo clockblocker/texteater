@@ -115,7 +115,7 @@ export const knowledgeCoverageSchema = z
 /**
  * What the Reading licenses in its Lemma's Paradigm (ADR 0048): per
  * Variation Dimension its route's Paradigm Policy names, the forms or the
- * marker its sense takes, each cited as a dictionary cites it (ADR 0038).
+ * marker its sense takes, each cited as a dictionary cites it (de/ADR-0004).
  * The loader checks them with dumrel; a Lemma's Paradigm is its Readings'
  * forms pooled.
  */

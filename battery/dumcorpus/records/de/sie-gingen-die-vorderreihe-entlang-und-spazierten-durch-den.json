@@ -186,13 +186,13 @@
 		"adrs": [
 			"ADR-0035",
 			"ADR-0040",
-			"ADR-0044",
+			"de/ADR-0005",
 			"ADR-0046"
 		],
 		"rules": [
 			{
 				"rule": "de/adjective-stays-adj",
-				"hash": "32d6fdacb9b0763e"
+				"hash": "f5d17c50febf2d8a"
 			},
 			{
 				"rule": "de/bracket-particle-or-circumposition",

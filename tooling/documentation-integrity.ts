@@ -88,6 +88,9 @@ export function isAllowedDeveloperDocumentationPath(
 		/^(?:docs|(?:app|battery)\/[^/]+\/docs)\/adr\/\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/u.test(
 			path,
 		) ||
+		/^docs\/adr\/[a-z]{2,3}\/\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/u.test(
+			path,
+		) ||
 		/^(?:docs|(?:app|battery)\/[^/]+\/docs)\/(?:reference|runbooks)\/.+\.md$/u.test(
 			path,
 		)
@@ -412,18 +415,43 @@ export async function auditEmptyScaffolding(
 			fileReadConcurrency,
 			async (directory) => {
 				if (!(await pathExists(directory))) return [];
-				const entries = await readdir(directory);
-				if (entries.length > 0) return [];
-				return [
-					{
-						detail: "documentation category directory is empty scaffolding",
-						file: normalizeRepositoryPath(
-							relative(repositoryRoot, directory),
-						),
-						kind: "empty-scaffolding" as const,
-						severity: "error" as const,
-					},
-				];
+				const entries = await readdir(directory, {
+					withFileTypes: true,
+				});
+				if (entries.length === 0)
+					return [
+						{
+							detail: "documentation category directory is empty scaffolding",
+							file: normalizeRepositoryPath(
+								relative(repositoryRoot, directory),
+							),
+							kind: "empty-scaffolding" as const,
+							severity: "error" as const,
+						},
+					];
+				if (basename(directory) !== "adr") return [];
+				const relativeDirectory = normalizeRepositoryPath(
+					relative(repositoryRoot, directory),
+				);
+				const detail =
+					relativeDirectory === "docs/adr"
+						? "language ADR directory is empty scaffolding"
+						: "ADR subdirectory is empty scaffolding";
+				const emptySubdirs: DocumentationIssue[] = [];
+				for (const entry of entries) {
+					if (!entry.isDirectory()) continue;
+					const subdir = join(directory, entry.name);
+					if ((await readdir(subdir)).length === 0)
+						emptySubdirs.push({
+							detail,
+							file: normalizeRepositoryPath(
+								relative(repositoryRoot, subdir),
+							),
+							kind: "empty-scaffolding" as const,
+							severity: "error" as const,
+						});
+				}
+				return emptySubdirs;
 			},
 		)
 	).flat();

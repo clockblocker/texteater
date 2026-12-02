@@ -136,15 +136,15 @@
 	},
 	"sources": {
 		"adrs": [
-			"ADR-0022",
+			"de/ADR-0001",
 			"ADR-0031",
 			"ADR-0034",
-			"ADR-0044"
+			"de/ADR-0005"
 		],
 		"rules": [
 			{
 				"rule": "de/adjective-stays-adj",
-				"hash": "32d6fdacb9b0763e"
+				"hash": "f5d17c50febf2d8a"
 			},
 			{
 				"rule": "de/auxiliary-joins-the-verb-it-serves",

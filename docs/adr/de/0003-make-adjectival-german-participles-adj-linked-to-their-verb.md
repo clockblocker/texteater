@@ -6,7 +6,8 @@ status: accepted
 
 Every adjectival use of a German Partizip I or II is an ADJ Lemma. Its
 Canonical Form is the uninflected participle, and its Reading names the VERB
-Lemma it comes from as its Source:
+Lemma it comes from as its Source
+([ADR 0050](../0050-break-a-reading-down-into-its-constituents.md)):
 
 - attributive: *die gekochten Kartoffeln* is `gekocht` from `kochen`, *das
   lachende Kind* is `lachend` from `lachen`, *der von allen bewunderte
@@ -23,7 +24,7 @@ Word class follows the dictionary, for participles and every other word (the
 user, 2026-10-29). A gold Reading's Kind is the part of speech DWDS gives
 that sense, in its entry or in its etymology's labels, else en.wiktionary's.
 It governs all gold, click gold and Breakdown Records alike
-([ADR 0054](./0054-split-a-german-word-as-its-dictionary-does.md)), so one
+([de/ADR-0006](./0006-split-a-german-word-as-its-dictionary-does.md)), so one
 meaning has one Kind wherever it is met:
 
 - An adverbial sense DWDS files under its Adjektiv is ADJ, used as a
@@ -87,9 +88,9 @@ repair. Grouping a sentence meant as a state costs little, since `haben` and
 its predicative participle still belong together; splitting a real perfect
 breaks hover on the commonest German past tense. The learner still reaches
 ADJ `geschlossen` one link from the verb. A Syncretism
-([ADR 0046](./0046-generate-a-syncretism-for-each-form-only-its-referent-resolves.md))
+([ADR 0046](../0046-generate-a-syncretism-for-each-form-only-its-referent-resolves.md))
 keeps membership fixed and route variants
-([Dumgen ADR 0007](../../battery/dumgen/docs/adr/0007-segment-text-into-biggest-units-and-break-multiword-lemmas-down-apart.md))
+([Dumgen ADR 0007](../../../battery/dumgen/docs/adr/0007-segment-text-into-biggest-units-and-break-multiword-lemmas-down-apart.md))
 keep one grouping, so neither covers two analyses that differ in unit count.
 The user ruled this default on
 [#725](https://github.com/clockblocker/texteater/issues/725#issuecomment-5946127516).
@@ -105,7 +106,7 @@ have no Source. Substantivized participles stay NOUN.
 
 A participial adjective whose spelling has two Duden headwords is two ADJ
 Lemmas, and they may differ in Core comparability
-([ADR 0042](./0042-record-comparability-on-adv-and-adj-lemmas.md)). Duden's
+([ADR 0042](../0042-record-comparability-on-adv-and-adj-lemmas.md)). Duden's
 Adjektiv *entschieden* 'resolute' has comparison forms (*entschiedener*,
 *aufs Entschiedenste*) and is comparable; its Partizip *entschieden*
 'decided, settled' has none and is not. Both name `entscheiden` as
@@ -117,48 +118,15 @@ Lemma's comparability, because a Surface realizes a Lemma, not a Reading, and
 Dumling could no longer check Degree without it. The user ruled this on
 [#743](https://github.com/clockblocker/texteater/issues/743).
 
-The Source is stored in the ADJ Reading's Knowledge as `source`, the way a
-Governed Preposition is stored on its Governor
-([ADR 0034](./0034-store-valency-as-e-valbu-frames-on-the-reading.md)). The
-same aspect names the base of a conversion, an acronym or a clipping
-([ADR 0050](./0050-break-a-reading-down-into-its-constituents.md)), and the
-adjective's Morphemic Breakdown propagates through it: `gesungen` inherits
-the Root `sing` through its Surface `sung`
-([ADR 0051](./0051-copy-school-morphemic-analysis-into-a-readings-morphemes.md)).
-A participle's Source holds two things:
-
-- The verb, the full VERB Lemma in the same Language. It comes from the
-  adjective's form alone, so *verschieden* always names `verscheiden`, and a
-  form the verb does not build has none (*verlegen*). Knowledge Production
-  names it once its formation judge has called the adjective a participle
-  ([ADR 0050](./0050-break-a-reading-down-into-its-constituents.md)).
-- The Participle Meaning, `Verbal` or `Drifted`, judged per
-  Reading: *gebildet* 'educated' is Verbal because `bilden` means to educate,
-  *verschieden* ⚰️ 'deceased' is Verbal, and *verschieden* ↔️ 'different',
-  *gelassen*, *bekannt*, *verwandt*, *besessen* 'obsessed' and *spannend* are
-  Drifted. A Drifted Reading keeps its link, shown as "historically the
-  participle of", and gets no inverse.
-
-It is a grammatical link, not a Semantic Relation
-([ADR 0019](./0019-select-grammatical-alternatives-from-reviewed-members.md)),
-and it stays inside the Lexeme Family. A host that lacks the source verb
-stores no Reading for it: a Reading generated from the adjective's sentence
-would be permanent, since an Emoji Description cannot be merged, split or
-relabelled
-([ADR 0031](./0031-resolve-readings-through-the-emoji-description-alone.md)),
-so *Er blieb gelassen* would give `lassen` a 😌 'calm' Reading that every
-later judge call sees. Until a Lemma with that identity is stored, the link
-points at the verb's Unit Shadow, like any other missing target. The link
-matches the Lemma, never the Shadow, because a Shadow has no Core Features.
-
-The verb stores nothing. Its list of participial adjectives is a Dumrel
-projection that starts at the verb's Lemma, not at each of its Readings: the
-claim names a Lemma, so the verb's Lemma Note lists its participial
-adjectives and no Reading of the verb does. Otherwise every sense of
-`verwenden` would list `verwandt`. No verb Reading is ever chosen from the
-adjective's sentence. ADR 0011's rule that an inverse needs a target reaching
-exactly one Reading governs Semantic Relation inverses on Readings; this
-inverse never lands on a Reading, so the rule does not apply.
+The Source mechanism, its `Participle Meaning` (`Verbal` or `Drifted`), and
+its Lemma-Note inverse projection are system-wide
+([ADR 0050](../0050-break-a-reading-down-into-its-constituents.md)):
+*gebildet* 'educated' and *verschieden* ⚰️ 'deceased' are `Verbal`, while
+*verschieden* ↔️ 'different', *gelassen*, *bekannt*, *verwandt*, *besessen*
+'obsessed' and *spannend* are `Drifted`. Its Morphemic Breakdown propagates
+through the Source: `gesungen` inherits the Root `sing` through its Surface
+`sung`
+([ADR 0051](../0051-copy-school-morphemic-analysis-into-a-readings-morphemes.md)).
 
 No AUX Reading covers `sein` as Zustandspassiv auxiliary, and `passive` has
 the values `Process` and `Recipient` only. A verbal participle Surface

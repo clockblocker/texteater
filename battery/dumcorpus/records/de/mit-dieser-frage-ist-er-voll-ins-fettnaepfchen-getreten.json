@@ -87,7 +87,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": ["ADR-0003", "ADR-0022", "ADR-0035", "ADR-0039"],
+		"adrs": ["ADR-0003", "de/ADR-0001", "ADR-0035", "ADR-0039"],
 		"rules": [
 			{
 				"rule": "de/largest-fixed-unit",
@@ -119,7 +119,7 @@
 			},
 			{
 				"rule": "de/adjective-stays-adj",
-				"hash": "32d6fdacb9b0763e"
+				"hash": "f5d17c50febf2d8a"
 			}
 		],
 		"references": [

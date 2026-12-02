@@ -15,7 +15,7 @@
 	"reviewDepth": "Segmentation",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0022", "ADR-0026", "ADR-0036"],
+		"adrs": ["de/ADR-0001", "de/ADR-0002", "de/ADR-0003"],
 		"rules": [
 			{ "rule": "de/recipient-passive", "hash": "0196915ee6d1a36d" },
 			{ "rule": "de/verbal-participle", "hash": "8783a18791f95718" },

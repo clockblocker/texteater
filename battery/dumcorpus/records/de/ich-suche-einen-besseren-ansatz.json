@@ -17,7 +17,7 @@
 	"reviewDepth": "Reading",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0036", "ADR-0042"],
+		"adrs": ["de/ADR-0003", "ADR-0042"],
 		"rules": [
 			{
 				"rule": "de/comparability-is-lexical",
@@ -27,7 +27,7 @@
 				"rule": "de/attributive-adjective-stands-alone",
 				"hash": "dc0d3ef97ace5bc0"
 			},
-			{ "rule": "de/adjective-stays-adj", "hash": "32d6fdacb9b0763e" },
+			{ "rule": "de/adjective-stays-adj", "hash": "f5d17c50febf2d8a" },
 			{
 				"rule": "de/canonical-form-is-the-headword",
 				"hash": "43184aac9186aceb"

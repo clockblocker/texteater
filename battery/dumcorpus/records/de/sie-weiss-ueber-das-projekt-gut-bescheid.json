@@ -39,7 +39,7 @@
 				"hash": "fdaeed620ab52c64"
 			},
 			{ "rule": "de/partial-coverage", "hash": "5aa8e564f6ae1177" },
-			{ "rule": "de/adjective-stays-adj", "hash": "32d6fdacb9b0763e" },
+			{ "rule": "de/adjective-stays-adj", "hash": "f5d17c50febf2d8a" },
 			{ "rule": "de/noun-owns-its-article", "hash": "c2b1f74a61545177" }
 		],
 		"references": [

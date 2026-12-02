@@ -32,7 +32,7 @@ export const knowledge: Rule[] = [
 		id: "de/adjectival-noun-plural-is-weak",
 		statement:
 			"An adjective or participle used as a noun for a person stores as its plural the weak form after the definite article, matching its weak citation (de/adjectival-noun-lemma): Angestellte stores Angestellten, as in die Angestellten. The strong form after no article (drei Angestellte) belongs to the same paradigm and is no second plural.",
-		adrs: ["ADR-0038", "ADR-0040"],
+		adrs: ["de/ADR-0004", "ADR-0040"],
 		routes: lexeme("NOUN"),
 		records: ["de/die-angestellten-streikten-gestern"],
 	},
@@ -40,7 +40,7 @@ export const knowledge: Rule[] = [
 		id: "de/conjugation-class-from-praeteritum",
 		statement:
 			"A VERB Reading stores every conjugation class its Präteritum forms attest in this sense, as Duden or DWDS lists them, each judged on the stem: Strong adds no -te (bitten, bat; sein, war), Weak adds -te or -ete to the unchanged stem (warten, wartete) and Mixed adds -te to a changed stem (verbrennen, verbrannte). A separable verb is judged by its stem (anziehen, zog an). Senses may differ: wiegen 'weigh' wog, 'rock' wiegte.",
-		adrs: ["ADR-0038"],
+		adrs: ["de/ADR-0004"],
 		routes: lexeme("VERB"),
 		records: [
 			"de/es-zog-der-wilde-jaegersmann",
@@ -89,7 +89,7 @@ export const knowledge: Rule[] = [
 		id: "de/participle-source-verb-and-meaning",
 		statement:
 			"A Participial Adjective's Participle Source is the verb its form comes from. Its meaning is Verbal when a current Duden or DWDS sense of the verb paraphrases the Reading, a Partizip II in the passive (geschlossen: has been closed), a Partizip I in the progressive; Drifted when none does (gelassen 'calm', bekannt). Comparability alone is no drift. The head noun picks the sense the paraphrase tests: the plain one if it is its object (Tür, schließen), the reflexive one if it is the reflexive's subject (verheiratet: sich verheiraten); the Source names the bare verb either way.",
-		adrs: ["ADR-0036", "ADR-0052"],
+		adrs: ["de/ADR-0003", "ADR-0052"],
 		routes: lexeme("ADJ"),
 		records: [
 			"de/die-tuer-ist-geschlossen",
@@ -143,7 +143,7 @@ export const knowledge: Rule[] = [
 		id: "de/measure-noun-plural-is-regular",
 		statement:
 			"A measure noun stores only its regular plural: Lot stores Lote. The uninflected form after a number (drei Lot, zwei Pfund) is a measure construction, not a second plural, even where Duden or DWDS gives it as the plural of the measure sense.",
-		adrs: ["ADR-0038"],
+		adrs: ["de/ADR-0004"],
 		routes: lexeme("NOUN"),
 		records: ["de/er-wog-vielleicht-ein-halbes-lot"],
 	},

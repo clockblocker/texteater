@@ -156,7 +156,7 @@
 		"adrs": [
 			"ADR-0034",
 			"ADR-0039",
-			"ADR-0044",
+			"de/ADR-0005",
 			"dumgen/ADR-0007"
 		],
 		"rules": [

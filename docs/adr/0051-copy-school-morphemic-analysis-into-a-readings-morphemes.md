@@ -25,7 +25,7 @@ position (`Bio · logie`); there is no Confix Kind.
 ending as an Ending piece, a zero ending included, which is a piece with no
 letters: `ent · spann · en`, `haus · ∅`. The Constituents never hold an
 inflectional piece and show the citation ending as unlinked filler
-([ADR 0054](./0054-split-a-german-word-as-its-dictionary-does.md)).
+([de/ADR-0006](./de/0006-split-a-german-word-as-its-dictionary-does.md)).
 An indeclinable word has no Ending piece, not even ∅, since a
 zero ending marks an empty slot in a paradigm and such a word has none:
 `obwohl`, `und`, `miteinander` = `mit · ein · ander`. A verb's `n` after
@@ -65,14 +65,12 @@ affixes from the language's closed affix inventory in dumcorpus, and the
 remainder is the Root, with a Root Lemma of its own when it is bound:
 `ver · gess · en`, `be · ginn · en`, `re · ceive`, and `er · inner · n` for
 `erinnern`, whose base `innern` died out. An affix split needs two
-things: the affix is on the closed affix list, and the DWDS Wortzerlegung
-confirms the split. Where DWDS gives no Wortzerlegung, en.wiktionary's
-etymology decides, as it does for Constituents (ADR 0050). A fossilized
-prefix the test doesn't confirm stays inside the Root, so `Geselle` =
-`gesell · e`. The user ruled this on
-[#1243](https://github.com/clockblocker/texteater/issues/1243) on
-2026-10-24. An affix needs no DWDS affix entry to be listed: en.wiktionary's
-is enough, as for the adverbial -s (ADR 0054; the user, 2026-10-29).
+things: the affix is on the language's closed affix list, and the language's
+dictionary split test confirms it (for German's DWDS/en.wiktionary test and
+adverbial `-s` ruling, see
+[de/ADR-0006](./de/0006-split-a-german-word-as-its-dictionary-does.md)). A
+fossilized prefix the test doesn't confirm stays inside the Root, so `Geselle`
+= `gesell · e`.
 
 **Every other word's morphemes come by propagation.** Code walks up the
 Constituents chain. Each step keeps the morphemes it inherits under that

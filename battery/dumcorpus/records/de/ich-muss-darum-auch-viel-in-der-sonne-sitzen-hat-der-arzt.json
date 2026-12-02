@@ -123,7 +123,7 @@
 		"year": 1911
 	},
 	"sources": {
-		"adrs": ["ADR-0022", "ADR-0026", "ADR-0029", "ADR-0031", "ADR-0041"],
+		"adrs": ["de/ADR-0001", "de/ADR-0002", "ADR-0029", "ADR-0031", "ADR-0041"],
 		"rules": [
 			{
 				"rule": "de/auxiliary-joins-the-verb-it-serves",

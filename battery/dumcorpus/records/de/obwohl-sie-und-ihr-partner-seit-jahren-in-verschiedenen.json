@@ -44,7 +44,7 @@
 	"reviewDepth": "Segmentation",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0026", "ADR-0036", "ADR-0040"],
+		"adrs": ["de/ADR-0002", "de/ADR-0003", "ADR-0040"],
 		"rules": [
 			{ "rule": "de/sein-perfect-or-copula", "hash": "2f0a185d7f35c1e9" },
 			{ "rule": "de/copula-stays-apart", "hash": "8982593963a4d507" },

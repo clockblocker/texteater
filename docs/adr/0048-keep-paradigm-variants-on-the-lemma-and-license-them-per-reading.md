@@ -7,7 +7,7 @@ status: accepted
 Inflection belongs to the Lemma, not to its senses. Homonyms that inflect
 differently share one Lemma: `Bank` 'bench' (`Bänke`) and 'bank' (`Banken`),
 `Mutter` 'mother' (`Mütter`) and 'nut' (`Muttern`)
-([ADR 0038](./0038-store-german-plurals-and-principal-parts-as-forms-never-patterns.md)).
+([de/ADR-0004](./de/0004-store-german-plurals-and-principal-parts-as-forms-never-patterns.md)).
 Other Lemmas have alternatives that every sense takes: `melken` has `molk`
 and `melkte`, `Pizza` has `Pizzen` and `Pizzas`. Stored on each Reading,
 shared forms would repeat on every sense, and nothing could say that a sense
@@ -53,16 +53,19 @@ gender
 **The Paradigm is grammatical and not identity.** It is not Knowledge, and it
 is no part of the Lemma's identity
 ([ADR 0002](./0002-lemma-is-grammatical-identity-and-reading-is-semantic-identity.md)):
-`Pizza` with `Pizzen` and `Pizzas` stays one Lemma, and ADR 0038's rejection
-of a Core plural or conjugation class stands. Dumrel defines the Paradigm,
-its Paradigm Changes and its pure operations
+`Pizza` with `Pizzen` and `Pizzas` stays one Lemma, and the rejection of a
+Core plural or conjugation class stands (for German, see
+[de/ADR-0004](./de/0004-store-german-plurals-and-principal-parts-as-forms-never-patterns.md)).
+Dumrel defines the Paradigm, its Paradigm Changes and its pure operations
 ([Dumrel ADR 0001](../../battery/dumrel/docs/adr/0001-keep-dumrel-ownerless-and-pure.md)),
 and Dumdict stores it on the Lemma Record.
 
-**Forms, not patterns.** The forms stay the one source of truth (ADR 0038).
-Code derives each variant's Plural Pattern and Conjugation Class, and nothing
-stores a pattern or a class. A Reading's classes are those of the variants it
-licenses: `senden` 📨 is Mixed and Weak, 📡 is Weak.
+**Forms, not patterns.** The forms stay the one source of truth (for German,
+[de/ADR-0004](./de/0004-store-german-plurals-and-principal-parts-as-forms-never-patterns.md)).
+Code derives each variant's language-owned classes (such as German Plural
+Pattern and Conjugation Class), and nothing stores a pattern or a class. A
+Reading's classes are those of the variants it licenses: `senden` 📨 is Mixed
+and Weak, 📡 is Weak.
 
 **Invariants.** Every Licence is non-empty and names existing variants. A
 variant that no Reading licenses is removed. A removed Reading takes its
@@ -77,9 +80,11 @@ per Reading.
 when it creates a Reading
 ([Dumgen ADR 0003](../../battery/dumgen/docs/adr/0003-split-german-knowledge-generation-by-family.md)):
 
-- **A Lemma's first Reading.** Luna writes the forms of its sense as ADR 0038
-  describes. Code turns each form into a variant and gives the Reading an
-  explicit Licence over them.
+- **A Lemma's first Reading.** Luna writes the forms of its sense under the
+  language's paradigm rules (for German,
+  [de/ADR-0004](./de/0004-store-german-plurals-and-principal-parts-as-forms-never-patterns.md)).
+  Code turns each form into a variant and gives the Reading an explicit
+  Licence over them.
 - **A later Reading of a Lemma with variants.** Luna first writes the
   sense's forms of each dimension without seeing the stored variants.
   - **Exact match.** If Luna's forms are the dimension's stored variants by

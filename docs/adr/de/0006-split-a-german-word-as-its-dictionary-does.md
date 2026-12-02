@@ -4,7 +4,7 @@ status: accepted
 
 # Split a German word as its dictionary does
 
-[ADR 0050](./0050-break-a-reading-down-into-its-constituents.md) gives a
+[ADR 0050](../0050-break-a-reading-down-into-its-constituents.md) gives a
 Reading its Constituents, a word's immediate parts. German follows its
 dictionaries in deciding them, and in naming the part of speech of the
 Reading a Breakdown Record owns:
@@ -13,9 +13,13 @@ Reading a Breakdown Record owns:
   now is: the DWDS Wortzerlegung, else the en.wiktionary etymology line,
   else no split (the user, 2026-10-27): `verarzten` = `ver- + Arzt`
   (DWDS), `Gewissen` = `ge- + wissen` (en.wiktionary), and `Gefahr`, split
-  by neither, has none.
+  by neither, has none. The same dictionary test governs German morphemic
+  affix splits ([ADR 0051](../0051-copy-school-morphemic-analysis-into-a-readings-morphemes.md);
+  [#1243](https://github.com/clockblocker/texteater/issues/1243), 2026-10-24):
+  a fossilized prefix the test doesn't confirm stays inside the Root
+  (`Geselle` = `gesell · e`).
 - A Breakdown Record's Reading's Kind follows the dictionary, as every gold
-  Reading's does ([ADR 0036](./0036-make-adjectival-german-participles-adj-linked-to-their-verb.md)).
+  Reading's does ([de/ADR-0003](./0003-make-adjectival-german-participles-adj-linked-to-their-verb.md)).
 - The citation ending is unlinked filler: `verarzten` = `[[ver-|ver]] +
   [[Arzt|arzt]] + en`. Constituents hold no inflectional piece.
 - The adverbial suffix -s is its own piece, linking to the Suffix `-s`, which
@@ -23,7 +27,7 @@ Reading a Breakdown Record owns:
   `Nachmittag + -s`, `anfangs` = `Anfang + -s`, `bereits` = `bereit + -s`.
   DWDS gives these adverbs no Wortzerlegung and has no affix entry for -s,
   but en.wiktionary splits them with its -s (adverb), and that is enough for
-  the affix test too ([ADR 0051](./0051-copy-school-morphemic-analysis-into-a-readings-morphemes.md);
+  the affix test too ([ADR 0051](../0051-copy-school-morphemic-analysis-into-a-readings-morphemes.md);
   the user, 2026-10-29). It is cut from adverbs only. A word neither
   dictionary splits stays a bottom word: `anders`.
 - A linking element is its own piece, linking to an Interfix from the closed
@@ -42,7 +46,7 @@ Reading a Breakdown Record owns:
   ADP: `aus` in `Ausland`, `über` in `überhaupt` (the user, 2026-10-27).
 - A loan piece is judged within the text language: listed in Duden, it links
   to the German Lexeme (`Software`, `Update`), else to a German Foreign Lemma
-  ([ADR 0045](./0045-give-foreign-material-a-foreign-family-and-retire-lexeme-x.md)).
+  ([ADR 0045](../0045-give-foreign-material-a-foreign-family-and-retire-lexeme-x.md)).
   No piece links to another language's Lemma, so a loan blended abroad has
   no Constituents (`Motel`).
 - A blend shows truncated letters (`brunch` = `[[breakfast|br]] +

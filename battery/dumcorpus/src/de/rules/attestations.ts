@@ -7,7 +7,7 @@ export const attestations: Rule[] = [
 		id: "de/core-features-are-identity",
 		statement:
 			"Each route splits the Feature Pool between Core Features, which are the Lemma's identity, and its Surfaces' inflection, choosing for the learner. A pillar has one Lemma per cell and a stem word is one Lemma whose forms are Surfaces: mir is a Lemma of its own, diesem a Surface of dieser. A value a learner's dictionary gives only as a usage line under one headword, such as where an adposition stands, is not identity. A value that is neither Core nor inflection leaves the pool and is restated in another layer: Attestation evidence, Reading Knowledge or a dumspec table.",
-		adrs: ["ADR-0002", "ADR-0032", "ADR-0034", "ADR-0044"],
+		adrs: ["ADR-0002", "ADR-0032", "ADR-0034", "de/ADR-0005"],
 		routes: [],
 		records: [
 			"de/das-rote-band-lag-auf-dem-geschenk",
@@ -43,7 +43,7 @@ export const attestations: Rule[] = [
 		id: "de/open-referent",
 		statement:
 			"A pronoun form whose cells only its referent tells apart attests the cell its sentence settles, through an antecedent, the verb's agreement, address or capitalization: ihm for Anna's Bruder is the dative of er. When the sentence leaves the referent open, it attests the form's Syncretism, never a guessed cell: ihm with no one named is er's or es's.",
-		adrs: ["ADR-0044", "ADR-0046"],
+		adrs: ["de/ADR-0005", "ADR-0046"],
 		routes: lexeme("PRON"),
 		records: [
 			"de/ihr-bruder-zieht-um-anna-hilft-ihm-beim-umzug",
@@ -61,7 +61,7 @@ export const attestations: Rule[] = [
 		id: "de/standalone-alles-means-everything",
 		statement:
 			"Standing alone, the neuter singular of alle (alles, allem) means 'everything', the use Duden and DWDS list as allein stehend: alles in Ordnung, trotz allem, mit allem einverstanden. It is a fixed use with its own gender, not a pronoun waiting for a referent, so it attests its Neut cell even when the sentence names nothing, and never a Syncretism of alle's singular cells (de/open-referent does not apply).",
-		adrs: ["ADR-0044", "ADR-0046"],
+		adrs: ["de/ADR-0005", "ADR-0046"],
 		routes: lexeme("PRON"),
 		records: [
 			"de/mit-allem-bin-ich-einverstanden",
@@ -188,7 +188,7 @@ export const attestations: Rule[] = [
 		id: "de/verbal-surface-is-whole",
 		statement:
 			"A verbal Surface describes its whole target. Perfect, future, passive and causative belong to the whole verbal unit and stay empty on an auxiliary's own Surface, and tense describes the finite verb only.",
-		adrs: ["ADR-0022", "ADR-0026"],
+		adrs: ["de/ADR-0001", "de/ADR-0002"],
 		routes: lexeme("VERB", "AUX"),
 		records: [
 			"de/der-faehrmann-hat-uns-uebergesetzt",
@@ -220,7 +220,7 @@ export const attestations: Rule[] = [
 		id: "de/partial-coverage",
 		statement:
 			"An Attestation is Partial only when fixed material is really missing from the sentence and the whole identity is still clear: a noun sharing another noun's article, a verb sharing the auxiliary or finite verb a coordinated verb nearer to it owns, or a Locution or Saying with a fixed word left out or deliberately changed (Rule de/modification-attests-partially). The shared word counts toward the Partial unit's features, not its members: in stieg aus und wieder ein, [ein] einsteigen is Past. A split target, or one with free words between its members, is still Full.",
-		adrs: ["ADR-0003", "ADR-0039", "ADR-0041", "ADR-0022"],
+		adrs: ["ADR-0003", "ADR-0039", "ADR-0041", "de/ADR-0001"],
 		routes: [...lexeme("NOUN", "VERB"), ...everyMultiword],
 		records: [
 			"de/herr-keller-betritt-um-sieben-uhr-das-buero-und-gruesst",

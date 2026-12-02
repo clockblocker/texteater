@@ -51,7 +51,7 @@
 		"year": 1925
 	},
 	"sources": {
-		"adrs": ["ADR-0022", "ADR-0036"],
+		"adrs": ["de/ADR-0001", "de/ADR-0003"],
 		"rules": [
 			{
 				"rule": "de/sein-perfect-or-copula",

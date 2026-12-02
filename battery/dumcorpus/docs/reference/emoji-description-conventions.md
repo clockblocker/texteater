@@ -20,7 +20,7 @@ the inventory or gold doesn't show yet.
   windows.
 - The Reading's function. It repeats no grammar the Lemma or its Surfaces
   carry: every personal pronoun is 👈, and `sein` the possessive is 🔐, not
-  👨🔐 ([ADR 0044]).
+  👨🔐 ([de/ADR-0005]).
 - Stored without variation selectors (U+FE0E, U+FE0F) or skin-tone modifiers:
   `🕰`, not `🕰️`. Order and ZWJ sequences count: `🏠➡` is leaving, `➡🏠`
   arriving.
@@ -142,7 +142,7 @@ On an Open Route they may miss a sense: that sense gets a Reading of its own
 beside them (ADR 0021, #877).
 
 One set of series markers runs through the German adverbs, pronouns and
-determiners ([ADR 0029]). The marker comes first, then the emoji of what the
+determiners ([de/ADR-0008]). The marker comes first, then the emoji of what the
 word asks about or stands for.
 
 | Marker | Series | Examples |
@@ -230,7 +230,8 @@ Flags appear only for countries, people of a country and national
 institutions.
 
 A proper noun's Core gender may be null. Its Surface then takes gender from
-an owned article or an agreeing adjective in the sentence ([ADR 0040]).
+an owned article or an agreeing adjective in the sentence ([ADR 0040],
+[de/ADR-0008]).
 
 ## Interjections and formulas
 
@@ -241,11 +242,11 @@ an owned article or an agreeing adjective in the sentence ([ADR 0040]).
 | apology | 🙇 | `Entschuldigung`; the Locution VERB `um Verzeihung bitten` too |
 
 [ADR 0002]: ../../../../docs/adr/0002-lemma-is-grammatical-identity-and-reading-is-semantic-identity.md
-[ADR 0029]: ../../../../docs/adr/0029-keep-preposition-government-out-of-lemma-identity.md
 [ADR 0031]: ../../../../docs/adr/0031-resolve-readings-through-the-emoji-description-alone.md
 [ADR 0040]: ../../../../docs/adr/0040-make-the-article-a-satellite-of-its-phrase-head.md
-[ADR 0044]: ../../../../docs/adr/0044-identify-german-pronouns-by-pillar-stem-and-referent.md
 [ADR 0046]: ../../../../docs/adr/0046-generate-a-syncretism-for-each-form-only-its-referent-resolves.md
 [ADR 0050]: ../../../../docs/adr/0050-break-a-reading-down-into-its-constituents.md
 [ADR 0052]: ../../../../docs/adr/0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md
+[de/ADR-0005]: ../../../../docs/adr/de/0005-identify-german-pronouns-by-pillar-stem-and-referent.md
+[de/ADR-0008]: ../../../../docs/adr/de/0008-author-german-closed-class-inventories-and-route-choices.md
 [inventory]: ../../src/inventories/de/

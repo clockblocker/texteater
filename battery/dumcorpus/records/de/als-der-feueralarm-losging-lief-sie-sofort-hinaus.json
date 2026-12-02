@@ -23,7 +23,7 @@
 	"coverage": "Partial",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0022"],
+		"adrs": ["de/ADR-0001"],
 		"rules": [
 			{
 				"rule": "de/bracket-particle-or-circumposition",

@@ -292,13 +292,13 @@
 	},
 	"sources": {
 		"adrs": [
-			"ADR-0022",
+			"de/ADR-0001",
 			"ADR-0031"
 		],
 		"rules": [
 			{
 				"rule": "de/adjective-stays-adj",
-				"hash": "32d6fdacb9b0763e"
+				"hash": "f5d17c50febf2d8a"
 			},
 			{
 				"rule": "de/attributive-adjective-stands-alone",

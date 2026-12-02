@@ -10,7 +10,7 @@ export const doubletRules: readonly Rule[] = [
 		id: "de/meaning-conditioned-paradigm-doublets",
 		statement:
 			"Senses that inflect differently stay one Lemma; each Reading licenses the Paradigm Variants its sense takes. A dimension is Conditioned when some Reading takes only some of its variants: Bank 🪑 Bänke, 🏦 Banken; Mutter, Wort, Strauß, Druck, Gesicht; schleifen schliff or schleifte, and bewegen, hängen, schaffen, erschrecken, wiegen; senden 📨 sandte and sendete, 📡 only sendete, and wenden. It is Free when every Reading takes every variant: melken molk and melkte, Pizza Pizzen and Pizzas.",
-		adrs: ["ADR-0048", "ADR-0038"],
+		adrs: ["ADR-0048", "de/ADR-0004"],
 		routes: lexeme("NOUN", "VERB"),
 		records: [
 			"de/an-der-wand-haengen-alte-drucke",

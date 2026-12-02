@@ -16,7 +16,7 @@
 	"coverage": "Partial",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0022", "ADR-0026", "ADR-0036", "ADR-0041"],
+		"adrs": ["de/ADR-0001", "de/ADR-0002", "de/ADR-0003", "ADR-0041"],
 		"rules": [
 			{
 				"rule": "de/auxiliary-joins-the-verb-it-serves",

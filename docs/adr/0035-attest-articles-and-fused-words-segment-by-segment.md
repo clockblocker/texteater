@@ -8,21 +8,17 @@ A learner clicks a Segment, and the Segment's Attestation Membership leads to
 its Attestation. Nothing sits between them: there is no click-result value
 like the retired Selection. A fused word is one Segment per component
 ([Dumgen ADR 0004](../../battery/dumgen/docs/adr/0004-make-segment-the-one-clickable-dto-produced-at-intake.md)),
-and every host stores Segments at that granularity. `im` is the Segments `i`
-(standing for `in`) and `m` (standing for `dem`).
+and every host stores Segments at that granularity.
 
 **Member orthography.** A member is `Standard`, `Typo`, `Fused` or
 `Shorthand`.
 
 - `Fused`: the letters are one piece of a written word that holds several
-  words. Examples: `m` in `im`, `s` in `aufs`, `'s` in `geht's`, `'ll` in
-  `I'll`, `n't` and `wo` in `won't`, the Hebrew prefixes.
-- `Shorthand`: a standalone shortened spelling of one word. Examples: `'ne`,
-  `'nen`, `'s ist spät`, and abbreviations such as `z.B.` and `e.g.`. When
-  one spelling shortens several words, the sentence's meaning picks the word
-  and the target is that full word: colloquial `raus` is `heraus` or `hinaus`
-  by direction (`Komm raus!` is `herauskommen`), and a bare `wo` is
-  `irgendwo` (`Das liegt wo im Keller`).
+  words (e.g., German `im`/`geht's`, English `'ll`/`n't`, Hebrew proclitics
+  and suffixed pronouns).
+- `Shorthand`: a standalone shortened spelling of one word (e.g., `'ne`,
+  abbreviations such as `z.B.` and `e.g.`). When one spelling shortens several
+  words, the sentence's meaning picks the target.
 - A piece that is both shortened and attached is `Fused`.
 
 **Reaching the Fusion.** A `Fused` member carries its Fusion value and the
@@ -33,125 +29,74 @@ Every Fusion component belongs to exactly one Attestation. From any piece, the
 learner can open the Fusion and see how the word breaks down.
 
 **The Head of its phrase owns the article.** The article is a member of the
-Attestation of its phrase's Head, so clicking it opens the Head, and its DET
-identity is derived
+Attestation of its phrase's Head, so clicking it opens the Head, and any
+article DET identity is derived
 ([ADR 0019](./0019-select-grammatical-alternatives-from-reviewed-members.md),
 [ADR 0032](./0032-choose-core-features-per-route-for-the-learner.md)). The
 Head is the noun or, when the noun is elided, the word standing in for it
-(`[den, roten]`, `[the, rich]`). German and English common nouns have no
-`article` feature. Hebrew records the article through its existing `definite`
-feature. Agreement between the article and its Head is checked on the
-Attestation, in dumcorpus
+(`[the, rich]`, `[den, roten]`). Agreement between the article and its Head is
+checked on the Attestation in `dumcorpus`
 ([ADR 0041](./0041-judge-dumling-fields-by-the-learner-and-by-classification.md)).
 `normalizedSurface` is the noun's own letters in every language, and
 Grundform ignores the article.
 [ADR 0040](./0040-make-the-article-a-satellite-of-its-phrase-head.md) decides
 which words are articles and how a host displays them.
 
-- `Ich bin im Wald`: ADP `in` with members `[i Fused]`, and Surface `Wald`
-  (Dat, Sing) with members `[m Fused, Wald]`, Full.
-- `Er wartet aufs Ende`: `auf` is the governed-preposition member of `warten`
-  ([ADR 0034](./0034-store-valency-as-e-valbu-frames-on-the-reading.md)), and
-  `s` is the article member of `Ende`. One Fusion supplies two Attestations.
-- `Hast du 'ne Frage?`: Surface `Frage` (Acc, Sing) with members
-  `['ne Shorthand, Frage]`.
-- `the big house`: Surface `house` (Sing) with members `[the, house]`. `the`
-  joins the noun across the adjective, as German `der` does.
-- `ישבנו בבית`: ADP `ב` with members `[ב Fused]`, and Surface `בית` (Def) with
-  members `[בית Fused]`, Partial, pointing at the hidden `ה` component. Without
-  the article (*be-vayit*), the Fusion has no `ה` and the noun is Full. Intake
-  decides which Fusion applies.
+`articleEvidence` names every article of a Head: `Owned` points at the
+article member; `Shared` holds an article the Head does not own (e.g., a
+coordinated second noun sharing one opening article); `Hidden` points at a
+Fusion component with no letters of its own (e.g., Hebrew `בבית` with hidden
+`ה`).
 
-`articleEvidence` names every article of a Head. `Owned` points at the
-article member. `Shared` holds an article the Head does not own: the shared
-`der` of `der Aufstieg und Abstieg`. `Hidden` points at a Fusion component
-with no letters of its own.
+A proper noun canonically cited with its article (`the Netherlands`, `הירדן`,
+`die Schweiz`) carries the Core Feature `article: Definite`, part of the
+Lemma's identity. A proper noun cited bare (`Berlin`, `Anna`) has no
+`article` feature and owns any article it takes in a sentence.
 
-A proper noun canonically cited with its article, such as `die Schweiz`,
-`der Rhein`, `der Struwwelpeter`, English `the Netherlands` or Hebrew
-`הירדן`, has the Core Feature `article: Definite`, part of the Lemma's
-identity. Its members follow the common noun's (`in [der Schweiz]`). A title
-cited with its article is no exception, because the article inflects
-(`in der Zauberflöte`): `Die Zauberflöte` is Canonical Form `Zauberflöte`
-with Core `article: Definite`, like `der Struwwelpeter`. A proper noun cited
-bare (`Berlin`, `Anna`) has no `article` feature and owns the article it
-takes in a sentence: `das alte Berlin` attests `[das, Berlin]`.
-
-**Where the article stands.** A Head owns the article that opens its phrase,
-across adjectives, numerals and extended attributes: `Die drei Mädchen`
-attests `[Die, Mädchen]`. The owned article's member is normalized to
-lowercase like any closed-class word, so a sentence-initial `Die` is `die`.
-
-**Clicking a piece.** A click on a piece resolves to the unit that owns that
-piece, never to the whole written word. Clicking `i` in `im Wald` opens ADP `in`
-alone, and clicking `m` opens `Wald`. A fused article piece counts as the one
-article of its noun (`[s, Ende]`). A unit that is not a noun may own every
-piece of a fused word, and the one-article rule for nouns does not apply to it:
-the Locution ADV `zum Teil` is `[zu, m, Teil]`, and the Locution VERB
-`das Eis brechen` is `[brach, das, Eis]`
-([ADR 0039](./0039-split-phrasemes-into-locutions-and-sayings.md)), with
-the base-order Surface `das Eis brach`
-([ADR 0056](./0056-store-a-german-surface-in-base-order-and-project-its-slots.md)).
-
-**An infinitive's infixed `zu` is a Fusion piece.** `abzuspannen` is the
-Segments `ab`, `zu` and `spannen`. The verb attests its prefix and stem
-pieces, `[ab, spannen]`, as `Fused` members, discontinuous like `fing … an`,
-and clicking either opens `abspannen`. The `zu` piece belongs where a `zu`
-written apart would: PART `zu`, or the `zu` of `um … zu`, `ohne … zu` or
-`statt … zu`, which then attests Full. Duden and LEO teach the word as the
-verb with `zu` between its prefix and stem, which is the split the Fusion
-shows.
-
-**Apostrophes.** An apostrophe belongs to the Segment it marks. `geht's` is
-the Segments `geht` and `'s`, and `'s` stands for `es`. It is never a
-Punctuation Segment beside a bare `s`. In `Wie geht's dir`, `'s` is the
-expletive member of `gehen`, and the formula includes it.
+**Where the article stands and clicking a piece.** A Head owns the article
+that opens its phrase across adjectives and numerals (`the big house`, `Die
+drei Mädchen`), normalized to lowercase like any closed-class word. A click on
+a fused piece resolves to the unit that owns that piece, never to the whole
+written word. One Fusion can supply two Attestations (e.g., preposition +
+article), or a multiword Locution may own multiple pieces of a fused word.
 
 **What segmentation splits off is a syntactic word.** Each piece resolves to
 a Lexeme of its own Kind, never a Morpheme. Clitic is not a Morpheme Kind in
 any language: the term describes how a word attaches, not a kind of morph.
 
-- English `'ll` is AUX `will`. `'s` is AUX `be` or `have`, or PRON `us` in
-  `let's`. `n't` is PART `not`, the same Lemma as a written-out `not`.
-- Possessive `'s` is its own PART Lemma, and possessive grammar is explained
-  through its Reading. It attaches to a phrase, not a noun: in `the king of
-  England's hat` the possessor is the king. Plural `boys'` is `boys` plus `'`
-  standing for `'s`.
-- Hebrew `ב`, `ל`, `כ`, `מ` are ADP, `ו` is CCONJ, and `ש` is SCONJ. `ה` is the
-  article of the noun or adjective it prefixes (`הבית הגדול`), and SCONJ
-  where it introduces a relative participle (`האיש הנמצא בבית`). A pronoun
-  suffix splits like `'s`: `לי` is ADP `ל` plus a pronoun piece. The pronoun's
-  Lemma is for the Hebrew owner to decide.
+- **German:** [de/ADR-0010](./de/0010-classify-german-phrasemes-fusions-and-constituents.md)
+  decides German contractions (`im`, `aufs`), apostrophe attachment
+  (`geht's`), Shorthands (`'ne`, `raus`, `wo`) and infixed `zu` (`abzuspannen`).
+- **English:** `'ll` is AUX `will`; `'s` is AUX `be`/`have`, or PRON `us` in
+  `let's`; `n't` is PART `not`. Possessive `'s` is its own PART Lemma
+  attaching to a phrase (`the king of England's hat`; plural `boys'` is
+  `boys` + `'` standing for `'s`).
+- **Hebrew:** `ב`, `ל`, `כ`, `מ` are ADP, `ו` is CCONJ, and `ש` is SCONJ. `ה`
+  is the article of the noun or adjective it prefixes (`הבית הגדול`, recorded
+  via `definite`), and SCONJ where it introduces a relative participle (`האיש
+  הנמצא בבית`). A pronoun suffix splits like `'s`: `לי` is ADP `ל` plus a
+  pronoun piece, whose Lemma belongs to the Hebrew owner.
 
 ## Considered Options
 
-- Keeping `im` outside the noun, with Partial coverage and `im` as
-  `articleEvidence` (ADRs 0003 and 0004). Rejected: no Attestation contained
-  `m`, so clicking it led nowhere, and `aufs Ende warten` could not give `auf`
-  to the verb and `s` to the noun.
-- Making `'ne Frage` a Variant Surface. Rejected: every shortened article
-  would multiply the noun's Surfaces. The shortening is a fact about the
+- Keeping a fused article outside the noun with Partial coverage (ADRs 0003
+  and 0004). Rejected: clicking the article piece led nowhere, and one Fusion
+  could not supply both a governor's preposition and a noun's article.
+- Making a shortened article a Variant Surface. Rejected: every shortened
+  article would multiply the noun's Surfaces; shortening is a fact about the
   written occurrence, so it belongs on the member.
 - Keeping the Hebrew article as its own DET unit, as the HTB treebank does.
   Rejected: the hidden `ה` in `בבית` has no letters, so it could have no
-  Attestation. It would be the one word in the sentence that belongs to
-  nothing.
-- An infinitive's infixed `zu` as a hidden component of the verb, as in
-  `ohne … abzuspannen`. Rejected: a hidden component has no letters of its
-  own, and this `zu` has, and a correlative whose every word is in the text
-  would attest Partial.
-- An infixed `zu` folded into the verb, as STTS VVIZU and TIGER's `Infzu`
-  record it. Rejected: the spelling would decide whether `zu` is a word of
-  its own, against the `zu` written apart before every other infinitive.
+  Attestation.
 
 ## Consequences
 
 - This supersedes the `im Wald` paragraphs of
   [ADR 0003](./0003-attestation-supersedes-selection-and-owns-realization-coverage.md)
-  and the rule that `normalizedSurface` prepends the recovered article.
-  It amends [ADR 0027](./0027-retire-the-construction-family.md) with the
+  and the rule that `normalizedSurface` prepends the recovered article. It
+  amends [ADR 0027](./0027-retire-the-construction-family.md) with the
   `Shorthand` orthography and the Fusion reference on a `Fused` member.
 - Dumgen's noun-article resolution treats a fused article as an owned member,
-  and the English fusion table doesn't call possessive `'s` noun inflection.
+  and English does not treat possessive `'s` as noun inflection.
 - tf-demo stores Segments at piece granularity, so a stored Segment doesn't
   wait for every piece of its word before joining a unit.

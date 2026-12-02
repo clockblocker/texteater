@@ -16,7 +16,7 @@
 	"coverage": "Partial",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0038"],
+		"adrs": ["de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/funktionsverbgefuege-are-collocations",

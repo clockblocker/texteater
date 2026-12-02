@@ -16,7 +16,7 @@
 	"coverage": "Partial",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0026"],
+		"adrs": ["de/ADR-0002"],
 		"rules": [
 			{ "rule": "de/recipient-passive", "hash": "0196915ee6d1a36d" }
 		],

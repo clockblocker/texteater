@@ -21,7 +21,7 @@
 	"reviewDepth": "Segmentation",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0022", "ADR-0039"],
+		"adrs": ["de/ADR-0001", "ADR-0039"],
 		"rules": [
 			{ "rule": "de/correlator-anchors", "hash": "18606bad03311909" },
 			{

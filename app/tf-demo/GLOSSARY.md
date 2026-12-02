@@ -205,7 +205,7 @@ _Avoid_: definition sentence row, synthetic text
 
 **Lemma Note**:
 A projection of one Lemma and its Readings. It adds no identity. See
-[ADR 0036].
+[ADR 0050].
 
 **Surface Note**:
 A projection of one normalized orthographic form in one language, aggregating
@@ -371,7 +371,6 @@ _Avoid_: bubble, Caption, Region
 [ADR 0019]: ../../docs/adr/0019-select-grammatical-alternatives-from-reviewed-members.md
 [ADR 0034]: ../../docs/adr/0034-store-valency-as-e-valbu-frames-on-the-reading.md
 [ADR 0035]: ../../docs/adr/0035-attest-articles-and-fused-words-segment-by-segment.md
-[ADR 0036]: ../../docs/adr/0036-make-adjectival-german-participles-adj-linked-to-their-verb.md
 [ADR 0040]: ../../docs/adr/0040-make-the-article-a-satellite-of-its-phrase-head.md
 [ADR 0045]: ../../docs/adr/0045-give-foreign-material-a-foreign-family-and-retire-lexeme-x.md
 [ADR 0050]: ../../docs/adr/0050-break-a-reading-down-into-its-constituents.md

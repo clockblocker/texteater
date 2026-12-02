@@ -71,7 +71,7 @@ Variants, each one form or one marker, and the Licence of each Reading that
 states one. A German NOUN has `plural` (`Pizzen`, `Pizzas`, or `NoPlural` or
 `PluralOnly`); a German VERB has `preterite`, `present1`, `present2`,
 `present3`, `pastParticiple` and `subjunctivePast`, each form cited as a
-dictionary cites it (`stand auf`, `fährt ab`, `abgefahren`; system ADR 0038).
+dictionary cites it (`stand auf`, `fährt ab`, `abgefahren`; de/ADR-0004).
 A Reading with no Licence in a dimension is Unstated and takes every
 variant, so `Bank` 🪑 licenses `Bänke` and 🏦 `Banken`, while `melken` ✋ takes
 `molk` and `melkte`.

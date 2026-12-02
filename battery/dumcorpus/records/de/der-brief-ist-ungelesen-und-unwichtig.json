@@ -18,7 +18,7 @@
 	"coverage": "Partial",
 	"provenance": { "kind": "Authored" },
 	"sources": {
-		"adrs": ["ADR-0026", "ADR-0036"],
+		"adrs": ["de/ADR-0002", "de/ADR-0003"],
 		"rules": [],
 		"references": []
 	},
