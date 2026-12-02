@@ -203,12 +203,7 @@
 		"year": 1901
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0031",
-			"ADR-0035",
-			"de/ADR-0003",
-			"ADR-0040"
-		],
+		"adrs": ["ADR-0031", "ADR-0035", "de/ADR-0003", "ADR-0040"],
 		"rules": [
 			{
 				"rule": "de/attributive-adjective-stands-alone",
@@ -338,10 +333,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				2
-			],
+			"memberSegmentIndices": [0, 2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -350,9 +342,7 @@
 				"emojiDescription": "🎵🏛",
 				"knowledge": {},
 				"paradigm": {
-					"plural": [
-						"Musiktempel"
-					]
+					"plural": ["Musiktempel"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -417,9 +407,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				5
-			],
+			"memberSegmentIndices": [5],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -463,9 +451,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				7
-			],
+			"memberSegmentIndices": [7],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -501,9 +487,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Nadelbäume"
-					]
+					"plural": ["Nadelbäume"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -558,9 +542,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				9
-			],
+			"memberSegmentIndices": [9],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -630,10 +612,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12,
-				46
-			],
+			"memberSegmentIndices": [12, 46],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -693,9 +672,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				14
-			],
+			"memberSegmentIndices": [14],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -740,10 +717,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16,
-				18
-			],
+			"memberSegmentIndices": [16, 18],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -796,10 +770,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				21,
-				23
-			],
+			"memberSegmentIndices": [21, 23],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -852,9 +823,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				25
-			],
+			"memberSegmentIndices": [25],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -888,10 +857,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				27,
-				44
-			],
+			"memberSegmentIndices": [27, 44],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -947,9 +913,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				29
-			],
+			"memberSegmentIndices": [29],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -999,9 +963,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				32
-			],
+			"memberSegmentIndices": [32],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -1048,10 +1010,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				34,
-				38
-			],
+			"memberSegmentIndices": [34, 38],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -1104,9 +1063,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				36
-			],
+			"memberSegmentIndices": [36],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -1156,9 +1113,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				40
-			],
+			"memberSegmentIndices": [40],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -1201,9 +1156,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				42
-			],
+			"memberSegmentIndices": [42],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"

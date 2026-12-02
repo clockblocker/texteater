@@ -64,10 +64,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0001",
-			"de/ADR-0002"
-		],
+		"adrs": ["de/ADR-0001", "de/ADR-0002"],
 		"rules": [
 			{
 				"rule": "de/causative-lassen",
@@ -94,9 +91,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -118,24 +113,12 @@
 					]
 				},
 				"paradigm": {
-					"preterite": [
-						"ließ"
-					],
-					"present1": [
-						"lasse"
-					],
-					"present2": [
-						"lässt"
-					],
-					"present3": [
-						"lässt"
-					],
-					"pastParticiple": [
-						"gelassen"
-					],
-					"subjunctivePast": [
-						"ließe"
-					]
+					"preterite": ["ließ"],
+					"present1": ["lasse"],
+					"present2": ["lässt"],
+					"present3": ["lässt"],
+					"pastParticiple": ["gelassen"],
+					"subjunctivePast": ["ließe"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -204,9 +187,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12
-			],
+			"memberSegmentIndices": [12],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"

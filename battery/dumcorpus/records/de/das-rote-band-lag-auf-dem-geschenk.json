@@ -65,11 +65,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"ADR-0035",
-			"de/ADR-0004"
-		],
+		"adrs": ["ADR-0034", "ADR-0035", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/core-features-are-identity",
@@ -126,10 +122,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				4
-			],
+			"memberSegmentIndices": [0, 4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -187,9 +180,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Bänder"
-					]
+					"plural": ["Bänder"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -255,9 +246,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -293,24 +282,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"lag"
-					],
-					"present1": [
-						"liege"
-					],
-					"present2": [
-						"liegst"
-					],
-					"present3": [
-						"liegt"
-					],
-					"pastParticiple": [
-						"gelegen"
-					],
-					"subjunctivePast": [
-						"läge"
-					]
+					"preterite": ["lag"],
+					"present1": ["liege"],
+					"present2": ["liegst"],
+					"present3": ["liegt"],
+					"pastParticiple": ["gelegen"],
+					"subjunctivePast": ["läge"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -380,9 +357,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				8
-			],
+			"memberSegmentIndices": [8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"

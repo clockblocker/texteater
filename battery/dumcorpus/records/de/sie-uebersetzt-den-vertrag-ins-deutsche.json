@@ -63,10 +63,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"de/ADR-0004"
-		],
+		"adrs": ["ADR-0034", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/canonical-form-is-the-headword",
@@ -134,10 +131,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				8
-			],
+			"memberSegmentIndices": [2, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -197,24 +191,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"übersetzte"
-					],
-					"present1": [
-						"übersetze"
-					],
-					"present2": [
-						"übersetzt"
-					],
-					"present3": [
-						"übersetzt"
-					],
-					"pastParticiple": [
-						"übersetzt"
-					],
-					"subjunctivePast": [
-						"übersetzte"
-					]
+					"preterite": ["übersetzte"],
+					"present1": ["übersetze"],
+					"present2": ["übersetzt"],
+					"present3": ["übersetzt"],
+					"pastParticiple": ["übersetzt"],
+					"subjunctivePast": ["übersetzte"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -319,10 +301,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				9,
-				11
-			],
+			"memberSegmentIndices": [9, 11],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -370,9 +349,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"NoPlural"
-					]
+					"plural": ["NoPlural"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",

@@ -92,12 +92,7 @@
 		"year": 1845
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0003",
-			"ADR-0034",
-			"ADR-0035",
-			"de/ADR-0004"
-		],
+		"adrs": ["ADR-0003", "ADR-0034", "ADR-0035", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/expletive-es-joins-its-verb",
@@ -154,9 +149,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -207,10 +200,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2,
-				18
-			],
+			"memberSegmentIndices": [2, 18],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -280,24 +270,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"zog an"
-					],
-					"present1": [
-						"ziehe an"
-					],
-					"present2": [
-						"ziehst an"
-					],
-					"present3": [
-						"zieht an"
-					],
-					"pastParticiple": [
-						"angezogen"
-					],
-					"subjunctivePast": [
-						"zöge an"
-					]
+					"preterite": ["zog an"],
+					"present1": ["ziehe an"],
+					"present2": ["ziehst an"],
+					"present3": ["zieht an"],
+					"pastParticiple": ["angezogen"],
+					"subjunctivePast": ["zöge an"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -372,10 +350,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4,
-				8
-			],
+			"memberSegmentIndices": [4, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -409,10 +384,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Jägersleute",
-						"Jägersmänner"
-					]
+					"plural": ["Jägersleute", "Jägersmänner"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",

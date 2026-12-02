@@ -47,10 +47,7 @@
 		"year": 1892
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0001",
-			"ADR-0029"
-		],
+		"adrs": ["de/ADR-0001", "ADR-0029"],
 		"rules": [
 			{
 				"rule": "de/expletive-es-joins-its-verb",
@@ -108,9 +105,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -153,11 +148,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2,
-				4,
-				6
-			],
+			"memberSegmentIndices": [2, 4, 6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -183,24 +174,12 @@
 					]
 				},
 				"paradigm": {
-					"preterite": [
-						"kam an"
-					],
-					"present1": [
-						"komme an"
-					],
-					"present2": [
-						"kommst an"
-					],
-					"present3": [
-						"kommt an"
-					],
-					"pastParticiple": [
-						"angekommen"
-					],
-					"subjunctivePast": [
-						"käme an"
-					]
+					"preterite": ["kam an"],
+					"present1": ["komme an"],
+					"present2": ["kommst an"],
+					"present3": ["kommt an"],
+					"pastParticiple": ["angekommen"],
+					"subjunctivePast": ["käme an"]
 				},
 				"coverage": {
 					"valency": "Authored",

@@ -87,11 +87,7 @@
 		"year": 1911
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0031",
-			"ADR-0039",
-			"ADR-0042"
-		],
+		"adrs": ["ADR-0031", "ADR-0039", "ADR-0042"],
 		"rules": [
 			{
 				"rule": "de/comparability-is-lexical",
@@ -157,9 +153,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				1
-			],
+			"memberSegmentIndices": [1],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -206,9 +200,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				3
-			],
+			"memberSegmentIndices": [3],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -264,9 +256,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -303,9 +293,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				8
-			],
+			"memberSegmentIndices": [8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -348,9 +336,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				11
-			],
+			"memberSegmentIndices": [11],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -397,9 +383,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				13
-			],
+			"memberSegmentIndices": [13],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -455,9 +439,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				15
-			],
+			"memberSegmentIndices": [15],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -502,9 +484,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				17
-			],
+			"memberSegmentIndices": [17],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"

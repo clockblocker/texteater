@@ -72,9 +72,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034"
-		],
+		"adrs": ["ADR-0034"],
 		"rules": [],
 		"references": [
 			{
@@ -96,10 +94,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				4
-			],
+			"memberSegmentIndices": [2, 4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -161,9 +156,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Ängste"
-					]
+					"plural": ["Ängste"]
 				},
 				"coverage": {
 					"valency": "Authored",

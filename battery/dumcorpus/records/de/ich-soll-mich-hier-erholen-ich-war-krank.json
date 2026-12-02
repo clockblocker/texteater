@@ -79,10 +79,7 @@
 		"year": 1911
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0002",
-			"ADR-0042"
-		],
+		"adrs": ["de/ADR-0002", "ADR-0042"],
 		"rules": [
 			{
 				"rule": "de/comparability-is-lexical",
@@ -135,9 +132,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -187,9 +182,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -245,10 +238,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4,
-				8
-			],
+			"memberSegmentIndices": [4, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -294,24 +284,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"erholte"
-					],
-					"present1": [
-						"erhole"
-					],
-					"present2": [
-						"erholst"
-					],
-					"present3": [
-						"erholt"
-					],
-					"pastParticiple": [
-						"erholt"
-					],
-					"subjunctivePast": [
-						"erholte"
-					]
+					"preterite": ["erholte"],
+					"present1": ["erhole"],
+					"present2": ["erholst"],
+					"present3": ["erholt"],
+					"pastParticiple": ["erholt"],
+					"subjunctivePast": ["erholte"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -393,9 +371,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -438,9 +414,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				11
-			],
+			"memberSegmentIndices": [11],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -490,9 +464,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				13
-			],
+			"memberSegmentIndices": [13],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -548,9 +520,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				15
-			],
+			"memberSegmentIndices": [15],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"

@@ -49,12 +49,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0001",
-			"de/ADR-0002",
-			"ADR-0034",
-			"de/ADR-0004"
-		],
+		"adrs": ["de/ADR-0001", "de/ADR-0002", "ADR-0034", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/verb-owns-its-scattered-members",
@@ -113,10 +108,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				4,
-				8
-			],
+			"memberSegmentIndices": [4, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -152,24 +144,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"setzte über"
-					],
-					"present1": [
-						"setze über"
-					],
-					"present2": [
-						"setzt über"
-					],
-					"present3": [
-						"setzt über"
-					],
-					"pastParticiple": [
-						"übergesetzt"
-					],
-					"subjunctivePast": [
-						"setzte über"
-					]
+					"preterite": ["setzte über"],
+					"present1": ["setze über"],
+					"present2": ["setzt über"],
+					"present3": ["setzt über"],
+					"pastParticiple": ["übergesetzt"],
+					"subjunctivePast": ["setzte über"]
 				},
 				"coverage": {
 					"valency": "Authored",

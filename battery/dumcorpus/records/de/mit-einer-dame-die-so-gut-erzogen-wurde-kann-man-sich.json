@@ -135,12 +135,7 @@
 		"year": 1892
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0001",
-			"ADR-0031",
-			"ADR-0034",
-			"de/ADR-0005"
-		],
+		"adrs": ["de/ADR-0001", "ADR-0031", "ADR-0034", "de/ADR-0005"],
 		"rules": [
 			{
 				"rule": "de/adjective-stays-adj",
@@ -255,11 +250,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				22,
-				28
-			],
+			"memberSegmentIndices": [0, 22, 28],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -348,10 +339,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2,
-				4
-			],
+			"memberSegmentIndices": [2, 4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -407,9 +395,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				7
-			],
+			"memberSegmentIndices": [7],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -459,9 +445,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				9
-			],
+			"memberSegmentIndices": [9],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -504,9 +488,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				11
-			],
+			"memberSegmentIndices": [11],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -556,10 +538,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				13,
-				15
-			],
+			"memberSegmentIndices": [13, 15],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -609,9 +588,7 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"erzog"
-					]
+					"preterite": ["erzog"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -679,9 +656,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				18
-			],
+			"memberSegmentIndices": [18],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -737,9 +712,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				20
-			],
+			"memberSegmentIndices": [20],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -789,9 +762,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				24
-			],
+			"memberSegmentIndices": [24],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -834,9 +805,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				26
-			],
+			"memberSegmentIndices": [26],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PART"

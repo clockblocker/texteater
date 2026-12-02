@@ -88,12 +88,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0003",
-			"ADR-0034",
-			"ADR-0039",
-			"de/ADR-0005"
-		],
+		"adrs": ["ADR-0003", "ADR-0034", "ADR-0039", "de/ADR-0005"],
 		"rules": [
 			{
 				"rule": "de/largest-fixed-unit",
@@ -155,9 +150,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -201,9 +194,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -239,9 +230,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Wochen"
-					]
+					"plural": ["Wochen"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -296,12 +285,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4,
-				6,
-				12,
-				14
-			],
+			"memberSegmentIndices": [4, 6, 12, 14],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -463,9 +447,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				8
-			],
+			"memberSegmentIndices": [8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "DET"
@@ -518,9 +500,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -566,9 +546,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16
-			],
+			"memberSegmentIndices": [16],
 			"route": {
 				"family": "Lexeme",
 				"kind": "DET"
@@ -624,9 +602,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				18
-			],
+			"memberSegmentIndices": [18],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"

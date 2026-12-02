@@ -177,13 +177,7 @@
 		"year": 1901
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0031",
-			"ADR-0034",
-			"ADR-0039",
-			"ADR-0040",
-			"ADR-0042"
-		],
+		"adrs": ["ADR-0031", "ADR-0034", "ADR-0039", "ADR-0040", "ADR-0042"],
 		"rules": [
 			{
 				"rule": "de/attributive-adjective-stands-alone",
@@ -299,9 +293,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -351,10 +343,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2,
-				10
-			],
+			"memberSegmentIndices": [2, 10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -479,10 +468,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4,
-				8
-			],
+			"memberSegmentIndices": [4, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -538,9 +524,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -590,9 +574,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12
-			],
+			"memberSegmentIndices": [12],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PROPN"
@@ -641,9 +623,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				14
-			],
+			"memberSegmentIndices": [14],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -680,10 +660,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16,
-				18
-			],
+			"memberSegmentIndices": [16, 18],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -781,9 +758,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				21
-			],
+			"memberSegmentIndices": [21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "DET"
@@ -839,9 +814,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				23
-			],
+			"memberSegmentIndices": [23],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -887,9 +860,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Glieder"
-					]
+					"plural": ["Glieder"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -947,10 +918,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				25,
-				27
-			],
+			"memberSegmentIndices": [25, 27],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -1004,10 +972,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				29,
-				31
-			],
+			"memberSegmentIndices": [29, 31],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1103,9 +1068,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				30
-			],
+			"memberSegmentIndices": [30],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PART"
@@ -1166,9 +1129,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				33
-			],
+			"memberSegmentIndices": [33],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -1205,10 +1166,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				35,
-				37
-			],
+			"memberSegmentIndices": [35, 37],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1304,9 +1262,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				36
-			],
+			"memberSegmentIndices": [36],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PART"

@@ -153,12 +153,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"ADR-0039",
-			"de/ADR-0005",
-			"dumgen/ADR-0007"
-		],
+		"adrs": ["ADR-0034", "ADR-0039", "de/ADR-0005", "dumgen/ADR-0007"],
 		"rules": [
 			{
 				"rule": "de/fixed-member-test",
@@ -210,9 +205,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				21
-			],
+			"memberSegmentIndices": [21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -263,11 +256,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				23,
-				25,
-				27
-			],
+			"memberSegmentIndices": [23, 25, 27],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"

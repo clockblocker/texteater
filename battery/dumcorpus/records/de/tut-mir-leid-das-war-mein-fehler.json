@@ -69,12 +69,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0001",
-			"ADR-0034",
-			"de/ADR-0004",
-			"ADR-0039"
-		],
+		"adrs": ["de/ADR-0001", "ADR-0034", "de/ADR-0004", "ADR-0039"],
 		"rules": [
 			{
 				"rule": "de/largest-fixed-unit",
@@ -126,10 +121,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				4
-			],
+			"memberSegmentIndices": [0, 4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -165,24 +157,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"tat leid"
-					],
-					"present1": [
-						"tue leid"
-					],
-					"present2": [
-						"tust leid"
-					],
-					"present3": [
-						"tut leid"
-					],
-					"pastParticiple": [
-						"leidgetan"
-					],
-					"subjunctivePast": [
-						"täte leid"
-					]
+					"preterite": ["tat leid"],
+					"present1": ["tue leid"],
+					"present2": ["tust leid"],
+					"present3": ["tut leid"],
+					"pastParticiple": ["leidgetan"],
+					"subjunctivePast": ["täte leid"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -256,9 +236,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"

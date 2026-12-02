@@ -164,9 +164,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0031"
-		],
+		"adrs": ["ADR-0031"],
 		"rules": [],
 		"references": [
 			{
@@ -193,10 +191,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				4,
-				14
-			],
+			"memberSegmentIndices": [4, 14],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"

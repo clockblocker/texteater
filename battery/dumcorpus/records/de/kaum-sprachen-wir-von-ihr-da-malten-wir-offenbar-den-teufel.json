@@ -146,14 +146,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				13,
-				19,
-				21,
-				23,
-				25,
-				27
-			],
+			"memberSegmentIndices": [13, 19, 21, 23, 25, 27],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"

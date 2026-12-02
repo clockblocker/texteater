@@ -107,7 +107,13 @@
 		"year": 1906
 	},
 	"sources": {
-		"adrs": ["ADR-0031", "ADR-0032", "de/ADR-0003", "ADR-0042", "de/ADR-0005"],
+		"adrs": [
+			"ADR-0031",
+			"ADR-0032",
+			"de/ADR-0003",
+			"ADR-0042",
+			"de/ADR-0005"
+		],
 		"rules": [
 			{
 				"rule": "de/comparability-is-lexical",

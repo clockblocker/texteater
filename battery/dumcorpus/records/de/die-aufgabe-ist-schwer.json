@@ -41,12 +41,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"ADR-0035",
-			"de/ADR-0004",
-			"ADR-0050"
-		],
+		"adrs": ["ADR-0034", "ADR-0035", "de/ADR-0004", "ADR-0050"],
 		"rules": [
 			{
 				"rule": "de/core-features-are-identity",
@@ -89,10 +84,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				2
-			],
+			"memberSegmentIndices": [0, 2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -128,9 +120,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Aufgaben"
-					]
+					"plural": ["Aufgaben"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",

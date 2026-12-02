@@ -236,11 +236,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				26,
-				32,
-				34
-			],
+			"memberSegmentIndices": [26, 32, 34],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -300,24 +296,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"leitete weiter"
-					],
-					"present1": [
-						"leite weiter"
-					],
-					"present2": [
-						"leitest weiter"
-					],
-					"present3": [
-						"leitet weiter"
-					],
-					"pastParticiple": [
-						"weitergeleitet"
-					],
-					"subjunctivePast": [
-						"leitete weiter"
-					]
+					"preterite": ["leitete weiter"],
+					"present1": ["leite weiter"],
+					"present2": ["leitest weiter"],
+					"present3": ["leitet weiter"],
+					"pastParticiple": ["weitergeleitet"],
+					"subjunctivePast": ["leitete weiter"]
 				},
 				"coverage": {
 					"valency": "Authored",

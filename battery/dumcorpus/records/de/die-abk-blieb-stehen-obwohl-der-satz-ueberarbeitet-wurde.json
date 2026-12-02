@@ -84,9 +84,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0039"
-		],
+		"adrs": ["ADR-0039"],
 		"rules": [
 			{
 				"rule": "de/bleiben-with-an-infinitive",
@@ -121,10 +119,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				4,
-				6
-			],
+			"memberSegmentIndices": [4, 6],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -203,9 +198,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				9
-			],
+			"memberSegmentIndices": [9],
 			"route": {
 				"family": "Lexeme",
 				"kind": "SCONJ"

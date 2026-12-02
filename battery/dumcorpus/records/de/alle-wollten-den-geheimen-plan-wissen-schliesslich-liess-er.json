@@ -154,14 +154,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				15,
-				19,
-				23,
-				25,
-				27,
-				29
-			],
+			"memberSegmentIndices": [15, 19, 23, 25, 27, 29],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -281,9 +274,7 @@
 		{
 			"source": "battery/dumgen/src/concrete-lang/de/target-classification/source-data.json",
 			"caseId": "target-de-demo-idiom-katze-click-verdammte",
-			"memberSegmentIndices": [
-				21
-			],
+			"memberSegmentIndices": [21],
 			"case": {
 				"input": {
 					"clickedSegmentIndex": 21,
@@ -417,9 +408,7 @@
 				"idealOutput": {
 					"family": "Lexeme",
 					"kind": "ADJ",
-					"memberSegmentIndices": [
-						21
-					]
+					"memberSegmentIndices": [21]
 				},
 				"explanation": "The first sentence makes the following idiom's figurative reading explicit. Issue #82 keeps the freely inserted adjective verdammte outside die Katze aus dem Sack lassen and selects only the clicked Lexeme/ADJ. Source: https://grammis.ids-mannheim.de/terminologie/1175",
 				"contaminationKeys": [

@@ -118,9 +118,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0031"
-		],
+		"adrs": ["ADR-0031"],
 		"rules": [
 			{
 				"rule": "de/suspended-compound-completion",
@@ -152,10 +150,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				4,
-				25
-			],
+			"memberSegmentIndices": [4, 25],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -191,24 +186,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"fraß auf"
-					],
-					"present1": [
-						"fresse auf"
-					],
-					"present2": [
-						"frisst auf"
-					],
-					"present3": [
-						"frisst auf"
-					],
-					"pastParticiple": [
-						"aufgefressen"
-					],
-					"subjunctivePast": [
-						"fräße auf"
-					]
+					"preterite": ["fraß auf"],
+					"present1": ["fresse auf"],
+					"present2": ["frisst auf"],
+					"present3": ["frisst auf"],
+					"pastParticiple": ["aufgefressen"],
+					"subjunctivePast": ["fräße auf"]
 				},
 				"coverage": {
 					"valency": "Authored",

@@ -144,13 +144,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				15,
-				21,
-				23,
-				24,
-				26
-			],
+			"memberSegmentIndices": [15, 21, 23, 24, 26],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -318,9 +312,7 @@
 		{
 			"source": "battery/dumgen/src/concrete-lang/de/target-classification/source-data.json",
 			"caseId": "target-de-diagnostic-idiom-oel-near-zusaetzliches",
-			"memberSegmentIndices": [
-				19
-			],
+			"memberSegmentIndices": [19],
 			"case": {
 				"input": {
 					"clickedSegmentIndex": 19,
@@ -442,9 +434,7 @@
 				"idealOutput": {
 					"family": "Lexeme",
 					"kind": "ADJ",
-					"memberSegmentIndices": [
-						19
-					]
+					"memberSegmentIndices": [19]
 				},
 				"explanation": "The escalation context makes Öl ins Feuer gießen figurative. Issue #82 includes goss, Öl, ins, and Feuer as fixed Idiom members while keeping the freely inserted adjective zusätzliches separate. Source: https://grammis.ids-mannheim.de/terminologie/1175",
 				"contaminationKeys": [

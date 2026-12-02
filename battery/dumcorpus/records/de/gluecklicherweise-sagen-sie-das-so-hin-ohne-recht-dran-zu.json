@@ -103,10 +103,7 @@
 		"year": 1892
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0029",
-			"ADR-0035"
-		],
+		"adrs": ["ADR-0029", "ADR-0035"],
 		"rules": [
 			{
 				"rule": "de/adjective-stays-adj",
@@ -251,9 +248,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -296,10 +291,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2,
-				10
-			],
+			"memberSegmentIndices": [2, 10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -359,9 +351,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4
-			],
+			"memberSegmentIndices": [4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -411,9 +401,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -463,9 +451,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				8
-			],
+			"memberSegmentIndices": [8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -508,10 +494,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				13,
-				19
-			],
+			"memberSegmentIndices": [13, 19],
 			"route": {
 				"family": "Locution",
 				"kind": "SCONJ"
@@ -552,9 +535,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				15
-			],
+			"memberSegmentIndices": [15],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -615,9 +596,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				17
-			],
+			"memberSegmentIndices": [17],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -660,9 +639,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				21
-			],
+			"memberSegmentIndices": [21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -704,9 +681,7 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"glaubte"
-					]
+					"preterite": ["glaubte"]
 				},
 				"coverage": {
 					"valency": "Authored",

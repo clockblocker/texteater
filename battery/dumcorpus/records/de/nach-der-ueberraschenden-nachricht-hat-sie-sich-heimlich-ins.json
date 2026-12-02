@@ -102,12 +102,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0003",
-			"de/ADR-0001",
-			"ADR-0035",
-			"ADR-0039"
-		],
+		"adrs": ["ADR-0003", "de/ADR-0001", "ADR-0035", "ADR-0039"],
 		"rules": [
 			{
 				"rule": "de/largest-fixed-unit",
@@ -191,9 +186,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -240,10 +233,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2,
-				6
-			],
+			"memberSegmentIndices": [2, 6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -296,9 +286,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4
-			],
+			"memberSegmentIndices": [4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -394,14 +382,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				8,
-				12,
-				16,
-				17,
-				19,
-				21
-			],
+			"memberSegmentIndices": [8, 12, 16, 17, 19, 21],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -549,9 +530,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -598,9 +577,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				14
-			],
+			"memberSegmentIndices": [14],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"

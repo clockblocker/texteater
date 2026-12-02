@@ -233,13 +233,7 @@
 		"year": 1911
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0035",
-			"de/ADR-0003",
-			"ADR-0039",
-			"ADR-0040",
-			"ADR-0042"
-		],
+		"adrs": ["ADR-0035", "de/ADR-0003", "ADR-0039", "ADR-0040", "ADR-0042"],
 		"rules": [
 			{
 				"rule": "de/adjective-stays-adj",
@@ -438,10 +432,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				15
-			],
+			"memberSegmentIndices": [0, 15],
 			"route": {
 				"family": "Locution",
 				"kind": "SCONJ"
@@ -465,9 +456,7 @@
 					"normalizedSurface": "so daß",
 					"spelling": {
 						"kind": "Variant",
-						"variantTags": [
-							"Historical"
-						]
+						"variantTags": ["Historical"]
 					},
 					"surfaceFeatures": null
 				},
@@ -485,9 +474,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -534,9 +521,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4
-			],
+			"memberSegmentIndices": [4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "DET"
@@ -592,9 +577,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -640,9 +623,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Zweifel"
-					]
+					"plural": ["Zweifel"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -700,9 +681,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				8
-			],
+			"memberSegmentIndices": [8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -758,9 +737,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -810,9 +787,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12
-			],
+			"memberSegmentIndices": [12],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -918,9 +893,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				17
-			],
+			"memberSegmentIndices": [17],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -967,9 +940,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				19
-			],
+			"memberSegmentIndices": [19],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -1019,9 +990,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				21
-			],
+			"memberSegmentIndices": [21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -1091,9 +1060,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				23
-			],
+			"memberSegmentIndices": [23],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -1137,10 +1104,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				25,
-				29
-			],
+			"memberSegmentIndices": [25, 29],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -1196,9 +1160,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				27
-			],
+			"memberSegmentIndices": [27],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -1273,10 +1235,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				31,
-				33
-			],
+			"memberSegmentIndices": [31, 33],
 			"route": {
 				"family": "Locution",
 				"kind": "ADV"
@@ -1360,9 +1319,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				35
-			],
+			"memberSegmentIndices": [35],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1471,9 +1428,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				38
-			],
+			"memberSegmentIndices": [38],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -1510,9 +1465,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				40
-			],
+			"memberSegmentIndices": [40],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -1573,10 +1526,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				41,
-				45
-			],
+			"memberSegmentIndices": [41, 45],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -1646,9 +1596,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				43
-			],
+			"memberSegmentIndices": [43],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -1723,9 +1671,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				47
-			],
+			"memberSegmentIndices": [47],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -1772,10 +1718,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				49,
-				53
-			],
+			"memberSegmentIndices": [49, 53],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -1811,9 +1754,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Nächte"
-					]
+					"plural": ["Nächte"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -1875,9 +1816,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				51
-			],
+			"memberSegmentIndices": [51],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"

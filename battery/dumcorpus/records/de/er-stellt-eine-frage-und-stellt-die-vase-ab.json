@@ -80,9 +80,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0039"
-		],
+		"adrs": ["ADR-0039"],
 		"rules": [],
 		"references": [
 			{
@@ -99,11 +97,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				4,
-				6
-			],
+			"memberSegmentIndices": [2, 4, 6],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -205,10 +199,7 @@
 		{
 			"source": "battery/dumgen/src/concrete-lang/de/target-classification/source-data.json",
 			"caseId": "target-de-robust-overlap-separable-click-stellt",
-			"memberSegmentIndices": [
-				10,
-				16
-			],
+			"memberSegmentIndices": [10, 16],
 			"case": {
 				"input": {
 					"clickedSegmentIndex": 10,
@@ -290,10 +281,7 @@
 				"idealOutput": {
 					"family": "Lexeme",
 					"kind": "VERB",
-					"memberSegmentIndices": [
-						10,
-						16
-					]
+					"memberSegmentIndices": [10, 16]
 				},
 				"explanation": "IDS establishes the detached-prefix category fact. Issue #82 product policy maps only the second stellt and ab to Lexeme/VERB at exact original indices [10,16], independently of the earlier eine Frage stellen unit. Source: https://grammis.ids-mannheim.de/progr%40mm/6922"
 			}
@@ -301,10 +289,7 @@
 		{
 			"source": "battery/dumgen/src/concrete-lang/de/target-classification/source-data.json",
 			"caseId": "target-de-robust-overlap-near-vase",
-			"memberSegmentIndices": [
-				12,
-				14
-			],
+			"memberSegmentIndices": [12, 14],
 			"case": {
 				"input": {
 					"clickedSegmentIndex": 14,
@@ -386,10 +371,7 @@
 				"idealOutput": {
 					"family": "Lexeme",
 					"kind": "NOUN",
-					"memberSegmentIndices": [
-						12,
-						14
-					]
+					"memberSegmentIndices": [12, 14]
 				},
 				"explanation": "The owned article and common noun are one NOUN target; other words stay separate."
 			}

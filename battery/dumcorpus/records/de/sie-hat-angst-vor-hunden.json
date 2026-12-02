@@ -48,9 +48,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034"
-		],
+		"adrs": ["ADR-0034"],
 		"rules": [],
 		"references": [
 			{
@@ -72,11 +70,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				4,
-				6
-			],
+			"memberSegmentIndices": [2, 4, 6],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"

@@ -41,11 +41,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0002",
-			"ADR-0034",
-			"de/ADR-0004"
-		],
+		"adrs": ["de/ADR-0002", "ADR-0034", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/verb-core-features",
@@ -93,9 +89,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -131,24 +125,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"musste"
-					],
-					"present1": [
-						"muss"
-					],
-					"present2": [
-						"musst"
-					],
-					"present3": [
-						"muss"
-					],
-					"pastParticiple": [
-						"gemusst"
-					],
-					"subjunctivePast": [
-						"müsste"
-					]
+					"preterite": ["musste"],
+					"present1": ["muss"],
+					"present2": ["musst"],
+					"present3": ["muss"],
+					"pastParticiple": ["gemusst"],
+					"subjunctivePast": ["müsste"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -218,9 +200,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -274,24 +254,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"arbeitete"
-					],
-					"present1": [
-						"arbeite"
-					],
-					"present2": [
-						"arbeitest"
-					],
-					"present3": [
-						"arbeitet"
-					],
-					"pastParticiple": [
-						"gearbeitet"
-					],
-					"subjunctivePast": [
-						"arbeitete"
-					]
+					"preterite": ["arbeitete"],
+					"present1": ["arbeite"],
+					"present2": ["arbeitest"],
+					"present3": ["arbeitet"],
+					"pastParticiple": ["gearbeitet"],
+					"subjunctivePast": ["arbeitete"]
 				},
 				"coverage": {
 					"valency": "Authored",

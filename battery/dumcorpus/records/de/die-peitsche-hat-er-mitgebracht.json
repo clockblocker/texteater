@@ -108,13 +108,7 @@
 		"year": 1845
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"ADR-0035",
-			"de/ADR-0004",
-			"ADR-0039",
-			"ADR-0042"
-		],
+		"adrs": ["ADR-0034", "ADR-0035", "de/ADR-0004", "ADR-0039", "ADR-0042"],
 		"rules": [
 			{
 				"rule": "de/noun-owns-its-article",
@@ -240,10 +234,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				2
-			],
+			"memberSegmentIndices": [0, 2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -289,9 +280,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Peitschen"
-					]
+					"plural": ["Peitschen"]
 				},
 				"coverage": {
 					"source": "ReviewedEmpty",
@@ -357,10 +346,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4,
-				8
-			],
+			"memberSegmentIndices": [4, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -406,24 +392,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"brachte mit"
-					],
-					"present1": [
-						"bringe mit"
-					],
-					"present2": [
-						"bringst mit"
-					],
-					"present3": [
-						"bringt mit"
-					],
-					"pastParticiple": [
-						"mitgebracht"
-					],
-					"subjunctivePast": [
-						"brächte mit"
-					]
+					"preterite": ["brachte mit"],
+					"present1": ["bringe mit"],
+					"present2": ["bringst mit"],
+					"present3": ["bringt mit"],
+					"pastParticiple": ["mitgebracht"],
+					"subjunctivePast": ["brächte mit"]
 				},
 				"coverage": {
 					"source": "ReviewedEmpty",
@@ -497,9 +471,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -547,9 +519,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -628,11 +598,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12,
-				20,
-				22
-			],
+			"memberSegmentIndices": [12, 20, 22],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -705,9 +671,7 @@
 					"normalizedSurface": "in acht nimmt",
 					"spelling": {
 						"kind": "Variant",
-						"variantTags": [
-							"Historical"
-						]
+						"variantTags": ["Historical"]
 					},
 					"lemma": {
 						"unitKind": "Lemma",
@@ -722,9 +686,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				14
-			],
+			"memberSegmentIndices": [14],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -775,9 +737,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16
-			],
+			"memberSegmentIndices": [16],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -873,9 +833,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				18
-			],
+			"memberSegmentIndices": [18],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"

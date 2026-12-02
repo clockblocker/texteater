@@ -41,12 +41,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"ADR-0035",
-			"de/ADR-0004",
-			"ADR-0050"
-		],
+		"adrs": ["ADR-0034", "ADR-0035", "de/ADR-0004", "ADR-0050"],
 		"rules": [
 			{
 				"rule": "de/verb-core-features",
@@ -107,9 +102,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -143,25 +136,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"salzte"
-					],
-					"present1": [
-						"salze"
-					],
-					"present2": [
-						"salzt"
-					],
-					"present3": [
-						"salzt"
-					],
-					"pastParticiple": [
-						"gesalzen",
-						"gesalzt"
-					],
-					"subjunctivePast": [
-						"salzte"
-					]
+					"preterite": ["salzte"],
+					"present1": ["salze"],
+					"present2": ["salzt"],
+					"present3": ["salzt"],
+					"pastParticiple": ["gesalzen", "gesalzt"],
+					"subjunctivePast": ["salzte"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -231,10 +211,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4,
-				6
-			],
+			"memberSegmentIndices": [4, 6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -243,9 +220,7 @@
 				"emojiDescription": "🍞",
 				"knowledge": {},
 				"paradigm": {
-					"plural": [
-						"Teige"
-					]
+					"plural": ["Teige"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",

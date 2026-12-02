@@ -404,9 +404,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -456,10 +454,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2,
-				6
-			],
+			"memberSegmentIndices": [2, 6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -519,9 +514,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4
-			],
+			"memberSegmentIndices": [4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -564,9 +557,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				9
-			],
+			"memberSegmentIndices": [9],
 			"route": {
 				"family": "Lexeme",
 				"kind": "SCONJ"
@@ -586,9 +577,7 @@
 					"normalizedSurface": "daß",
 					"spelling": {
 						"kind": "Variant",
-						"variantTags": [
-							"Historical"
-						]
+						"variantTags": ["Historical"]
 					},
 					"lemma": {
 						"unitKind": "Lemma",
@@ -606,9 +595,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				11
-			],
+			"memberSegmentIndices": [11],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -658,9 +645,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				13
-			],
+			"memberSegmentIndices": [13],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -703,9 +688,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				15
-			],
+			"memberSegmentIndices": [15],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -766,10 +749,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16,
-				18
-			],
+			"memberSegmentIndices": [16, 18],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -778,9 +758,7 @@
 				"emojiDescription": "🗣",
 				"knowledge": {},
 				"paradigm": {
-					"plural": [
-						"NoPlural"
-					]
+					"plural": ["NoPlural"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -859,10 +837,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				20,
-				22
-			],
+			"memberSegmentIndices": [20, 22],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -918,10 +893,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				24,
-				26
-			],
+			"memberSegmentIndices": [24, 26],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -969,9 +941,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"NoPlural"
-					]
+					"plural": ["NoPlural"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -1036,9 +1006,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				28
-			],
+			"memberSegmentIndices": [28],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1094,10 +1062,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				31,
-				33
-			],
+			"memberSegmentIndices": [31, 33],
 			"route": {
 				"family": "Lexeme",
 				"kind": "SCONJ"
@@ -1121,9 +1086,7 @@
 					"normalizedSurface": "so daß",
 					"spelling": {
 						"kind": "Variant",
-						"variantTags": [
-							"Historical"
-						]
+						"variantTags": ["Historical"]
 					},
 					"lemma": {
 						"unitKind": "Lemma",
@@ -1141,9 +1104,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				35
-			],
+			"memberSegmentIndices": [35],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -1193,9 +1154,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				37
-			],
+			"memberSegmentIndices": [37],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -1245,9 +1204,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				39
-			],
+			"memberSegmentIndices": [39],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1303,9 +1260,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				42
-			],
+			"memberSegmentIndices": [42],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PART"
@@ -1348,9 +1303,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				44
-			],
+			"memberSegmentIndices": [44],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1464,9 +1417,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				46
-			],
+			"memberSegmentIndices": [46],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1582,9 +1533,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				49
-			],
+			"memberSegmentIndices": [49],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -1634,9 +1583,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				51
-			],
+			"memberSegmentIndices": [51],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1740,9 +1687,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				53
-			],
+			"memberSegmentIndices": [53],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1767,9 +1712,7 @@
 					"normalizedSurface": "mußte",
 					"spelling": {
 						"kind": "Variant",
-						"variantTags": [
-							"Historical"
-						]
+						"variantTags": ["Historical"]
 					},
 					"inflectionalFeatures": {
 						"mood": "Ind",

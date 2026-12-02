@@ -65,11 +65,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"de/ADR-0003",
-			"de/ADR-0004"
-		],
+		"adrs": ["ADR-0034", "de/ADR-0003", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/participial-adjective",
@@ -120,9 +116,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -190,9 +184,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Seen"
-					]
+					"plural": ["Seen"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -251,9 +243,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12
-			],
+			"memberSegmentIndices": [12],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"

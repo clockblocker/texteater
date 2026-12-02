@@ -86,12 +86,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				4,
-				8,
-				10,
-				12
-			],
+			"memberSegmentIndices": [4, 8, 10, 12],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -204,12 +199,7 @@
 		{
 			"source": "battery/dumgen/src/concrete-lang/de/knowledge-production/draft-translations/source-data.json",
 			"caseId": "draft-translation-idiom-established-equivalent",
-			"memberSegmentIndices": [
-				4,
-				8,
-				10,
-				12
-			],
+			"memberSegmentIndices": [4, 8, 10, 12],
 			"case": {
 				"input": {
 					"markedContext": "Ohne Mantel <TARGET>fror</TARGET> sie <TARGET>wie</TARGET> <TARGET>ein</TARGET> <TARGET>Schneider</TARGET>.",
@@ -250,14 +240,8 @@
 						]
 					},
 					"rejected": {
-						"en": [
-							"freeze like a tailor",
-							"froze like a tailor"
-						],
-						"ru": [
-							"мёрзнуть как портной",
-							"мёрзла как собака"
-						]
+						"en": ["freeze like a tailor", "froze like a tailor"],
+						"ru": ["мёрзнуть как портной", "мёрзла как собака"]
 					}
 				}
 			}

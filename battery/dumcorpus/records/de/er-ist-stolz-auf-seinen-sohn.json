@@ -57,12 +57,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"de/ADR-0003",
-			"de/ADR-0004",
-			"ADR-0042"
-		],
+		"adrs": ["ADR-0034", "de/ADR-0003", "de/ADR-0004", "ADR-0042"],
 		"rules": [
 			{
 				"rule": "de/governed-preposition-joins-its-governor",
@@ -114,10 +109,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				4,
-				6
-			],
+			"memberSegmentIndices": [4, 6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -230,9 +222,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -254,24 +244,12 @@
 					]
 				},
 				"paradigm": {
-					"preterite": [
-						"war"
-					],
-					"present1": [
-						"bin"
-					],
-					"present2": [
-						"bist"
-					],
-					"present3": [
-						"ist"
-					],
-					"pastParticiple": [
-						"gewesen"
-					],
-					"subjunctivePast": [
-						"wäre"
-					]
+					"preterite": ["war"],
+					"present1": ["bin"],
+					"present2": ["bist"],
+					"present3": ["ist"],
+					"pastParticiple": ["gewesen"],
+					"subjunctivePast": ["wäre"]
 				},
 				"coverage": {
 					"valency": "Authored",

@@ -138,12 +138,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				17,
-				19,
-				21,
-				25
-			],
+			"memberSegmentIndices": [17, 19, 21, 25],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -242,9 +237,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				23
-			],
+			"memberSegmentIndices": [23],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"

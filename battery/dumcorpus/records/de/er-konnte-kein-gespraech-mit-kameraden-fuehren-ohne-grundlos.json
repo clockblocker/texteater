@@ -159,13 +159,7 @@
 		"year": 1906
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"de/ADR-0003",
-			"ADR-0039",
-			"ADR-0041",
-			"ADR-0042"
-		],
+		"adrs": ["ADR-0034", "de/ADR-0003", "ADR-0039", "ADR-0041", "ADR-0042"],
 		"rules": [
 			{
 				"rule": "de/adjective-stays-adj",
@@ -291,9 +285,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -343,9 +335,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -401,9 +391,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4
-			],
+			"memberSegmentIndices": [4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "DET"
@@ -459,11 +447,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6,
-				8,
-				12
-			],
+			"memberSegmentIndices": [6, 8, 12],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -575,9 +559,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -626,10 +608,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				15,
-				19
-			],
+			"memberSegmentIndices": [15, 19],
 			"route": {
 				"family": "Locution",
 				"kind": "SCONJ"
@@ -670,9 +649,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				17
-			],
+			"memberSegmentIndices": [17],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -717,9 +694,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				21
-			],
+			"memberSegmentIndices": [21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -809,9 +784,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				23
-			],
+			"memberSegmentIndices": [23],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -848,9 +821,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				25
-			],
+			"memberSegmentIndices": [25],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -971,9 +942,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				27
-			],
+			"memberSegmentIndices": [27],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -1016,10 +985,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				29,
-				31
-			],
+			"memberSegmentIndices": [29, 31],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -1075,9 +1041,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				33
-			],
+			"memberSegmentIndices": [33],
 			"route": {
 				"family": "Locution",
 				"kind": "SCONJ"
@@ -1114,9 +1078,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				35
-			],
+			"memberSegmentIndices": [35],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"

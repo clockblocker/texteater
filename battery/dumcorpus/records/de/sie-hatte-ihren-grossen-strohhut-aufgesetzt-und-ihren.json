@@ -183,7 +183,13 @@
 		"year": 1901
 	},
 	"sources": {
-		"adrs": ["ADR-0003", "de/ADR-0001", "ADR-0031", "ADR-0040", "de/ADR-0005"],
+		"adrs": [
+			"ADR-0003",
+			"de/ADR-0001",
+			"ADR-0031",
+			"ADR-0040",
+			"de/ADR-0005"
+		],
 		"rules": [
 			{
 				"rule": "de/attributive-adjective-stands-alone",

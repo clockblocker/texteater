@@ -72,10 +72,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0003",
-			"de/ADR-0001"
-		],
+		"adrs": ["ADR-0003", "de/ADR-0001"],
 		"rules": [
 			{
 				"rule": "de/largest-fixed-unit",
@@ -138,9 +135,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -184,10 +179,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2,
-				4
-			],
+			"memberSegmentIndices": [2, 4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -211,9 +203,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Trainings"
-					]
+					"plural": ["Trainings"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -278,9 +268,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -316,24 +304,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"wusch"
-					],
-					"present1": [
-						"wasche"
-					],
-					"present2": [
-						"wäschst"
-					],
-					"present3": [
-						"wäscht"
-					],
-					"pastParticiple": [
-						"gewaschen"
-					],
-					"subjunctivePast": [
-						"wüsche"
-					]
+					"preterite": ["wusch"],
+					"present1": ["wasche"],
+					"present2": ["wäschst"],
+					"present3": ["wäscht"],
+					"pastParticiple": ["gewaschen"],
+					"subjunctivePast": ["wüsche"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -402,9 +378,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				8
-			],
+			"memberSegmentIndices": [8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PROPN"
@@ -450,9 +424,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -502,10 +474,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12,
-				14
-			],
+			"memberSegmentIndices": [12, 14],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"

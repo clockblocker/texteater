@@ -292,9 +292,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "SCONJ"
@@ -331,9 +329,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -380,10 +376,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4,
-				6
-			],
+			"memberSegmentIndices": [4, 6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -439,9 +432,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				8
-			],
+			"memberSegmentIndices": [8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -497,9 +488,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				11
-			],
+			"memberSegmentIndices": [11],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -528,9 +517,7 @@
 					"normalizedSurface": "wußte",
 					"spelling": {
 						"kind": "Variant",
-						"variantTags": [
-							"Historical"
-						]
+						"variantTags": ["Historical"]
 					},
 					"surfaceFeatures": null,
 					"inflectionalFeatures": {
@@ -558,9 +545,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				13
-			],
+			"memberSegmentIndices": [13],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -607,9 +592,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16
-			],
+			"memberSegmentIndices": [16],
 			"route": {
 				"family": "Lexeme",
 				"kind": "SCONJ"
@@ -633,9 +616,7 @@
 					"normalizedSurface": "daß",
 					"spelling": {
 						"kind": "Variant",
-						"variantTags": [
-							"Historical"
-						]
+						"variantTags": ["Historical"]
 					},
 					"surfaceFeatures": null
 				},
@@ -649,9 +630,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				18
-			],
+			"memberSegmentIndices": [18],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -701,9 +680,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				20
-			],
+			"memberSegmentIndices": [20],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -753,9 +730,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				22
-			],
+			"memberSegmentIndices": [22],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PART"
@@ -798,9 +773,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				24
-			],
+			"memberSegmentIndices": [24],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -894,10 +867,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				26,
-				28
-			],
+			"memberSegmentIndices": [26, 28],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -981,9 +951,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				31
-			],
+			"memberSegmentIndices": [31],
 			"route": {
 				"family": "Lexeme",
 				"kind": "SCONJ"
@@ -1020,11 +988,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				33,
-				35,
-				39
-			],
+			"memberSegmentIndices": [33, 35, 39],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -1121,9 +1085,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				37
-			],
+			"memberSegmentIndices": [37],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PART"

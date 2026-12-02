@@ -65,13 +65,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0031",
-			"ADR-0034",
-			"ADR-0035",
-			"de/ADR-0004",
-			"ADR-0048"
-		],
+		"adrs": ["ADR-0031", "ADR-0034", "ADR-0035", "de/ADR-0004", "ADR-0048"],
 		"rules": [
 			{
 				"rule": "de/meaning-conditioned-paradigm-doublets",
@@ -114,10 +108,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				2
-			],
+			"memberSegmentIndices": [0, 2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -153,9 +144,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Muttern"
-					]
+					"plural": ["Muttern"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",

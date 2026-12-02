@@ -120,11 +120,7 @@
 		"year": 1845
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"de/ADR-0004",
-			"ADR-0039"
-		],
+		"adrs": ["ADR-0034", "de/ADR-0004", "ADR-0039"],
 		"rules": [
 			{
 				"rule": "de/sein-perfect-or-copula",
@@ -197,10 +193,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				2
-			],
+			"memberSegmentIndices": [0, 2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -250,24 +243,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"verbrannte"
-					],
-					"present1": [
-						"verbrenne"
-					],
-					"present2": [
-						"verbrennst"
-					],
-					"present3": [
-						"verbrennt"
-					],
-					"pastParticiple": [
-						"verbrannt"
-					],
-					"subjunctivePast": [
-						"verbrennte"
-					]
+					"preterite": ["verbrannte"],
+					"present1": ["verbrenne"],
+					"present2": ["verbrennst"],
+					"present3": ["verbrennt"],
+					"pastParticiple": ["verbrannt"],
+					"subjunctivePast": ["verbrennte"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -341,11 +322,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6,
-				8,
-				10
-			],
+			"memberSegmentIndices": [6, 8, 10],
 			"route": {
 				"family": "Locution",
 				"kind": "ADV"
@@ -454,12 +431,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				19,
-				21,
-				23,
-				25
-			],
+			"memberSegmentIndices": [19, 21, 23, 25],
 			"route": {
 				"family": "Locution",
 				"kind": "ADV"

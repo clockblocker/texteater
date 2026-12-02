@@ -148,11 +148,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				15,
-				23,
-				25
-			],
+			"memberSegmentIndices": [15, 23, 25],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -264,11 +260,7 @@
 		{
 			"source": "battery/dumgen/src/concrete-lang/de/knowledge-production/draft-translations/source-data.json",
 			"caseId": "draft-translation-idiom-stays-verbal",
-			"memberSegmentIndices": [
-				15,
-				23,
-				25
-			],
+			"memberSegmentIndices": [15, 23, 25],
 			"case": {
 				"input": {
 					"markedContext": "Während der Wärter das historische Bett hütete, <TARGET>hütete</TARGET> die kranke Kuratorin <TARGET>das</TARGET> <TARGET>Bett</TARGET>.",
@@ -301,17 +293,10 @@
 							"be laid up",
 							"be confined to bed"
 						],
-						"ru": [
-							"лежать в постели"
-						]
+						"ru": ["лежать в постели"]
 					},
 					"rejected": {
-						"en": [
-							"bed",
-							"bedridden",
-							"tend",
-							"tend the bed"
-						],
+						"en": ["bed", "bedridden", "tend", "tend the bed"],
 						"ru": [
 							"постель",
 							"больничный режим",

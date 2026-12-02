@@ -63,11 +63,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"ADR-0035",
-			"de/ADR-0004"
-		],
+		"adrs": ["ADR-0034", "ADR-0035", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/core-features-are-identity",
@@ -101,10 +97,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				2
-			],
+			"memberSegmentIndices": [0, 2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -172,9 +165,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Bands"
-					]
+					"plural": ["Bands"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",

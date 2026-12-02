@@ -94,11 +94,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				6,
-				12,
-				14
-			],
+			"memberSegmentIndices": [6, 12, 14],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -217,9 +213,7 @@
 		{
 			"source": "battery/dumgen/src/concrete-lang/de/target-classification/source-data.json",
 			"caseId": "target-de-demo-idiom-faden-click-voellig",
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"case": {
 				"input": {
 					"clickedSegmentIndex": 10,
@@ -293,9 +287,7 @@
 				"idealOutput": {
 					"family": "Lexeme",
 					"kind": "ADV",
-					"memberSegmentIndices": [
-						10
-					]
+					"memberSegmentIndices": [10]
 				},
 				"explanation": "IDS establishes the fixed multiword criterion and occurrence sensitivity. Issue #82 keeps the freely inserted adverb völlig outside the neighboring idiom and selects only the clicked Lexeme/ADV. Source: https://grammis.ids-mannheim.de/terminologie/1175"
 			}

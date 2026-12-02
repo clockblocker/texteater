@@ -175,12 +175,7 @@
 		"year": 1915
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0031",
-			"de/ADR-0003",
-			"ADR-0039",
-			"ADR-0040"
-		],
+		"adrs": ["ADR-0031", "de/ADR-0003", "ADR-0039", "ADR-0040"],
 		"rules": [
 			{
 				"rule": "de/largest-fixed-unit",
@@ -287,9 +282,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "SCONJ"
@@ -326,10 +319,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2,
-				4
-			],
+			"memberSegmentIndices": [2, 4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PROPN"
@@ -382,10 +372,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6,
-				8
-			],
+			"memberSegmentIndices": [6, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -441,9 +428,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -490,9 +475,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12
-			],
+			"memberSegmentIndices": [12],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -542,9 +525,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				14
-			],
+			"memberSegmentIndices": [14],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -553,9 +534,7 @@
 				"emojiDescription": "😴💭",
 				"knowledge": {},
 				"paradigm": {
-					"plural": [
-						"Träume"
-					]
+					"plural": ["Träume"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -610,9 +589,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16
-			],
+			"memberSegmentIndices": [16],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -665,9 +642,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				19
-			],
+			"memberSegmentIndices": [19],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -781,9 +756,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				21
-			],
+			"memberSegmentIndices": [21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -830,9 +803,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				23
-			],
+			"memberSegmentIndices": [23],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -882,9 +853,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				25
-			],
+			"memberSegmentIndices": [25],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -928,9 +897,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				27
-			],
+			"memberSegmentIndices": [27],
 			"route": {
 				"family": "Lexeme",
 				"kind": "DET"
@@ -968,10 +935,7 @@
 						"case": "Dat",
 						"degree": null,
 						"gender": "Neut",
-						"gender[psor]": [
-							"Masc",
-							"Neut"
-						],
+						"gender[psor]": ["Masc", "Neut"],
 						"number": "Sing",
 						"number[psor]": "Sing"
 					}
@@ -989,9 +953,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				29
-			],
+			"memberSegmentIndices": [29],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -1037,10 +999,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				33,
-				37
-			],
+			"memberSegmentIndices": [33, 37],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -1093,9 +1052,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				35
-			],
+			"memberSegmentIndices": [35],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -1145,10 +1102,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				31,
-				39
-			],
+			"memberSegmentIndices": [31, 39],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"

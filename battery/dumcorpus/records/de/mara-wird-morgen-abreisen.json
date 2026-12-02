@@ -40,10 +40,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0001",
-			"de/ADR-0002"
-		],
+		"adrs": ["de/ADR-0001", "de/ADR-0002"],
 		"rules": [
 			{
 				"rule": "de/auxiliary-joins-the-verb-it-serves",
@@ -88,10 +85,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				6
-			],
+			"memberSegmentIndices": [2, 6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -157,24 +151,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"reiste ab"
-					],
-					"present1": [
-						"reise ab"
-					],
-					"present2": [
-						"reist ab"
-					],
-					"present3": [
-						"reist ab"
-					],
-					"pastParticiple": [
-						"abgereist"
-					],
-					"subjunctivePast": [
-						"reiste ab"
-					]
+					"preterite": ["reiste ab"],
+					"present1": ["reise ab"],
+					"present2": ["reist ab"],
+					"present3": ["reist ab"],
+					"pastParticiple": ["abgereist"],
+					"subjunctivePast": ["reiste ab"]
 				},
 				"coverage": {
 					"valency": "Authored",

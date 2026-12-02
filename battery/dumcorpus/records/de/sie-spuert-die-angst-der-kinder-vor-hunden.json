@@ -94,11 +94,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				4,
-				6,
-				12
-			],
+			"memberSegmentIndices": [4, 6, 12],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -160,9 +156,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Ängste"
-					]
+					"plural": ["Ängste"]
 				},
 				"coverage": {
 					"valency": "Authored",

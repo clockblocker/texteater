@@ -100,10 +100,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0001",
-			"ADR-0035"
-		],
+		"adrs": ["de/ADR-0001", "ADR-0035"],
 		"rules": [
 			{
 				"rule": "de/r-adverb-is-her-or-hin-shorthand",
@@ -139,10 +136,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				15,
-				21
-			],
+			"memberSegmentIndices": [15, 21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -160,24 +154,12 @@
 					]
 				},
 				"paradigm": {
-					"preterite": [
-						"kam herüber"
-					],
-					"present1": [
-						"komme herüber"
-					],
-					"present2": [
-						"kommst herüber"
-					],
-					"present3": [
-						"kommt herüber"
-					],
-					"pastParticiple": [
-						"herübergekommen"
-					],
-					"subjunctivePast": [
-						"käme herüber"
-					]
+					"preterite": ["kam herüber"],
+					"present1": ["komme herüber"],
+					"present2": ["kommst herüber"],
+					"present3": ["kommt herüber"],
+					"pastParticiple": ["herübergekommen"],
+					"subjunctivePast": ["käme herüber"]
 				},
 				"coverage": {
 					"valency": "Authored",

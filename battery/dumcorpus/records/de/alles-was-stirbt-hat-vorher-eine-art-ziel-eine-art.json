@@ -359,9 +359,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -417,9 +415,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				3
-			],
+			"memberSegmentIndices": [3],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -475,9 +471,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				5
-			],
+			"memberSegmentIndices": [5],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -533,10 +527,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				8,
-				25
-			],
+			"memberSegmentIndices": [8, 25],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -596,9 +587,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -641,10 +630,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12,
-				14
-			],
+			"memberSegmentIndices": [12, 14],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -700,9 +686,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16
-			],
+			"memberSegmentIndices": [16],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -751,10 +735,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				19,
-				21
-			],
+			"memberSegmentIndices": [19, 21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -810,9 +791,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				23
-			],
+			"memberSegmentIndices": [23],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -861,9 +840,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				27
-			],
+			"memberSegmentIndices": [27],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -900,9 +877,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				29
-			],
+			"memberSegmentIndices": [29],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -945,11 +920,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				31,
-				35,
-				37
-			],
+			"memberSegmentIndices": [31, 35, 37],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1022,9 +993,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				33
-			],
+			"memberSegmentIndices": [33],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -1071,9 +1040,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				40
-			],
+			"memberSegmentIndices": [40],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -1123,10 +1090,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				42,
-				50
-			],
+			"memberSegmentIndices": [42, 50],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1206,9 +1170,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				44
-			],
+			"memberSegmentIndices": [44],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -1255,9 +1217,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				46
-			],
+			"memberSegmentIndices": [46],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PROPN"
@@ -1306,9 +1266,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				48
-			],
+			"memberSegmentIndices": [48],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PART"

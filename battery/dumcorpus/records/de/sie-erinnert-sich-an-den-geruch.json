@@ -57,10 +57,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"de/ADR-0004"
-		],
+		"adrs": ["ADR-0034", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/verb-owns-its-scattered-members",
@@ -102,11 +99,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				4,
-				6
-			],
+			"memberSegmentIndices": [2, 4, 6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -176,24 +169,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"erinnerte"
-					],
-					"present1": [
-						"erinnere"
-					],
-					"present2": [
-						"erinnerst"
-					],
-					"present3": [
-						"erinnert"
-					],
-					"pastParticiple": [
-						"erinnert"
-					],
-					"subjunctivePast": [
-						"erinnerte"
-					]
+					"preterite": ["erinnerte"],
+					"present1": ["erinnere"],
+					"present2": ["erinnerst"],
+					"present3": ["erinnert"],
+					"pastParticiple": ["erinnert"],
+					"subjunctivePast": ["erinnerte"]
 				},
 				"coverage": {
 					"valency": "Authored",

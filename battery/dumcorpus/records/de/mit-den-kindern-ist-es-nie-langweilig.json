@@ -65,12 +65,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"ADR-0035",
-			"de/ADR-0004",
-			"ADR-0040"
-		],
+		"adrs": ["ADR-0034", "ADR-0035", "de/ADR-0004", "ADR-0040"],
 		"rules": [
 			{
 				"rule": "de/noun-owns-its-article",
@@ -119,10 +114,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				4
-			],
+			"memberSegmentIndices": [2, 4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -152,10 +144,7 @@
 								"canonicalForm": "Balg",
 								"coreFeatures": {
 									"gender": {
-										"mixed": [
-											"Masc",
-											"Neut"
-										]
+										"mixed": ["Masc", "Neut"]
 									}
 								}
 							}
@@ -163,9 +152,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Kinder"
-					]
+					"plural": ["Kinder"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",

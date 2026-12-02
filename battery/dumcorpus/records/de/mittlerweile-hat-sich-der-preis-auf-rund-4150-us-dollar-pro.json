@@ -172,11 +172,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				4,
-				22
-			],
+			"memberSegmentIndices": [2, 4, 22],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -234,25 +230,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"pendelte ein"
-					],
-					"present1": [
-						"pendle ein",
-						"pendele ein"
-					],
-					"present2": [
-						"pendelst ein"
-					],
-					"present3": [
-						"pendelt ein"
-					],
-					"pastParticiple": [
-						"eingependelt"
-					],
-					"subjunctivePast": [
-						"pendelte ein"
-					]
+					"preterite": ["pendelte ein"],
+					"present1": ["pendle ein", "pendele ein"],
+					"present2": ["pendelst ein"],
+					"present3": ["pendelt ein"],
+					"pastParticiple": ["eingependelt"],
+					"subjunctivePast": ["pendelte ein"]
 				},
 				"coverage": {
 					"valency": "Authored",

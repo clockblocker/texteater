@@ -40,9 +40,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0039"
-		],
+		"adrs": ["ADR-0039"],
 		"rules": [
 			{
 				"rule": "de/fixed-member-test",
@@ -82,9 +80,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -140,9 +136,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"

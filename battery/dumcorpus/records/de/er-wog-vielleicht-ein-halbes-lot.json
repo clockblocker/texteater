@@ -208,9 +208,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -244,24 +242,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"wog"
-					],
-					"present1": [
-						"wiege"
-					],
-					"present2": [
-						"wiegst"
-					],
-					"present3": [
-						"wiegt"
-					],
-					"pastParticiple": [
-						"gewogen"
-					],
-					"subjunctivePast": [
-						"wöge"
-					]
+					"preterite": ["wog"],
+					"present1": ["wiege"],
+					"present2": ["wiegst"],
+					"present3": ["wiegt"],
+					"pastParticiple": ["gewogen"],
+					"subjunctivePast": ["wöge"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -331,10 +317,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6,
-				10
-			],
+			"memberSegmentIndices": [6, 10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -343,9 +326,7 @@
 				"emojiDescription": "⚖",
 				"knowledge": {},
 				"paradigm": {
-					"plural": [
-						"Lote"
-					]
+					"plural": ["Lote"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -411,9 +392,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16
-			],
+			"memberSegmentIndices": [16],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -435,24 +414,12 @@
 					]
 				},
 				"paradigm": {
-					"preterite": [
-						"war"
-					],
-					"present1": [
-						"bin"
-					],
-					"present2": [
-						"bist"
-					],
-					"present3": [
-						"ist"
-					],
-					"pastParticiple": [
-						"gewesen"
-					],
-					"subjunctivePast": [
-						"wäre"
-					]
+					"preterite": ["war"],
+					"present1": ["bin"],
+					"present2": ["bist"],
+					"present3": ["ist"],
+					"pastParticiple": ["gewesen"],
+					"subjunctivePast": ["wäre"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -522,9 +489,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				21
-			],
+			"memberSegmentIndices": [21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -585,9 +550,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				25
-			],
+			"memberSegmentIndices": [25],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"

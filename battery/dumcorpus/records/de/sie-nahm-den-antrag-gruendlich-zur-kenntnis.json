@@ -70,9 +70,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0039"
-		],
+		"adrs": ["ADR-0039"],
 		"rules": [],
 		"references": [
 			{
@@ -94,12 +92,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				10,
-				11,
-				13
-			],
+			"memberSegmentIndices": [2, 10, 11, 13],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"

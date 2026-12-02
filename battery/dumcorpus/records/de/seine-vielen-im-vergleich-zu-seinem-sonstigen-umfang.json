@@ -279,9 +279,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "DET"
@@ -319,10 +317,7 @@
 						"case": "Nom",
 						"degree": null,
 						"gender": null,
-						"gender[psor]": [
-							"Masc",
-							"Neut"
-						],
+						"gender[psor]": ["Masc", "Neut"],
 						"number": "Plur",
 						"number[psor]": "Sing"
 					}
@@ -337,9 +332,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -389,12 +382,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				5,
-				6,
-				8,
-				10
-			],
+			"memberSegmentIndices": [5, 6, 8, 10],
 			"route": {
 				"family": "Locution",
 				"kind": "ADP"
@@ -481,9 +469,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12
-			],
+			"memberSegmentIndices": [12],
 			"route": {
 				"family": "Lexeme",
 				"kind": "DET"
@@ -521,10 +507,7 @@
 						"case": "Dat",
 						"degree": null,
 						"gender": "Masc",
-						"gender[psor]": [
-							"Masc",
-							"Neut"
-						],
+						"gender[psor]": ["Masc", "Neut"],
 						"number": "Sing",
 						"number[psor]": "Sing"
 					}
@@ -539,9 +522,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				14
-			],
+			"memberSegmentIndices": [14],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -591,9 +572,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16
-			],
+			"memberSegmentIndices": [16],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -642,9 +621,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				18
-			],
+			"memberSegmentIndices": [18],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -694,9 +671,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				20
-			],
+			"memberSegmentIndices": [20],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -743,9 +718,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				22
-			],
+			"memberSegmentIndices": [22],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -791,9 +764,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				24
-			],
+			"memberSegmentIndices": [24],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -883,9 +854,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				26
-			],
+			"memberSegmentIndices": [26],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -913,9 +882,7 @@
 							"pronType": "Prs",
 							"gender": null
 						},
-						"syncretic": [
-							"gender"
-						],
+						"syncretic": ["gender"],
 						"syncretized": [
 							{
 								"unitKind": "Lemma",
@@ -972,9 +939,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				28
-			],
+			"memberSegmentIndices": [28],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -1067,9 +1032,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				30
-			],
+			"memberSegmentIndices": [30],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -1113,10 +1076,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				32,
-				34
-			],
+			"memberSegmentIndices": [32, 34],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -1172,9 +1132,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Augen"
-					]
+					"plural": ["Augen"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",

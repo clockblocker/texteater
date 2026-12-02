@@ -49,12 +49,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"ADR-0035",
-			"de/ADR-0004",
-			"ADR-0050"
-		],
+		"adrs": ["ADR-0034", "ADR-0035", "de/ADR-0004", "ADR-0050"],
 		"rules": [
 			{
 				"rule": "de/core-features-are-identity",
@@ -122,10 +117,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				2
-			],
+			"memberSegmentIndices": [0, 2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -173,9 +165,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Kripos"
-					]
+					"plural": ["Kripos"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -241,10 +231,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6,
-				8
-			],
+			"memberSegmentIndices": [6, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -280,9 +267,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Loks"
-					]
+					"plural": ["Loks"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",

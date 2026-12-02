@@ -49,10 +49,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"de/ADR-0004"
-		],
+		"adrs": ["ADR-0034", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/verb-owns-its-scattered-members",
@@ -107,11 +104,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				4,
-				8
-			],
+			"memberSegmentIndices": [2, 4, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -181,24 +174,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"bat"
-					],
-					"present1": [
-						"bitte"
-					],
-					"present2": [
-						"bittest"
-					],
-					"present3": [
-						"bittet"
-					],
-					"pastParticiple": [
-						"gebeten"
-					],
-					"subjunctivePast": [
-						"bäte"
-					]
+					"preterite": ["bat"],
+					"present1": ["bitte"],
+					"present2": ["bittest"],
+					"present3": ["bittet"],
+					"pastParticiple": ["gebeten"],
+					"subjunctivePast": ["bäte"]
 				},
 				"coverage": {
 					"valency": "Authored",

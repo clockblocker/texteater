@@ -93,10 +93,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				2
-			],
+			"memberSegmentIndices": [0, 2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -152,9 +149,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Angestellten"
-					]
+					"plural": ["Angestellten"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",

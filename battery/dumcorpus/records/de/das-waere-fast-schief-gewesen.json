@@ -49,10 +49,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"de/ADR-0004"
-		],
+		"adrs": ["ADR-0034", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/auxiliary-joins-the-verb-it-serves",
@@ -103,10 +100,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				8
-			],
+			"memberSegmentIndices": [2, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -128,24 +122,12 @@
 					]
 				},
 				"paradigm": {
-					"preterite": [
-						"war"
-					],
-					"present1": [
-						"bin"
-					],
-					"present2": [
-						"bist"
-					],
-					"present3": [
-						"ist"
-					],
-					"pastParticiple": [
-						"gewesen"
-					],
-					"subjunctivePast": [
-						"wäre"
-					]
+					"preterite": ["war"],
+					"present1": ["bin"],
+					"present2": ["bist"],
+					"present3": ["ist"],
+					"pastParticiple": ["gewesen"],
+					"subjunctivePast": ["wäre"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -219,9 +201,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4
-			],
+			"memberSegmentIndices": [4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"

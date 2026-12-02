@@ -99,13 +99,7 @@
 		"year": 1892
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0031",
-			"ADR-0039",
-			"ADR-0040",
-			"de/ADR-0005",
-			"ADR-0046"
-		],
+		"adrs": ["ADR-0031", "ADR-0039", "ADR-0040", "de/ADR-0005", "ADR-0046"],
 		"rules": [
 			{
 				"rule": "de/adjective-stays-adj",
@@ -221,9 +215,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -251,9 +243,7 @@
 							"pronType": "Prs",
 							"gender": null
 						},
-						"syncretic": [
-							"polite"
-						],
+						"syncretic": ["polite"],
 						"syncretized": [
 							{
 								"unitKind": "Lemma",
@@ -310,9 +300,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -368,11 +356,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4,
-				8,
-				10
-			],
+			"memberSegmentIndices": [4, 8, 10],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"
@@ -459,9 +443,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -517,9 +499,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				12
-			],
+			"memberSegmentIndices": [12],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -553,10 +533,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				14,
-				16
-			],
+			"memberSegmentIndices": [14, 16],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -605,10 +582,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				18,
-				20
-			],
+			"memberSegmentIndices": [18, 20],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"

@@ -48,11 +48,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0001",
-			"de/ADR-0002",
-			"de/ADR-0003"
-		],
+		"adrs": ["de/ADR-0001", "de/ADR-0002", "de/ADR-0003"],
 		"rules": [
 			{
 				"rule": "de/auxiliary-joins-the-verb-it-serves",
@@ -92,10 +88,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				4,
-				8
-			],
+			"memberSegmentIndices": [4, 8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -131,24 +124,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"rief"
-					],
-					"present1": [
-						"rufe"
-					],
-					"present2": [
-						"rufst"
-					],
-					"present3": [
-						"ruft"
-					],
-					"pastParticiple": [
-						"gerufen"
-					],
-					"subjunctivePast": [
-						"riefe"
-					]
+					"preterite": ["rief"],
+					"present1": ["rufe"],
+					"present2": ["rufst"],
+					"present3": ["ruft"],
+					"pastParticiple": ["gerufen"],
+					"subjunctivePast": ["riefe"]
 				},
 				"coverage": {
 					"valency": "Authored",

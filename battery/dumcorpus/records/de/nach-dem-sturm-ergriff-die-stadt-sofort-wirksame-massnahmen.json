@@ -80,9 +80,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0039"
-		],
+		"adrs": ["ADR-0039"],
 		"rules": [
 			{
 				"rule": "de/funktionsverbgefuege-are-collocations",
@@ -114,10 +112,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				6,
-				16
-			],
+			"memberSegmentIndices": [6, 16],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"

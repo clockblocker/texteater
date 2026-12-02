@@ -38,10 +38,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"de/ADR-0001",
-			"ADR-0035"
-		],
+		"adrs": ["de/ADR-0001", "ADR-0035"],
 		"rules": [
 			{
 				"rule": "de/expletive-es-joins-its-verb",
@@ -73,10 +70,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				3
-			],
+			"memberSegmentIndices": [2, 3],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -112,24 +106,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"ging"
-					],
-					"present1": [
-						"gehe"
-					],
-					"present2": [
-						"gehst"
-					],
-					"present3": [
-						"geht"
-					],
-					"pastParticiple": [
-						"gegangen"
-					],
-					"subjunctivePast": [
-						"ginge"
-					]
+					"preterite": ["ging"],
+					"present1": ["gehe"],
+					"present2": ["gehst"],
+					"present3": ["geht"],
+					"pastParticiple": ["gegangen"],
+					"subjunctivePast": ["ginge"]
 				},
 				"coverage": {
 					"valency": "Authored",

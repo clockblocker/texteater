@@ -73,10 +73,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"de/ADR-0003"
-		],
+		"adrs": ["ADR-0034", "de/ADR-0003"],
 		"rules": [
 			{
 				"rule": "de/participial-adjective",
@@ -113,9 +110,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"

@@ -158,10 +158,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				8,
-				10
-			],
+			"memberSegmentIndices": [8, 10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -207,24 +204,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"erholte"
-					],
-					"present1": [
-						"erhole"
-					],
-					"present2": [
-						"erholst"
-					],
-					"present3": [
-						"erholt"
-					],
-					"pastParticiple": [
-						"erholt"
-					],
-					"subjunctivePast": [
-						"erholte"
-					]
+					"preterite": ["erholte"],
+					"present1": ["erhole"],
+					"present2": ["erholst"],
+					"present3": ["erholt"],
+					"pastParticiple": ["erholt"],
+					"subjunctivePast": ["erholte"]
 				},
 				"coverage": {
 					"valency": "Authored",
@@ -311,10 +296,7 @@
 		{
 			"source": "battery/dumgen/src/concrete-lang/de/knowledge-production/draft-translations/source-data.json",
 			"caseId": "draft-translation-verb-lexically-reflexive",
-			"memberSegmentIndices": [
-				8,
-				10
-			],
+			"memberSegmentIndices": [8, 10],
 			"case": {
 				"input": {
 					"markedContext": "Nach der anstrengenden Sitzung <TARGET>erholt</TARGET> <TARGET>sich</TARGET> die Ministerin im stillen Garten hinter dem Kanzleramt.",
@@ -345,10 +327,7 @@
 				"explanation": "A lexically reflexive verb translates as an infinitive; the sentence's person is not carried over.",
 				"reviewedAlternatives": {
 					"accepted": {
-						"en": [
-							"rest",
-							"relax"
-						],
+						"en": ["rest", "relax"],
 						"ru": [
 							"восстанавливаться",
 							"восстановиться",
@@ -356,14 +335,8 @@
 						]
 					},
 					"rejected": {
-						"en": [
-							"recovers",
-							"rests"
-						],
-						"ru": [
-							"отдыхает",
-							"восстанавливается"
-						]
+						"en": ["recovers", "rests"],
+						"ru": ["отдыхает", "восстанавливается"]
 					}
 				}
 			}

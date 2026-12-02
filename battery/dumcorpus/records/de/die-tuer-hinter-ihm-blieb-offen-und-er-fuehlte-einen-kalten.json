@@ -133,13 +133,7 @@
 		"year": 1911
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0031",
-			"ADR-0035",
-			"ADR-0040",
-			"ADR-0042",
-			"de/ADR-0005"
-		],
+		"adrs": ["ADR-0031", "ADR-0035", "ADR-0040", "ADR-0042", "de/ADR-0005"],
 		"rules": [
 			{
 				"rule": "de/attributive-adjective-stands-alone",
@@ -230,10 +224,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0,
-				2
-			],
+			"memberSegmentIndices": [0, 2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -286,9 +277,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4
-			],
+			"memberSegmentIndices": [4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -335,9 +324,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				6
-			],
+			"memberSegmentIndices": [6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -387,9 +374,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				8
-			],
+			"memberSegmentIndices": [8],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -445,9 +430,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				10
-			],
+			"memberSegmentIndices": [10],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -497,9 +480,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				13
-			],
+			"memberSegmentIndices": [13],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -533,9 +514,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				15
-			],
+			"memberSegmentIndices": [15],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -582,9 +561,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				17
-			],
+			"memberSegmentIndices": [17],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -700,10 +677,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				19,
-				23
-			],
+			"memberSegmentIndices": [19, 23],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -712,9 +686,7 @@
 				"emojiDescription": "🌬",
 				"knowledge": {},
 				"paradigm": {
-					"plural": [
-						"Hauche"
-					]
+					"plural": ["Hauche"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -779,9 +751,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				21
-			],
+			"memberSegmentIndices": [21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -891,9 +861,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				25
-			],
+			"memberSegmentIndices": [25],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -954,10 +922,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				26,
-				28
-			],
+			"memberSegmentIndices": [26, 28],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"

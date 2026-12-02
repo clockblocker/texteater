@@ -184,11 +184,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				7,
-				17,
-				19
-			],
+			"memberSegmentIndices": [7, 17, 19],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -222,24 +218,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"etablierte"
-					],
-					"present1": [
-						"etabliere"
-					],
-					"present2": [
-						"etablierst"
-					],
-					"present3": [
-						"etabliert"
-					],
-					"pastParticiple": [
-						"etabliert"
-					],
-					"subjunctivePast": [
-						"etablierte"
-					]
+					"preterite": ["etablierte"],
+					"present1": ["etabliere"],
+					"present2": ["etablierst"],
+					"present3": ["etabliert"],
+					"pastParticiple": ["etabliert"],
+					"subjunctivePast": ["etablierte"]
 				},
 				"coverage": {
 					"valency": "Authored",

@@ -104,7 +104,13 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": ["ADR-0003", "de/ADR-0001", "ADR-0029", "de/ADR-0005", "ADR-0046"],
+		"adrs": [
+			"ADR-0003",
+			"de/ADR-0001",
+			"ADR-0029",
+			"de/ADR-0005",
+			"ADR-0046"
+		],
 		"rules": [
 			{
 				"rule": "de/largest-fixed-unit",

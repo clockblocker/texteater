@@ -71,11 +71,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"ADR-0035",
-			"ADR-0039"
-		],
+		"adrs": ["ADR-0034", "ADR-0035", "ADR-0039"],
 		"rules": [
 			{
 				"rule": "de/idiom",
@@ -129,15 +125,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				4,
-				6,
-				8,
-				10,
-				11,
-				13
-			],
+			"memberSegmentIndices": [2, 4, 6, 8, 10, 11, 13],
 			"route": {
 				"family": "Locution",
 				"kind": "VERB"

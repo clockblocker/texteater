@@ -49,10 +49,7 @@
 		"kind": "Authored"
 	},
 	"sources": {
-		"adrs": [
-			"ADR-0034",
-			"de/ADR-0004"
-		],
+		"adrs": ["ADR-0034", "de/ADR-0004"],
 		"rules": [
 			{
 				"rule": "de/governed-preposition-joins-its-governor",
@@ -91,10 +88,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				2,
-				4
-			],
+			"memberSegmentIndices": [2, 4],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -170,24 +164,12 @@
 					}
 				},
 				"paradigm": {
-					"preterite": [
-						"wartete"
-					],
-					"present1": [
-						"warte"
-					],
-					"present2": [
-						"wartest"
-					],
-					"present3": [
-						"wartet"
-					],
-					"pastParticiple": [
-						"gewartet"
-					],
-					"subjunctivePast": [
-						"wartete"
-					]
+					"preterite": ["wartete"],
+					"present1": ["warte"],
+					"present2": ["wartest"],
+					"present3": ["wartet"],
+					"pastParticiple": ["gewartet"],
+					"subjunctivePast": ["wartete"]
 				},
 				"coverage": {
 					"valency": "Authored",

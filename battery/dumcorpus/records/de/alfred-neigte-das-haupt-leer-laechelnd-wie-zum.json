@@ -424,9 +424,7 @@
 	},
 	"targets": [
 		{
-			"memberSegmentIndices": [
-				0
-			],
+			"memberSegmentIndices": [0],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PROPN"
@@ -475,9 +473,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				2
-			],
+			"memberSegmentIndices": [2],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -557,10 +553,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				4,
-				6
-			],
+			"memberSegmentIndices": [4, 6],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -596,9 +589,7 @@
 					}
 				},
 				"paradigm": {
-					"plural": [
-						"Häupter"
-					]
+					"plural": ["Häupter"]
 				},
 				"coverage": {
 					"valency": "ReviewedEmpty",
@@ -663,9 +654,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				9
-			],
+			"memberSegmentIndices": [9],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -715,9 +704,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				11
-			],
+			"memberSegmentIndices": [11],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -787,9 +774,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				13
-			],
+			"memberSegmentIndices": [13],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -826,9 +811,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				15
-			],
+			"memberSegmentIndices": [15],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADP"
@@ -889,10 +872,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				16,
-				18
-			],
+			"memberSegmentIndices": [16, 18],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -962,9 +942,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				21
-			],
+			"memberSegmentIndices": [21],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1020,9 +998,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				23
-			],
+			"memberSegmentIndices": [23],
 			"route": {
 				"family": "Lexeme",
 				"kind": "DET"
@@ -1078,9 +1054,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				25
-			],
+			"memberSegmentIndices": [25],
 			"route": {
 				"family": "Lexeme",
 				"kind": "NOUN"
@@ -1129,9 +1103,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				27
-			],
+			"memberSegmentIndices": [27],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PART"
@@ -1174,9 +1146,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				29
-			],
+			"memberSegmentIndices": [29],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADV"
@@ -1219,9 +1189,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				32
-			],
+			"memberSegmentIndices": [32],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -1271,9 +1239,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				34
-			],
+			"memberSegmentIndices": [34],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -1323,9 +1289,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				36
-			],
+			"memberSegmentIndices": [36],
 			"route": {
 				"family": "Lexeme",
 				"kind": "ADJ"
@@ -1395,9 +1359,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				38
-			],
+			"memberSegmentIndices": [38],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1497,9 +1459,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				40
-			],
+			"memberSegmentIndices": [40],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1619,9 +1579,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				43
-			],
+			"memberSegmentIndices": [43],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
@@ -1701,9 +1659,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				45
-			],
+			"memberSegmentIndices": [45],
 			"route": {
 				"family": "Lexeme",
 				"kind": "PRON"
@@ -1753,9 +1709,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				47
-			],
+			"memberSegmentIndices": [47],
 			"route": {
 				"family": "Lexeme",
 				"kind": "CCONJ"
@@ -1789,9 +1743,7 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [
-				49
-			],
+			"memberSegmentIndices": [49],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
