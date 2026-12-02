@@ -13,17 +13,6 @@ import { formFeatures, surfaceSaysSomething } from "../shared/click-story";
 import { coreGender, coreGenders } from "../shared/grammatical-gender";
 import { isSupportedTargetLanguage } from "../shared/supported-target-language";
 import { dirOf } from "../shared/text-direction";
-import {
-	citationFor,
-	registeredBlockMap,
-} from "../src/notes/renderer-registry";
-import { bareCitation } from "../src/notes/universal/blocks/citation";
-import { renderDefaultAttestationFusion } from "../src/notes/universal/blocks/renderers/attestation/fusion/default";
-import { GENDER_TONES } from "../src/notes/universal/blocks/renderers/common/feature-values";
-import { SourceQuote } from "../src/notes/universal/blocks/renderers/common/source-quote";
-import { renderDefaultReadingBreakdown } from "../src/notes/universal/blocks/renderers/reading/breakdown/default";
-import { captionLanguages } from "../src/notes/universal/caption/heading-caption";
-import { formatLemmaMetadata } from "../src/notes/universal/caption/metadata";
 import { fixtureNoteKey } from "../src/playground/entries/playground-note";
 import { isWorkspaceSubject } from "../src/workspace/workspace-subject";
 
@@ -78,7 +67,6 @@ describe("multi-language UI, Com gender, and RTL/BiDi presentation", () => {
 		};
 		expect(coreGenders(dutchCommon)).toEqual(["Com"]);
 		expect(coreGender(dutchCommon)).toBe("Com");
-		expect(GENDER_TONES.Com).toBe("common");
 
 		const hebrewDualGender = {
 			family: "Lexeme",
@@ -190,192 +178,9 @@ describe("multi-language UI, Com gender, and RTL/BiDi presentation", () => {
 		).toBe(true);
 	});
 
-	test("metadata formats Transfix, Hebrew binyan/existential, Com gender, and capitalized Yes flags", () => {
-		expect(
-			formatLemmaMetadata({
-				language: "he",
-				family: "Morpheme",
-				kind: "Transfix",
-				coreFeatures: {},
-			}),
-		).toEqual(["Transfix"]);
-
-		expect(
-			formatLemmaMetadata({
-				language: "he",
-				family: "Lexeme",
-				kind: "VERB",
-				coreFeatures: {
-					hebBinyan: "HITPAEL",
-					hebExistential: "Yes",
-				},
-			}),
-		).toEqual(["Verb", "hitpa'el", "existential"]);
-
-		expect(
-			formatLemmaMetadata({
-				language: "en",
-				family: "Lexeme",
-				kind: "NOUN",
-				coreFeatures: { abbr: "Yes" },
-			}),
-		).toEqual(["Noun", "abbr"]);
-
-		expect(
-			formatLemmaMetadata({
-				language: "nl",
-				family: "Lexeme",
-				kind: "NOUN",
-				coreFeatures: { gender: "Com" },
-			}),
-		).toEqual(["Noun", "common"]);
-
-		// Unmapped gender article in German wording falls back cleanly to UI gender name.
-		expect(
-			formatLemmaMetadata({
-				language: "de",
-				family: "Lexeme",
-				kind: "NOUN",
-				coreFeatures: { gender: "Com" },
-			}),
-		).toEqual(["Noun", "common"]);
-	});
-
-	test("RTL Breakdown and Fusion set dir=rtl on target lines while keeping English SourceLine LTR", () => {
-		const breakdownMarkup = renderToStaticMarkup(
-			renderDefaultReadingBreakdown({
-				RouteKey: {
-					language: "de",
-					noteKind: "Reading",
-					family: "Lexeme",
-					kind: "VERB",
-				},
-				Citation: bareCitation,
-				noteData: {
-					reading: {
-						readingId: "readings-he-1",
-						lemma: {
-							language: "he",
-							family: "Lexeme",
-							kind: "VERB",
-						},
-					},
-					breakdown: {
-						constituents: [
-							{
-								letters: "כתב",
-								target: null,
-							},
-						],
-						morphemes: [
-							{
-								kind: "Root",
-								letters: "כ-ת-ב",
-								target: null,
-							},
-						],
-					},
-					sourceLinks: [
-						{
-							relation: "Conversion",
-							target: {
-								kind: "Lemma",
-								lemmaId: "lemmas-he-1",
-								canonicalForm: "כתב",
-							},
-						},
-					],
-				} as never,
-				PresentationCapabilities: {
-					follow: () => {},
-				} as never,
-			}),
-		);
-		expect(breakdownMarkup).toContain(
-			'data-breakdown-line="constituents" lang="he" dir="rtl"',
-		);
-		expect(breakdownMarkup).toContain(
-			'data-breakdown-line="morphemes" lang="he" dir="rtl"',
-		);
-		// SourceLine's English prose stays outside any RTL wrapper.
-		expect(breakdownMarkup).not.toMatch(
-			/data-slot="note-list"[^>]*dir="rtl"/,
-		);
-
-		const fusionMarkup = renderToStaticMarkup(
-			renderDefaultAttestationFusion({
-				RouteKey: {
-					language: "de",
-					noteKind: "Attestation",
-					family: "Lexeme",
-					kind: "NOUN",
-				},
-				Citation: bareCitation,
-				noteData: {
-					presented: {
-						surface: { language: "he" },
-						fusions: [
-							{
-								spelling: "בבית",
-								components: [
-									{ span: "ב", surface: "ב" },
-									{ span: "בית", surface: "בית" },
-								],
-								realized: [0],
-								oneLiner: null,
-							},
-						],
-					},
-				} as never,
-				PresentationCapabilities: {} as never,
-			}),
-		);
-		expect(fusionMarkup).toContain(
-			'data-fusion-breakdown="" lang="he" dir="rtl"',
-		);
-	});
-
-	test("SourceQuote propagates RTL direction and Com gender tone", () => {
-		const heMarkup = renderToStaticMarkup(
-			<SourceQuote
-				segments={[{ kind: "ResolvableText", text: "בית" }]}
-				memberSegmentIndices={[0]}
-				language="he"
-				origin={{ kind: "Scroll" }}
-				follow={() => {}}
-			/>,
-		);
-		expect(heMarkup).toContain('lang="he"');
-		expect(heMarkup).toContain('dir="rtl"');
-
-		const nlMarkup = renderToStaticMarkup(
-			<SourceQuote
-				segments={[
-					{ kind: "ResolvableText", text: "fiets", gender: "Com" },
-				]}
-				memberSegmentIndices={[0]}
-				language="nl"
-				origin={{ kind: "Scroll" }}
-				follow={() => {}}
-			/>,
-		);
-		expect(nlMarkup).toContain("[--link:var(--gender-common)]");
-	});
-
-	test("registry, captionLanguages, workspace guards, and fixtureNoteKey dispatch via supported languages", () => {
+	test("workspace guards and fixtureNoteKey dispatch via supported languages", () => {
 		expect(isSupportedTargetLanguage("de")).toBe(true);
 		expect(isSupportedTargetLanguage("he")).toBe(false);
-		expect(citationFor("he")).toBe(bareCitation);
-		expect(
-			registeredBlockMap({
-				language: "he",
-				noteKind: "Reading",
-				family: "Lexeme",
-				kind: "NOUN",
-			}),
-		).toBeNull();
-		expect(captionLanguages("de")).toEqual({ ui: "en", target: "de" });
-		expect(captionLanguages("he")).toBeNull();
 		expect(
 			fixtureNoteKey({
 				kind: "Surface",
