@@ -203,7 +203,13 @@ describe("Tailwind v4 cascade-layer hygiene and tokens", () => {
 		expect(labelMatch?.[1]).not.toContain("text-xs");
 
 		// NoteTranslationRow <dd> omits `text-pretty` utility so Card single-line truncation wins.
-		expect(markup).toContain('<dd lang="en">market square</dd>');
+		expect(markup).toContain('<dd lang="en" dir="ltr">market square</dd>');
+		const rtlRow = renderToStaticMarkup(
+			<NoteTranslationList>
+				<NoteTranslationRow language="he">כיכר השוק</NoteTranslationRow>
+			</NoteTranslationList>,
+		);
+		expect(rtlRow).toContain('<dd lang="he" dir="rtl">כיכר השוק</dd>');
 	});
 
 	test("defines scoped title-bar rules, elevation shadows, oklab sheen, and mobile baseline in styles.css", () => {
