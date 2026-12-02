@@ -31,18 +31,18 @@ import { allowedComplementKinds, applyKnowledgeChange } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import * as Effect from "effect/Effect";
 import type { InvalidModelOutput } from "../../errors.js";
-import type {
-	GermanKnowledgeChange,
-	KnowledgeFailure,
-	KnowledgeOrigin,
-} from "../types.js";
 import {
 	type AspectContext,
 	type AspectError,
 	checkedChanges,
 	unusable,
 	write,
-} from "./context.js";
+} from "../context.js";
+import type {
+	KnowledgeChange,
+	KnowledgeFailure,
+	KnowledgeOrigin,
+} from "../types.js";
 import { shared, valency } from "./prompts.js";
 import {
 	canonicalizeGermanPattern,
@@ -367,7 +367,7 @@ function settledReflexive(
  * `anchorEvidence` is true, canonicalized, and checked by Dumrel.
  */
 export const extractGermanValencyPattern = (
-	context: AspectContext,
+	context: AspectContext<"de">,
 	options: {
 		readonly anchorEvidence: boolean;
 		readonly stage?: string;
@@ -433,11 +433,11 @@ export const extractGermanValencyPattern = (
  * change (`[pattern]`), or no change when no complement is realized.
  */
 export const produceValency = (
-	context: AspectContext,
+	context: AspectContext<"de">,
 	origin: KnowledgeOrigin,
 ): Effect.Effect<
 	{
-		readonly changes: GermanKnowledgeChange[];
+		readonly changes: KnowledgeChange<"de">[];
 		readonly failures: KnowledgeFailure[];
 	},
 	AspectError

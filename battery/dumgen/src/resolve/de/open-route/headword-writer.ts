@@ -23,10 +23,8 @@ import type { Write } from "../../../luna-call.js";
 import type { AskFailure } from "../../../segment/ask.js";
 import {
 	draftsEmojiDescription,
-	emojiDescriptionRequest,
 	emojiDescriptionStage,
-	markedSentence,
-} from "../../reading.js";
+} from "../../reading-helpers.js";
 import type { LemmaCandidate } from "../../types.js";
 import {
 	canonicalFormRequest,
@@ -35,6 +33,10 @@ import {
 	type Judged,
 	type Written,
 } from "../canonical-form.js";
+import {
+	germanEmojiDescriptionRequest as emojiDescriptionRequest,
+	markGermanTarget as markedSentence,
+} from "../reading.js";
 import type { Target } from "../target.js";
 import { codeHeadword, readingsMayExist } from "./code-headword.js";
 import type { FirstRead, Plan } from "./first-request.js";

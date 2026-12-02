@@ -34,7 +34,6 @@ import {
 	type Nomination,
 	nominate,
 } from "../../../../src/segment/de/nomination.js";
-import type { Partition } from "../../../../src/segment/de/partition.js";
 import {
 	askRouteBatches,
 	askUnaskedRoutes,
@@ -52,6 +51,7 @@ import type {
 	Reference,
 	Sentence,
 } from "../../../../src/segment/de/sentence.js";
+import type { Partition } from "../../../../src/segment/partition.js";
 import type { SegmentInUnitsOutput } from "../../../evaluation/spec-corpus/segment-in-units.js";
 import {
 	type Edge,

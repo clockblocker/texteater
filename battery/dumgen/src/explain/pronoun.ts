@@ -1,15 +1,20 @@
 /**
  * `explain.pronoun`: what one pronoun in a passage refers to, picked by
- * Luna in one call from the noun units the host offers. The passage goes
- * in as text with each candidate marked by an id and the pronoun marked
- * apart; Luna answers ids, and only ids the host offered come back. A
- * pronoun with no candidate to name refers to none, with no call.
+ * Luna in one call under the passage language's module prompt from the
+ * noun units the host offers. The passage goes in as text with each
+ * candidate marked by an id and the pronoun marked apart; Luna answers
+ * ids, and only ids the host offered come back. A pronoun with no
+ * candidate to name refers to none, with no call.
  */
 import * as Effect from "effect/Effect";
 import type { CallLog } from "../call.js";
 import { InvalidModelOutput, type ProviderFailure } from "../errors.js";
+import {
+	languageModuleOf,
+	unsupportedLanguageMessage,
+} from "../language-module.js";
+import { Languages } from "../languages.js";
 import { askLuna, type Luna } from "../luna-call.js";
-import { pronounExplanationPrompt } from "./de/prompt.js";
 import type {
 	Antecedent,
 	ExplainPronounInput,
@@ -121,11 +126,8 @@ export function markedPassage(input: ExplainPronounInput): MarkedPassage {
 	};
 }
 
-/** Why the input is no passage `explain.pronoun` can read, if it is not. */
-function badInput(input: ExplainPronounInput): string | undefined {
-	const language: string = input.language;
-	if (language !== "de")
-		return `explain.pronoun reads German ("de") only, not ${JSON.stringify(language)}`;
+/** Why the passage structure is invalid for `explain.pronoun`, if it is. */
+function badPassage(input: ExplainPronounInput): string | undefined {
 	const last = input.passage.at(-1);
 	if (!last) return "explain.pronoun needs a passage";
 	if (input.pronoun.length === 0) return "explain.pronoun needs a pronoun";
@@ -168,7 +170,7 @@ function explanationAnswer(output: unknown):
 /**
  * The candidates the pronoun refers to, in the order Luna named them, each
  * once, or none when Luna says it refers to nothing; an id Luna made
- * up is dropped. A passage that is no passage, a
+ * up is dropped. An unregistered language, a passage that is no passage, a
  * pronoun outside its last Sentence or candidates that overlap are a
  * Defect, raised before anything is asked.
  */
@@ -179,7 +181,19 @@ export const explainPronoun = Effect.fnUntraced(function* (
 	ProviderFailure | InvalidModelOutput,
 	Luna | CallLog
 > {
-	const problem = badInput(input);
+	const modules = yield* Languages;
+	const module = languageModuleOf(modules, input.language);
+	if (module === undefined)
+		return yield* Effect.die(
+			Error(
+				unsupportedLanguageMessage(
+					"explain.pronoun",
+					modules,
+					input.language,
+				),
+			),
+		);
+	const problem = badPassage(input);
 	if (problem) return yield* Effect.die(Error(problem));
 	const marked = markedPassage(input);
 	if (marked.candidates.length === 0) return [];
@@ -187,7 +201,7 @@ export const explainPronoun = Effect.fnUntraced(function* (
 	return yield* askLuna(
 		stage,
 		{
-			systemPrompt: pronounExplanationPrompt,
+			systemPrompt: module.explainPronounPrompt,
 			input: {
 				passage: marked.passage,
 				pronoun: marked.pronoun,

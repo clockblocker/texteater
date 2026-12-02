@@ -3,7 +3,7 @@ import {
 	type ProposedPattern,
 	printGermanPattern,
 } from "../../src/knowledge/de/valency-notation.js";
-import type { GermanKnowledgeChange } from "../../src/knowledge/types.js";
+import type { KnowledgeChange } from "../../src/knowledge/types.js";
 import {
 	knowledgeInput,
 	knowledgeJev,
@@ -33,7 +33,7 @@ const attestedReflexive = (governedCase: "Acc" | "Dat") => ({
 	complement: { kind: "Reflexive", governedCase },
 	realizedCase: governedCase,
 });
-const frameOf = (changes: readonly GermanKnowledgeChange[]): unknown => {
+const frameOf = (changes: readonly KnowledgeChange[]): unknown => {
 	const change = changes.find((change) => change.aspect === "valency");
 	return change && "value" in change ? change.value : undefined;
 };

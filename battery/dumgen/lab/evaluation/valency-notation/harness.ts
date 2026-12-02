@@ -10,7 +10,7 @@
 import * as Effect from "effect/Effect";
 import type { CallLog } from "../../../src/call.js";
 import { InvalidModelOutput } from "../../../src/errors.js";
-import type { AspectContext } from "../../../src/knowledge/de/context.js";
+import type { AspectContext } from "../../../src/knowledge/context.js";
 import { produceValency } from "../../../src/knowledge/de/valency.js";
 import {
 	defaultLunaConfiguration,
@@ -19,7 +19,7 @@ import {
 	lunaRequestOf,
 } from "../../../src/luna.js";
 import type { Write } from "../../../src/luna-call.js";
-import { markedSentence } from "../../../src/resolve/reading.js";
+import { markGermanTarget as markedSentence } from "../../../src/resolve/de/reading.js";
 import type { KnowledgeCase } from "../knowledge/cases.js";
 import { sameAspect } from "../knowledge/exact-aspects.js";
 

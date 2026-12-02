@@ -21,7 +21,7 @@ import type { StagedLunaDraft } from "../../luna.js";
 import type { Luna } from "../../luna-call.js";
 import type { Ask } from "../../segment/ask.js";
 import type { Route } from "../../segment/segmented-sentence.js";
-import { parsedDescription } from "../reading.js";
+import { parsedDescription } from "../reading-helpers.js";
 import type { GrammarResolution, ResolveGrammarInput } from "../types.js";
 import {
 	authoredOptions,
@@ -177,7 +177,7 @@ function realizationOf(
  * the click's own request is the one that counts.
  */
 export function germanLunaAhead(
-	input: ResolveGrammarInput,
+	input: ResolveGrammarInput<"de">,
 ): StagedLunaDraft | undefined {
 	const { unit } = input;
 	if (unit.route === "Unresolved") return undefined;
@@ -194,9 +194,9 @@ export function germanLunaAhead(
  * asked.
  */
 export const resolveGermanGrammar = Effect.fnUntraced(function* (
-	input: ResolveGrammarInput,
+	input: ResolveGrammarInput<"de">,
 ): Effect.fn.Return<
-	GrammarResolution,
+	GrammarResolution<"de">,
 	ProviderFailure | InvalidModelOutput,
 	Jev | Luna | CallLog
 > {

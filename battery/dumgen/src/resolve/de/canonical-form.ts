@@ -15,14 +15,14 @@ import { isRecord } from "common-utils";
 import { foldCase } from "dumling";
 import { InvalidModelOutput } from "../../errors.js";
 import type { LunaDraft } from "../../luna.js";
-import {
-	draftPrompt,
-	emojiDescriptionSchema,
-	markedSentence,
-} from "../reading.js";
 import type { LemmaCandidate } from "../types.js";
 import type { MemberOrthography } from "./member-spelling.js";
 import { canonicalForm, routeGuidance } from "./prompts.js";
+import {
+	germanDraftPrompt as draftPrompt,
+	germanEmojiDescriptionSchema as emojiDescriptionSchema,
+	markGermanTarget as markedSentence,
+} from "./reading.js";
 import { fixedSpelling, type Target, targetState } from "./target.js";
 
 /** The stage of Luna's Canonical Form call, as its trace and a host's stored answers name it. */

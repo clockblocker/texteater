@@ -11,19 +11,19 @@
  */
 import type * as Dumrel from "dumrel/types";
 import type * as Effect from "effect/Effect";
-import type { GermanKnowledgeChange } from "../types.js";
 import {
 	type AspectContext,
 	type AspectError,
 	checkedChanges,
 	textOf,
 	write,
-} from "./context.js";
-import { definition, shared, transcription } from "./prompts.js";
+} from "../context.js";
 import {
 	translationsOf,
 	translationsOutputSchema,
-} from "./translation-output.js";
+} from "../translation-output.js";
+import type { KnowledgeChange } from "../types.js";
+import { definition, shared, transcription } from "./prompts.js";
 import { translation } from "./translation-prompts.js";
 
 export const transcriptionPrompt = [
@@ -56,8 +56,8 @@ const stringSchema = { type: "string", minLength: 1 } as const;
 
 /** The transcription of the Lemma's headword; it needs no Sentence. */
 export const produceTranscription = (
-	context: AspectContext,
-): Effect.Effect<GermanKnowledgeChange[], AspectError> =>
+	context: AspectContext<"de">,
+): Effect.Effect<KnowledgeChange<"de">[], AspectError> =>
 	write(
 		context,
 		"transcription",
@@ -77,8 +77,8 @@ export const produceTranscription = (
 	);
 
 export const produceDefinition = (
-	context: AspectContext,
-): Effect.Effect<GermanKnowledgeChange[], AspectError> =>
+	context: AspectContext<"de">,
+): Effect.Effect<KnowledgeChange<"de">[], AspectError> =>
 	write(
 		context,
 		"definition",
@@ -95,9 +95,9 @@ export const produceDefinition = (
 	);
 
 export const produceTranslation = (
-	context: AspectContext,
+	context: AspectContext<"de">,
 	language: Dumrel.TranslationLanguage,
-): Effect.Effect<GermanKnowledgeChange[], AspectError> =>
+): Effect.Effect<KnowledgeChange<"de">[], AspectError> =>
 	write(
 		context,
 		"translations",

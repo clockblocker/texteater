@@ -122,6 +122,8 @@
  *   besten“ keeps erinnerte out, though the judge read an of am as its
  *   governed preposition.
  */
+
+import { groupKey, partitionOf } from "../partition.js";
 import type { AssembledEdge, Family, Membership } from "./assembly.js";
 import {
 	anchorRoutes,
@@ -150,7 +152,6 @@ import {
 	wasFuerRoutes,
 } from "./code-rules-words.js";
 import type { Nomination } from "./nomination.js";
-import { groupKey, partitionOf } from "./partition.js";
 import type { FixedRoute } from "./routing.js";
 
 export const codeRules = [

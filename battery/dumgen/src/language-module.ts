@@ -1,11 +1,11 @@
 /**
  * The seam each language plugs into (#772): what Dumgen's operations need
- * from one language. `segment.inUnits`, `segment.inConstituents`,
- * `segment.inMorphemes`, `resolve.grammar`,
- * `knowledge.produce` and `knowledge.accumulateTranslations` look the
- * module up by `input.language` and treat a language with none as bad
- * input, a Defect; the language's own code stays behind the module. `languages.ts` registers the modules.
+ * from one language. Every operation looks the module up by language and
+ * treats an unregistered language as bad input, a Defect; each language's
+ * own prompts, fusion/proclitic handling, reflexive rules and engines stay
+ * behind its module. `languages.ts` registers the modules.
  */
+import type * as Dumling from "dumling/types";
 import type * as Effect from "effect/Effect";
 import type { CallLog } from "./call.js";
 import type { InvalidModelOutput, ProviderFailure } from "./errors.js";
@@ -20,6 +20,7 @@ import type {
 } from "./knowledge/types.js";
 import type { StagedLunaDraft } from "./luna.js";
 import type { Luna } from "./luna-call.js";
+import type { MarkTargetSegment } from "./resolve/reading-helpers.js";
 import type {
 	GrammarResolution,
 	ResolveGrammarInput,
@@ -59,7 +60,38 @@ type SentenceUnits = {
 	readonly degraded: readonly Degraded[];
 };
 
-export type LanguageModule = {
+/** Judge question copy supplied by a language for `resolve.reading`. */
+type ReadingJudgeQuestions = {
+	readonly stored: string;
+	readonly storedWithAuthored: string;
+	readonly noMatch: string;
+	readonly verify: string;
+	readonly verifyTrue: string;
+	readonly verifyFalse: string;
+	readonly authored: string;
+};
+
+/**
+ * Optional lexical-reflexive marker policy for `resolve.reading` (ADR 0052).
+ * Languages with pronominal lexical reflexives (`de`, `en`, `nl`) supply it;
+ * languages without them (Hebrew `HITPAEL`) leave it undefined.
+ */
+type ReadingReflexivePolicy<L extends SegmentLanguage = SegmentLanguage> = {
+	readonly marker: string;
+	readonly holdsReflexive: (attestation: Dumling.Attestation<L>) => boolean;
+};
+
+/** Language-owned prompts and optional reflexive policy for `resolve.reading`. */
+export type ReadingLanguageConfig<L extends SegmentLanguage = SegmentLanguage> =
+	{
+		readonly judgePolicy: Readonly<Record<string, string>>;
+		readonly judgeQuestion: ReadingJudgeQuestions;
+		readonly generationPrompt: string;
+		readonly emojiDescriptionSchemaDescription: string;
+		readonly reflexivePolicy?: ReadingReflexivePolicy<L>;
+	};
+
+export type LanguageModule<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly segment: {
 		/** The Segment stage: one Sentence's Segments, cut with jev. */
 		readonly segments: (
@@ -84,11 +116,22 @@ export type LanguageModule = {
 			ask: Ask,
 		) => Effect.Effect<readonly ProducedPiece[], AskFailure>;
 	};
+	/**
+	 * Marks a unit's Segments in a Sentence with `<TARGET>…</TARGET>`.
+	 * Opaque to core operations so each language owns its own partial-word
+	 * spelling rules (fusions in German, proclitics in Hebrew, etc.).
+	 */
+	readonly markTargetInSentence: (
+		segments: readonly MarkTargetSegment[],
+		targetSegments: readonly number[],
+	) => string;
+	/** Prompts and optional reflexive policy for `resolve.reading`. */
+	readonly reading: ReadingLanguageConfig<L>;
 	/** The body of `resolve.grammar` for a click on a Sentence that segmented. */
 	readonly resolveGrammar: (
-		input: ResolveGrammarInput,
+		input: ResolveGrammarInput<L>,
 	) => Effect.Effect<
-		GrammarResolution,
+		GrammarResolution<L>,
 		ProviderFailure | InvalidModelOutput,
 		Needs
 	>;
@@ -97,31 +140,57 @@ export type LanguageModule = {
 	 * answers, if any, with its stage, so a host may ask it ahead (#1351).
 	 */
 	readonly lunaAhead: (
-		input: ResolveGrammarInput,
+		input: ResolveGrammarInput<L>,
 	) => StagedLunaDraft | undefined;
+	/** The Luna stages this language's `lunaAhead` may build. */
+	readonly lunaAheadStages: readonly string[];
+	/** System prompt for `translate.sentence`. */
+	readonly translateSentencePrompt: string;
+	/** System prompt for `explain.pronoun`. */
+	readonly explainPronounPrompt: string;
 	/** The body of `knowledge.produce` for a Reading of the language. */
 	readonly produceKnowledge: <E>(
-		input: ProduceKnowledgeInput<E>,
-	) => Effect.Effect<KnowledgeProduction, E, Needs>;
+		input: ProduceKnowledgeInput<E, L>,
+	) => Effect.Effect<KnowledgeProduction<L>, E, Needs>;
 	/** The body of `knowledge.accumulateTranslations` for a Reading of the language. */
 	readonly accumulateTranslations: (
-		input: AccumulateTranslationsInput,
-	) => Effect.Effect<TranslationAccumulation, never, Needs>;
+		input: AccumulateTranslationsInput<L>,
+	) => Effect.Effect<TranslationAccumulation<L>, never, Needs>;
 	/** The body of `knowledge.accumulateValency` for a Reading of the language. */
 	readonly accumulateValency: (
-		input: AccumulateValencyInput,
-	) => Effect.Effect<ValencyAccumulation, never, Needs>;
+		input: AccumulateValencyInput<L>,
+	) => Effect.Effect<ValencyAccumulation<L>, never, Needs>;
 };
 
 /** Each registered language's module. */
 export type LanguageModules = {
-	readonly [L in SegmentLanguage]: LanguageModule;
+	readonly [L in SegmentLanguage]: LanguageModule<L>;
 };
 
 /** The module of `language`, or undefined where none is registered. */
+export function languageModuleOf<L extends SegmentLanguage>(
+	modules: LanguageModules,
+	language: L,
+): LanguageModule<L> | undefined;
+export function languageModuleOf(
+	modules: LanguageModules,
+	language: string,
+): LanguageModule | undefined;
 export function languageModuleOf(
 	modules: LanguageModules,
 	language: string,
 ): LanguageModule | undefined {
-	return Object.entries(modules).find(([key]) => key === language)?.[1];
+	return Object.entries(modules).find(([key]) => key === language)?.[1] as
+		| LanguageModule
+		| undefined;
+}
+
+/** Dynamic Defect message when an operation receives an unregistered language. */
+export function unsupportedLanguageMessage(
+	operation: string,
+	modules: LanguageModules,
+	language: string,
+): string {
+	const registered = Object.keys(modules).map((code) => JSON.stringify(code));
+	return `${operation} supports ${registered.join(", ")} only, not ${JSON.stringify(language)}`;
 }

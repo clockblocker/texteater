@@ -1,74 +1,57 @@
+/**
+ * Language-neutral helpers for `resolve.reading`: marking target runs in
+ * a Sentence, checking whether a route drafts Emoji Descriptions, building
+ * Luna's Emoji Description schema/request, parsing Emoji Descriptions with
+ * Dumling, and optional lexical-reflexive marker helpers (ADR 0052).
+ */
 import { closedRoute, reflexiveMarker } from "dumcorpus/inventories";
 import { parseUnit } from "dumling";
 import type * as Dumling from "dumling/types";
 import type { LunaDraft } from "../luna.js";
-import { germanFusionTable } from "../segment/de/fusion-entries.js";
-import { fusedPieceAt } from "../segment/fusion-table.js";
-import type { Route, Segment } from "../segment/segmented-sentence.js";
-import {
-	generation,
-	judgePolicy,
-	readingDemonstrations,
-} from "./de/reading-prompts.js";
+import type {
+	Route,
+	Segment,
+	SegmentLanguage,
+} from "../segment/segmented-sentence.js";
+
+/** One Segment as sentence marking reads it (with optional kind for frozen sets). */
+export type MarkTargetSegment = {
+	readonly kind?: Segment["kind"];
+	readonly text: string;
+};
 
 /**
- * The word a Segment stands for when it is a piece of a table fusion the
- * unit holds only part of, in the casing its letters show: `a` of `am` is
- * `an`, `A` of `Am` is `An`. Undefined for any other Segment.
+ * Marks each contiguous run of `unitSegments` in `segments` with
+ * `<TARGET>…</TARGET>`. An optional `wordOverride` callback lets a
+ * language spell out partial multi-segment words (for example, German
+ * preposition-article fusions) without coupling this helper to any
+ * fusion-table shape. When `options.separateAdjacentOverrides` is `true`,
+ * two adjacent non-undefined overrides are separated by a single space.
  */
-function spelledOutPiece(
-	segments: readonly Segment[],
-	marked: ReadonlySet<number>,
-	index: number,
-): string | undefined {
-	const piece = fusedPieceAt(germanFusionTable, segments, index);
-	if (!piece || piece.role === undefined) return undefined;
-	const start = index - piece.component;
-	let held = 0;
-	for (let position = 0; position < piece.pieces.length; position++)
-		if (marked.has(start + position)) held++;
-	if (held === 0 || held === piece.pieces.length) return undefined;
-	const surfaces = piece.pieces[piece.component]?.surfaces ?? [];
-	const [surface] = surfaces;
-	const span = segments[index]?.text ?? "";
-	if (surface === undefined || surfaces.length !== 1) return undefined;
-	const capital = span !== span.toLocaleLowerCase("de");
-	return capital
-		? surface.charAt(0).toLocaleUpperCase("de") + surface.slice(1)
-		: surface;
-}
-
-/**
- * The Sentence with each run of the unit's Segments marked
- * `<TARGET>…</TARGET>`. A preposition-article fusion the unit holds only
- * part of is written out as its words, `<TARGET>an</TARGET> dem Feuer` for
- * the `a` of `am Feuer`: a bare piece names nothing, so the models labelled
- * the noun beside it instead (🔥 for `an`). Segments without kinds, as the
- * frozen Knowledge evaluation sets hold them, are marked as written.
- */
-export function markedSentence(
-	segments: readonly {
-		readonly kind?: Segment["kind"];
-		readonly text: string;
-	}[],
+export function markTargetSegments(
+	segments: readonly MarkTargetSegment[],
 	unitSegments: readonly number[],
+	wordOverride?: (
+		segments: readonly MarkTargetSegment[],
+		marked: ReadonlySet<number>,
+		index: number,
+	) => string | undefined,
+	options: { readonly separateAdjacentOverrides?: boolean } = {},
 ): string {
 	const marked = new Set(unitSegments);
-	const kinded = segments.flatMap(({ kind, text }) =>
-		kind === undefined ? [] : [{ kind, text }],
-	);
-	const words = segments.map((_, index) =>
-		kinded.length === segments.length
-			? spelledOutPiece(kinded, marked, index)
-			: undefined,
-	);
+	const words = wordOverride
+		? segments.map((_, index) => wordOverride(segments, marked, index))
+		: undefined;
+	const separate = options.separateAdjacentOverrides === true;
 	return segments
 		.map(({ text }, index) => {
-			const word = words[index];
-			// A written-out piece after the first follows a space. The unit
-			// holds one piece of such a word, so no run of marks spans two.
+			const word = words?.[index];
 			const space =
-				word !== undefined && words[index - 1] !== undefined ? " " : "";
+				separate &&
+				word !== undefined &&
+				words?.[index - 1] !== undefined
+					? " "
+					: "";
 			const shown = word ?? text;
 			if (!marked.has(index)) return `${space}${shown}`;
 			const opens = marked.has(index - 1) ? "" : "<TARGET>";
@@ -77,54 +60,6 @@ export function markedSentence(
 		})
 		.join("");
 }
-
-/** The judge's policy block, the same for every click. */
-export const policyBlock = {
-	task: judgePolicy.task,
-	meaning: judgePolicy.meaning,
-	label: judgePolicy.label,
-	distinct: judgePolicy.distinct,
-	noMatch: judgePolicy.noMatch,
-	copula: judgePolicy.copula,
-	multiword: judgePolicy.multiword,
-};
-
-/** Luna's system prompt, the same for every click so the provider can cache it. */
-export const generationPrompt = [
-	generation.task,
-	generation.meaning,
-	generation.distinct,
-	generation.copula,
-	generation.polarity,
-	generation.modal,
-	generation.existential,
-	generation.multiword,
-	generation.json,
-	generation.examples,
-	...readingDemonstrations.map(({ text }) => text),
-].join("\n");
-
-/**
- * What Luna's Canonical Form call adds to its system prompt to draft the
- * Emoji Description after the headword (ADR 0031): the generation prompt,
- * with its task and output lines naming the draft's fields, a line that
- * confines the draft to the marked Sentence and the written Canonical
- * Form, and the same demonstrations.
- */
-export const draftPrompt = [
-	generation.draft,
-	generation.draftScope,
-	generation.meaning,
-	generation.distinct,
-	generation.copula,
-	generation.polarity,
-	generation.modal,
-	generation.existential,
-	generation.multiword,
-	generation.draftJson,
-	generation.examples,
-	...readingDemonstrations.map(({ text }) => text),
-].join("\n");
 
 /**
  * Whether `resolve.reading` may ask Luna for a unit's Emoji Description,
@@ -136,15 +71,18 @@ export function draftsEmojiDescription(route: Route): boolean {
 }
 
 /**
- * The string schema Luna answers under. Strict mode stays off, E10's arm RS
- * (#526, ruled 2026-10-03), so the provider enforces none of it: the schema
- * states the constraint, and Dumling's emoji-grapheme parse enforces it.
+ * The string schema Luna answers under, parameterized by the language's
+ * schema description. Strict mode stays off, E10's arm RS (#526, ruled
+ * 2026-10-03), so the provider enforces none of it: the schema states the
+ * constraint, and Dumling's emoji-grapheme parse enforces it.
  */
-export const emojiDescriptionSchema = {
-	type: "string",
-	minLength: 1,
-	description: generation.schema,
-} as const;
+export function emojiDescriptionSchemaFor(description: string) {
+	return {
+		type: "string",
+		minLength: 1,
+		description,
+	} as const;
+}
 
 /** The stage of Luna's Emoji Description call, as its trace and a host's stored answers name it. */
 export const emojiDescriptionStage = "emojiDescription";
@@ -156,27 +94,29 @@ export const emojiDescriptionStage = "emojiDescription";
 const emojiDescriptionOutputLimit = 128;
 
 /**
- * The Emoji Description request Luna gets, without its configuration. Luna
- * answers JSON under a string schema with strict mode off, E10's arm RS
- * (#526, ruled 2026-10-03): fewer lost clicks than free text. An answer
- * that is no Emoji Description is still refused, never salvaged.
+ * The Emoji Description request Luna gets, without its configuration, for
+ * a language's generation prompt and schema description.
  */
-export function emojiDescriptionRequest(input: {
-	readonly markedSentence: string;
-	readonly lemma: string;
-}): LunaDraft {
+export function emojiDescriptionRequestFor(
+	systemPrompt: string,
+	schemaDescription: string,
+	input: {
+		readonly markedSentence: string;
+		readonly lemma: string;
+	},
+): LunaDraft {
 	return {
-		systemPrompt: generationPrompt,
+		systemPrompt,
 		input,
 		maxOutputTokens: emojiDescriptionOutputLimit,
 		outputFormat: "json",
-		outputSchema: emojiDescriptionSchema,
+		outputSchema: emojiDescriptionSchemaFor(schemaDescription),
 	};
 }
 
 /** An Emoji Description as Dumling parses it, or undefined when it is none. */
-export function parsedDescription(
-	lemma: Dumling.Lemma<"de">,
+export function parsedDescription<L extends SegmentLanguage = SegmentLanguage>(
+	lemma: Dumling.Lemma<L>,
 	value: unknown,
 ): string | undefined {
 	if (typeof value !== "string") return undefined;
@@ -193,26 +133,37 @@ export function parsedDescription(
 
 /**
  * Whether an Attestation's members hold a lexical reflexive: its valency
- * evidence names a Reflexive (ADR 0052).
+ * evidence names a Reflexive (ADR 0052). Union-safe across languages whose
+ * Attestation routes have optional or non-reflexive `valencyEvidence`.
  */
-export const holdsReflexive = (attestation: Dumling.Attestation<"de">) =>
-	"valencyEvidence" in attestation &&
-	attestation.valencyEvidence.some(
-		({ complement }) => complement.kind === "Reflexive",
-	);
+export const holdsReflexive = <L extends SegmentLanguage = SegmentLanguage>(
+	attestation: Dumling.Attestation<L>,
+): boolean => {
+	if (
+		!("valencyEvidence" in attestation) ||
+		!Array.isArray(attestation.valencyEvidence)
+	)
+		return false;
+	for (const entry of attestation.valencyEvidence) {
+		const kind: string = entry.complement.kind;
+		if (kind === "Reflexive") return true;
+	}
+	return false;
+};
 
 /**
- * A description with the 🪞 marker grammar gives it (ADR 0052): before it
- * when the click holds a lexical reflexive, never otherwise, whatever the
- * model wrote.
+ * A description with the reflexive marker grammar gives it (ADR 0052):
+ * before it when the click holds a lexical reflexive, never otherwise,
+ * whatever the model wrote.
  */
 export function withReflexiveMarker(
 	description: string,
 	reflexive: boolean,
+	marker: string = reflexiveMarker,
 ): string {
 	const trimmed = description.trim();
-	const bare = trimmed.startsWith(reflexiveMarker)
-		? trimmed.slice(reflexiveMarker.length)
+	const bare = trimmed.startsWith(marker)
+		? trimmed.slice(marker.length)
 		: trimmed;
-	return reflexive ? `${reflexiveMarker}${bare}` : bare;
+	return reflexive ? `${marker}${bare}` : bare;
 }

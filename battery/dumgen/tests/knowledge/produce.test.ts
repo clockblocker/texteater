@@ -4,7 +4,7 @@ import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import { germanPatternRegex } from "../../src/knowledge/de/valency-notation.js";
-import type { GermanKnowledgeChange } from "../../src/knowledge/types.js";
+import type { KnowledgeChange } from "../../src/knowledge/types.js";
 import { operations } from "../../src/operations.js";
 import { liveOver } from "../live-over.js";
 import {
@@ -31,7 +31,7 @@ const verb = (canonicalForm: string, hasSepPrefix: string | null = null) => ({
 	coreFeatures: { hasSepPrefix },
 });
 /** The frame a run contributed, if any. */
-const frameOf = (changes: readonly GermanKnowledgeChange[]) => {
+const frameOf = (changes: readonly KnowledgeChange[]) => {
 	const change = changes.find((change) => change.aspect === "valency");
 	return change && "value" in change ? change.value : undefined;
 };

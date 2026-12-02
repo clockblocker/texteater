@@ -10,7 +10,7 @@
 import { isRecord } from "common-utils";
 import { translationPieceKindValues, translationText } from "dumrel";
 import type * as Dumrel from "dumrel/types";
-import { InvalidModelOutput } from "../../errors.js";
+import { InvalidModelOutput } from "../errors.js";
 
 /** One Translation: its pieces in reading order, never none. */
 const translationOutputSchema = {

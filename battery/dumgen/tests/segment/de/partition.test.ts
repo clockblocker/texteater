@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { argmax, argmaxBesideNone } from "../../../src/segment/de/partition.js";
+import { argmax, argmaxBesideNone } from "../../../src/segment/partition.js";
 
 test("argmax takes the largest share, ties to the first key", () => {
 	expect(argmax({ p1: 0.2, p2: 0.4, p3: 0.4 })).toEqual({

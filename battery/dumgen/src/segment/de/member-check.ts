@@ -25,6 +25,7 @@
  */
 import type { Questions } from "@typesafe-ai/sdk";
 import type { Answers } from "../ask.js";
+import { groupKey, type Partition, partitionOf } from "../partition.js";
 import {
 	type AssembledEdge,
 	type Family,
@@ -33,7 +34,6 @@ import {
 } from "./assembly.js";
 import { fixedMemberQuestion, keptApart } from "./fixed-member.js";
 import type { Nomination } from "./nomination.js";
-import { groupKey, type Partition, partitionOf } from "./partition.js";
 
 /** One member of an assembled Locution, asked beside the rest of it. */
 export type MemberCheck = {

@@ -31,6 +31,7 @@ import {
 	noul,
 	noulOf,
 } from "../ask.js";
+import { argmaxBesideNone, partitionOf } from "../partition.js";
 import type { Segment } from "../segmented-sentence.js";
 import { askPlan, type Plan } from "../stage-graph.js";
 import { type Slot, type SlotKind, slotsOf } from "./candidates.js";
@@ -45,7 +46,6 @@ import {
 	slotId,
 } from "./nomination-questions.js";
 import { type PairCandidate, pairCandidatesOf } from "./pair-candidates.js";
-import { argmaxBesideNone, partitionOf } from "./partition.js";
 import { governorShares } from "./phrase.js";
 import {
 	judgeState,

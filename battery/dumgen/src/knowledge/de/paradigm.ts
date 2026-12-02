@@ -29,12 +29,12 @@ import { paradigmDimensions, variantIdOf } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import * as Effect from "effect/Effect";
 import { InvalidModelOutput } from "../../errors.js";
-import type { KnowledgeFailure, KnowledgeOrigin } from "../types.js";
 import {
 	type AspectContext,
 	type AspectError,
 	checkedOnStored,
-} from "./context.js";
+} from "../context.js";
+import type { KnowledgeFailure, KnowledgeOrigin } from "../types.js";
 import {
 	judgeLicences,
 	type LicenceOffer,
@@ -75,7 +75,7 @@ const failureOf = (
  * at once.
  */
 function written(
-	context: AspectContext,
+	context: AspectContext<"de">,
 	dimensions: readonly Dumrel.DimensionId[],
 ): Effect.Effect<Required<ParadigmOutput>, AspectError> {
 	const verbal = dimensions.filter(
@@ -119,7 +119,7 @@ const contributed = (
  * over them all.
  */
 const licenceOf = (
-	context: AspectContext,
+	context: AspectContext<"de">,
 	dimension: Dumrel.DimensionId,
 	taken: readonly OfferedForm[],
 ): Dumrel.ParadigmChange[] | InvalidModelOutput =>
@@ -155,7 +155,7 @@ const licenceOf = (
  * stored variants, which code licenses without a judge.
  */
 function offerOf(
-	context: AspectContext,
+	context: AspectContext<"de">,
 	dimension: Dumrel.DimensionId,
 	values: readonly string[],
 ): { readonly matched: boolean; readonly forms: OfferedForm[] } {
@@ -187,7 +187,7 @@ function offerOf(
  * fails its dimensions, a judge with no answer the dimensions it was asked.
  */
 const writtenThenJudged = (
-	context: AspectContext,
+	context: AspectContext<"de">,
 	judged: readonly Dumrel.DimensionId[],
 	fresh: readonly Dumrel.DimensionId[],
 	policy: readonly Dumrel.DimensionId[],
@@ -296,7 +296,7 @@ const writtenThenJudged = (
  * variants, goes to `skipped`.
  */
 export function paradigmJobsOf(
-	context: AspectContext,
+	context: AspectContext<"de">,
 	requested: readonly Dumrel.DimensionId[],
 	origin: KnowledgeOrigin,
 	skipped: string[],

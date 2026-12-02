@@ -8,11 +8,11 @@ import {
 	closedVerbParticiples,
 	germanSeparablePrefixes,
 } from "dumcorpus/inventories";
+import { argmaxBesideNone } from "../partition.js";
 import type { AssembledEdge } from "./assembly.js";
 import { fusedSiblings, type SlotKind } from "./candidates.js";
 import type { Decision } from "./code-rules.js";
 import { type Nomination, slotId } from "./nomination.js";
-import { argmaxBesideNone } from "./partition.js";
 import { governorShares, opensPhrase } from "./phrase.js";
 import type { FixedRoute } from "./routing.js";
 import type { Piece } from "./sentence.js";

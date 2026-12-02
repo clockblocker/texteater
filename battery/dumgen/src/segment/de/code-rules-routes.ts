@@ -13,6 +13,7 @@
  * other unit, and the route Choice decides.
  */
 import { germanConjunctionLocutions } from "dumcorpus/inventories";
+import { groupKey } from "../partition.js";
 import { isArticle } from "./candidates.js";
 import {
 	anchoredUnits,
@@ -22,7 +23,6 @@ import {
 	strandedAdverbs,
 } from "./code-rules-words.js";
 import { acceptedNames, type Nomination } from "./nomination.js";
-import { groupKey } from "./partition.js";
 import type { RouteKey } from "./routes.js";
 import type { FixedRoute } from "./routing.js";
 

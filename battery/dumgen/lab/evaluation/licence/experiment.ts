@@ -35,7 +35,7 @@ import { defaultLunaConfiguration } from "../../../src/luna.js";
 import { LunaTransport } from "../../../src/luna-call.js";
 import type { OperationTrace } from "../../../src/operation-trace.js";
 import { operations } from "../../../src/operations.js";
-import { markedSentence } from "../../../src/resolve/reading.js";
+import { markGermanTarget as markedSentence } from "../../../src/resolve/de/reading.js";
 import { pinnedJevModel } from "../../../src/segment/jev.js";
 import { storedAs } from "../../stored-json.js";
 import type {

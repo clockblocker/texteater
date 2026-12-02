@@ -34,6 +34,14 @@
  *
  * The route requests and how their answers read are `route-requests.ts`.
  */
+
+import {
+	argmax,
+	groupKey,
+	type Partition,
+	partitionOf,
+	pieceGroupMap,
+} from "../partition.js";
 import type {
 	ClosedClassIdentity,
 	Route,
@@ -47,14 +55,7 @@ import {
 } from "./closed-class.js";
 import type { IdentityCandidate } from "./inventory.js";
 import type { Nomination } from "./nomination.js";
-import {
-	argmax,
-	groupKey,
-	type Partition,
-	partitionOf,
-	pieceGroupMap,
-	unitsOf,
-} from "./partition.js";
+import { unitsOf } from "./partition.js";
 import {
 	abbreviationId,
 	closedId,

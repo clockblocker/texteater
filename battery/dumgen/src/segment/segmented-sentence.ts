@@ -7,10 +7,18 @@ import { routeOf } from "dumling";
 import type * as Dumling from "dumling/types";
 
 /**
- * The languages Dumgen runs, each with a module in `languages.ts`: German
- * only for now.
+ * The languages Dumgen runs, each with a module in `languages.ts`.
  */
-export type SegmentLanguage = "de";
+export const segmentLanguages = ["de"] as const;
+
+export type SegmentLanguage = (typeof segmentLanguages)[number];
+
+/** Whether `language` is one of the registered `SegmentLanguage`s. */
+export function isSegmentLanguage(
+	language: string,
+): language is SegmentLanguage {
+	return (segmentLanguages as readonly string[]).includes(language);
+}
 
 /**
  * The one clickable piece of a Segmented Sentence, or the whitespace,
@@ -59,9 +67,11 @@ export type Route = {
  */
 export function segmentRouteOf(route: Dumling.LemmaRoute): Route | undefined {
 	const fresh = routeOf(route);
-	if (fresh.language !== "de" || fresh.family === "Morpheme")
+	if (!isSegmentLanguage(fresh.language) || fresh.family === "Morpheme")
 		return undefined;
-	return fresh;
+	// TypeScript does not narrow `fresh`'s correlated union after `isSegmentLanguage`
+	// and `family !== "Morpheme"`, both of which establish membership in `Route`.
+	return fresh as Route;
 }
 
 /**

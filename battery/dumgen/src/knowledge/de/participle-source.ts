@@ -11,7 +11,6 @@ import type * as Dumling from "dumling/types";
 import * as Effect from "effect/Effect";
 import { choice, choiceOf } from "../../segment/ask.js";
 import { withoutReflexive } from "../../segment/de/candidates.js";
-import type { GermanKnowledgeChange } from "../types.js";
 import {
 	type AspectContext,
 	type AspectError,
@@ -20,7 +19,8 @@ import {
 	KnowledgeUnresolved,
 	unusable,
 	write,
-} from "./context.js";
+} from "../context.js";
+import type { KnowledgeChange } from "../types.js";
 import { shared } from "./prompts.js";
 import { participle } from "./structure-prompts.js";
 
@@ -140,8 +140,8 @@ function sourceVerbLemma(
  * request. An adjective Luna names no verb for takes no judgment.
  */
 export const produceParticipleSource = (
-	context: AspectContext,
-): Effect.Effect<GermanKnowledgeChange[], AspectError> =>
+	context: AspectContext<"de">,
+): Effect.Effect<KnowledgeChange<"de">[], AspectError> =>
 	Effect.gen(function* () {
 		const draft = yield* write(
 			context,

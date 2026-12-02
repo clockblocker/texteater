@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
 import { InvalidModelOutput, ProviderFailure } from "../../src/errors.js";
 import { operations } from "../../src/operations.js";
-import { markedSentence } from "../../src/resolve/reading.js";
+import { markGermanTarget as markedSentence } from "../../src/resolve/de/reading.js";
 import type { ResolveReadingInput } from "../../src/resolve/types.js";
 import { liveOver } from "../live-over.js";
 import {

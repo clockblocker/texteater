@@ -17,7 +17,7 @@ import {
 	readingOracle,
 } from "../../../lab/evaluation/resolve-reading/oracle.js";
 import type { LunaAsk } from "../../../src/luna.js";
-import { markedSentence } from "../../../src/resolve/reading.js";
+import { markGermanTarget as markedSentence } from "../../../src/resolve/de/reading.js";
 import type { JevAsk } from "../../../src/segment/jev.js";
 
 const repository = resolve(import.meta.dir, "../../../../..");

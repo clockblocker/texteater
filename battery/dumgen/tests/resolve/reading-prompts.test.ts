@@ -4,6 +4,11 @@ import { checkPromptCitations, rules } from "dumcorpus";
 import { foldCase } from "dumling";
 import { readingCases } from "../../lab/evaluation/resolve-reading/cases.js";
 import {
+	germanEmojiDescriptionRequest as emojiDescriptionRequest,
+	germanEmojiDescriptionSchema as emojiDescriptionSchema,
+	germanGenerationPrompt as generationPrompt,
+} from "../../src/resolve/de/reading.js";
+import {
 	generation,
 	judgePolicy,
 	judgeQuestion,
@@ -11,11 +16,6 @@ import {
 	readingExamples,
 	readingPromptTexts,
 } from "../../src/resolve/de/reading-prompts.js";
-import {
-	emojiDescriptionRequest,
-	emojiDescriptionSchema,
-	generationPrompt,
-} from "../../src/resolve/reading.js";
 
 test("every Reading prompt paragraph cites the Rules it states at their current hashes (ADR 0037, #695)", () => {
 	const prompts = readingPromptTexts();

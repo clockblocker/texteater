@@ -1,10 +1,10 @@
 /**
- * What every German Knowledge aspect works from: the Reading, the marked
- * Sentence, jev's `Ask`, Luna's `Write` and the operation's log, and the
- * checks that turn an answer into Dumrel changes. An aspect fails with a
- * `ProviderFailure` or an `InvalidModelOutput` from its calls, or with `KnowledgeUnresolved` when
- * its judges or writer leave it undecided; `produce.ts` turns each into
- * that aspect's failure value.
+ * What every Knowledge aspect works from across languages: the Reading,
+ * the marked Sentence, jev's `Ask`, Luna's `Write` and the operation's log,
+ * and the checks that turn an answer into Dumrel changes. An aspect fails
+ * with a `ProviderFailure` or an `InvalidModelOutput` from its calls, or
+ * with `KnowledgeUnresolved` when its judges or writer leave it undecided;
+ * `produce-engine.ts` turns each into that aspect's failure value.
  */
 
 import type { EntryType } from "@typesafe-ai/sdk";
@@ -20,12 +20,13 @@ import {
 import type * as Dumrel from "dumrel/types";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import { CallLog } from "../../call.js";
-import { InvalidModelOutput, type ProviderFailure } from "../../errors.js";
-import { type Jev, stageAsk } from "../../jev-call.js";
-import { type Luna, stageWrite, type Write } from "../../luna-call.js";
-import type { Ask } from "../../segment/ask.js";
-import type { GermanKnowledgeChange, KnowledgeAspect } from "../types.js";
+import { CallLog } from "../call.js";
+import { InvalidModelOutput, type ProviderFailure } from "../errors.js";
+import { type Jev, stageAsk } from "../jev-call.js";
+import { type Luna, stageWrite, type Write } from "../luna-call.js";
+import type { Ask } from "../segment/ask.js";
+import type { SegmentLanguage } from "../segment/segmented-sentence.js";
+import type { KnowledgeAspect, KnowledgeChange } from "./types.js";
 
 /** An aspect its judges or writer left undecided (#883: `Unresolved`). */
 export class KnowledgeUnresolved extends Data.TaggedError(
@@ -45,36 +46,38 @@ type ReadingView = {
 	readonly emojiDescription?: string;
 };
 
-export type AspectContext = {
+export type AspectContext<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly log: CallLog["Service"];
 	/** jev judges (#862). */
 	readonly ask: Ask;
 	/** Luna writes (#862). */
 	readonly write: Write;
-	readonly reading: Dumling.Reading<"de">;
-	readonly lemma: Dumling.Lemma<"de">;
+	readonly reading: Dumling.Reading<L>;
+	readonly lemma: Dumling.Lemma<L>;
 	readonly view: ReadingView;
 	/** The Sentence with the occurrence's Segments marked `<TARGET>…</TARGET>`. */
 	readonly markedSentence: string;
-	readonly attestation: Dumling.Attestation<"de">;
+	readonly attestation: Dumling.Attestation<L>;
 	/**
 	 * The Lemma's stored Paradigm and its Readings, the produced one among
 	 * them, that Paradigm Changes are checked against; an empty Paradigm
 	 * and the Reading alone for a Lemma's first Reading.
 	 */
-	readonly paradigm: StoredParadigm;
+	readonly paradigm: StoredParadigm<L>;
 };
 
 /** A Lemma's stored Paradigm and the Readings its Licences name. */
-export type StoredParadigm = {
+export type StoredParadigm<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly paradigm: Dumrel.LemmaParadigm;
-	readonly readings: readonly Dumling.Reading<"de">[];
+	readonly readings: readonly Dumling.Reading<L>[];
 };
 
 /** Why an occurrence's Reading, Attestation, or target Segments are bad input, if they are. */
-export function validateOccurrenceTarget(input: {
-	readonly reading: Dumling.Reading<"de">;
-	readonly attestation: Dumling.Attestation<"de">;
+export function validateOccurrenceTarget<
+	L extends SegmentLanguage = SegmentLanguage,
+>(input: {
+	readonly reading: Dumling.Reading<L>;
+	readonly attestation: Dumling.Attestation<L>;
 	readonly sentence: {
 		readonly segments: readonly unknown[];
 		readonly target: readonly number[];
@@ -101,15 +104,15 @@ export function validateOccurrenceTarget(input: {
 }
 
 /** The aspects' context, with jev, Luna and the log of the running operation. */
-export const aspectContext = (
-	reading: Dumling.Reading<"de">,
-	attestation: Dumling.Attestation<"de">,
+export const aspectContext = <L extends SegmentLanguage = SegmentLanguage>(
+	reading: Dumling.Reading<L>,
+	attestation: Dumling.Attestation<L>,
 	markedSentence: string,
-	paradigm: StoredParadigm = {
+	paradigm: StoredParadigm<L> = {
 		paradigm: { dimensions: {} },
 		readings: [reading],
 	},
-): Effect.Effect<AspectContext, never, Jev | Luna | CallLog> =>
+): Effect.Effect<AspectContext<L>, never, Jev | Luna | CallLog> =>
 	Effect.gen(function* () {
 		const { lemma } = reading;
 		// A Foreign Reading has no Emoji Description (ADR 0045).
@@ -142,8 +145,8 @@ export const aspectContext = (
  * pattern): the check enforces the schema. The input names its `aspect`,
  * so a cached answer is keyed by it.
  */
-export function write<Output>(
-	context: AspectContext,
+export function write<Output, L extends SegmentLanguage = SegmentLanguage>(
+	context: AspectContext<L>,
 	stage: string,
 	systemPrompt: string,
 	extra: Readonly<Record<string, unknown>>,
@@ -175,8 +178,8 @@ export function write<Output>(
 }
 
 /** The jev state every judgment reads: the Reading and the marked Sentence. */
-export const judgeState = (
-	context: AspectContext,
+export const judgeState = <L extends SegmentLanguage = SegmentLanguage>(
+	context: AspectContext<L>,
 	extra: Readonly<Record<string, EntryType>> = {},
 ): Readonly<Record<string, EntryType>> => ({
 	reading: { ...context.view },
@@ -232,12 +235,12 @@ export function textsOf(
  * answer unusable, so the aspect contributes nothing from it (Dumgen ADR
  * 0003).
  */
-export function checkedChanges(
-	context: AspectContext,
+export function checkedChanges<L extends SegmentLanguage = SegmentLanguage>(
+	context: AspectContext<L>,
 	aspect: KnowledgeAspect,
 	changes: readonly unknown[],
-): GermanKnowledgeChange[] | InvalidModelOutput {
-	const accepted: GermanKnowledgeChange[] = [];
+): KnowledgeChange<L>[] | InvalidModelOutput {
+	const accepted: KnowledgeChange<L>[] = [];
 	for (const change of changes) {
 		const applied = applyKnowledgeChange({
 			source: context.reading,
@@ -258,11 +261,11 @@ export function checkedChanges(
 }
 
 /** One Contribute change of a one-value `aspect`, checked by Dumrel. */
-export function checked(
-	context: AspectContext,
+export function checked<L extends SegmentLanguage = SegmentLanguage>(
+	context: AspectContext<L>,
 	aspect: "source" | "locutionType" | "sayingType" | "formulaRole",
 	value: unknown,
-): Effect.Effect<GermanKnowledgeChange[], AspectError> {
+): Effect.Effect<KnowledgeChange<L>[], AspectError> {
 	const changes = checkedChanges(context, aspect, [
 		{ kind: "Contribute", aspect, value },
 	]);
@@ -279,8 +282,10 @@ export function checked(
  * new and is licensed all the same. Dumrel refusing any of them makes the
  * answer unusable.
  */
-export function checkedParadigmChanges(
-	context: AspectContext,
+export function checkedParadigmChanges<
+	L extends SegmentLanguage = SegmentLanguage,
+>(
+	context: AspectContext<L>,
 	dimension: Dumrel.DimensionId,
 	values: readonly string[],
 ): Dumrel.ParadigmChange[] | InvalidModelOutput {
@@ -301,8 +306,8 @@ export function checkedParadigmChanges(
  * `changes` of one dimension, each checked by Dumrel and the list checked
  * whole on the stored Paradigm, or why Dumrel refuses them.
  */
-export function checkedOnStored(
-	context: AspectContext,
+export function checkedOnStored<L extends SegmentLanguage = SegmentLanguage>(
+	context: AspectContext<L>,
 	dimension: Dumrel.DimensionId,
 	changes: readonly Dumrel.ParadigmChange[],
 	what: string,

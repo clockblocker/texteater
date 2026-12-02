@@ -5,11 +5,9 @@ import type * as Dumling from "dumling/types";
 import * as Effect from "effect/Effect";
 import { InvalidModelOutput } from "../../src/errors.js";
 import { operations } from "../../src/operations.js";
+import { germanDraftPrompt as draftPrompt } from "../../src/resolve/de/reading.js";
 import { generation } from "../../src/resolve/de/reading-prompts.js";
-import {
-	draftPrompt,
-	draftsEmojiDescription,
-} from "../../src/resolve/reading.js";
+import { draftsEmojiDescription } from "../../src/resolve/reading-helpers.js";
 import { liveOver } from "../live-over.js";
 import {
 	attested,

@@ -39,6 +39,7 @@ import {
 	type LanguageModule,
 	languageModuleOf,
 	type SentenceSegmentation,
+	unsupportedLanguageMessage,
 } from "../language-module.js";
 import { Languages } from "../languages.js";
 import type { AskFailure } from "./ask.js";
@@ -146,11 +147,16 @@ const segmentSentence = Effect.fnUntraced(function* (
 export const segmentText = Effect.fnUntraced(function* (
 	input: InUnitsInput,
 ): Effect.fn.Return<SegmentedText, never, Jev | CallLog> {
-	const module = languageModuleOf(yield* Languages, input.language);
+	const modules = yield* Languages;
+	const module = languageModuleOf(modules, input.language);
 	if (module === undefined)
 		return yield* Effect.die(
 			Error(
-				`segment.inUnits segments German ("de") only, not ${JSON.stringify(input.language)}`,
+				unsupportedLanguageMessage(
+					"segment.inUnits",
+					modules,
+					input.language,
+				),
 			),
 		);
 	for (const [paragraph, { sentences }] of input.paragraphs.entries())

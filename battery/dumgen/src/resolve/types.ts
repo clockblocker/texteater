@@ -22,8 +22,8 @@ import type {
  * texts it was found under. Only one found under the unit's own words, on
  * the unit's route, reaches the Canonical Form call, as a hint.
  */
-export type LemmaCandidate = {
-	readonly lemma: Dumling.Lemma<"de">;
+export type LemmaCandidate<L extends SegmentLanguage = SegmentLanguage> = {
+	readonly lemma: Dumling.Lemma<L>;
 	readonly foundUnder: readonly string[];
 };
 
@@ -33,22 +33,22 @@ export type NeighbourSentences = {
 	readonly after?: string;
 };
 
-export type ResolveGrammarInput = {
-	readonly language: SegmentLanguage;
+export type ResolveGrammarInput<L extends SegmentLanguage = SegmentLanguage> = {
+	readonly language: L;
 	/** Dumgen's own Segmented Sentence, as intake stored it; never a failed one. */
 	readonly sentence: SegmentedSentence;
 	/** The stored unit, as intake returned it; the clicked Segment stays with the host. */
 	readonly unit: Unit;
-	/** Read only for a pronoun form whose cell its referent decides (ADR 0044). */
+	/** Read only when context around the Sentence settles an occurrence (e.g. pronoun referents). */
 	readonly neighbours: NeighbourSentences;
-	readonly lemmaCandidates: readonly LemmaCandidate[];
+	readonly lemmaCandidates: readonly LemmaCandidate<L>[];
 	/**
 	 * Told once what jev judged of an open-route click, as soon as its
 	 * first request is answered and while Luna may still be writing the
 	 * headword (#1326). It runs beside the rest of the click, which waits
 	 * for it before it returns; it cannot fail the click.
 	 */
-	readonly onJudged?: (judged: JudgedGrammar) => Effect.Effect<void>;
+	readonly onJudged?: (judged: JudgedGrammar<L>) => Effect.Effect<void>;
 };
 
 /**
@@ -56,23 +56,22 @@ export type ResolveGrammarInput = {
  * headword is written: the route and jev's answers to the first request,
  * read as the Attestation will hold them, with no Canonical Form and no
  * normalized Surface. `pending` names what the headword may still change:
- * a common NOUN's gender follows the article Luna writes with its
- * headword, and its Case is asked over the cells that gender leaves.
+ * e.g. a common NOUN's gender or case, or another language-specific feature.
  */
-export type JudgedGrammar = {
+export type JudgedGrammar<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly route: Route;
 	readonly coreFeatures: Readonly<Record<string, unknown>>;
 	/** Null where the route inflects but this form shows nothing; absent where it never inflects. */
 	readonly inflectionalFeatures?: Readonly<Record<string, unknown>> | null;
-	readonly surfaceFeatures: Dumling.Surface<"de">["surfaceFeatures"];
-	readonly spelling: Dumling.Surface<"de">["spelling"];
+	readonly surfaceFeatures: Dumling.Surface<L>["surfaceFeatures"];
+	readonly spelling: Dumling.Surface<L>["spelling"];
 	/** Each member's Segment and orthography, in member order. */
 	readonly members: readonly {
 		readonly segment: number;
-		readonly orthography: Dumling.Attestation<"de">["members"][number]["orthography"];
+		readonly orthography: Dumling.Attestation<L>["members"][number]["orthography"];
 	}[];
 	readonly realizationCoverage: "Full" | "Partial";
-	readonly pending: readonly ("gender" | "case")[];
+	readonly pending: readonly string[];
 };
 
 /**
@@ -80,10 +79,10 @@ export type JudgedGrammar = {
  * is never re-asked (ADR 0023). A Catalog Miss is a Closed Route whose
  * authored inventory lacks the unit (ADR 0021).
  */
-export type GrammarResolution =
+export type GrammarResolution<L extends SegmentLanguage = SegmentLanguage> =
 	| {
 			readonly _tag: "Resolved";
-			readonly attestation: Dumling.Attestation<"de">;
+			readonly attestation: Dumling.Attestation<L>;
 			/**
 			 * The Emoji Description Luna drafted, for `resolve.reading`'s
 			 * `drafted`: in the Canonical Form call, or, where code wrote the
@@ -107,8 +106,8 @@ export type GrammarResolution =
  * Descriptions of the Lemma's stored Readings. The unit only marks the
  * target in the Sentence.
  */
-export type ResolveReadingInput = {
-	readonly attestation: Dumling.Attestation<"de">;
+export type ResolveReadingInput<L extends SegmentLanguage = SegmentLanguage> = {
+	readonly attestation: Dumling.Attestation<L>;
 	/** Dumgen's own Segmented Sentence, as intake stored it; never a failed one. */
 	readonly sentence: SegmentedSentence;
 	/** The stored unit the Attestation resolves. */
@@ -117,10 +116,9 @@ export type ResolveReadingInput = {
 	readonly candidates: readonly string[];
 	/**
 	 * The candidates whose stored Valency Frame has an Optional Reflexive
-	 * Slot, as `(sich) ausruhen` has (ADR 0052): a click whose members hold
-	 * a lexical reflexive is offered them beside the 🪞 Readings. A Reading
-	 * Knowledge has given no frame yet is not among them, so its 🪞 alone
-	 * decides whether it is offered.
+	 * Slot, as `(sich) ausruhen` has (ADR 0052): read only when the language
+	 * supplies a `reflexivePolicy`. A click whose members hold a lexical
+	 * reflexive is offered them beside the marked Readings.
 	 */
 	readonly optionallyReflexive?: readonly string[];
 	/**

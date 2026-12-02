@@ -14,7 +14,10 @@
 import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
 import type * as Effect from "effect/Effect";
-import type { Segment } from "../segment/segmented-sentence.js";
+import type {
+	Segment,
+	SegmentLanguage,
+} from "../segment/segmented-sentence.js";
 
 /**
  * Whether the occurrence created the Reading (`New`) or reused a stored
@@ -58,19 +61,19 @@ export type KnowledgeFailure = {
 	readonly message: string;
 };
 
-/** A Knowledge change on a German Reading, as Dumrel checks it. */
-export type GermanKnowledgeChange = Dumrel.KnowledgeChange<
-	Dumling.Reading<"de">
->;
+/** A Knowledge change on a Reading of language `L`, as Dumrel checks it. */
+export type KnowledgeChange<L extends SegmentLanguage = SegmentLanguage> =
+	Dumrel.KnowledgeChange<Dumling.Reading<L>>;
 
-/** A Semantic Relation to a German Unit Shadow tf-demo resolves later. */
-export type GermanPendingRelation = Dumrel.PendingSemanticRelation & {
-	readonly target: { readonly language: "de" };
-};
+/** A Semantic Relation to a Unit Shadow of language `L` that tf-demo resolves later. */
+export type PendingRelation<L extends SegmentLanguage = SegmentLanguage> =
+	Dumrel.PendingSemanticRelation & {
+		readonly target: { readonly language: L };
+	};
 
 /** What one run produced, the shape tf-demo's port returns. */
-export type KnowledgeProduction = {
-	readonly changes: readonly GermanKnowledgeChange[];
+export type KnowledgeProduction<L extends SegmentLanguage = SegmentLanguage> = {
+	readonly changes: readonly KnowledgeChange<L>[];
 	/**
 	 * The Paradigm Changes of the requested dimensions (ADR 0048), in
 	 * dimension order: per dimension a Contribute per new variant, then a
@@ -78,16 +81,16 @@ export type KnowledgeProduction = {
 	 * it takes, stored or new.
 	 */
 	readonly paradigmChanges: readonly Dumrel.ParadigmChange[];
-	readonly pendingRelations: readonly GermanPendingRelation[];
+	readonly pendingRelations: readonly PendingRelation<L>[];
 	readonly failures: readonly KnowledgeFailure[];
 };
 
 /**
  * The occurrence's Sentence: its Segments as intake stored them, and the
  * Segments its Attestation's target covers, in order. Prompts mark the
- * target; the Sentence is evidence only (#623). With their kinds, a fused
- * word the target holds one piece of is marked written out (`an dem` for
- * `am`); Knowledge sets frozen without them keep the written word.
+ * target; the Sentence is evidence only (#623). With their kinds, a language
+ * module may mark a partial multi-segment word written out; Knowledge sets
+ * frozen without them keep the written word.
  */
 export type KnowledgeSentence = {
 	readonly segments: readonly {
@@ -97,15 +100,18 @@ export type KnowledgeSentence = {
 	readonly target: readonly number[];
 };
 
-export type ProduceKnowledgeInput<E = never> = {
-	readonly language: "de";
+export type ProduceKnowledgeInput<
+	E = never,
+	L extends SegmentLanguage = SegmentLanguage,
+> = {
+	readonly language: L;
 	/**
 	 * The resolved Reading. Its Emoji Description is the sense boundary of
 	 * every prompt (#623); a Foreign Reading has none (ADR 0045).
 	 */
-	readonly reading: Dumling.Reading<"de">;
+	readonly reading: Dumling.Reading<L>;
 	/** The occurrence's Attestation, of the Reading's Lemma. */
-	readonly attestation: Dumling.Attestation<"de">;
+	readonly attestation: Dumling.Attestation<L>;
 	readonly sentence: KnowledgeSentence;
 	readonly origin: KnowledgeOrigin;
 	/**
@@ -146,10 +152,10 @@ export type ProduceKnowledgeInput<E = never> = {
 		 * The Lemma's other Readings, every Reading `stored`'s Licences name
 		 * among them; this Reading may be listed too.
 		 */
-		readonly readings?: readonly Dumling.Reading<"de">[];
+		readonly readings?: readonly Dumling.Reading<L>[];
 	};
 	readonly onContribution?: (
-		changes: readonly GermanKnowledgeChange[],
+		changes: readonly KnowledgeChange<L>[],
 	) => Effect.Effect<void, E>;
 };
 
@@ -159,12 +165,14 @@ export type ProduceKnowledgeInput<E = never> = {
  * translations. Only a language given a non-empty set is checked; a
  * language with none is Knowledge Production's to fill.
  */
-export type AccumulateTranslationsInput = {
-	readonly language: "de";
+export type AccumulateTranslationsInput<
+	L extends SegmentLanguage = SegmentLanguage,
+> = {
+	readonly language: L;
 	/** The Reading the click resolved to, stored or authored. */
-	readonly reading: Dumling.Reading<"de">;
+	readonly reading: Dumling.Reading<L>;
 	/** The occurrence's Attestation, of the Reading's Lemma. */
-	readonly attestation: Dumling.Attestation<"de">;
+	readonly attestation: Dumling.Attestation<L>;
 	readonly sentence: KnowledgeSentence;
 	/** The Reading's stored translations, by language, as the note holds them. */
 	readonly translations: Readonly<
@@ -179,8 +187,10 @@ export type AccumulateTranslationsInput = {
  * translations, holding only the new ones, and a failure per language
  * whose call brought nothing usable, which adds nothing.
  */
-export type TranslationAccumulation = {
-	readonly changes: readonly GermanKnowledgeChange[];
+export type TranslationAccumulation<
+	L extends SegmentLanguage = SegmentLanguage,
+> = {
+	readonly changes: readonly KnowledgeChange<L>[];
 	readonly failures: readonly KnowledgeFailure[];
 };
 
@@ -188,12 +198,14 @@ export type TranslationAccumulation = {
  * What `knowledge.accumulateValency` takes (ADR 0034): a click's occurrence
  * of a Reading and the concrete Valency Patterns already stored on it.
  */
-export type AccumulateValencyInput = {
-	readonly language: "de";
+export type AccumulateValencyInput<
+	L extends SegmentLanguage = SegmentLanguage,
+> = {
+	readonly language: L;
 	/** The Reading the click resolved to, stored or authored. */
-	readonly reading: Dumling.Reading<"de">;
+	readonly reading: Dumling.Reading<L>;
 	/** The occurrence's Attestation, of the Reading's Lemma. */
-	readonly attestation: Dumling.Attestation<"de">;
+	readonly attestation: Dumling.Attestation<L>;
 	readonly sentence: KnowledgeSentence;
 	/** The Reading's stored concrete Valency Patterns, possibly empty. */
 	readonly valency: readonly Dumrel.ValencyPattern[];
@@ -205,8 +217,8 @@ export type AccumulateValencyInput = {
  * `realizedPattern` matched or extracted for this Attestation (or null when
  * no governed complement was realized), and any failure.
  */
-export type ValencyAccumulation = {
-	readonly changes: readonly GermanKnowledgeChange[];
+export type ValencyAccumulation<L extends SegmentLanguage = SegmentLanguage> = {
+	readonly changes: readonly KnowledgeChange<L>[];
 	readonly realizedPattern: Dumrel.ValencyPattern | null;
 	readonly failures: readonly KnowledgeFailure[];
 };

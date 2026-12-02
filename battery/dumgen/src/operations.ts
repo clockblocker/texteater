@@ -44,7 +44,10 @@ import type {
 	ProducedPiece,
 } from "./segment/breakdown-pieces.js";
 import { type InUnitsInput, segmentText } from "./segment/in-units.js";
-import type { SegmentedText } from "./segment/segmented-sentence.js";
+import type {
+	SegmentedText,
+	SegmentLanguage,
+} from "./segment/segmented-sentence.js";
 import { translateSentence } from "./translate/sentence.js";
 import type { TranslateSentenceInput } from "./translate/types.js";
 
@@ -67,7 +70,7 @@ export const operations = {
 		/**
 		 * Segments every Sentence and groups its Segments into biggest
 		 * units. A Sentence whose model calls fail comes back marked
-		 * `failed`, and the others are kept. Another language than German
+		 * `failed`, and the others are kept. An unregistered language
 		 * or a blank Sentence is a Defect, raised before anything is asked.
 		 */
 		inUnits: (
@@ -80,7 +83,7 @@ export const operations = {
 		 * only on a Reading with no Source, after Knowledge's `source`
 		 * answered none. Code proposes the cuts and Canonical Forms and
 		 * jev picks; each piece links to a Unit Shadow. Any failed call
-		 * fails it. Another language than German is a Defect.
+		 * fails it. An unregistered language is a Defect.
 		 */
 		inConstituents: (
 			input: BreakdownInput,
@@ -93,7 +96,7 @@ export const operations = {
 		 * `segment.inConstituents` found none on a word with no Source;
 		 * every other word's morphemes are
 		 * propagated (Dumrel `propagateMorphemes`). A phraseme, a
-		 * Morpheme or another language than German is a Defect.
+		 * Morpheme or an unregistered language is a Defect.
 		 */
 		inMorphemes: (
 			input: BreakdownInput,
@@ -106,13 +109,13 @@ export const operations = {
 		 * Attestation, or Unresolved, or a Catalog Miss, all as answers. A
 		 * click is all-or-nothing: any failed call fails it and interrupts
 		 * its other calls. `onJudged` hears what jev judged of an open-route
-		 * click before Luna has written its headword. Another language than
-		 * German, a failed Sentence or a unit that is no unit of its
+		 * click before Luna has written its headword. An unregistered
+		 * language, a failed Sentence or a unit that is no unit of its
 		 * Sentence is a Defect.
 		 */
-		grammar: (
-			input: ResolveGrammarInput,
-		): Effect.Effect<GrammarResolution, ModelFailure, Jev | Luna> =>
+		grammar: <L extends SegmentLanguage = SegmentLanguage>(
+			input: ResolveGrammarInput<L>,
+		): Effect.Effect<GrammarResolution<L>, ModelFailure, Jev | Luna> =>
 			runOperation("resolve.grammar", resolveGrammar(input)),
 		/**
 		 * The Reading a resolved click lands on (#859, ADR 0031): a stored
@@ -122,8 +125,8 @@ export const operations = {
 		 * their authored Reading. A click is all-or-nothing, as in grammar.
 		 * Bad input, a Foreign Attestation among it, is a Defect.
 		 */
-		reading: (
-			input: ResolveReadingInput,
+		reading: <L extends SegmentLanguage = SegmentLanguage>(
+			input: ResolveReadingInput<L>,
 		): Effect.Effect<ReadingResolution, ModelFailure, Jev | Luna> =>
 			runOperation("resolve.reading", resolveReading(input)),
 	},
@@ -131,8 +134,8 @@ export const operations = {
 		/**
 		 * One Sentence's translation into a Dumrel translation language
 		 * (#1210), Luna's text in one call, with the neighbouring Sentences
-		 * as context only. Interrupting it aborts the call. Another language
-		 * than German, a blank Sentence or another translation language is
+		 * as context only. Interrupting it aborts the call. An unregistered
+		 * language, a blank Sentence or another translation language is
 		 * a Defect, raised before anything is asked.
 		 */
 		sentence: (
@@ -145,7 +148,7 @@ export const operations = {
 		 * What one pronoun refers to among the noun units the host offers
 		 * in its passage: those candidates, each once, picked by Luna in one
 		 * call, or none, with no call when there is no candidate. Interrupting
-		 * it aborts the call. Another language than German, a pronoun outside
+		 * it aborts the call. An unregistered language, a pronoun outside
 		 * the passage's last Sentence or overlapping candidates are a Defect.
 		 */
 		pronoun: (
@@ -161,9 +164,9 @@ export const operations = {
 		 * has them; its failure is the only error, and it interrupts the
 		 * rest. Bad input is a Defect.
 		 */
-		produce: <E = never>(
-			input: ProduceKnowledgeInput<E>,
-		): Effect.Effect<KnowledgeProduction, E, Jev | Luna> =>
+		produce: <E = never, L extends SegmentLanguage = SegmentLanguage>(
+			input: ProduceKnowledgeInput<E, L>,
+		): Effect.Effect<KnowledgeProduction<L>, E, Jev | Luna> =>
 			runOperation("knowledge.produce", produceKnowledge(input)),
 		/**
 		 * The translations one occurrence adds to a Reading that already
@@ -173,9 +176,9 @@ export const operations = {
 		 * Out comes a Contribute of those not stored yet per language, and
 		 * per-language failures, all values. Bad input is a Defect.
 		 */
-		accumulateTranslations: (
-			input: AccumulateTranslationsInput,
-		): Effect.Effect<TranslationAccumulation, never, Jev | Luna> =>
+		accumulateTranslations: <L extends SegmentLanguage = SegmentLanguage>(
+			input: AccumulateTranslationsInput<L>,
+		): Effect.Effect<TranslationAccumulation<L>, never, Jev | Luna> =>
 			runOperation(
 				"knowledge.accumulateTranslations",
 				accumulateTranslations(input),
@@ -187,9 +190,9 @@ export const operations = {
 		 * does Luna extract the occurrence's concrete pattern. Returns both
 		 * any Contribute change and the Attestation's `realizedPattern`.
 		 */
-		accumulateValency: (
-			input: AccumulateValencyInput,
-		): Effect.Effect<ValencyAccumulation, never, Jev | Luna> =>
+		accumulateValency: <L extends SegmentLanguage = SegmentLanguage>(
+			input: AccumulateValencyInput<L>,
+		): Effect.Effect<ValencyAccumulation<L>, never, Jev | Luna> =>
 			runOperation(
 				"knowledge.accumulateValency",
 				accumulateValency(input),

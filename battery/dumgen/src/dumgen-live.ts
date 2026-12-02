@@ -15,11 +15,14 @@
 import * as Layer from "effect/Layer";
 import { RequestBudget, TracePayloads, TraceSink } from "./call.js";
 import { Jev, JevModel, type JevTransport } from "./jev-call.js";
-import { Languages, languageModules } from "./languages.js";
+import {
+	type LanguageInventories,
+	Languages,
+	languageModules,
+} from "./languages.js";
 import { defaultLunaConfiguration, LunaConfiguration } from "./luna.js";
 import { Luna, type LunaTransport } from "./luna-call.js";
 import type { OperationTrace } from "./operation-trace.js";
-import type { GermanInventory } from "./segment/de/inventory.js";
 import { pinnedJevModel } from "./segment/jev.js";
 
 export type DumgenOptions = {
@@ -59,8 +62,8 @@ export type DumgenOptions = {
 	readonly tracePayloads?: boolean;
 	/** The jev version every request names; a floating alias is refused. */
 	readonly jevModel?: string;
-	/** The German Authored Inventories the unit stage reads; dumcorpus's by default. */
-	readonly inventory?: GermanInventory;
+	/** Per-language Authored Inventory overrides; dumcorpus's by default. */
+	readonly inventories?: LanguageInventories;
 };
 
 /** `DumgenLive`'s options without its budget, which `DumgenCore` reads from its context. */

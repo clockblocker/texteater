@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { InvalidModelOutput } from "../../src/errors.js";
-import { translationsOf } from "../../src/knowledge/de/translation-output.js";
+import { translationsOf } from "../../src/knowledge/translation-output.js";
 
 test("a Preposition with no Slot right after it is read as a Slot (ADR 0055)", () => {
 	expect(

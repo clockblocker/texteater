@@ -1,17 +1,21 @@
 /**
- * `translate.sentence` (#1210): one German Sentence goes in, its
- * translation into a Dumrel translation language comes out, written by
- * Luna in one call. The Sentences around it are context only. No judge
- * checks the text (ADR 0023), and nothing of it is Knowledge: the
- * `translations` aspect gives a Reading's dictionary equivalents, never a
- * Sentence's.
+ * `translate.sentence` (#1210): one Sentence goes in, its translation into
+ * a Dumrel translation language comes out, written by Luna in one call
+ * under the source language's module prompt. The Sentences around it are
+ * context only. No judge checks the text (ADR 0023), and nothing of it is
+ * Knowledge: the `translations` aspect gives a Reading's dictionary
+ * equivalents, never a Sentence's.
  */
 import { translationLanguageValues } from "dumrel";
 import * as Effect from "effect/Effect";
 import type { CallLog } from "../call.js";
 import { InvalidModelOutput, type ProviderFailure } from "../errors.js";
+import {
+	languageModuleOf,
+	unsupportedLanguageMessage,
+} from "../language-module.js";
+import { Languages } from "../languages.js";
 import { askLuna, type Luna } from "../luna-call.js";
-import { sentenceTranslationPrompt } from "./de/prompt.js";
 import type { TranslateSentenceInput } from "./types.js";
 
 const stage = "translation";
@@ -22,10 +26,9 @@ const isText = (value: unknown): value is string =>
 	typeof value === "string" && value.trim() !== "";
 
 /**
- * Translates one Sentence. Another language than German, a blank
- * Sentence, a language outside Dumrel's translation languages or a
- * neighbour that is no text is bad input, a Defect raised before anything
- * is asked.
+ * Translates one Sentence. An unregistered language, a blank Sentence, a
+ * language outside Dumrel's translation languages or a neighbour that is
+ * no text is bad input, a Defect raised before anything is asked.
  */
 export const translateSentence = Effect.fnUntraced(function* (
 	input: TranslateSentenceInput,
@@ -34,11 +37,16 @@ export const translateSentence = Effect.fnUntraced(function* (
 	ProviderFailure | InvalidModelOutput,
 	Luna | CallLog
 > {
-	const language: string = input.language;
-	if (language !== "de")
+	const modules = yield* Languages;
+	const module = languageModuleOf(modules, input.language);
+	if (module === undefined)
 		return yield* Effect.die(
 			Error(
-				`translate.sentence translates German ("de") only, not ${JSON.stringify(language)}`,
+				unsupportedLanguageMessage(
+					"translate.sentence",
+					modules,
+					input.language,
+				),
 			),
 		);
 	if (!isText(input.sentence))
@@ -61,7 +69,7 @@ export const translateSentence = Effect.fnUntraced(function* (
 	return yield* askLuna(
 		stage,
 		{
-			systemPrompt: sentenceTranslationPrompt,
+			systemPrompt: module.translateSentencePrompt,
 			input: {
 				sentence: input.sentence.trim(),
 				language: into,

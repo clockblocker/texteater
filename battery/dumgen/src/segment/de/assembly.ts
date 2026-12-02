@@ -16,6 +16,12 @@
  */
 import { type Answers, choiceOf } from "../ask.js";
 import {
+	argmaxBesideNone,
+	groupKey,
+	type Partition,
+	partitionOf,
+} from "../partition.js";
+import {
 	fusedSiblings,
 	isArticle,
 	isSymbolPiece,
@@ -31,12 +37,6 @@ import {
 	slotLinks,
 } from "./nomination.js";
 import type { PairCandidate } from "./pair-candidates.js";
-import {
-	argmaxBesideNone,
-	groupKey,
-	type Partition,
-	partitionOf,
-} from "./partition.js";
 import { sayingSpans } from "./saying-spans.js";
 import type { Piece } from "./sentence.js";
 

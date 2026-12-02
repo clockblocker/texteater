@@ -14,7 +14,6 @@ import type * as Dumrel from "dumrel/types";
 import * as Effect from "effect/Effect";
 import { InvalidModelOutput } from "../../errors.js";
 import { choice, choiceOf } from "../../segment/ask.js";
-import type { GermanKnowledgeChange, KnowledgeFailure } from "../types.js";
 import {
 	type AspectContext,
 	type AspectError,
@@ -26,7 +25,8 @@ import {
 	textsOf,
 	unusable,
 	write,
-} from "./context.js";
+} from "../context.js";
+import type { KnowledgeChange, KnowledgeFailure } from "../types.js";
 import { shared } from "./prompts.js";
 import {
 	formulaRole,
@@ -66,7 +66,7 @@ const pluralQuestion = choice(plural.question, {
  * Reading. A plural with no form written is unresolved.
  */
 export const producePlural = (
-	context: AspectContext,
+	context: AspectContext<"de">,
 ): Effect.Effect<Dumrel.ParadigmChange[], AspectError> =>
 	Effect.gen(function* () {
 		const [forms, answers] = yield* Effect.all(
@@ -200,7 +200,7 @@ function verbFormValues(
  * all.
  */
 export const produceVerbForms = (
-	context: AspectContext,
+	context: AspectContext<"de">,
 	dimensions: readonly VerbDimension[],
 ): Effect.Effect<
 	{
@@ -260,8 +260,8 @@ const locutionTypeQuestion = (kind: string) =>
 	});
 
 export const produceLocutionType = (
-	context: AspectContext,
-): Effect.Effect<GermanKnowledgeChange[], AspectError> =>
+	context: AspectContext<"de">,
+): Effect.Effect<KnowledgeChange<"de">[], AspectError> =>
 	Effect.gen(function* () {
 		const answers = yield* context.ask({
 			stage: "locutionType",
@@ -289,8 +289,8 @@ const attributionPrompt = [
 
 /** A Saying's type, and a Winged Word's attribution, which Luna writes. */
 export const produceSayingType = (
-	context: AspectContext,
-): Effect.Effect<GermanKnowledgeChange[], AspectError> =>
+	context: AspectContext<"de">,
+): Effect.Effect<KnowledgeChange<"de">[], AspectError> =>
 	Effect.gen(function* () {
 		const answers = yield* context.ask({
 			stage: "sayingType",
@@ -319,8 +319,8 @@ export const produceSayingType = (
 const formulaRoleQuestion = choice(formulaRole.question, formulaRole.options);
 
 export const produceFormulaRole = (
-	context: AspectContext,
-): Effect.Effect<GermanKnowledgeChange[], AspectError> =>
+	context: AspectContext<"de">,
+): Effect.Effect<KnowledgeChange<"de">[], AspectError> =>
 	Effect.gen(function* () {
 		const answers = yield* context.ask({
 			stage: "formulaRole",

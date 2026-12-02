@@ -289,7 +289,7 @@ testEffect(
 			};
 			const cases: [TranslateSentenceInput, string][] = [
 				// Deliberately invalid, as an untyped host could send them.
-				[{ ...input, language: "en" as never }, 'German ("de") only'],
+				[{ ...input, language: "en" as never }, 'supports "de" only'],
 				[{ ...input, sentence: " \n" }, "needs a Sentence"],
 				[{ ...input, into: "fr" as never }, 'en or ru, not "fr"'],
 				[{ ...input, neighbours: { before: 3 as never } }, "as text"],

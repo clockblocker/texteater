@@ -26,12 +26,13 @@ import {
 } from "../../../../src/segment/de/assembly.js";
 import { authoredInventory } from "../../../../src/segment/de/inventory.js";
 import { nominate } from "../../../../src/segment/de/nomination.js";
-import { groupKey, unitsOf } from "../../../../src/segment/de/partition.js";
+import { unitsOf } from "../../../../src/segment/de/partition.js";
 import { askRouteBatches } from "../../../../src/segment/de/route-requests.js";
 import {
 	routeMembership,
 	structuralRoute,
 } from "../../../../src/segment/de/routing.js";
+import { groupKey } from "../../../../src/segment/partition.js";
 import type { SegmentInUnitsOutput } from "../../../evaluation/spec-corpus/segment-in-units.js";
 import { type Arm, askOf } from "../arm.js";
 

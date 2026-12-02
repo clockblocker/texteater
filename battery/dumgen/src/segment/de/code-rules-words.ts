@@ -8,6 +8,7 @@ import {
 	authoredRealizations,
 	germanConjunctionLocutions,
 } from "dumcorpus/inventories";
+import { groupKey } from "../partition.js";
 import {
 	type AssembledEdge,
 	fusedArticle,
@@ -29,7 +30,6 @@ import type { ClosedUnit, Decision } from "./code-rules.js";
 import { bracketClauses } from "./code-rules-verbs.js";
 import { displacedArticles, type Nomination } from "./nomination.js";
 import { oldSpellingCorrelators } from "./pair-candidates.js";
-import { groupKey } from "./partition.js";
 import { adjectiveEnding, fusedPrepositions, phraseWindow } from "./phrase.js";
 import type { RouteKey } from "./routes.js";
 import type { FixedRoute } from "./routing.js";

@@ -23,8 +23,8 @@ import {
 	slotId,
 } from "../../../../src/segment/de/nomination.js";
 import { oldSpellingCorrelators } from "../../../../src/segment/de/pair-candidates.js";
-import { argmaxBesideNone } from "../../../../src/segment/de/partition.js";
 import { sayingSpans } from "../../../../src/segment/de/saying-spans.js";
+import { argmaxBesideNone } from "../../../../src/segment/partition.js";
 import type { Connection, Edge } from "../../harness/stages.js";
 import type { ReferenceFloors } from "./reference.js";
 

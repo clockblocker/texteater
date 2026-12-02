@@ -9,11 +9,11 @@ import type { Questions } from "@typesafe-ai/sdk";
 import { isRecord } from "common-utils";
 import { variantIdOf } from "dumrel";
 import type * as Dumrel from "dumrel/types";
-import { selectionText } from "../../../src/knowledge/de/licence-judge.js";
 import {
 	dimensionParts,
 	markerForms,
 } from "../../../src/knowledge/de/licence-prompts.js";
+import { selectionText } from "../../../src/knowledge/licence-judge.js";
 import type { Answers } from "../../../src/segment/ask.js";
 import { goldKnowledgeWritten, knowledgeOracle } from "../knowledge/oracle.js";
 import type { GoldOracle } from "../resolve-grammar/models.js";

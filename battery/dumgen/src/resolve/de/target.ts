@@ -12,6 +12,7 @@ import type {
 	SegmentedSentence,
 	Unit,
 } from "../../segment/segmented-sentence.js";
+import { validateUnitSegments } from "../target.js";
 import { type TableSpelling, tableSpelling } from "./member-spelling.js";
 
 export type Member = {
@@ -57,20 +58,11 @@ export function targetOf(
 	route: Route,
 ): Target {
 	const { segments } = sentence;
-	if (unit.segments.length === 0) throw Error("A unit has a Segment");
-	const members = unit.segments.map((segment, position): Member => {
-		const value = segments[segment];
-		if (
-			value?.kind !== "ResolvableText" ||
-			(position > 0 && segment <= (unit.segments[position - 1] ?? -1))
-		)
-			throw Error(
-				"A unit's Segments are ascending ResolvableText Segments of its Sentence",
-			);
-		return {
+	const members = validateUnitSegments(sentence, unit).map(
+		({ position, segment, text }): Member => ({
 			position,
 			segment,
-			text: value.text,
+			text,
 			spelling: tableSpelling(
 				segments,
 				unit.segments,
@@ -78,9 +70,9 @@ export function targetOf(
 				route.family === "Lexeme" &&
 					(route.kind === "VERB" || route.kind === "ADV"),
 			),
-			ref: `\`members.m${position}\` (${JSON.stringify(value.text)})`,
-		};
-	});
+			ref: `\`members.m${position}\` (${JSON.stringify(text)})`,
+		}),
+	);
 	// A later piece of a fused word the unit holds whole joins the piece
 	// before it (zur), and so does a piece of a split word whose member
 	// before it is a piece of the same word (ab … spannen of abzuspannen).

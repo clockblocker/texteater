@@ -27,7 +27,6 @@ import type * as Dumrel from "dumrel/types";
 import * as Effect from "effect/Effect";
 import { choice, choiceOf } from "../../segment/ask.js";
 import { withoutReflexive } from "../../segment/de/candidates.js";
-import type { GermanKnowledgeChange } from "../types.js";
 import {
 	type AspectContext,
 	type AspectError,
@@ -36,7 +35,8 @@ import {
 	KnowledgeUnresolved,
 	unusable,
 	write,
-} from "./context.js";
+} from "../context.js";
+import type { KnowledgeChange } from "../types.js";
 import { produceParticipleSource } from "./participle-source.js";
 import { shared } from "./prompts.js";
 import { isConversionOf, isShorteningOf } from "./source-letters.js";
@@ -111,10 +111,10 @@ const unresolved = (message: string) => new KnowledgeUnresolved({ message });
 
 /** A conversion's, clipping's or acronym's Source: Luna writes the base, code and jev check it. */
 const produceBaseSource = (
-	context: AspectContext,
+	context: AspectContext<"de">,
 	word: string,
 	type: "Conversion" | "Clipping" | "Acronym",
-): Effect.Effect<GermanKnowledgeChange[], AspectError> =>
+): Effect.Effect<KnowledgeChange<"de">[], AspectError> =>
 	Effect.gen(function* () {
 		const shortening = type !== "Conversion";
 		const target = yield* write(
@@ -172,8 +172,8 @@ const produceBaseSource = (
  * the participle's stage or the base's writes and checks it.
  */
 export const produceSource = (
-	context: AspectContext,
-): Effect.Effect<GermanKnowledgeChange[], AspectError> =>
+	context: AspectContext<"de">,
+): Effect.Effect<KnowledgeChange<"de">[], AspectError> =>
 	Effect.gen(function* () {
 		const word = context.lemma.canonicalForm;
 		if (/\s/u.test(word)) return [];

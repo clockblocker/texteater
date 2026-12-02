@@ -1,0 +1,403 @@
+/**
+ * Language-neutral orchestration of `knowledge.produce` (#883): validates
+ * input and stored Paradigm, checks Dumrel's Knowledge Policy, builds
+ * aspect and Paradigm jobs through a language's hooks, short-circuits
+ * Closed Routes and authored Readings to `CatalogMiss`, publishes each
+ * aspect's Knowledge changes serially via `onContribution`, and collects
+ * outputs in job order (#1122).
+ */
+import { authoredReading, closedRoute } from "dumcorpus/inventories";
+import { lemmaIdentityKey, readingIdentityKey, routeOf } from "dumling";
+import type * as Dumling from "dumling/types";
+import {
+	dimensionIdValues,
+	directSemanticRelationValues,
+	parseLemmaParadigm,
+	selectKnowledge,
+	translationLanguageValues,
+} from "dumrel";
+import type * as Dumrel from "dumrel/types";
+import * as Effect from "effect/Effect";
+import * as Semaphore from "effect/Semaphore";
+import type { CallLog } from "../call.js";
+import type { Jev } from "../jev-call.js";
+import type { Luna } from "../luna-call.js";
+import type { MarkTargetSegment } from "../resolve/reading-helpers.js";
+import type { SegmentLanguage } from "../segment/segmented-sentence.js";
+import {
+	type AspectContext,
+	type AspectError,
+	aspectContext,
+	type StoredParadigm,
+	validateOccurrenceTarget,
+} from "./context.js";
+import type {
+	KnowledgeAspect,
+	KnowledgeChange,
+	KnowledgeFailure,
+	KnowledgeOrigin,
+	KnowledgeProduction,
+	PendingRelation,
+	ProduceKnowledgeInput,
+} from "./types.js";
+
+/** What one aspect brings back once it ran. */
+type AspectOutput<L extends SegmentLanguage = SegmentLanguage> = {
+	readonly changes: readonly KnowledgeChange<L>[];
+	readonly paradigmChanges?: readonly Dumrel.ParadigmChange[];
+	readonly pendingRelations?: readonly PendingRelation<L>[];
+	readonly failures?: readonly KnowledgeFailure[];
+};
+
+/** A Knowledge aspect, or a Variation Dimension of the Lemma Paradigm. */
+type JobAspect = KnowledgeAspect | Dumrel.DimensionId;
+
+/**
+ * One aspect, one translation language or one Variation Dimension to
+ * produce. A job that fills more from the same call names them `alongside`,
+ * and fails for each of them.
+ */
+export type ProductionJob<L extends SegmentLanguage = SegmentLanguage> = {
+	readonly aspect: JobAspect;
+	readonly alongside?: readonly JobAspect[];
+	readonly leaf?: string;
+	readonly run: Effect.Effect<AspectOutput<L>, AspectError>;
+};
+
+/** Language-owned aspect producers and sentence marker plugged into `produceKnowledgeWith`. */
+export type KnowledgeProductionHooks<
+	L extends SegmentLanguage = SegmentLanguage,
+> = {
+	readonly markTargetInSentence: (
+		segments: readonly MarkTargetSegment[],
+		target: readonly number[],
+	) => string;
+	readonly produceTranscription: (
+		context: AspectContext<L>,
+	) => Effect.Effect<readonly KnowledgeChange<L>[], AspectError>;
+	readonly produceDefinition: (
+		context: AspectContext<L>,
+	) => Effect.Effect<readonly KnowledgeChange<L>[], AspectError>;
+	readonly produceTranslation: (
+		context: AspectContext<L>,
+		language: Dumrel.TranslationLanguage,
+	) => Effect.Effect<readonly KnowledgeChange<L>[], AspectError>;
+	readonly produceRelations: (
+		context: AspectContext<L>,
+		relations: readonly Dumrel.DirectSemanticRelation[],
+	) => Effect.Effect<readonly PendingRelation<L>[], AspectError>;
+	readonly produceValency: (
+		context: AspectContext<L>,
+		origin: KnowledgeOrigin,
+	) => Effect.Effect<AspectOutput<L>, AspectError>;
+	readonly produceSource: (
+		context: AspectContext<L>,
+	) => Effect.Effect<readonly KnowledgeChange<L>[], AspectError>;
+	readonly produceLocutionType: (
+		context: AspectContext<L>,
+	) => Effect.Effect<readonly KnowledgeChange<L>[], AspectError>;
+	readonly produceSayingType: (
+		context: AspectContext<L>,
+	) => Effect.Effect<readonly KnowledgeChange<L>[], AspectError>;
+	readonly produceFormulaRole: (
+		context: AspectContext<L>,
+	) => Effect.Effect<readonly KnowledgeChange<L>[], AspectError>;
+	readonly paradigmJobsOf: (
+		context: AspectContext<L>,
+		dimensions: readonly Dumrel.DimensionId[],
+		origin: KnowledgeOrigin,
+		skipped: string[],
+	) => readonly ProductionJob<L>[];
+};
+
+const aspectsOf = <L extends SegmentLanguage>(
+	job: ProductionJob<L>,
+): readonly JobAspect[] => [job.aspect, ...(job.alongside ?? [])];
+
+const requestAspects = new Set<string>([
+	"transcription",
+	"definition",
+	"translations",
+	"semanticRelations",
+	"valency",
+	"source",
+	"locutionType",
+	"sayingType",
+	"formulaRole",
+]);
+
+const changesOnly = <L extends SegmentLanguage>(
+	run: Effect.Effect<readonly KnowledgeChange<L>[], AspectError>,
+): Effect.Effect<AspectOutput<L>, AspectError> =>
+	Effect.map(run, (changes) => ({ changes }));
+
+/** The jobs a request asks for that the route applies, in the request's order. */
+function jobsOf<L extends SegmentLanguage>(
+	hooks: KnowledgeProductionHooks<L>,
+	context: AspectContext<L>,
+	request: Dumrel.KnowledgeRequestMask,
+	applicable: Dumrel.KnowledgeRequestMask,
+	origin: KnowledgeOrigin,
+): { readonly jobs: ProductionJob<L>[]; readonly skipped: string[] } {
+	const jobs: ProductionJob<L>[] = [];
+	const skipped: string[] = [];
+	for (const [aspect, selection] of Object.entries(request)) {
+		if (!(aspect in applicable)) {
+			skipped.push(aspect);
+			continue;
+		}
+		switch (aspect) {
+			case "transcription":
+				jobs.push({
+					aspect,
+					run: changesOnly(hooks.produceTranscription(context)),
+				});
+				break;
+			case "definition":
+				jobs.push({
+					aspect,
+					run: changesOnly(hooks.produceDefinition(context)),
+				});
+				break;
+			case "translations":
+				for (const language of Object.keys(selection ?? {})) {
+					const known = translationLanguageValues.find(
+						(value) => value === language,
+					);
+					if (
+						known === undefined ||
+						!(known in (applicable.translations ?? {}))
+					) {
+						skipped.push(`${aspect}.${language}`);
+						continue;
+					}
+					jobs.push({
+						aspect,
+						leaf: known,
+						run: changesOnly(
+							hooks.produceTranslation(context, known),
+						),
+					});
+				}
+				break;
+			case "semanticRelations": {
+				const relations = Object.keys(selection ?? {}).flatMap(
+					(relation) => {
+						const direct = directSemanticRelationValues.find(
+							(value) => value === relation,
+						);
+						if (
+							direct === undefined ||
+							!(direct in (applicable.semanticRelations ?? {}))
+						) {
+							skipped.push(`${aspect}.${relation}`);
+							return [];
+						}
+						return [direct];
+					},
+				);
+				if (relations.length > 0)
+					jobs.push({
+						aspect,
+						run: Effect.map(
+							hooks.produceRelations(context, relations),
+							(pendingRelations) => ({
+								changes: [],
+								pendingRelations,
+							}),
+						),
+					});
+				break;
+			}
+			case "valency":
+				jobs.push({
+					aspect,
+					run: hooks.produceValency(context, origin),
+				});
+				break;
+			case "source":
+				jobs.push({
+					aspect,
+					run: changesOnly(hooks.produceSource(context)),
+				});
+				break;
+			case "locutionType":
+				jobs.push({
+					aspect,
+					run: changesOnly(hooks.produceLocutionType(context)),
+				});
+				break;
+			case "sayingType":
+				jobs.push({
+					aspect,
+					run: changesOnly(hooks.produceSayingType(context)),
+				});
+				break;
+			case "formulaRole":
+				jobs.push({
+					aspect,
+					run: changesOnly(hooks.produceFormulaRole(context)),
+				});
+				break;
+		}
+	}
+	return { jobs, skipped };
+}
+
+/** An aspect's error as its failure value. */
+const failureOf = <L extends SegmentLanguage>(
+	job: ProductionJob<L>,
+	aspect: JobAspect,
+	error: AspectError,
+): KnowledgeFailure => ({
+	aspect,
+	...(job.leaf !== undefined
+		? { leaf: job.leaf }
+		: error._tag === "KnowledgeUnresolved" && error.leaf !== undefined
+			? { leaf: error.leaf }
+			: {}),
+	code: error._tag === "KnowledgeUnresolved" ? "Unresolved" : error._tag,
+	message: error.message,
+});
+
+/** Why the input is bad, if it is: a Defect, raised before anything is asked. */
+function badInput<E, L extends SegmentLanguage>(
+	input: ProduceKnowledgeInput<E, L>,
+): string | undefined {
+	const occurrenceError = validateOccurrenceTarget(input);
+	if (occurrenceError !== undefined) return occurrenceError;
+	if (input.origin !== "New" && input.origin !== "TopUp")
+		return `origin is New or TopUp, not ${JSON.stringify(input.origin)}`;
+	for (const aspect of Object.keys(input.request))
+		if (!requestAspects.has(aspect))
+			return `The request names no Knowledge aspect ${aspect}`;
+	for (const dimension of input.paradigm?.dimensions ?? [])
+		if (!(dimensionIdValues as readonly string[]).includes(dimension))
+			return `The paradigm request names no Variation Dimension ${dimension}`;
+	return undefined;
+}
+
+/**
+ * The stored Paradigm the input brings, checked by Dumrel against the
+ * Lemma and its Readings, the produced one added when the host left it
+ * out; or why it is bad input.
+ */
+function storedParadigmOf<E, L extends SegmentLanguage>(
+	input: ProduceKnowledgeInput<E, L>,
+): StoredParadigm<L> | string {
+	const { reading } = input;
+	const siblings = input.paradigm?.readings ?? [];
+	for (const sibling of siblings)
+		if (lemmaIdentityKey(sibling.lemma) !== lemmaIdentityKey(reading.lemma))
+			return "A paradigm Reading is of another Lemma than the Reading";
+	const key = readingIdentityKey(reading);
+	const readings: Dumling.Reading<L>[] = [
+		reading,
+		...siblings.filter((sibling) => readingIdentityKey(sibling) !== key),
+	];
+	const parsed = parseLemmaParadigm({
+		lemma: reading.lemma,
+		paradigm: input.paradigm?.stored ?? { dimensions: {} },
+		readings,
+	});
+	if (!parsed.success)
+		return `The stored Paradigm is no Paradigm of the Lemma and its Readings: ${parsed.error.message.slice(0, 200)}`;
+	return { paradigm: parsed.value, readings };
+}
+
+export const produceKnowledgeWith = <
+	E,
+	L extends SegmentLanguage = SegmentLanguage,
+>(
+	hooks: KnowledgeProductionHooks<L>,
+	input: ProduceKnowledgeInput<E, L>,
+): Effect.Effect<KnowledgeProduction<L>, E, Jev | Luna | CallLog> =>
+	Effect.gen(function* () {
+		const problem = badInput(input);
+		if (problem) return yield* Effect.die(Error(problem));
+		const stored = storedParadigmOf(input);
+		if (typeof stored === "string") return yield* Effect.die(Error(stored));
+		const { reading, attestation, request } = input;
+		const { language, family, kind } = reading.lemma;
+		const selected = selectKnowledge({ route: routeOf(reading.lemma) });
+		if (!selected.success)
+			return yield* Effect.die(
+				Error(`No ${language} Knowledge Policy for ${family} ${kind}`),
+			);
+		const context = yield* aspectContext(
+			reading,
+			attestation,
+			hooks.markTargetInSentence(
+				input.sentence.segments,
+				input.sentence.target,
+			),
+			stored,
+		);
+		const { jobs, skipped } = jobsOf(
+			hooks,
+			context,
+			request,
+			selected.value,
+			input.origin,
+		);
+		jobs.push(
+			...hooks.paradigmJobsOf(
+				context,
+				input.paradigm?.dimensions ?? [],
+				input.origin,
+				skipped,
+			),
+		);
+		if (skipped.length > 0)
+			context.log.event({ name: "SkippedAspects", data: { skipped } });
+		// Authored Knowledge is tf-demo's to attach (ADR 0021).
+		if (closedRoute(reading.lemma) || authoredReading(reading))
+			return {
+				changes: [],
+				paradigmChanges: [],
+				pendingRelations: [],
+				failures: jobs.flatMap((job) =>
+					aspectsOf(job).map((aspect) => ({
+						aspect,
+						...(job.leaf === undefined ? {} : { leaf: job.leaf }),
+						code: "CatalogMiss",
+						message: `The authored ${family} ${kind} ${reading.lemma.canonicalForm} has no reviewed ${aspect}`,
+					})),
+				),
+			};
+		const publication = Semaphore.makeUnsafe(1);
+		const publish = (contribution: readonly KnowledgeChange<L>[]) =>
+			input.onContribution === undefined || contribution.length === 0
+				? Effect.void
+				: publication.withPermits(1)(
+						input.onContribution(contribution),
+					);
+		// Effect.forEach keeps the input order, so the result reads in job
+		// order however the jobs finish (#1122).
+		const outputs = yield* Effect.forEach(
+			jobs,
+			(job) =>
+				job.run.pipe(
+					Effect.catch((error: AspectError) =>
+						Effect.succeed<AspectOutput<L>>({
+							changes: [],
+							failures: aspectsOf(job).map((aspect) =>
+								failureOf(job, aspect, error),
+							),
+						}),
+					),
+					Effect.tap((output) => publish(output.changes)),
+				),
+			{ concurrency: "unbounded" },
+		);
+		return {
+			changes: outputs.flatMap((output) => output.changes),
+			paradigmChanges: outputs.flatMap(
+				(output) => output.paradigmChanges ?? [],
+			),
+			pendingRelations: outputs.flatMap(
+				(output) => output.pendingRelations ?? [],
+			),
+			failures: outputs.flatMap((output) => output.failures ?? []),
+		};
+	});

@@ -5,6 +5,8 @@
  * reads its table to cut them, and a host reads it for the surfaces.
  */
 
+import type * as Dumling from "dumling/types";
+
 /** One Segment of a fused word: the letters shown and the surface they stand for. */
 type FusionComponent = {
 	/** The letters of the source word this Segment displays; may be empty for a component with no letters of its own. */
@@ -87,7 +89,7 @@ export type AbbreviationEntry = {
 };
 
 export type FusionTable = {
-	readonly language: "de" | "en";
+	readonly language: Dumling.Language;
 	readonly fusions: readonly FusionEntry[];
 	readonly clitics: readonly CliticEntry[];
 	readonly abbreviations: readonly AbbreviationEntry[];

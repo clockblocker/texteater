@@ -6,12 +6,12 @@ import {
 	authoredInventory,
 	germanInventory,
 } from "../../../src/segment/de/inventory.js";
-import { partitionOf } from "../../../src/segment/de/partition.js";
 import { sentenceOf } from "../../../src/segment/de/sentence.js";
 import {
 	productionUnitSettings,
 	type UnitSettings,
 } from "../../../src/segment/de/units.js";
+import { partitionOf } from "../../../src/segment/partition.js";
 import type { Segment } from "../../../src/segment/segmented-sentence.js";
 import { segmentsOf } from "../../lab/evaluation/spec-corpus/fixtures.js";
 import { fakeJudge, germanUnits, noul, picked, route } from "./fake-judge.js";

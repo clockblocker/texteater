@@ -51,6 +51,7 @@ import {
 } from "dumcorpus/inventories";
 import type * as Effect from "effect/Effect";
 import type { Answers, Ask, AskFailure } from "../ask.js";
+import { argmaxBesideNone, pairKey, partitionOf } from "../partition.js";
 import { askPlan, type Plan } from "../stage-graph.js";
 import {
 	type AssembledEdge,
@@ -65,7 +66,6 @@ import {
 } from "./candidates.js";
 import { boundPieces, type CodeRule } from "./code-rules.js";
 import { type Nomination, slotId } from "./nomination.js";
-import { argmaxBesideNone, pairKey, partitionOf } from "./partition.js";
 import type { Piece } from "./sentence.js";
 import {
 	asksPerfectAuxiliary,

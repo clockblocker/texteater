@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import type * as Dumling from "dumling/types";
 import * as Effect from "effect/Effect";
 import { operations } from "../../src/operations.js";
-import { withReflexiveMarker } from "../../src/resolve/reading.js";
+import { withReflexiveMarker } from "../../src/resolve/reading-helpers.js";
 import type { ResolveReadingInput } from "../../src/resolve/types.js";
 import type { Unit } from "../../src/segment/segmented-sentence.js";
 import { liveOver } from "../live-over.js";

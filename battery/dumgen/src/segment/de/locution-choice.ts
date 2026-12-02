@@ -37,6 +37,12 @@
 import type { Questions } from "@typesafe-ai/sdk";
 import type * as Effect from "effect/Effect";
 import type { Answers, Ask, AskFailure } from "../ask.js";
+import {
+	argmaxBesideNone,
+	groupKey,
+	partitionOf,
+	pieceGroupMap,
+} from "../partition.js";
 import { askPlan, type Plan } from "../stage-graph.js";
 import {
 	type AssembledEdge,
@@ -57,12 +63,6 @@ import {
 	withoutFreeMembers,
 } from "./member-check.js";
 import { type Nomination, reaskedIdiomId, slotId } from "./nomination.js";
-import {
-	argmaxBesideNone,
-	groupKey,
-	partitionOf,
-	pieceGroupMap,
-} from "./partition.js";
 
 export { wordingOf } from "./fixed-member.js";
 

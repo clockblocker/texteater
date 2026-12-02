@@ -45,6 +45,12 @@
 import type { Questions } from "@typesafe-ai/sdk";
 import type * as Effect from "effect/Effect";
 import { type Answers, type Ask, type AskFailure, choice } from "../ask.js";
+import {
+	argmaxBesideNone,
+	pairKey,
+	partitionOf,
+	pieceGroupMap,
+} from "../partition.js";
 import { askPlan, type Plan } from "../stage-graph.js";
 import {
 	type AssembledEdge,
@@ -61,12 +67,6 @@ import {
 	governmentFamilies,
 } from "./government-flags.js";
 import type { Nomination } from "./nomination.js";
-import {
-	argmaxBesideNone,
-	pairKey,
-	partitionOf,
-	pieceGroupMap,
-} from "./partition.js";
 import type { Piece } from "./sentence.js";
 
 export {

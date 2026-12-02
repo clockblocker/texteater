@@ -17,14 +17,14 @@ import type * as Dumrel from "dumrel/types";
 import * as Effect from "effect/Effect";
 import { choice, choiceOf } from "../../segment/ask.js";
 import { withoutReflexive } from "../../segment/de/candidates.js";
-import type { GermanPendingRelation } from "../types.js";
 import {
 	type AspectContext,
 	type AspectError,
 	judgeState,
 	textsOf,
 	write,
-} from "./context.js";
+} from "../context.js";
+import type { PendingRelation } from "../types.js";
 import {
 	kindDefinitions,
 	relationCandidates,
@@ -90,7 +90,7 @@ function shadowOf(
 	family: "Lexeme" | "Locution" | "Saying",
 	kind: string,
 	canonicalForm: string,
-): GermanPendingRelation["target"] | undefined {
+): PendingRelation<"de">["target"] | undefined {
 	if (family === "Saying")
 		return kind === "Saying"
 			? { language: "de", family, kind, canonicalForm }
@@ -148,7 +148,7 @@ function kindQuestion(
 
 /** The judge's state: the Reading, the policy and every definition, once. */
 function judgmentState(
-	context: AspectContext,
+	context: AspectContext<"de">,
 	candidates: readonly string[],
 	relations: readonly Dumrel.DirectSemanticRelation[],
 	families: ReadonlySet<string>,
@@ -180,7 +180,7 @@ function judgmentState(
 /** One claim the judge made, with the confidence it ranks by. */
 type Claim = {
 	readonly relation: Dumrel.DirectSemanticRelation;
-	readonly target: GermanPendingRelation["target"];
+	readonly target: PendingRelation<"de">["target"];
 	readonly confidence: number;
 };
 
@@ -189,9 +189,9 @@ type Claim = {
  * the judge kept, at most three per relation.
  */
 export const produceRelations = (
-	context: AspectContext,
+	context: AspectContext<"de">,
 	relations: readonly Dumrel.DirectSemanticRelation[],
-): Effect.Effect<GermanPendingRelation[], AspectError> =>
+): Effect.Effect<PendingRelation<"de">[], AspectError> =>
 	Effect.gen(function* () {
 		const source = context.lemma;
 		const written = yield* write(
@@ -289,7 +289,7 @@ export const produceRelations = (
 				.sort((left, right) => right.confidence - left.confidence)
 				.slice(0, maxPerRelation)
 				.map(
-					({ target }): GermanPendingRelation => ({
+					({ target }): PendingRelation<"de"> => ({
 						relation,
 						target,
 					}),

@@ -44,10 +44,8 @@ import type { LunaBatch } from "../../../src/luna-batch.js";
 import { LunaTransport } from "../../../src/luna-call.js";
 import type { OperationTrace } from "../../../src/operation-trace.js";
 import { operations } from "../../../src/operations.js";
-import {
-	draftsEmojiDescription,
-	markedSentence,
-} from "../../../src/resolve/reading.js";
+import { markGermanTarget as markedSentence } from "../../../src/resolve/de/reading.js";
+import { draftsEmojiDescription } from "../../../src/resolve/reading-helpers.js";
 import { type JevAsk, pinnedJevModel } from "../../../src/segment/jev.js";
 import {
 	type CaseFilter,

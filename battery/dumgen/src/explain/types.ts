@@ -4,6 +4,8 @@
  * answer may name; out come the candidates the pronoun refers to.
  */
 
+import type { SegmentLanguage } from "../segment/segmented-sentence.js";
+
 /** One Segment of a passage Sentence, numbered as the host numbers it. */
 type PassageSegment = {
 	readonly index: number;
@@ -25,8 +27,8 @@ export type PassageSentence = {
 };
 
 export type ExplainPronounInput = {
-	/** The passage's language; German (`de`) only, so far. */
-	readonly language: "de";
+	/** The passage's language (any registered `SegmentLanguage`). */
+	readonly language: SegmentLanguage;
 	/** The context before the pronoun, then the pronoun's Sentence, last. */
 	readonly passage: readonly PassageSentence[];
 	/** The pronoun's Segments, by `index` in the last Sentence. */

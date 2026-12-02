@@ -4,10 +4,10 @@
  * family (see that module for what each family means).
  */
 
+import { argmaxBesideNone, pieceGroupMap } from "../partition.js";
 import { type Membership, openPiecePredicate } from "./assembly.js";
 import { boundPieces, type CodeRule } from "./code-rules.js";
 import { type Nomination, reaskedIdiomId, slotId } from "./nomination.js";
-import { argmaxBesideNone, pieceGroupMap } from "./partition.js";
 import { governorShares, opensPhrase } from "./phrase.js";
 import type { Piece } from "./sentence.js";
 

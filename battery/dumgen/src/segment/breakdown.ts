@@ -22,7 +22,10 @@ import * as Effect from "effect/Effect";
 import type { CallLog } from "../call.js";
 import type { Jev } from "../jev-call.js";
 import { stageAsk } from "../jev-call.js";
-import { languageModuleOf } from "../language-module.js";
+import {
+	languageModuleOf,
+	unsupportedLanguageMessage,
+} from "../language-module.js";
 import { Languages } from "../languages.js";
 import type { AskFailure } from "./ask.js";
 import {
@@ -37,11 +40,16 @@ const moduleOf = Effect.fnUntraced(function* (
 	operation: string,
 	reading: Dumling.Reading,
 ) {
-	const module = languageModuleOf(yield* Languages, reading.lemma.language);
+	const modules = yield* Languages;
+	const module = languageModuleOf(modules, reading.lemma.language);
 	if (module === undefined)
 		return yield* Effect.die(
 			Error(
-				`${operation} breaks German ("de") Readings down only, not ${JSON.stringify(reading.lemma.language)}`,
+				unsupportedLanguageMessage(
+					operation,
+					modules,
+					reading.lemma.language,
+				),
 			),
 		);
 	return module;

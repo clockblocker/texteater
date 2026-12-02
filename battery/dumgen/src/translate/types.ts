@@ -6,10 +6,11 @@
  */
 import type * as Dumrel from "dumrel/types";
 import type { NeighbourSentences } from "../resolve/types.js";
+import type { SegmentLanguage } from "../segment/segmented-sentence.js";
 
 export type TranslateSentenceInput = {
-	/** The Sentence's language; German (`de`) only, so far. */
-	readonly language: "de";
+	/** The Sentence's language (any registered `SegmentLanguage`). */
+	readonly language: SegmentLanguage;
 	/** The Sentence's text, as the host shows it. */
 	readonly sentence: string;
 	/** The Dumrel translation language to translate it into. */

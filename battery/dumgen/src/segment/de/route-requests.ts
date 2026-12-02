@@ -20,6 +20,7 @@ import {
 	choiceOf,
 	noul,
 } from "../ask.js";
+import { argmax, groupKey, type Partition } from "../partition.js";
 import { askPlan, type Plan } from "../stage-graph.js";
 import {
 	articleHosts,
@@ -34,7 +35,6 @@ import { isAbbreviationPiece } from "./candidates.js";
 import { closedClassQuestion } from "./closed-class.js";
 import type { GermanInventory, IdentityCandidate } from "./inventory.js";
 import type { Nomination } from "./nomination.js";
-import { argmax, groupKey, type Partition } from "./partition.js";
 import { fusedPrepositions } from "./phrase.js";
 import {
 	allRoutes,
