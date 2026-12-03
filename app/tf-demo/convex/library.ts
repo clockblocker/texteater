@@ -41,6 +41,12 @@ const PREVIEW_LENGTH = 280;
  */
 const E2E_SUBMISSION_KEY_PREFIX = "e2e:";
 
+/**
+ * The submissionKey prefix of curated Shelf entries (`shelf:v1:...`). The
+ * Library presents them in the Shelf above user-added Stored texts.
+ */
+const SHELF_SUBMISSION_KEY_PREFIX = "shelf:";
+
 const readingStatusValidator = v.union(
 	v.literal("NotStarted"),
 	v.literal("InProgress"),
@@ -51,9 +57,11 @@ const codexEntryValidator = v.union(
 	v.object({
 		kind: v.literal("Section"),
 		sectionId: v.id("sections"),
+		language: v.optional(languageValidator),
 		title: v.string(),
 		status: readingStatusValidator,
 		fixture: v.optional(v.literal(true)),
+		shelf: v.optional(v.literal(true)),
 	}),
 	v.object({
 		kind: v.literal("Scroll"),
@@ -66,6 +74,7 @@ const codexEntryValidator = v.union(
 		createdAt: v.number(),
 		status: readingStatusValidator,
 		fixture: v.optional(v.literal(true)),
+		shelf: v.optional(v.literal(true)),
 	}),
 );
 
@@ -87,20 +96,44 @@ function fixtureFlag(submissionKey: string | undefined) {
 		: {};
 }
 
+function shelfFlag(submissionKey: string | undefined) {
+	return submissionKey?.startsWith(SHELF_SUBMISSION_KEY_PREFIX)
+		? { shelf: true as const }
+		: {};
+}
+
+async function sectionLanguage(ctx: QueryCtx, section: Doc<"sections">) {
+	if (section.language) return section.language;
+	const firstScroll = await ctx.db
+		.query("scrolls")
+		.withIndex("by_placement", (q) =>
+			q.eq("placement.sectionId", section._id),
+		)
+		.first();
+	return firstScroll?.language;
+}
+
 async function projectItem(
 	ctx: QueryCtx,
 	visitorId: string,
 	item: CodexItem,
 	nextSibling?: CodexItem | null,
 ) {
-	if (item.kind === "Section")
+	if (item.kind === "Section") {
+		const [status, language] = await Promise.all([
+			sectionStatus(ctx, visitorId, item.doc),
+			sectionLanguage(ctx, item.doc),
+		]);
 		return {
 			kind: "Section" as const,
 			sectionId: item.doc._id,
+			...(language ? { language } : {}),
 			title: item.doc.title,
-			status: await sectionStatus(ctx, visitorId, item.doc),
+			status,
 			...fixtureFlag(item.doc.submissionKey),
+			...shelfFlag(item.doc.submissionKey),
 		};
+	}
 	const scroll = item.doc;
 	const [title, status] = await Promise.all([
 		scrollLabel(ctx, scroll, nextSibling),
@@ -118,6 +151,7 @@ async function projectItem(
 		createdAt: scroll._creationTime,
 		status,
 		...fixtureFlag(scroll.submissionKey),
+		...shelfFlag(scroll.submissionKey),
 	};
 }
 
