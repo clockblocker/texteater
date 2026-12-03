@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -80,6 +80,7 @@ const childEnv: NodeJS.ProcessEnv = {
 	...process.env,
 	PATH: minimalPath,
 	TF_DESKTOP_SMOKE_TEST: "1",
+	TYPESAFE_API_KEY: "smoke-test-dummy-typesafe-key",
 };
 delete childEnv.ELECTRON_RUN_AS_NODE;
 
@@ -203,6 +204,86 @@ try {
 	}
 	process.stdout.write(
 		`[smoke] "use node" action textFileIntake:submitTextFile OK: ${JSON.stringify(intakeResult)}\n`,
+	);
+
+	// 3. Verify "use node" action sees TYPESAFE_API_KEY synced before start_push
+	// (must NOT report "TYPESAFE_API_KEY is missing").
+	const submitResult = (await callConvex(
+		convexUrl,
+		"/api/action",
+		"orchestration:submitText",
+		{
+			submissionKey: "smoke-env-check",
+			sourceText: "Hallo Welt.",
+			visitorId: "smoke-test-visitor",
+			language: "de",
+		},
+	)) as { status: string; message?: string };
+	if (submitResult.message?.includes("TYPESAFE_API_KEY is missing")) {
+		throw new Error(
+			`Node action did not see synced TYPESAFE_API_KEY: ${JSON.stringify(submitResult)}`,
+		);
+	}
+	process.stdout.write(
+		`[smoke] "use node" env propagation verified (saw TYPESAFE_API_KEY, status=${submitResult.status})\n`,
+	);
+
+	// 4. Verify graceful shutdown tears down both convex-local-backend and any
+	// local.cjs Node action executor subprocesses without needing SIGKILL.
+	const exitOutcome = await new Promise<{
+		readonly exitedCleanly: boolean;
+		readonly code: number | null;
+		readonly signal: NodeJS.Signals | null;
+	}>((resolveExit) => {
+		if (child.exitCode !== null || child.signalCode !== null) {
+			resolveExit({
+				exitedCleanly: true,
+				code: child.exitCode,
+				signal: child.signalCode,
+			});
+			return;
+		}
+		const killTimer = setTimeout(() => {
+			if (child.exitCode === null) child.kill("SIGKILL");
+			resolveExit({
+				exitedCleanly: false,
+				code: null,
+				signal: "SIGKILL",
+			});
+		}, 5_000);
+		child.once("exit", (code, signal) => {
+			clearTimeout(killTimer);
+			resolveExit({ exitedCleanly: true, code, signal });
+		});
+		child.kill("SIGTERM");
+	});
+	if (!exitOutcome.exitedCleanly) {
+		throw new Error(
+			"Packaged app failed to exit gracefully within 5s after SIGTERM.",
+		);
+	}
+	if (process.platform !== "win32") {
+		// Brief settle so the OS finishes reaping exited children.
+		await new Promise((r) => setTimeout(r, 150));
+		const psOutput = execFileSync("ps", ["-eo", "pid=,command="], {
+			encoding: "utf8",
+		});
+		const leaked = psOutput
+			.split("\n")
+			.map((line) => line.trim())
+			.filter(
+				(line) =>
+					line.includes(userDataDir) ||
+					(line.includes(executable) && line.includes("local.cjs")),
+			);
+		if (leaked.length > 0) {
+			throw new Error(
+				`Orphaned background processes remained after app shutdown:\n${leaked.join("\n")}`,
+			);
+		}
+	}
+	process.stdout.write(
+		`[smoke] Clean shutdown verified (code=${exitOutcome.code}, signal=${exitOutcome.signal}, 0 leaked background processes)\n`,
 	);
 } catch (error) {
 	const logPath = join(userDataDir, "logs", "convex-backend.log");

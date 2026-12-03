@@ -19,9 +19,33 @@ import {
 	pushCompiledBundle,
 	syncConvexEnvironmentVariables,
 } from "./convex-deployer.ts";
+import {
+	killProcessTreeSync,
+	processTreeSpawnOptions,
+	stopProcessTree,
+} from "./process-tree.ts";
 import type { DesktopSecretStore } from "./secret-store.ts";
 
 const execFileAsync = promisify(execFile);
+
+interface ActiveBackendHandle {
+	readonly stop: () => Promise<void>;
+	readonly forceKillSync: () => void;
+}
+
+const activeBackends = new Set<ActiveBackendHandle>();
+
+export async function stopAllLocalConvexBackends(): Promise<void> {
+	const handles = [...activeBackends];
+	await Promise.allSettled(handles.map((handle) => handle.stop()));
+}
+
+export function killAllLocalConvexBackendsSync(): void {
+	for (const handle of activeBackends) {
+		handle.forceKillSync();
+	}
+	activeBackends.clear();
+}
 
 const ISOLATE_MAX_USER_HEAP_SIZE = "134217728";
 const DEFAULT_INSTANCE_NAME = "textfresser-local";
@@ -158,34 +182,51 @@ async function waitForBackendReady(
 	cloudUrl: string,
 	child: ChildProcess,
 	timeoutMs: number,
+	signal?: AbortSignal,
 ): Promise<void> {
 	const deadline = Date.now() + timeoutMs;
 	const exitState: { reason: string | null } = { reason: null };
 
-	const onExit = (code: number | null, signal: NodeJS.Signals | null) => {
+	const onExit = (code: number | null, exitSignal: NodeJS.Signals | null) => {
 		exitState.reason =
 			code !== null
 				? `exit code ${code}`
-				: `signal ${signal ?? "unknown"}`;
+				: `signal ${exitSignal ?? "unknown"}`;
 	};
 	child.once("exit", onExit);
 
 	try {
 		while (Date.now() < deadline) {
+			if (signal?.aborted) {
+				throw new Error("Local Convex backend startup cancelled.");
+			}
 			if (exitState.reason !== null) {
 				throw new Error(
 					`convex-local-backend terminated before becoming ready (${exitState.reason}).`,
 				);
 			}
 			try {
-				const response = await fetch(`${cloudUrl}/version`);
+				const response = await fetch(`${cloudUrl}/version`, {
+					signal,
+				});
 				if (response.ok) return;
 			} catch {
-				// Backend not listening yet.
+				// Backend not listening yet (or aborted).
 			}
-			await new Promise((resolveDelay) =>
-				setTimeout(resolveDelay, HEALTHCHECK_INTERVAL_MS),
-			);
+			if (signal?.aborted) {
+				throw new Error("Local Convex backend startup cancelled.");
+			}
+			await new Promise<void>((resolveDelay) => {
+				const onAbort = () => {
+					clearTimeout(timer);
+					resolveDelay();
+				};
+				const timer = setTimeout(() => {
+					signal?.removeEventListener("abort", onAbort);
+					resolveDelay();
+				}, HEALTHCHECK_INTERVAL_MS);
+				signal?.addEventListener("abort", onAbort, { once: true });
+			});
 		}
 		throw new Error(
 			`Timed out waiting ${timeoutMs}ms for local Convex backend at ${cloudUrl}.`,
@@ -199,8 +240,12 @@ export async function startLocalConvexBackend(options: {
 	readonly paths: LocalConvexPaths;
 	readonly secretStore: DesktopSecretStore;
 	readonly onProgress?: (message: string) => void;
+	readonly signal?: AbortSignal;
 }): Promise<RunningLocalConvex> {
-	const { paths, secretStore, onProgress } = options;
+	const { paths, secretStore, onProgress, signal } = options;
+	if (signal?.aborted) {
+		throw new Error("Local Convex backend startup cancelled.");
+	}
 	if (!existsSync(paths.binaryPath)) {
 		throw new Error(
 			`Missing convex-local-backend binary at ${paths.binaryPath}`,
@@ -212,6 +257,9 @@ export async function startLocalConvexBackend(options: {
 		paths.binaryPath,
 		paths.userDataDir,
 	);
+	if (signal?.aborted) {
+		throw new Error("Local Convex backend startup cancelled.");
+	}
 
 	const cloudPort = await allocateFreeLoopbackPort();
 	const sitePort = await allocateFreeLoopbackPort();
@@ -238,7 +286,12 @@ export async function startLocalConvexBackend(options: {
 	const logStream = createWriteStream(join(logsDir, "convex-backend.log"), {
 		flags: "a",
 	});
-	logStream.write(
+	const writeLog = (line: string): void => {
+		if (!logStream.writableEnded && !logStream.destroyed) {
+			logStream.write(line);
+		}
+	};
+	writeLog(
 		`\n[${new Date().toISOString()}] Starting convex-local-backend on ${cloudUrl} (site ${siteUrl})\n`,
 	);
 
@@ -262,6 +315,7 @@ export async function startLocalConvexBackend(options: {
 		{
 			cwd: convexDir,
 			stdio: ["ignore", "pipe", "pipe"],
+			...processTreeSpawnOptions(),
 			env: {
 				...process.env,
 				PATH: pathEntries.join(delimiter),
@@ -273,30 +327,75 @@ export async function startLocalConvexBackend(options: {
 	child.stdout?.pipe(logStream);
 	child.stderr?.pipe(logStream);
 
-	let stopped = false;
-	const stop = async (): Promise<void> => {
-		if (stopped) return;
-		stopped = true;
-		if (child.exitCode === null && !child.killed) {
-			child.kill("SIGTERM");
-			await new Promise<void>((resolveStop) => {
-				const timer = setTimeout(() => {
-					if (child.exitCode === null) {
-						child.kill("SIGKILL");
-					}
-					resolveStop();
-				}, 4_000);
-				child.once("exit", () => {
-					clearTimeout(timer);
-					resolveStop();
-				});
-			});
-		}
-		logStream.end();
+	let stopPromise: Promise<void> | null = null;
+	const stop = (): Promise<void> => {
+		if (stopPromise) return stopPromise;
+		stopPromise = (async () => {
+			signal?.removeEventListener("abort", onAbort);
+			writeLog(
+				`[${new Date().toISOString()}] Stopping convex-local-backend (pid=${child.pid ?? "unknown"})\n`,
+			);
+			try {
+				await stopProcessTree(child);
+			} finally {
+				activeBackends.delete(handle);
+				writeLog(
+					`[${new Date().toISOString()}] Stopped convex-local-backend\n`,
+				);
+				logStream.end();
+			}
+		})();
+		return stopPromise;
 	};
 
+	const handle: ActiveBackendHandle = {
+		stop,
+		forceKillSync: () => {
+			killProcessTreeSync(child);
+		},
+	};
+	activeBackends.add(handle);
+
+	const onAbort = () => {
+		void stop();
+	};
+	signal?.addEventListener("abort", onAbort, { once: true });
+
+	if (signal?.aborted) {
+		await stop();
+		throw new Error("Local Convex backend startup cancelled.");
+	}
+
 	try {
-		await waitForBackendReady(cloudUrl, child, HEALTHCHECK_TIMEOUT_MS);
+		await waitForBackendReady(
+			cloudUrl,
+			child,
+			HEALTHCHECK_TIMEOUT_MS,
+			signal,
+		);
+
+		const syncEnv = async (): Promise<void> => {
+			const changes = secretStore.buildConvexEnvChanges();
+			const summary = changes
+				.map((c) => `${c.name}=${c.value === null ? "unset" : "set"}`)
+				.join(", ");
+			writeLog(
+				`[${new Date().toISOString()}] Syncing Convex env vars: ${summary}\n`,
+			);
+			await syncConvexEnvironmentVariables({
+				deploymentUrl: cloudUrl,
+				adminKey: state.adminKey,
+				changes,
+			});
+		};
+
+		// Sync env vars BEFORE pushing modules: start_push initializes the local
+		// Node action executor, which snapshots deployment env vars on first boot.
+		onProgress?.("Syncing API keys and flags...");
+		await syncEnv();
+		if (signal?.aborted) {
+			throw new Error("Local Convex backend startup cancelled.");
+		}
 
 		const pushResult = await pushCompiledBundle({
 			deploymentUrl: cloudUrl,
@@ -312,17 +411,6 @@ export async function startLocalConvexBackend(options: {
 				pushedBundleSha256: pushResult.sha256,
 			});
 		}
-
-		const syncEnv = async (): Promise<void> => {
-			await syncConvexEnvironmentVariables({
-				deploymentUrl: cloudUrl,
-				adminKey: state.adminKey,
-				changes: secretStore.buildConvexEnvChanges(),
-			});
-		};
-
-		onProgress?.("Syncing API keys and flags...");
-		await syncEnv();
 
 		return {
 			cloudUrl,

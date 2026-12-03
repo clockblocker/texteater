@@ -1,16 +1,21 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import * as Electron from "electron";
-import { SettingsUpdatePayloadSchema } from "../shared/config-schema.ts";
+import {
+	CONVEX_ENV_KEYS,
+	SettingsUpdatePayloadSchema,
+} from "../shared/config-schema.ts";
 import {
 	CONVEX_URL_ARG_PREFIX,
 	DESKTOP_IPC,
 	type SaveSettingsResult,
 } from "../shared/desktop-bridge.ts";
 import {
+	killAllLocalConvexBackendsSync,
 	type LocalConvexPaths,
 	type RunningLocalConvex,
 	startLocalConvexBackend,
+	stopAllLocalConvexBackends,
 } from "./convex-backend.ts";
 import { installApplicationMenu } from "./menu.ts";
 import {
@@ -20,6 +25,7 @@ import {
 } from "./protocol.ts";
 import { DesktopSecretStore } from "./secret-store.ts";
 import { createSettingsWindow } from "./settings-window.ts";
+import { readLoginShellEnv } from "./shell-env.ts";
 
 // Must run synchronously before app.whenReady().
 registerDesktopSchemePrivileges();
@@ -113,10 +119,89 @@ function buildSplashDataUrl(message: string): string {
 	return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 }
 
+type QuitPhase = "running" | "waiting" | "allowed";
+const SHUTDOWN_STALL_TIMEOUT_MS = 8_000;
+
 let mainWindow: Electron.BrowserWindow | null = null;
 let settingsWindow: Electron.BrowserWindow | null = null;
 let runningBackend: RunningLocalConvex | null = null;
-let isQuitting = false;
+let quitPhase: QuitPhase = "running";
+let quitStartedAt = 0;
+let isRestartingBackend = false;
+const shutdownController = new AbortController();
+
+function isShuttingDown(): boolean {
+	return quitPhase !== "running" || shutdownController.signal.aborted;
+}
+
+function destroyAllWindows(): void {
+	for (const win of Electron.BrowserWindow.getAllWindows()) {
+		if (!win.isDestroyed()) {
+			win.destroy();
+		}
+	}
+	mainWindow = null;
+	settingsWindow = null;
+}
+
+async function resolveMergedProcessEnv(): Promise<
+	Record<string, string | undefined>
+> {
+	const loginShellEnv =
+		process.env.TF_DESKTOP_SMOKE_TEST === "1"
+			? {}
+			: await readLoginShellEnv({ keys: CONVEX_ENV_KEYS });
+	const mergedEnv: Record<string, string | undefined> = {
+		...loginShellEnv,
+	};
+	for (const [key, value] of Object.entries(process.env)) {
+		if (value !== undefined && value.trim() !== "") {
+			mergedEnv[key] = value;
+		}
+	}
+	return mergedEnv;
+}
+
+function attachSmokeTestProbe(
+	loadedMain: Electron.BrowserWindow,
+	openSettings: () => void,
+): void {
+	loadedMain.webContents.once("did-finish-load", () => {
+		void (async () => {
+			const bridgeUrl = (await loadedMain.webContents.executeJavaScript(
+				"window.tfDesktop?.convexUrl ?? ''",
+			)) as string;
+			openSettings();
+			const loadedSettings = settingsWindow;
+			let settingsUrl = "";
+			if (loadedSettings) {
+				await new Promise<void>((resolveLoad) => {
+					loadedSettings.webContents.once("did-finish-load", () =>
+						resolveLoad(),
+					);
+				});
+				// Wait for async getSettings() IPC to populate #backend-url.
+				settingsUrl =
+					(await loadedSettings.webContents.executeJavaScript(`
+						new Promise((resolve) => {
+							const check = () => {
+								const el = document.getElementById("backend-url");
+								if (el && el.textContent && el.textContent.startsWith("http://")) {
+									resolve(el.textContent);
+								} else {
+									setTimeout(check, 25);
+								}
+							};
+							check();
+						})
+					`)) as string;
+			}
+			process.stdout.write(
+				`[tf-desktop] READY convexUrl=${runningBackend?.cloudUrl ?? ""} bridgeUrl=${bridgeUrl} settingsUrl=${settingsUrl}\n`,
+			);
+		})();
+	});
+}
 
 function createSplashWindow(): Electron.BrowserWindow {
 	const win = new Electron.BrowserWindow({
@@ -186,7 +271,17 @@ function createMainWindow(options: {
 	});
 
 	win.on("closed", () => {
-		if (mainWindow === win) mainWindow = null;
+		if (mainWindow === win) {
+			mainWindow = null;
+			if (
+				!isRestartingBackend &&
+				quitPhase === "running" &&
+				settingsWindow &&
+				!settingsWindow.isDestroyed()
+			) {
+				settingsWindow.close();
+			}
+		}
 	});
 
 	win.webContents.on(
@@ -225,9 +320,18 @@ if (!singleInstanceLock) {
 			installDesktopProtocol(runtimePaths.rendererDir);
 		}
 
+		const splash = createSplashWindow();
+
+		const mergedEnv = await resolveMergedProcessEnv();
+		if (isShuttingDown()) {
+			if (!splash.isDestroyed()) splash.close();
+			return;
+		}
+
 		const secretStore = new DesktopSecretStore({
 			userDataDir: runtimePaths.convexPaths.userDataDir,
 			safeStorage: Electron.safeStorage,
+			processEnv: mergedEnv,
 		});
 
 		const openSettings = () => {
@@ -249,24 +353,38 @@ if (!singleInstanceLock) {
 		};
 
 		const restartBackendAndReload = async () => {
-			const previous = runningBackend;
-			runningBackend = null;
-			if (previous) {
-				await previous.stop();
+			if (isShuttingDown()) {
+				return;
 			}
-			runningBackend = await startLocalConvexBackend({
-				paths: runtimePaths.convexPaths,
-				secretStore,
-			});
-			const previousWindow = mainWindow;
-			const nextWindow = createMainWindow({
-				distDir: runtimePaths.distDir,
-				convexUrl: runningBackend.cloudUrl,
-				startUrl,
-			});
-			mainWindow = nextWindow;
-			if (previousWindow && !previousWindow.isDestroyed()) {
-				previousWindow.close();
+			isRestartingBackend = true;
+			try {
+				const previous = runningBackend;
+				runningBackend = null;
+				if (previous) {
+					await previous.stop();
+				}
+				const nextBackend = await startLocalConvexBackend({
+					paths: runtimePaths.convexPaths,
+					secretStore,
+					signal: shutdownController.signal,
+				});
+				if (isShuttingDown()) {
+					await nextBackend.stop();
+					return;
+				}
+				runningBackend = nextBackend;
+				const previousWindow = mainWindow;
+				const nextWindow = createMainWindow({
+					distDir: runtimePaths.distDir,
+					convexUrl: nextBackend.cloudUrl,
+					startUrl,
+				});
+				mainWindow = nextWindow;
+				if (previousWindow && !previousWindow.isDestroyed()) {
+					previousWindow.close();
+				}
+			} finally {
+				isRestartingBackend = false;
 			}
 		};
 
@@ -343,17 +461,22 @@ if (!singleInstanceLock) {
 			return { ok: true };
 		});
 
-		const splash = createSplashWindow();
 		try {
-			runningBackend = await startLocalConvexBackend({
+			const startedBackend = await startLocalConvexBackend({
 				paths: runtimePaths.convexPaths,
 				secretStore,
+				signal: shutdownController.signal,
 				onProgress: (message) => {
 					if (!splash.isDestroyed()) {
 						void splash.loadURL(buildSplashDataUrl(message));
 					}
 				},
 			});
+			if (isShuttingDown()) {
+				await startedBackend.stop();
+				return;
+			}
+			runningBackend = startedBackend;
 
 			mainWindow = createMainWindow({
 				distDir: runtimePaths.distDir,
@@ -366,44 +489,7 @@ if (!singleInstanceLock) {
 			});
 
 			if (process.env.TF_DESKTOP_SMOKE_TEST === "1") {
-				const loadedMain = mainWindow;
-				loadedMain.webContents.once("did-finish-load", () => {
-					void (async () => {
-						const bridgeUrl =
-							(await loadedMain.webContents.executeJavaScript(
-								"window.tfDesktop?.convexUrl ?? ''",
-							)) as string;
-						openSettings();
-						const loadedSettings = settingsWindow;
-						let settingsUrl = "";
-						if (loadedSettings) {
-							await new Promise<void>((resolveLoad) => {
-								loadedSettings.webContents.once(
-									"did-finish-load",
-									() => resolveLoad(),
-								);
-							});
-							// Wait for async getSettings() IPC to populate #backend-url.
-							settingsUrl =
-								(await loadedSettings.webContents.executeJavaScript(`
-								new Promise((resolve) => {
-									const check = () => {
-										const el = document.getElementById("backend-url");
-										if (el && el.textContent && el.textContent.startsWith("http://")) {
-											resolve(el.textContent);
-										} else {
-											setTimeout(check, 25);
-										}
-									};
-									check();
-								})
-							`)) as string;
-						}
-						process.stdout.write(
-							`[tf-desktop] READY convexUrl=${runningBackend?.cloudUrl ?? ""} bridgeUrl=${bridgeUrl} settingsUrl=${settingsUrl}\n`,
-						);
-					})();
-				});
+				attachSmokeTestProbe(mainWindow, openSettings);
 			} else {
 				const snapshot = secretStore.buildSnapshot(
 					runningBackend.cloudUrl,
@@ -416,6 +502,9 @@ if (!singleInstanceLock) {
 			}
 		} catch (error) {
 			if (!splash.isDestroyed()) splash.close();
+			if (isShuttingDown()) {
+				return;
+			}
 			const message =
 				error instanceof Error ? error.message : String(error);
 			const logPath = join(
@@ -438,6 +527,7 @@ if (!singleInstanceLock) {
 	});
 
 	Electron.app.on("activate", () => {
+		if (quitPhase !== "running") return;
 		if (!mainWindow && runningBackend) {
 			const runtimePaths = resolveRuntimePaths();
 			const devRendererUrl =
@@ -455,19 +545,51 @@ if (!singleInstanceLock) {
 	});
 
 	Electron.app.on("window-all-closed", () => {
-		if (process.platform !== "darwin") {
-			Electron.app.quit();
-		}
+		if (isRestartingBackend || quitPhase !== "running") return;
+		Electron.app.quit();
 	});
 
 	Electron.app.on("before-quit", (event) => {
-		if (isQuitting || !runningBackend) return;
+		if (quitPhase === "allowed") return;
 		event.preventDefault();
-		isQuitting = true;
-		const backend = runningBackend;
+		if (quitPhase === "waiting") {
+			if (Date.now() - quitStartedAt >= SHUTDOWN_STALL_TIMEOUT_MS) {
+				killAllLocalConvexBackendsSync();
+				Electron.app.exit(0);
+			}
+			return;
+		}
+		quitPhase = "waiting";
+		quitStartedAt = Date.now();
+		shutdownController.abort();
 		runningBackend = null;
-		void backend.stop().finally(() => {
+		// Close all windows immediately so the app feels snappy on quit while
+		// the local Convex process tree finishes shutting down.
+		destroyAllWindows();
+		void stopAllLocalConvexBackends().finally(() => {
+			quitPhase = "allowed";
 			Electron.app.quit();
 		});
 	});
+
+	process.on("exit", () => {
+		killAllLocalConvexBackendsSync();
+	});
+
+	if (process.platform !== "win32") {
+		const handleTerminationSignal = () => {
+			if (quitPhase === "waiting") {
+				if (Date.now() - quitStartedAt >= SHUTDOWN_STALL_TIMEOUT_MS) {
+					killAllLocalConvexBackendsSync();
+					Electron.app.exit(0);
+				}
+				return;
+			}
+			if (quitPhase === "running") {
+				Electron.app.quit();
+			}
+		};
+		process.on("SIGINT", handleTerminationSignal);
+		process.on("SIGTERM", handleTerminationSignal);
+	}
 }
