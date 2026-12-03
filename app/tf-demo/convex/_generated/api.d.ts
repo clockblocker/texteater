@@ -10,6 +10,7 @@
 
 import type * as analysisStripping from "../analysisStripping.js";
 import type * as catalogGrowthSignals from "../catalogGrowthSignals.js";
+import type * as clippedHtmlIntake from "../clippedHtmlIntake.js";
 import type * as crons from "../crons.js";
 import type * as definitionTextActions from "../definitionTextActions.js";
 import type * as definitionTexts from "../definitionTexts.js";
@@ -82,6 +83,7 @@ import type * as model_tables_lunaAheadBatches from "../model/tables/lunaAheadBa
 import type * as model_tables_relationPublication from "../model/tables/relationPublication.js";
 import type * as model_tables_resolution from "../model/tables/resolution.js";
 import type * as model_tables_scrolls from "../model/tables/scrolls.js";
+import type * as model_tables_tts from "../model/tables/tts.js";
 import type * as model_tables_visitors from "../model/tables/visitors.js";
 import type * as model_translationAccumulation from "../model/translationAccumulation.js";
 import type * as model_valencyAccumulation from "../model/valencyAccumulation.js";
@@ -128,6 +130,8 @@ import type * as textFileIntake from "../textFileIntake.js";
 import type * as textFiles from "../textFiles.js";
 import type * as translationAccumulation from "../translationAccumulation.js";
 import type * as translationAccumulationActions from "../translationAccumulationActions.js";
+import type * as tts from "../tts.js";
+import type * as ttsActions from "../ttsActions.js";
 import type * as valencyAccumulation from "../valencyAccumulation.js";
 import type * as valencyAccumulationActions from "../valencyAccumulationActions.js";
 import type * as visitorEncounters from "../visitorEncounters.js";
@@ -141,6 +145,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   analysisStripping: typeof analysisStripping;
   catalogGrowthSignals: typeof catalogGrowthSignals;
+  clippedHtmlIntake: typeof clippedHtmlIntake;
   crons: typeof crons;
   definitionTextActions: typeof definitionTextActions;
   definitionTexts: typeof definitionTexts;
@@ -213,6 +218,7 @@ declare const fullApi: ApiFromModules<{
   "model/tables/relationPublication": typeof model_tables_relationPublication;
   "model/tables/resolution": typeof model_tables_resolution;
   "model/tables/scrolls": typeof model_tables_scrolls;
+  "model/tables/tts": typeof model_tables_tts;
   "model/tables/visitors": typeof model_tables_visitors;
   "model/translationAccumulation": typeof model_translationAccumulation;
   "model/valencyAccumulation": typeof model_valencyAccumulation;
@@ -259,6 +265,8 @@ declare const fullApi: ApiFromModules<{
   textFiles: typeof textFiles;
   translationAccumulation: typeof translationAccumulation;
   translationAccumulationActions: typeof translationAccumulationActions;
+  tts: typeof tts;
+  ttsActions: typeof ttsActions;
   valencyAccumulation: typeof valencyAccumulation;
   valencyAccumulationActions: typeof valencyAccumulationActions;
   visitorEncounters: typeof visitorEncounters;
