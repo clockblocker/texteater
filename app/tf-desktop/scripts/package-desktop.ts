@@ -7,10 +7,13 @@ import {
 	mkdirSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readDotEnvFile } from "../src/main/secret-store.ts";
+import { CONVEX_ENV_KEYS } from "../src/shared/config-schema.ts";
 import { buildConvexBundle } from "./build-convex-bundle.ts";
 import { buildElectron } from "./build-electron.ts";
 import { buildIcons } from "./build-icons.ts";
@@ -34,6 +37,46 @@ interface PackageArgs {
 	readonly arch: TargetArch;
 	readonly dirOnly: boolean;
 	readonly signed: boolean;
+	readonly embedEnvPath?: string;
+	readonly seedConvexDir?: string;
+	readonly artifactSuffix?: string;
+}
+
+function requireFlagValue(
+	argv: readonly string[],
+	index: number,
+	flag: string,
+): string {
+	const value = argv[index];
+	if (!value) {
+		throw new Error(`${flag} requires a value.`);
+	}
+	return value;
+}
+
+function parsePlatform(val: string): TargetPlatform {
+	if (val !== "mac" && val !== "win" && val !== "linux") {
+		throw new Error(
+			`Invalid --platform "${val}". Expected mac, win, or linux.`,
+		);
+	}
+	return val;
+}
+
+function parseArch(val: string): TargetArch {
+	if (val !== "arm64" && val !== "x64") {
+		throw new Error(`Invalid --arch "${val}". Expected arm64 or x64.`);
+	}
+	return val;
+}
+
+function parseArtifactSuffix(val: string): string {
+	if (!/^[a-zA-Z0-9._-]+$/u.test(val)) {
+		throw new Error(
+			`Invalid --artifact-suffix "${val}". Use letters, digits, '.', '_' or '-'.`,
+		);
+	}
+	return val;
 }
 
 function parseArgs(argv: readonly string[]): PackageArgs {
@@ -41,31 +84,44 @@ function parseArgs(argv: readonly string[]): PackageArgs {
 	let arch: TargetArch | undefined;
 	let dirOnly = false;
 	let signed = false;
+	let embedEnvPath: string | undefined;
+	let seedConvexDir: string | undefined;
+	let artifactSuffix: string | undefined;
 
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
-		if (arg === "--platform") {
-			const val = argv[++i];
-			if (val !== "mac" && val !== "win" && val !== "linux") {
-				throw new Error(
-					`Invalid --platform "${val ?? ""}". Expected mac, win, or linux.`,
+		switch (arg) {
+			case "--platform":
+				platform = parsePlatform(
+					requireFlagValue(argv, ++i, "--platform"),
 				);
-			}
-			platform = val;
-		} else if (arg === "--arch") {
-			const val = argv[++i];
-			if (val !== "arm64" && val !== "x64") {
-				throw new Error(
-					`Invalid --arch "${val ?? ""}". Expected arm64 or x64.`,
+				break;
+			case "--arch":
+				arch = parseArch(requireFlagValue(argv, ++i, "--arch"));
+				break;
+			case "--dir":
+				dirOnly = true;
+				break;
+			case "--signed":
+				signed = true;
+				break;
+			case "--embed-env":
+				embedEnvPath = resolve(
+					requireFlagValue(argv, ++i, "--embed-env"),
 				);
-			}
-			arch = val;
-		} else if (arg === "--dir") {
-			dirOnly = true;
-		} else if (arg === "--signed") {
-			signed = true;
-		} else {
-			throw new Error(`Unknown argument: ${arg}`);
+				break;
+			case "--seed-convex-dir":
+				seedConvexDir = resolve(
+					requireFlagValue(argv, ++i, "--seed-convex-dir"),
+				);
+				break;
+			case "--artifact-suffix":
+				artifactSuffix = parseArtifactSuffix(
+					requireFlagValue(argv, ++i, "--artifact-suffix"),
+				);
+				break;
+			default:
+				throw new Error(`Unknown argument: ${arg}`);
 		}
 	}
 
@@ -78,6 +134,9 @@ function parseArgs(argv: readonly string[]): PackageArgs {
 		arch: resolvedArch,
 		dirOnly,
 		signed,
+		embedEnvPath,
+		seedConvexDir,
+		artifactSuffix,
 	};
 }
 
@@ -95,12 +154,13 @@ function buildElectronBuilderConfig(options: {
 	readonly resourcesDir: string;
 	readonly outputDir: string;
 	readonly signed: boolean;
+	readonly artifactSuffix?: string;
 }): Record<string, unknown> {
+	const suffix = options.artifactSuffix ? `-${options.artifactSuffix}` : "";
 	const config: Record<string, unknown> = {
 		appId: "com.texteater.textfresser",
 		productName: "Textfresser",
-		// biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder artifact template placeholder
-		artifactName: "Textfresser-${version}-${arch}.${ext}",
+		artifactName: `Textfresser-\${version}-\${arch}${suffix}.\${ext}`,
 		asar: true,
 		publish: null,
 		npmRebuild: false,
@@ -165,8 +225,7 @@ function buildElectronBuilderConfig(options: {
 			perMachine: false,
 			createDesktopShortcut: true,
 			createStartMenuShortcut: true,
-			// biome-ignore lint/suspicious/noTemplateCurlyInString: electron-builder artifact template placeholder
-			artifactName: "Textfresser-${version}-${arch}-Setup.${ext}",
+			artifactName: `Textfresser-\${version}-\${arch}${suffix}-Setup.\${ext}`,
 		};
 	}
 
@@ -260,6 +319,78 @@ copyFileSync(
 );
 copyFileSync(convexBundle.manifestPath, join(stagedConvexDir, "manifest.json"));
 
+if (args.embedEnvPath) {
+	if (!existsSync(args.embedEnvPath)) {
+		throw new Error(`Missing --embed-env file at ${args.embedEnvPath}`);
+	}
+	const parsedEnv = readDotEnvFile(args.embedEnvPath);
+	const lines: string[] = [];
+	const embeddedKeys: string[] = [];
+	for (const key of CONVEX_ENV_KEYS) {
+		const rawVal = parsedEnv[key];
+		if (rawVal === undefined) continue;
+		const trimmed = rawVal.trim();
+		if (trimmed === "") continue;
+		if (/[\r\n]/u.test(trimmed)) {
+			throw new Error(
+				`Embedded env value for ${key} contains a newline.`,
+			);
+		}
+		lines.push(`${key}=${trimmed}`);
+		embeddedKeys.push(key);
+	}
+	if (lines.length === 0) {
+		throw new Error(
+			`--embed-env file ${args.embedEnvPath} contained no recognized Convex env keys.`,
+		);
+	}
+	writeFileSync(
+		join(stagedConvexDir, "bundled.env"),
+		`${lines.join("\n")}\n`,
+		{
+			mode: 0o600,
+		},
+	);
+	process.stdout.write(
+		`[tf-desktop] Embedded bundled.env (${embeddedKeys.join(", ")})\n`,
+	);
+}
+
+if (args.seedConvexDir) {
+	const seedSqlite = join(args.seedConvexDir, "convex_local_backend.sqlite3");
+	if (!existsSync(seedSqlite)) {
+		throw new Error(
+			`Missing convex_local_backend.sqlite3 in --seed-convex-dir ${args.seedConvexDir}`,
+		);
+	}
+	const seedWal = `${seedSqlite}-wal`;
+	if (existsSync(seedWal) && statSync(seedWal).size > 0) {
+		throw new Error(
+			`Seed SQLite database has an uncheckpointed WAL file (${seedWal}). Stop the backend cleanly before packaging.`,
+		);
+	}
+	const stagedSeedDir = join(stagedConvexDir, "seed");
+	mkdirSync(stagedSeedDir, { recursive: true });
+	copyFileSync(
+		seedSqlite,
+		join(stagedSeedDir, "convex_local_backend.sqlite3"),
+	);
+	const seedDeployment = join(args.seedConvexDir, "deployment.json");
+	if (existsSync(seedDeployment)) {
+		copyFileSync(seedDeployment, join(stagedSeedDir, "deployment.json"));
+	}
+	const seedStorage = join(args.seedConvexDir, "storage");
+	if (existsSync(seedStorage)) {
+		cpSync(seedStorage, join(stagedSeedDir, "storage"), {
+			recursive: true,
+		});
+	}
+	const sqliteMb = (statSync(seedSqlite).size / (1024 * 1024)).toFixed(2);
+	process.stdout.write(
+		`[tf-desktop] Bundled seed Convex database (${sqliteMb} MiB) from ${args.seedConvexDir}\n`,
+	);
+}
+
 if (args.platform === "win") {
 	const winNodeExe = await ensureWindowsNodeBinary(args.arch);
 	const stagedNodeDir = join(stageDir, "extra-resources", "node-bin");
@@ -279,6 +410,7 @@ const builderConfig = buildElectronBuilderConfig({
 	resourcesDir: buildResourcesDir,
 	outputDir,
 	signed: args.signed,
+	artifactSuffix: args.artifactSuffix,
 });
 const configPath = join(stageDir, "electron-builder.json");
 writeFileSync(configPath, `${JSON.stringify(builderConfig, null, 2)}\n`);

@@ -49,7 +49,7 @@
 		"valency-notation": "bun --env-file=../../.env.local lab/evaluation/valency-notation/bench.ts"
 	},
 	"dependencies": {
-		"@typesafe-ai/sdk": "^0.6.0",
+		"@typesafe-ai/sdk": "^0.7.0",
 		"common-utils": "workspace:^",
 		"dumling": "workspace:^",
 		"dumrel": "workspace:^",

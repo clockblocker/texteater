@@ -32,7 +32,6 @@ export const picked = (choice: string): Answer => ({
 export const nouled = (noul: number): Answer => ({
 	type: "noul",
 	noul,
-	confidence: 1,
 });
 
 type Sent = JevRequest & { readonly stage: string };

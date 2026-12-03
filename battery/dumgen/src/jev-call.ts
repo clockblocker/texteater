@@ -86,6 +86,8 @@ function fitsQuestion(
 			);
 		case "score":
 			return isFiniteNumber(value.score) && isWeighed(value);
+		case "box":
+			return false;
 	}
 }
 

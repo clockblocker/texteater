@@ -103,4 +103,65 @@ describe("DesktopSecretStore", () => {
 			rmSync(userDataDir, { recursive: true, force: true });
 		}
 	});
+
+	test("falls back to bundled env below processEnv and userData .env.local", () => {
+		const userDataDir = mkdtempSync(
+			join(tmpdir(), "tf-desktop-secrets-bundled-"),
+		);
+		const bundleDir = mkdtempSync(join(tmpdir(), "tf-desktop-bundle-env-"));
+		try {
+			const bundledEnvPath = join(bundleDir, "bundled.env");
+			writeFileSync(
+				bundledEnvPath,
+				[
+					"TYPESAFE_API_KEY=ts_from_bundled",
+					"OPENAI_API_KEY=sk_from_bundled",
+					"TF_KNOWLEDGE_PRODUCTION=1",
+					"UNRELATED_KEY=ignored",
+				].join("\n"),
+			);
+			writeFileSync(
+				join(userDataDir, ".env.local"),
+				"OPENAI_API_KEY=sk_from_userdata\n",
+			);
+
+			const store = new DesktopSecretStore({
+				userDataDir,
+				safeStorage: makeMockSafeStorage(false),
+				processEnv: {},
+				bundledEnvPath,
+			});
+
+			const snapshot = store.buildSnapshot("http://127.0.0.1:41234");
+			expect(snapshot.hasTypesafeApiKey).toBe(true);
+			expect(snapshot.typesafeKeySource).toBe("env");
+			expect(snapshot.hasOpenaiApiKey).toBe(true);
+			expect(snapshot.openaiKeySource).toBe("env");
+			expect(snapshot.knowledgeProduction).toBe(true);
+
+			const changes = store.buildConvexEnvChanges();
+			expect(changes).toEqual([
+				{ name: "TYPESAFE_API_KEY", value: "ts_from_bundled" },
+				{ name: "OPENAI_API_KEY", value: "sk_from_userdata" },
+				{ name: "TF_KNOWLEDGE_PRODUCTION", value: "1" },
+				{ name: "CLICK_CALL_DEADLINE_MS", value: null },
+				{ name: "TF_DEMO_ADMIN", value: "1" },
+				{ name: "TF_INSPECTION", value: null },
+			]);
+
+			store.applySettingsUpdate({
+				clearTypesafeApiKey: true,
+				knowledgeProduction: false,
+				demoAdmin: true,
+				inspection: false,
+			});
+			const cleared = store.buildSnapshot("http://127.0.0.1:41234");
+			expect(cleared.hasTypesafeApiKey).toBe(false);
+			expect(cleared.typesafeKeySource).toBe("missing");
+			expect(cleared.knowledgeProduction).toBe(false);
+		} finally {
+			rmSync(userDataDir, { recursive: true, force: true });
+			rmSync(bundleDir, { recursive: true, force: true });
+		}
+	});
 });

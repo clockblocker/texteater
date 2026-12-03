@@ -11,6 +11,17 @@ import type { EntryType, Question, Questions } from "@typesafe-ai/sdk";
 /**
  * The jev version `segment.inUnits` requests unless told otherwise. The
  * lab's runs pin the same version, so its cached answers replay.
+ *
+ * Model economics (`https://docs.typesafe.ai/models.md`, verified 2026-12-03):
+ * - `jev-1.14.0` is billed at **$0.042 per million input tokens** ($42 / Btok);
+ *   **output tokens are free ($0)**.
+ * - Default context limits are **64k tokens per request** (`state` + all
+ *   questions) and **32k tokens per question** (`state` + one question);
+ *   sending `TypeSafe-Danger-Zone-Long-Context: true` raises both to 262k.
+ * - Because `state` is ingested once per request and all questions run in
+ *   parallel, packing independent/speculative questions into fewer requests
+ *   lowers both latency and billed input tokens (every extra round-trip
+ *   re-bills `state`).
  */
 export const pinnedJevModel = "jev-1.14.0";
 

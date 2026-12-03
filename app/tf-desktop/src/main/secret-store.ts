@@ -19,6 +19,7 @@ export interface SecretStoreOptions {
 	readonly userDataDir: string;
 	readonly safeStorage: SafeStorageAdapter;
 	readonly processEnv?: Readonly<Record<string, string | undefined>>;
+	readonly bundledEnvPath?: string;
 }
 
 export interface ConvexEnvChange {
@@ -32,7 +33,7 @@ const DEFAULT_LOCAL_FLAGS: Partial<Record<ConvexEnvKey, string>> = {
 	TF_DEMO_ADMIN: "1",
 };
 
-function readDotEnvFile(filePath: string): Record<string, string> {
+export function readDotEnvFile(filePath: string): Record<string, string> {
 	if (!existsSync(filePath)) return {};
 	const text = readFileSync(filePath, "utf8");
 	const result: Record<string, string> = {};
@@ -61,12 +62,14 @@ export class DesktopSecretStore {
 	readonly #userDataDir: string;
 	readonly #safeStorage: SafeStorageAdapter;
 	readonly #processEnv: Readonly<Record<string, string | undefined>>;
+	readonly #bundledEnvPath?: string;
 
 	constructor(options: SecretStoreOptions) {
 		this.#userDataDir = options.userDataDir;
 		this.#settingsPath = join(options.userDataDir, SETTINGS_FILENAME);
 		this.#safeStorage = options.safeStorage;
 		this.#processEnv = options.processEnv ?? process.env;
+		this.#bundledEnvPath = options.bundledEnvPath;
 	}
 
 	readStoredEntries(): Partial<Record<ConvexEnvKey, string>> {
@@ -136,9 +139,13 @@ export class DesktopSecretStore {
 		const userDotEnv = readDotEnvFile(
 			join(this.#userDataDir, ".env.local"),
 		);
+		const bundledEnv = this.#bundledEnvPath
+			? readDotEnvFile(this.#bundledEnvPath)
+			: {};
 		const resolved: Partial<Record<ConvexEnvKey, string>> = {};
 		for (const key of CONVEX_ENV_KEYS) {
-			const candidate = this.#processEnv[key] ?? userDotEnv[key];
+			const candidate =
+				this.#processEnv[key] ?? userDotEnv[key] ?? bundledEnv[key];
 			if (candidate !== undefined && candidate.trim() !== "") {
 				resolved[key] = candidate.trim();
 			}

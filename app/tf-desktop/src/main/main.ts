@@ -39,6 +39,7 @@ function convexBinaryName(): string {
 function resolveRuntimePaths(): {
 	readonly distDir: string;
 	readonly rendererDir: string;
+	readonly bundledEnvPath?: string;
 	readonly convexPaths: LocalConvexPaths;
 } {
 	const appRoot = Electron.app.getAppPath();
@@ -63,10 +64,17 @@ function resolveRuntimePaths(): {
 	const bundledNodeDir = isPackaged
 		? join(process.resourcesPath, "node-bin")
 		: undefined;
+	const bundledEnvCandidate =
+		process.env.TF_DESKTOP_BUNDLED_ENV ?? join(bundleDir, "bundled.env");
+	const seedDirCandidate =
+		process.env.TF_DESKTOP_SEED_CONVEX_DIR ?? join(bundleDir, "seed");
 
 	return {
 		distDir,
 		rendererDir,
+		bundledEnvPath: existsSync(bundledEnvCandidate)
+			? bundledEnvCandidate
+			: undefined,
 		convexPaths: {
 			binaryPath,
 			bundlePath: join(bundleDir, "push-request.json.br"),
@@ -77,6 +85,9 @@ function resolveRuntimePaths(): {
 				bundledNodeDir && existsSync(bundledNodeDir)
 					? bundledNodeDir
 					: undefined,
+			seedDir: existsSync(seedDirCandidate)
+				? seedDirCandidate
+				: undefined,
 		},
 	};
 }
@@ -332,6 +343,7 @@ if (!singleInstanceLock) {
 			userDataDir: runtimePaths.convexPaths.userDataDir,
 			safeStorage: Electron.safeStorage,
 			processEnv: mergedEnv,
+			bundledEnvPath: runtimePaths.bundledEnvPath,
 		});
 
 		const openSettings = () => {

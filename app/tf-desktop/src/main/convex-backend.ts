@@ -2,6 +2,8 @@ import { type ChildProcess, execFile, spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
 	chmodSync,
+	copyFileSync,
+	cpSync,
 	createWriteStream,
 	existsSync,
 	mkdirSync,
@@ -59,6 +61,47 @@ export interface LocalConvexPaths {
 	readonly userDataDir: string;
 	readonly electronExecutablePath: string;
 	readonly bundledNodeDir?: string;
+	readonly seedDir?: string;
+}
+
+const SQLITE_FILENAME = "convex_local_backend.sqlite3";
+const DEPLOYMENT_FILENAME = "deployment.json";
+const STORAGE_DIRNAME = "storage";
+
+/**
+ * Copies a packaged seed Convex database into `convexDir` on first launch
+ * only (when no local SQLite database exists yet). Existing user data is
+ * never overwritten.
+ */
+export function hydrateSeedConvexDir(
+	seedDir: string,
+	convexDir: string,
+): boolean {
+	const seedSqlite = join(seedDir, SQLITE_FILENAME);
+	const targetSqlite = join(convexDir, SQLITE_FILENAME);
+	if (!existsSync(seedSqlite) || existsSync(targetSqlite)) {
+		return false;
+	}
+
+	mkdirSync(convexDir, { recursive: true });
+	copyFileSync(seedSqlite, targetSqlite);
+
+	const seedDeployment = join(seedDir, DEPLOYMENT_FILENAME);
+	const targetDeployment = join(convexDir, DEPLOYMENT_FILENAME);
+	if (existsSync(seedDeployment) && !existsSync(targetDeployment)) {
+		copyFileSync(seedDeployment, targetDeployment);
+		if (process.platform !== "win32") {
+			chmodSync(targetDeployment, 0o600);
+		}
+	}
+
+	const seedStorage = join(seedDir, STORAGE_DIRNAME);
+	const targetStorage = join(convexDir, STORAGE_DIRNAME);
+	if (existsSync(seedStorage)) {
+		cpSync(seedStorage, targetStorage, { recursive: true });
+	}
+
+	return true;
 }
 
 export interface RunningLocalConvex {
@@ -252,6 +295,11 @@ export async function startLocalConvexBackend(options: {
 		);
 	}
 
+	const convexDir = join(paths.userDataDir, "convex");
+	if (paths.seedDir && hydrateSeedConvexDir(paths.seedDir, convexDir)) {
+		onProgress?.("Initializing pre-loaded library...");
+	}
+
 	onProgress?.("Preparing local Convex credentials...");
 	const state = await ensureDeploymentState(
 		paths.binaryPath,
@@ -266,9 +314,8 @@ export async function startLocalConvexBackend(options: {
 	const cloudUrl = `http://127.0.0.1:${cloudPort}`;
 	const siteUrl = `http://127.0.0.1:${sitePort}`;
 
-	const convexDir = join(paths.userDataDir, "convex");
-	const storageDir = join(convexDir, "storage");
-	const sqlitePath = join(convexDir, "convex_local_backend.sqlite3");
+	const storageDir = join(convexDir, STORAGE_DIRNAME);
+	const sqlitePath = join(convexDir, SQLITE_FILENAME);
 	const logsDir = join(paths.userDataDir, "logs");
 	mkdirSync(storageDir, { recursive: true });
 	mkdirSync(logsDir, { recursive: true });
