@@ -24,6 +24,7 @@ export {
 export { scrollFromHtml } from "./extracted-text/html.js";
 export { extractedTextFromMarkdown } from "./extracted-text/markdown.js";
 export { parseScroll } from "./extracted-text/parse.js";
+export { cutBySize } from "./extracted-text/plain-text/size-cut.js";
 export { extractTextFile } from "./extracted-text/plain-text/text-file.js";
 export { splitScroll } from "./extracted-text/split.js";
 export { splitMarkdown } from "./split-markdown.js";

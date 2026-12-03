@@ -1,6 +1,9 @@
-import { v } from "convex/values";
-import { unitsByMember } from "../../../server/storedSegments";
-import { coreGender } from "../../../shared/grammatical-gender";
+import { type Infer, v } from "convex/values";
+import { type StoredUnit, unitsByMember } from "../../../server/storedSegments";
+import {
+	coreGender,
+	type GrammaticalGender,
+} from "../../../shared/grammatical-gender";
 import {
 	isPlainSentence,
 	SCROLL_TARGET_LANGUAGE,
@@ -33,6 +36,8 @@ const presentedSegmentResolutionStateValidator = v.union(
 const sentenceSegmentViewValidator = storedSegmentValidator.extend({
 	attestationId: v.optional(v.id("attestations")),
 	encountered: v.boolean(),
+	/** The Visitor has met this Segment's Reading elsewhere, though not here. */
+	familiar: v.optional(v.literal(true)),
 	gender: v.optional(grammaticalGenderValidator),
 	resolutionState: v.optional(presentedSegmentResolutionStateValidator),
 	/**
@@ -60,8 +65,8 @@ export const sentenceViewValidator = v.object({
 
 /**
  * Several Sentences as a Visitor sees them in the reader, batching and
- * deduplicating Attestation -> Reading -> Lemma gender lookups across the
- * whole batch in three parallel waves.
+ * deduplicating Attestation -> familiarity -> Reading -> Lemma gender lookups
+ * across the whole batch in parallel waves.
  */
 export async function projectSentenceViews(
 	ctx: QueryCtx,
@@ -105,61 +110,34 @@ export async function projectSentenceViews(
 		}),
 	);
 
-	const uniqueAttestationIds = [
+	const allAttestationIds = [
 		...new Set(
-			prepared.flatMap(({ encounteredAttestationIds }) => [
-				...encounteredAttestationIds,
-			]),
+			prepared.flatMap(({ segments }) =>
+				segments.flatMap((segment) =>
+					segment.attestationMembership
+						? [segment.attestationMembership.attestationId]
+						: [],
+				),
+			),
 		),
 	];
 	const attestationsById = new Map(
 		await Promise.all(
-			uniqueAttestationIds.map(
+			allAttestationIds.map(
 				async (id) => [id, await ctx.db.get(id)] as const,
 			),
 		),
 	);
 
-	const uniqueReadingIds = [
-		...new Set(
-			[...attestationsById.values()].flatMap((attestation) =>
-				attestation ? [attestation.readingId] : [],
-			),
-		),
-	];
-	const readingsById = new Map(
-		await Promise.all(
-			uniqueReadingIds.map(
-				async (id) => [id, await ctx.db.get(id)] as const,
-			),
-		),
+	const familiarReadingIds = await loadFamiliarReadingIds(
+		ctx,
+		visitorId,
+		attestationsById,
+		prepared,
 	);
-
-	const uniqueLemmaIds = [
-		...new Set(
-			[...readingsById.values()].flatMap((reading) =>
-				reading ? [reading.lemmaId] : [],
-			),
-		),
-	];
-	const lemmasById = new Map(
-		await Promise.all(
-			uniqueLemmaIds.map(
-				async (id) => [id, await ctx.db.get(id)] as const,
-			),
-		),
-	);
-
-	const genders = new Map(
-		uniqueAttestationIds.map((id) => {
-			const attestation = attestationsById.get(id);
-			const reading = attestation
-				? readingsById.get(attestation.readingId)
-				: null;
-			const lemma = reading ? lemmasById.get(reading.lemmaId) : null;
-			return [id, lemma ? coreGender(lemma) : undefined] as const;
-		}),
-	);
+	const genderByReadingId = await loadGenderByReadingId(ctx, [
+		...familiarReadingIds,
+	]);
 
 	return prepared.map(
 		({
@@ -183,37 +161,156 @@ export async function projectSentenceViews(
 				...(sentence.segmentationFailed
 					? { segmentationFailed: true as const }
 					: {}),
-				segments: segments.map((segment) => {
-					const attestationId =
-						segment.attestationMembership?.attestationId;
-					const unit = unitOf.get(segment.index);
-					const encountered = Boolean(
-						encounteredSegmentIds.has(segment._id) ||
-							(attestationId &&
-								encounteredAttestationIds.has(attestationId)),
-					);
-					const gender = attestationId
-						? genders.get(attestationId)
-						: undefined;
-					return {
-						index: segment.index,
-						kind: segment.kind,
-						text: segment.text,
-						...(segment.surface === undefined
-							? {}
-							: { surface: segment.surface }),
-						...(attestationId ? { attestationId } : {}),
-						encountered,
-						...(gender ? { gender } : {}),
-						...(encountered && segment.resolutionState
-							? { resolutionState: segment.resolutionState.kind }
-							: {}),
-						...(unit ? { unit } : {}),
-					};
-				}),
+				segments: segments.map((segment) =>
+					projectSegmentView(segment, {
+						attestationsById,
+						encounteredSegmentIds,
+						encounteredAttestationIds,
+						familiarReadingIds,
+						genderByReadingId,
+						unit: unitOf.get(segment.index),
+					}),
+				),
 			};
 		},
 	);
+}
+
+/**
+ * Every Reading attested in the batch that this Visitor has met — either
+ * locally in one of these Sentences or in an earlier Encounter elsewhere.
+ */
+async function loadFamiliarReadingIds(
+	ctx: QueryCtx,
+	visitorId: string,
+	attestationsById: ReadonlyMap<
+		Id<"attestations">,
+		Doc<"attestations"> | null
+	>,
+	prepared: readonly {
+		readonly encounteredAttestationIds: ReadonlySet<Id<"attestations">>;
+	}[],
+): Promise<Set<Id<"readings">>> {
+	const locallyEncounteredReadingIds = new Set<Id<"readings">>();
+	for (const { encounteredAttestationIds } of prepared) {
+		for (const attestationId of encounteredAttestationIds) {
+			const readingId = attestationsById.get(attestationId)?.readingId;
+			if (readingId) locallyEncounteredReadingIds.add(readingId);
+		}
+	}
+
+	const unencounteredReadingIds = [
+		...new Set(
+			[...attestationsById.values()].flatMap((attestation) =>
+				attestation &&
+				!locallyEncounteredReadingIds.has(attestation.readingId)
+					? [attestation.readingId]
+					: [],
+			),
+		),
+	];
+	const familiarReadingIds = new Set<Id<"readings">>(
+		locallyEncounteredReadingIds,
+	);
+	await Promise.all(
+		unencounteredReadingIds.map(async (readingId) => {
+			const [encounter] = await ctx.db
+				.query("visitorEncounters")
+				.withIndex("by_visitor_id_and_reading_id", (q) =>
+					q.eq("visitorId", visitorId).eq("readingId", readingId),
+				)
+				.take(1);
+			if (encounter) familiarReadingIds.add(readingId);
+		}),
+	);
+	return familiarReadingIds;
+}
+
+/**
+ * Loads Reading -> Lemma gender only for Readings this Visitor has met,
+ * so unfamiliar words never leak gender.
+ */
+async function loadGenderByReadingId(
+	ctx: QueryCtx,
+	metReadingIds: readonly Id<"readings">[],
+): Promise<Map<Id<"readings">, GrammaticalGender | undefined>> {
+	const readingsById = new Map(
+		await Promise.all(
+			metReadingIds.map(
+				async (id) => [id, await ctx.db.get(id)] as const,
+			),
+		),
+	);
+	const uniqueLemmaIds = [
+		...new Set(
+			[...readingsById.values()].flatMap((reading) =>
+				reading ? [reading.lemmaId] : [],
+			),
+		),
+	];
+	const lemmasById = new Map(
+		await Promise.all(
+			uniqueLemmaIds.map(
+				async (id) => [id, await ctx.db.get(id)] as const,
+			),
+		),
+	);
+	return new Map(
+		metReadingIds.map((id) => {
+			const reading = readingsById.get(id);
+			const lemma = reading ? lemmasById.get(reading.lemmaId) : null;
+			return [id, lemma ? coreGender(lemma) : undefined] as const;
+		}),
+	);
+}
+
+function projectSegmentView(
+	segment: Doc<"segments">,
+	context: {
+		readonly attestationsById: ReadonlyMap<
+			Id<"attestations">,
+			Doc<"attestations"> | null
+		>;
+		readonly encounteredSegmentIds: ReadonlySet<Id<"segments">>;
+		readonly encounteredAttestationIds: ReadonlySet<Id<"attestations">>;
+		readonly familiarReadingIds: ReadonlySet<Id<"readings">>;
+		readonly genderByReadingId: ReadonlyMap<
+			Id<"readings">,
+			GrammaticalGender | undefined
+		>;
+		readonly unit: StoredUnit | undefined;
+	},
+): Infer<typeof sentenceSegmentViewValidator> {
+	const attestationId = segment.attestationMembership?.attestationId;
+	const readingId = attestationId
+		? context.attestationsById.get(attestationId)?.readingId
+		: undefined;
+	const encountered = Boolean(
+		context.encounteredSegmentIds.has(segment._id) ||
+			(attestationId &&
+				context.encounteredAttestationIds.has(attestationId)),
+	);
+	const familiar = Boolean(
+		!encountered && readingId && context.familiarReadingIds.has(readingId),
+	);
+	const gender =
+		(encountered || familiar) && readingId
+			? context.genderByReadingId.get(readingId)
+			: undefined;
+	return {
+		index: segment.index,
+		kind: segment.kind,
+		text: segment.text,
+		...(segment.surface === undefined ? {} : { surface: segment.surface }),
+		...(attestationId ? { attestationId } : {}),
+		encountered,
+		...(familiar ? { familiar: true as const } : {}),
+		...(gender ? { gender } : {}),
+		...(encountered && segment.resolutionState
+			? { resolutionState: segment.resolutionState.kind }
+			: {}),
+		...(context.unit ? { unit: context.unit } : {}),
+	};
 }
 
 /**

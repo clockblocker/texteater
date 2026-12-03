@@ -59,7 +59,7 @@ export function CodexEntryList({
 						data-codex-entry={entry.kind}
 						data-status={entry.status}
 						onClick={() => onOpen(entry)}
-						className="group w-full rounded-xl bg-card p-4 text-start text-card-foreground ring-1 ring-foreground/10 transition-[background-color,scale] duration-150 ease-out hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.96]"
+						className="group w-full touch-manipulation rounded-xl bg-card p-4 text-start text-card-foreground ring-1 ring-foreground/10 transition-[background-color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.96] active:bg-muted/60 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/60"
 					>
 						<div className="flex items-start justify-between gap-4">
 							<div className="flex min-w-0 flex-col gap-2">
@@ -77,7 +77,7 @@ export function CodexEntryList({
 									</span>
 								</p>
 								<p className="text-xs text-ink-muted tabular-nums">
-									{entry.kind === "Scroll" ? (
+									{entry.language ? (
 										<>
 											<abbr
 												data-slot="scroll-language"
@@ -109,7 +109,7 @@ export function CodexEntryList({
 								</p>
 							</div>
 							<ArrowRightIcon
-								className="mt-1 size-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100 rtl:group-hover:-translate-x-0.5"
+								className="mt-1 size-4 shrink-0 text-ink-muted transition-transform rtl:-scale-x-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:rtl:group-hover:-translate-x-0.5"
 								aria-hidden="true"
 							/>
 						</div>

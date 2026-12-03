@@ -17,6 +17,7 @@ import {
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { usePendingAction } from "@/hooks/use-pending-action";
 import { useSegmentSelection } from "@/hooks/use-segment-selection";
+import { useTtsPlayer } from "@/hooks/use-tts-player";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { FolioRequest, folioOpenings } from "@/views/folio-request";
 import { NotFoundView } from "@/views/not-found-view";
@@ -29,10 +30,12 @@ import {
 } from "@/views/scroll-pages";
 import { ScrollEnd, useScrollReading } from "@/views/scroll-reading";
 import { SelectionTranslation } from "@/views/selection-translation";
+import { SentenceAudioButton } from "@/views/sentence-audio-button";
 import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { useGroundPlace } from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
+import { isTtsLanguage } from "../../shared/spoken-citation";
 import {
 	isScrollLanguage,
 	type ScrollLanguage,
@@ -391,6 +394,7 @@ export function SentenceList({
 	/** The occurrence Go to source lands on: its Sentence is scrolled to once, its members lit. */
 	focus?: OccurrenceFocus | null;
 }) {
+	const tts = useTtsPlayer();
 	const sentenceElements = useRef(new Map<string, HTMLParagraphElement>());
 	const focusSentenceId = focus?.sentenceId ?? null;
 	const landed = useRef<string | null>(null);
@@ -461,9 +465,21 @@ export function SentenceList({
 								{paragraph[0].heading}
 							</h2>
 						) : null}
-						{paragraph.map((sentence, index) => (
-							<Fragment key={sentence.sentenceId}>
-								{index > 0 ? " " : null}
+						{paragraph.map((sentence, index) => {
+							const lang =
+								sentence.language &&
+								sentence.language !== "other"
+									? sentence.language
+									: scrollTargetLanguage;
+							const speakLang =
+								tts.available &&
+								!sentence.plain &&
+								lang &&
+								isTtsLanguage(lang) &&
+								sentence.stitchedText.trim().length > 0
+									? lang
+									: null;
+							const sentenceNode = (
 								<ReaderSentence
 									sentence={sentence}
 									scrollTargetLanguage={scrollTargetLanguage}
@@ -488,11 +504,35 @@ export function SentenceList({
 										}
 									}}
 								/>
-							</Fragment>
-						))}
+							);
+							return (
+								<Fragment key={sentence.sentenceId}>
+									{index > 0 ? " " : null}
+									{speakLang ? (
+										<div className="group/s inline">
+											{sentenceNode}
+											<SentenceAudioButton
+												language={speakLang}
+												text={sentence.stitchedText}
+												tts={tts}
+											/>
+										</div>
+									) : (
+										sentenceNode
+									)}
+								</Fragment>
+							);
+						})}
 					</section>
 				);
 			})}
+			{tts.status === "error" &&
+			tts.error &&
+			tts.activeScope === "sentence" ? (
+				<p role="status" className="text-xs text-destructive">
+					{tts.error}
+				</p>
+			) : null}
 		</article>
 	);
 }

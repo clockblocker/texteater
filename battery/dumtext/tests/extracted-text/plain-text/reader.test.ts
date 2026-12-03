@@ -7,6 +7,7 @@ import type {
 	Scroll,
 	Section,
 } from "../../../src/extracted-text/extracted-text.js";
+import { cutBySize } from "../../../src/extracted-text/plain-text/size-cut.js";
 import { extractPlainText } from "../../../src/extracted-text/plain-text/text-file.js";
 import { extractedTextSchema } from "../../../src/extracted-text/schema.js";
 
@@ -481,5 +482,35 @@ describe("size cut", () => {
 			expect(size).toBeLessThanOrEqual(30_000);
 		}
 		expect(scrolls).toHaveLength(5);
+	});
+
+	test("preserves Headings and cuts before them rather than orphaning them", () => {
+		const para = (label: string, size = 100): Paragraph => ({
+			kind: "Paragraph",
+			inlines: [{ kind: "Run", text: sized(label, size) }],
+		});
+		const subheading = (text: string): Heading => ({
+			kind: "Heading",
+			level: 2,
+			runs: [{ kind: "Run", text }],
+		});
+		const blocks: (Heading | Paragraph | SceneBreak)[] = [
+			subheading("Erster Abschnitt"),
+			para("A"),
+			para("B"),
+			para("C"),
+			subheading("Zweiter Abschnitt"),
+			para("D"),
+			para("E"),
+		];
+		const scrolls = cutBySize(blocks, {
+			target: 250,
+			ceiling: 400,
+			smallestLast: 50,
+		});
+		expect(scrolls.map((s) => s.blocks.map(textOfBlock))).toEqual([
+			["Erster Abschnitt", sized("A"), sized("B"), sized("C")],
+			["Zweiter Abschnitt", sized("D"), sized("E")],
+		]);
 	});
 });

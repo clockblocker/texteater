@@ -42,6 +42,38 @@ export const hoveredPronounAtom = Atom.make<ExplainerTarget | null>(null);
 export const pinnedPronounAtom = Atom.make<ExplainerTarget | null>(null);
 
 /**
+ * A pronoun explained in sticky mode (via touch long-press or a Note's
+ * "Refers to…" action): its pen marks and badge stay visible without
+ * holding the Explainer Modifier, until dismissed by Escape or an
+ * outside click/tap.
+ */
+export const stickyPronounAtom = Atom.make<ExplainerTarget | null>(null);
+
+/** A cross-tree request (for example from a Deck Card or Sheet) to explain a pronoun in sticky mode. */
+export type ExplainPronounRequest = ExplainerTarget & {
+	readonly nonce: number;
+};
+
+/** Dispatched from outside a Scroll's tree so the matching Scroll's explainer activates sticky pen marks. */
+export const explainPronounRequestAtom =
+	Atom.make<ExplainPronounRequest | null>(null);
+
+let nextExplainRequestNonce = 1;
+
+/** Builds a fresh cross-tree explain request with a monotonically increasing nonce. */
+export function createExplainPronounRequest(
+	target: ExplainerTarget,
+): ExplainPronounRequest {
+	const nonce = nextExplainRequestNonce++;
+	return {
+		sentenceId: target.sentenceId,
+		pronoun: [...target.pronoun],
+		segmentIndex: target.segmentIndex,
+		nonce,
+	};
+}
+
+/**
  * Whether the explainer's key is held. Its read owns the window listeners
  * while anything reads it: a key going down or up, a pointer moving with
  * or without it (a key pressed while the page had no focus), and the
@@ -82,11 +114,16 @@ export const explainerHeldAtom = Atom.make((get): boolean => {
 	return false;
 });
 
-/** The pronoun the explainer shows: while the key is held, the hovered one, else the pinned one. */
+/**
+ * The pronoun the explainer shows: while the key is held, the hovered one,
+ * else the Cmd-pinned or sticky-pinned one; without the key, the sticky-pinned one.
+ */
 export const shownPronounAtom = Atom.make((get): ExplainerTarget | null =>
 	get(explainerHeldAtom)
-		? (get(hoveredPronounAtom) ?? get(pinnedPronounAtom))
-		: null,
+		? (get(hoveredPronounAtom) ??
+			get(pinnedPronounAtom) ??
+			get(stickyPronounAtom))
+		: get(stickyPronounAtom),
 );
 
 /**
@@ -98,5 +135,13 @@ export const hoveredPronounInAtom = Atom.family((sentenceId: string) =>
 	Atom.make((get): ExplainerTarget | null => {
 		const hovered = get(hoveredPronounAtom);
 		return hovered?.sentenceId === sentenceId ? hovered : null;
+	}),
+);
+
+/** The sticky-pinned pronoun if it is in this Sentence, else null. */
+export const stickyPronounInAtom = Atom.family((sentenceId: string) =>
+	Atom.make((get): ExplainerTarget | null => {
+		const sticky = get(stickyPronounAtom);
+		return sticky?.sentenceId === sentenceId ? sticky : null;
 	}),
 );

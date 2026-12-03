@@ -134,6 +134,35 @@
 	animation-duration: 120ms;
 }
 
+/* Logical safe-area insets for notch, Dynamic Island, home indicator, and
+   landscape cutouts across both LTR and RTL (Hebrew) layouts. */
+:root {
+	--safe-area-top: env(safe-area-inset-top, 0px);
+	--safe-area-bottom: env(safe-area-inset-bottom, 0px);
+	--safe-area-inline-start: env(safe-area-inset-left, 0px);
+	--safe-area-inline-end: env(safe-area-inset-right, 0px);
+}
+
+:is([dir="rtl"], :dir(rtl)) {
+	--safe-area-inline-start: env(safe-area-inset-right, 0px);
+	--safe-area-inline-end: env(safe-area-inset-left, 0px);
+}
+
+/* Inner sheet/pane scroll containers keep their own bounce without chaining
+   overscroll to the root viewport, and keep focused elements clear of the
+   home indicator. */
+[data-scroller] {
+	overscroll-behavior: contain;
+	scroll-padding-bottom: calc(1rem + var(--safe-area-bottom, 0px));
+}
+
+/* Reading prose must always stay selectable for copy and selection glosses. */
+[data-slot="text-reader"] [data-sentence],
+[data-slot="reader-segment"] {
+	user-select: text;
+	-webkit-user-select: text;
+}
+
 /* Contextual selection translation gloss: tight shadow calibrated so nearby
    reading prose stays bright, and a quiet pinned highlight mirroring
    `--selection` while the gloss is open. */

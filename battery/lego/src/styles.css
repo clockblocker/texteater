@@ -347,6 +347,26 @@
 	}
 	body {
 		@apply bg-background text-foreground;
+		overscroll-behavior: none;
+	}
+	button,
+	a,
+	summary,
+	[role="button"] {
+		-webkit-tap-highlight-color: transparent;
+		touch-action: manipulation;
+	}
+	/* Keep iOS long-press text selection and callouts off UI controls while
+	   leaving words in reading prose and quoted passages selectable. */
+	button:not(
+		[data-slot="reader-segment"],
+		[data-slot="link-button"],
+		[data-slot="quote-surface"]
+	),
+	[role="button"] {
+		user-select: none;
+		-webkit-user-select: none;
+		-webkit-touch-callout: none;
 	}
 	::selection {
 		@apply bg-selection text-selection-foreground;
@@ -391,5 +411,15 @@
 				);
 			}
 		}
+	}
+}
+
+/* Enforce at least 16px on coarse-pointer inputs so iOS Safari never zooms
+   the viewport on focus, even where desktop utilities (e.g. `md:text-sm`) apply. */
+@media (pointer: coarse) {
+	input,
+	textarea,
+	select {
+		font-size: max(16px, 1rem);
 	}
 }

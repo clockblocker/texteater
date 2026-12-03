@@ -1,6 +1,10 @@
 import { NoteSection } from "lego";
 
 import type { GrammaticalDefaultRenderer } from "../../../renderer";
+import {
+	PronounExplainTrigger,
+	pronounExplainTargetFor,
+} from "../../common/pronoun-explain-trigger";
 import { citedOrigin, SourceQuote } from "../../common/source-quote";
 
 /** The one Sentence this Attestation lives in, with its members lit. */
@@ -11,6 +15,15 @@ export const renderDefaultAttestationSource = (({
 }) => {
 	const { source } = noteData;
 	if (!source.sentenceSnippet) return null;
+	const { explainPronoun, clickedSegmentIndex } = PresentationCapabilities;
+	const explainTarget = explainPronoun
+		? pronounExplainTargetFor({
+				lemmaKind: noteData.presented.surface.lemma.kind,
+				source,
+				clickedSegmentIndex,
+			})
+		: null;
+
 	return (
 		<NoteSection label="Source">
 			<SourceQuote
@@ -20,6 +33,12 @@ export const renderDefaultAttestationSource = (({
 				origin={citedOrigin(source.origin, Citation)}
 				follow={() => PresentationCapabilities.follow(source.target)}
 			/>
+			{explainPronoun && explainTarget ? (
+				<PronounExplainTrigger
+					target={explainTarget}
+					onExplain={explainPronoun}
+				/>
+			) : null}
 		</NoteSection>
 	);
 }) satisfies GrammaticalDefaultRenderer<"Attestation">;

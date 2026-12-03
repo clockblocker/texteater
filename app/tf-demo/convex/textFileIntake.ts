@@ -1,23 +1,24 @@
 "use node";
 
 import { type Infer, v } from "convex/values";
+import { INVALID_EPUB_MESSAGE } from "../server/epubExtraction";
 import { assertIdentifier } from "../server/identifiers";
 import { unsupportedLanguageMessage } from "../server/intake";
 import { planTextFile, scrollBatches } from "../server/textFileIntake";
 import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import {
-	MAX_TEXT_FILE_BYTES,
-	TEXT_FILE_TOO_LARGE_MESSAGE,
+	fileSizeLimitViolation,
+	isEpubSubmission,
 } from "../shared/text-file-limits";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
 import { languageValidator } from "./model/validators";
 
 /**
- * Intake of a `.txt` Submission (#1191): the uploaded file, the Original,
- * is read in Node (512 MiB, where a 16 MB book and its Extracted Text fit),
- * planned by `server/textFileIntake.ts`, and written through
- * `textFiles.ts`: its Sections first, so the book is in the Library at
+ * Intake of a `.txt` or `.epub` Submission (#1191, #1197): the uploaded file,
+ * the Original, is read in Node (512 MiB, where a 16 MB text or 50 MB EPUB and
+ * its Extracted Text fit), planned by `server/textFileIntake.ts`, and written
+ * through `textFiles.ts`: its Sections first, so the book is in the Library at
  * once, then its Scrolls in batches, each readable as plain text when its
  * batch lands. No model runs here: a Folio is processed only when the
  * Learner asks for it (#1216).
@@ -96,10 +97,27 @@ export const submitTextFile = action({
 		const file = await ctx.storage.get(args.storageId);
 		if (!file)
 			return { status: "Rejected", message: UPLOAD_MISSING_MESSAGE };
-		if (file.size > MAX_TEXT_FILE_BYTES)
-			return rejected(TEXT_FILE_TOO_LARGE_MESSAGE);
+		const sizeViolation = fileSizeLimitViolation({
+			name: args.fileName,
+			mimeType: file.type,
+			size: file.size,
+		});
+		if (sizeViolation !== undefined) return rejected(sizeViolation);
 		const bytes = new Uint8Array(await file.arrayBuffer());
-		const planned = planTextFile({ name: args.fileName, bytes });
+		let planned: ReturnType<typeof planTextFile>;
+		try {
+			planned = planTextFile({
+				name: args.fileName,
+				mimeType: file.type,
+				bytes,
+			});
+		} catch {
+			return rejected(
+				isEpubSubmission({ name: args.fileName, mimeType: file.type })
+					? INVALID_EPUB_MESSAGE
+					: "This file couldn't be read.",
+			);
+		}
 		if (planned.kind === "Rejected") return rejected(planned.message);
 		const { plan } = planned;
 		const submissionKey = await submissionKeyOf(bytes);

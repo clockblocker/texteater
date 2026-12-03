@@ -21,6 +21,7 @@ import {
 } from "./model/codex";
 import { languageValidator, visitorError } from "./model/validators";
 import { readableScroll } from "./scrollViews";
+import { SHELF_SUBMISSION_KEY_PREFIX } from "./starterShelfData";
 
 /**
  * The Library and the Codex of each Section, with a Visitor's status on every
@@ -34,12 +35,22 @@ const MAX_LIBRARY_SCROLLS = 100;
 const MAX_CODEX_ITEMS = 500;
 /** How much of an untitled Scroll the Library shows. */
 const PREVIEW_LENGTH = 280;
+/** Bounds legacy Section language lookup across nested child Sections. */
+const MAX_SECTION_LANGUAGE_DEPTH = 32;
+const MAX_SECTION_LANGUAGE_VISITS = 32;
 
 /**
  * The submissionKey prefix of what an e2e spec or a fixture seeded. The
  * Library shelves it in its own folder, apart from ordinary entries.
  */
 const E2E_SUBMISSION_KEY_PREFIX = "e2e:";
+
+/** Exclusive upper bound for `by_submission_key` range queries matching `SHELF_SUBMISSION_KEY_PREFIX`. */
+const SHELF_SUBMISSION_KEY_UPPER_BOUND = `${SHELF_SUBMISSION_KEY_PREFIX.slice(0, -1)}${String.fromCharCode(
+	SHELF_SUBMISSION_KEY_PREFIX.charCodeAt(
+		SHELF_SUBMISSION_KEY_PREFIX.length - 1,
+	) + 1,
+)}`;
 
 const readingStatusValidator = v.union(
 	v.literal("NotStarted"),
@@ -51,9 +62,11 @@ const codexEntryValidator = v.union(
 	v.object({
 		kind: v.literal("Section"),
 		sectionId: v.id("sections"),
+		language: v.optional(languageValidator),
 		title: v.string(),
 		status: readingStatusValidator,
 		fixture: v.optional(v.literal(true)),
+		shelf: v.optional(v.literal(true)),
 	}),
 	v.object({
 		kind: v.literal("Scroll"),
@@ -66,6 +79,7 @@ const codexEntryValidator = v.union(
 		createdAt: v.number(),
 		status: readingStatusValidator,
 		fixture: v.optional(v.literal(true)),
+		shelf: v.optional(v.literal(true)),
 	}),
 );
 
@@ -87,20 +101,71 @@ function fixtureFlag(submissionKey: string | undefined) {
 		: {};
 }
 
+function shelfFlag(submissionKey: string | undefined) {
+	return submissionKey?.startsWith(SHELF_SUBMISSION_KEY_PREFIX)
+		? { shelf: true as const }
+		: {};
+}
+
+async function sectionLanguage(
+	ctx: QueryCtx,
+	section: Doc<"sections">,
+	depth = 0,
+	visited: Set<Id<"sections">> = new Set(),
+): Promise<Doc<"sections">["language"]> {
+	if (section.language) return section.language;
+	if (
+		depth >= MAX_SECTION_LANGUAGE_DEPTH ||
+		visited.size >= MAX_SECTION_LANGUAGE_VISITS ||
+		visited.has(section._id)
+	) {
+		return undefined;
+	}
+	visited.add(section._id);
+	const firstScroll = await ctx.db
+		.query("scrolls")
+		.withIndex("by_placement", (q) =>
+			q.eq("placement.sectionId", section._id),
+		)
+		.first();
+	if (firstScroll?.language) return firstScroll.language;
+	const remaining = MAX_SECTION_LANGUAGE_VISITS - visited.size;
+	if (remaining <= 0) return undefined;
+	const childSections = await ctx.db
+		.query("sections")
+		.withIndex("by_placement", (q) =>
+			q.eq("placement.sectionId", section._id),
+		)
+		.take(remaining);
+	for (const child of childSections) {
+		const found = await sectionLanguage(ctx, child, depth + 1, visited);
+		if (found) return found;
+		if (visited.size >= MAX_SECTION_LANGUAGE_VISITS) break;
+	}
+	return undefined;
+}
+
 async function projectItem(
 	ctx: QueryCtx,
 	visitorId: string,
 	item: CodexItem,
 	nextSibling?: CodexItem | null,
 ) {
-	if (item.kind === "Section")
+	if (item.kind === "Section") {
+		const [status, language] = await Promise.all([
+			sectionStatus(ctx, visitorId, item.doc),
+			sectionLanguage(ctx, item.doc),
+		]);
 		return {
 			kind: "Section" as const,
 			sectionId: item.doc._id,
+			...(language ? { language } : {}),
 			title: item.doc.title,
-			status: await sectionStatus(ctx, visitorId, item.doc),
+			status,
 			...fixtureFlag(item.doc.submissionKey),
+			...shelfFlag(item.doc.submissionKey),
 		};
+	}
 	const scroll = item.doc;
 	const [title, status] = await Promise.all([
 		scrollLabel(ctx, scroll, nextSibling),
@@ -118,6 +183,7 @@ async function projectItem(
 		createdAt: scroll._creationTime,
 		status,
 		...fixtureFlag(scroll.submissionKey),
+		...shelfFlag(scroll.submissionKey),
 	};
 }
 
@@ -157,13 +223,51 @@ function looseScrolls(ctx: QueryCtx, owner: string | undefined) {
 }
 
 /**
+ * Top-level curated Shelf Sections queried by `submissionKey` prefix so
+ * ordinary Sections past `MAX_LIBRARY_SECTIONS` can never evict the Shelf.
+ */
+async function shelfSections(ctx: QueryCtx) {
+	const docs = await ctx.db
+		.query("sections")
+		.withIndex("by_submission_key", (q) =>
+			q
+				.gte("submissionKey", SHELF_SUBMISSION_KEY_PREFIX)
+				.lt("submissionKey", SHELF_SUBMISSION_KEY_UPPER_BOUND),
+		)
+		.take(MAX_LIBRARY_SECTIONS);
+	return docs.filter((doc) => doc.placement === undefined);
+}
+
+/**
+ * Loose curated Shelf Scrolls queried by `submissionKey` prefix so user
+ * pastes and fixtures past `MAX_LIBRARY_SCROLLS` can never evict the Shelf.
+ */
+async function looseShelfScrolls(ctx: QueryCtx) {
+	const docs = await ctx.db
+		.query("scrolls")
+		.withIndex("by_submission_key", (q) =>
+			q
+				.gte("submissionKey", SHELF_SUBMISSION_KEY_PREFIX)
+				.lt("submissionKey", SHELF_SUBMISSION_KEY_UPPER_BOUND),
+		)
+		.take(MAX_CODEX_ITEMS);
+	return docs.filter(
+		(doc) =>
+			doc.origin === undefined &&
+			doc.placement === undefined &&
+			doc.owner === undefined,
+	);
+}
+
+/**
  * The Library: top-level Sections by title, numbers in order, then loose
- * Scrolls, shared ones and the Visitor's private ones, newest first.
+ * Scrolls, shared ones and the Visitor's private ones, newest first. Curated
+ * Shelf entries are always retained alongside the newest non-Shelf entries.
  * Hidden Definition Texts are never listed.
  */
 export async function listLibrary(ctx: QueryCtx, visitorId: string) {
 	assertIdentifier(visitorId, "visitorId");
-	const [sections, shared, own] = await Promise.all([
+	const [topSections, shared, own] = await Promise.all([
 		ctx.db
 			.query("sections")
 			.withIndex("by_placement", (q) =>
@@ -173,9 +277,46 @@ export async function listLibrary(ctx: QueryCtx, visitorId: string) {
 		looseScrolls(ctx, undefined),
 		looseScrolls(ctx, visitorId),
 	]);
-	const scrolls = [...shared, ...own]
+	// Only fall back to the submissionKey range when the top-level / shared
+	// index ranges saturate; below the cap those ranges already include every
+	// curated Shelf item without adding an extra read.
+	const [curatedSections, curatedScrolls] = await Promise.all([
+		topSections.length === MAX_LIBRARY_SECTIONS
+			? shelfSections(ctx)
+			: Promise.resolve([]),
+		shared.length === MAX_LIBRARY_SCROLLS
+			? looseShelfScrolls(ctx)
+			: Promise.resolve(
+					shared.filter((doc) =>
+						doc.submissionKey?.startsWith(
+							SHELF_SUBMISSION_KEY_PREFIX,
+						),
+					),
+				),
+	]);
+
+	const sectionsById = new Map<Id<"sections">, Doc<"sections">>();
+	for (const doc of curatedSections) sectionsById.set(doc._id, doc);
+	for (const doc of topSections) {
+		if (!sectionsById.has(doc._id)) sectionsById.set(doc._id, doc);
+	}
+	const sections = [...sectionsById.values()];
+
+	const curatedScrollIds = new Set(curatedScrolls.map((doc) => doc._id));
+	const nonShelfScrollsById = new Map<Id<"scrolls">, Doc<"scrolls">>();
+	for (const doc of [...shared, ...own]) {
+		if (curatedScrollIds.has(doc._id)) continue;
+		if (!nonShelfScrollsById.has(doc._id)) {
+			nonShelfScrollsById.set(doc._id, doc);
+		}
+	}
+	const nonShelfScrolls = [...nonShelfScrollsById.values()]
 		.sort((left, right) => right._creationTime - left._creationTime)
 		.slice(0, MAX_LIBRARY_SCROLLS);
+	const scrolls = [...curatedScrolls, ...nonShelfScrolls].sort(
+		(left, right) => right._creationTime - left._creationTime,
+	);
+
 	const items: CodexItem[] = [
 		...sections
 			.sort((left, right) => compareTitles(left.title, right.title))

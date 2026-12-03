@@ -82,6 +82,21 @@ const readerSegmentVariants = cva(
 	},
 );
 
+/**
+ * Softened grammatical gender tints for words the Learner has met in another
+ * text, mixed in `oklab` toward body ink so they read calmer than a locally
+ * clicked `retained` word while remaining legible in light and dark themes.
+ */
+const familiarGenderClasses = {
+	Fem: "text-[color-mix(in_oklab,var(--gender-feminine)_55%,var(--ink))]",
+	Masc: "text-[color-mix(in_oklab,var(--gender-masculine)_55%,var(--ink))]",
+	Neut: "text-[color-mix(in_oklab,var(--gender-neuter)_55%,var(--ink))]",
+	Com: "text-[color-mix(in_oklab,var(--gender-common)_55%,var(--ink))]",
+} as const;
+
+const familiarPlainClass =
+	"underline decoration-line-strong/35 decoration-dotted underline-offset-[0.22em]";
+
 export type ReaderSegmentTone = NonNullable<
 	VariantProps<typeof readerSegmentVariants>["tone"]
 >;
@@ -91,25 +106,42 @@ export type ReaderSegmentInteraction = NonNullable<
 
 /**
  * One selectable word inside continuous reading text. It inherits the
- * passage typography and only adds a colour for its knowledge state and an
- * underline for its interaction state.
+ * passage typography and only adds a colour for its knowledge state, a quiet
+ * cue when familiar from another text, and an underline for its interaction
+ * state.
  */
 export function ReaderSegment({
 	className,
 	tone,
 	interaction,
 	gender,
+	familiar,
 	type = "button",
 	...props
 }: React.ComponentProps<"button"> &
-	VariantProps<typeof readerSegmentVariants>) {
+	VariantProps<typeof readerSegmentVariants> & {
+		readonly familiar?: boolean;
+	}) {
+	const resolvedTone = tone ?? "plain";
+	const isFamiliar = Boolean(familiar);
+	const familiarClass =
+		isFamiliar && resolvedTone === "plain"
+			? gender
+				? familiarGenderClasses[gender]
+				: familiarPlainClass
+			: undefined;
+
 	return (
 		<button
 			data-slot="reader-segment"
-			data-gender={tone === "known" ? gender : undefined}
+			data-gender={
+				resolvedTone === "known" || isFamiliar ? gender : undefined
+			}
+			data-familiar={isFamiliar ? "true" : undefined}
 			type={type}
 			className={cn(
 				readerSegmentVariants({ tone, interaction, gender }),
+				familiarClass,
 				className,
 			)}
 			{...props}

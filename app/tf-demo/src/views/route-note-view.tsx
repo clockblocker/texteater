@@ -1,12 +1,18 @@
 import { convexQuery } from "@convex-dev/react-query";
+import { useAtomSet } from "@effect/atom-react";
 import { useQuery } from "@tanstack/react-query";
 import { useConvex } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { routeNoteQueryArgs } from "@/lib/note-queries";
+import type { PronounExplainTarget } from "@/notes";
 import { NotFoundView } from "@/views/not-found-view";
 import { usePaginatedNoteLoading } from "@/views/paginated-note-loading";
+import {
+	createExplainPronounRequest,
+	explainPronounRequestAtom,
+} from "@/views/pronoun-explainer-atoms";
 import { PlacedNote, PlacedNoteSkeleton } from "@/workspace/note-part";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import { api } from "../../convex/_generated/api";
@@ -33,6 +39,13 @@ export function RouteNoteView({
 	activeReadingId?: Id<"readings">;
 }) {
 	const { follow } = useWorkspaceInteraction();
+	const requestPronounExplain = useAtomSet(explainPronounRequestAtom);
+	const explainPronoun = useCallback(
+		(explainTarget: PronounExplainTarget) => {
+			requestPronounExplain(createExplainPronounRequest(explainTarget));
+		},
+		[requestPronounExplain],
+	);
 	const visitorId = useAnonymousVisitorId();
 	const noteQuery = useQuery(
 		convexQuery(api.routeNotes.get, {
@@ -70,6 +83,7 @@ export function RouteNoteView({
 				noteData: noteQuery.data,
 				capabilities: {
 					...routeNoteCapabilities(follow, presentation),
+					...(presentation === "Card" ? { explainPronoun } : {}),
 					...(clickedSegmentIndex === undefined
 						? {}
 						: { clickedSegmentIndex }),

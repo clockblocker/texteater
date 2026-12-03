@@ -1,16 +1,29 @@
 import { convexQuery } from "@convex-dev/react-query";
+import { useAtomSet } from "@effect/atom-react";
 import {
 	useQuery,
 	useMutation as useReactQueryMutation,
 } from "@tanstack/react-query";
 import { useConvex, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { useSegmentSelection } from "@/hooks/use-segment-selection";
+import { useTtsPlayer } from "@/hooks/use-tts-player";
+import { useAudioPreferences } from "@/lib/audio-preferences";
 import { visitorErrorMessage } from "@/lib/visitor-error";
+import {
+	citationFor,
+	citationText,
+	citedNoteReading,
+	type PronounExplainTarget,
+} from "@/notes";
 import { NotFoundView } from "@/views/not-found-view";
 import { usePaginatedNoteLoading } from "@/views/paginated-note-loading";
+import {
+	createExplainPronounRequest,
+	explainPronounRequestAtom,
+} from "@/views/pronoun-explainer-atoms";
 import { ResolvingReadingNote } from "@/views/resolving-reading-note";
 import {
 	PlacedNote,
@@ -21,6 +34,7 @@ import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import { api } from "../../convex/_generated/api";
 import type { KnowledgePreferences } from "../../shared/knowledge-preferences";
 import type { ReadingNoteTarget } from "../../shared/navigation";
+import { isTtsLanguage, spokenCitationFor } from "../../shared/spoken-citation";
 
 type UnitReadingNote = Extract<
 	NonNullable<FunctionReturnType<typeof api.readingNotes.get>>,
@@ -120,6 +134,13 @@ function ReadingNoteContainer({
 	knowledgeSettings: KnowledgePreferences;
 }) {
 	const { follow } = useWorkspaceInteraction();
+	const requestPronounExplain = useAtomSet(explainPronounRequestAtom);
+	const explainPronoun = useCallback(
+		(explainTarget: PronounExplainTarget) => {
+			requestPronounExplain(createExplainPronounRequest(explainTarget));
+		},
+		[requestPronounExplain],
+	);
 	const definitionSelection = useSegmentSelection(visitorId);
 	const convex = useConvex();
 	const updatePersonalAnnotation = useMutation(
@@ -158,6 +179,9 @@ function ReadingNoteContainer({
 	);
 	const attestationId = note.sourceContexts.page[0]?.attestationId;
 	const ownsEffects = useOwnsNoteEffects();
+	const { speakOnClick } = useAudioPreferences();
+	const { available: ttsAvailable, play: playTts } = useTtsPlayer();
+	const autoSpokenRef = useRef(false);
 	useEffect(() => {
 		if (!attestationId || !ownsEffects) return;
 		void ensureKnowledge({
@@ -174,6 +198,24 @@ function ReadingNoteContainer({
 		ownsEffects,
 		visitorId,
 	]);
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- speaks the citation once when a newly opened Reading Note mounts with speak-on-click enabled
+	useEffect(() => {
+		if (!ownsEffects || autoSpokenRef.current) return;
+		autoSpokenRef.current = true;
+		if (!speakOnClick || !ttsAvailable) return;
+		const { language } = note.reading.lemma;
+		if (!isTtsLanguage(language)) return;
+		const cited = citationText(
+			citationFor(language)(citedNoteReading(note)),
+		);
+		const spoken = spokenCitationFor(note.reading.lemma, cited);
+		if (!spoken) return;
+		void playTts(
+			{ language, scope: "citation", text: spoken },
+			{ auto: true },
+		);
+	}, [note, ownsEffects, playTts, speakOnClick, ttsAvailable]);
 
 	async function savePersonalAnnotation(text: string) {
 		await personalAnnotationMutation.mutateAsync({
@@ -214,7 +256,7 @@ function ReadingNoteContainer({
 						selectSegment: definitionSelection.select,
 					},
 				}
-			: {}),
+			: { explainPronoun }),
 		follow,
 	};
 

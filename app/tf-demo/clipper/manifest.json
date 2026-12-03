@@ -1,0 +1,17 @@
+{
+	"manifest_version": 3,
+	"name": "Textfresser Clipper",
+	"version": "0.1.0",
+	"description": "Send the active tab's rendered article HTML directly to Textfresser.",
+	"permissions": ["activeTab", "scripting", "storage"],
+	"host_permissions": ["http://127.0.0.1/*", "http://localhost/*"],
+	"optional_host_permissions": ["https://*/*", "http://*/*"],
+	"action": {
+		"default_title": "Send article to Textfresser",
+		"default_popup": "popup.html"
+	},
+	"background": {
+		"service_worker": "background.js",
+		"type": "module"
+	}
+}

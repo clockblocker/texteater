@@ -27,6 +27,7 @@
  */
 
 export {
+	cutBySize,
 	type ExtractedText,
 	extractedTextFromMarkdown,
 	extractPastedText,

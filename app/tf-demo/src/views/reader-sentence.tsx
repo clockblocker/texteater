@@ -9,20 +9,31 @@ import {
 import { useMemo, useState } from "react";
 
 import { segmentKey } from "@/hooks/use-segment-selection";
-import { ExplainerBadge, useScrollExplainer } from "@/views/pronoun-explainer";
 import {
+	defaultLongPressScheduler,
+	ExplainerBadge,
+	explainerSegmentState,
+	type LongPressScheduler,
+	usePronounLongPress,
+	useScrollExplainer,
+} from "@/views/pronoun-explainer";
+import {
+	type ExplainerTarget,
 	explainerHeldAtom,
 	holdsExplainerModifier,
 	hoveredPronounAtom,
 	hoveredPronounInAtom,
+	stickyPronounInAtom,
 } from "@/views/pronoun-explainer-atoms";
 import type { api } from "../../convex/_generated/api";
-import { isPronounUnit, unitKey } from "../../shared/pronoun-explanation";
+import { isPronounUnit } from "../../shared/pronoun-explanation";
 import {
 	isPlainSentence,
 	type ScrollLanguage,
 } from "../../shared/supported-target-language";
 import { dirOf } from "../../shared/text-direction";
+
+export type { LongPressScheduler };
 
 /** A stored Segment as a Visitor sees it in the reader. */
 type SentenceSegmentView = NonNullable<
@@ -39,6 +50,34 @@ type SegmentDisplayState =
 	| "known-preview"
 	| "selected"
 	| "retained";
+
+function isSegmentDisabled(
+	segment: SentenceSegmentView,
+	plain: boolean,
+	explaining: boolean,
+	target: ExplainerTarget | null,
+): boolean {
+	if (plain) return true;
+	if (explaining && target) return false;
+	return (
+		segment.resolutionState === "Active" ||
+		segment.resolutionState === "PermanentFailure"
+	);
+}
+
+function pronounTargetOf(
+	sentenceId: string,
+	segment: SentenceSegmentView,
+	explainer: ReturnType<typeof useScrollExplainer>,
+): ExplainerTarget | null {
+	if (!explainer || !isPronounUnit(segment.unit) || !segment.unit)
+		return null;
+	return {
+		sentenceId,
+		pronoun: segment.unit.segments,
+		segmentIndex: segment.index,
+	};
+}
 
 /** What one Sentence needs to read and click, wherever it is shown. */
 export type ReaderSentenceData = {
@@ -76,6 +115,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	onSegmentClick,
 	onSentenceElement,
 	className = "text-reader__sentence",
+	longPressScheduler = defaultLongPressScheduler,
 }: {
 	readonly sentence: S;
 	readonly scrollTargetLanguage?: ScrollLanguage;
@@ -88,6 +128,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	) => Promise<void> | void;
 	readonly onSentenceElement?: (element: HTMLParagraphElement | null) => void;
 	readonly className?: string;
+	readonly longPressScheduler?: LongPressScheduler;
 }) {
 	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 	const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
@@ -96,7 +137,11 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	const hoveredPronoun = useAtomValue(
 		hoveredPronounInAtom(sentence.sentenceId),
 	);
+	const stickyPronoun = useAtomValue(
+		stickyPronounInAtom(sentence.sentenceId),
+	);
 	const setHoveredPronoun = useAtomSet(hoveredPronounAtom);
+	const longPress = usePronounLongPress(longPressScheduler);
 	// Built once per Sentence view, so a hover reads a map and asks nobody.
 	const groups = useMemo(
 		() => segmentGroups(sentence.segments),
@@ -154,10 +199,30 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		</p>
 	);
 
+	function handleSegmentClick(
+		event: React.MouseEvent<HTMLButtonElement>,
+		segmentIndex: number,
+		target: ExplainerTarget | null,
+	) {
+		if (longPress.consumeSuppressedClick(segmentIndex)) {
+			event.preventDefault();
+			return;
+		}
+		// Finishing a text drag-selection never clicks the word under the pointer.
+		const activeSelection = window.getSelection();
+		if (activeSelection && !activeSelection.isCollapsed) return;
+		// A pointer click leaves no focus ring behind; keyboard activation keeps its ring.
+		if (event.detail > 0) event.currentTarget.blur();
+		if (explainer && (explaining || holdsExplainerModifier(event))) {
+			// An explainer click explains a pronoun and opens nothing.
+			event.preventDefault();
+			if (target) explainer.explain(target);
+			return;
+		}
+		void onSegmentClick(sentence, segmentIndex, event.currentTarget);
+	}
+
 	function renderSegment(segment: SentenceSegmentView) {
-		const isSourceContextMember = focusMemberIndices.includes(
-			segment.index,
-		);
 		if (segment.kind !== "ResolvableText") {
 			return (
 				<ReaderPlainSegment key={segment.index}>
@@ -169,35 +234,45 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		/* The group of a word the reader picked, or the occurrence the
 		   focused Note points at: both wear the selected rule. */
 		const isSelected =
-			isSourceContextMember ||
+			focusMemberIndices.includes(segment.index) ||
 			(selectedGroup?.includes(segment.index) ?? false);
 		const displayState = displayStateForSegment(
 			segment,
 			isPreviewed,
 			isSelected,
 		);
-		const pronoun =
-			explainer && isPronounUnit(segment.unit) ? segment.unit : undefined;
-		const target = pronoun
-			? {
-					sentenceId: sentence.sentenceId,
-					pronoun: pronoun.segments,
-					segmentIndex: segment.index,
-				}
-			: null;
-		// The pronoun under the explainer: bold, its hovered chunk badged.
-		const explained =
-			explaining &&
-			pronoun !== undefined &&
-			hoveredPronoun !== null &&
-			unitKey(hoveredPronoun.pronoun) === unitKey(pronoun.segments);
+		const target = pronounTargetOf(sentence.sentenceId, segment, explainer);
+		const { explained, badgeTarget } = explainerSegmentState({
+			explainer,
+			explaining,
+			pronounSegments: target?.pronoun,
+			hoveredPronoun,
+			stickyPronoun,
+			segmentIndex: segment.index,
+		});
+		const isFamiliar = segment.familiar === true && !segment.encountered;
+		const isDisabled = isSegmentDisabled(
+			segment,
+			plain,
+			explaining,
+			target,
+		);
+		const longPressTrigger =
+			explainer && target && !isDisabled && !explaining
+				? () => explainer.explain(target, { sticky: true })
+				: null;
+		const visibleGender =
+			segment.encountered || segment.familiar
+				? segment.gender
+				: undefined;
 
 		return (
 			<ReaderSegment
 				key={segment.index}
 				data-state={displayState}
 				tone={segmentTone(displayState, segment)}
-				gender={segment.encountered ? segment.gender : undefined}
+				gender={visibleGender}
+				familiar={isFamiliar}
 				interaction={segmentInteraction(displayState)}
 				data-segment={segment.index}
 				data-segment-group={segmentGroupAttr(
@@ -206,18 +281,9 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 					segment.index,
 				)}
 				className={explainerSegmentClass(explaining, target, explained)}
-				disabled={
-					plain ||
-					(!(explaining && target) &&
-						(segment.resolutionState === "Active" ||
-							segment.resolutionState === "PermanentFailure"))
-				}
+				disabled={isDisabled}
 				aria-pressed={isSelected}
-				aria-label={
-					notSegmented
-						? `${segment.text}, in a sentence that is not segmented`
-						: segmentAccessibleLabel(segment)
-				}
+				aria-label={segmentAccessibleLabel(segment, notSegmented)}
 				onBlur={() => setFocusedIndex(null)}
 				onFocus={() => setFocusedIndex(segment.index)}
 				onMouseEnter={() => {
@@ -228,36 +294,30 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 					setHoveredIndex(null);
 					if (target) setHoveredPronoun(null);
 				}}
-				onClick={(event) => {
-					// Finishing a text drag-selection never clicks the word under the pointer.
-					const activeSelection = window.getSelection();
-					if (activeSelection && !activeSelection.isCollapsed) return;
-					// A pointer click leaves no focus ring behind; keyboard activation keeps its ring.
-					if (event.detail > 0) event.currentTarget.blur();
-					if (
-						explainer &&
-						(explaining || holdsExplainerModifier(event))
-					) {
-						// An explainer click explains a pronoun and opens nothing.
-						event.preventDefault();
-						if (target) explainer.explain(target);
-						return;
-					}
-					void onSegmentClick(
-						sentence,
+				onPointerDown={(event) =>
+					longPress.onPointerDown(
+						event,
 						segment.index,
-						event.currentTarget,
-					);
-				}}
+						longPressTrigger,
+					)
+				}
+				onPointerMove={longPress.onPointerMove}
+				onPointerUp={longPress.onPointerEnd}
+				onPointerCancel={longPress.onPointerEnd}
+				onContextMenu={(event) =>
+					longPress.onContextMenu(event, segment.index)
+				}
+				onKeyDown={() => longPress.clearSuppressedClick(segment.index)}
+				onClick={(event) =>
+					handleSegmentClick(event, segment.index, target)
+				}
 			>
 				{segment.text}
-				{explained &&
-				target &&
-				hoveredPronoun?.segmentIndex === segment.index ? (
+				{badgeTarget && explainer ? (
 					<ExplainerBadge
 						status={explainer.statusOf(
-							target.sentenceId,
-							target.pronoun,
+							badgeTarget.sentenceId,
+							badgeTarget.pronoun,
 						)}
 					/>
 				) : null}
@@ -288,7 +348,11 @@ function explainerSegmentClass(
 	pronoun: object | null,
 	explained: boolean,
 ): string | undefined {
-	if (!explaining) return undefined;
+	if (!explaining) {
+		return explained
+			? "[text-shadow:0.03em_0_0_currentColor,-0.03em_0_0_currentColor]"
+			: undefined;
+	}
 	if (!pronoun) return "cursor-default";
 	return explained
 		? "cursor-help [text-shadow:0.03em_0_0_currentColor,-0.03em_0_0_currentColor]"
@@ -419,7 +483,16 @@ function segmentInteraction(
 	}
 }
 
-function segmentAccessibleLabel(segment: SentenceSegmentView): string {
+function segmentAccessibleLabel(
+	segment: SentenceSegmentView,
+	notSegmented: boolean,
+): string {
+	if (notSegmented) {
+		return `${segment.text}, in a sentence that is not segmented`;
+	}
+	if (segment.familiar && !segment.encountered) {
+		return `${segment.text}, met before`;
+	}
 	if (segment.attestationId) {
 		return `${segment.text}, part of a known occurrence`;
 	}

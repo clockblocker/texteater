@@ -155,16 +155,24 @@ export function captureReaderSelection(
 	};
 }
 
+/** Stable identity key for a captured reader selection span. */
+export function selectionSpanKey(selection: CapturedSelection): string {
+	return `${selection.startSentenceId}:${selection.startOffset}:${selection.endSentenceId}:${selection.endOffset}:${selection.selectedText}`;
+}
+
 const GLOSS_GAP_PX = 8;
+/** Extra vertical clearance for the floating Translate pill to avoid mobile OS selection handles/callouts. */
+export const SELECTION_ACTION_GAP_PX = 16;
 const EDGE_PAD_PX = 12;
 const CARET_INSET_PX = 14;
 const CARET_HALF_PX = 4;
 
 /**
- * Anchors the Selection Gloss to a selection's merged per-line boxes:
- * below the last line rect (where the eye finishes reading a multi-line span),
- * flipping above the first line rect when near the scroller bottom or a
- * resting Deck. Returns null once the selection scrolls out of `scrollerRect`.
+ * Anchors the Selection Gloss (or its floating Translate pill) to a selection's
+ * merged per-line boxes: below the last line rect (where the eye finishes
+ * reading a multi-line span and below mobile OS callouts), flipping above the
+ * first line rect when near the scroller bottom or a resting Deck. Returns null
+ * once the selection scrolls out of `scrollerRect`.
  */
 export function placeSelectionGloss({
 	rawRects,
@@ -174,6 +182,7 @@ export function placeSelectionGloss({
 	glossSize,
 	viewportWidth,
 	dir,
+	gapPx = GLOSS_GAP_PX,
 }: {
 	readonly rawRects: readonly Box[];
 	readonly scrollerRect: Box;
@@ -182,6 +191,7 @@ export function placeSelectionGloss({
 	readonly glossSize: { readonly width: number; readonly height: number };
 	readonly viewportWidth: number;
 	readonly dir: "ltr" | "rtl";
+	readonly gapPx?: number;
 }): GlossPlacement | null {
 	const lines = lineBoxes(rawRects);
 	const firstLine = lines[0];
@@ -196,11 +206,11 @@ export function placeSelectionGloss({
 
 	const availableBottom =
 		deckTop !== null
-			? Math.min(scrollerRect.bottom, deckTop - GLOSS_GAP_PX)
+			? Math.min(scrollerRect.bottom, deckTop - gapPx)
 			: scrollerRect.bottom;
 
-	const belowTop = lastLine.bottom + GLOSS_GAP_PX;
-	const aboveTop = firstLine.top - GLOSS_GAP_PX - glossSize.height;
+	const belowTop = lastLine.bottom + gapPx;
+	const aboveTop = firstLine.top - gapPx - glossSize.height;
 	const fitsBelow = belowTop + glossSize.height <= availableBottom;
 	const fitsAbove = aboveTop >= scrollerRect.top + EDGE_PAD_PX;
 	const placement: "below" | "above" =
@@ -245,4 +255,62 @@ export function placeSelectionGloss({
 		placement,
 		caretLeft: Math.round(caretLeft),
 	};
+}
+
+const boxOf = ({ left, top, right, bottom }: Box): Box => ({
+	left,
+	top,
+	right,
+	bottom,
+});
+
+function measureDeckTop(reader: HTMLElement): number | null {
+	const pane = reader.closest<HTMLElement>("[data-pane], [data-deck-pane]");
+	const cards = pane?.querySelectorAll<HTMLElement>('[data-form="card"]');
+	if (!cards || cards.length === 0) return null;
+	let top = Number.POSITIVE_INFINITY;
+	for (const card of cards) {
+		const rect = card.getBoundingClientRect();
+		if (rect.height > 0 && rect.top < top) top = rect.top;
+	}
+	return Number.isFinite(top) ? top : null;
+}
+
+/** Measures a selection Range inside `reader` and places `popover` clear of the Deck and viewport edges. */
+export function measureSelectionPlacement({
+	root,
+	popover,
+	range,
+	dir,
+	fallbackSize,
+	gapPx,
+}: {
+	readonly root: HTMLElement;
+	readonly popover: HTMLElement;
+	readonly range: Range;
+	readonly dir: "ltr" | "rtl";
+	readonly fallbackSize: { readonly width: number; readonly height: number };
+	readonly gapPx?: number;
+}): GlossPlacement | null {
+	const rectList = Array.from(range.getClientRects());
+	const rawRects =
+		rectList.length > 0
+			? rectList.map(boxOf)
+			: [boxOf(range.getBoundingClientRect())];
+	const scroller = root.closest<HTMLElement>("[data-scroller]") ?? root;
+	const article = root.querySelector<HTMLElement>("article") ?? root;
+	const popBox = popover.getBoundingClientRect();
+	return placeSelectionGloss({
+		rawRects,
+		scrollerRect: boxOf(scroller.getBoundingClientRect()),
+		columnRect: boxOf(article.getBoundingClientRect()),
+		deckTop: measureDeckTop(root),
+		glossSize: {
+			width: popBox.width > 0 ? popBox.width : fallbackSize.width,
+			height: popBox.height > 0 ? popBox.height : fallbackSize.height,
+		},
+		viewportWidth: window.innerWidth || 1024,
+		dir,
+		gapPx,
+	});
 }

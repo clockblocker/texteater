@@ -32,10 +32,8 @@ import {
 	participialAdjectiveValidator,
 } from "./relations";
 import {
+	occurrenceSourceFields,
 	projectOccurrenceSource,
-	sourceOriginValidator,
-	sourceSegmentValidator,
-	sourceTargetValidator,
 } from "./sourceContext";
 import { isUnitReadingFamily } from "./unitReadingFamilies";
 
@@ -66,15 +64,7 @@ const readingTargetValidator = v.object({
 const attestationRouteNoteValidator = v.object({
 	kind: v.literal("Attestation"),
 	target: attestationTargetValidator,
-	source: v.object({
-		scrollId: v.id("scrolls"),
-		sentencePosition: v.number(),
-		sentenceSnippet: v.string(),
-		segments: v.array(sourceSegmentValidator),
-		memberSegmentIndices: v.array(v.number()),
-		origin: sourceOriginValidator,
-		target: sourceTargetValidator,
-	}),
+	source: v.object(occurrenceSourceFields),
 	presented: presentedAttestationValidator,
 	surfaceTarget: surfaceTargetValidator,
 	reading: v.object({

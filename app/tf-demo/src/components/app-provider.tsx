@@ -2,9 +2,72 @@ import { ConvexQueryClient } from "@convex-dev/react-query";
 import { RegistryProvider } from "@effect/atom-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
-import { ThemeProvider, TooltipProvider } from "lego";
-import type { ReactNode } from "react";
+import { ThemeProvider, TooltipProvider, useTheme } from "lego";
+import { type ReactNode, useEffect } from "react";
 import { MotionPreferenceSync } from "@/lib/motion-preference";
+import {
+	connectOfflineReadingCache,
+	createOfflineReadingCache,
+} from "@/lib/offline-reading-cache";
+
+const THEME_COLOR_BY_SCHEME = {
+	light: "#fafcfe",
+	dark: "#1c2128",
+} as const;
+
+function syncThemeColorMeta(theme: "dark" | "light" | "system"): void {
+	if (typeof document === "undefined") return;
+	const tags = Array.from(
+		document.head.querySelectorAll<HTMLMetaElement>(
+			'meta[name="theme-color"]',
+		),
+	);
+	const systemDark =
+		typeof window !== "undefined" &&
+		window.matchMedia("(prefers-color-scheme: dark)").matches;
+
+	if (tags.length === 0) {
+		const meta = document.createElement("meta");
+		meta.name = "theme-color";
+		meta.content =
+			theme === "system"
+				? systemDark
+					? THEME_COLOR_BY_SCHEME.dark
+					: THEME_COLOR_BY_SCHEME.light
+				: THEME_COLOR_BY_SCHEME[theme];
+		document.head.appendChild(meta);
+		return;
+	}
+
+	if (theme === "system") {
+		for (const tag of tags) {
+			if (tag.media.includes("light")) {
+				tag.content = THEME_COLOR_BY_SCHEME.light;
+			} else if (tag.media.includes("dark")) {
+				tag.content = THEME_COLOR_BY_SCHEME.dark;
+			} else {
+				tag.content = systemDark
+					? THEME_COLOR_BY_SCHEME.dark
+					: THEME_COLOR_BY_SCHEME.light;
+			}
+		}
+		return;
+	}
+
+	const color = THEME_COLOR_BY_SCHEME[theme];
+	for (const tag of tags) {
+		tag.content = color;
+	}
+}
+
+function ThemeColorSync(): null {
+	const { theme } = useTheme();
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs document.head theme-color meta tags with the active ThemeProvider choice
+	useEffect(() => {
+		syncThemeColorMeta(theme);
+	}, [theme]);
+	return null;
+}
 
 type DesktopBridge = {
 	readonly convexUrl?: string;
@@ -50,6 +113,7 @@ const queryClient = new QueryClient({
 });
 
 convexQueryClient.connect(queryClient);
+connectOfflineReadingCache(queryClient, createOfflineReadingCache());
 
 export function AppProvider({ children }: { children: ReactNode }) {
 	// The atom registry is outermost so every subtree, Convex-backed or not,
@@ -63,6 +127,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 						defaultTheme="dark"
 						storageKey="tf-demo-theme"
 					>
+						<ThemeColorSync />
 						<TooltipProvider>{children}</TooltipProvider>
 					</ThemeProvider>
 				</QueryClientProvider>

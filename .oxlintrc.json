@@ -9,7 +9,9 @@
 		"**/_generated/**",
 		"**/e2e/**",
 		"**/testing/**",
-		"tooling/dum-entrypoint-rss/empty-module.ts"
+		"tooling/dum-entrypoint-rss/empty-module.ts",
+		"app/tf-demo/public/**",
+		"app/tf-demo/clipper/**"
 	],
 	"rules": {
 		"no-unused-vars": [
