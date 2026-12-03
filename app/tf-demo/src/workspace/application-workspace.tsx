@@ -17,6 +17,7 @@ import type { MenuItemView } from "@/workspace/compass/subject";
 import { useCompassWorkspace } from "@/workspace/compass/use-compass-workspace";
 import { initialWorkspace, LIBRARY, MENU, SETTINGS } from "./application-menu";
 import { applicationRenderer } from "./application-renderer";
+import { ClipperHandoff } from "./clipper-handoff";
 import { connectWorkspaceHistory } from "./connect-workspace-history";
 import { applicationWorkspaceAtom } from "./workspace-atoms";
 import {
@@ -101,6 +102,7 @@ export function ApplicationWorkspace() {
 				renderMenuItem={renderMenuItem}
 				cancelGestureRef={cancelGesture}
 			/>
+			<ClipperHandoff cancelGestureRef={cancelGesture} />
 		</WorkspaceControllerProvider>
 	);
 }

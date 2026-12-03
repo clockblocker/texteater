@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Textfresser Clipper</title>
+		<link rel="stylesheet" href="popup.css" />
+	</head>
+	<body>
+		<main class="clipper">
+			<header class="clipper-header">
+				<div class="clipper-brand">
+					<span class="clipper-title">Textfresser</span>
+					<span class="clipper-tag">Clipper</span>
+				</div>
+				<p id="page-preview" class="page-preview" title="">
+					Checking active tab…
+				</p>
+			</header>
+
+			<form id="clip-form" class="clip-form" novalidate>
+				<fieldset class="field language-fieldset">
+					<div class="field-row">
+						<legend class="field-label">Language</legend>
+						<span id="language-hint" class="field-hint"></span>
+					</div>
+					<div class="language-group">
+						<label class="language-option">
+							<input
+								type="radio"
+								name="language"
+								value="de"
+								checked
+							/>
+							<span>German</span>
+						</label>
+						<label class="language-option">
+							<input type="radio" name="language" value="nl" />
+							<span>Dutch</span>
+						</label>
+					</div>
+				</fieldset>
+
+				<div class="field">
+					<label for="app-url" class="field-label">App URL</label>
+					<input
+						id="app-url"
+						name="appUrl"
+						type="url"
+						class="url-input"
+						inputmode="url"
+						autocomplete="off"
+						spellcheck="false"
+						placeholder="http://127.0.0.1:5173"
+						required
+					/>
+				</div>
+
+				<button id="send-button" type="submit" class="send-button">
+					Send article to Textfresser
+				</button>
+
+				<p
+					id="status-message"
+					class="status-message"
+					role="status"
+					aria-live="polite"
+					data-tone="idle"
+				></p>
+			</form>
+		</main>
+		<script type="module" src="popup.js"></script>
+	</body>
+</html>
