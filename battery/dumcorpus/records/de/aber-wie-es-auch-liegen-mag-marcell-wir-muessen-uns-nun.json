@@ -891,10 +891,13 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [20],
+			"memberSegmentIndices": [20, 26, 28],
 			"route": {
-				"family": "Lexeme",
-				"kind": "PRON"
+				"family": "Locution",
+				"kind": "VERB"
+			},
+			"reading": {
+				"emojiDescription": "🤔✅"
 			},
 			"attestation": {
 				"unitKind": "Attestation",
@@ -904,37 +907,58 @@
 					"lemma": {
 						"unitKind": "Lemma",
 						"language": "de",
-						"family": "Lexeme",
-						"kind": "PRON",
-						"canonicalForm": "uns",
-						"coreFeatures": {
-							"case": "Acc",
-							"number": "Plur",
-							"person": "1",
-							"polite": null,
-							"poss": null,
-							"pronType": "Prs",
-							"gender": null
-						}
+						"family": "Locution",
+						"kind": "VERB",
+						"canonicalForm": "schlüssig machen",
+						"coreFeatures": {}
 					},
-					"normalizedSurface": "uns",
+					"normalizedSurface": "schlüssig machen",
 					"spelling": {
 						"kind": "Canonical"
 					},
 					"surfaceFeatures": null,
-					"inflectionalFeatures": null
+					"inflectionalFeatures": {
+						"mood": null,
+						"number": null,
+						"person": null,
+						"tense": null,
+						"verbForm": "Inf",
+						"expletive": null,
+						"perfect": null,
+						"future": null,
+						"voice": null,
+						"passive": null
+					}
 				},
 				"members": [
 					{
 						"attested": "uns",
 						"orthography": "Standard"
+					},
+					{
+						"attested": "schlüssig",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "machen",
+						"orthography": "Standard"
 					}
 				],
 				"realizationCoverage": "Full",
-				"articleEvidence": null
+				"valencyEvidence": [
+					{
+						"member": 0,
+						"complement": {
+							"kind": "Reflexive",
+							"governedCase": "Acc"
+						},
+						"realizedCase": "Acc"
+					}
+				],
+				"expletiveEvidence": null
 			},
 			"notes": {
-				"rationale": "uns is the ordinary accusative object of machen 'make', a free PRON, not a fixed reflexive: in this sense machen takes any object (jemanden bereit machen), so the reflexive test leaves uns free (de/verb-owns-its-scattered-members). Ruled by the user on #739 (2026-10-01), keeping #743 JT-B4."
+				"rationale": "uns ... schlüssig machen ('make up one's mind', Fontane's 19th-century literary variant of sich schlüssig werden) is a phraseologically bound reflexive verbal locution (like sich kundig/schlau machen; schlüssig 'decided' is never freely predicative). Relaxed from split [uns]+[schlüssig]+[machen] by ADR 0041 two-judge consensus (Linguistic Model Judge + Learner Perspective Judge, 2026-12-03): bare Locution/VERB schlüssig machen with Acc Reflexive valencyEvidence for uns (ADR 0039, ADR 0052, de/ADR-0009)."
 			}
 		},
 		{
@@ -1021,135 +1045,6 @@
 			},
 			"notes": {
 				"rationale": "darüber points ahead to the wie clause and stands for über + it; a pronominal adverb is a single-member ADV and joins no governor (de/pronominal-adverb-stands-alone)."
-			}
-		},
-		{
-			"memberSegmentIndices": [26],
-			"route": {
-				"family": "Lexeme",
-				"kind": "ADJ"
-			},
-			"reading": {
-				"emojiDescription": "🤔✅"
-			},
-			"attestation": {
-				"unitKind": "Attestation",
-				"surface": {
-					"unitKind": "Surface",
-					"language": "de",
-					"lemma": {
-						"unitKind": "Lemma",
-						"language": "de",
-						"family": "Lexeme",
-						"kind": "ADJ",
-						"canonicalForm": "schlüssig",
-						"coreFeatures": {
-							"comparable": null
-						}
-					},
-					"normalizedSurface": "schlüssig",
-					"spelling": {
-						"kind": "Canonical"
-					},
-					"surfaceFeatures": null,
-					"inflectionalFeatures": null
-				},
-				"members": [
-					{
-						"attested": "schlüssig",
-						"orthography": "Standard"
-					}
-				],
-				"realizationCoverage": "Full",
-				"articleEvidence": null,
-				"valencyEvidence": []
-			},
-			"notes": {
-				"rationale": "schlüssig is the predicative adjective of machen's object, an ADJ whose Reading carries 'decided, having made up one's mind', the sense DWDS gives for sich (über etw.) schlüssig sein/werden. DWDS lists no comparison forms, so it marks no Degree. Ruled by the user on #739 (2026-10-01), keeping #743 JT-B4."
-			}
-		},
-		{
-			"memberSegmentIndices": [28],
-			"route": {
-				"family": "Lexeme",
-				"kind": "VERB"
-			},
-			"reading": {
-				"emojiDescription": "🔨",
-				"knowledge": {
-					"valency": [
-						[
-							{
-								"kind": "Case",
-								"governedCase": "Nom"
-							},
-							{
-								"kind": "Case",
-								"governedCase": "Acc"
-							},
-							{
-								"kind": "Predicative",
-								"marker": "None"
-							}
-						]
-					]
-				},
-				"coverage": {
-					"valency": "Authored",
-					"semanticRelations": {
-						"synonym": "ReviewedEmpty",
-						"nearSynonym": "ReviewedEmpty",
-						"antonym": "ReviewedEmpty",
-						"nearAntonym": "ReviewedEmpty",
-						"hypernym": "ReviewedEmpty"
-					}
-				}
-			},
-			"attestation": {
-				"unitKind": "Attestation",
-				"surface": {
-					"unitKind": "Surface",
-					"language": "de",
-					"lemma": {
-						"unitKind": "Lemma",
-						"language": "de",
-						"family": "Lexeme",
-						"kind": "VERB",
-						"canonicalForm": "machen",
-						"coreFeatures": {
-							"hasSepPrefix": null
-						}
-					},
-					"normalizedSurface": "machen",
-					"spelling": {
-						"kind": "Canonical"
-					},
-					"surfaceFeatures": null,
-					"inflectionalFeatures": {
-						"mood": null,
-						"number": null,
-						"person": null,
-						"tense": null,
-						"verbForm": "Inf",
-						"expletive": null,
-						"perfect": null,
-						"future": null,
-						"voice": null,
-						"passive": null
-					}
-				},
-				"members": [
-					{
-						"attested": "machen",
-						"orthography": "Standard"
-					}
-				],
-				"realizationCoverage": "Full",
-				"valencyEvidence": [],
-				"expletiveEvidence": null
-			},
-			"notes": {
-				"rationale": "machen is 'make', the infinitive under müssen: we must make ourselves decided, with uns its object and schlüssig the object's predicate, so the three resolve word by word. machen is no copula, so the Locution sich schlüssig werden, sein does not reach it (de/copula-stays-apart). No dictionary lists sich schlüssig machen (DWDS and the Grimm DWB give only sich schlüssig werden, sein), and a changed verb breaks a Locution (de/modification-attests-partially). Ruled by the user on #739 (2026-10-01), keeping #743 JT-B4. uns schlüssig machen is Duden machen 2a 'in einen bestimmten Zustand bringen', one Reading with Übung macht den Meister (2b) under ADR 0031."
 			}
 		},
 		{

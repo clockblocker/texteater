@@ -208,16 +208,17 @@ export function segmentProposerConfiguration(
 }
 
 /**
- * Folio and Scroll intake's syntactic proposer: `gpt-6-sol` with
- * `reasoning: { effort: "low" }` (higher accuracy on multi-clause & literary
- * prose with warm ~98% prompt caching). Click-side calls (`clickDumgen`,
- * Definition Text) keep Dumgen's `gpt-6-luna` / `effort: "none"` default.
+ * Folio and Scroll intake's syntactic proposer: `gpt-6.1-terra` with
+ * `reasoning: { effort: "none" }` (near-Sol accuracy with a 95% cache-read
+ * discount and tighter 30-sentence window p95). Click-side calls
+ * (`clickDumgen`, Definition Text) stay pinned to Dumgen's `gpt-6-luna` /
+ * `effort: "none"` default.
  */
 const intakeSegmentProposerConfiguration: LunaConfiguration = {
-	model: "gpt-6-sol",
+	model: "gpt-6.1-terra",
 	settings: {
 		...defaultSegmentProposerConfiguration.settings,
-		reasoning: { effort: "low" },
+		reasoning: { effort: "none" },
 	},
 };
 
@@ -317,8 +318,8 @@ export const clickDumgen = (
 	);
 
 /**
- * Folio and Scroll intake's Dumgen: uses `gpt-6-sol` (`effort: "low"`) for
- * `segment.inUnits` with prompt caching on (unless env vars override it).
+ * Folio and Scroll intake's Dumgen: uses `gpt-6.1-terra` (`effort: "none"`)
+ * for `segment.inUnits` with prompt caching on (unless env vars override it).
  */
 export const intakeDumgen: Layer.Layer<Jev | Luna | SegmentProposer> =
 	Layer.suspend(() =>

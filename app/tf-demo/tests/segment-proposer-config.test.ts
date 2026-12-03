@@ -137,7 +137,7 @@ test("deploymentDumgen passes TF_SEGMENT_PROPOSER_MODEL and TF_SEGMENT_PROPOSER_
 	}
 });
 
-test("intakeDumgen defaults to gpt-6-sol/low while clickDumgen stays on gpt-6-luna/none, and env overrides still win", async () => {
+test("intakeDumgen defaults to gpt-6.1-terra/none while clickDumgen stays on gpt-6-luna/none, and env overrides still win", async () => {
 	delete process.env.TF_SEGMENT_PROPOSER_MODEL;
 	delete process.env.TF_SEGMENT_PROPOSER_EFFORT;
 
@@ -203,13 +203,13 @@ test("intakeDumgen defaults to gpt-6-sol/low while clickDumgen stays on gpt-6-lu
 				}).pipe(Effect.provide(layer)),
 			);
 
-		// 1. Folio / Scroll intake defaults to gpt-6-sol / effort=low
+		// 1. Folio / Scroll intake defaults to gpt-6.1-terra / effort=none
 		const intakeResult = await runWith(intakeDumgen);
-		expect(intakeResult.reasoningEnabled).toBe(true);
+		expect(intakeResult.reasoningEnabled).toBe(false);
 		expect(seenRequests.at(-1)?.configuration).toEqual({
-			model: "gpt-6-sol",
+			model: "gpt-6.1-terra",
 			settings: {
-				reasoning: { effort: "low" },
+				reasoning: { effort: "none" },
 				service_tier: "default",
 			},
 		});
@@ -222,16 +222,18 @@ test("intakeDumgen defaults to gpt-6-sol/low while clickDumgen stays on gpt-6-lu
 		);
 
 		// 3. Env override wins on intakeDumgen, while clickDumgen remains pinned to gpt-6-luna / none
-		process.env.TF_SEGMENT_PROPOSER_MODEL = "gpt-6-luna";
-		process.env.TF_SEGMENT_PROPOSER_EFFORT = "none";
-		const overridden = await runWith(intakeDumgen);
-		expect(overridden.reasoningEnabled).toBe(false);
-		expect(seenRequests.at(-1)?.configuration).toEqual(
-			defaultSegmentProposerConfiguration,
-		);
-
-		process.env.TF_SEGMENT_PROPOSER_MODEL = "gpt-6-sol";
+		process.env.TF_SEGMENT_PROPOSER_MODEL = "gpt-6.1-sol";
 		process.env.TF_SEGMENT_PROPOSER_EFFORT = "low";
+		const overridden = await runWith(intakeDumgen);
+		expect(overridden.reasoningEnabled).toBe(true);
+		expect(seenRequests.at(-1)?.configuration).toEqual({
+			model: "gpt-6.1-sol",
+			settings: {
+				reasoning: { effort: "low" },
+				service_tier: "default",
+			},
+		});
+
 		const clickUnderSolEnv = await runWith(clickDumgen());
 		expect(clickUnderSolEnv.reasoningEnabled).toBe(false);
 		expect(seenRequests.at(-1)?.configuration).toEqual(

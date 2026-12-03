@@ -383,22 +383,26 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [13],
+			"memberSegmentIndices": [13, 17],
 			"route": {
-				"family": "Lexeme",
+				"family": "Locution",
 				"kind": "VERB"
 			},
 			"reading": {
-				"emojiDescription": "🚶"
+				"emojiDescription": "🚶😌"
 			},
 			"notes": {
-				"rationale": "gehen is the finite VERB and spazieren its infinitive, a VERB of its own; viel between them is free. spazieren gehen has a Duden headword but means what its words say, 'go walking', like einkaufen gehen, so it fails de/idiom, and a verb + verb unit needs both (#723). Ruled by the user on #739 (2026-10-01), reversing #743 SZ-B7. spazieren gehen is gehen 4a with an infinitive of purpose (schwimmen, tanzen gehen), the Reading 🚶."
+				"rationale": "spazieren gehen ('go for a walk') has semantically bleached gehen, its own Duden/DWDS headword, and pre-1996 compound status (spazierengehen); viel between them is free. Relaxed from split [gehen]+[spazieren] by ADR 0041 two-judge consensus (Linguistic Model Judge + Learner Perspective Judge, 2026-12-03) and user agreement."
 			},
 			"attestation": {
 				"unitKind": "Attestation",
 				"members": [
 					{
 						"attested": "gehen",
+						"orthography": "Standard"
+					},
+					{
+						"attested": "spazieren",
 						"orthography": "Standard"
 					}
 				],
@@ -408,7 +412,7 @@
 				"surface": {
 					"unitKind": "Surface",
 					"language": "de",
-					"normalizedSurface": "gehen",
+					"normalizedSurface": "spazieren gehen",
 					"spelling": {
 						"kind": "Canonical"
 					},
@@ -427,12 +431,10 @@
 					"lemma": {
 						"unitKind": "Lemma",
 						"language": "de",
-						"family": "Lexeme",
+						"family": "Locution",
 						"kind": "VERB",
-						"canonicalForm": "gehen",
-						"coreFeatures": {
-							"hasSepPrefix": null
-						}
+						"canonicalForm": "spazieren gehen",
+						"coreFeatures": {}
 					},
 					"surfaceFeatures": null
 				}
@@ -477,118 +479,6 @@
 						"canonicalForm": "viel",
 						"coreFeatures": {
 							"comparable": "Yes"
-						}
-					},
-					"surfaceFeatures": null
-				}
-			}
-		},
-		{
-			"memberSegmentIndices": [17],
-			"route": {
-				"family": "Lexeme",
-				"kind": "VERB"
-			},
-			"reading": {
-				"emojiDescription": "🚶😌",
-				"knowledge": {
-					"valency": [
-						[
-							{
-								"kind": "Case",
-								"governedCase": "Nom"
-							}
-						]
-					],
-					"semanticRelations": {
-						"synonym": [
-							{
-								"unitKind": "Lemma",
-								"language": "de",
-								"family": "Lexeme",
-								"kind": "VERB",
-								"canonicalForm": "schlendern",
-								"coreFeatures": {
-									"hasSepPrefix": null
-								}
-							},
-							{
-								"unitKind": "Lemma",
-								"language": "de",
-								"family": "Lexeme",
-								"kind": "VERB",
-								"canonicalForm": "flanieren",
-								"coreFeatures": {
-									"hasSepPrefix": null
-								}
-							}
-						],
-						"hypernym": [
-							{
-								"unitKind": "Lemma",
-								"language": "de",
-								"family": "Lexeme",
-								"kind": "VERB",
-								"canonicalForm": "gehen",
-								"coreFeatures": {
-									"hasSepPrefix": null
-								}
-							}
-						]
-					}
-				},
-				"coverage": {
-					"valency": "Authored",
-					"semanticRelations": {
-						"synonym": "Authored",
-						"nearSynonym": "ReviewedEmpty",
-						"antonym": "ReviewedEmpty",
-						"nearAntonym": "ReviewedEmpty",
-						"hypernym": "Authored"
-					}
-				}
-			},
-			"notes": {
-				"rationale": "spazieren is the bare infinitive under gehen, a VERB of its own, since spazieren gehen fails de/idiom (see gehen). Ruled by the user on #739 (2026-10-01), reversing #743 SZ-B7."
-			},
-			"attestation": {
-				"unitKind": "Attestation",
-				"members": [
-					{
-						"attested": "spazieren",
-						"orthography": "Standard"
-					}
-				],
-				"realizationCoverage": "Full",
-				"expletiveEvidence": null,
-				"valencyEvidence": [],
-				"surface": {
-					"unitKind": "Surface",
-					"language": "de",
-					"normalizedSurface": "spazieren",
-					"spelling": {
-						"kind": "Canonical"
-					},
-					"inflectionalFeatures": {
-						"mood": null,
-						"number": null,
-						"person": null,
-						"tense": null,
-						"verbForm": "Inf",
-						"expletive": null,
-						"perfect": null,
-						"future": null,
-						"voice": null,
-						"passive": null
-					},
-					"lemma": {
-						"unitKind": "Lemma",
-						"language": "de",
-						"family": "Lexeme",
-						"kind": "VERB",
-						"canonicalForm": "spazieren",
-						"coreFeatures": {
-							"hasSepPrefix": null
 						}
 					},
 					"surfaceFeatures": null

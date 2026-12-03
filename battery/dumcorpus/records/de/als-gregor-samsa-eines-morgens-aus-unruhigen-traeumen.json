@@ -428,10 +428,13 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [10],
+			"memberSegmentIndices": [10, 16],
 			"route": {
 				"family": "Lexeme",
-				"kind": "ADP"
+				"kind": "VERB"
+			},
+			"reading": {
+				"emojiDescription": "😴➡👀"
 			},
 			"attestation": {
 				"unitKind": "Attestation",
@@ -442,28 +445,55 @@
 						"unitKind": "Lemma",
 						"language": "de",
 						"family": "Lexeme",
-						"kind": "ADP",
-						"canonicalForm": "aus",
-						"coreFeatures": {}
+						"kind": "VERB",
+						"canonicalForm": "erwachen",
+						"coreFeatures": {
+							"hasSepPrefix": null
+						}
 					},
-					"normalizedSurface": "aus",
+					"normalizedSurface": "erwachte",
 					"spelling": {
 						"kind": "Canonical"
 					},
-					"surfaceFeatures": null
+					"surfaceFeatures": null,
+					"inflectionalFeatures": {
+						"mood": "Ind",
+						"number": "Sing",
+						"person": "3",
+						"tense": "Past",
+						"verbForm": "Fin",
+						"expletive": null,
+						"perfect": null,
+						"future": null,
+						"voice": null,
+						"passive": null
+					}
 				},
 				"members": [
 					{
 						"attested": "aus",
 						"orthography": "Standard"
+					},
+					{
+						"attested": "erwachte",
+						"orthography": "Standard"
 					}
 				],
 				"realizationCoverage": "Full",
+				"expletiveEvidence": null,
 				"valencyEvidence": [
 					{
-						"member": null,
+						"member": 0,
 						"complement": {
-							"kind": "Case",
+							"kind": "Preposition",
+							"preposition": {
+								"unitKind": "Lemma",
+								"language": "de",
+								"family": "Lexeme",
+								"kind": "ADP",
+								"canonicalForm": "aus",
+								"coreFeatures": {}
+							},
 							"governedCase": "Dat"
 						},
 						"realizedCase": "Dat"
@@ -471,7 +501,7 @@
 				]
 			},
 			"notes": {
-				"rationale": "Ruled on #743 (VP-B4). aus names the state Gregor wakes out of, the same source aus as in aus dem Koma holen or aus dem Wasser auftauchen, so it is read as a free ADP rather than a preposition erwachen governs (de/governed-preposition-joins-its-governor)."
+				"rationale": "aus ... erwachte realizes DWDS's valency frame erwachen aus + Dat (woraus? / daraus, *von unruhigen Träumen erwachte). Relaxed from split [aus]+[erwachte] by ADR 0041 two-judge consensus (Linguistic Model Judge + Learner Perspective Judge, 2026-12-03): keeps bare Lemma erwachen and bare normalizedSurface erwachte with aus + Dat Preposition valencyEvidence (ADR 0029, de/ADR-0009)."
 			}
 		},
 		{
@@ -585,59 +615,6 @@
 				],
 				"realizationCoverage": "Full",
 				"articleEvidence": null,
-				"valencyEvidence": []
-			}
-		},
-		{
-			"memberSegmentIndices": [16],
-			"route": {
-				"family": "Lexeme",
-				"kind": "VERB"
-			},
-			"reading": {
-				"emojiDescription": "😴➡👀"
-			},
-			"attestation": {
-				"unitKind": "Attestation",
-				"surface": {
-					"unitKind": "Surface",
-					"language": "de",
-					"lemma": {
-						"unitKind": "Lemma",
-						"language": "de",
-						"family": "Lexeme",
-						"kind": "VERB",
-						"canonicalForm": "erwachen",
-						"coreFeatures": {
-							"hasSepPrefix": null
-						}
-					},
-					"normalizedSurface": "erwachte",
-					"spelling": {
-						"kind": "Canonical"
-					},
-					"surfaceFeatures": null,
-					"inflectionalFeatures": {
-						"mood": "Ind",
-						"number": "Sing",
-						"person": "3",
-						"tense": "Past",
-						"verbForm": "Fin",
-						"expletive": null,
-						"perfect": null,
-						"future": null,
-						"voice": null,
-						"passive": null
-					}
-				},
-				"members": [
-					{
-						"attested": "erwachte",
-						"orthography": "Standard"
-					}
-				],
-				"realizationCoverage": "Full",
-				"expletiveEvidence": null,
 				"valencyEvidence": []
 			}
 		},
