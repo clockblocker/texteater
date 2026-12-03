@@ -71,7 +71,9 @@ self.addEventListener("message", (event) => {
 			.then(async (cache) => {
 				const missing = [];
 				for (const assetUrl of assetUrls) {
-					const hit = await cache.match(assetUrl);
+					const hit = await cache.match(assetUrl, {
+						ignoreVary: true,
+					});
 					if (!hit) missing.push(assetUrl);
 				}
 				if (missing.length > 0) {
@@ -107,8 +109,8 @@ self.addEventListener("fetch", (event) => {
 				.catch(async () => {
 					const cache = await caches.open(CACHE_NAME);
 					const fallback =
-						(await cache.match(request)) ??
-						(await cache.match("/"));
+						(await cache.match(request, { ignoreVary: true })) ??
+						(await cache.match("/", { ignoreVary: true }));
 					if (fallback) return fallback;
 					return new Response("Offline", {
 						status: 503,
@@ -126,12 +128,20 @@ self.addEventListener("fetch", (event) => {
 
 	event.respondWith(
 		caches.open(CACHE_NAME).then(async (cache) => {
-			const cached = await cache.match(request);
+			// Vite emits `crossorigin` module/style tags and servers may attach
+			// `Vary: Origin`, so match with `ignoreVary` and path fallback so
+			// first-visit warmed assets always resolve offline.
+			const cached =
+				(await cache.match(request, { ignoreVary: true })) ??
+				(await cache.match(url.pathname, { ignoreVary: true }));
 			const networkUpdate = fetch(request)
 				.then(async (response) => {
-					if (response.ok && response.type === "basic") {
+					if (
+						response.ok &&
+						(response.type === "basic" || response.type === "cors")
+					) {
 						await cache
-							.put(request, response.clone())
+							.put(url.pathname, response.clone())
 							.catch(() => undefined);
 					}
 					return response;
