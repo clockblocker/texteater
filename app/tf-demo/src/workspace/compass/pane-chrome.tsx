@@ -43,12 +43,16 @@ export function GroundList({
 }) {
 	return (
 		<div
-			className="h-full overflow-auto"
-			style={{ paddingTop: `${BAR_REM.toString()}rem` }}
+			className="h-full overflow-auto overscroll-contain"
+			style={{ paddingBlockStart: `${BAR_REM.toString()}rem` }}
 		>
 			<div
-				className="mx-auto w-full pt-10 pb-12"
-				style={GROUND_COLUMN_STYLE}
+				className="mx-auto w-full pt-10"
+				style={{
+					...GROUND_COLUMN_STYLE,
+					paddingBlockEnd:
+						"calc(3rem + var(--safe-area-bottom, 0px))",
+				}}
 			>
 				<h2 className="mb-5 font-sans text-[0.68rem] font-bold tracking-[0.12em] text-ink-muted uppercase">
 					{title}
@@ -60,7 +64,7 @@ export function GroundList({
 								type="button"
 								data-ground-item={item.key}
 								onClick={() => onPick(item.key)}
-								className="-mx-3 w-[calc(100%+1.5rem)] rounded-md px-3 py-2 text-start font-serif text-[1.15rem] text-ink hover:bg-raised"
+								className="-mx-3 w-[calc(100%+1.5rem)] touch-manipulation rounded-md px-3 py-2 text-start font-serif text-[1.15rem] text-ink transition-[background-color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised"
 							>
 								{item.label}
 							</button>
@@ -150,7 +154,7 @@ export function PaneBar({
 			onPointerUp={onStop}
 			onPointerCancel={onStop}
 			onPointerLeave={onStop}
-			className={`absolute inset-x-0 top-0 border-b bg-paper select-none ${covered ? "pointer-events-none z-0" : "z-20"} ${preview ? "border-dashed border-link/60" : ruled ? "border-line" : "border-transparent"} ${handle === "drag" ? "cursor-grab touch-none active:cursor-grabbing" : handle === "press" ? "cursor-pointer touch-none" : ""}`}
+			className={`absolute inset-x-0 top-0 border-b bg-paper select-none [-webkit-touch-callout:none] ${covered ? "pointer-events-none z-0" : "z-20"} ${preview ? "border-dashed border-link/60" : ruled ? "border-line" : "border-transparent"} ${handle === "drag" ? "cursor-grab touch-none active:cursor-grabbing" : handle === "press" ? "cursor-pointer touch-none" : "touch-manipulation"}`}
 		>
 			{/* the hold's countdown: it fills from the inline-start edge in
 			    exactly the press time, and drains fast when let go. Reduced,
@@ -167,40 +171,55 @@ export function PaneBar({
 				transition={transition(holding ? GROUND_FILL : HOLD_RELEASE)}
 				className="pointer-events-none absolute inset-0 -z-10 origin-left bg-link/15 rtl:origin-right"
 			/>
-			<SheetChrome
-				ruled={false}
-				maxWidth={columnWidth}
-				back={back}
-				clear={clear}
+			<div
+				className="size-full"
+				style={{
+					paddingInlineStart:
+						"var(--pane-safe-inline-start, var(--safe-area-inline-start, 0px))",
+					paddingInlineEnd:
+						"var(--pane-safe-inline-end, var(--safe-area-inline-end, 0px))",
+				}}
 			>
-				{title ?? (
-					<nav
-						aria-label="Trail"
-						className="flex min-w-0 items-center gap-1 truncate font-mono text-[0.62rem] tracking-[0.08em] text-ink-muted uppercase"
+				<div className="relative size-full">
+					<SheetChrome
+						ruled={false}
+						maxWidth={columnWidth}
+						back={back}
+						clear={clear}
 					>
-						{/* the trail changes on every step, and changes at
-						    once: the step is the motion, the words follow */}
-						{trail.map((crumb, index) => (
-							<span key={index.toString()} className="contents">
-								{index > 0 ? (
-									<span aria-hidden="true">›</span>
-								) : null}
-								<span
-									className={
-										index === trail.length - 1
-											? holding
-												? "text-link"
-												: "text-ink"
-											: undefined
-									}
-								>
-									{crumb}
-								</span>
-							</span>
-						))}
-					</nav>
-				)}
-			</SheetChrome>
+						{title ?? (
+							<nav
+								aria-label="Trail"
+								className="flex min-w-0 items-center gap-1 truncate font-mono text-[0.62rem] tracking-[0.08em] text-ink-muted uppercase"
+							>
+								{/* the trail changes on every step, and changes at
+								    once: the step is the motion, the words follow */}
+								{trail.map((crumb, index) => (
+									<span
+										key={index.toString()}
+										className="contents"
+									>
+										{index > 0 ? (
+											<span aria-hidden="true">›</span>
+										) : null}
+										<span
+											className={
+												index === trail.length - 1
+													? holding
+														? "text-link"
+														: "text-ink"
+													: undefined
+											}
+										>
+											{crumb}
+										</span>
+									</span>
+								))}
+							</nav>
+						)}
+					</SheetChrome>
+				</div>
+			</div>
 			{keys.length && !preview ? <KeyHandles controls={keys} /> : null}
 		</motion.div>
 	);

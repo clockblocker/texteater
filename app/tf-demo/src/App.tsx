@@ -1,7 +1,8 @@
 import { useAtom } from "@effect/atom-react";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "lego";
-import { lazy, type ReactNode, Suspense } from "react";
+import { type CSSProperties, lazy, type ReactNode, Suspense } from "react";
 import { AppSidebar } from "@/components/app-sidebar";
+import { useOnlineStatus } from "@/lib/offline-reading-cache";
 import { pathnameAtom } from "@/playground/pathname-atoms";
 import { PLAYGROUND_GROUPS } from "@/playground/playground-registry";
 import {
@@ -21,6 +22,46 @@ const ResolutionInspector = import.meta.env.DEV
 		)
 	: null;
 
+const PRODUCTION_VIEWPORT_STYLE = {
+	paddingBlockStart: "var(--safe-area-top, 0px)",
+	paddingInlineStart: "var(--safe-area-inline-start, 0px)",
+	paddingInlineEnd: "var(--safe-area-inline-end, 0px)",
+	"--pane-safe-inline-start": "0px",
+	"--pane-safe-inline-end": "0px",
+} as CSSProperties;
+
+const DEV_VIEWPORT_STYLE = {
+	paddingInlineStart: "var(--safe-area-inline-start, 0px)",
+	paddingInlineEnd: "var(--safe-area-inline-end, 0px)",
+	"--pane-safe-inline-start": "0px",
+	"--pane-safe-inline-end": "0px",
+} as CSSProperties;
+
+function OfflinePill() {
+	const online = useOnlineStatus();
+	if (online) return null;
+	return (
+		<div
+			className="pointer-events-none fixed inset-x-0 z-50 flex justify-center"
+			style={{
+				bottom: "max(0.75rem, calc(var(--safe-area-bottom, 0px) + 0.5rem))",
+				paddingInlineStart:
+					"max(1rem, var(--safe-area-inline-start, 0px))",
+				paddingInlineEnd: "max(1rem, var(--safe-area-inline-end, 0px))",
+			}}
+		>
+			<p
+				role="status"
+				aria-live="polite"
+				data-slot="offline-status"
+				className="rounded-full border border-line bg-paper-elevated/95 px-3 py-1 text-xs font-medium text-ink-muted shadow-sm backdrop-blur-xs select-none"
+			>
+				Offline — showing saved texts
+			</p>
+		</div>
+	);
+}
+
 /**
  * One workspace (tf-demo ADR 0003): the Library and Settings are Menu Items
  * on a Pane's Ground line, not shell destinations, and the URL is that
@@ -29,16 +70,32 @@ const ResolutionInspector = import.meta.env.DEV
  * the URL says so, so Back, Forward and reload behave.
  */
 function App() {
-	const workspace = (
-		<section
-			aria-label="Workspace"
-			className="h-dvh min-h-0 min-w-0 flex-1 bg-canvas max-md:h-[calc(100dvh-3rem)]"
-		>
-			<ApplicationWorkspace />
-		</section>
+	if (!import.meta.env.DEV) {
+		return (
+			<section
+				aria-label="Workspace"
+				className="relative h-dvh min-h-0 min-w-0 flex-1 bg-paper"
+				style={PRODUCTION_VIEWPORT_STYLE}
+			>
+				<ApplicationWorkspace />
+				<OfflinePill />
+			</section>
+		);
+	}
+	return (
+		<DevelopmentShell
+			workspace={
+				<section
+					aria-label="Workspace"
+					className="relative h-dvh min-h-0 min-w-0 flex-1 bg-canvas max-md:h-[calc(100dvh-3rem)]"
+					style={DEV_VIEWPORT_STYLE}
+				>
+					<ApplicationWorkspace />
+					<OfflinePill />
+				</section>
+			}
+		/>
 	);
-	if (!import.meta.env.DEV) return workspace;
-	return <DevelopmentShell workspace={workspace} />;
 }
 
 function DevelopmentShell({ workspace }: { workspace: ReactNode }) {

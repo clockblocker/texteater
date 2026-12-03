@@ -20,6 +20,19 @@ if (!rootElement) {
 initializeTheme({ defaultTheme: "dark", storageKey: "tf-demo-theme" });
 initializeMotionPreference();
 
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+	const registerServiceWorker = () => {
+		void navigator.serviceWorker.register("/sw.js").catch(() => {
+			// Progressive enhancement: ignore environments where SW registration is blocked.
+		});
+	};
+	if (document.readyState === "complete") {
+		registerServiceWorker();
+	} else {
+		window.addEventListener("load", registerServiceWorker, { once: true });
+	}
+}
+
 // The path is the workspace's Address (tf-demo ADR 0015), or in development
 // a Playground page; the workspace reads it once the app loads, and spells
 // its own back into it. Nothing lives in the query or the hash. Scroll
