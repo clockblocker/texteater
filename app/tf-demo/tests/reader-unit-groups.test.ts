@@ -121,7 +121,12 @@ test("selecting one member of an unattested unit marks the whole unit selected",
 	for (const word of ["gibt", "auf"]) {
 		expect(buttonMarkup(markup, word)).toContain('data-state="selected"');
 		expect(buttonMarkup(markup, word)).toContain('aria-pressed="true"');
+		expect(buttonMarkup(markup, word)).toContain(
+			'data-segment-group="2,10"',
+		);
 	}
+	expect(buttonMarkup(markup, "den")).toContain('data-segment-group="4,8"');
+	expect(buttonMarkup(markup, "alten")).not.toContain("data-segment-group");
 	for (const word of ["Sie", "den", "alten", "Plan"])
 		expect(buttonMarkup(markup, word)).toContain('aria-pressed="false"');
 });

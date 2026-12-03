@@ -130,6 +130,16 @@ export const MORPH = spring(380, 39);
 export const DRAG_SPRING = spring(620, 50, true);
 
 /**
+ * The reading-scroll glide that clears a clicked Segment above the Deck.
+ *
+ * Critically damped (`stiffness: 484, damping: 44`, so ω = 22 and ζ = 1.0):
+ * starts moving on the first frame without a frame-1 strobe, settles cleanly
+ * in ~280–300 ms beside the Deck scrim's fade, and never overshoots past the
+ * target line.
+ */
+export const SCROLL_CLEAR = spring(484, 44);
+
+/**
  * How long the prototype waits for a settling animation before it treats
  * the gesture as over and tears the drag state down.
  *

@@ -200,6 +200,11 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 				gender={segment.encountered ? segment.gender : undefined}
 				interaction={segmentInteraction(displayState)}
 				data-segment={segment.index}
+				data-segment-group={segmentGroupAttr(
+					notSegmented,
+					groups,
+					segment.index,
+				)}
 				className={explainerSegmentClass(explaining, target, explained)}
 				disabled={
 					plain ||
@@ -256,6 +261,17 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			</ReaderSegment>
 		);
 	}
+}
+
+/** Multi-segment unit membership for DOM scroll clearing; omitted for single words. */
+function segmentGroupAttr(
+	notSegmented: boolean,
+	groups: ReadonlyMap<number, readonly number[]>,
+	index: number,
+): string | undefined {
+	if (notSegmented) return undefined;
+	const group = groups.get(index);
+	return group && group.length > 1 ? group.join(",") : undefined;
 }
 
 /**
