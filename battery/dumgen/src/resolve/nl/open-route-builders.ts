@@ -54,6 +54,27 @@ export function splitNounMembers(
 	};
 }
 
+function resolveNounGender(
+	canonicalForm: string,
+	headText: string,
+	artWord: string | null,
+	number: "Sing" | "Plur",
+	answers: Readonly<Record<string, Answer>>,
+): "Com" | "Neut" | { readonly mixed: readonly ["Com", "Neut"] } | null {
+	if (isDutchPluralOnlyNoun(canonicalForm)) return null;
+	if (isDutchFreeGenderNoun(canonicalForm)) return { mixed: ["Com", "Neut"] };
+	if (artWord === "het" && number === "Sing") return "Neut";
+	if (artWord === "de" && number === "Sing") return "Com";
+	if (diminutivePattern.test(foldCase(canonicalForm, "nl"))) return "Neut";
+	if (!("gender" in answers)) return "Com";
+	const genderAns = choiceOf(answers, "gender");
+	if (genderAns.choice === "Neut") return "Neut";
+	if (genderAns.choice !== "PluralOnly") return "Com";
+	if (foldCase(canonicalForm, "nl") === foldCase(headText, "nl")) return null;
+	const probs = genderAns.probabilities;
+	return (probs.Neut ?? 0) > (probs.Com ?? 0) ? "Neut" : "Com";
+}
+
 export function buildNounAttestation(
 	canonicalForm: string,
 	segments: readonly Segment[],
@@ -71,28 +92,13 @@ export function buildNounAttestation(
 	const numberAns =
 		"number" in answers ? choiceOf(answers, "number").choice : "Sing";
 	const number = numberAns === "Plur" ? "Plur" : "Sing";
-
-	let gender:
-		| "Com"
-		| "Neut"
-		| { readonly mixed: readonly ["Com", "Neut"] }
-		| null;
-	if (isDutchPluralOnlyNoun(canonicalForm)) {
-		gender = null;
-	} else if (isDutchFreeGenderNoun(canonicalForm)) {
-		gender = { mixed: ["Com", "Neut"] };
-	} else if (artWord === "het" && number === "Sing") {
-		gender = "Neut";
-	} else if (artWord === "de" && number === "Sing") {
-		gender = "Com";
-	} else if (diminutivePattern.test(foldCase(canonicalForm, "nl"))) {
-		gender = "Neut";
-	} else if ("gender" in answers) {
-		const g = choiceOf(answers, "gender").choice;
-		gender = g === "Neut" ? "Neut" : g === "PluralOnly" ? null : "Com";
-	} else {
-		gender = "Com";
-	}
+	const gender = resolveNounGender(
+		canonicalForm,
+		headText,
+		artWord,
+		number,
+		answers,
+	);
 
 	return {
 		unitKind: "Attestation",
@@ -234,22 +240,6 @@ type GenericRouteMeta = {
 };
 
 const staticRouteMeta: Readonly<Record<string, GenericRouteMeta>> = {
-	"Locution/VERB": {
-		coreFeatures: {},
-		extraAttestation: { expletiveEvidence: null, valencyEvidence: [] },
-		inflectionalFeatures: {
-			verbForm: "Inf",
-			mood: null,
-			tense: null,
-			person: null,
-			number: null,
-			expletive: null,
-			perfect: null,
-			future: null,
-			voice: null,
-			passive: null,
-		},
-	},
 	"Locution/NOUN": {
 		coreFeatures: { gender: null },
 		extraAttestation: { articleEvidence: null, valencyEvidence: [] },

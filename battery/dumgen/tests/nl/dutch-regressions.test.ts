@@ -593,4 +593,106 @@ describe("Dutch open-route verb, noun & generic regressions", () => {
 			},
 		]);
 	});
+
+	test("prose vibe-check guards: finite aux overrides Part, prefix beats prep, plural singular-gender fallback, Locution/VERB inflection", async () => {
+		// 1. Finite auxiliary (`heeft opgebeld`) must never downgrade to bare Part.
+		const perfect = await resolveNl(
+			"Sanne heeft hem opgebeld.",
+			[2, 6],
+			{ language: "nl", family: "Lexeme", kind: "VERB" },
+			{
+				verbForm: "Part",
+				tense: "Pres",
+				person: "3",
+				number: "Sing",
+				perfect: "Yes",
+				future: "None",
+				voice: "Active",
+			},
+			{
+				canonicalForm: "opbellen",
+				emojiDescription: "📞",
+				separablePrefix: "op",
+			},
+		);
+		expect(perfect._tag).toBe("Resolved");
+		if (
+			perfect._tag === "Resolved" &&
+			"inflectionalFeatures" in perfect.attestation.surface
+		) {
+			expect(
+				perfect.attestation.surface.inflectionalFeatures,
+			).toMatchObject({
+				verbForm: "Fin",
+				perfect: "Yes",
+			});
+		}
+
+		// 2. Separable prefix matching Luna's `separablePrefix` beats jev's GovernedPreposition.
+		const voorstellen = await resolveNl(
+			"Dat stelt niks voor.",
+			[2, 6],
+			{ language: "nl", family: "Lexeme", kind: "VERB" },
+			{
+				verbForm: "Fin",
+				tense: "Pres",
+				person: "3",
+				number: "Sing",
+				particleRole: "GovernedPreposition",
+			},
+			{
+				canonicalForm: "voorstellen",
+				emojiDescription: "🤷",
+				separablePrefix: "voor",
+			},
+		);
+		expect(voorstellen._tag).toBe("Resolved");
+		if (voorstellen._tag === "Resolved") {
+			expect(voorstellen.attestation.surface.normalizedSurface).toBe(
+				"voorstelt",
+			);
+			expect(voorstellen.attestation.valencyEvidence).toEqual([]);
+		}
+
+		// 3. Regular plural noun (`de spoorwegen` → `spoorweg`) rejects spurious PluralOnly.
+		const spoorweg = await resolveNl(
+			"De spoorwegen rijden weer.",
+			[0, 2],
+			{ language: "nl", family: "Lexeme", kind: "NOUN" },
+			{ number: "Plur", gender: "PluralOnly" },
+			{ canonicalForm: "spoorweg", emojiDescription: "🚆" },
+		);
+		expect(spoorweg._tag).toBe("Resolved");
+		if (spoorweg._tag === "Resolved") {
+			expect(spoorweg.attestation.surface.lemma.coreFeatures).toEqual({
+				gender: "Com",
+			});
+		}
+
+		// 4. Locution/VERB gets real finite past inflection rather than hardcoded Inf.
+		const locVerb = await resolveNl(
+			"Hij rekening hield.",
+			[2, 4],
+			{ language: "nl", family: "Locution", kind: "VERB" },
+			{
+				verbForm: "Fin",
+				tense: "Past",
+				person: "3",
+				number: "Sing",
+			},
+			{ canonicalForm: "rekening houden", emojiDescription: "📋" },
+		);
+		expect(locVerb._tag).toBe("Resolved");
+		if (
+			locVerb._tag === "Resolved" &&
+			"inflectionalFeatures" in locVerb.attestation.surface
+		) {
+			expect(
+				locVerb.attestation.surface.inflectionalFeatures,
+			).toMatchObject({
+				verbForm: "Fin",
+				tense: "Past",
+			});
+		}
+	});
 });

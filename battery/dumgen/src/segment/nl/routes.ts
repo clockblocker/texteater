@@ -53,7 +53,7 @@ const routeDescriptions: Readonly<Record<DutchRouteKey, string>> = {
 	"Lexeme/ADJ":
 		"Dutch adjective (including inflected `-e` forms like `grote`, comparative `-er`, superlative `-st`, predicative/adverbial uses, and adjectival participles)",
 	"Lexeme/ADP":
-		"Free Dutch preposition or postposition not governed by a verb/adjective/noun (`in de tuin`, `door haar`)",
+		"Free Dutch preposition or postposition before a noun phrase or standalone (`op het station`, `in de tuin`, `met de trein`, `door haar`); a standalone preposition like `op`, `in`, `met`, or `voor` is NEVER `Lexeme/VERB`",
 	"Lexeme/ADV":
 		"Dutch adverb, including standalone `er`, pronominal adverbs (`eraan`, `daarmee`, split `er … aan`, `waar … op`), time/place/manner adverbs (`vandaag`, `morgen`, `zo`)",
 	"Lexeme/CCONJ":
@@ -75,7 +75,7 @@ const routeDescriptions: Readonly<Record<DutchRouteKey, string>> = {
 		"Subordinating conjunction (`dat`, `of`, `omdat`, `als`, `toen`, `wanneer`, `terwijl`, `hoewel`, `voordat`, `nadat`, `zodat`, `om` introducing `om … te`)",
 	"Lexeme/SYM": "Symbol such as `%`, `€`, `§`, `+`, `±`",
 	"Lexeme/VERB":
-		"One Dutch verb with its separable particle (`bel … op`, `op … bellen`), lexical reflexive (`herinnert zich`), auxiliaries (`hebben … gewacht`, `wordt … gelezen`, `zou … komen`), subject expletive `het` (`het regent`), and governed preposition (`wachten op`); modals (`kunnen`, `moeten`, `mogen`, `willen`, `hoeven`), `proberen`, and copulas included; NEVER includes infinitive `te`",
+		"One Dutch verb — MUST contain a verb word (NEVER a standalone preposition like `op` or `voor`); includes separable verbs with their particle (`bel … op`, `stelt … voor` → ALWAYS `Lexeme/VERB`, NOT `Locution/VERB`), lexical reflexives (`zich herinnerde`), auxiliaries (`heeft opgebeld`, `wordt gelezen`, `zou komen`), subject expletive `het` (`het regent`), and governed prepositions (`wachten op`); modals (`kunnen`, `moeten`, `mogen`, `willen`, `hoeven`), `proberen`, and copulas included; NEVER includes infinitive `te`",
 	"Locution/ADJ": "Fixed multiword expression acting as an adjective",
 	"Locution/ADP":
 		"Fixed multiword preposition (`ten opzichte van`, `in plaats van`, `met betrekking tot`, `aan de hand van`)",
@@ -92,7 +92,7 @@ const routeDescriptions: Readonly<Record<DutchRouteKey, string>> = {
 	"Locution/SCONJ":
 		"Fixed multiword subordinator (`zonder dat`, `voor zover`, `op voorwaarde dat`)",
 	"Locution/VERB":
-		"Idiom or collocation acting as a verb (`rekening houden met`, `plaats vinden`, `zin hebben in`, `de draad kwijtraken`)",
+		"Multiword verb idiom with a fixed non-particle noun/adjective/phrase (`rekening houden met`, `plaats vinden`, `zin hebben in`, `de draad kwijtraken`) — NEVER a simple separable verb + particle like `stelt … voor` or `bel … op` (those are `Lexeme/VERB`)",
 	"Saying/Saying": "A complete Dutch proverb or fixed saying",
 	"Foreign/Foreign":
 		"A word or fixed phrase from another language not integrated into Dutch grammar",

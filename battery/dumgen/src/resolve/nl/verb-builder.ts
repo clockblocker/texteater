@@ -127,23 +127,59 @@ export function classifyVerbMembers(
 	};
 }
 
-function buildVerbInflectional(
+/** Unambiguously finite Dutch auxiliary forms (never bare infinitive or participle). */
+const strictlyFiniteDutchAux = new Set([
+	"heb",
+	"hebt",
+	"heeft",
+	"had",
+	"hadden",
+	"ben",
+	"bent",
+	"is",
+	"was",
+	"waren",
+	"word",
+	"wordt",
+	"werd",
+	"werden",
+	"zal",
+	"zult",
+	"zou",
+	"zouden",
+	"krijg",
+	"krijgt",
+	"kreeg",
+	"kregen",
+	"laat",
+	"liet",
+	"lieten",
+]);
+
+function hasFiniteDutchAux(
 	roles: VerbRoles,
 	segments: readonly Segment[],
 	unit: Unit,
+): boolean {
+	return roles.auxMemberIndices.some((mIdx) => {
+		const seg = segments[unit.segments[mIdx] ?? 0];
+		return (
+			seg !== undefined && strictlyFiniteDutchAux.has(dutchWordOf(seg))
+		);
+	});
+}
+
+function buildSharedVerbFeatures(
+	roles: VerbRoles,
 	answers: Readonly<Record<string, Answer>>,
-): Record<string, unknown> {
-	const rawForm = choiceOf(answers, "verbForm").choice;
-	const rawTense = choiceOf(answers, "tense").choice;
-	const rawPerson = choiceOf(answers, "person").choice;
-	const rawNumber = choiceOf(answers, "number").choice;
+) {
 	const rawPerfect =
 		"perfect" in answers ? choiceOf(answers, "perfect").choice : "None";
 	const rawFuture =
 		"future" in answers ? choiceOf(answers, "future").choice : "None";
 	const rawVoice =
 		"voice" in answers ? choiceOf(answers, "voice").choice : "Active";
-	const shared = {
+	return {
 		expletive: roles.expletiveMemberIndex !== null ? "Subject" : null,
 		perfect: rawPerfect === "Yes" ? "Yes" : null,
 		future: rawFuture === "Yes" ? "Yes" : null,
@@ -160,7 +196,21 @@ function buildVerbInflectional(
 					? "Recipient"
 					: null,
 	};
-	if (rawForm === "Inf") {
+}
+
+function buildVerbInflectional(
+	roles: VerbRoles,
+	segments: readonly Segment[],
+	unit: Unit,
+	answers: Readonly<Record<string, Answer>>,
+): Record<string, unknown> {
+	const rawForm = choiceOf(answers, "verbForm").choice;
+	const rawTense = choiceOf(answers, "tense").choice;
+	const rawPerson = choiceOf(answers, "person").choice;
+	const rawNumber = choiceOf(answers, "number").choice;
+	const finiteAux = hasFiniteDutchAux(roles, segments, unit);
+	const shared = buildSharedVerbFeatures(roles, answers);
+	if (rawForm === "Inf" && !finiteAux) {
 		return {
 			verbForm: "Inf",
 			mood: null,
@@ -170,7 +220,11 @@ function buildVerbInflectional(
 			...shared,
 		};
 	}
-	if (rawForm === "Part") {
+	if (
+		rawForm === "Part" &&
+		!finiteAux &&
+		roles.auxMemberIndices.length === 0
+	) {
 		return {
 			verbForm: "Part",
 			participleForm: "Past",
@@ -300,8 +354,29 @@ export function buildVerbAttestation(
 	separablePrefixFromLuna?: string | null,
 ): Record<string, unknown> {
 	const roles = classifyVerbMembers(segments, unit);
-	const particleRole =
-		"particleRole" in answers
+	const cleanLemma = foldCase(canonicalForm, "nl");
+	const lunaSepPrefix = validatedSepPrefix(
+		cleanLemma,
+		separablePrefixFromLuna,
+	);
+	const particleText =
+		roles.particleMemberIndex !== null
+			? foldCase(
+					segments[unit.segments[roles.particleMemberIndex] ?? 0]
+						?.text ?? "",
+					"nl",
+				)
+			: null;
+	// If the lemma's own separable prefix matches the unit's particle (e.g.
+	// `stelt … voor` → `voorstellen`), it is always the separable prefix rather
+	// than a governed preposition.
+	const matchesLemmaPrefix =
+		particleText !== null &&
+		lunaSepPrefix !== null &&
+		particleText === lunaSepPrefix;
+	const particleRole = matchesLemmaPrefix
+		? "SeparablePrefix"
+		: "particleRole" in answers
 			? choiceOf(answers, "particleRole").choice
 			: roles.particleMemberIndex !== null
 				? "SeparablePrefix"
@@ -312,17 +387,8 @@ export function buildVerbAttestation(
 		particleRole === "GovernedPreposition"
 			? roles.particleMemberIndex
 			: roles.prepMemberIndex;
-	const splitSepPrefixText =
-		sepPrefixMember !== null
-			? foldCase(
-					segments[unit.segments[sepPrefixMember] ?? 0]?.text ?? "",
-					"nl",
-				)
-			: null;
-	const cleanLemma = foldCase(canonicalForm, "nl");
-	const coreSepPrefix =
-		splitSepPrefixText ??
-		validatedSepPrefix(cleanLemma, separablePrefixFromLuna);
+	const splitSepPrefixText = sepPrefixMember !== null ? particleText : null;
+	const coreSepPrefix = splitSepPrefixText ?? lunaSepPrefix;
 	const isImperative = choiceOf(answers, "verbForm").choice === "Imp";
 	const expletiveEvidence =
 		roles.expletiveMemberIndex !== null
@@ -362,6 +428,71 @@ export function buildVerbAttestation(
 				isImperative,
 				cleanLemma,
 			),
+			spelling: { kind: "Canonical" },
+			surfaceFeatures: null,
+			inflectionalFeatures: buildVerbInflectional(
+				roles,
+				segments,
+				unit,
+				answers,
+			),
+		},
+	};
+}
+
+/** Builds a Dutch `Locution/VERB` Attestation with real verbal inflectional features. */
+export function buildLocutionVerbAttestation(
+	canonicalForm: string,
+	segments: readonly Segment[],
+	unit: Unit,
+	answers: Readonly<Record<string, Answer>>,
+): Record<string, unknown> {
+	const roles = classifyVerbMembers(segments, unit);
+	const particleRole =
+		"particleRole" in answers
+			? choiceOf(answers, "particleRole").choice
+			: "None";
+	const govPrepMember =
+		particleRole === "GovernedPreposition"
+			? roles.particleMemberIndex
+			: roles.prepMemberIndex;
+	const cleanLemma = foldCase(canonicalForm, "nl");
+	const expletiveEvidence =
+		roles.expletiveMemberIndex !== null
+			? dutchMemberFor(
+					segments,
+					unit.segments[roles.expletiveMemberIndex] ?? 0,
+				)
+			: null;
+	const normalizedSurface =
+		unit.segments
+			.map((i) => foldCase(segments[i]?.text ?? "", "nl"))
+			.filter(Boolean)
+			.join(" ") || cleanLemma;
+
+	return {
+		unitKind: "Attestation",
+		members: unit.segments.map((i) => dutchMemberFor(segments, i)),
+		realizationCoverage: "Full",
+		expletiveEvidence,
+		valencyEvidence: buildVerbValencyEvidence(
+			roles,
+			segments,
+			unit,
+			govPrepMember,
+		),
+		surface: {
+			unitKind: "Surface",
+			language: "nl",
+			lemma: {
+				unitKind: "Lemma",
+				language: "nl",
+				family: "Locution",
+				kind: "VERB",
+				canonicalForm: cleanLemma,
+				coreFeatures: {},
+			},
+			normalizedSurface,
 			spelling: { kind: "Canonical" },
 			surfaceFeatures: null,
 			inflectionalFeatures: buildVerbInflectional(

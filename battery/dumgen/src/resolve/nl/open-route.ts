@@ -27,77 +27,21 @@ import {
 	diminutivePattern,
 	splitNounMembers,
 } from "./open-route-builders.js";
-import { dutchEmojiDescriptionSchema, markDutchTarget } from "./reading.js";
-import { dutchDraftPrompt } from "./reading-prompts.js";
-import { buildVerbAttestation, classifyVerbMembers } from "./verb-builder.js";
+import {
+	dutchForeignHeadwordPrompt,
+	dutchHeadwordSystemPrompt,
+	foreignHeadwordOutputSchema,
+	headwordOutputSchema,
+	verbHeadwordOutputSchema,
+} from "./open-route-prompts.js";
+import { markDutchTarget } from "./reading.js";
+import {
+	buildLocutionVerbAttestation,
+	buildVerbAttestation,
+	classifyVerbMembers,
+} from "./verb-builder.js";
 
 export const dutchCanonicalStage = "nl-canonicalForm";
-
-const dutchHeadwordSystemPrompt = [
-	"You produce the Dutch dictionary headword (`canonicalForm`) and a draft Emoji Description (`emojiDescription`) for one Dutch unit marked `<TARGET>…</TARGET>` in `markedSentence`.",
-	"Follow Dutch dictionary (Van Dale / Groene Boekje) citation conventions:",
-	"- Common nouns (`NOUN`): lowercase singular form (`huis`, `hond`, `hondje`, `trein`); pluralia tantum keep their plural (`hersenen`, `kosten`). Diminutives (`hondje`, `meisje`, `kopje`) are their own Lemmas (`hondje`, NEVER `hond`).",
-	"- Verbs (`VERB`): lowercase infinitive of the MAIN lexical verb (`wachten`, `lezen`, `komen`, `opbellen`, `herinneren`, `regenen`, `knippen`, `toesturen`). For compound/auxiliary verb units (`hebben gewacht`, `wordt gelezen`, `zou komen`, `krijgt toegestuurd`, `laat knippen`), ALWAYS return the main lexical verb (`wachten`, `lezen`, `komen`, `toesturen`, `knippen`), NEVER the auxiliary (`hebben`, `zijn`, `worden`, `zullen`, `krijgen`, `laten`). Separable verbs keep their prefix joined (`bel … op` → `opbellen`, `op te bellen` → `opbellen`, `opgebeld` → `opbellen`). NEVER include `zich`, `het`, or governed prepositions (`op`, `aan`) in a VERB's `canonicalForm` (`herinnert zich` → `herinneren`, `hebben op gewacht` → `wachten`).",
-	'- For `Lexeme/VERB` only, also output `separablePrefix`: the separable prefix string (`"op"`, `"aan"`, `"mee"`, `"uit"`, ...) when the verb is separable (whether split like `bel … op` or joined like `opgebeld`/`opbellen`), or `null` when it is not separable (including inseparable prefixes `be-`, `er-`, `ge-`, `her-`, `ont-`, `ver-`).',
-	"- Adjectives (`ADJ`): bare uninflected positive form (`grote` → `groot`, `oude` → `oud`, `groter` → `groot`, `moois` → `mooi`, `beste` → `goed`).",
-	"- Proper nouns (`PROPN`): standard Dutch capitalized name without article (`Nederland`, `Rijn`, `Amsterdam`).",
-	"- Locutions (`Locution/*`): dictionary citation form of the fixed expression (`'s morgens`, `rekening houden met`, `op tijd`).",
-	"- Never include leading articles (`de`, `het`, `een`) in a NOUN/PROPN `canonicalForm`.",
-	"",
-	dutchDraftPrompt,
-].join("\n");
-
-const dutchForeignHeadwordPrompt = [
-	"You produce the exact foreign citation form (`canonicalForm`) for a non-Dutch span marked `<TARGET>…</TARGET>` in `markedSentence`.",
-	"Preserve the source language's standard spelling and capitalization (`OK`, `rendez-vous`, `in situ`).",
-].join("\n");
-
-const headwordOutputSchema = {
-	type: "object",
-	additionalProperties: false,
-	required: ["emojiDescription", "canonicalForm"],
-	properties: {
-		emojiDescription: dutchEmojiDescriptionSchema,
-		canonicalForm: {
-			type: "string",
-			minLength: 1,
-			description: "The Dutch dictionary headword (Canonical Form).",
-		},
-	},
-} as const;
-
-const verbHeadwordOutputSchema = {
-	type: "object",
-	additionalProperties: false,
-	required: ["emojiDescription", "canonicalForm", "separablePrefix"],
-	properties: {
-		emojiDescription: dutchEmojiDescriptionSchema,
-		canonicalForm: {
-			type: "string",
-			minLength: 1,
-			description: "The Dutch verb infinitive (Canonical Form).",
-		},
-		separablePrefix: {
-			type: ["string", "null"],
-			description:
-				"The separable prefix (e.g. 'op', 'aan', 'mee') if this Dutch verb is separable, else null.",
-		},
-	},
-} as const;
-
-const foreignHeadwordOutputSchema = {
-	type: "object",
-	additionalProperties: false,
-	required: ["canonicalForm"],
-	properties: {
-		canonicalForm: {
-			type: "string",
-			minLength: 1,
-			description:
-				"The foreign span's exact citation form in its source language.",
-		},
-	},
-} as const;
 
 function buildHeadwordDraft(
 	route: DutchRoute,
@@ -212,12 +156,12 @@ function nounQuestions(
 		!diminutivePattern.test(headWord)
 	) {
 		qs.gender = choice(
-			`In standard Dutch, what is the lexical gender of the noun ${JSON.stringify(headSeg?.text ?? "")} (in ${JSON.stringify(marked)})?`,
+			`In standard Dutch, what article does the SINGULAR form of noun ${JSON.stringify(headSeg?.text ?? "")} (in ${JSON.stringify(marked)}) take? Even if plural in this sentence, pick the singular noun's gender ('de spoorwegen' → singular 'de spoorweg' = Com; 'de huizen' → singular 'het huis' = Neut). Choose PluralOnly ONLY when no singular form exists at all.`,
 			{
-				Com: "Common gender (`de`-woord, e.g. de hond, de trein)",
-				Neut: "Neuter gender (`het`-woord, e.g. het huis, het boek, or any diminutive `-je`)",
+				Com: "Common gender (`de`-woord in singular, e.g. de hond, de trein, de spoorweg)",
+				Neut: "Neuter gender (`het`-woord in singular, e.g. het huis, het boek, or any diminutive `-je`)",
 				PluralOnly:
-					"Pluralia tantum with no singular (`hersenen`, `kosten`)",
+					"Pluralia tantum with NO singular form in Dutch (`hersenen`, `kosten`, `ouders`)",
 			},
 		);
 	}
@@ -232,21 +176,21 @@ function verbQuestions(
 	const roles = classifyVerbMembers(segments, unit);
 	const qs: Record<string, Question> = {
 		verbForm: choice(
-			`In Dutch ${JSON.stringify(marked)}, what is the verb form of the whole verbal unit?`,
+			`In Dutch ${JSON.stringify(marked)}, judge ONLY the words inside <TARGET>…</TARGET> (ignore any auxiliaries or modals outside <TARGET>, like 'zou'/'gaan'/'kan'/'wil'). What is the verb form of <TARGET> itself?`,
 			{
-				Fin: "Finite indicative verb (conjugated for person/number/tense, including compound finite tenses like `hebben gewacht`, `wordt gelezen`, `zou komen`)",
-				Sub: "Finite frozen/archaic Dutch subjunctive (`leve`, `zij`, `ware`)",
-				Inf: "Infinitive (`bellen`, `opbellen`, `komen`)",
-				Part: "Verbal participle (`gewacht`, `gelezen`)",
-				Imp: "Imperative (`kom!`, `bel op!`)",
+				Fin: "Finite indicative verb inside <TARGET> (conjugated for person/number/tense, including compound finite tenses like `hebben gewacht`, `wordt gelezen`, `zou komen`)",
+				Sub: "Finite frozen/archaic Dutch subjunctive inside <TARGET> (`leve`, `zij`, `ware`)",
+				Inf: "Infinitive with NO finite verb inside <TARGET> (`bellen`, `opbellen`, `regenen`, `het regenen`)",
+				Part: "Verbal participle with NO finite auxiliary inside <TARGET> (`gewacht`, `gelezen`)",
+				Imp: "Imperative inside <TARGET> (`kom!`, `bel op!`)",
 			},
 		),
 		tense: choice(
-			`In Dutch ${JSON.stringify(marked)}, what is the tense of the finite verb (choose None if Infinitive, Participle, or Imperative)?`,
+			`In Dutch ${JSON.stringify(marked)}, what is the tense of the finite verb INSIDE <TARGET> (choose None if <TARGET> has only an Infinitive, Participle, or Imperative — ignore tense of verbs outside <TARGET>)?`,
 			{
-				Pres: "Present (`regent`, `bel op`, `hebben gewacht`, `wordt gelezen`, `zal komen`)",
-				Past: "Past (`belde op`, `hadden gewacht`, `werd gelezen`, `zou komen`)",
-				None: "Non-finite or Imperative",
+				Pres: "Present finite verb inside <TARGET> (`regent`, `bel op`, `hebben gewacht`, `wordt gelezen`, `zal komen`)",
+				Past: "Past finite verb inside <TARGET> (`belde op`, `hadden gewacht`, `werd gelezen`, `zou komen`)",
+				None: "Non-finite (`Inf`/`Part`) or Imperative inside <TARGET>",
 			},
 		),
 		person: choice(
@@ -355,7 +299,8 @@ function buildGrammarQuestions(
 	const marked = markDutchTarget(segments, unit.segments);
 	const key = `${route.family}/${route.kind}`;
 	if (key === "Lexeme/NOUN") return nounQuestions(marked, segments, unit);
-	if (key === "Lexeme/VERB") return verbQuestions(marked, segments, unit);
+	if (key === "Lexeme/VERB" || key === "Locution/VERB")
+		return verbQuestions(marked, segments, unit);
 	if (key === "Lexeme/ADJ") return adjQuestions(marked);
 	if (key === "Lexeme/ADV") {
 		return {
@@ -498,6 +443,13 @@ function buildRouteAttestation(
 			unit,
 			answers,
 			lunaResult.separablePrefix,
+		);
+	if (route.family === "Locution" && route.kind === "VERB")
+		return buildLocutionVerbAttestation(
+			lunaResult.canonicalForm,
+			segments,
+			unit,
+			answers,
 		);
 	if (route.family === "Lexeme" && route.kind === "ADJ")
 		return buildAdjAttestation(
