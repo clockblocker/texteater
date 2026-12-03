@@ -1,0 +1,152 @@
+{
+	"$schema": "../../schema/spec-record.he.json",
+	"sentence": "האיש הכותב את הספר גר בתל אביב.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "ה"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "איש"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ה"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "כותב"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "את"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ה"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ספר"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "גר"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ב"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "תל"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "אביב"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Full",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["ADR-0035", "ADR-0040"],
+		"rules": [],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [0, 1],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			}
+		},
+		{
+			"memberSegmentIndices": [3],
+			"route": {
+				"family": "Lexeme",
+				"kind": "SCONJ"
+			},
+			"notes": {
+				"rationale": "Relativizer ה before verbal participle כותב stays apart."
+			}
+		},
+		{
+			"memberSegmentIndices": [4],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			}
+		},
+		{
+			"memberSegmentIndices": [6],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADP"
+			}
+		},
+		{
+			"memberSegmentIndices": [8, 9],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			}
+		},
+		{
+			"memberSegmentIndices": [11],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			}
+		},
+		{
+			"memberSegmentIndices": [13],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADP"
+			},
+			"notes": {
+				"rationale": "Prefix preposition ב stays standalone ADP before proper name."
+			}
+		},
+		{
+			"memberSegmentIndices": [14, 16],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PROPN"
+			}
+		}
+	],
+	"noTarget": []
+}

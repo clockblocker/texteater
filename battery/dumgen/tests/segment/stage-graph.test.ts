@@ -5,14 +5,14 @@ import { testEffect } from "common-utils/effect-test";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
-import { ProviderFailure } from "../../src/errors.js";
-import type { Answer, Ask, AskRequest } from "../../src/segment/ask.js";
-import { proposalOf } from "../../src/segment/de/nomination.js";
+import { proposalOf } from "../../lab/segmentation/de/legacy/nomination.js";
 import {
 	germanUnitGraph,
 	productionUnitSettings,
 	segmentGermanUnits,
-} from "../../src/segment/de/units.js";
+} from "../../lab/segmentation/de/legacy/units.js";
+import { ProviderFailure } from "../../src/errors.js";
+import type { Answer, Ask, AskRequest } from "../../src/segment/ask.js";
 import {
 	type Plan,
 	runStageGraph,

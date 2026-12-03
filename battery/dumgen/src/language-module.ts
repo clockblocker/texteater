@@ -31,6 +31,7 @@ import type {
 	Constituents,
 	ProducedPiece,
 } from "./segment/breakdown-pieces.js";
+import type { Propose } from "./segment/proposer.js";
 import type {
 	Segment,
 	SegmentLanguage,
@@ -104,6 +105,7 @@ export type LanguageModule<L extends SegmentLanguage = SegmentLanguage> = {
 		readonly units: (
 			segmentation: SentenceSegmentation,
 			ask: Ask,
+			propose?: Propose,
 		) => Effect.Effect<SentenceUnits, AskFailure>;
 		/** The body of `segment.inConstituents`: a Reading's immediate parts, or none. */
 		readonly constituents: (

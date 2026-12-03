@@ -23,6 +23,23 @@ const app = defineApp({
 		 * when unset (#858, #1327).
 		 */
 		CLICK_CALL_DEADLINE_MS: v.optional(v.string()),
+		/**
+		 * Optional OpenAI model override for `segment.inUnits`'s syntactic
+		 * proposer (Dumgen ADR 0010); uses Dumgen's default when unset.
+		 */
+		TF_SEGMENT_PROPOSER_MODEL: v.optional(v.string()),
+		/**
+		 * Optional reasoning effort override for `segment.inUnits`'s syntactic
+		 * proposer (`none`, `low`, `medium`, `high`); uses Dumgen's default
+		 * when unset.
+		 */
+		TF_SEGMENT_PROPOSER_EFFORT: v.optional(v.string()),
+		/**
+		 * `"0"` disables asking Luna requests ahead of clicks
+		 * (`lunaAheadBatchActions.submit`), e.g. during offline bulk seeding;
+		 * enabled when unset.
+		 */
+		TF_LUNA_AHEAD: v.optional(v.string()),
 	},
 });
 app.use(rateLimiter);

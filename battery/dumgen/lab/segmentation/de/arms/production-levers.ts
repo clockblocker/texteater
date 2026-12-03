@@ -43,17 +43,14 @@
  */
 
 import * as Effect from "effect/Effect";
-import {
-	type CodeRule,
-	codeRules,
-} from "../../../../src/segment/de/code-rules.js";
-import { governmentFamilies } from "../../../../src/segment/de/government-choice.js";
-import type { LocutionSettings } from "../../../../src/segment/de/locution-choice.js";
-import { productionUnitSettings } from "../../../../src/segment/de/units.js";
-import { verbFamilies } from "../../../../src/segment/de/verb-choice.js";
 import type { SegmentInUnitsOutput } from "../../../evaluation/spec-corpus/segment-in-units.js";
 import { type Pooling, poolings } from "../../harness/pool.js";
 import type { ArmOptions } from "../arm.js";
+import { type CodeRule, codeRules } from "../legacy/code-rules.js";
+import { governmentFamilies } from "../legacy/government-choice.js";
+import type { LocutionSettings } from "../legacy/locution-choice.js";
+import { productionUnitSettings } from "../legacy/units.js";
+import { verbFamilies } from "../legacy/verb-choice.js";
 import { gridPolicies } from "./production-grid.js";
 import type { Choices, Policies } from "./production-stage.js";
 

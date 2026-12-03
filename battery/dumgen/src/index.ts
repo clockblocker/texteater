@@ -10,7 +10,7 @@
  * which gives each Sentence its Detected Language (Dumgen ADR 0001);
  * `segment.inUnits`, which turns each Sentence into
  * its Segments and its biggest units, each with its route or `Unresolved`,
- * and needs `Jev` alone; `resolve.grammar`, which
+ * and needs `Jev | SegmentProposer` (Dumgen ADR 0010); `resolve.grammar`, which
  * resolves a stored unit's Attestation with jev judging and Luna writing;
  * `resolve.reading`, which picks a stored Emoji Description of the
  * Attestation's Lemma or writes a new one; `translate.sentence`, which
@@ -54,7 +54,7 @@ export type {
 	DetectedLanguage,
 	LanguagedText,
 } from "./language/detect.js";
-export type { LunaAsk, LunaRequest } from "./luna.js";
+export type { LunaAsk, LunaConfiguration, LunaRequest } from "./luna.js";
 export {
 	type BatchLine,
 	type BatchRequest,
@@ -69,6 +69,10 @@ export {
 } from "./openai-luna.js";
 export type { OperationTrace } from "./operation-trace.js";
 export { operations } from "./operations.js";
+export {
+	defaultSegmentProposerConfiguration,
+	SegmentProposer,
+} from "./proposer-call.js";
 export {
 	type LunaRequestAhead,
 	lunaAheadStages,

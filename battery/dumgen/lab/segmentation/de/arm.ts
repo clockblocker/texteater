@@ -14,12 +14,12 @@
 import type * as Effect from "effect/Effect";
 import type { RequestBudget } from "../../../src/call.js";
 import type { Ask, AskFailure } from "../../../src/segment/ask.js";
-import type { RouteJudgment } from "../../../src/segment/de/route-requests.js";
 import type {
 	SegmentInUnitsInput,
 	SegmentInUnitsOutput,
 } from "../../evaluation/spec-corpus/segment-in-units.js";
 import type { CallRecord, JevCache } from "../harness/jev-cache.js";
+import type { RouteJudgment } from "./legacy/route-requests.js";
 
 export type { RouteJudgment };
 

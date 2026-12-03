@@ -1,18 +1,14 @@
 /**
- * One German Sentence as the unit stage's judge reads it. Its ResolvableText
- * Segments are the judge's pieces, numbered from 1, each with the word it
- * stands for, the written word it was split from and its clause. "Piece"
- * is the judge's word, kept inside the German implementation (Dumgen ADR
- * 0007); the stage's output names Segments by index.
+ * One German Sentence as the unit stage reads it. Its ResolvableText
+ * Segments become dense 1-based pieces, each with the word it stands for,
+ * the written word it was split from, its clause, and its span.
  */
-import type { EntryType } from "@typesafe-ai/sdk";
 import { fusedPieceAt } from "../fusion-table.js";
 import type { Segment } from "../segmented-sentence.js";
 import { germanFusionTable } from "./fusion-entries.js";
-import { unitGuide } from "./unit-guide.js";
 
 export type Piece = {
-	/** The label the judge reads, 1-based and dense. */
+	/** Dense 1-based piece ID. */
 	readonly id: number;
 	/** The Segment index the output names. */
 	readonly segment: number;
@@ -55,7 +51,6 @@ export function sentenceOf(input: {
 	const pieces: Piece[] = [];
 	let clause = 0;
 	let spans = 0;
-	// The spans open at this point: an insert's on top of the one it interrupts.
 	const open: number[] = [0];
 	for (const [index, segment] of segments.entries()) {
 		if (segment.kind === "Punctuation") {
@@ -84,8 +79,6 @@ export function sentenceOf(input: {
 			span: open[open.length - 1] ?? 0,
 		});
 	}
-	// A run of ResolvableText Segments with nothing between them is one
-	// written word split into pieces (`zu` + `m`, `geht` + `'s`).
 	const withFusion = pieces.map((piece) => {
 		let start = piece.segment;
 		while (segments[start - 1]?.kind === "ResolvableText") start--;
@@ -104,51 +97,3 @@ export function sentenceOf(input: {
 		segments,
 	};
 }
-
-/** What the judge reads about one piece in a piece list. */
-function pieceGloss(piece: Piece): string {
-	const parts = [piece.text];
-	if (piece.surface !== piece.text)
-		parts.push(`stands for "${piece.surface}"`);
-	if (piece.fusedWord)
-		parts.push(`part of the written word "${piece.fusedWord}"`);
-	return parts.join(", ");
-}
-
-/** How a question names a piece, matching the state's rendering. */
-export type Reference = (piece: Piece) => string;
-
-/**
- * The judge state every request of the unit stage reads: the plain
- * Sentence, its pieces keyed `p1`, `p2`, … for backticked paths, and the
- * unit guide. Questions name a piece as `` `pieces.p7` ("an") ``.
- */
-export function judgeState(sentence: Sentence): {
-	readonly state: Record<string, EntryType>;
-	readonly ref: Reference;
-} {
-	const state: Record<string, EntryType> = {
-		sentence: sentence.text,
-		pieces: Object.fromEntries(
-			sentence.pieces.map((piece) => [`p${piece.id}`, pieceGloss(piece)]),
-		),
-	};
-	state.units = unitGuide;
-	return {
-		state,
-		ref: (piece) => `\`pieces.p${piece.id}\` ("${piece.text}")`,
-	};
-}
-
-export const joinRefs = (
-	sentence: Sentence,
-	ref: Reference,
-	group: readonly number[],
-): string =>
-	group
-		.map((id) => {
-			const piece = sentence.pieces[id - 1];
-			if (!piece) throw Error(`No piece p${id}`);
-			return ref(piece);
-		})
-		.join(", ");

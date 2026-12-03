@@ -75,7 +75,7 @@ export function fakeJev(
 /** Answers that route `Er gibt auf.` and split the `im` of `Er wohnt im Haus.`. */
 export const germanAnswers: Readonly<Record<string, Answer>> = {
 	source_4: picked("Fusion"),
-	s_particle_3: picked("p2"),
+	rs_part_3: picked("p2"),
 	r_1: picked("Lexeme/PRON"),
 	r_2_3: picked("Lexeme/VERB"),
 };

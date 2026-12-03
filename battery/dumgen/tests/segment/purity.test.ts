@@ -5,6 +5,7 @@ import type * as Effect from "effect/Effect";
 import type { Jev } from "../../src/jev-call.js";
 import type { Luna } from "../../src/luna-call.js";
 import { operations } from "../../src/operations.js";
+import type { SegmentProposer } from "../../src/proposer-call.js";
 
 /**
  * Everything under `src/` is production code: it ships, and it runs where a
@@ -16,7 +17,8 @@ import { operations } from "../../src/operations.js";
  * segmentation never Luna. No production file imports Zod; the Extracted
  * Text schema that did moved to Dumtext with its readers (#1294). Time comes from Effect's
  * `Clock`, so a `TestClock` pins every trace. The models are services
- * (Dumgen ADR 0009), and `segment.inUnits` needs `Jev` alone.
+ * (Dumgen ADR 0009), and `segment.inUnits` needs `Jev | SegmentProposer`
+ * (Dumgen ADR 0010) and never resolution's `Luna`.
  */
 const src = resolve(import.meta.dir, "../../src");
 const lab = resolve(import.meta.dir, "../../lab");
@@ -142,16 +144,16 @@ test("segmentation never receives Luna", () => {
 	expect(reaching).toEqual([]);
 });
 
-test("segment.inUnits needs Jev alone: its type shows it never reaches Luna", () => {
+test("segment.inUnits needs Jev | SegmentProposer and never reaches resolution's Luna", () => {
 	type Needs = Effect.Services<ReturnType<typeof operations.segment.inUnits>>;
-	// Each fails to compile once Luna, or anything but Jev, joins `Needs`.
+	// Each fails to compile once resolution's Luna, or anything outside Jev | SegmentProposer, joins `Needs`.
 	const lunaFree: [Extract<Needs, Luna>] extends [never] ? true : false =
 		true;
-	const jevAlone: [Needs] extends [Jev]
-		? [Jev] extends [Needs]
+	const exactServices: [Needs] extends [Jev | SegmentProposer]
+		? [Jev | SegmentProposer] extends [Needs]
 			? true
 			: false
 		: false = true;
-	expect([lunaFree, jevAlone]).toEqual([true, true]);
+	expect([lunaFree, exactServices]).toEqual([true, true]);
 	expect(typeof operations.segment.inUnits).toBe("function");
 });

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
+import { fusedArticle } from "../../../lab/segmentation/de/legacy/assembly.js";
 import type { Answer } from "../../../src/segment/ask.js";
-import { fusedArticle } from "../../../src/segment/de/assembly.js";
 import { sentenceOf } from "../../../src/segment/de/sentence.js";
 import type { Segment, Unit } from "../../../src/segment/segmented-sentence.js";
 import { segmentsOf } from "../../lab/evaluation/spec-corpus/fixtures.js";

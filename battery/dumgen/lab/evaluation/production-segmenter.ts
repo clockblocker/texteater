@@ -29,10 +29,11 @@ import {
 	unsupportedLanguageMessage,
 } from "../../src/language-module.js";
 import { Languages } from "../../src/languages.js";
-import type { LunaAsk } from "../../src/luna.js";
+import type { LunaAsk, LunaConfiguration } from "../../src/luna.js";
 import { LunaTransport } from "../../src/luna-call.js";
 import type { OperationTrace } from "../../src/operation-trace.js";
 import { operations } from "../../src/operations.js";
+import { stagePropose } from "../../src/proposer-call.js";
 import type { JevAsk } from "../../src/segment/jev.js";
 import type {
 	Segment,
@@ -40,14 +41,19 @@ import type {
 	Unit,
 } from "../../src/segment/segmented-sentence.js";
 
-/** Segmentation never receives Luna; `DumgenCore` still asks for one. */
+/** Fallback Luna transport when no proposer is supplied. */
 const noLuna: LunaAsk = () =>
-	Promise.reject(Error("segment.inUnits never asks Luna"));
+	Promise.reject(Error("segment.inUnits has no proposer transport"));
 
 export type ProductionJev = {
 	readonly ask: JevAsk;
 	/** The pinned jev version; `pinnedJevModel` by default. */
 	readonly model?: string;
+	/** Optional Step 1 syntactic proposer transport & model override. */
+	readonly proposer?: {
+		readonly ask: LunaAsk;
+		readonly configuration?: LunaConfiguration;
+	};
 };
 
 /** One Sentence as `segment.inUnits` segmented it, with what its trace adds. */
@@ -94,14 +100,19 @@ const unresolvedOf = (traces: readonly OperationTrace[]) =>
 			return segments;
 		});
 
-/** The cached jev at one attempt, on the run's budget; no Luna. */
+/** The cached jev (+ optional syntactic proposer) at one attempt, on the run's budget. */
 const coreOver = (
 	jev: ProductionJev,
 	onOperation?: (trace: OperationTrace) => void,
 ) =>
 	DumgenCore({
 		jev: JevTransport.fromAsk(jev.ask),
-		luna: LunaTransport.fromAsk(noLuna),
+		luna: LunaTransport.fromAsk(jev.proposer?.ask ?? noLuna),
+		...(jev.proposer
+			? jev.proposer.configuration
+				? { segmentProposerConfiguration: jev.proposer.configuration }
+				: {}
+			: { segmentProposer: "disabled" as const }),
 		...(jev.model ? { jevModel: jev.model } : {}),
 		...(onOperation ? { onOperation } : {}),
 	});
@@ -173,6 +184,7 @@ export const groupSegments = (
 					),
 				);
 			const ask = yield* stageAsk;
+			const propose = yield* stagePropose;
 			const {
 				units,
 				degraded: [first],
@@ -183,6 +195,7 @@ export const groupSegments = (
 					unresolved: [],
 				},
 				ask,
+				propose,
 			);
 			if (first) return yield* first.failure;
 			return [...units];

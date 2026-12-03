@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
 import { closedVerbForms, germanSplitAdverbParts } from "dumcorpus/inventories";
+import { seinParticiples } from "../../../lab/segmentation/de/legacy/code-rules-verbs.js";
+import {
+	objectPronounSubject,
+	quantityBisschen,
+	standaloneAfterWasFuer,
+} from "../../../lab/segmentation/de/legacy/code-rules-words.js";
+import { modalForms } from "../../../lab/segmentation/de/legacy/fixed-member.js";
+import { perfectAuxiliaries } from "../../../lab/segmentation/de/legacy/verb-choice.js";
 import {
 	articleForms,
 	expletiveForms,
@@ -10,16 +18,8 @@ import {
 	splitAdverbForm,
 	splitTails,
 } from "../../../src/segment/de/candidates.js";
-import { seinParticiples } from "../../../src/segment/de/code-rules-verbs.js";
-import {
-	objectPronounSubject,
-	quantityBisschen,
-	standaloneAfterWasFuer,
-} from "../../../src/segment/de/code-rules-words.js";
-import { modalForms } from "../../../src/segment/de/fixed-member.js";
 import { authoredInventory } from "../../../src/segment/de/inventory.js";
 import { sentenceOf } from "../../../src/segment/de/sentence.js";
-import { perfectAuxiliaries } from "../../../src/segment/de/verb-choice.js";
 import type { Segment } from "../../../src/segment/segmented-sentence.js";
 
 // Each set is derived from dumcorpus/inventories (#976) and pinned to the

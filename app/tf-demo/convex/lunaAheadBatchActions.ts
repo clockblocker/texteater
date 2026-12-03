@@ -19,7 +19,7 @@ import { clickGrammarInputOf } from "../server/clickGrammarInput";
 import { dumgenGrammarInput } from "../server/dumgenClickResolution";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalAction } from "./_generated/server";
+import { env, internalAction } from "./_generated/server";
 import { parsedResolutionContext } from "./model/clickOrchestrator";
 import { ConvexActionCtx, runConvexEffect } from "./model/convexEffect";
 import { modelTransports } from "./model/deploymentDumgen";
@@ -349,6 +349,7 @@ const submitBatches = Effect.fn("LunaAhead.submitBatches")(function* (
 });
 
 const submitAhead = Effect.fn("LunaAhead.submit")(function* (args: Submission) {
+	if (env.TF_LUNA_AHEAD === "0") return;
 	const { lunaBody, lunaBatch } = modelTransports();
 	// Without an OpenAI key there is no Luna to ask ahead.
 	if (!lunaBody && !lunaBatch) return;

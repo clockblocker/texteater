@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
-import type { Answer } from "../../../src/segment/ask.js";
 import {
 	type GovernmentFamily,
 	governmentFamilies,
 	governmentSettings,
-} from "../../../src/segment/de/government-choice.js";
-import { productionUnitSettings } from "../../../src/segment/de/units.js";
+} from "../../../lab/segmentation/de/legacy/government-choice.js";
+import { productionUnitSettings } from "../../../lab/segmentation/de/legacy/units.js";
+import type { Answer } from "../../../src/segment/ask.js";
 import { segmentsOf } from "../../lab/evaluation/spec-corpus/fixtures.js";
 import { fakeJudge, germanUnits, picked } from "./fake-judge.js";
 

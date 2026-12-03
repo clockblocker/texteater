@@ -1,0 +1,172 @@
+{
+	"$schema": "../../schema/spec-record.he.json",
+	"sentence": "אני חייב לחשוב על ההצעה, אבל בכל זאת אשמע אותך.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "אני"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "חייב"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "לחשוב"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "על"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ה"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "הצעה"
+		},
+		{
+			"kind": "Punctuation",
+			"text": ","
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "אבל"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ב"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "כל"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "זאת"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "אשמע"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "אותך"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Full",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["ADR-0035", "ADR-0039", "ADR-0040"],
+		"rules": [],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [0],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PRON"
+			}
+		},
+		{
+			"memberSegmentIndices": [2],
+			"route": {
+				"family": "Lexeme",
+				"kind": "AUX"
+			}
+		},
+		{
+			"memberSegmentIndices": [4, 6],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			},
+			"notes": {
+				"rationale": "Governed preposition לחשוב על."
+			}
+		},
+		{
+			"memberSegmentIndices": [8, 9],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			}
+		},
+		{
+			"memberSegmentIndices": [12],
+			"route": {
+				"family": "Lexeme",
+				"kind": "CCONJ"
+			}
+		},
+		{
+			"memberSegmentIndices": [14, 15, 17],
+			"route": {
+				"family": "Locution",
+				"kind": "ADV"
+			},
+			"notes": {
+				"rationale": "Fixed multiword adverbial בכל זאת."
+			}
+		},
+		{
+			"memberSegmentIndices": [19],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			}
+		},
+		{
+			"memberSegmentIndices": [21],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PRON"
+			}
+		}
+	],
+	"noTarget": []
+}

@@ -1,0 +1,156 @@
+{
+	"$schema": "../../schema/spec-record.he.json",
+	"sentence": "בדרך כלל אנחנו נוסעים לתחנת רכבת מוקדם בבוקר.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "ב"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "דרך"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "כלל"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "אנחנו"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "נוסעים"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ל"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "תחנת"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "רכבת"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "מוקדם"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ב"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "בוקר"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Full",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["ADR-0035", "ADR-0039"],
+		"rules": [],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [0, 1, 3],
+			"route": {
+				"family": "Locution",
+				"kind": "ADV"
+			},
+			"notes": {
+				"rationale": "Fixed adverbial locution בדרך כלל."
+			}
+		},
+		{
+			"memberSegmentIndices": [5],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PRON"
+			}
+		},
+		{
+			"memberSegmentIndices": [7],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			}
+		},
+		{
+			"memberSegmentIndices": [9],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADP"
+			}
+		},
+		{
+			"memberSegmentIndices": [10, 12],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			},
+			"notes": {
+				"rationale": "Lexicalized smichut compound תחנת רכבת."
+			}
+		},
+		{
+			"memberSegmentIndices": [14],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADV"
+			}
+		},
+		{
+			"memberSegmentIndices": [16],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADP"
+			}
+		},
+		{
+			"memberSegmentIndices": [17],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			}
+		}
+	],
+	"noTarget": []
+}

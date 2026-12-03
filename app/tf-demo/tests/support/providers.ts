@@ -48,5 +48,6 @@ export function intakeDumgen(jev: ReturnType<typeof fakeJev> = fakeJev()) {
 		luna: LunaTransport.fromAsk(async () => {
 			throw Error("intake asked Luna");
 		}),
+		segmentProposer: "disabled",
 	});
 }

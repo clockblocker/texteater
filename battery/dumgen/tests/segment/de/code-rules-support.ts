@@ -1,7 +1,7 @@
 import * as Effect from "effect/Effect";
+import type { CodeRule } from "../../../lab/segmentation/de/legacy/code-rules.js";
+import { productionUnitSettings } from "../../../lab/segmentation/de/legacy/units.js";
 import type { Answer } from "../../../src/segment/ask.js";
-import type { CodeRule } from "../../../src/segment/de/code-rules.js";
-import { productionUnitSettings } from "../../../src/segment/de/units.js";
 import type { Segment } from "../../../src/segment/segmented-sentence.js";
 import { fakeJudge, germanUnits, noul } from "./fake-judge.js";
 

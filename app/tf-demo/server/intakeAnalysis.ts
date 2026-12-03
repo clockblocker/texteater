@@ -69,8 +69,9 @@ export type AnalyzedSentence = {
 };
 
 /**
- * The Dumgen operations intake runs, which need `Jev`: the action provides
- * its `DumgenLive`, and a test one over a fake jev.
+ * The Dumgen operations intake runs, which need `Jev | SegmentProposer`: the
+ * action provides its `DumgenLive`, and a test one over a fake jev (with
+ * `segmentProposer: "disabled"` when no proposer is supplied).
  */
 export type IntakeDumgen = Pick<typeof operations, "language" | "segment">;
 

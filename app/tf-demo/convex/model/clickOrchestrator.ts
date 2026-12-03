@@ -1,6 +1,6 @@
 "use node";
 
-import { operations } from "dumgen";
+import { type Jev, type Luna, operations, type SegmentProposer } from "dumgen";
 import * as Effect from "effect/Effect";
 import type { ReadingResolution } from "../../server/clickResolution";
 import { dumgenClickResolution } from "../../server/dumgenClickResolution";
@@ -35,15 +35,16 @@ export { parsedResolutionContext };
  * `resolve.grammar` (#876) and its Reading Dumgen's `resolve.reading`
  * (#877), judged over the Lemma's stored Readings, which Dumdict finds by
  * the case-folded Lemma identity (#764). Its model work needs Dumgen's
- * `Jev | Luna`, which the action provides once (`clickDumgen`), and a
- * deployment with no TypeSafe key fails a click only once it needs a model.
+ * `Jev | Luna | SegmentProposer`, which the action provides once
+ * (`clickDumgen`), and a deployment with no TypeSafe key fails a click only
+ * once it needs a model.
  */
 export function orchestratorFor(
 	ctx: ActionCtx,
 	sessionGuard: ResolutionSessionGuard | null,
 	observer?: ResolutionProgressObserver,
 ) {
-	return createTfDemoOrchestrator({
+	return createTfDemoOrchestrator<Jev | Luna | SegmentProposer>({
 		resolution: dumgenClickResolution(
 			() => operations,
 			(lemma) =>

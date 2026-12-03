@@ -5,10 +5,10 @@ import {
 	goldRouteOf,
 	loadGold,
 } from "../../../lab/evaluation/spec-corpus/gold.js";
+import type { CodeRule } from "../../../lab/segmentation/de/legacy/code-rules.js";
+import { productionUnitSettings } from "../../../lab/segmentation/de/legacy/units.js";
 import type { Answer } from "../../../src/segment/ask.js";
-import type { CodeRule } from "../../../src/segment/de/code-rules.js";
 import { sentenceOf } from "../../../src/segment/de/sentence.js";
-import { productionUnitSettings } from "../../../src/segment/de/units.js";
 import type { Segment } from "../../../src/segment/segmented-sentence.js";
 import { segmentsOf } from "../../lab/evaluation/spec-corpus/fixtures.js";
 import { fixedWords } from "./code-rules-support.js";

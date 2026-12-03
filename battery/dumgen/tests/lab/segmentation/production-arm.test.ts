@@ -7,9 +7,9 @@ import { canonicalJson } from "common-utils";
 import type { SegmentInUnitsInput } from "../../../lab/evaluation/spec-corpus/segment-in-units.js";
 import type { ArmOptions } from "../../../lab/segmentation/de/arm.js";
 import { productionArm } from "../../../lab/segmentation/de/arms/production.js";
+import { codeRules } from "../../../lab/segmentation/de/legacy/code-rules.js";
+import { productionUnitSettings } from "../../../lab/segmentation/de/legacy/units.js";
 import { JevCache } from "../../../lab/segmentation/harness/jev-cache.js";
-import { codeRules } from "../../../src/segment/de/code-rules.js";
-import { productionUnitSettings } from "../../../src/segment/de/units.js";
 import type { JevAsk } from "../../../src/segment/jev.js";
 import { segmentsOf } from "../evaluation/spec-corpus/fixtures.js";
 import {

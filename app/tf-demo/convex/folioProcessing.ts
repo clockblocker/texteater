@@ -8,7 +8,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, internalAction } from "./_generated/server";
 import { runConvexEffect } from "./model/convexEffect";
-import { deploymentDumgen, requireJev } from "./model/deploymentDumgen";
+import { intakeDumgen, requireJev } from "./model/deploymentDumgen";
 import { folioProcessingPort } from "./model/folios";
 
 /** A run hands over to a fresh action after this long, inside Convex's 10 minutes. */
@@ -27,7 +27,7 @@ const runFolioWindow = Effect.fn("FolioProcessing.run")(function* (
 			dumgen: operations,
 			hasTime: () => Date.now() - startedAt < RUN_BUDGET_MS,
 			port,
-		}).pipe(Effect.provide(deploymentDumgen()));
+		}).pipe(Effect.provide(intakeDumgen));
 	}).pipe(
 		Effect.catchTags({
 			VisitorActionError: () =>

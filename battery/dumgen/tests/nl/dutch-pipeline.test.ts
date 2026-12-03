@@ -114,13 +114,14 @@ describe("Dutch segmentation & notation", () => {
 describe("Dutch segment.inUnits, constituents & morphemes", () => {
 	test("segment.inUnits groups separable verb, article+noun and keeps infinitive te separate", async () => {
 		const jev = knowledgeJev((id) => {
-			if (id === "grp-6") return "t10";
-			if (id === "route-0") return "Lexeme/PRON";
-			if (id === "route-1") return "Lexeme/VERB";
-			if (id === "route-2") return "Lexeme/PRON";
-			if (id === "route-3") return "Lexeme/VERB";
-			if (id === "route-4") return "Lexeme/PART";
-			return "None";
+			if (id === "rs_part_4") return "p6";
+			if (id === "r_1") return "Lexeme/PRON";
+			if (id === "r_2") return "Lexeme/VERB";
+			if (id === "r_3") return "Lexeme/PRON";
+			if (id === "r_4") return "Lexeme/ADP";
+			if (id === "r_5") return "Lexeme/PART";
+			if (id === "r_6") return "Lexeme/VERB";
+			return id.startsWith("rs_") ? "none" : undefined;
 		});
 		const segmented = await Effect.runPromise(
 			operations.segment
@@ -135,6 +136,7 @@ describe("Dutch segment.inUnits, constituents & morphemes", () => {
 						liveOver({
 							jev: jev.ask,
 							luna: fakeLuna(() => null).ask,
+							segmentProposer: "disabled",
 						}),
 					),
 				),

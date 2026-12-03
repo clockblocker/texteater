@@ -6,6 +6,7 @@ import {
 	referencePolicy,
 	runFloors,
 } from "../../../lab/segmentation/de/arms/reference.js";
+import { slotLinks } from "../../../lab/segmentation/de/legacy/nomination.js";
 import type { FocusSet } from "../../../lab/segmentation/harness/corpus.js";
 import type { OutcomeRow } from "../../../lab/segmentation/harness/outcomes.js";
 import {
@@ -14,7 +15,6 @@ import {
 	sweepTable,
 } from "../../../lab/segmentation/harness/sweep.js";
 import type { Slot } from "../../../src/segment/de/candidates.js";
-import { slotLinks } from "../../../src/segment/de/nomination.js";
 import type { Piece } from "../../../src/segment/de/sentence.js";
 
 test("the reference's floors are the run's with the floors #762 adopted", () => {

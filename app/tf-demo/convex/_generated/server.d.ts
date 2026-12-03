@@ -35,6 +35,9 @@ type Env = {
   readonly TF_DEMO_ADMIN: string | undefined;
   readonly TF_INSPECTION: string | undefined;
   readonly TF_KNOWLEDGE_PRODUCTION: string | undefined;
+  readonly TF_LUNA_AHEAD: string | undefined;
+  readonly TF_SEGMENT_PROPOSER_EFFORT: string | undefined;
+  readonly TF_SEGMENT_PROPOSER_MODEL: string | undefined;
   readonly TYPESAFE_API_KEY: string | undefined;
 };
 

@@ -16,9 +16,9 @@ import {
 	policyInput,
 	type SayingAssembly,
 	stepZeroMembership,
-} from "../../../../src/segment/de/assembly.js";
-import type { Nomination } from "../../../../src/segment/de/nomination.js";
-import { productionUnitSettings } from "../../../../src/segment/de/units.js";
+} from "../legacy/assembly.js";
+import type { Nomination } from "../legacy/nomination.js";
+import { productionUnitSettings } from "../legacy/units.js";
 import type { Policies } from "./production-stage.js";
 
 /** A membership setting: floors, the Saying assembly and whether step 0 runs. */

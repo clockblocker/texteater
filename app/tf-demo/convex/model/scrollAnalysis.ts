@@ -20,7 +20,7 @@ import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
 import { inspectionEnabled } from "../deploymentFlags";
 import { runConvexEffect } from "./convexEffect";
-import { deploymentDumgen, requireJev } from "./deploymentDumgen";
+import { intakeDumgen, requireJev } from "./deploymentDumgen";
 import { inspectionFor } from "./inspectionAction";
 import { convexId } from "./resolutionSessionLifecycle";
 
@@ -166,7 +166,7 @@ export async function analyzeScroll(
 		const result = await runConvexEffect(
 			ctx,
 			analyzeSubmittedText(intake, submission).pipe(
-				Effect.provide(deploymentDumgen()),
+				Effect.provide(intakeDumgen),
 			),
 			{ inspection, traceSink: run.operation },
 		);

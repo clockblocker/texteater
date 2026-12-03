@@ -15,6 +15,10 @@
  */
 
 import * as Effect from "effect/Effect";
+import { authoredInventory } from "../../../../src/segment/de/inventory.js";
+import { groupKey } from "../../../../src/segment/partition.js";
+import type { SegmentInUnitsOutput } from "../../../evaluation/spec-corpus/segment-in-units.js";
+import { type Arm, askOf } from "../arm.js";
 import {
 	articleHosts,
 	assemble,
@@ -23,18 +27,11 @@ import {
 	type SayingAssembly,
 	stepZeroInput,
 	stepZeroMembership,
-} from "../../../../src/segment/de/assembly.js";
-import { authoredInventory } from "../../../../src/segment/de/inventory.js";
-import { nominate } from "../../../../src/segment/de/nomination.js";
-import { unitsOf } from "../../../../src/segment/de/partition.js";
-import { askRouteBatches } from "../../../../src/segment/de/route-requests.js";
-import {
-	routeMembership,
-	structuralRoute,
-} from "../../../../src/segment/de/routing.js";
-import { groupKey } from "../../../../src/segment/partition.js";
-import type { SegmentInUnitsOutput } from "../../../evaluation/spec-corpus/segment-in-units.js";
-import { type Arm, askOf } from "../arm.js";
+} from "../legacy/assembly.js";
+import { nominate } from "../legacy/nomination.js";
+import { unitsOf } from "../legacy/partition.js";
+import { askRouteBatches } from "../legacy/route-requests.js";
+import { routeMembership, structuralRoute } from "../legacy/routing.js";
 
 const stepZeroPolicies: readonly (readonly [
 	string,

@@ -1,0 +1,179 @@
+{
+	"$schema": "../../schema/spec-record.en.json",
+	"sentence": "Maria's older brother must not give up before the final round.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "Maria"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "'s"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "older"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "brother"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "must"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "not"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "give"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "up"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "before"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "the"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "final"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "round"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Full",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["ADR-0035", "ADR-0040"],
+		"rules": [],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [0, 1],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PROPN"
+			},
+			"notes": {
+				"rationale": "Possessive clitic 's attaches to its host noun Maria."
+			}
+		},
+		{
+			"memberSegmentIndices": [3],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADJ"
+			}
+		},
+		{
+			"memberSegmentIndices": [5],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			}
+		},
+		{
+			"memberSegmentIndices": [7],
+			"route": {
+				"family": "Lexeme",
+				"kind": "AUX"
+			}
+		},
+		{
+			"memberSegmentIndices": [9],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PART"
+			}
+		},
+		{
+			"memberSegmentIndices": [11, 13],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			},
+			"notes": {
+				"rationale": "Phrasal verb give up stays separate from modal must and negation not."
+			}
+		},
+		{
+			"memberSegmentIndices": [15],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADP"
+			}
+		},
+		{
+			"memberSegmentIndices": [17, 21],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			}
+		},
+		{
+			"memberSegmentIndices": [19],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADJ"
+			}
+		}
+	],
+	"noTarget": []
+}

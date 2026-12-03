@@ -69,6 +69,7 @@ test("the env sync pushes exactly the variables the deployment reads", async () 
 	expect(await variablesTheDeploymentReads()).toEqual(
 		[
 			...scriptList(script, "provider_keys"),
+			...scriptList(script, "optional_keys"),
 			...scriptList(script, "local_flags"),
 		].sort(),
 	);
@@ -106,10 +107,9 @@ async function runSync(sources: readonly Source[]) {
 		mkdir(bin),
 		mkdir(home),
 	]);
-	const script = (await readFile(scriptPath, "utf8")).replace(
-		/^provider_keys=".*"$/mu,
-		`provider_keys="${FAKE_KEY}"`,
-	);
+	const script = (await readFile(scriptPath, "utf8"))
+		.replace(/^provider_keys=".*"$/mu, `provider_keys="${FAKE_KEY}"`)
+		.replace(/^optional_keys=".*"$/mu, 'optional_keys=""');
 	const appScript = join(app, "tooling", "sync-convex-env.sh");
 	const npx = join(bin, "npx");
 	await Promise.all([
@@ -225,4 +225,70 @@ test("a key set nowhere is reported loudly while the local flags are still set",
 	expect(output.stderr).toContain("the repository root's .env.local");
 	expect(output.stdout).toContain("setting TF_DEMO_ADMIN");
 	expect(output.stdout).toContain("setting TF_INSPECTION");
+});
+
+test("an optional key is pushed when set and silently skipped when unset", async () => {
+	scratch = await mkdtemp(join(tmpdir(), "tf-demo-env-sync-opt-"));
+	const app = join(scratch, "app", "demo");
+	const bin = join(scratch, "bin");
+	const home = join(scratch, "home");
+	const received = join(scratch, "received");
+	await Promise.all([
+		mkdir(join(app, "tooling"), { recursive: true }),
+		mkdir(bin),
+		mkdir(home),
+	]);
+	const script = (await readFile(scriptPath, "utf8"))
+		.replace(/^provider_keys=".*"$/mu, 'provider_keys=""')
+		.replace(/^optional_keys=".*"$/mu, `optional_keys="${FAKE_KEY}"`);
+	const appScript = join(app, "tooling", "sync-convex-env.sh");
+	const npx = join(bin, "npx");
+	await Promise.all([
+		writeFile(appScript, script),
+		writeFile(
+			npx,
+			`#!/bin/sh\nif [ "$4" = "${FAKE_KEY}" ]; then cat > "${received}"; fi\nexit 0\n`,
+		),
+	]);
+	await chmod(npx, 0o755);
+	const { [FAKE_KEY]: _inherited, ...inherited } = process.env;
+
+	const unsetChild = Bun.spawn(["sh", appScript], {
+		cwd: scratch,
+		env: {
+			...inherited,
+			PATH: `${bin}:${process.env.PATH ?? ""}`,
+			HOME: home,
+			ZDOTDIR: home,
+		},
+		stdin: "ignore",
+		stdout: "pipe",
+		stderr: "pipe",
+	});
+	const [unsetStderr, unsetCode] = await Promise.all([
+		new Response(unsetChild.stderr).text(),
+		unsetChild.exited,
+	]);
+	expect(unsetCode).toBe(0);
+	expect(unsetStderr).toBe("");
+	expect(
+		await readFile(received, "utf8").catch(() => undefined),
+	).toBeUndefined();
+
+	const setChild = Bun.spawn(["sh", appScript], {
+		cwd: scratch,
+		env: {
+			...inherited,
+			PATH: `${bin}:${process.env.PATH ?? ""}`,
+			HOME: home,
+			ZDOTDIR: home,
+			[FAKE_KEY]: "gpt-6-sol",
+		},
+		stdin: "ignore",
+		stdout: "pipe",
+		stderr: "pipe",
+	});
+	const setCode = await setChild.exited;
+	expect(setCode).toBe(0);
+	expect(await readFile(received, "utf8")).toBe("gpt-6-sol");
 });

@@ -1,0 +1,182 @@
+{
+	"$schema": "../../schema/spec-record.he.json",
+	"sentence": "הוא מסתמך על הנתונים שהגיעו משדה תעופה בארצות הברית.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "הוא"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "מסתמך"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "על"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ה"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "נתונים"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ש"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "הגיעו"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "מ"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "שדה"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "תעופה"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ב"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ארצות"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ה"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ברית"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Full",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["ADR-0035", "ADR-0040"],
+		"rules": [],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [0],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PRON"
+			}
+		},
+		{
+			"memberSegmentIndices": [2, 4],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			},
+			"notes": {
+				"rationale": "Governed preposition להסתמך על."
+			}
+		},
+		{
+			"memberSegmentIndices": [6, 7],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			}
+		},
+		{
+			"memberSegmentIndices": [9],
+			"route": {
+				"family": "Lexeme",
+				"kind": "SCONJ"
+			}
+		},
+		{
+			"memberSegmentIndices": [10],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			}
+		},
+		{
+			"memberSegmentIndices": [12],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADP"
+			}
+		},
+		{
+			"memberSegmentIndices": [13, 15],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			},
+			"notes": {
+				"rationale": "Lexicalized smichut compound שדה תעופה."
+			}
+		},
+		{
+			"memberSegmentIndices": [17],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADP"
+			}
+		},
+		{
+			"memberSegmentIndices": [18, 20, 21],
+			"route": {
+				"family": "Lexeme",
+				"kind": "PROPN"
+			},
+			"notes": {
+				"rationale": "Multiword proper name ארצות הברית."
+			}
+		}
+	],
+	"noTarget": []
+}

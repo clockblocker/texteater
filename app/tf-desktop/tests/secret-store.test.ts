@@ -52,6 +52,9 @@ describe("DesktopSecretStore", () => {
 				{ name: "OPENAI_API_KEY", value: "sk_live_456" },
 				{ name: "TF_KNOWLEDGE_PRODUCTION", value: "1" },
 				{ name: "CLICK_CALL_DEADLINE_MS", value: "20000" },
+				{ name: "TF_SEGMENT_PROPOSER_MODEL", value: null },
+				{ name: "TF_SEGMENT_PROPOSER_EFFORT", value: null },
+				{ name: "TF_LUNA_AHEAD", value: null },
 				{ name: "TF_DEMO_ADMIN", value: "1" },
 				{ name: "TF_INSPECTION", value: null },
 			]);
@@ -117,6 +120,8 @@ describe("DesktopSecretStore", () => {
 					"TYPESAFE_API_KEY=ts_from_bundled",
 					"OPENAI_API_KEY=sk_from_bundled",
 					"TF_KNOWLEDGE_PRODUCTION=1",
+					"TF_SEGMENT_PROPOSER_MODEL=gpt-6-sol",
+					"TF_SEGMENT_PROPOSER_EFFORT=low",
 					"UNRELATED_KEY=ignored",
 				].join("\n"),
 			);
@@ -145,6 +150,9 @@ describe("DesktopSecretStore", () => {
 				{ name: "OPENAI_API_KEY", value: "sk_from_userdata" },
 				{ name: "TF_KNOWLEDGE_PRODUCTION", value: "1" },
 				{ name: "CLICK_CALL_DEADLINE_MS", value: null },
+				{ name: "TF_SEGMENT_PROPOSER_MODEL", value: "gpt-6-sol" },
+				{ name: "TF_SEGMENT_PROPOSER_EFFORT", value: "low" },
+				{ name: "TF_LUNA_AHEAD", value: null },
 				{ name: "TF_DEMO_ADMIN", value: "1" },
 				{ name: "TF_INSPECTION", value: null },
 			]);
@@ -159,6 +167,12 @@ describe("DesktopSecretStore", () => {
 			expect(cleared.hasTypesafeApiKey).toBe(false);
 			expect(cleared.typesafeKeySource).toBe("missing");
 			expect(cleared.knowledgeProduction).toBe(false);
+			expect(store.resolveEffectiveEnv().TF_SEGMENT_PROPOSER_MODEL).toBe(
+				"gpt-6-sol",
+			);
+			expect(store.resolveEffectiveEnv().TF_SEGMENT_PROPOSER_EFFORT).toBe(
+				"low",
+			);
 		} finally {
 			rmSync(userDataDir, { recursive: true, force: true });
 			rmSync(bundleDir, { recursive: true, force: true });

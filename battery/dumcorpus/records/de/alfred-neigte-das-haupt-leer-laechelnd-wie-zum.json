@@ -1579,13 +1579,13 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [43],
+			"memberSegmentIndices": [43, 45],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
 			},
 			"reading": {
-				"emojiDescription": "↪",
+				"emojiDescription": "🪞↪",
 				"knowledge": {
 					"valency": [
 						[
@@ -1594,7 +1594,7 @@
 								"governedCase": "Nom"
 							},
 							{
-								"kind": "Case",
+								"kind": "Reflexive",
 								"governedCase": "Acc"
 							}
 						]
@@ -1612,7 +1612,7 @@
 				}
 			},
 			"notes": {
-				"rationale": "wandte sich is 'turned round'. Duden files sich [zur Seite] wenden under the same sense as den Kopf wenden, so sich fills an object slot a non-reflexive noun can fill: wenden is not inherently reflexive and sich is a PRON of its own (de/verb-owns-its-scattered-members). Ruled on #743 (MB-B1, A4). wandte sich is Duden wenden 3 'in eine andere Richtung drehen' (sich zur Seite wenden), not 1 'auf die andere Seite drehen'. Knowledge (#887, dev draft): sich fills the Acc Slot (Duden files sich wenden with den Kopf wenden); the bracketed direction is optional and dropped."
+				"rationale": "wandte sich ('turned around/away') is lexical-reflexive middle sich wenden (E-VALBU wenden, sich Lesart 4; no non-coreferent person substitution, no coordination with body-part objects, no passive). Relaxed from split [wandte]+[sich] by ADR 0041 two-judge consensus (Linguistic Model Judge + Learner Perspective Judge, 2026-12-03): keeps bare Lemma wenden and bare normalizedSurface wandte with Acc Reflexive valencyEvidence (ADR 0052, de/ADR-0009)."
 			},
 			"attestation": {
 				"unitKind": "Attestation",
@@ -1651,61 +1651,24 @@
 					{
 						"attested": "wandte",
 						"orthography": "Standard"
-					}
-				],
-				"realizationCoverage": "Full",
-				"expletiveEvidence": null,
-				"valencyEvidence": []
-			}
-		},
-		{
-			"memberSegmentIndices": [45],
-			"route": {
-				"family": "Lexeme",
-				"kind": "PRON"
-			},
-			"reading": {
-				"emojiDescription": "🪞"
-			},
-			"notes": {
-				"rationale": "sich is the reflexive accusative object of wenden, Acc like den Kopf in den Kopf wenden. Ruled on #743 (MB-B1, A4)."
-			},
-			"attestation": {
-				"unitKind": "Attestation",
-				"surface": {
-					"unitKind": "Surface",
-					"language": "de",
-					"lemma": {
-						"unitKind": "Lemma",
-						"language": "de",
-						"family": "Lexeme",
-						"kind": "PRON",
-						"canonicalForm": "sich",
-						"coreFeatures": {
-							"case": "Acc",
-							"number": null,
-							"person": "3",
-							"polite": null,
-							"poss": null,
-							"pronType": "Prs",
-							"gender": null
-						}
 					},
-					"normalizedSurface": "sich",
-					"spelling": {
-						"kind": "Canonical"
-					},
-					"surfaceFeatures": null,
-					"inflectionalFeatures": null
-				},
-				"members": [
 					{
 						"attested": "sich",
 						"orthography": "Standard"
 					}
 				],
 				"realizationCoverage": "Full",
-				"articleEvidence": null
+				"expletiveEvidence": null,
+				"valencyEvidence": [
+					{
+						"member": 1,
+						"complement": {
+							"kind": "Reflexive",
+							"governedCase": "Acc"
+						},
+						"realizedCase": "Acc"
+					}
+				]
 			}
 		},
 		{

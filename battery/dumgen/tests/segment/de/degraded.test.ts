@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
-import { ProviderFailure } from "../../../src/errors.js";
-import type { Answer, Ask } from "../../../src/segment/ask.js";
-import { locutionSettings } from "../../../src/segment/de/locution-choice.js";
+import { locutionSettings } from "../../../lab/segmentation/de/legacy/locution-choice.js";
 import {
 	productionUnitSettings,
 	segmentGermanUnits,
-} from "../../../src/segment/de/units.js";
+} from "../../../lab/segmentation/de/legacy/units.js";
+import { ProviderFailure } from "../../../src/errors.js";
+import type { Answer, Ask } from "../../../src/segment/ask.js";
 import { segmentsOf } from "../../lab/evaluation/spec-corpus/fixtures.js";
 import { fakeJudge, picked, route } from "./fake-judge.js";
 

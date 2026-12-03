@@ -1,16 +1,16 @@
 import { expect, test } from "bun:test";
 import { testEffect } from "common-utils/effect-test";
 import * as Effect from "effect/Effect";
+import {
+	productionUnitSettings,
+	type UnitSettings,
+} from "../../../lab/segmentation/de/legacy/units.js";
 import type { Answer } from "../../../src/segment/ask.js";
 import {
 	authoredInventory,
 	germanInventory,
 } from "../../../src/segment/de/inventory.js";
 import { sentenceOf } from "../../../src/segment/de/sentence.js";
-import {
-	productionUnitSettings,
-	type UnitSettings,
-} from "../../../src/segment/de/units.js";
 import { partitionOf } from "../../../src/segment/partition.js";
 import type { Segment } from "../../../src/segment/segmented-sentence.js";
 import { segmentsOf } from "../../lab/evaluation/spec-corpus/fixtures.js";

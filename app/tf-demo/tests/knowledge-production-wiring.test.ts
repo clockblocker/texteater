@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import { isRecord } from "common-utils";
 import { type JevAsk, JevTransport, type LunaAsk, LunaTransport } from "dumgen";
 import { internal } from "../convex/_generated/api";
@@ -14,6 +14,15 @@ import {
 	submitText,
 	type TestConvexDb,
 } from "./support/convex";
+
+beforeEach(() => {
+	// Publication schedules definition materialization; fake timers keep it pending until cancelled.
+	jest.useFakeTimers();
+});
+
+afterEach(() => {
+	jest.useRealTimers();
+});
 
 /**
  * The production Knowledge action end to end with no network (#887): its

@@ -10,6 +10,10 @@ import {
 	pickId,
 	pickQuestions,
 } from "../../../lab/segmentation/de/arms/reference.js";
+import {
+	routeVariants,
+	variantKindPairs,
+} from "../../../lab/segmentation/de/legacy/routing.js";
 import type { LabCase } from "../../../lab/segmentation/harness/corpus.js";
 import { summarizePolicy } from "../../../lab/segmentation/harness/metrics.js";
 import {
@@ -19,10 +23,6 @@ import {
 } from "../../../lab/segmentation/harness/outcomes.js";
 import type { LabRun } from "../../../lab/segmentation/harness/run.js";
 import { closedClassRouteShares } from "../../../src/segment/de/closed-class.js";
-import {
-	routeVariants,
-	variantKindPairs,
-} from "../../../src/segment/de/routing.js";
 import { type Sentence, sentenceOf } from "../../../src/segment/de/sentence.js";
 import { pinnedJevModel } from "../../../src/segment/jev.js";
 import { segmentsOf } from "../evaluation/spec-corpus/fixtures.js";

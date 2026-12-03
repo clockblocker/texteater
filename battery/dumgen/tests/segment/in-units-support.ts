@@ -1,11 +1,15 @@
-/** The fake jev and the `segment.inUnits` runner the inUnits tests share. */
+/** The fake jev, fake syntactic proposer, and `segment.inUnits` runner the inUnits tests share. */
 import * as Effect from "effect/Effect";
-import type { LunaAsk } from "../../src/luna.js";
+import type { LunaAsk, LunaRequest } from "../../src/luna.js";
 import type { OperationTrace } from "../../src/operation-trace.js";
 import { operations } from "../../src/operations.js";
 import type { Answer } from "../../src/segment/ask.js";
 import type { InUnitsInput } from "../../src/segment/in-units.js";
 import type { JevAsk, JevRequest } from "../../src/segment/jev.js";
+import {
+	EMPTY_PROPOSAL,
+	type SyntacticProposal,
+} from "../../src/segment/proposer.js";
 import type { SegmentedText } from "../../src/segment/segmented-sentence.js";
 import { type FakeDumgenOptions, liveOver } from "../live-over.js";
 
@@ -65,6 +69,37 @@ export function fakeJev(
 	return { ask, sent, mostInFlight: () => mostInFlight };
 }
 
+/**
+ * A fake `LunaAsk` answering Step 1 `propose` requests with a structured
+ * `SyntacticProposal` (or failing / returning a mismatched model).
+ */
+export function fakeProposer(
+	options: {
+		readonly propose?: (request: LunaRequest) => SyntacticProposal;
+		readonly fail?: (request: LunaRequest) => boolean;
+		readonly model?: string;
+		readonly rawOutput?: unknown;
+	} = {},
+) {
+	const sent: (LunaRequest & { readonly stage: string })[] = [];
+	const ask: LunaAsk = async (request, { stage }) => {
+		sent.push({ ...request, stage });
+		if (options.fail?.(request)) throw Error("proposer is down");
+		const output =
+			"rawOutput" in options
+				? options.rawOutput
+				: (options.propose?.(request) ?? EMPTY_PROPOSAL);
+		return {
+			output,
+			metadata: {
+				model: options.model ?? request.configuration.model,
+				usage: { input_tokens: 20, output_tokens: 5 },
+			},
+		};
+	};
+	return { ask, sent };
+}
+
 export const picked = (choice: string): Answer => ({
 	type: "choice",
 	choice,
@@ -72,23 +107,32 @@ export const picked = (choice: string): Answer => ({
 	probabilities: { [choice]: 1 },
 });
 
-/** Segmentation never reaches Luna; this one fails the test if it does. */
+/** Fallback Luna transport that fails if an unexpected Luna call is made. */
 export const noLuna: LunaAsk = async () => {
 	throw Error("segmentation asked Luna");
 };
 
-/** Runs `segment.inUnits` once and keeps the traces it reported. */
+/**
+ * Runs `segment.inUnits` once and keeps the traces it reported.
+ * When `luna` is omitted, disables Step 1 `SegmentProposer` so jev-only tests
+ * run deterministically without an OpenAI key; pass `luna: fakeProposer().ask`
+ * to exercise the full Proposer + Rule-Auditor path.
+ */
 export async function inUnits(
-	options: Omit<FakeDumgenOptions, "luna">,
+	options: Omit<FakeDumgenOptions, "luna"> & { readonly luna?: LunaAsk },
 	input: InUnitsInput,
 ): Promise<{ text: SegmentedText; traces: OperationTrace[] }> {
 	const traces: OperationTrace[] = [];
+	const { luna, ...rest } = options;
 	const text = await Effect.runPromise(
 		operations.segment.inUnits(input).pipe(
 			Effect.provide(
 				liveOver({
-					...options,
-					luna: noLuna,
+					...rest,
+					luna: luna ?? noLuna,
+					...(luna === undefined
+						? { segmentProposer: "disabled" as const }
+						: {}),
 					onOperation: (trace) => traces.push(trace),
 				}),
 			),

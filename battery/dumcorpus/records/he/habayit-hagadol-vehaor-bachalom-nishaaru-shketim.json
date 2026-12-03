@@ -1,0 +1,144 @@
+{
+	"$schema": "../../schema/spec-record.he.json",
+	"sentence": "הבית הגדול והגינה הירוקה נשארו שקטים.",
+	"segments": [
+		{
+			"kind": "ResolvableText",
+			"text": "ה"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "בית"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ה"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "גדול"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ו"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ה"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "גינה"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ה"
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "ירוקה"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "נשארו"
+		},
+		{
+			"kind": "Whitespace",
+			"text": " "
+		},
+		{
+			"kind": "ResolvableText",
+			"text": "שקטים"
+		},
+		{
+			"kind": "Punctuation",
+			"text": "."
+		}
+	],
+	"coverage": "Full",
+	"provenance": {
+		"kind": "Authored"
+	},
+	"sources": {
+		"adrs": ["ADR-0035", "ADR-0040"],
+		"rules": [],
+		"references": []
+	},
+	"targets": [
+		{
+			"memberSegmentIndices": [0, 1],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			},
+			"notes": {
+				"rationale": "Definite article ה attaches to noun בית."
+			}
+		},
+		{
+			"memberSegmentIndices": [3, 4],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADJ"
+			},
+			"notes": {
+				"rationale": "Definite article ה attaches to attributive adjective גדול."
+			}
+		},
+		{
+			"memberSegmentIndices": [6],
+			"route": {
+				"family": "Lexeme",
+				"kind": "CCONJ"
+			},
+			"notes": {
+				"rationale": "Conjunction prefix ו never merges into the following noun."
+			}
+		},
+		{
+			"memberSegmentIndices": [7, 8],
+			"route": {
+				"family": "Lexeme",
+				"kind": "NOUN"
+			}
+		},
+		{
+			"memberSegmentIndices": [10, 11],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADJ"
+			}
+		},
+		{
+			"memberSegmentIndices": [13],
+			"route": {
+				"family": "Lexeme",
+				"kind": "VERB"
+			}
+		},
+		{
+			"memberSegmentIndices": [15],
+			"route": {
+				"family": "Lexeme",
+				"kind": "ADJ"
+			}
+		}
+	],
+	"noTarget": []
+}

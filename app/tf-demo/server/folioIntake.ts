@@ -1,4 +1,4 @@
-import type { Jev } from "dumgen";
+import type { Jev, SegmentProposer } from "dumgen";
 import * as Effect from "effect/Effect";
 import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import {
@@ -105,15 +105,15 @@ export type FolioRunEnd =
  * Processes one Folio window by window until none is left, or `hasTime`
  * says the action should hand over to a fresh one. A window that fails,
  * in jev or in storing, fails the Folio; what was stored before it stays,
- * and the next request starts with what is left. It needs `Jev`, which
- * the action provides once for all its windows.
+ * and the next request starts with what is left. It needs
+ * `Jev | SegmentProposer`, which the action provides once for all its windows.
  */
 export const processFolio = Effect.fn("FolioIntake.processFolio")(
 	function* <Window extends FolioWindow>(options: {
 		readonly dumgen: IntakeDumgen;
 		readonly port: FolioProcessingPort<Window>;
 		readonly hasTime: () => boolean;
-	}): Effect.fn.Return<FolioRunEnd, never, Jev> {
+	}): Effect.fn.Return<FolioRunEnd, never, Jev | SegmentProposer> {
 		const { port } = options;
 		while (options.hasTime()) {
 			const window = yield* Effect.promise(() => port.nextWindow());

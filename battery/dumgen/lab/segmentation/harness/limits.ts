@@ -10,7 +10,8 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import type { RequestBudget } from "../../../src/call.js";
 import { type Answers, noul } from "../../../src/segment/ask.js";
-import { judgeState, sentenceOf } from "../../../src/segment/de/sentence.js";
+import { sentenceOf } from "../../../src/segment/de/sentence.js";
+import { judgeState } from "../de/legacy/judge-state.js";
 import type { LabCase } from "./corpus.js";
 import type { CallRecord, JevCache } from "./jev-cache.js";
 

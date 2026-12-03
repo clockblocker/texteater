@@ -4,12 +4,12 @@ import {
 	germanSeparableParticles,
 	germanSeparablePrefixes,
 } from "dumcorpus/inventories";
+import { strandedTails } from "../../../lab/segmentation/de/legacy/code-rules-words.js";
 import { prefixParticles } from "../../../src/resolve/de/open-route/separable-prefix.js";
 import {
 	particleForms,
 	unweighedParticles,
 } from "../../../src/segment/de/candidates.js";
-import { strandedTails } from "../../../src/segment/de/code-rules-words.js";
 import { germanInfixParticles } from "../../../src/segment/de/fusion-entries.js";
 
 // Each selection is a named filter over dumcorpus's separable prefixes

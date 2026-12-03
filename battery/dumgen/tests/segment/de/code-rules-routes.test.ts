@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
+import type { CodeRule } from "../../../lab/segmentation/de/legacy/code-rules.js";
+import { productionUnitSettings } from "../../../lab/segmentation/de/legacy/units.js";
 import type { Answer } from "../../../src/segment/ask.js";
-import type { CodeRule } from "../../../src/segment/de/code-rules.js";
 import { allRoutes, type RouteKey } from "../../../src/segment/de/routes.js";
-import { productionUnitSettings } from "../../../src/segment/de/units.js";
 import { segmentsOf } from "../../lab/evaluation/spec-corpus/fixtures.js";
 import { fixedWords } from "./code-rules-support.js";
 import { fakeJudge, germanUnits, noul, picked, route } from "./fake-judge.js";

@@ -65,8 +65,7 @@ test("an inspected submission shows its root and its code steps", async () => {
 		"Analyze submitted text > Split text into sentences [Code · battery/dumgen · splitScroll · Success]",
 		"Analyze submitted text > language.detect > language [TypeSafe · battery/dumgen · jev · Success]",
 		"Analyze submitted text > language.detect [Code · battery/dumgen · Success]",
-		"Analyze submitted text > segment.inUnits > candidates · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
-		"Analyze submitted text > segment.inUnits > route · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
+		"Analyze submitted text > segment.inUnits > audit-rescue-route · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
 		"Analyze submitted text > segment.inUnits [Code · battery/dumgen · Success]",
 		"Analyze submitted text [Code · app/tf-demo · intake · Success]",
 	]);
@@ -110,15 +109,15 @@ test("an inspected submission shows its root and its code steps", async () => {
 		output: { scrollId: expect.any(String) },
 	});
 	// Dumgen's calls carry their prompts and answers under DEV inspection (#885).
-	expect(payload("route · Sentence 0")).toMatchObject({
+	expect(payload("audit-rescue-route · Sentence 0")).toMatchObject({
 		input: { questions: expect.any(Object) },
 		output: { answers: expect.any(Object) },
-		stage: "route",
+		stage: "audit-rescue-route",
 		sentence: 0,
 		executor: "jev",
 	});
 	expect(payload("segment.inUnits")).toMatchObject({
-		calls: 2,
+		calls: 1,
 		sentences: [{ sentence: 0, outcome: "Segmented" }],
 	});
 });
@@ -150,8 +149,7 @@ test("a failed inspected submission fails its root", async () => {
 		"Analyze submitted text > Split text into sentences [Code · battery/dumgen · splitScroll · Success]",
 		"Analyze submitted text > language.detect > language [TypeSafe · battery/dumgen · jev · Success]",
 		"Analyze submitted text > language.detect [Code · battery/dumgen · Success]",
-		"Analyze submitted text > segment.inUnits > candidates · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
-		"Analyze submitted text > segment.inUnits > route · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
+		"Analyze submitted text > segment.inUnits > audit-rescue-route · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
 		"Analyze submitted text > segment.inUnits [Code · battery/dumgen · Success]",
 		"Analyze submitted text [Code · app/tf-demo · intake · Failure]",
 	]);
@@ -228,7 +226,7 @@ test("an inspected click renders each Dumgen operation it runs as rows whose cal
 	expect(lines).toEqual(
 		expect.arrayContaining([
 			"Resolution session > segment.inUnits [Code · battery/dumgen · Success]",
-			"Resolution session > segment.inUnits > route · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
+			"Resolution session > segment.inUnits > audit-rescue-route · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
 			"Resolution session > resolve.grammar [Code · battery/dumgen · Success]",
 			"Resolution session > resolve.grammar > grammar [TypeSafe · battery/dumgen · jev · Success]",
 		]),

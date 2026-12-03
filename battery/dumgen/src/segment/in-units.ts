@@ -14,12 +14,16 @@
  * chunks, and marks it `failed`. A Defect or an interruption fails the
  * Text.
  *
- * Within its unit stage, a Sentence's stages run by what each reads
- * (`stage-graph.ts`), and a late request that fails degrades the stages it
- * asked for instead of failing the Sentence: a failed route request leaves
- * the routes it decides `Unresolved`, a failed Choice the membership
- * before it. Only a request whose answers the grouping cannot do without
- * fails the Sentence. A Sentence that degraded is `Segmented` and records a
+ * Within its unit stage (`segment/engine/run.ts`, Dumgen ADR 0010), each
+ * Sentence runs an optional Step 1 syntactic proposal (`propose`), a
+ * deterministic hard-rule pre-pass, a single-batch jev audit/rescue/routing
+ * request (`audit-rescue-route`), and deterministic contract assembly with
+ * rare follow-up jev calls (`audit-rescued`, `route-extra`). Failures on
+ * optional stages (`propose`, `audit-rescued`, `route-extra`) degrade cleanly
+ * instead of failing the Sentence: a failed `propose` falls back to jev
+ * rescue & routing, and a failed `route-extra` leaves only the affected routes
+ * `Unresolved`. Only a core request the grouping cannot do without fails the
+ * Sentence. A Sentence that degraded is `Segmented` and records a
  * `DegradedStages` event naming each stage and its failure.
  *
  * A Sentence whose Segment stage kept some runs unresolved (their spelling
@@ -42,6 +46,7 @@ import {
 	unsupportedLanguageMessage,
 } from "../language-module.js";
 import { Languages } from "../languages.js";
+import { type SegmentProposer, stagePropose } from "../proposer-call.js";
 import type { AskFailure } from "./ask.js";
 import type {
 	SegmentedSentence,
@@ -103,8 +108,9 @@ function reportUnresolved(
 const segmentSentence = Effect.fnUntraced(function* (
 	module: LanguageModule,
 	text: string,
-): Effect.fn.Return<Outcome, never, Jev | CallLog> {
+): Effect.fn.Return<Outcome, never, Jev | SegmentProposer | CallLog> {
 	const ask = yield* stageAsk;
+	const propose = yield* stagePropose;
 	const cut = yield* Effect.result(module.segment.segments(text, ask));
 	if (Result.isFailure(cut))
 		return failedSentence(
@@ -112,7 +118,9 @@ const segmentSentence = Effect.fnUntraced(function* (
 			module.segment.writtenSegments(text),
 		);
 	const { unresolved } = cut.success;
-	const units = yield* Effect.result(module.segment.units(cut.success, ask));
+	const units = yield* Effect.result(
+		module.segment.units(cut.success, ask, propose),
+	);
 	if (Result.isFailure(units))
 		return failedSentence(units.failure, cut.success, unresolved);
 	const { degraded } = units.success;
@@ -146,7 +154,7 @@ const segmentSentence = Effect.fnUntraced(function* (
  */
 export const segmentText = Effect.fnUntraced(function* (
 	input: InUnitsInput,
-): Effect.fn.Return<SegmentedText, never, Jev | CallLog> {
+): Effect.fn.Return<SegmentedText, never, Jev | SegmentProposer | CallLog> {
 	const modules = yield* Languages;
 	const module = languageModuleOf(modules, input.language);
 	if (module === undefined)

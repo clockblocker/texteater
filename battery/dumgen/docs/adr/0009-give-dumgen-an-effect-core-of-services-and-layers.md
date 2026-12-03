@@ -15,10 +15,12 @@ one rule of [#551](https://github.com/clockblocker/texteater/issues/551):
 are on [#1269](https://github.com/clockblocker/texteater/issues/1269).
 
 **Operations declare the services they need.** A public operation is
-`Effect<A, ProviderFailure | InvalidModelOutput, Jev | Luna>`.
-`segment.inUnits` needs `Jev` only, so its type shows that segmentation never
-reaches Luna. The host provides one `DumgenLive(options)` Layer per action.
-No `createDumgen` facade remains, so there is one way to build Dumgen.
+`Effect<A, ProviderFailure | InvalidModelOutput, Jev | Luna>` (or a subset).
+`segment.inUnits` needs `Jev | SegmentProposer`, so its type shows that
+segmentation never reaches resolution's `Luna`
+([ADR 0010](./0010-segment-in-units-with-syntactic-proposer-and-jev-rule-auditor.md)).
+The host provides one `DumgenLive(options)` Layer per action. No
+`createDumgen` facade remains, so there is one way to build Dumgen.
 
 **The German stages keep `ask: Ask`.** An `Ask` is already an Effect function
 that needs nothing else, and the lab arms recombine it: asking once, pooling,
@@ -56,7 +58,9 @@ reads no environment. `cli/` may use it.
   ([ADR 0025](../../../../docs/adr/0025-publish-transaction-side-entry-points-for-dum-packages.md)).
 - Zod stays, so there is no Effect Schema
   ([ADR 0013](../../../../docs/adr/0013-compile-zod-authored-schemas-into-package-owned-lightweight-validators.md)).
-- Segmentation stays Luna-free.
+- Segmentation never reaches resolution's `Luna`; its syntactic proposer is a
+  separate `SegmentProposer` service with its own model configuration
+  ([ADR 0010](./0010-segment-in-units-with-syntactic-proposer-and-jev-rule-auditor.md)).
 
 ## Considered Options
 

@@ -1,5 +1,9 @@
 import type { Question } from "@typesafe-ai/sdk";
 import * as Effect from "effect/Effect";
+import {
+	segmentGermanUnits,
+	type UnitSettings,
+} from "../../../lab/segmentation/de/legacy/units.js";
 import type {
 	Answer,
 	Answers,
@@ -11,10 +15,6 @@ import {
 	checkedRouteKey,
 	routeForKey,
 } from "../../../src/segment/de/routes.js";
-import {
-	segmentGermanUnits,
-	type UnitSettings,
-} from "../../../src/segment/de/units.js";
 import type { Segment, Unit } from "../../../src/segment/segmented-sentence.js";
 
 /** The unit stage's units; a stage that degraded is a Defect here, since these judges never fail. */

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import * as Effect from "effect/Effect";
+import { productionUnitSettings } from "../../../lab/segmentation/de/legacy/units.js";
 import type { Answer } from "../../../src/segment/ask.js";
-import { productionUnitSettings } from "../../../src/segment/de/units.js";
 import { segmentsOf } from "../../lab/evaluation/spec-corpus/fixtures.js";
 import { fakeJudge, germanUnits, noul, picked } from "./fake-judge.js";
 

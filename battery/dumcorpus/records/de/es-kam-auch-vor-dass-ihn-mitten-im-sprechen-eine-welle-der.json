@@ -1533,63 +1533,13 @@
 			}
 		},
 		{
-			"memberSegmentIndices": [49],
-			"route": {
-				"family": "Lexeme",
-				"kind": "PRON"
-			},
-			"reading": {
-				"emojiDescription": "🪞"
-			},
-			"attestation": {
-				"unitKind": "Attestation",
-				"members": [
-					{
-						"attested": "sich",
-						"orthography": "Standard"
-					}
-				],
-				"realizationCoverage": "Full",
-				"articleEvidence": null,
-				"surface": {
-					"unitKind": "Surface",
-					"language": "de",
-					"normalizedSurface": "sich",
-					"spelling": {
-						"kind": "Canonical"
-					},
-					"inflectionalFeatures": null,
-					"lemma": {
-						"unitKind": "Lemma",
-						"language": "de",
-						"canonicalForm": "sich",
-						"family": "Lexeme",
-						"kind": "PRON",
-						"coreFeatures": {
-							"case": "Acc",
-							"number": null,
-							"person": "3",
-							"polite": null,
-							"poss": null,
-							"pronType": "Prs",
-							"gender": null
-						}
-					},
-					"surfaceFeatures": null
-				}
-			},
-			"notes": {
-				"rationale": "Duden files sich abwenden under the same sense as den Kopf abwenden, so sich is a reflexive object the verb does not require: a PRON of its own, the Acc cell of sich (de/verb-owns-its-scattered-members). Ruled on #743 (BT-B6, A4)."
-			}
-		},
-		{
-			"memberSegmentIndices": [51],
+			"memberSegmentIndices": [49, 51],
 			"route": {
 				"family": "Lexeme",
 				"kind": "VERB"
 			},
 			"reading": {
-				"emojiDescription": "🧍↩",
+				"emojiDescription": "🪞🧍↩",
 				"knowledge": {
 					"valency": [
 						[
@@ -1598,7 +1548,7 @@
 								"governedCase": "Nom"
 							},
 							{
-								"kind": "Case",
+								"kind": "Reflexive",
 								"governedCase": "Acc"
 							}
 						]
@@ -1643,13 +1593,26 @@
 				"unitKind": "Attestation",
 				"members": [
 					{
+						"attested": "sich",
+						"orthography": "Standard"
+					},
+					{
 						"attested": "abwenden",
 						"orthography": "Standard"
 					}
 				],
 				"realizationCoverage": "Full",
 				"expletiveEvidence": null,
-				"valencyEvidence": [],
+				"valencyEvidence": [
+					{
+						"member": 0,
+						"complement": {
+							"kind": "Reflexive",
+							"governedCase": "Acc"
+						},
+						"realizedCase": "Acc"
+					}
+				],
 				"surface": {
 					"unitKind": "Surface",
 					"language": "de",
@@ -1683,7 +1646,7 @@
 				}
 			},
 			"notes": {
-				"rationale": "Infinitive governed by mußte, separable abwenden 'turn away'. DWDS abwenden 1, turning oneself away, not 2, averting a danger. Knowledge (#887, dev draft): sich fills the Acc Slot of plain abwenden (etw., sich); the bracketed von-phrase is optional."
+				"rationale": "Infinitive governed by mußte, lexical-reflexive middle sich abwenden ('turn away'; *jemanden abwenden does not exist, no coordination with body-part objects, no passive). Relaxed from split [sich]+[abwenden] by ADR 0041 two-judge consensus (Linguistic Model Judge + Learner Perspective Judge, 2026-12-03): keeps bare Lemma abwenden (hasSepPrefix: ab) and bare normalizedSurface abwenden with Acc Reflexive valencyEvidence (ADR 0052, de/ADR-0009)."
 			}
 		},
 		{

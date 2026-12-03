@@ -1,8 +1,8 @@
 /**
- * German's language module (#772): the Segment and unit stages with
- * production's setting (`productionUnitSettings`), the Breakdown
- * segmenters (`segment/de/breakdown/`), German's sentence target marker
- * and Reading prompts/reflexive policy, the German body of
+ * German's language module (#772, Dumgen ADR 0010): the Segment stage, the
+ * unified Syntactic Proposer + Rule-Auditor unit stage (`segmentGermanUnits`),
+ * the Breakdown segmenters (`segment/de/breakdown/`), German's sentence target
+ * marker and Reading prompts/reflexive policy, the German body of
  * `resolve.grammar`, German's `translate.sentence` and `explain.pronoun`
  * prompts, and German's Knowledge production and accumulation engines.
  */
@@ -28,10 +28,7 @@ import {
 	segmentGermanSentence,
 	writtenGermanSegments,
 } from "../segment/de/segments.js";
-import {
-	productionUnitSettings,
-	segmentGermanUnits,
-} from "../segment/de/units.js";
+import { segmentGermanUnits } from "../segment/de/units.js";
 import {
 	selectionTranslationPrompt,
 	sentenceTranslationPrompt,
@@ -45,16 +42,12 @@ export const germanLunaAheadStages = [
 
 export function germanLanguage(options: LanguageOptions): LanguageModule<"de"> {
 	const inventory = options.inventories?.de;
-	const settings =
-		inventory === undefined
-			? productionUnitSettings
-			: { ...productionUnitSettings, inventory };
 	return {
 		segment: {
 			segments: segmentGermanSentence,
 			writtenSegments: writtenGermanSegments,
-			units: (segmentation, ask) =>
-				segmentGermanUnits(segmentation, ask, settings),
+			units: (segmentation, ask, propose) =>
+				segmentGermanUnits(segmentation, ask, propose, inventory),
 			constituents: germanConstituents,
 			morphemes: germanMorphemes,
 		},

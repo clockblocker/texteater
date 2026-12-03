@@ -651,7 +651,11 @@ describe("Dutch open-route verb, noun & generic regressions", () => {
 			expect(voorstellen.attestation.surface.normalizedSurface).toBe(
 				"voorstelt",
 			);
-			expect(voorstellen.attestation.valencyEvidence).toEqual([]);
+			expect(
+				"valencyEvidence" in voorstellen.attestation
+					? voorstellen.attestation.valencyEvidence
+					: undefined,
+			).toEqual([]);
 		}
 
 		// 3. Regular plural noun (`de spoorwegen` → `spoorweg`) rejects spurious PluralOnly.

@@ -101,14 +101,13 @@ test("an inspected click carries inspection into Definition Text materialization
 	expect(await inspection(t, "request-1")).toEqual([
 		"Materialize Definition Text > Claim and load definition [Code · app/tf-demo · definitionTextActions · Success]",
 		"Materialize Definition Text > Persist segmented definition [Code · app/tf-demo · definitionTextActions · Success]",
-		"Materialize Definition Text > segment.inUnits > candidates · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
-		"Materialize Definition Text > segment.inUnits > route · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
+		"Materialize Definition Text > segment.inUnits > audit-rescue-route · Sentence 0 [TypeSafe · battery/dumgen · jev · Success]",
 		"Materialize Definition Text > segment.inUnits [Code · battery/dumgen · Success]",
 		"Materialize Definition Text [Code · app/tf-demo · definitionTextActions · Success]",
 		SELECTION,
 	]);
 	const routeStep = (await savedSteps(t, "request-1")).find(
-		(step) => step.name === "route · Sentence 0",
+		(step) => step.name === "audit-rescue-route · Sentence 0",
 	);
 	expect(routeStep?.payload).toMatchObject({
 		input: { questions: expect.any(Object) },
@@ -175,7 +174,7 @@ test("a failed inspected Definition Text materialization marks its root failed o
 	expect(await inspection(t, "request-1")).toEqual([
 		"Materialize Definition Text > Claim and load definition [Code · app/tf-demo · definitionTextActions · Success]",
 		"Materialize Definition Text > Persist segmented definition [Code · app/tf-demo · definitionTextActions · Success]",
-		"Materialize Definition Text > segment.inUnits > candidates · Sentence 0 [TypeSafe · battery/dumgen · jev · Failure]",
+		"Materialize Definition Text > segment.inUnits > audit-rescue-route · Sentence 0 [TypeSafe · battery/dumgen · jev · Failure]",
 		"Materialize Definition Text > segment.inUnits [Code · battery/dumgen · Failure]",
 		"Materialize Definition Text [Code · app/tf-demo · definitionTextActions · Failure]",
 		SELECTION,

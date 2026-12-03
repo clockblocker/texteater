@@ -1,10 +1,11 @@
 /**
- * Dumgen's operations (Dumgen ADR 0009). Each is an Effect whose error
- * channel holds only `ProviderFailure` and `InvalidModelOutput` (#552), and
- * whose requirements name the models it reaches: `Jev`, `Luna`, or both.
- * `segment.inUnits` needs `Jev` alone, so its type shows that segmentation
- * never reaches Luna. `DumgenLive` provides them; `runOperation` gives each
- * its own `CallLog` and trace.
+ * Dumgen's operations (Dumgen ADR 0009, ADR 0010). Each is an Effect whose
+ * error channel holds only `ProviderFailure` and `InvalidModelOutput` (#552),
+ * and whose requirements name the services it reaches: `Jev`, `Luna`,
+ * `SegmentProposer`, or a combination. `segment.inUnits` needs
+ * `Jev | SegmentProposer` and never reaches resolution's `Luna`.
+ * `DumgenLive` provides them; `runOperation` gives each its own `CallLog` and
+ * trace.
  */
 import type * as Effect from "effect/Effect";
 import { runOperation } from "./call.js";
@@ -29,6 +30,7 @@ import {
 	type LanguagedText,
 } from "./language/detect.js";
 import type { Luna } from "./luna-call.js";
+import type { SegmentProposer } from "./proposer-call.js";
 import { resolveGrammar } from "./resolve/grammar.js";
 import { resolveReading } from "./resolve/reading.js";
 import type {
@@ -80,7 +82,7 @@ export const operations = {
 		 */
 		inUnits: (
 			input: InUnitsInput,
-		): Effect.Effect<SegmentedText, never, Jev> =>
+		): Effect.Effect<SegmentedText, never, Jev | SegmentProposer> =>
 			runOperation("segment.inUnits", segmentText(input)),
 		/**
 		 * A Reading's Constituents, its immediate parts one level down

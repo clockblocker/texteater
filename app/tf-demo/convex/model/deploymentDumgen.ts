@@ -4,17 +4,20 @@ import {
 	createOpenAILunaBatch,
 	createOpenAILunaBodyAsk,
 	DumgenLive,
+	defaultSegmentProposerConfiguration,
 	InvalidModelOutput,
 	type Jev,
 	JevTransport,
 	type Luna,
 	type LunaBatch,
 	type LunaBodyAsk,
+	type LunaConfiguration,
 	LunaTransport,
 	lunaAheadStages,
 	type OperationTrace,
 	operations,
 	ProviderFailure,
+	type SegmentProposer,
 	type StoredLunaAnswer,
 	storedLunaAsk,
 	TraceSink,
@@ -47,6 +50,16 @@ import { VisitorActionError } from "./convexEffect";
 export type CallPolicy = {
 	readonly timeoutMs?: number;
 	readonly promptCaching?: boolean;
+	/**
+	 * Fallback `SegmentProposer` configuration when neither
+	 * `TF_SEGMENT_PROPOSER_MODEL` nor `TF_SEGMENT_PROPOSER_EFFORT` is set.
+	 */
+	readonly defaultSegmentProposer?: LunaConfiguration;
+	/**
+	 * Pinned `SegmentProposer` configuration that ignores deployment env
+	 * overrides (used by click-side paths that stay on `gpt-6-luna` / `none`).
+	 */
+	readonly fixedSegmentProposer?: LunaConfiguration;
 };
 
 /**
@@ -166,20 +179,68 @@ const answeringStored = (
 		}),
 	).pipe(Layer.provide(luna));
 
+const SEGMENT_PROPOSER_EFFORTS = new Set(["none", "low", "medium", "high"]);
+
+/**
+ * Optional syntactic proposer override from deployment env
+ * (`TF_SEGMENT_PROPOSER_MODEL` and/or `TF_SEGMENT_PROPOSER_EFFORT`).
+ * Returns `undefined` when neither is set so Dumgen uses its default.
+ */
+export function segmentProposerConfiguration(
+	modelValue: string | undefined = env.TF_SEGMENT_PROPOSER_MODEL,
+	effortValue: string | undefined = env.TF_SEGMENT_PROPOSER_EFFORT,
+): LunaConfiguration | undefined {
+	const model = modelValue?.trim();
+	const effort = effortValue?.trim();
+	if (!model && !effort) return undefined;
+	if (effort && !SEGMENT_PROPOSER_EFFORTS.has(effort)) {
+		throw new Error(
+			`TF_SEGMENT_PROPOSER_EFFORT must be one of none, low, medium, high (got "${effort}")`,
+		);
+	}
+	return {
+		model: model || defaultSegmentProposerConfiguration.model,
+		settings: {
+			...defaultSegmentProposerConfiguration.settings,
+			...(effort ? { reasoning: { effort } } : {}),
+		},
+	};
+}
+
+/**
+ * Folio and Scroll intake's syntactic proposer: `gpt-6-sol` with
+ * `reasoning: { effort: "low" }` (higher accuracy on multi-clause & literary
+ * prose with warm ~98% prompt caching). Click-side calls (`clickDumgen`,
+ * Definition Text) keep Dumgen's `gpt-6-luna` / `effort: "none"` default.
+ */
+const intakeSegmentProposerConfiguration: LunaConfiguration = {
+	model: "gpt-6-sol",
+	settings: {
+		...defaultSegmentProposerConfiguration.settings,
+		reasoning: { effort: "low" },
+	},
+};
+
 /**
  * `DumgenLive` over the deployment's transports, made under `policy`. A
  * transport the deployment lacks fails each call that needs it, so an
- * action that cannot run without one checks first; intake never asks
- * Luna. With `stored`, Luna's requests of the stages asked ahead are
- * answered from the answers a batch asked ahead where there is one. Traces go where the
- * action's `TraceSink` says.
+ * action that cannot run without one checks first; when no OpenAI transport
+ * is configured, `SegmentProposer` is disabled so `segment.inUnits` degrades
+ * cleanly to its jev-only rescue path (Dumgen ADR 0010). With `stored`,
+ * Luna's requests of the stages asked ahead are answered from the answers a
+ * batch asked ahead where there is one. Traces go where the action's
+ * `TraceSink` says.
  */
 export function deploymentDumgen(
 	policy: CallPolicy = {},
 	stored?: FindStoredAnswer,
-): Layer.Layer<Jev | Luna> {
+): Layer.Layer<Jev | Luna | SegmentProposer> {
 	const transports = modelTransports();
 	const luna = transports.luna?.(policy);
+	const proposerConfiguration =
+		policy.fixedSegmentProposer ??
+		segmentProposerConfiguration() ??
+		policy.defaultSegmentProposer;
 	return DumgenLive({
 		jev:
 			transports.jev?.(policy) ??
@@ -189,6 +250,11 @@ export function deploymentDumgen(
 				? answeringStored(luna, stored)
 				: luna
 			: LunaTransport.fromAsk(unset("OPENAI_API_KEY")),
+		...(luna
+			? proposerConfiguration
+				? { segmentProposerConfiguration: proposerConfiguration }
+				: {}
+			: { segmentProposer: "disabled" as const }),
 	});
 }
 
@@ -238,24 +304,36 @@ export function clickCallDeadlineMs(
  */
 export const clickDumgen = (
 	stored?: FindStoredAnswer,
-): Layer.Layer<Jev | Luna> =>
+): Layer.Layer<Jev | Luna | SegmentProposer> =>
 	Layer.suspend(() =>
 		deploymentDumgen(
 			{
 				timeoutMs: clickCallDeadlineMs(),
 				promptCaching: true,
+				fixedSegmentProposer: defaultSegmentProposerConfiguration,
 			},
 			stored,
 		),
 	);
 
 /**
+ * Folio and Scroll intake's Dumgen: uses `gpt-6-sol` (`effort: "low"`) for
+ * `segment.inUnits` with prompt caching on (unless env vars override it).
+ */
+export const intakeDumgen: Layer.Layer<Jev | Luna | SegmentProposer> =
+	Layer.suspend(() =>
+		deploymentDumgen({
+			promptCaching: true,
+			defaultSegmentProposer: intakeSegmentProposerConfiguration,
+		}),
+	);
+
+/**
  * A Knowledge run's Dumgen: the transports' own deadlines, with Luna's
  * prompts cached, built when the run starts.
  */
-export const knowledgeDumgen: Layer.Layer<Jev | Luna> = Layer.suspend(() =>
-	deploymentDumgen({ promptCaching: true }),
-);
+export const knowledgeDumgen: Layer.Layer<Jev | Luna | SegmentProposer> =
+	Layer.suspend(() => deploymentDumgen({ promptCaching: true }));
 
 /**
  * Segments one failed Sentence again for its first click (#861), under

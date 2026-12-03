@@ -12,50 +12,35 @@ import { canonicalJson } from "common-utils";
 import * as Cache from "effect/Cache";
 import * as Effect from "effect/Effect";
 import type { Ask, AskFailure } from "../../../../src/segment/ask.js";
-import {
-	type Membership,
-	membershipOf,
-} from "../../../../src/segment/de/assembly.js";
-import {
-	type CodeRule,
-	codeRoutes,
-	withCodeRules,
-} from "../../../../src/segment/de/code-rules.js";
-import { answerBeforeFormula } from "../../../../src/segment/de/code-rules-words.js";
-import {
-	askGovernmentChoice,
-	withGovernmentChoice,
-} from "../../../../src/segment/de/government-choice.js";
-import {
-	askLocutionChoice,
-	withLocutionChoice,
-} from "../../../../src/segment/de/locution-choice.js";
-import {
-	type Nomination,
-	nominate,
-} from "../../../../src/segment/de/nomination.js";
-import {
-	askRouteBatches,
-	askUnaskedRoutes,
-	type RouteAnswers,
-} from "../../../../src/segment/de/route-requests.js";
-import {
-	type RoutedMembership,
-	routeMembership,
-} from "../../../../src/segment/de/routing.js";
-import {
-	productionUnitSettings,
-	type UnitSettings,
-} from "../../../../src/segment/de/units.js";
-import {
-	askVerbChoice,
-	withVerbChoice,
-} from "../../../../src/segment/de/verb-choice.js";
 import type {
 	SegmentInUnitsInput,
 	SegmentInUnitsOutput,
 } from "../../../evaluation/spec-corpus/segment-in-units.js";
 import { onceEach } from "../../harness/once.js";
+import { type Membership, membershipOf } from "../legacy/assembly.js";
+import {
+	type CodeRule,
+	codeRoutes,
+	withCodeRules,
+} from "../legacy/code-rules.js";
+import { answerBeforeFormula } from "../legacy/code-rules-words.js";
+import {
+	askGovernmentChoice,
+	withGovernmentChoice,
+} from "../legacy/government-choice.js";
+import {
+	askLocutionChoice,
+	withLocutionChoice,
+} from "../legacy/locution-choice.js";
+import { type Nomination, nominate } from "../legacy/nomination.js";
+import {
+	askRouteBatches,
+	askUnaskedRoutes,
+	type RouteAnswers,
+} from "../legacy/route-requests.js";
+import { type RoutedMembership, routeMembership } from "../legacy/routing.js";
+import { productionUnitSettings, type UnitSettings } from "../legacy/units.js";
+import { askVerbChoice, withVerbChoice } from "../legacy/verb-choice.js";
 
 const settings = productionUnitSettings;
 

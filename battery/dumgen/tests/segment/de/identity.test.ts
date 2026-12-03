@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { authoredRealizations } from "dumcorpus/inventories";
 import * as Effect from "effect/Effect";
+import { storedIdentity } from "../../../lab/segmentation/de/legacy/routing.js";
 import { authoredInventory } from "../../../src/segment/de/inventory.js";
-import { storedIdentity } from "../../../src/segment/de/routing.js";
 import { segmentsOf } from "../../lab/evaluation/spec-corpus/fixtures.js";
 import { fakeJudge, germanUnits, noul, picked, route } from "./fake-judge.js";
 

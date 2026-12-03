@@ -13,7 +13,6 @@ import { canonicalJson } from "common-utils";
 import * as Effect from "effect/Effect";
 import type { RequestBudget } from "../../../../src/call.js";
 import type { Ask, AskFailure } from "../../../../src/segment/ask.js";
-import { productionUnitSettings } from "../../../../src/segment/de/units.js";
 import type {
 	SegmentInUnitsInput,
 	SegmentInUnitsOutput,
@@ -21,6 +20,7 @@ import type {
 import { onceEach } from "../../harness/once.js";
 import { type Heard, pooledAsk, recording } from "../../harness/pool.js";
 import { type Arm, type ArmContext, askOf } from "../arm.js";
+import { productionUnitSettings } from "../legacy/units.js";
 import { type Levers, leversOf } from "./production-levers.js";
 import { unitStageOf } from "./production-stage.js";
 

@@ -1,7 +1,11 @@
 "use node";
 
 import { v } from "convex/values";
-import { type OperationTrace, operations } from "dumgen";
+import {
+	defaultSegmentProposerConfiguration,
+	type OperationTrace,
+	operations,
+} from "dumgen";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -70,8 +74,8 @@ function logFailedSentence(trace: OperationTrace) {
  * Segments and biggest units with Dumgen's `segment.inUnits`, the definition
  * taken whole as that Sentence: no `splitText`, since a Definition Text holds
  * one Sentence. A Sentence whose segmentation failed comes back marked
- * `failed`, with no units, and is stored so. Segmentation never asks Luna, so
- * it needs no OpenAI key.
+ * `failed`, with no units, and is stored so. Without an OpenAI key,
+ * `deploymentDumgen` disables `SegmentProposer` and runs the jev-only path.
  */
 const segmentDefinition = Effect.fn("DefinitionText.segment")(function* (
 	definition: string,
@@ -86,7 +90,13 @@ const segmentDefinition = Effect.fn("DefinitionText.segment")(function* (
 			language,
 			paragraphs: [{ sentences: [definition] }],
 		})
-		.pipe(Effect.provide(deploymentDumgen()));
+		.pipe(
+			Effect.provide(
+				deploymentDumgen({
+					fixedSegmentProposer: defaultSegmentProposerConfiguration,
+				}),
+			),
+		);
 	const sentence = segmented.paragraphs[0]?.sentences[0];
 	if (!sentence)
 		return yield* new DefinitionSegmentationError({

@@ -24,33 +24,13 @@
 import type { Questions } from "@typesafe-ai/sdk";
 import * as Effect from "effect/Effect";
 import { type Answer, choice } from "../../../../src/segment/ask.js";
-import {
-	type Floors,
-	type Membership,
-	membershipOf,
-} from "../../../../src/segment/de/assembly.js";
 import { germanInventory } from "../../../../src/segment/de/inventory.js";
-import {
-	type Nomination,
-	nominate,
-} from "../../../../src/segment/de/nomination.js";
-import {
-	askRouteBatches,
-	askUnaskedRoutes,
-} from "../../../../src/segment/de/route-requests.js";
 import {
 	checkedRouteKey,
 	keyOf,
 	routeCriteria,
 } from "../../../../src/segment/de/routes.js";
-import {
-	type RoutedMembership,
-	routeMembership,
-} from "../../../../src/segment/de/routing.js";
-import type {
-	Reference,
-	Sentence,
-} from "../../../../src/segment/de/sentence.js";
+import type { Sentence } from "../../../../src/segment/de/sentence.js";
 import type { Partition } from "../../../../src/segment/partition.js";
 import type { SegmentInUnitsOutput } from "../../../evaluation/spec-corpus/segment-in-units.js";
 import {
@@ -61,6 +41,15 @@ import {
 	type Stages,
 } from "../../harness/stages.js";
 import { type Arm, type ArmOptions, askOf } from "../arm.js";
+import {
+	type Floors,
+	type Membership,
+	membershipOf,
+} from "../legacy/assembly.js";
+import type { Reference } from "../legacy/judge-state.js";
+import { type Nomination, nominate } from "../legacy/nomination.js";
+import { askRouteBatches, askUnaskedRoutes } from "../legacy/route-requests.js";
+import { type RoutedMembership, routeMembership } from "../legacy/routing.js";
 import {
 	edgesOf,
 	judgmentsOf,

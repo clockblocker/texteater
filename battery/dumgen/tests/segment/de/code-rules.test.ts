@@ -1,12 +1,12 @@
 import { expect, test } from "bun:test";
 import { testEffect } from "common-utils/effect-test";
 import * as Effect from "effect/Effect";
-import type { Answer } from "../../../src/segment/ask.js";
 import {
 	type CodeRule,
 	codeRules,
-} from "../../../src/segment/de/code-rules.js";
-import { productionUnitSettings } from "../../../src/segment/de/units.js";
+} from "../../../lab/segmentation/de/legacy/code-rules.js";
+import { productionUnitSettings } from "../../../lab/segmentation/de/legacy/units.js";
+import type { Answer } from "../../../src/segment/ask.js";
 import type { Segment } from "../../../src/segment/segmented-sentence.js";
 import { segmentsOf } from "../../lab/evaluation/spec-corpus/fixtures.js";
 import { fixedWords, groups } from "./code-rules-support.js";

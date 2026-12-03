@@ -6,13 +6,16 @@
  */
 
 import { type Answer, choiceOf, noulOf } from "../../../../src/segment/ask.js";
-import type { AssembledEdge } from "../../../../src/segment/de/assembly.js";
 import {
 	fusedSiblings,
 	nounLike,
 	numberRanges,
 	superlativeLinks,
 } from "../../../../src/segment/de/candidates.js";
+import { oldSpellingCorrelators } from "../../../../src/segment/de/pair-candidates.js";
+import { argmaxBesideNone } from "../../../../src/segment/partition.js";
+import type { Connection, Edge } from "../../harness/stages.js";
+import type { AssembledEdge } from "../legacy/assembly.js";
 import {
 	correlatorId,
 	expressionId,
@@ -21,11 +24,8 @@ import {
 	reaskedIdiomId,
 	sayingChoiceId,
 	slotId,
-} from "../../../../src/segment/de/nomination.js";
-import { oldSpellingCorrelators } from "../../../../src/segment/de/pair-candidates.js";
-import { sayingSpans } from "../../../../src/segment/de/saying-spans.js";
-import { argmaxBesideNone } from "../../../../src/segment/partition.js";
-import type { Connection, Edge } from "../../harness/stages.js";
+} from "../legacy/nomination.js";
+import { sayingSpans } from "../legacy/saying-spans.js";
 import type { ReferenceFloors } from "./reference.js";
 
 const sorted = (ids: readonly number[]) => [...ids].sort((a, b) => a - b);

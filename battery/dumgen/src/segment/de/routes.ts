@@ -133,7 +133,12 @@ export function checkedRouteKey(key: string): RouteKey {
 	return key;
 }
 
-const routes: ReadonlyMap<RouteKey, Route> = new Map<RouteKey, Route>([
+type GermanRoute = Extract<Route, { language: "de" }>;
+
+const routes: ReadonlyMap<RouteKey, GermanRoute> = new Map<
+	RouteKey,
+	GermanRoute
+>([
 	...lexemeKinds.map(
 		(kind) =>
 			[
@@ -177,7 +182,7 @@ export function isRoute(
  * The Route a key names, the inverse of `keyOf`; a key outside the German
  * routes throws.
  */
-export function routeForKey(key: UnitRouteKey): Route | "Unresolved" {
+export function routeForKey(key: UnitRouteKey): GermanRoute | "Unresolved" {
 	if (key === "Unresolved") return "Unresolved";
 	const route = routes.get(key);
 	if (!route) throw Error(`Not a German route key: ${key}`);

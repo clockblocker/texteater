@@ -17,6 +17,8 @@ set -eu
 # pushed. tests/sync-convex-env.test.ts fails when this
 # list and the code drift apart.
 provider_keys="TYPESAFE_API_KEY OPENAI_API_KEY CLICK_CALL_DEADLINE_MS TF_KNOWLEDGE_PRODUCTION"
+# Optional deployment overrides: pushed when set, silently skipped when unset.
+optional_keys="TF_SEGMENT_PROPOSER_MODEL TF_SEGMENT_PROPOSER_EFFORT TF_LUNA_AHEAD"
 # Flags set to "1" on a local deployment only.
 local_flags="TF_DEMO_ADMIN TF_INSPECTION"
 
@@ -49,29 +51,45 @@ zsh_exports() {
 zsh_output=""
 zsh_read=false
 missing=""
-for name in $provider_keys; do
-	eval "value=\${$name:-}"
+
+resolve_key() {
+	_name="$1"
+	eval "value=\${$_name:-}"
 	origin="the shell"
 	if [ -z "$value" ]; then
-		value=$(file_value "$name" ./.env.local)
+		value=$(file_value "$_name" ./.env.local)
 		origin="app/tf-demo/.env.local"
 	fi
 	if [ -z "$value" ]; then
-		value=$(file_value "$name" ../../.env.local)
+		value=$(file_value "$_name" ../../.env.local)
 		origin="the repository root's .env.local"
 	fi
 	if [ -z "$value" ]; then
 		if [ "$zsh_read" = false ]; then
 			# shellcheck disable=SC2086
-			zsh_output=$(zsh_exports $provider_keys)
+			zsh_output=$(zsh_exports $provider_keys $optional_keys)
 			zsh_read=true
 		fi
 		value=$(printf '%s\n' "$zsh_output" |
-			sed -n "s/.*__tf_demo_env__ $name=//p" | tail -n 1)
+			sed -n "s/.*__tf_demo_env__ $_name=//p" | tail -n 1)
 		origin="a zsh login shell"
 	fi
+}
+
+for name in $provider_keys; do
+	resolve_key "$name"
 	if [ -z "$value" ]; then
 		missing="$missing $name"
+		continue
+	fi
+	echo "setting $name from $origin"
+	printf '%s' "$value" |
+		CONVEX_AGENT_MODE=anonymous npx convex env set "$name" "$@"
+done
+
+for name in $optional_keys; do
+	resolve_key "$name"
+	if [ -z "$value" ]; then
 		continue
 	fi
 	echo "setting $name from $origin"

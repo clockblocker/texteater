@@ -1,7 +1,7 @@
 /**
  * `DumgenLive(options)`, the one way to build Dumgen (Dumgen ADR 0009): a
- * Layer of `Jev` and `Luna` over the host's transports and one request
- * budget, with the settings every operation reads beside them. A host
+ * Layer of `Jev`, `Luna`, and `SegmentProposer` over the host's transports
+ * and one request budget, with the settings every operation reads beside them. A host
  * provides it once per action to the operations in `operations`; each
  * build makes a fresh budget, so the operations it serves share one.
  * `TraceSink` and `TracePayloads` are References: a host sets them here,
@@ -23,6 +23,11 @@ import {
 import { defaultLunaConfiguration, LunaConfiguration } from "./luna.js";
 import { Luna, type LunaTransport } from "./luna-call.js";
 import type { OperationTrace } from "./operation-trace.js";
+import {
+	defaultSegmentProposerConfiguration,
+	SegmentProposer,
+	SegmentProposerConfiguration,
+} from "./proposer-call.js";
 import { pinnedJevModel } from "./segment/jev.js";
 
 export type DumgenOptions = {
@@ -32,19 +37,26 @@ export type DumgenOptions = {
 	 */
 	readonly jev: Layer.Layer<JevTransport>;
 	/**
-	 * Luna, for the operations that write: `resolve.grammar` writes Canonical
-	 * Forms and spelling corrections with it and drafts Emoji Descriptions
-	 * in the same call, `resolve.reading` writes those no draft supplies
-	 * (#862), `translate.sentence` a Sentence's translation, `explain.pronoun`
-	 * the nouns a pronoun refers to, and
-	 * `knowledge.produce` Knowledge text, plural and Präteritum forms,
-	 * frames and relation candidates. Segmentation never
-	 * receives it. `LunaTransport.openAI` in production,
-	 * `LunaTransport.fromAsk` elsewhere.
+	 * Luna transport, backing both `Luna` (writing operations) and
+	 * `SegmentProposer` (the typed syntactic proposer for `segment.inUnits`,
+	 * Dumgen ADR 0010, with its own model configuration). `LunaTransport.openAI`
+	 * in production, `LunaTransport.fromAsk` elsewhere.
 	 */
 	readonly luna: Layer.Layer<LunaTransport>;
 	/** The Luna model and settings; `defaultLunaConfiguration` unless given. */
 	readonly lunaConfiguration?: LunaConfiguration;
+	/**
+	 * The syntactic proposer model and settings for `segment.inUnits`;
+	 * `defaultSegmentProposerConfiguration` (`gpt-6-luna` / `effort: "none"`)
+	 * unless given.
+	 */
+	readonly segmentProposerConfiguration?: LunaConfiguration;
+	/**
+	 * Disables Step 1 syntactic proposals in `segment.inUnits`, running purely
+	 * on the jev rescue & routing path (e.g., deployments without an OpenAI key
+	 * or offline jev-only tests).
+	 */
+	readonly segmentProposer?: "disabled";
 	/**
 	 * The model calls one build keeps in flight, jev and Luna together;
 	 * 16 by default. A call holds its permit for its transport only.
@@ -69,15 +81,20 @@ export type DumgenOptions = {
 /** `DumgenLive`'s options without its budget, which `DumgenCore` reads from its context. */
 type DumgenCoreOptions = Omit<DumgenOptions, "requestBudget">;
 
-/** `Jev` and `Luna` over the host's transports, on the `RequestBudget` its context holds. */
+/** `Jev`, `Luna`, and `SegmentProposer` over the host's transports, on the `RequestBudget` its context holds. */
 export function DumgenCore(
 	options: DumgenCoreOptions,
-): Layer.Layer<Jev | Luna, never, RequestBudget> {
+): Layer.Layer<Jev | Luna | SegmentProposer, never, RequestBudget> {
 	const settings = Layer.mergeAll(
 		Layer.succeed(JevModel, options.jevModel ?? pinnedJevModel),
 		Layer.succeed(
 			LunaConfiguration,
 			options.lunaConfiguration ?? defaultLunaConfiguration,
+		),
+		Layer.succeed(
+			SegmentProposerConfiguration,
+			options.segmentProposerConfiguration ??
+				defaultSegmentProposerConfiguration,
 		),
 		Layer.succeed(Languages, languageModules(options)),
 		options.tracePayloads === undefined
@@ -87,14 +104,20 @@ export function DumgenCore(
 			? Layer.empty
 			: Layer.succeed(TraceSink, options.onOperation),
 	);
-	return Layer.mergeAll(Jev.layer, Luna.layer).pipe(
+	const proposerLayer =
+		options.segmentProposer === "disabled"
+			? SegmentProposer.disabled
+			: SegmentProposer.layer;
+	return Layer.mergeAll(Jev.layer, Luna.layer, proposerLayer).pipe(
 		Layer.provide(Layer.mergeAll(options.jev, options.luna)),
 		Layer.provideMerge(settings),
 	);
 }
 
 /** `DumgenCore` on a fresh budget of `requestBudget`, 16 by default. */
-export function DumgenLive(options: DumgenOptions): Layer.Layer<Jev | Luna> {
+export function DumgenLive(
+	options: DumgenOptions,
+): Layer.Layer<Jev | Luna | SegmentProposer> {
 	return DumgenCore(options).pipe(
 		Layer.provide(RequestBudget.layer(options.requestBudget ?? 16)),
 	);

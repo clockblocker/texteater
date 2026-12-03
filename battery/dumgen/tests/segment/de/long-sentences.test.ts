@@ -3,14 +3,14 @@
  * Sentences of the long-sentence study: no host or link crosses a span.
  */
 import { expect, test } from "bun:test";
-import { type SlotKind, slotsOf } from "../../../src/segment/de/candidates.js";
-import { authoredInventory } from "../../../src/segment/de/inventory.js";
 import {
 	type Candidates,
 	expressionsPlan,
 	finalPlan,
 	proposalOf,
-} from "../../../src/segment/de/nomination.js";
+} from "../../../lab/segmentation/de/legacy/nomination.js";
+import { type SlotKind, slotsOf } from "../../../src/segment/de/candidates.js";
+import { authoredInventory } from "../../../src/segment/de/inventory.js";
 import { pairCandidatesOf } from "../../../src/segment/de/pair-candidates.js";
 import { writtenGermanSegments } from "../../../src/segment/de/segments.js";
 import {
