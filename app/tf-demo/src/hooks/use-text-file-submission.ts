@@ -23,8 +23,9 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { ScrollLanguage } from "../../shared/supported-target-language";
 import {
-	MAX_TEXT_FILE_BYTES,
-	TEXT_FILE_TOO_LARGE_MESSAGE,
+	EPUB_MIME_TYPE,
+	fileSizeLimitViolation,
+	isEpubSubmission,
 } from "../../shared/text-file-limits";
 
 type TextFileResult = FunctionReturnType<
@@ -57,9 +58,9 @@ interface TextFileSubmissionDependencies {
 }
 
 /**
- * Schedules a `.txt` upload + intake pipeline under `singleFlight` concurrency
- * so duplicate submissions share one upload and fiber interruption aborts an
- * in-flight HTTP upload before `submitTextFile` runs.
+ * Schedules a `.txt` or `.epub` upload + intake pipeline under `singleFlight`
+ * concurrency so duplicate submissions share one upload and fiber interruption
+ * aborts an in-flight HTTP upload before `submitTextFile` runs.
  */
 export function scheduleTextFileSubmission(
 	registry: AtomRegistry.AtomRegistry,
@@ -71,10 +72,15 @@ export function scheduleTextFileSubmission(
 	},
 	deps: TextFileSubmissionDependencies,
 ) {
-	if (request.file.size > MAX_TEXT_FILE_BYTES) {
+	const sizeViolation = fileSizeLimitViolation({
+		name: request.file.name,
+		mimeType: request.file.type,
+		size: request.file.size,
+	});
+	if (sizeViolation !== undefined) {
 		return Effect.succeed<TextFileResult>({
 			status: "Rejected",
-			message: TEXT_FILE_TOO_LARGE_MESSAGE,
+			message: sizeViolation,
 		});
 	}
 
@@ -83,7 +89,13 @@ export function scheduleTextFileSubmission(
 		((uploadUrl: string, file: File, signal: AbortSignal) =>
 			fetch(uploadUrl, {
 				method: "POST",
-				headers: { "Content-Type": file.type || "text/plain" },
+				headers: {
+					"Content-Type":
+						file.type ||
+						(isEpubSubmission({ name: file.name })
+							? EPUB_MIME_TYPE
+							: "text/plain"),
+				},
 				body: file,
 				signal,
 			}));
@@ -125,9 +137,9 @@ export function scheduleTextFileSubmission(
 }
 
 /**
- * Submits a `.txt` file (#1191): it goes to Convex File Storage through an
- * upload URL, then intake reads it into a Section of Scrolls. A file over
- * the size limit is turned away before it is uploaded.
+ * Submits a `.txt` or `.epub` file (#1191, #1197): it goes to Convex File
+ * Storage through an upload URL, then intake reads it into a Section of
+ * Scrolls. A file over its format's size limit is turned away before upload.
  */
 export function useTextFileSubmission(visitorId: string) {
 	const registry = useContext(RegistryContext);
@@ -157,10 +169,15 @@ export function useTextFileSubmission(visitorId: string) {
 			file: File,
 			language?: ScrollLanguage,
 		): Promise<TextFileResult> => {
-			if (file.size > MAX_TEXT_FILE_BYTES) {
+			const sizeViolation = fileSizeLimitViolation({
+				name: file.name,
+				mimeType: file.type,
+				size: file.size,
+			});
+			if (sizeViolation !== undefined) {
 				return {
 					status: "Rejected",
-					message: TEXT_FILE_TOO_LARGE_MESSAGE,
+					message: sizeViolation,
 				};
 			}
 			setPendingCount((count) => count + 1);

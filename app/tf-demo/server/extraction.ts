@@ -7,6 +7,8 @@ import {
 	scrollFromHtml,
 } from "dumgen";
 import { parseHTML } from "linkedom";
+import { isEpubSubmission } from "../shared/text-file-limits";
+import { extractEpub } from "./epubExtraction";
 
 /**
  * Extraction's front door (#1188, #1196): what a Submission hands in goes
@@ -33,7 +35,7 @@ export type Received = {
 };
 
 type Extractor = {
-	readonly id: "paste" | "txt" | "article";
+	readonly id: "paste" | "txt" | "article" | "epub";
 	accepts(received: Received): boolean;
 	extract(received: Received): ExtractedText;
 };
@@ -74,7 +76,7 @@ const paste: Extractor = {
 
 const txt: Extractor = {
 	id: "txt",
-	accepts: isPlainText,
+	accepts: (received) => isPlainText(received) && !isEpubSubmission(received),
 	extract: (received) =>
 		extractTextFile({
 			name: nameOf(received),
@@ -126,12 +128,62 @@ const article: Extractor = {
 	},
 };
 
+const epub: Extractor = {
+	id: "epub",
+	accepts: (received) => isEpubSubmission(received),
+	extract: (received) => {
+		const read = extractEpub({
+			name: nameOf(received),
+			bytes: bytesOf(received.body),
+		});
+		if (read.kind === "Rejected") throw new Error(read.message);
+		return read.text;
+	},
+};
+
 /** In order: the first Extractor that accepts what was received reads it. */
 export const EXTRACTORS: readonly Extractor[] = [paste, txt, article];
 
+const ALL_EXTRACTORS: readonly Extractor[] = [...EXTRACTORS, epub];
+
 /** The Extractor that reads `received`, or undefined when none accepts it. */
 export function extractorFor(received: Received): Extractor | undefined {
-	return EXTRACTORS.find((extractor) => extractor.accepts(received));
+	return ALL_EXTRACTORS.find((extractor) => extractor.accepts(received));
+}
+
+export type ExtractedBookResult =
+	| {
+			readonly kind: "Extracted";
+			readonly text: ExtractedText;
+			readonly splitOversized: boolean;
+			readonly sizeCutSingleScroll: boolean;
+	  }
+	| { readonly kind: "Rejected"; readonly message: string };
+
+/**
+ * Extracts a submitted book file (`.epub` or `.txt`) into its Extracted Text,
+ * returning a learner-facing rejection instead of throwing on unsupported EPUBs.
+ */
+export function extractBookFile(received: Received): ExtractedBookResult {
+	if (epub.accepts(received)) {
+		const read = extractEpub({
+			name: nameOf(received),
+			bytes: bytesOf(received.body),
+		});
+		if (read.kind === "Rejected") return read;
+		return {
+			kind: "Extracted",
+			text: read.text,
+			splitOversized: true,
+			sizeCutSingleScroll: !read.hasNav,
+		};
+	}
+	return {
+		kind: "Extracted",
+		text: txt.extract(received),
+		splitOversized: false,
+		sizeCutSingleScroll: false,
+	};
 }
 
 type Contents = ExtractedText["contents"];

@@ -149,7 +149,7 @@ export function LibraryView() {
 		}
 	}
 
-	/* a .txt book opens its Codex once intake has written it */
+	/* a .txt or .epub book opens its Codex once intake has written it */
 	async function handleFile(event: ChangeEvent<HTMLInputElement>) {
 		const file = event.target.files?.[0];
 		event.target.value = "";
@@ -289,8 +289,8 @@ export function LibraryView() {
 						<DialogDescription>
 							Paste {LANGUAGE_META[language].label} prose, lyrics,
 							a book excerpt, or a link to an article, or add a
-							whole book as a .txt file. Pasted text is split into
-							sentences before analysis.
+							whole book as a .txt or .epub file. Pasted text is
+							split into sentences before analysis.
 						</DialogDescription>
 					</DialogHeader>
 					<form
@@ -371,14 +371,15 @@ export function LibraryView() {
 							</Field>
 							<Field data-disabled={isSubmitting || undefined}>
 								<FieldLabel htmlFor="library-text-file">
-									Or a .txt file, up to 16 MB
+									Or a .txt (up to 16 MB) or .epub (up to 50
+									MB) file
 								</FieldLabel>
 								<input
 									ref={fileInput}
 									id="library-text-file"
 									name="file"
 									type="file"
-									accept=".txt,text/plain"
+									accept=".txt,.epub,text/plain,application/epub+zip"
 									className="sr-only"
 									disabled={isSubmitting}
 									onChange={(event) => void handleFile(event)}

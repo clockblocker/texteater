@@ -1,10 +1,15 @@
 import {
 	type ExtractedText,
-	extractTextFile,
 	type Scroll,
 	splitScroll,
 	stitchedText,
 } from "dumgen";
+import {
+	EPUB_MIME_TYPE,
+	isEpubSubmission,
+	MAX_TEXT_FILE_BYTES,
+} from "../shared/text-file-limits";
+import { extractBookFile } from "./extraction";
 import {
 	MAX_SCROLL_TEXT_BYTES,
 	MAX_SECTIONS_PER_FILE,
@@ -12,13 +17,13 @@ import {
 } from "./textSubmissionLimits";
 
 /**
- * A `.txt` Submission's write plan (#1191): `extractTextFile` reads the file
- * into its Sections and Scrolls (#1190), and each Scroll is split into its
- * Sentences in code and stored unprocessed, so every Scroll reads as plain
- * text at once. Nothing here asks a model: a Folio is processed when the
- * Learner asks for it (#1216). The host writes the Sections first, then the
- * Scrolls in batches (`scrollBatches`) that keep each mutation inside
- * Convex's limits.
+ * A `.txt` or `.epub` Submission's write plan (#1191, #1197): Extraction reads
+ * the file into its Sections and Scrolls, oversized EPUB Scrolls are cut at
+ * block boundaries, and each Scroll is split into its Sentences in code and
+ * stored unprocessed, so every Scroll reads as plain text at once. Nothing here
+ * asks a model: a Folio is processed when the Learner asks for it (#1216). The
+ * host writes the Sections first, then the Scrolls in batches (`scrollBatches`)
+ * that keep each mutation inside Convex's limits.
  */
 
 type Contents = ExtractedText["contents"];
@@ -67,10 +72,19 @@ export type TextFilePlanResult =
 	| { readonly kind: "Rejected"; readonly message: string };
 
 const EMPTY_FILE_MESSAGE = "This file holds no text.";
+const EXTRACTED_TEXT_TOO_LARGE_MESSAGE =
+	"This file holds more than 16 MB of text.";
 const LONG_SCROLL_MESSAGE =
 	"A chapter in this file is too long to open as one text. Files with chapters of more than about 2,000 sentences aren't supported yet.";
 const MANY_SECTIONS_MESSAGE =
 	"This file has more parts than a book can list. Files with more than 2,000 parts aren't supported yet.";
+
+const SIZE_CUT_TARGET = 20_000;
+const SIZE_CUT_CEILING = 30_000;
+const SIZE_CUT_SMALLEST_LAST = 5_000;
+
+type ContentItem = Contents[number];
+type ScrollBlock = Scroll["blocks"][number];
 
 const encoder = new TextEncoder();
 const utf8Bytes = (value: string) => encoder.encode(value).byteLength;
@@ -160,19 +174,173 @@ function plannedScroll(
 	};
 }
 
+function blockCharLength(block: ScrollBlock): number {
+	if (block.kind === "SceneBreak") return 0;
+	const runs = block.kind === "Heading" ? block.runs : block.inlines;
+	return runs.reduce(
+		(sum, inline) => sum + (inline.kind === "Run" ? inline.text.length : 1),
+		0,
+	);
+}
+
+function tidyCutBlocks(blocks: readonly ScrollBlock[]): ScrollBlock[] {
+	const kept: ScrollBlock[] = [];
+	for (const block of blocks) {
+		const last = kept.at(-1);
+		if (block.kind === "SceneBreak") {
+			if (last !== undefined && last.kind !== "SceneBreak")
+				kept.push(block);
+			continue;
+		}
+		if (block.kind === "Heading" && last?.kind === "SceneBreak") kept.pop();
+		kept.push(block);
+	}
+	while (
+		kept.at(-1)?.kind === "SceneBreak" ||
+		kept.at(-1)?.kind === "Heading"
+	)
+		kept.pop();
+	return kept;
+}
+
+function scrollOverLimits(scroll: Scroll): boolean {
+	const { paragraphs } = splitWithSceneBreaks(scroll);
+	const sentences = paragraphs.reduce((sum, texts) => sum + texts.length, 0);
+	if (sentences > MAX_SENTENCES_PER_SCROLL) return true;
+	const sourceText = paragraphs.map((texts) => texts.join(" ")).join("\n\n");
+	return (
+		utf8Bytes(sourceText) + utf8Bytes(JSON.stringify(scroll)) >
+		MAX_SCROLL_TEXT_BYTES
+	);
+}
+
+/**
+ * Cuts an oversized Scroll at block boundaries (preferring Scene Breaks and
+ * Headings) into Scrolls within `#1190`'s target size and Convex's per-Scroll
+ * caps. A titled Scroll wraps its pieces in a Section; an untitled one splices
+ * them directly in place.
+ */
+function cutOversizedScroll(
+	scroll: Scroll,
+	forceSizeCut: boolean,
+): readonly ContentItem[] {
+	const totalChars = scroll.blocks.reduce(
+		(sum, block) => sum + blockCharLength(block),
+		0,
+	);
+	const needsCut =
+		(forceSizeCut && totalChars > SIZE_CUT_CEILING) ||
+		((totalChars > SIZE_CUT_TARGET ||
+			scroll.blocks.length > MAX_SENTENCES_PER_SCROLL / 2) &&
+			scrollOverLimits(scroll));
+	if (!needsCut || scroll.blocks.length <= 1) return [scroll];
+
+	const parts: { blocks: ScrollBlock[]; chars: number; atBreak: boolean }[] =
+		[];
+	let current: ScrollBlock[] = [];
+	let chars = 0;
+	const flush = (atBreak: boolean) => {
+		if (current.length === 0) return;
+		parts.push({ blocks: current, chars, atBreak });
+		current = [];
+		chars = 0;
+	};
+	for (const block of scroll.blocks) {
+		if (block.kind === "SceneBreak") {
+			if (chars >= SIZE_CUT_TARGET) flush(true);
+			else current.push(block);
+			continue;
+		}
+		const size = blockCharLength(block);
+		if (
+			current.length > 0 &&
+			((block.kind === "Heading" && chars >= SIZE_CUT_TARGET) ||
+				chars + size > SIZE_CUT_CEILING)
+		)
+			flush(false);
+		current.push(block);
+		chars += size;
+		if (chars >= SIZE_CUT_TARGET) flush(false);
+	}
+	flush(false);
+
+	const last = parts.at(-1);
+	const previous = parts.at(-2);
+	if (
+		last !== undefined &&
+		previous !== undefined &&
+		last.chars < SIZE_CUT_SMALLEST_LAST &&
+		previous.chars + last.chars <= SIZE_CUT_CEILING
+	) {
+		parts.pop();
+		previous.blocks.push(
+			...(previous.atBreak ? [{ kind: "SceneBreak" as const }] : []),
+			...last.blocks,
+		);
+	}
+
+	const cutScrolls = parts
+		.map(
+			(part): Scroll => ({
+				kind: "Scroll",
+				blocks: tidyCutBlocks(part.blocks),
+			}),
+		)
+		.filter((part) => part.blocks.length > 0);
+	if (cutScrolls.length <= 1) return [scroll];
+	const title = scroll.heading ? runsText(scroll.heading.runs) : "";
+	return title
+		? [{ kind: "Section", title, contents: cutScrolls }]
+		: cutScrolls;
+}
+
+function normalizeOversized(
+	contents: Contents,
+	forceSizeCut: boolean,
+): ContentItem[] {
+	const out: ContentItem[] = [];
+	for (const item of contents) {
+		if (item.kind === "Section") {
+			const children = normalizeOversized(item.contents, forceSizeCut);
+			if (children.length > 0)
+				out.push({
+					kind: "Section",
+					title: item.title,
+					contents: children,
+				});
+		} else {
+			out.push(...cutOversizedScroll(item, forceSizeCut));
+		}
+	}
+	return out;
+}
+
 /**
  * The write plan of an Extracted Text whose contents are one Section, as
- * `extractTextFile` gives it, or why it is turned away: no Sentence at
- * all, a Scroll over a per-Scroll limit, or too many Sections.
+ * `extractTextFile` or `extractEpub` gives it, or why it is turned away: no
+ * Sentence at all, too much Extracted Text, a Scroll over a per-Scroll limit,
+ * or too many Sections.
  */
 export function planExtractedText(
 	extracted: ExtractedText,
+	options: {
+		readonly splitOversized?: boolean;
+		readonly sizeCutSingleScroll?: boolean;
+	} = {},
 ): TextFilePlanResult {
 	const [top] = extracted.contents;
 	if (top?.kind !== "Section" || extracted.contents.length !== 1)
-		throw new Error("A .txt file reads into exactly one Section.");
+		throw new Error("A book file reads into exactly one Section.");
+	const forceSizeCut =
+		Boolean(options.sizeCutSingleScroll) &&
+		top.contents.length === 1 &&
+		top.contents[0]?.kind === "Scroll";
+	const topContents = options.splitOversized
+		? normalizeOversized(top.contents, forceSizeCut)
+		: top.contents;
 	const sections: PlannedSection[] = [];
 	const scrolls: PlannedScroll[] = [];
+	let totalTextBytes = 0;
 	let rejection: string | undefined;
 	const visit = (contents: Contents, section: number) => {
 		for (const [order, item] of contents.entries()) {
@@ -187,12 +355,20 @@ export function planExtractedText(
 				continue;
 			}
 			const planned = plannedScroll(item, section, order);
-			if (typeof planned === "string") rejection = planned;
-			else scrolls.push(planned);
+			if (typeof planned === "string") {
+				rejection = planned;
+				return;
+			}
+			totalTextBytes += utf8Bytes(planned.sourceText);
+			if (totalTextBytes > MAX_TEXT_FILE_BYTES) {
+				rejection = EXTRACTED_TEXT_TOO_LARGE_MESSAGE;
+				return;
+			}
+			scrolls.push(planned);
 		}
 	};
 	sections.push({ title: top.title, parent: null, order: 0 });
-	visit(top.contents, 0);
+	visit(topContents, 0);
 	if (rejection !== undefined)
 		return { kind: "Rejected", message: rejection };
 	if (scrolls.every(({ sentences }) => sentences.length === 0))
@@ -203,12 +379,25 @@ export function planExtractedText(
 	};
 }
 
-/** The write plan of a `.txt` file, read with Dumgen's `extractTextFile`. */
+/** The write plan of a `.txt` or `.epub` file, read through `server/extraction.ts`. */
 export function planTextFile(file: {
 	readonly name: string;
 	readonly bytes: Uint8Array;
+	readonly mimeType?: string;
 }): TextFilePlanResult {
-	return planExtractedText(extractTextFile(file));
+	const mimeType =
+		file.mimeType?.split(";")[0]?.trim().toLowerCase() ||
+		(isEpubSubmission({ name: file.name }) ? EPUB_MIME_TYPE : "text/plain");
+	const extracted = extractBookFile({
+		mimeType,
+		name: file.name,
+		body: file.bytes,
+	});
+	if (extracted.kind === "Rejected") return extracted;
+	return planExtractedText(extracted.text, {
+		splitOversized: extracted.splitOversized,
+		sizeCutSingleScroll: extracted.sizeCutSingleScroll,
+	});
 }
 
 /**
