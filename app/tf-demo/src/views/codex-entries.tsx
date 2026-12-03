@@ -77,7 +77,7 @@ export function CodexEntryList({
 									</span>
 								</p>
 								<p className="text-xs text-ink-muted tabular-nums">
-									{entry.kind === "Scroll" ? (
+									{entry.language ? (
 										<>
 											<abbr
 												data-slot="scroll-language"

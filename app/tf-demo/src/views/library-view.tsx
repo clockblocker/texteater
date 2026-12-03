@@ -34,12 +34,14 @@ import {
 	type FormEvent,
 	type KeyboardEvent,
 	useEffect,
+	useId,
 	useRef,
 	useState,
 } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { useTextFileSubmission } from "@/hooks/use-text-file-submission";
 import { useTextOrLinkSubmission } from "@/hooks/use-text-or-link-submission";
+import { useOnlineStatus } from "@/lib/offline-reading-cache";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
@@ -70,6 +72,9 @@ const LANGUAGE_META: Readonly<
 	},
 };
 
+/** Number of curated starter Shelf works seeded by `api.starterShelf.ensureStarterShelf`. */
+export const STARTER_SHELF_COUNT = 4;
+
 type ShelfLanguageFilter = "all" | SupportedTargetLanguage;
 
 const SHELF_FILTER_OPTIONS: readonly {
@@ -85,6 +90,13 @@ const SHELF_FILTER_OPTIONS: readonly {
 
 export function LibraryView() {
 	const visitorId = useAnonymousVisitorId();
+	const online = useOnlineStatus();
+	const idPrefix = useId();
+	const storedTitleId = `${idPrefix}-stored-title`;
+	const formId = `${idPrefix}-text-submission`;
+	const languageLabelId = `${idPrefix}-language-label`;
+	const sourceTextId = `${idPrefix}-source-text`;
+	const textFileId = `${idPrefix}-text-file`;
 	const { follow } = useWorkspaceInteraction();
 	const [isAddScrollOpen, setIsAddScrollOpen] = useState(false);
 	const [shelfLanguage, setShelfLanguage] =
@@ -119,18 +131,17 @@ export function LibraryView() {
 	const fixtureEntries = libraryQuery.data?.filter(
 		(entry) => entry.fixture === true,
 	);
-	const libraryLoaded =
-		!libraryQuery.isPending && libraryQuery.data !== undefined;
 	const hasShelfEntries =
 		shelfEntries !== undefined && shelfEntries.length > 0;
+	const needsStarterShelf =
+		online &&
+		libraryQuery.data !== undefined &&
+		shelfEntries !== undefined &&
+		shelfEntries.length < STARTER_SHELF_COUNT;
 
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- triggers idempotent server-side starter Shelf seeding at most once per mount when the Shelf is empty
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- triggers idempotent server-side starter Shelf seeding at most once per mount when online and starter items are missing
 	useEffect(() => {
-		if (
-			starterShelfTriggeredRef.current ||
-			!libraryLoaded ||
-			hasShelfEntries
-		) {
+		if (starterShelfTriggeredRef.current || !needsStarterShelf) {
 			return;
 		}
 		starterShelfTriggeredRef.current = true;
@@ -142,7 +153,7 @@ export function LibraryView() {
 			.finally(() => {
 				setIsSeedingShelf(false);
 			});
-	}, [ensureStarterShelf, hasShelfEntries, libraryLoaded]);
+	}, [ensureStarterShelf, needsStarterShelf]);
 
 	function selectLanguage(next: SupportedTargetLanguage) {
 		if (next === language) return;
@@ -227,7 +238,8 @@ export function LibraryView() {
 	}
 
 	const showShelfSkeleton =
-		libraryQuery.isPending || (isSeedingShelf && !hasShelfEntries);
+		online &&
+		(libraryQuery.isPending || (isSeedingShelf && !hasShelfEntries));
 
 	/* a Section opens its Codex, a Scroll the reader */
 	function openEntry(entry: CodexEntry) {
@@ -261,11 +273,11 @@ export function LibraryView() {
 
 					<section
 						className="flex flex-col gap-3"
-						aria-labelledby="library-title"
+						aria-labelledby={storedTitleId}
 					>
 						<div className="flex items-center justify-between gap-4">
 							<h2
-								id="library-title"
+								id={storedTitleId}
 								className="text-lg font-semibold text-balance"
 							>
 								Stored texts
@@ -356,19 +368,19 @@ export function LibraryView() {
 						</DialogDescription>
 					</DialogHeader>
 					<form
-						id="library-text-submission"
+						id={formId}
 						className="flex flex-col gap-4"
 						aria-label="Add text to library"
 						onSubmit={(event) => void handleSubmit(event)}
 					>
 						<FieldGroup>
 							<Field data-disabled={isSubmitting || undefined}>
-								<FieldTitle id="library-language-label">
+								<FieldTitle id={languageLabelId}>
 									Language
 								</FieldTitle>
 								<div
 									role="radiogroup"
-									aria-labelledby="library-language-label"
+									aria-labelledby={languageLabelId}
 									className="inline-flex w-fit gap-1.5"
 								>
 									{SUPPORTED_TARGET_LANGUAGE_VALUES.map(
@@ -415,12 +427,12 @@ export function LibraryView() {
 								</div>
 							</Field>
 							<Field data-disabled={isSubmitting || undefined}>
-								<FieldLabel htmlFor="library-source-text">
+								<FieldLabel htmlFor={sourceTextId}>
 									{LANGUAGE_META[language].label} text, or a
 									link to an article
 								</FieldLabel>
 								<Textarea
-									id="library-source-text"
+									id={sourceTextId}
 									name="text"
 									dir="auto"
 									className="min-h-36 max-h-[40vh] resize-y"
@@ -432,13 +444,13 @@ export function LibraryView() {
 								/>
 							</Field>
 							<Field data-disabled={isSubmitting || undefined}>
-								<FieldLabel htmlFor="library-text-file">
+								<FieldLabel htmlFor={textFileId}>
 									Or a .txt (up to 16 MB) or .epub (up to 50
 									MB) file
 								</FieldLabel>
 								<input
 									ref={fileInput}
-									id="library-text-file"
+									id={textFileId}
 									name="file"
 									type="file"
 									accept=".txt,.epub,text/plain,application/epub+zip"
@@ -495,20 +507,20 @@ function ShelfSection({
 	readonly loading: boolean;
 	readonly onOpen: (entry: CodexEntry) => void;
 }) {
+	const idPrefix = useId();
+	const shelfTitleId = `${idPrefix}-shelf-title`;
+	const shelfLanguageName = `${idPrefix}-shelf-language`;
 	const visibleEntries = entries?.filter(
 		(entry) => language === "all" || entry.language === language,
 	);
 	const hasAnyEntries = entries !== undefined && entries.length > 0;
 
 	return (
-		<section
-			className="flex flex-col gap-3"
-			aria-labelledby="library-shelf-title"
-		>
+		<section className="flex flex-col gap-3" aria-labelledby={shelfTitleId}>
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div className="flex items-center gap-2.5">
 					<h2
-						id="library-shelf-title"
+						id={shelfTitleId}
 						className="text-lg font-semibold text-balance"
 					>
 						Shelf
@@ -528,7 +540,7 @@ function ShelfSection({
 						return (
 							<label
 								key={option.value}
-								className={`inline-flex min-h-8 cursor-pointer touch-manipulation items-center rounded-full px-3 text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out select-none has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11 ${
+								className={`inline-flex min-h-8 cursor-pointer touch-manipulation items-center rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 ease-out select-none has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11 ${
 									selected
 										? "bg-primary text-primary-foreground shadow-xs"
 										: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/70 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
@@ -536,7 +548,7 @@ function ShelfSection({
 							>
 								<input
 									type="radio"
-									name="library-shelf-language"
+									name={shelfLanguageName}
 									value={option.value}
 									checked={selected}
 									onChange={() =>

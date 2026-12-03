@@ -1,6 +1,6 @@
 import { v } from "convex/values";
+import { cutFolios } from "../server/folios";
 import { assertNonEmpty } from "../server/identifiers";
-import { type PlannedScroll, planTextFile } from "../server/textFileIntake";
 import type { Id } from "./_generated/dataModel";
 import {
 	internalMutation,
@@ -8,32 +8,106 @@ import {
 	mutation,
 } from "./_generated/server";
 import { insertSection, placeScroll } from "./model/codex";
-import { writeFolios } from "./model/folios";
 import {
-	SHELF_SUBMISSION_KEY_PREFIX,
 	STARTER_SHELF_ITEMS,
+	STARTER_SHELF_KEY_PREFIX,
 	type StarterShelfItem,
+	type StarterShelfScroll,
 } from "./starterShelfData";
 
 /**
- * Idempotent, intake-faithful seeding of the curated German and Dutch starter
+ * Idempotent, isolate-light seeding of the curated German and Dutch starter
  * Shelf (#1378).
  *
- * Every Shelf work goes through the exact same `planTextFile` intake pipeline
- * and database write model (`sections`, `scrolls`, unprocessed `sentences`,
- * `folios`) as a `.txt` book submission: zero paid model calls at seed time,
- * and every Folio starts plain with on-demand processing.
+ * Pre-split canonical Sentences and Extracted Text live in
+ * `starterShelfData.ts` so this V8 isolate mutation stays tiny (~25 KB) with
+ * zero Dumgen/Effect/parser imports, while `tests/starter-shelf.test.ts`
+ * verifies exact parity with `planTextFile` / `extractTextFile` + `splitScroll`.
+ * Every Folio starts plain with zero paid model calls at seed time.
  */
 
-const encoder = new TextEncoder();
+export type StarterShelfRun = {
+	readonly kind: "Run";
+	readonly text: string;
+};
+
+export type StarterShelfParagraphBlock = {
+	readonly kind: "Paragraph";
+	readonly inlines: readonly [StarterShelfRun];
+};
+
+export type StarterShelfExtractedScroll = {
+	readonly kind: "Scroll";
+	readonly heading?: { readonly runs: readonly [StarterShelfRun] };
+	readonly blocks: readonly StarterShelfParagraphBlock[];
+};
+
+export type StarterShelfSentence = {
+	readonly position: number;
+	readonly paragraph: number;
+	readonly stitchedText: string;
+};
+
+export type BuiltStarterScroll = {
+	readonly title?: string;
+	readonly sourceText: string;
+	readonly extractedText: StarterShelfExtractedScroll;
+	readonly sentences: readonly StarterShelfSentence[];
+};
 
 const starterShelfResultValidator = v.object({
 	seeded: v.number(),
 	total: v.number(),
 });
 
-function shelfDisplayTitle(item: StarterShelfItem): string {
+export function shelfDisplayTitle(item: StarterShelfItem): string {
 	return `${item.title} — ${item.author}`;
+}
+
+export function buildStarterScroll(
+	scroll: StarterShelfScroll,
+): BuiltStarterScroll {
+	const paragraphTexts = scroll.paragraphs.map((parts) => parts.join(" "));
+	const blocks: StarterShelfParagraphBlock[] = paragraphTexts.map((text) => ({
+		kind: "Paragraph",
+		inlines: [{ kind: "Run", text }],
+	}));
+	const extractedText: StarterShelfExtractedScroll = scroll.heading
+		? {
+				kind: "Scroll",
+				heading: { runs: [{ kind: "Run", text: scroll.heading }] },
+				blocks,
+			}
+		: { kind: "Scroll", blocks };
+	const sentences: StarterShelfSentence[] = [];
+	let paragraphIndex = 0;
+	if (scroll.heading) {
+		sentences.push({
+			position: 0,
+			paragraph: 0,
+			stitchedText: scroll.heading,
+		});
+		paragraphIndex = 1;
+	}
+	for (const paragraph of scroll.paragraphs) {
+		for (const stitchedText of paragraph) {
+			sentences.push({
+				position: sentences.length,
+				paragraph: paragraphIndex,
+				stitchedText,
+			});
+		}
+		paragraphIndex += 1;
+	}
+	const sourceText = scroll.heading
+		? [scroll.heading, ...paragraphTexts].join("\n\n")
+		: paragraphTexts.join("\n\n");
+	return {
+		...(scroll.heading ? { title: scroll.heading } : {}),
+		sourceText,
+		extractedText,
+		sentences,
+	};
 }
 
 async function isStarterItemStored(
@@ -61,7 +135,7 @@ async function writeScrollBody(
 	ctx: MutationCtx,
 	scrollId: Id<"scrolls">,
 	scrollSubmissionKey: string,
-	sentences: PlannedScroll["sentences"],
+	sentences: readonly StarterShelfSentence[],
 ): Promise<void> {
 	for (const sentence of sentences) {
 		assertNonEmpty(sentence.stitchedText, "stitchedText");
@@ -73,108 +147,67 @@ async function writeScrollBody(
 			stitchedText: sentence.stitchedText,
 		});
 	}
-	await writeFolios(ctx, scrollId, sentences);
+	for (const folio of cutFolios(sentences)) {
+		await ctx.db.insert("folios", { scrollId, ...folio });
+	}
 }
 
 async function seedStarterItem(
 	ctx: MutationCtx,
 	item: StarterShelfItem,
 ): Promise<void> {
-	if (!item.submissionKey.startsWith(SHELF_SUBMISSION_KEY_PREFIX)) {
+	if (!item.submissionKey.startsWith(STARTER_SHELF_KEY_PREFIX)) {
 		throw new Error(
-			`Starter Shelf key "${item.submissionKey}" must start with "${SHELF_SUBMISSION_KEY_PREFIX}".`,
+			`Starter Shelf key "${item.submissionKey}" must start with "${STARTER_SHELF_KEY_PREFIX}".`,
 		);
 	}
 	const displayTitle = shelfDisplayTitle(item);
-	const planned = planTextFile({
-		name: `${displayTitle}.txt`,
-		bytes: encoder.encode(item.sourceText),
-		mimeType: "text/plain",
-	});
-	if (planned.kind === "Rejected") {
-		throw new Error(
-			`Starter Shelf item "${item.submissionKey}" was rejected by intake: ${planned.message}`,
-		);
-	}
-	const { plan } = planned;
-	const [onlyScroll] = plan.scrolls;
-	if (plan.sections.length === 1 && plan.scrolls.length === 1 && onlyScroll) {
+	assertNonEmpty(displayTitle, "displayTitle");
+
+	if (item.scrolls.length === 1) {
+		const [onlyScroll] = item.scrolls;
+		const built = buildStarterScroll(onlyScroll);
 		const scrollId = await ctx.db.insert("scrolls", {
 			language: item.language,
 			submissionKey: item.submissionKey,
 			title: displayTitle,
-			sourceText: onlyScroll.sourceText,
-			extractedText: onlyScroll.extractedText,
-			...(onlyScroll.sceneBreaks.length > 0
-				? { sceneBreaks: [...onlyScroll.sceneBreaks] }
-				: {}),
+			sourceText: built.sourceText,
+			extractedText: built.extractedText,
 		});
 		await writeScrollBody(
 			ctx,
 			scrollId,
 			item.submissionKey,
-			onlyScroll.sentences,
+			built.sentences,
 		);
 		return;
 	}
 
-	const sectionIds: Id<"sections">[] = [];
-	for (const [index, section] of plan.sections.entries()) {
-		assertNonEmpty(section.title, "section.title");
-		if ((index === 0) !== (section.parent === null)) {
-			throw new Error("Only the first Section is the top one.");
-		}
-		const parentId =
-			section.parent === null ? undefined : sectionIds[section.parent];
-		if (section.parent !== null && parentId === undefined) {
-			throw new Error("A Section's parent is written before it.");
-		}
-		sectionIds.push(
-			await insertSection(
-				ctx,
-				parentId === undefined
-					? {
-							title: section.title,
-							language: item.language,
-							submissionKey: item.submissionKey,
-						}
-					: {
-							title: section.title,
-							language: item.language,
-							placement: {
-								sectionId: parentId,
-								order: section.order,
-							},
-						},
-			),
-		);
-	}
+	const sectionId = await insertSection(ctx, {
+		title: displayTitle,
+		language: item.language,
+		submissionKey: item.submissionKey,
+	});
 
-	for (const [scrollIndex, scroll] of plan.scrolls.entries()) {
-		const sectionId = sectionIds[scroll.section];
-		if (sectionId === undefined) {
-			throw new Error("A Scroll's Section is written first.");
-		}
-		const scrollSubmissionKey = `${item.submissionKey}#${scrollIndex}`;
+	for (const [order, rawScroll] of item.scrolls.entries()) {
+		const built = buildStarterScroll(rawScroll);
+		const scrollSubmissionKey = `${item.submissionKey}#${order}`;
 		const scrollId = await ctx.db.insert("scrolls", {
 			language: item.language,
 			submissionKey: scrollSubmissionKey,
-			sourceText: scroll.sourceText,
-			extractedText: scroll.extractedText,
-			...(scroll.title ? { title: scroll.title } : {}),
-			...(scroll.sceneBreaks.length > 0
-				? { sceneBreaks: [...scroll.sceneBreaks] }
-				: {}),
+			sourceText: built.sourceText,
+			extractedText: built.extractedText,
+			...(built.title ? { title: built.title } : {}),
 		});
 		await placeScroll(ctx, scrollId, {
 			sectionId,
-			order: scroll.order,
+			order,
 		});
 		await writeScrollBody(
 			ctx,
 			scrollId,
 			scrollSubmissionKey,
-			scroll.sentences,
+			built.sentences,
 		);
 	}
 }

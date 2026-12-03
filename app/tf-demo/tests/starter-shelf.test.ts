@@ -1,26 +1,47 @@
 import { describe, expect, test } from "bun:test";
+import {
+	extractTextFile,
+	parseScroll,
+	splitScroll,
+	stitchedText,
+} from "dumgen";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { api, internal } from "../convex/_generated/api";
+import type { Id } from "../convex/_generated/dataModel";
 import { insertSection, placeScroll } from "../convex/model/codex";
+import { buildStarterScroll, shelfDisplayTitle } from "../convex/starterShelf";
 import {
 	SHELF_SUBMISSION_KEY_PREFIX,
 	STARTER_SHELF_ITEMS,
+	STARTER_SHELF_KEY_PREFIX,
 } from "../convex/starterShelfData";
+import { planTextFile } from "../server/textFileIntake";
+import { type CodexEntry, CodexEntryList } from "../src/views/codex-entries";
+import { STARTER_SHELF_COUNT } from "../src/views/library-view";
 import { createTestConvex, submitText } from "./support/convex";
 
 const VISITOR = "visitor-1";
+const encoder = new TextEncoder();
 
 describe("starter Shelf (#1378)", () => {
-	test("curated corpus covers German and Dutch with unique shelf:v1 keys", () => {
-		expect(STARTER_SHELF_ITEMS).toHaveLength(4);
+	test("curated corpus covers German and Dutch with unique shelf:v1 keys and prose continuity", () => {
+		expect(STARTER_SHELF_ITEMS).toHaveLength(STARTER_SHELF_COUNT);
+		expect(
+			STARTER_SHELF_KEY_PREFIX.startsWith(SHELF_SUBMISSION_KEY_PREFIX),
+		).toBe(true);
 		const keys = STARTER_SHELF_ITEMS.map((item) => item.submissionKey);
 		expect(new Set(keys).size).toBe(STARTER_SHELF_ITEMS.length);
 		for (const item of STARTER_SHELF_ITEMS) {
 			expect(
-				item.submissionKey.startsWith(SHELF_SUBMISSION_KEY_PREFIX),
+				item.submissionKey.startsWith(STARTER_SHELF_KEY_PREFIX),
 			).toBe(true);
 			expect(item.title.length).toBeGreaterThan(0);
 			expect(item.author.length).toBeGreaterThan(0);
-			expect(item.sourceText.length).toBeGreaterThan(500);
+			const totalChars = item.scrolls
+				.map((scroll) => buildStarterScroll(scroll).sourceText.length)
+				.reduce((sum, length) => sum + length, 0);
+			expect(totalChars).toBeGreaterThan(500);
 		}
 		expect(
 			STARTER_SHELF_ITEMS.filter((item) => item.language === "de"),
@@ -28,13 +49,81 @@ describe("starter Shelf (#1378)", () => {
 		expect(
 			STARTER_SHELF_ITEMS.filter((item) => item.language === "nl"),
 		).toHaveLength(2);
+
+		// De kleine Johannes introduces Presto in Hoofdstuk 1 before Hoofdstuk 2 references him.
+		const johannes = STARTER_SHELF_ITEMS.find((item) =>
+			item.submissionKey.endsWith("de-kleine-johannes"),
+		);
+		expect(johannes?.scrolls).toHaveLength(2);
+		const chapter1 = johannes?.scrolls[0];
+		const chapter2 = johannes?.scrolls[1];
+		if (!chapter1 || !chapter2) {
+			throw new Error("Expected two chapters on De kleine Johannes.");
+		}
+		expect(buildStarterScroll(chapter1).sourceText).toContain("Presto");
+		expect(buildStarterScroll(chapter2).sourceText).toContain("Presto");
 	});
 
-	test("ensureStarterShelf seeds all 4 German and Dutch works through Intake with zero paid model calls", async () => {
+	test("pre-split starter Shelf data matches extractTextFile, splitScroll, and planTextFile output", () => {
+		for (const item of STARTER_SHELF_ITEMS) {
+			const displayTitle = shelfDisplayTitle(item);
+			const rawText = item.scrolls
+				.map((scroll) => buildStarterScroll(scroll).sourceText)
+				.join("\n\n");
+			const file = {
+				name: `${displayTitle}.txt`,
+				bytes: encoder.encode(rawText),
+				mimeType: "text/plain",
+			};
+
+			const extracted = extractTextFile(file);
+			const planned = planTextFile(file);
+			expect(planned.kind).toBe("Planned");
+			if (planned.kind !== "Planned") continue;
+
+			expect(extracted.contents).toHaveLength(1);
+			expect(planned.plan.sections).toEqual([
+				{ title: displayTitle, parent: null, order: 0 },
+			]);
+			expect(planned.plan.scrolls).toHaveLength(item.scrolls.length);
+
+			for (const [index, rawScroll] of item.scrolls.entries()) {
+				const built = buildStarterScroll(rawScroll);
+				const plannedScroll = planned.plan.scrolls[index];
+				if (!plannedScroll) {
+					throw new Error(
+						`Missing planned scroll ${index} for ${item.submissionKey}`,
+					);
+				}
+
+				expect(parseScroll(built.extractedText)).toEqual(
+					plannedScroll.extractedText,
+				);
+				expect(built.title).toBe(plannedScroll.title);
+				expect(built.sourceText).toBe(plannedScroll.sourceText);
+				expect(built.sentences).toEqual(plannedScroll.sentences);
+				expect(plannedScroll.sceneBreaks).toEqual([]);
+
+				const splitSentences = splitScroll(
+					built.extractedText,
+				).paragraphs.flatMap((paragraph) =>
+					paragraph.sentences.map(stitchedText),
+				);
+				expect(
+					built.sentences.map((sentence) => sentence.stitchedText),
+				).toEqual(splitSentences);
+			}
+		}
+	});
+
+	test("ensureStarterShelf seeds all 4 German and Dutch works with zero paid model calls", async () => {
 		const t = createTestConvex({ transactionLimits: true });
 
 		const first = await t.mutation(api.starterShelf.ensureStarterShelf, {});
-		expect(first).toEqual({ seeded: 4, total: 4 });
+		expect(first).toEqual({
+			seeded: STARTER_SHELF_COUNT,
+			total: STARTER_SHELF_COUNT,
+		});
 
 		const counts = await t.run(async (ctx) => ({
 			sections: await ctx.db.query("sections").collect(),
@@ -126,7 +215,7 @@ describe("starter Shelf (#1378)", () => {
 		expect(await snapshot()).toEqual(afterFirst);
 	});
 
-	test("library.list tags Shelf entries with shelf: true and language apart from user texts and fixtures", async () => {
+	test("library.list tags Shelf entries, resolves nested legacy Section language, and never evicts Shelf past 100 entries", async () => {
 		const t = createTestConvex();
 		await t.mutation(api.starterShelf.ensureStarterShelf, {});
 		const userScroll = await submitText(t, [["Haus", "."]], {
@@ -136,20 +225,52 @@ describe("starter Shelf (#1378)", () => {
 			submissionKey: "e2e:starter-shelf-check",
 		});
 
-		// A legacy Section with no explicit language field derives it from its first Scroll.
+		// A nested legacy Section (Book -> Empty Front + Part 1 -> SubPart -> Dutch Scroll)
+		// with no explicit language field derives "nl" recursively; an empty one stays undefined.
 		const legacyDutch = await submitText(t, [["Water", "."]], {
 			submissionKey: "text:v1:nl:Water.",
 		});
-		const legacySectionId = await t.run(async (ctx) => {
-			await ctx.db.patch(legacyDutch.scrollId, { language: "nl" });
-			const sectionId = await insertSection(ctx, { title: "Legacy NL" });
-			await ctx.db.patch(sectionId, { language: undefined });
-			await placeScroll(ctx, legacyDutch.scrollId, {
-				sectionId,
-				order: 0,
-			});
-			return sectionId;
-		});
+		const { nestedLegacySectionId, emptyLegacySectionId } = await t.run(
+			async (ctx) => {
+				await ctx.db.patch(legacyDutch.scrollId, { language: "nl" });
+				const bookId = await insertSection(ctx, {
+					title: "Nested Legacy NL",
+				});
+				const emptyFrontId = await insertSection(ctx, {
+					title: "Empty Front",
+					placement: { sectionId: bookId, order: 0 },
+				});
+				const partId = await insertSection(ctx, {
+					title: "Part 1",
+					placement: { sectionId: bookId, order: 1 },
+				});
+				const subPartId = await insertSection(ctx, {
+					title: "SubPart A",
+					placement: { sectionId: partId, order: 0 },
+				});
+				for (const id of [bookId, emptyFrontId, partId, subPartId]) {
+					await ctx.db.patch(id, { language: undefined });
+				}
+				await placeScroll(ctx, legacyDutch.scrollId, {
+					sectionId: subPartId,
+					order: 0,
+				});
+
+				const emptyBookId = await insertSection(ctx, {
+					title: "Empty Legacy",
+				});
+				const emptyChildId = await insertSection(ctx, {
+					title: "Empty Child",
+					placement: { sectionId: emptyBookId, order: 0 },
+				});
+				await ctx.db.patch(emptyBookId, { language: undefined });
+				await ctx.db.patch(emptyChildId, { language: undefined });
+				return {
+					nestedLegacySectionId: bookId,
+					emptyLegacySectionId: emptyBookId,
+				};
+			},
+		);
 
 		const listed = await t.query(api.library.list, { visitorId: VISITOR });
 		const shelfEntries = listed.filter(
@@ -171,7 +292,7 @@ describe("starter Shelf (#1378)", () => {
 			shelfEntries.find((entry) => entry.kind === "Section"),
 		).toMatchObject({
 			kind: "Section",
-			title: "De kleine Johannes — Frederik van Eeden",
+			title: "De kleine Johannes (Fragment) — Frederik van Eeden",
 			language: "nl",
 			shelf: true,
 		});
@@ -188,15 +309,20 @@ describe("starter Shelf (#1378)", () => {
 		expect(userEntry).not.toHaveProperty("shelf");
 		expect(userEntry).not.toHaveProperty("fixture");
 
-		const legacySectionEntry = storedEntries.find(
+		expect(
+			storedEntries.find(
+				(entry) =>
+					entry.kind === "Section" &&
+					entry.sectionId === nestedLegacySectionId,
+			),
+		).toMatchObject({ kind: "Section", language: "nl" });
+		const emptyLegacyEntry = storedEntries.find(
 			(entry) =>
-				entry.kind === "Section" && entry.sectionId === legacySectionId,
+				entry.kind === "Section" &&
+				entry.sectionId === emptyLegacySectionId,
 		);
-		expect(legacySectionEntry).toMatchObject({
-			kind: "Section",
-			language: "nl",
-		});
-		expect(legacySectionEntry).not.toHaveProperty("shelf");
+		expect(emptyLegacyEntry).toBeDefined();
+		expect(emptyLegacyEntry?.language).toBeUndefined();
 
 		expect(fixtureEntries).toEqual([
 			expect.objectContaining({
@@ -206,6 +332,37 @@ describe("starter Shelf (#1378)", () => {
 			}),
 		]);
 		expect(fixtureEntries[0]).not.toHaveProperty("shelf");
+
+		// Creating > 100 newer loose Scrolls and > 100 top-level Sections never evicts Shelf entries.
+		await t.run(async (ctx) => {
+			for (let index = 0; index < 105; index += 1) {
+				await ctx.db.insert("scrolls", {
+					language: "de",
+					submissionKey: `text:v1:bulk-${index}`,
+					sourceText: `Satz ${index}.`,
+				});
+				await insertSection(ctx, {
+					title: `AAA Bulk ${String(index).padStart(3, "0")}`,
+					language: "de",
+				});
+			}
+		});
+
+		const afterBulk = await t.query(api.library.list, {
+			visitorId: VISITOR,
+		});
+		const bulkShelf = afterBulk.filter(
+			(entry) => entry.shelf === true && !entry.fixture,
+		);
+		expect(bulkShelf).toHaveLength(4);
+		const bulkScrollIds = afterBulk
+			.filter((entry) => entry.kind === "Scroll")
+			.map((entry) => entry.scrollId);
+		expect(new Set(bulkScrollIds).size).toBe(bulkScrollIds.length);
+		const bulkSectionIds = afterBulk
+			.filter((entry) => entry.kind === "Section")
+			.map((entry) => entry.sectionId);
+		expect(new Set(bulkSectionIds).size).toBe(bulkSectionIds.length);
 	});
 
 	test("opening a Shelf Scroll and a Shelf Section chapter returns plain Sentences and unprocessed Folios", async () => {
@@ -254,7 +411,8 @@ describe("starter Shelf (#1378)", () => {
 		const johannesEntry = listed.find(
 			(entry) =>
 				entry.kind === "Section" &&
-				entry.title === "De kleine Johannes — Frederik van Eeden",
+				entry.title ===
+					"De kleine Johannes (Fragment) — Frederik van Eeden",
 		);
 		if (johannesEntry?.kind !== "Section") {
 			throw new Error("Expected De kleine Johannes Section in Shelf.");
@@ -295,5 +453,46 @@ describe("starter Shelf (#1378)", () => {
 		expect(chapter1Sentences?.every((sentence) => sentence.plain)).toBe(
 			true,
 		);
+	});
+
+	test("CodexEntryList renders language badge on Section entries when language is defined", () => {
+		const entries: readonly CodexEntry[] = [
+			{
+				kind: "Section",
+				sectionId: "section-nl" as Id<"sections">,
+				language: "nl",
+				title: "De kleine Johannes (Fragment) — Frederik van Eeden",
+				status: "NotStarted",
+				shelf: true,
+			},
+			{
+				kind: "Section",
+				sectionId: "section-unlabeled" as Id<"sections">,
+				title: "Legacy Without Language",
+				status: "InProgress",
+			},
+			{
+				kind: "Scroll",
+				scrollId: "scroll-de" as Id<"scrolls">,
+				language: "de",
+				title: "Vor dem Gesetz — Franz Kafka",
+				preview: "Vor dem Gesetz — Franz Kafka",
+				createdAt: 1,
+				status: "NotStarted",
+				shelf: true,
+			},
+		];
+
+		const markup = renderToStaticMarkup(
+			createElement(CodexEntryList, { entries, onOpen: () => {} }),
+		);
+		expect(markup).toContain(
+			'<abbr data-slot="scroll-language" title="Dutch" aria-label="Dutch" class="uppercase no-underline">nl</abbr>',
+		);
+		expect(markup).toContain(
+			'<abbr data-slot="scroll-language" title="German" aria-label="German" class="uppercase no-underline">de</abbr>',
+		);
+		// Exactly two language badges (one for the nl Section, one for the de Scroll, none for unlabeled Section).
+		expect(markup.match(/data-slot="scroll-language"/gu)).toHaveLength(2);
 	});
 });
