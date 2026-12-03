@@ -83,6 +83,7 @@ export const resetDemoTableNames = [
 	"surfaces",
 	"lemmas",
 	"pronounExplanations",
+	"ttsAudio",
 	"scrollProgress",
 	"sectionProgress",
 	"segments",
@@ -153,6 +154,15 @@ async function deleteTableBatch(ctx: MutationCtx, tableName: TableNames) {
 			page.flatMap((document) =>
 				"originalId" in document && document.originalId
 					? [ctx.storage.delete(document.originalId)]
+					: [],
+			),
+		);
+	// Cached TTS rows each own a synthesized audio blob (#1374).
+	if (tableName === "ttsAudio")
+		await Promise.all(
+			page.flatMap((document) =>
+				"storageId" in document && document.storageId
+					? [ctx.storage.delete(document.storageId)]
 					: [],
 			),
 		);

@@ -53,6 +53,14 @@ export const RATE_LIMITS = {
 		period: MINUTE,
 		shards: 10,
 	},
+	/** Shared TTS audio synthesis on cache miss only; cache hits are free. */
+	ttsSynthesis: { kind: "token bucket", rate: 30, period: MINUTE },
+	ttsSynthesisGlobal: {
+		kind: "token bucket",
+		rate: 300,
+		period: MINUTE,
+		shards: 10,
+	},
 } as const;
 
 const rateLimiter = new RateLimiter(components.rateLimiter, RATE_LIMITS);
@@ -62,7 +70,8 @@ type RateLimitedWork =
 	| "folioRequest"
 	| "segmentSelection"
 	| "pronounExplanation"
-	| "selectionTranslation";
+	| "selectionTranslation"
+	| "ttsSynthesis";
 
 /** What a Visitor over the limit reads, given how long to wait. */
 const overLimitMessage: Record<RateLimitedWork, (seconds: number) => string> = {
@@ -76,6 +85,8 @@ const overLimitMessage: Record<RateLimitedWork, (seconds: number) => string> = {
 		`Too many pronouns were explained recently; try again in ${seconds} seconds.`,
 	selectionTranslation: (seconds) =>
 		`Too many translations were requested recently; try again in ${seconds} seconds.`,
+	ttsSynthesis: (seconds) =>
+		`Too many audio requests were made recently; try again in ${seconds} seconds.`,
 };
 
 /**
@@ -124,5 +135,17 @@ export const consumeSelectionTranslation = internalMutation({
 	handler: (ctx, { visitorId }) => {
 		assertIdentifier(visitorId, "visitorId");
 		return consumeRateLimit(ctx, "selectionTranslation", visitorId);
+	},
+});
+
+export const consumeTtsSynthesis = internalMutation({
+	args: { visitorId: v.string() },
+	returns: v.union(
+		v.object({ ok: v.literal(true) }),
+		v.object({ ok: v.literal(false), message: v.string() }),
+	),
+	handler: (ctx, { visitorId }) => {
+		assertIdentifier(visitorId, "visitorId");
+		return consumeRateLimit(ctx, "ttsSynthesis", visitorId);
 	},
 });

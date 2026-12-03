@@ -7,6 +7,7 @@ import { lunaAheadBatchTables } from "./model/tables/lunaAheadBatches";
 import { relationPublicationTables } from "./model/tables/relationPublication";
 import { resolutionTables } from "./model/tables/resolution";
 import { scrollTables } from "./model/tables/scrolls";
+import { ttsTables } from "./model/tables/tts";
 import { visitorTables } from "./model/tables/visitors";
 
 /** Each domain's tables live in `model/tables/`; this composes them. */
@@ -20,4 +21,5 @@ export default defineSchema({
 	...resolutionTables,
 	...lunaAheadBatchTables,
 	...explanationTables,
+	...ttsTables,
 });

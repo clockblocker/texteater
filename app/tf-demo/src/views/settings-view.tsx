@@ -17,6 +17,7 @@ import {
 } from "lego";
 import { DataControls } from "@/components/data-controls";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
+import { useAudioPreferences } from "@/lib/audio-preferences";
 import { useMotionPreference } from "@/lib/motion-preference";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
@@ -52,6 +53,19 @@ export function SettingsView() {
 					<CardContent className="grid gap-4">
 						<ThemeSettings />
 						<MotionSettings />
+					</CardContent>
+				</Card>
+
+				<Card>
+					<CardHeader>
+						<CardTitle>Audio</CardTitle>
+						<CardDescription>
+							Choose how pronunciation audio plays in this
+							browser.
+						</CardDescription>
+					</CardHeader>
+					<CardContent className="grid gap-4">
+						<AudioSettings />
 					</CardContent>
 				</Card>
 
@@ -145,6 +159,28 @@ function ThemeSettings() {
 					onCheckedChange={(checked) =>
 						setTheme(checked ? "dark" : "light")
 					}
+				/>
+			</Field>
+		</FieldLabel>
+	);
+}
+
+function AudioSettings() {
+	const { speakOnClick, setSpeakOnClick } = useAudioPreferences();
+
+	return (
+		<FieldLabel htmlFor="speak-word-on-click">
+			<Field orientation="horizontal">
+				<FieldContent>
+					<FieldTitle>Speak word on click</FieldTitle>
+					<FieldDescription>
+						Automatically pronounce a word when its Note opens.
+					</FieldDescription>
+				</FieldContent>
+				<Switch
+					id="speak-word-on-click"
+					checked={speakOnClick}
+					onCheckedChange={setSpeakOnClick}
 				/>
 			</Field>
 		</FieldLabel>

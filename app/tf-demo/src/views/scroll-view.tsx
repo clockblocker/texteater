@@ -2,7 +2,7 @@ import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
 import { Button, NoteLinesSkeleton } from "lego";
-import { BookOpenIcon } from "lucide-react";
+import { BookOpenIcon, Loader2Icon, Volume2Icon } from "lucide-react";
 import {
 	type ComponentProps,
 	Fragment,
@@ -17,6 +17,12 @@ import {
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { usePendingAction } from "@/hooks/use-pending-action";
 import { useSegmentSelection } from "@/hooks/use-segment-selection";
+import {
+	SENTENCE_TTS_BUTTON_CLASS,
+	SENTENCE_TTS_TONE_CLASSES,
+	ttsControlLabel,
+	useTtsPlayer,
+} from "@/hooks/use-tts-player";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { FolioRequest, folioOpenings } from "@/views/folio-request";
 import { NotFoundView } from "@/views/not-found-view";
@@ -33,6 +39,7 @@ import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { useGroundPlace } from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
+import { isTtsLanguage, type TtsLanguage } from "../../shared/spoken-citation";
 import {
 	isScrollLanguage,
 	type ScrollLanguage,
@@ -391,6 +398,7 @@ export function SentenceList({
 	/** The occurrence Go to source lands on: its Sentence is scrolled to once, its members lit. */
 	focus?: OccurrenceFocus | null;
 }) {
+	const tts = useTtsPlayer();
 	const sentenceElements = useRef(new Map<string, HTMLParagraphElement>());
 	const focusSentenceId = focus?.sentenceId ?? null;
 	const landed = useRef<string | null>(null);
@@ -461,9 +469,21 @@ export function SentenceList({
 								{paragraph[0].heading}
 							</h2>
 						) : null}
-						{paragraph.map((sentence, index) => (
-							<Fragment key={sentence.sentenceId}>
-								{index > 0 ? " " : null}
+						{paragraph.map((sentence, index) => {
+							const lang =
+								sentence.language &&
+								sentence.language !== "other"
+									? sentence.language
+									: scrollTargetLanguage;
+							const speakLang =
+								tts.available &&
+								!sentence.plain &&
+								lang &&
+								isTtsLanguage(lang) &&
+								sentence.stitchedText.trim().length > 0
+									? lang
+									: null;
+							const sentenceNode = (
 								<ReaderSentence
 									sentence={sentence}
 									scrollTargetLanguage={scrollTargetLanguage}
@@ -488,12 +508,75 @@ export function SentenceList({
 										}
 									}}
 								/>
-							</Fragment>
-						))}
+							);
+							return (
+								<Fragment key={sentence.sentenceId}>
+									{index > 0 ? " " : null}
+									{speakLang ? (
+										<div className="group/s inline">
+											{sentenceNode}
+											<SentenceAudioButton
+												language={speakLang}
+												text={sentence.stitchedText}
+												tts={tts}
+											/>
+										</div>
+									) : (
+										sentenceNode
+									)}
+								</Fragment>
+							);
+						})}
 					</section>
 				);
 			})}
+			{tts.status === "error" &&
+			tts.error &&
+			tts.activeKey?.includes(":sentence:") ? (
+				<p role="status" className="text-xs text-destructive">
+					{tts.error}
+				</p>
+			) : null}
 		</article>
+	);
+}
+
+function SentenceAudioButton({
+	language,
+	text,
+	tts,
+}: {
+	readonly language: TtsLanguage;
+	readonly text: string;
+	readonly tts: ReturnType<typeof useTtsPlayer>;
+}) {
+	const req = { language, scope: "sentence" as const, text };
+	const status = tts.statusFor(req);
+	const label = ttsControlLabel(status, "sentence");
+	return (
+		<button
+			type="button"
+			data-slot="tts-sentence-button"
+			data-state={status}
+			aria-label={label}
+			aria-pressed={status === "loading" || status === "playing"}
+			title={tts.errorFor(req) ?? label}
+			onPointerDown={(e) => e.stopPropagation()}
+			onClick={(e) => {
+				e.stopPropagation();
+				void tts.toggle(req);
+			}}
+			className={`${SENTENCE_TTS_BUTTON_CLASS} ${SENTENCE_TTS_TONE_CLASSES[status]}`}
+		>
+			{status === "loading" ? (
+				<Loader2Icon
+					aria-hidden="true"
+					className="animate-spin motion-reduce:animate-none"
+				/>
+			) : (
+				<Volume2Icon aria-hidden="true" />
+			)}
+		</button>
 	);
 }
 

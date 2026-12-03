@@ -9,6 +9,13 @@ import type { NoteDataFor } from "./data";
 type SourceContext = NoteDataFor<"Reading">["sourceContexts"]["page"][number];
 type ShadowNoteReferrer = NoteDataFor<"Shadow">["references"]["page"][number];
 
+/** Target handed to the reader's pronoun explainer from a Reading or Attestation Note. */
+export type PronounExplainTarget = {
+	readonly sentenceId: string;
+	readonly pronoun: readonly number[];
+	readonly segmentIndex: number;
+};
+
 export type ReadingPresentationCapabilities = {
 	readonly grammaticalAlternatives?: {
 		readonly follow: (readingKey: string) => Promise<void>;
@@ -34,6 +41,8 @@ export type ReadingPresentationCapabilities = {
 	 * like the reader's. Only a Sheet offers this; a Card leaves it undefined.
 	 */
 	readonly definition?: DefinitionCapabilities;
+	/** Triggers sticky pronoun pen marks in the open reader for one quoted occurrence. */
+	readonly explainPronoun?: (target: PronounExplainTarget) => void;
 	readonly follow: (
 		target: WorkspaceTarget,
 		presentationContext?: NotePresentationContext,
@@ -63,6 +72,8 @@ export type RoutePresentationCapabilities = {
 		readonly error: string | null;
 		readonly loadMore: (() => Promise<void>) | null;
 	};
+	/** Triggers sticky pronoun pen marks in the open reader for one quoted occurrence. */
+	readonly explainPronoun?: (target: PronounExplainTarget) => void;
 	readonly follow: (
 		target: WorkspaceTarget,
 		presentationContext?: NotePresentationContext,

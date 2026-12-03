@@ -7,9 +7,18 @@ import {
 	NoteTitleLink,
 	NoteTitleRow,
 } from "lego";
+import { ExternalLinkIcon, Loader2Icon, Volume2Icon } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { ttsControlLabel, useTtsPlayer } from "@/hooks/use-tts-player";
 import type { Id } from "../../../../../../../convex/_generated/dataModel";
 import { coreGender } from "../../../../../../../shared/grammatical-gender";
+import {
+	isTtsLanguage,
+	spokenCitationFor,
+	type TtsLanguage,
+	youglishHref,
+	youglishLabel,
+} from "../../../../../../../shared/spoken-citation";
 import { formatLemmaMetadata } from "../../../../caption/metadata";
 import type { ReadingPresentationCapabilities } from "../../../../note/capabilities";
 import type { ReadingNotePending } from "../../../../note/data";
@@ -63,11 +72,24 @@ export function ReadingHeading({
 	title?: ReactNode;
 }) {
 	const id = useId();
+	const tts = useTtsPlayer();
 	const { lemma } = note.reading;
 	const gender = coreGender(lemma);
 	const pending = note.pending;
 	const cited = citationText(citation);
 	const headword = title ?? cited;
+	const ttsLanguage =
+		!pending && isTtsLanguage(lemma.language) ? lemma.language : null;
+	const spoken = ttsLanguage ? spokenCitationFor(lemma, cited) : "";
+	const ttsRequest =
+		ttsLanguage && spoken.length > 0
+			? {
+					language: ttsLanguage,
+					scope: "citation" as const,
+					text: spoken,
+				}
+			: null;
+	const ttsError = ttsRequest ? tts.errorFor(ttsRequest) : null;
 	return (
 		<header>
 			<NoteTitleRow>
@@ -127,8 +149,142 @@ export function ReadingHeading({
 				note.knowledge.transcription ? (
 					<Ipa transcription={note.knowledge.transcription} />
 				) : null}
+				{ttsLanguage ? (
+					<ReadingHeadingAudioControls
+						tts={tts}
+						ttsLanguage={ttsLanguage}
+						cited={cited}
+						spoken={spoken}
+						ttsRequest={ttsRequest}
+						showYouglish={
+							capabilities.presentation === "Sheet" &&
+							cited.trim().length > 0
+						}
+					/>
+				) : null}
 			</NoteTitleRow>
+			{ttsError ? (
+				<p
+					role="status"
+					className="mt-1 text-xs leading-snug text-destructive"
+				>
+					{ttsError}
+				</p>
+			) : null}
 		</header>
+	);
+}
+
+function ReadingHeadingAudioControls({
+	tts,
+	ttsLanguage,
+	cited,
+	spoken,
+	ttsRequest,
+	showYouglish,
+}: {
+	readonly tts: ReturnType<typeof useTtsPlayer>;
+	readonly ttsLanguage: TtsLanguage;
+	readonly cited: string;
+	readonly spoken: string;
+	readonly ttsRequest: {
+		readonly language: TtsLanguage;
+		readonly scope: "citation";
+		readonly text: string;
+	} | null;
+	readonly showYouglish: boolean;
+}) {
+	const showSpeaker = tts.available && ttsRequest !== null;
+	if (!showSpeaker && !showYouglish) return null;
+
+	return (
+		<span
+			data-slot="reading-heading-audio"
+			className="inline-flex shrink-0 self-center items-center gap-1.5"
+		>
+			{showSpeaker && ttsRequest ? (
+				<CitationSpeakerButton
+					tts={tts}
+					spoken={spoken}
+					request={ttsRequest}
+				/>
+			) : null}
+			{showYouglish ? (
+				<a
+					href={youglishHref(cited, ttsLanguage)}
+					target="_blank"
+					rel="noopener noreferrer"
+					aria-label={youglishLabel(cited, ttsLanguage)}
+					data-slot="youglish-link"
+					onPointerDown={(event) => {
+						event.stopPropagation();
+					}}
+					onClick={(event) => {
+						event.stopPropagation();
+					}}
+					className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-sm px-1 py-0.5 text-xs leading-none font-normal tracking-normal text-ink-faint transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+				>
+					<span>YouGlish</span>
+					<ExternalLinkIcon
+						aria-hidden="true"
+						className="size-3 stroke-[1.75]"
+					/>
+				</a>
+			) : null}
+		</span>
+	);
+}
+
+function CitationSpeakerButton({
+	tts,
+	spoken,
+	request,
+}: {
+	readonly tts: ReturnType<typeof useTtsPlayer>;
+	readonly spoken: string;
+	readonly request: {
+		readonly language: TtsLanguage;
+		readonly scope: "citation";
+		readonly text: string;
+	};
+}) {
+	const status = tts.statusFor(request);
+	const error = tts.errorFor(request);
+	const label = ttsControlLabel(status, spoken);
+
+	return (
+		<button
+			type="button"
+			data-slot="tts-citation-button"
+			data-state={status}
+			aria-label={label}
+			aria-pressed={status === "playing" || status === "loading"}
+			title={error ?? label}
+			onPointerDown={(event) => {
+				event.stopPropagation();
+			}}
+			onClick={(event) => {
+				event.stopPropagation();
+				void tts.toggle(request);
+			}}
+			className={cn(
+				"relative inline-flex size-5 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-md border-0 bg-transparent p-0 transition-[color,background-color,transform] duration-150 after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 active:scale-[0.95] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-3.5 [&_svg]:stroke-[1.75]",
+				status === "playing"
+					? "bg-raised text-link"
+					: status === "error"
+						? "text-destructive"
+						: "text-ink-muted",
+			)}
+		>
+			{status === "loading" ? (
+				<Loader2Icon
+					aria-hidden="true"
+					className="animate-spin motion-reduce:animate-none"
+				/>
+			) : (
+				<Volume2Icon aria-hidden="true" />
+			)}
+		</button>
 	);
 }
 

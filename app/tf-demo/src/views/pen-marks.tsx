@@ -14,7 +14,9 @@ import type { ExplanationStatus } from "@/views/pronoun-explainer";
 import {
 	type ExplainerTarget,
 	shownPronounAtom,
+	stickyPronounAtom,
 } from "@/views/pronoun-explainer-atoms";
+import { unitKey } from "../../shared/pronoun-explanation";
 
 type Antecedents = Extract<
 	ExplanationStatus,
@@ -98,12 +100,20 @@ export function PenMarks({
 	) => ExplanationStatus;
 }) {
 	const shown = useAtomValue(shownPronounAtom);
+	const sticky = useAtomValue(stickyPronounAtom);
+	const isSticky =
+		shown !== null &&
+		sticky !== null &&
+		shown.sentenceId === sticky.sentenceId &&
+		shown.segmentIndex === sticky.segmentIndex &&
+		unitKey(shown.pronoun) === unitKey(sticky.pronoun);
 	const status = shown ? statusOf(shown.sentenceId, shown.pronoun) : null;
 	const antecedents =
 		status?.state === "Resolved" ? status.antecedents : null;
 	const [geometry, setGeometry] = useState<Geometry | null>(null);
 	const clipId = useId();
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- measures DOM segment rects and tracks scroll/resize to position the SVG pen-marks overlay
 	useLayoutEffect(() => {
 		const root = reader.current;
 		if (!shown || !antecedents?.length || !root) {
@@ -136,6 +146,7 @@ export function PenMarks({
 		<svg
 			aria-hidden="true"
 			data-slot="pen-marks"
+			data-sticky={isSticky ? "true" : undefined}
 			className="pointer-events-none fixed inset-0 z-50 size-full"
 		>
 			<defs>

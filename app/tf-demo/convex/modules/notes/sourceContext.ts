@@ -22,7 +22,7 @@ import { loadReflexiveSlot, reflexiveSlotValidator } from "./readingReflexive";
 import { unitReadingEmojiDescription } from "./unitReadingFamilies";
 
 /** Where a source Sentence lives: a Visitor-submitted Scroll or one Reading's Definition. */
-export const sourceOriginValidator = v.union(
+const sourceOriginValidator = v.union(
 	v.object({ kind: v.literal("Scroll") }),
 	v.object({
 		kind: v.literal("Definition"),
@@ -38,18 +38,37 @@ export const sourceOriginValidator = v.union(
  * The Scroll that shows the occurrence in place: a Visitor-submitted Scroll or a
  * Definition Text alike (tf-demo ADR 0005).
  */
-export const sourceTargetValidator = v.object({
+const sourceTargetValidator = v.object({
 	kind: v.literal("Scroll"),
 	scrollId: v.id("scrolls"),
 	focusAttestationId: v.id("attestations"),
 	title: v.string(),
 });
 
-export const sourceSegmentValidator = v.object({
+const sourceSegmentValidator = v.object({
 	kind: segmentKindValidator,
 	text: v.string(),
 	gender: v.optional(grammaticalGenderValidator),
 });
+
+/** Shared validator fields for every quoted occurrence source across Reading and Attestation Notes. */
+export const occurrenceSourceFields = {
+	scrollId: v.id("scrolls"),
+	sentenceId: v.optional(v.id("sentences")),
+	sentencePosition: v.number(),
+	sentenceSnippet: v.string(),
+	segments: v.array(sourceSegmentValidator),
+	memberSegmentIndices: v.array(v.number()),
+	origin: sourceOriginValidator,
+	target: sourceTargetValidator,
+};
+
+/** Keeps `sentenceId` optional in inferred types for manual test fixtures while always populating it. */
+function optionalSentenceId(sentenceId: Id<"sentences">): {
+	sentenceId?: Id<"sentences">;
+} {
+	return { sentenceId };
+}
 
 export type SourceOrigin =
 	| { readonly kind: "Scroll" }
@@ -146,6 +165,7 @@ export async function projectOccurrenceSource(
 	if (!origin) return null;
 	return {
 		scrollId: scroll._id,
+		...optionalSentenceId(sentence._id),
 		sentencePosition: sentence.position,
 		sentenceSnippet: sentence.stitchedText,
 		segments: segments.map(

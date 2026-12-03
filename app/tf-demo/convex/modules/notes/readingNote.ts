@@ -4,7 +4,7 @@ import { normalizeForm } from "dumling";
 import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
 import type { SupportedTargetLanguage } from "../../../shared/supported-target-language";
-import type { Id } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { findDefinitionText } from "../../model/definitionTexts";
 import { loadCompleteOccurrenceMembers } from "../../model/occurrenceAttestations";
@@ -45,19 +45,21 @@ import {
 } from "./relations";
 import { unitShadowProjectionValidator } from "./shadowNote";
 import {
+	occurrenceSourceFields,
 	projectOccurrenceSource,
-	type SourceOrigin,
-	type SourceTarget,
-	sourceOriginValidator,
-	sourceSegmentValidator,
-	sourceTargetValidator,
 } from "./sourceContext";
 import type { UnitReadingFamily } from "./unitReadingFamilies";
 
-const MAX_PENDING_RELATIONS_PER_READING_NOTE = 100;
-const MAX_STRUCTURAL_REFERENCES_PER_READING_NOTE = 200;
-const MAX_VISITOR_ENCOUNTERS_FOR_VALENCY = 100;
+const MAX_PENDING_RELATIONS = 100;
+const MAX_STRUCTURAL_REFERENCES = 200;
+const MAX_VISITOR_ENCOUNTERS = 100;
 const SOURCE_CONTEXT_PAGE_SIZE = 6;
+
+const encounterSummaryValidator = v.object({
+	count: v.number(),
+	scrollCount: v.number(),
+	capped: v.boolean(),
+});
 
 const readingNoteLemmaValidator = v.object({
 	unitKind: v.literal("Lemma"),
@@ -95,14 +97,8 @@ export const sourceContextPageValidator = v.object({
 	page: v.array(
 		v.object({
 			attestationId: v.id("attestations"),
-			scrollId: v.id("scrolls"),
-			sentencePosition: v.number(),
-			sentenceSnippet: v.string(),
-			segments: v.array(sourceSegmentValidator),
-			memberSegmentIndices: v.array(v.number()),
+			...occurrenceSourceFields,
 			memberTexts: v.array(v.string()),
-			origin: sourceOriginValidator,
-			target: sourceTargetValidator,
 			/** The case an ADP occurrence's complement took (ADR 0053). */
 			realizedCase: v.optional(governedCaseValidator),
 		}),
@@ -158,23 +154,13 @@ export const readingNoteValidator = v.object({
 		}),
 	),
 	sourceContexts: sourceContextPageValidator,
+	/** How many times and across how many Scrolls this Visitor met this Reading. */
+	encounterSummary: v.optional(encounterSummaryValidator),
 });
 
-export type SourceContextProjection = {
-	readonly attestationId: Id<"attestations">;
-	readonly scrollId: Id<"scrolls">;
-	readonly sentencePosition: number;
-	readonly sentenceSnippet: string;
-	/** Every Segment of the source Sentence, in order, so members render by index. */
-	readonly segments: Infer<typeof sourceSegmentValidator>[];
-	readonly memberSegmentIndices: number[];
-	/** Attested text of each member Segment, in sentence order. */
-	readonly memberTexts: string[];
-	readonly origin: SourceOrigin;
-	readonly target: SourceTarget;
-	/** The case an ADP occurrence's complement took (ADR 0053). */
-	readonly realizedCase?: Infer<typeof governedCaseValidator>;
-};
+export type SourceContextProjection = Infer<
+	typeof sourceContextPageValidator
+>["page"][number];
 
 async function loadUnitReading(ctx: QueryCtx, readingIdValue: string) {
 	const readingId = ctx.db.normalizeId("readings", readingIdValue);
@@ -206,7 +192,7 @@ export async function loadUnitReadingNote(
 		attempts,
 		personalAnnotation,
 		definitionTextRow,
-		visitorValency,
+		visitorHistory,
 	] = await Promise.all([
 		ctx.db
 			.query("accumulatedKnowledge")
@@ -221,7 +207,7 @@ export async function loadUnitReadingNote(
 			.withIndex("by_source_reading_key", (q) =>
 				q.eq("sourceReadingKey", reading.readingKey),
 			)
-			.take(MAX_PENDING_RELATIONS_PER_READING_NOTE + 1),
+			.take(MAX_PENDING_RELATIONS + 1),
 		loadStructuralReferencesForReading(ctx, reading.readingKey),
 		loadSourceContextPage(ctx, reading._id, reading.readingKey, visitorId),
 		ctx.db
@@ -233,11 +219,11 @@ export async function loadUnitReadingNote(
 			.take(20),
 		loadPersonalAnnotation(ctx, visitorId, reading._id),
 		findDefinitionText(ctx, reading.readingKey),
-		loadVisitorRealizedValency(ctx, reading._id, visitorId),
+		loadVisitorEncounterHistory(ctx, reading._id, visitorId),
 	]);
-	if (pendingRelations.length > MAX_PENDING_RELATIONS_PER_READING_NOTE) {
+	if (pendingRelations.length > MAX_PENDING_RELATIONS) {
 		throw new Error(
-			`A Reading Note supports at most ${MAX_PENDING_RELATIONS_PER_READING_NOTE} pending Semantic Relations.`,
+			`A Reading Note supports at most ${MAX_PENDING_RELATIONS} pending Semantic Relations.`,
 		);
 	}
 
@@ -250,10 +236,10 @@ export async function loadUnitReadingNote(
 	// recorded on their Attestations, falling back to the Reading's stored
 	// patterns otherwise (ADR 0034).
 	const knowledge =
-		visitorValency.length > 0
+		visitorHistory.realizedValency.length > 0
 			? projectReadingKnowledge(readingValue, {
 					...storedKnowledge,
-					valency: visitorValency,
+					valency: visitorHistory.realizedValency,
 				})
 			: storedKnowledge;
 	const [sourceLinks, breakdown, definitionText] = await Promise.all([
@@ -318,37 +304,58 @@ export async function loadUnitReadingNote(
 		pendingRelations: projectPendingRelations(pendingRelations),
 		structuralReferences: structuralReferencesResult.projected,
 		sourceContexts,
+		...optionalEncounterSummary(visitorHistory.encounterSummary),
 	};
 }
 
+/** Keeps `encounterSummary` optional in inferred types while always populating it. */
+function optionalEncounterSummary(
+	summary: Infer<typeof encounterSummaryValidator>,
+): { encounterSummary?: Infer<typeof encounterSummaryValidator> } {
+	return { encounterSummary: summary };
+}
+
 /**
- * Distinct concrete Valency Patterns realized across this Visitor's own
- * Encounters of the Reading, in encounter arrival order (ADR 0034).
+ * This Visitor's encounter summary (deduplicated by occurrence) and realized
+ * Valency Patterns (ADR 0034) for one Reading, read in one bounded scan.
  */
-async function loadVisitorRealizedValency(
+async function loadVisitorEncounterHistory(
 	ctx: QueryCtx,
 	readingId: Id<"readings">,
 	visitorId: string,
-): Promise<unknown[]> {
+) {
 	const encounters = await ctx.db
 		.query("visitorEncounters")
 		.withIndex("by_visitor_id_and_reading_id", (q) =>
 			q.eq("visitorId", visitorId).eq("readingId", readingId),
 		)
 		.order("asc")
-		.take(MAX_VISITOR_ENCOUNTERS_FOR_VALENCY);
-	const attestationIds = [
-		...new Set(
-			encounters.flatMap(({ attestationId }) =>
-				attestationId ? [attestationId] : [],
-			),
-		),
-	];
-	if (attestationIds.length === 0) return [];
+		.take(MAX_VISITOR_ENCOUNTERS + 1);
+	const capped = encounters.length > MAX_VISITOR_ENCOUNTERS;
+	const sampled = capped
+		? encounters.slice(0, MAX_VISITOR_ENCOUNTERS)
+		: encounters;
+	const occurrenceKeys = new Set<string>();
+	const scrollIds = new Set<Id<"scrolls">>();
+	const attestationIds = new Set<Id<"attestations">>();
+	for (const encounter of sampled) {
+		occurrenceKeys.add(encounter.attestationId ?? encounter.segmentId);
+		scrollIds.add(encounter.scrollId);
+		if (encounter.attestationId)
+			attestationIds.add(encounter.attestationId);
+	}
+	const encounterSummary = {
+		count: occurrenceKeys.size,
+		scrollCount: scrollIds.size,
+		capped,
+	};
+	if (attestationIds.size === 0) {
+		return { encounterSummary, realizedValency: [] as unknown[] };
+	}
 	const attestations = await Promise.all(
-		attestationIds.map((attestationId) => ctx.db.get(attestationId)),
+		[...attestationIds].map((id) => ctx.db.get(id)),
 	);
-	const patterns: unknown[] = [];
+	const realizedValency: unknown[] = [];
 	const seen = new Set<string>();
 	for (const attestation of attestations) {
 		const pattern = attestation?.realizedValencyPattern;
@@ -356,9 +363,9 @@ async function loadVisitorRealizedValency(
 		const key = canonicalJson(pattern);
 		if (seen.has(key)) continue;
 		seen.add(key);
-		patterns.push(pattern);
+		realizedValency.push(pattern);
 	}
-	return patterns;
+	return { encounterSummary, realizedValency };
 }
 
 /**
@@ -490,55 +497,26 @@ type ReadingNoteIdentity<Value extends SupportedUnitReading> =
 			}>
 		: never;
 
-function withReadingNoteIdentity<Value extends SupportedUnitReading>(
-	value: Value,
-	identity: {
-		readonly readingId: Id<"readings">;
-		readonly readingKey: string;
-		readonly lemmaKey: string;
-		readonly lemmaId: Id<"lemmas">;
-	},
-): ReadingNoteIdentity<Value> {
-	return {
-		ownerKind: "Reading",
-		ownerKey: identity.readingKey,
-		readingId: identity.readingId,
-		...value,
-		lemma: {
-			ownerKind: "Lemma",
-			ownerKey: identity.lemmaKey,
-			lemmaId: identity.lemmaId,
-			...value.lemma,
-		},
-	} as unknown as ReadingNoteIdentity<Value>;
-}
-
 function projectReadingIdentity(
-	reading: {
-		readonly _id: Id<"readings">;
-		readonly readingKey: string;
-		readonly emojiDescription?: string;
-	},
-	lemma: {
-		readonly _id: Id<"lemmas">;
-		readonly lemmaKey: string;
-		readonly language: string;
-		readonly family: string;
-		readonly kind: string;
-		readonly canonicalForm: string;
-		readonly coreFeatures: unknown;
-	},
+	reading: Doc<"readings">,
+	lemma: Doc<"lemmas">,
 ): ReadingNoteIdentity<SupportedUnitReading> {
 	if (!isUnitReadingFamily(lemma.family)) {
 		throw new Error(`Unsupported Unit Reading family: ${lemma.family}.`);
 	}
-	const readingValue = projectReadingValue(reading, lemma);
-	return withReadingNoteIdentity(readingValue as SupportedUnitReading, {
+	const value = projectReadingValue(reading, lemma) as SupportedUnitReading;
+	return {
+		ownerKind: "Reading",
+		ownerKey: reading.readingKey,
 		readingId: reading._id,
-		readingKey: reading.readingKey,
-		lemmaKey: lemma.lemmaKey,
-		lemmaId: lemma._id,
-	});
+		...value,
+		lemma: {
+			ownerKind: "Lemma",
+			ownerKey: lemma.lemmaKey,
+			lemmaId: lemma._id,
+			...value.lemma,
+		},
+	} as unknown as ReadingNoteIdentity<SupportedUnitReading>;
 }
 
 function withResolvedSemanticRelations(
@@ -561,10 +539,10 @@ async function loadStructuralReferencesForReading(
 		.withIndex("by_owner_reading_key", (q) =>
 			q.eq("ownerReadingKey", ownerReadingKey),
 		)
-		.take(MAX_STRUCTURAL_REFERENCES_PER_READING_NOTE + 1);
-	if (rows.length > MAX_STRUCTURAL_REFERENCES_PER_READING_NOTE) {
+		.take(MAX_STRUCTURAL_REFERENCES + 1);
+	if (rows.length > MAX_STRUCTURAL_REFERENCES) {
 		throw new Error(
-			`A Reading Note supports at most ${MAX_STRUCTURAL_REFERENCES_PER_READING_NOTE} structural Shadow references.`,
+			`A Reading Note supports at most ${MAX_STRUCTURAL_REFERENCES} structural Shadow references.`,
 		);
 	}
 	const shadows = await Promise.all(

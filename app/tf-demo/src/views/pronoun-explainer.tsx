@@ -1,15 +1,19 @@
 import { convexQuery } from "@convex-dev/react-query";
-import { useAtomSet } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
 	createContext,
+	type MouseEvent as ReactMouseEvent,
 	type ReactNode,
+	type PointerEvent as ReactPointerEvent,
 	type RefObject,
 	useCallback,
 	useContext,
+	useEffect,
 	useMemo,
+	useRef,
 	useState,
 } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
@@ -17,7 +21,9 @@ import { visitorErrorMessage } from "@/lib/visitor-error";
 import { PenMarks } from "@/views/pen-marks";
 import {
 	type ExplainerTarget,
+	explainPronounRequestAtom,
 	pinnedPronounAtom,
+	stickyPronounAtom,
 } from "@/views/pronoun-explainer-atoms";
 import { api } from "../../convex/_generated/api";
 import { unitKey } from "../../shared/pronoun-explanation";
@@ -42,7 +48,10 @@ type ScrollExplainer = {
 		sentenceId: string,
 		pronoun: readonly number[],
 	) => ExplanationStatus;
-	readonly explain: (target: ExplainerTarget) => void;
+	readonly explain: (
+		target: ExplainerTarget,
+		options?: { readonly sticky?: boolean },
+	) => void;
 };
 
 const ScrollExplainerContext = createContext<ScrollExplainer | null>(null);
@@ -55,12 +64,22 @@ export function useScrollExplainer(): ScrollExplainer | null {
 const keyOf = (sentenceId: string, pronoun: readonly number[]) =>
 	`${sentenceId}:${unitKey(pronoun)}`;
 
+const escapeAttr = (value: string) =>
+	typeof CSS !== "undefined" && typeof CSS.escape === "function"
+		? CSS.escape(value)
+		: value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+
+const findSentenceElement = (root: HTMLElement, sentenceId: string) =>
+	root.querySelector<HTMLElement>(
+		`[data-sentence="${escapeAttr(sentenceId)}"]`,
+	);
+
 /**
  * The pronoun explainer of one Scroll's reader: its Sentences' pronouns
- * explain on a click with the Explainer Modifier held, and the shown
- * pronoun's Antecedents get pen marks over `reader`. Explanations are
- * shared: every Visitor reads the stored ones, and a click asks only for
- * one nobody has.
+ * explain on a click with the Explainer Modifier held, on touch long-press,
+ * or from a Note's "Refers to…" action, and the shown pronoun's Antecedents
+ * get pen marks over `reader`. Explanations are shared: every Visitor reads
+ * the stored ones, and a click asks only for one nobody has.
  */
 export function PronounExplainer({
 	scrollId,
@@ -80,6 +99,12 @@ export function PronounExplainer({
 		api.resolutionInspection.recordSelectionTiming,
 	);
 	const pin = useAtomSet(pinnedPronounAtom);
+	const sticky = useAtomValue(stickyPronounAtom);
+	const setSticky = useAtomSet(stickyPronounAtom);
+	const explainRequest = useAtomValue(explainPronounRequestAtom);
+	const setExplainRequest = useAtomSet(explainPronounRequestAtom);
+	const lastHandledNonceRef = useRef<number | null>(null);
+	const ownsStickyRef = useRef(false);
 	// A refusal is this Visitor's alone, so it stays here, by pronoun.
 	const [refusals, setRefusals] = useState<ReadonlyMap<string, string>>(
 		() => new Map(),
@@ -121,8 +146,13 @@ export function PronounExplainer({
 		};
 		return {
 			statusOf,
-			explain: (target) => {
-				pin(target);
+			explain: (target, options) => {
+				if (options?.sticky) {
+					setSticky(target);
+				} else {
+					setSticky(null);
+					pin(target);
+				}
 				const key = keyOf(target.sentenceId, target.pronoun);
 				if (stored.get(key)?.state === "Resolved") return;
 				refuse(key, null);
@@ -167,9 +197,94 @@ export function PronounExplainer({
 		refusals,
 		refuse,
 		request,
+		setSticky,
 		stored,
 		visitorId,
 	]);
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- subscribes to cross-tree pronoun explain requests from Deck Cards/Sheets targeting a Sentence in this Scroll
+	useEffect(() => {
+		void children;
+		if (!explainRequest) return;
+		if (lastHandledNonceRef.current === explainRequest.nonce) return;
+		const root = reader.current;
+		if (!root) return;
+		const sentenceEl = findSentenceElement(root, explainRequest.sentenceId);
+		if (!sentenceEl) return;
+		lastHandledNonceRef.current = explainRequest.nonce;
+		const scroller = root.closest<HTMLElement>("[data-scroller]") ?? root;
+		const scrollerRect = scroller.getBoundingClientRect();
+		const sentenceRect = sentenceEl.getBoundingClientRect();
+		if (
+			scrollerRect.height > 0 &&
+			(sentenceRect.bottom <= scrollerRect.top ||
+				sentenceRect.top >= scrollerRect.bottom)
+		) {
+			const reducedMotion = window.matchMedia?.(
+				"(prefers-reduced-motion: reduce)",
+			).matches;
+			sentenceEl.scrollIntoView?.({
+				block: "center",
+				behavior: reducedMotion ? "auto" : "smooth",
+			});
+		}
+		explainer.explain(
+			{
+				sentenceId: explainRequest.sentenceId,
+				pronoun: explainRequest.pronoun,
+				segmentIndex: explainRequest.segmentIndex,
+			},
+			{ sticky: true },
+		);
+		setExplainRequest(null);
+	}, [children, explainRequest, explainer, reader, setExplainRequest]);
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- dismisses sticky pen marks on Escape or outside click/tap while active in this Scroll
+	useEffect(() => {
+		const root = reader.current;
+		const ownsSticky =
+			sticky !== null &&
+			root !== null &&
+			findSentenceElement(root, sticky.sentenceId) !== null;
+		ownsStickyRef.current = ownsSticky;
+		if (!ownsSticky) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== "Escape") return;
+			event.preventDefault();
+			event.stopImmediatePropagation();
+			setSticky(null);
+		};
+		const onPointerDown = (event: PointerEvent) => {
+			if (
+				event.target instanceof Element &&
+				event.target.closest('[data-slot="pronoun-explain-trigger"]')
+			) {
+				return;
+			}
+			setSticky(null);
+		};
+		window.addEventListener("keydown", onKeyDown, { capture: true });
+		window.addEventListener("pointerdown", onPointerDown, {
+			capture: true,
+		});
+		return () => {
+			window.removeEventListener("keydown", onKeyDown, { capture: true });
+			window.removeEventListener("pointerdown", onPointerDown, {
+				capture: true,
+			});
+		};
+	}, [reader, setSticky, sticky]);
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- clears sticky pen marks owned by this Scroll when it unmounts or switches Scrolls
+	useEffect(
+		() => () => {
+			if (ownsStickyRef.current) {
+				ownsStickyRef.current = false;
+				setSticky(null);
+			}
+		},
+		[scrollId, setSticky],
+	);
 
 	return (
 		<ScrollExplainerContext.Provider value={explainer}>
@@ -207,4 +322,156 @@ export function ExplainerBadge({
 			</span>
 		</span>
 	);
+}
+
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_PX = 8;
+
+/** Injectable timer seam for the touch long-press recognizer so tests stay deterministic. */
+export type LongPressScheduler = {
+	readonly schedule: (callback: () => void, delayMs: number) => () => void;
+};
+
+export const defaultLongPressScheduler: LongPressScheduler = {
+	schedule: (callback, delayMs) => {
+		const id = window.setTimeout(callback, delayMs);
+		return () => window.clearTimeout(id);
+	},
+};
+
+type LongPressSession = {
+	readonly pointerId: number;
+	readonly startX: number;
+	readonly startY: number;
+	readonly segmentIndex: number;
+	readonly cancel: () => void;
+};
+
+/**
+ * Recognizes a touch long-press (~450ms, <=8px drift) on a pronoun Segment to
+ * trigger sticky pen marks without blocking normal taps or drag-selection.
+ */
+export function usePronounLongPress(scheduler: LongPressScheduler) {
+	const activeRef = useRef<LongPressSession | null>(null);
+	const suppressedClickRef = useRef<number | null>(null);
+	const suppressedContextMenuRef = useRef<number | null>(null);
+
+	const cancel = useCallback(() => {
+		const active = activeRef.current;
+		if (!active) return;
+		activeRef.current = null;
+		active.cancel();
+	}, []);
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- cancels any pending touch long-press timer when the Sentence unmounts
+	useEffect(() => cancel, [cancel]);
+
+	return {
+		onPointerDown: (
+			event: ReactPointerEvent<HTMLButtonElement>,
+			segmentIndex: number,
+			trigger: (() => void) | null,
+		) => {
+			suppressedClickRef.current = null;
+			suppressedContextMenuRef.current = null;
+			cancel();
+			if (event.pointerType !== "touch" || !trigger) return;
+			const pointerId = event.pointerId;
+			const startX = event.clientX;
+			const startY = event.clientY;
+			const cancelTimer = scheduler.schedule(() => {
+				activeRef.current = null;
+				const activeSelection = window.getSelection();
+				if (activeSelection && !activeSelection.isCollapsed) return;
+				suppressedClickRef.current = segmentIndex;
+				suppressedContextMenuRef.current = segmentIndex;
+				trigger();
+			}, LONG_PRESS_MS);
+			activeRef.current = {
+				pointerId,
+				startX,
+				startY,
+				segmentIndex,
+				cancel: cancelTimer,
+			};
+		},
+		onPointerMove: (event: ReactPointerEvent<HTMLButtonElement>) => {
+			const active = activeRef.current;
+			if (!active || active.pointerId !== event.pointerId) return;
+			const drift = Math.hypot(
+				event.clientX - active.startX,
+				event.clientY - active.startY,
+			);
+			if (drift > LONG_PRESS_MOVE_PX) cancel();
+		},
+		onPointerEnd: (event: ReactPointerEvent<HTMLButtonElement>) => {
+			if (activeRef.current?.pointerId === event.pointerId) cancel();
+		},
+		onContextMenu: (
+			event: ReactMouseEvent<HTMLButtonElement>,
+			segmentIndex: number,
+		) => {
+			if (
+				activeRef.current?.segmentIndex !== segmentIndex &&
+				suppressedContextMenuRef.current !== segmentIndex
+			) {
+				return;
+			}
+			event.preventDefault();
+			if (suppressedContextMenuRef.current === segmentIndex) {
+				suppressedContextMenuRef.current = null;
+			}
+		},
+		clearSuppressedClick: (segmentIndex: number) => {
+			if (suppressedClickRef.current === segmentIndex) {
+				suppressedClickRef.current = null;
+			}
+		},
+		consumeSuppressedClick: (segmentIndex: number): boolean => {
+			if (suppressedClickRef.current !== segmentIndex) return false;
+			suppressedClickRef.current = null;
+			return true;
+		},
+	};
+}
+
+/** Resolves whether a Segment is highlighted or badged by hovered or sticky explainer state. */
+export function explainerSegmentState({
+	explainer,
+	explaining,
+	pronounSegments,
+	hoveredPronoun,
+	stickyPronoun,
+	segmentIndex,
+}: {
+	readonly explainer: ScrollExplainer | null;
+	readonly explaining: boolean;
+	readonly pronounSegments: readonly number[] | undefined;
+	readonly hoveredPronoun: ExplainerTarget | null;
+	readonly stickyPronoun: ExplainerTarget | null;
+	readonly segmentIndex: number;
+}) {
+	const isHoveredExplained =
+		explaining &&
+		pronounSegments !== undefined &&
+		hoveredPronoun !== null &&
+		unitKey(hoveredPronoun.pronoun) === unitKey(pronounSegments);
+	const isStickyExplained =
+		explainer !== null &&
+		stickyPronoun !== null &&
+		(pronounSegments !== undefined
+			? unitKey(stickyPronoun.pronoun) === unitKey(pronounSegments)
+			: stickyPronoun.pronoun.includes(segmentIndex));
+	const badgeTarget =
+		isHoveredExplained && hoveredPronoun?.segmentIndex === segmentIndex
+			? hoveredPronoun
+			: !explaining &&
+					isStickyExplained &&
+					stickyPronoun?.segmentIndex === segmentIndex
+				? stickyPronoun
+				: null;
+	return {
+		explained: isHoveredExplained || isStickyExplained,
+		badgeTarget,
+	};
 }

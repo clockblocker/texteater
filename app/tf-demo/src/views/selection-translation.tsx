@@ -4,7 +4,7 @@ import { useAction } from "convex/react";
 import { translationLanguageValues } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import { NoteTranslationList, NoteTranslationRow } from "lego";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, LanguagesIcon } from "lucide-react";
 import {
 	type ReactNode,
 	type RefObject,
@@ -18,13 +18,14 @@ import {
 import { createPortal } from "react-dom";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { visitorErrorMessage } from "@/lib/visitor-error";
-import type { Box } from "@/views/pen-strokes";
 import {
 	type CapturedSelection,
 	captureReaderSelection,
 	type GlossPlacement,
 	isTranslateSelectionShortcut,
-	placeSelectionGloss,
+	measureSelectionPlacement,
+	SELECTION_ACTION_GAP_PX,
+	selectionSpanKey,
 } from "@/views/selection-gloss-geometry";
 import { api } from "../../convex/_generated/api";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../../shared/knowledge-preferences";
@@ -62,7 +63,7 @@ function cacheKeyOf(
 	selection: CapturedSelection,
 	languages: readonly Dumrel.TranslationLanguage[],
 ): string {
-	return `${selection.startSentenceId}:${selection.startOffset}:${selection.endSentenceId}:${selection.endOffset}:${languages.join(",")}:${selection.selectedText}`;
+	return `${selectionSpanKey(selection)}:${languages.join(",")}`;
 }
 
 function writeCache(key: string, entries: readonly TranslationEntry[]): void {
@@ -96,29 +97,10 @@ function syncPinnedHighlight(range: Range | null): void {
 	}
 }
 
-const boxOf = ({ left, top, right, bottom }: Box): Box => ({
-	left,
-	top,
-	right,
-	bottom,
-});
-
-function measureDeckTop(reader: HTMLElement): number | null {
-	const pane = reader.closest<HTMLElement>("[data-pane], [data-deck-pane]");
-	const cards = pane?.querySelectorAll<HTMLElement>('[data-form="card"]');
-	if (!cards || cards.length === 0) return null;
-	let top = Number.POSITIVE_INFINITY;
-	for (const card of cards) {
-		const rect = card.getBoundingClientRect();
-		if (rect.height > 0 && rect.top < top) top = rect.top;
-	}
-	return Number.isFinite(top) ? top : null;
-}
-
 /**
  * Contextual selection translation for a Scroll's reader: selecting any span
- * and pressing Opt+T / Alt+T mounts an anchored gloss card at 0 ms with bone
- * lines while Luna translates the span using surrounding sentences as context.
+ * offers a floating "Translate" pill (or pressing Opt+T / Alt+T) that mounts
+ * an anchored gloss card at 0 ms with bone lines while Luna translates.
  */
 export function SelectionTranslation({
 	scrollId,
@@ -161,10 +143,15 @@ function SelectionGlossHost({
 		}, [settingsQuery.data?.translations]);
 
 	const [gloss, setGloss] = useState<GlossState | null>(null);
+	const [pendingSelection, setPendingSelection] =
+		useState<CapturedSelection | null>(null);
 	const [copied, setCopied] = useState(false);
 	const glossRef = useRef<HTMLDivElement>(null);
+	const actionRef = useRef<HTMLDivElement>(null);
 	const requestSeqRef = useRef(0);
 	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const glossSpanKeyRef = useRef<string | null>(null);
+	glossSpanKeyRef.current = gloss ? selectionSpanKey(gloss.selection) : null;
 
 	const dismiss = useCallback(() => {
 		requestSeqRef.current += 1;
@@ -195,6 +182,7 @@ function SelectionGlossHost({
 
 	const triggerTranslation = useCallback(
 		(selection: CapturedSelection) => {
+			setPendingSelection(null);
 			const requestId = ++requestSeqRef.current;
 			setCopied(false);
 			const key = cacheKeyOf(selection, enabledLanguages);
@@ -260,14 +248,68 @@ function SelectionGlossHost({
 		[enabledLanguages, translateAction, visitorId],
 	);
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- tracks non-collapsed text selections inside the reader to offer the floating Translate pill
+	useEffect(() => {
+		const syncSelection = () => {
+			const root = reader.current;
+			if (!root) {
+				setPendingSelection(null);
+				return;
+			}
+			const captured = captureReaderSelection(root);
+			if (!captured) {
+				setPendingSelection(null);
+				return;
+			}
+			const nextKey = selectionSpanKey(captured);
+			if (glossSpanKeyRef.current === nextKey) {
+				setPendingSelection(null);
+				return;
+			}
+			setPendingSelection((previous) =>
+				previous && selectionSpanKey(previous) === nextKey
+					? previous
+					: captured,
+			);
+		};
+		const onPointerEnd = (event: Event) => {
+			if (
+				event.target instanceof Node &&
+				(actionRef.current?.contains(event.target) ||
+					glossRef.current?.contains(event.target))
+			) {
+				return;
+			}
+			syncSelection();
+		};
+		document.addEventListener("selectionchange", syncSelection);
+		window.addEventListener("pointerup", onPointerEnd, { capture: true });
+		window.addEventListener("touchend", onPointerEnd, { capture: true });
+		return () => {
+			document.removeEventListener("selectionchange", syncSelection);
+			window.removeEventListener("pointerup", onPointerEnd, {
+				capture: true,
+			});
+			window.removeEventListener("touchend", onPointerEnd, {
+				capture: true,
+			});
+		};
+	}, [reader]);
+
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- attaches window capture-phase keydown listener for Opt+T and Escape
 	useEffect(() => {
 		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape" && gloss !== null) {
-				event.preventDefault();
-				event.stopImmediatePropagation();
-				dismiss();
-				return;
+			if (event.key === "Escape") {
+				if (gloss !== null) {
+					event.preventDefault();
+					event.stopImmediatePropagation();
+					dismiss();
+					return;
+				}
+				if (pendingSelection !== null) {
+					setPendingSelection(null);
+					return;
+				}
 			}
 			if (!isTranslateSelectionShortcut(event)) return;
 			const root = reader.current;
@@ -281,18 +323,21 @@ function SelectionGlossHost({
 		window.addEventListener("keydown", onKeyDown, { capture: true });
 		return () =>
 			window.removeEventListener("keydown", onKeyDown, { capture: true });
-	}, [dismiss, gloss, reader, triggerTranslation]);
+	}, [dismiss, gloss, pendingSelection, reader, triggerTranslation]);
 
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- attaches window capture-phase pointerdown listener to dismiss on outside click
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- attaches window capture-phase pointerdown listener to dismiss the gloss or action pill on outside click
 	useEffect(() => {
-		if (!gloss) return;
+		if (!gloss && !pendingSelection) return;
 		const onPointerDown = (event: PointerEvent) => {
+			const target = event.target;
 			if (
-				event.target instanceof Node &&
-				glossRef.current?.contains(event.target)
+				target instanceof Node &&
+				(glossRef.current?.contains(target) ||
+					actionRef.current?.contains(target))
 			)
 				return;
-			dismiss();
+			if (gloss) dismiss();
+			if (pendingSelection) setPendingSelection(null);
 		};
 		window.addEventListener("pointerdown", onPointerDown, {
 			capture: true,
@@ -301,7 +346,7 @@ function SelectionGlossHost({
 			window.removeEventListener("pointerdown", onPointerDown, {
 				capture: true,
 			});
-	}, [dismiss, gloss]);
+	}, [dismiss, gloss, pendingSelection]);
 
 	const handleCopy = useCallback(() => {
 		if (gloss?.status !== "Translated") return;
@@ -317,64 +362,74 @@ function SelectionGlossHost({
 		}, COPY_FEEDBACK_MS);
 	}, [gloss]);
 
-	if (!gloss) return null;
+	const handleTranslatePill = useCallback(
+		(fallbackSelection: CapturedSelection) => {
+			const root = reader.current;
+			const fresh = root ? captureReaderSelection(root) : null;
+			triggerTranslation(fresh ?? fallbackSelection);
+		},
+		[reader, triggerTranslation],
+	);
+
+	if (gloss) {
+		return (
+			<AnchoredGlossPopover
+				gloss={gloss}
+				glossRef={glossRef}
+				reader={reader}
+				copied={copied}
+				onCopy={handleCopy}
+			/>
+		);
+	}
+
+	if (!pendingSelection) return null;
 
 	return (
-		<AnchoredGlossPopover
-			gloss={gloss}
-			glossRef={glossRef}
+		<SelectionActionPill
+			selection={pendingSelection}
+			actionRef={actionRef}
 			reader={reader}
-			copied={copied}
-			onCopy={handleCopy}
+			onTranslate={handleTranslatePill}
 		/>
 	);
 }
 
-function AnchoredGlossPopover({
-	gloss,
-	glossRef,
+function useRangePlacement({
+	range,
+	dir,
+	popoverRef,
 	reader,
-	copied,
-	onCopy,
+	fallbackSize,
+	gapPx,
+	measureKey,
 }: {
-	readonly gloss: GlossState;
-	readonly glossRef: RefObject<HTMLDivElement | null>;
+	readonly range: Range;
+	readonly dir: "ltr" | "rtl";
+	readonly popoverRef: RefObject<HTMLElement | null>;
 	readonly reader: RefObject<HTMLElement | null>;
-	readonly copied: boolean;
-	readonly onCopy: () => void;
-}) {
+	readonly fallbackSize: { readonly width: number; readonly height: number };
+	readonly gapPx?: number;
+	readonly measureKey: unknown;
+}): GlossPlacement | null {
 	const [placement, setPlacement] = useState<GlossPlacement | null>(null);
-	const estimatedBones = gloss.selection.selectedText.length > 55 ? 2 : 1;
 
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- measures Range client rects and tracks scroll/resize to anchor the portal popover
 	useLayoutEffect(() => {
+		void measureKey;
 		const root = reader.current;
-		const popover = glossRef.current;
+		const popover = popoverRef.current;
 		if (!root || !popover) return;
 
 		const measure = () => {
-			const rectList = Array.from(gloss.selection.range.getClientRects());
-			const rawRects =
-				rectList.length > 0
-					? rectList.map(boxOf)
-					: [boxOf(gloss.selection.range.getBoundingClientRect())];
-			const scroller =
-				root.closest<HTMLElement>("[data-scroller]") ?? root;
-			const article = root.querySelector<HTMLElement>("article") ?? root;
-			const popBox = popover.getBoundingClientRect();
-			const glossSize = {
-				width: popBox.width > 0 ? popBox.width : 260,
-				height: popBox.height > 0 ? popBox.height : 48,
-			};
 			setPlacement(
-				placeSelectionGloss({
-					rawRects,
-					scrollerRect: boxOf(scroller.getBoundingClientRect()),
-					columnRect: boxOf(article.getBoundingClientRect()),
-					deckTop: measureDeckTop(root),
-					glossSize,
-					viewportWidth: window.innerWidth || 1024,
-					dir: gloss.selection.dir,
+				measureSelectionPlacement({
+					root,
+					popover,
+					range,
+					dir,
+					fallbackSize,
+					gapPx,
 				}),
 			);
 		};
@@ -395,7 +450,116 @@ function AnchoredGlossPopover({
 			window.removeEventListener("scroll", schedule, { capture: true });
 			window.removeEventListener("resize", schedule);
 		};
-	}, [gloss, glossRef, reader]);
+	}, [
+		dir,
+		fallbackSize.height,
+		fallbackSize.width,
+		gapPx,
+		measureKey,
+		popoverRef,
+		range,
+		reader,
+	]);
+
+	return placement;
+}
+
+const ACTION_PILL_FALLBACK_SIZE = { width: 108, height: 34 } as const;
+const GLOSS_FALLBACK_SIZE = { width: 260, height: 48 } as const;
+
+function SelectionActionPill({
+	selection,
+	actionRef,
+	reader,
+	onTranslate,
+}: {
+	readonly selection: CapturedSelection;
+	readonly actionRef: RefObject<HTMLDivElement | null>;
+	readonly reader: RefObject<HTMLElement | null>;
+	readonly onTranslate: (selection: CapturedSelection) => void;
+}) {
+	const triggeredByPointerRef = useRef(false);
+	const placement = useRangePlacement({
+		range: selection.range,
+		dir: selection.dir,
+		popoverRef: actionRef,
+		reader,
+		fallbackSize: ACTION_PILL_FALLBACK_SIZE,
+		gapPx: SELECTION_ACTION_GAP_PX,
+		measureKey: selection,
+	});
+
+	return createPortal(
+		<div
+			ref={actionRef}
+			data-slot="selection-translate-action"
+			data-placement={placement?.placement ?? "below"}
+			style={
+				placement
+					? {
+							left: `${placement.left}px`,
+							top: `${placement.top}px`,
+						}
+					: {
+							left: "-9999px",
+							top: "-9999px",
+							visibility: "hidden",
+						}
+			}
+			className="fixed z-50 select-none"
+		>
+			<button
+				type="button"
+				data-slot="selection-translate-button"
+				onPointerDown={(event) => {
+					event.preventDefault();
+					event.stopPropagation();
+					triggeredByPointerRef.current = true;
+					onTranslate(selection);
+				}}
+				onClick={(event) => {
+					event.stopPropagation();
+					if (triggeredByPointerRef.current) {
+						triggeredByPointerRef.current = false;
+						return;
+					}
+					onTranslate(selection);
+				}}
+				className="relative inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-paper-elevated px-3 py-1.5 text-xs leading-none font-medium text-ink shadow-[var(--shadow-gloss)] transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised"
+			>
+				<LanguagesIcon
+					aria-hidden="true"
+					className="size-3.5 shrink-0 stroke-[1.75] text-link"
+				/>
+				<span>Translate</span>
+			</button>
+		</div>,
+		document.body,
+	);
+}
+
+function AnchoredGlossPopover({
+	gloss,
+	glossRef,
+	reader,
+	copied,
+	onCopy,
+}: {
+	readonly gloss: GlossState;
+	readonly glossRef: RefObject<HTMLDivElement | null>;
+	readonly reader: RefObject<HTMLElement | null>;
+	readonly copied: boolean;
+	readonly onCopy: () => void;
+}) {
+	const estimatedBones = gloss.selection.selectedText.length > 55 ? 2 : 1;
+	const placement = useRangePlacement({
+		range: gloss.selection.range,
+		dir: gloss.selection.dir,
+		popoverRef: glossRef,
+		reader,
+		fallbackSize: GLOSS_FALLBACK_SIZE,
+		measureKey: gloss,
+	});
 
 	return createPortal(
 		<div
