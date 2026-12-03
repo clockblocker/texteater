@@ -133,3 +133,27 @@
 	animation-delay: 440ms;
 	animation-duration: 120ms;
 }
+
+/* Contextual selection translation gloss: tight shadow calibrated so nearby
+   reading prose stays bright, and a quiet pinned highlight mirroring
+   `--selection` while the gloss is open. */
+:root {
+	--shadow-gloss:
+		inset 0 1px 0 oklch(1 0 0 / 0.07), 0 8px 20px -4px oklch(0 0 0 / 0.44),
+		0 2px 6px oklch(0 0 0 / 0.28);
+}
+
+.light {
+	--shadow-gloss:
+		0 6px 18px -4px oklch(20% 0.02 257 / 0.14),
+		0 2px 6px oklch(20% 0.02 257 / 0.08);
+}
+
+::highlight(tf-selection-gloss) {
+	background-color: var(--selection);
+	color: var(--selection-foreground);
+	text-decoration: underline;
+	text-decoration-color: color-mix(in oklch, var(--primary) 55%, transparent);
+	text-decoration-thickness: 1.5px;
+	text-underline-offset: 0.22em;
+}

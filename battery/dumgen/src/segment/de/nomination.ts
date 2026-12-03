@@ -49,6 +49,7 @@ import { type PairCandidate, pairCandidatesOf } from "./pair-candidates.js";
 import { governorShares } from "./phrase.js";
 import {
 	judgeState,
+	type Piece,
 	type Reference,
 	type Sentence,
 	sentenceOf,
@@ -327,21 +328,38 @@ export const candidatesPlan = (proposal: Proposal): Plan<Candidates> => {
 
 /**
  * The `expressions` request, over the pieces `candidates` heard most likely
- * fixed: each pair of them that stands in one span.
+ * fixed: each pair of them that stands in one span. Owned articles
+ * (`slotAnswers` of kind `article`) stay out, since `memberLinks` drops
+ * every expression link on them, and the 14-piece cap applies per span
+ * after dropping singleton spans so one span in a long Sentence cannot
+ * crowd fixed pairs out of another.
  */
 export const expressionsPlan = (candidates: Candidates): Plan<Expressions> => {
-	const { sentence, fixed, ref } = candidates;
-	const flagged = sentence.pieces
-		.filter((piece) => (fixed.get(piece.id) ?? 0) >= 0.3)
-		.sort((a, b) => (fixed.get(b.id) ?? 0) - (fixed.get(a.id) ?? 0))
-		.slice(0, 14)
-		.sort((a, b) => a.id - b.id);
-	const pairs = flagged.flatMap((a, position) =>
-		flagged
-			.slice(position + 1)
-			.filter((b) => b.span === a.span)
-			.map((b) => [a, b] as const),
+	const { sentence, fixed, ref, slotAnswers } = candidates;
+	const ownedArticles = new Set(
+		slotAnswers
+			.filter((link) => link.kind === "article")
+			.map((link) => link.from),
 	);
+	const bySpan = new Map<number, Piece[]>();
+	for (const piece of sentence.pieces) {
+		if (ownedArticles.has(piece.id) || (fixed.get(piece.id) ?? 0) < 0.3)
+			continue;
+		const run = bySpan.get(piece.span);
+		if (run) run.push(piece);
+		else bySpan.set(piece.span, [piece]);
+	}
+	const pairs: (readonly [Piece, Piece])[] = [];
+	for (const run of bySpan.values()) {
+		if (run.length < 2) continue;
+		const kept = run
+			.sort((a, b) => (fixed.get(b.id) ?? 0) - (fixed.get(a.id) ?? 0))
+			.slice(0, 14)
+			.sort((a, b) => a.id - b.id);
+		for (const [position, a] of kept.entries())
+			for (const b of kept.slice(position + 1)) pairs.push([a, b]);
+	}
+	pairs.sort(([a1, b1], [a2, b2]) => a1.id - a2.id || b1.id - b2.id);
 	const questions: Questions = {};
 	for (const [a, b] of pairs)
 		questions[expressionId(a.id, b.id)] = noul(

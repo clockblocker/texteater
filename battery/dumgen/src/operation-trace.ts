@@ -105,6 +105,7 @@ export type OperationTrace = {
 		| "resolve.grammar"
 		| "resolve.reading"
 		| "translate.sentence"
+		| "translate.selection"
 		| "explain.pronoun"
 		| "knowledge.produce"
 		| "knowledge.accumulateTranslations"

@@ -280,6 +280,111 @@ testEffect(
 );
 
 testEffect(
+	"an unfused free adposition right before a possibly fixed Lexeme unit enters the Locution Choice even without an expression pair: um seinetwillen, in der Regel",
+	() =>
+		Effect.gen(function* () {
+			// Nicht0 _1 um2 _3 seinetwillen4 .5 (pieces: p1 Nicht, p2 um, p3 seinetwillen)
+			const merged = yield* run("Nicht um seinetwillen.", {
+				f_2: noul(0.15),
+				f_3: noul(0.41),
+				lc_2_x_3_l: fixedSide,
+				lc_2_x_3_r: fixedSide,
+				r_2_3: picked("Locution/ADV"),
+			});
+			expect(
+				Object.keys(merged.judge.questionsOf("locution") ?? {}),
+			).toEqual(["lc_2_x_3_l", "lc_2_x_3_r"]);
+			expect(merged.groups).toEqual([[0], [2, 4]]);
+			expect(merged.units[1]?.route).toEqual(
+				expect.objectContaining({ family: "Locution", kind: "ADV" }),
+			);
+
+			// Rejected by the Locution Choice: stays split.
+			const keptApart = yield* run("Nicht um seinetwillen.", {
+				f_2: noul(0.15),
+				f_3: noul(0.41),
+				lc_2_x_3_l: picked("none", { fixed: 0.1, none: 0.9 }),
+				lc_2_x_3_r: picked("none", { fixed: 0.1, none: 0.9 }),
+			});
+			expect(keptApart.groups).toEqual([[0], [2], [4]]);
+
+			// Adposition before [article, Noun]: triggers when the noun is fixed, not when only the article is.
+			// In0 _1 der2 _3 Regel4 _5 klappt6 _7 es8 .9
+			const inDerRegel = yield* run("In der Regel klappt es.", {
+				s_article_2: picked("p3"),
+				f_1: noul(0.1),
+				f_3: noul(0.5),
+				lc_1_x_2_3_l: fixedSide,
+				lc_1_x_2_3_r: fixedSide,
+				r_1_2_3: picked("Locution/ADV"),
+			});
+			expect(
+				Object.keys(inDerRegel.judge.questionsOf("locution") ?? {}),
+			).toEqual(["lc_1_x_2_3_l", "lc_1_x_2_3_r"]);
+			expect(inDerRegel.groups).toContainEqual([0, 2, 4]);
+
+			const articleOnlyFixed = yield* run("Wegen des Wetters blieb er.", {
+				s_article_2: picked("p3"),
+				f_2: noul(0.35),
+				f_3: noul(0.05),
+			});
+			expect(
+				articleOnlyFixed.judge.questionsOf("locution"),
+			).toBeUndefined();
+
+			// Preposition before another preposition (von zu) does not trigger.
+			const prepPrep = yield* run("Er arbeitet von zu Hause.", {
+				f_4: noul(0.45),
+			});
+			expect(
+				Object.keys(prepPrep.judge.questionsOf("locution") ?? {}),
+			).toEqual([]);
+		}),
+);
+
+testEffect(
+	"a plain circumposition merges in the Locution Choice only with units inside its bracket, never a word outside it",
+	() =>
+		Effect.gen(function* () {
+			// Nicht0 _1 um2 _3 ihn4 ,5 _6 sondern7 _8 um9 _10 Himmels11 _12 willen13 .14
+			// pieces: p1 Nicht, p2 um, p3 ihn, p4 sondern, p5 um, p6 Himmels, p7 willen
+			const judge = fakeJudge({
+				c_5_7: noul(0.95),
+				f_2: noul(0.48),
+				f_4: noul(0.5),
+				f_5: noul(0.53),
+				f_6: noul(0.6),
+				f_7: noul(0.71),
+				e_2_7: noul(0.63),
+				e_4_5: noul(0.57),
+				e_5_6: noul(0.65),
+				lc_5_7_x_6_l: fixedSide,
+				lc_5_7_x_6_r: fixedSide,
+				r_5_6_7: picked("Locution/INTJ"),
+			});
+			const units = yield* germanUnits(
+				{
+					segments: segmentsOf(
+						"Nicht um ihn, sondern um Himmels willen.",
+					),
+				},
+				judge.ask,
+				withLocution,
+			);
+			const asked = Object.keys(judge.questionsOf("locution") ?? {});
+			// Inside the bracket (Himmels, p6) is asked and merges into [um, Himmels, willen].
+			expect(asked).toContain("lc_5_7_x_6_l");
+			expect(asked).toContain("lc_5_7_x_6_r");
+			// Outside the bracket (p2 um, p4 sondern) must never merge into [p5 um, p7 willen].
+			expect(asked.some((id) => id.includes("lc_2_x_5_7"))).toBe(false);
+			expect(asked.some((id) => id.includes("lc_4_x_5_7"))).toBe(false);
+			expect(units.map((unit) => unit.segments)).toContainEqual([
+				9, 11, 13,
+			]);
+		}),
+);
+
+testEffect(
 	"production asks the Locution Choice and merges at 0.6 (#851, X5)",
 	() =>
 		Effect.gen(function* () {

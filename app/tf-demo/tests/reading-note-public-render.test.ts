@@ -55,18 +55,18 @@ test("the public renderer preserves ordered German Reading output, workspace com
 	expect(markup.match(/<button[^>]*type="button"/g)).toHaveLength(4);
 	expect(markup).not.toContain("href=");
 	expect(markup.indexOf('data-reading-title=""')).toBeLessThan(
-		markup.indexOf(">Translations</h2>"),
-	);
-	expect(markup.indexOf(">Translations</h2>")).toBeLessThan(
-		markup.indexOf(">Definition</h2>"),
-	);
-	expect(markup.indexOf(">Definition</h2>")).toBeLessThan(
-		markup.indexOf(">Relations</h2>"),
-	);
-	expect(markup.indexOf(">Relations</h2>")).toBeLessThan(
 		markup.indexOf(">In context</h2>"),
 	);
 	expect(markup.indexOf(">In context</h2>")).toBeLessThan(
+		markup.indexOf(">Definition</h2>"),
+	);
+	expect(markup.indexOf(">Definition</h2>")).toBeLessThan(
+		markup.indexOf(">Translations</h2>"),
+	);
+	expect(markup.indexOf(">Translations</h2>")).toBeLessThan(
+		markup.indexOf(">Relations</h2>"),
+	);
+	expect(markup.indexOf(">Relations</h2>")).toBeLessThan(
 		markup.indexOf(">Margin note</label></h2>"),
 	);
 	expect(markup).not.toContain('role="alert"');

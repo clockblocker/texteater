@@ -45,6 +45,14 @@ export const RATE_LIMITS = {
 		period: MINUTE,
 		shards: 10,
 	},
+	/** Ephemeral contextual translations of selected spans while reading. */
+	selectionTranslation: { kind: "token bucket", rate: 60, period: MINUTE },
+	selectionTranslationGlobal: {
+		kind: "token bucket",
+		rate: 600,
+		period: MINUTE,
+		shards: 10,
+	},
 } as const;
 
 const rateLimiter = new RateLimiter(components.rateLimiter, RATE_LIMITS);
@@ -53,7 +61,8 @@ type RateLimitedWork =
 	| "textSubmission"
 	| "folioRequest"
 	| "segmentSelection"
-	| "pronounExplanation";
+	| "pronounExplanation"
+	| "selectionTranslation";
 
 /** What a Visitor over the limit reads, given how long to wait. */
 const overLimitMessage: Record<RateLimitedWork, (seconds: number) => string> = {
@@ -65,6 +74,8 @@ const overLimitMessage: Record<RateLimitedWork, (seconds: number) => string> = {
 		`Too many words were selected recently; try again in ${seconds} seconds.`,
 	pronounExplanation: (seconds) =>
 		`Too many pronouns were explained recently; try again in ${seconds} seconds.`,
+	selectionTranslation: (seconds) =>
+		`Too many translations were requested recently; try again in ${seconds} seconds.`,
 };
 
 /**
@@ -101,5 +112,17 @@ export const consumeTextSubmission = internalMutation({
 	handler: (ctx, { visitorId }) => {
 		assertIdentifier(visitorId, "visitorId");
 		return consumeRateLimit(ctx, "textSubmission", visitorId);
+	},
+});
+
+export const consumeSelectionTranslation = internalMutation({
+	args: { visitorId: v.string() },
+	returns: v.union(
+		v.object({ ok: v.literal(true) }),
+		v.object({ ok: v.literal(false), message: v.string() }),
+	),
+	handler: (ctx, { visitorId }) => {
+		assertIdentifier(visitorId, "visitorId");
+		return consumeRateLimit(ctx, "selectionTranslation", visitorId);
 	},
 });

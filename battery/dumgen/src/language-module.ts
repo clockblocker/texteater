@@ -146,6 +146,8 @@ export type LanguageModule<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly lunaAheadStages: readonly string[];
 	/** System prompt for `translate.sentence`. */
 	readonly translateSentencePrompt: string;
+	/** System prompt for `translate.selection`. */
+	readonly translateSelectionPrompt: string;
 	/** System prompt for `explain.pronoun`. */
 	readonly explainPronounPrompt: string;
 	/** The body of `knowledge.produce` for a Reading of the language. */

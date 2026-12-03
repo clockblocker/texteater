@@ -229,6 +229,9 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 					if (target) setHoveredPronoun(null);
 				}}
 				onClick={(event) => {
+					// Finishing a text drag-selection never clicks the word under the pointer.
+					const activeSelection = window.getSelection();
+					if (activeSelection && !activeSelection.isCollapsed) return;
 					// A pointer click leaves no focus ring behind; keyboard activation keeps its ring.
 					if (event.detail > 0) event.currentTarget.blur();
 					if (

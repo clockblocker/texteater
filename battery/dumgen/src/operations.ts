@@ -48,8 +48,13 @@ import type {
 	SegmentedText,
 	SegmentLanguage,
 } from "./segment/segmented-sentence.js";
+import { translateSelection } from "./translate/selection.js";
 import { translateSentence } from "./translate/sentence.js";
-import type { TranslateSentenceInput } from "./translate/types.js";
+import type {
+	SelectionTranslation,
+	TranslateSelectionInput,
+	TranslateSentenceInput,
+} from "./translate/types.js";
 
 type ModelFailure = ProviderFailure | InvalidModelOutput;
 
@@ -142,6 +147,16 @@ export const operations = {
 			input: TranslateSentenceInput,
 		): Effect.Effect<string, ModelFailure, Luna> =>
 			runOperation("translate.sentence", translateSentence(input)),
+		/**
+		 * One marked `<target>…</target>` span's contextual translation into
+		 * one or more Dumrel translation languages, in one Luna call, using
+		 * its containing sentence(s) and neighbours as context only.
+		 * Interrupting it aborts the call. Bad input is a Defect.
+		 */
+		selection: (
+			input: TranslateSelectionInput,
+		): Effect.Effect<readonly SelectionTranslation[], ModelFailure, Luna> =>
+			runOperation("translate.selection", translateSelection(input)),
 	},
 	explain: {
 		/**

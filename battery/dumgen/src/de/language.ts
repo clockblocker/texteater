@@ -32,7 +32,10 @@ import {
 	productionUnitSettings,
 	segmentGermanUnits,
 } from "../segment/de/units.js";
-import { sentenceTranslationPrompt } from "../translate/de/prompt.js";
+import {
+	selectionTranslationPrompt,
+	sentenceTranslationPrompt,
+} from "../translate/de/prompt.js";
 
 /** Static list of Luna stages `germanLunaAhead` may request ahead of a click. */
 export const germanLunaAheadStages = [
@@ -61,6 +64,7 @@ export function germanLanguage(options: LanguageOptions): LanguageModule<"de"> {
 		lunaAhead: germanLunaAhead,
 		lunaAheadStages: germanLunaAheadStages,
 		translateSentencePrompt: sentenceTranslationPrompt,
+		translateSelectionPrompt: selectionTranslationPrompt,
 		explainPronounPrompt: pronounExplanationPrompt,
 		produceKnowledge: produceGermanKnowledge,
 		accumulateTranslations: accumulateGermanTranslations,

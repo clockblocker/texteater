@@ -63,11 +63,11 @@ test("a Reading step is dealt in its own Blocks while its Block layout loads, an
 	await act(async () => {
 		answer({
 			order: [
-				"Valency",
-				"Breakdown",
-				"Relations",
-				"Translations",
 				"Definition",
+				"Breakdown",
+				"Translations",
+				"Relations",
+				"Valency",
 				"PersonalAnnotation",
 			],
 			hidden: [],

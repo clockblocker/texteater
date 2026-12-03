@@ -115,6 +115,54 @@ test("a noun whose span holds no verb keeps its re-asked idiom hosts", () => {
 	).toEqual(["Herzlichen", "Nina", "None of these"]);
 });
 
+const zauberberg =
+	"Die Geschichte Hans Castorps, die wir erzählen wollen, – nicht um seinetwillen (denn der Leser wird einen einfachen, wenn auch ansprechenden jungen Menschen in ihm kennenlernen), sondern um der Geschichte willen, die uns in hohem Grade erzählenswert scheint (wobei zu Hans Castorps Gunsten denn doch erinnert werden sollte, daß es seine Geschichte ist, und daß nicht jedem jede Geschichte passiert): diese Geschichte ist sehr lange her, sie ist sozusagen schon ganz mit historischem Edelrost überzogen und unbedingt in der Zeitform der tiefsten Vergangenheit vorzutragen.";
+
+test("expressionsPlan excludes owned articles and caps per span instead of globally", () => {
+	const of = sentence(zauberberg);
+	const fixed = new Map<number, number>([
+		[pieceOf(of, "Gunsten").id, 0.78],
+		[pieceOf(of, "wenn").id, 0.72],
+		[pieceOf(of, "willen").id, 0.71],
+		[pieceOf(of, "der", 2).id, 0.62],
+		[pieceOf(of, "auch").id, 0.61],
+		[pieceOf(of, "zu", 1).id, 0.6],
+		[pieceOf(of, "Grade").id, 0.59],
+		[pieceOf(of, "um", 2).id, 0.53],
+		[pieceOf(of, "sondern").id, 0.5],
+		[pieceOf(of, "her").id, 0.5],
+		[pieceOf(of, "um", 1).id, 0.48],
+		[pieceOf(of, "hohem").id, 0.48],
+		[pieceOf(of, "in", 2).id, 0.46],
+		[pieceOf(of, "Geschichte", 2).id, 0.44],
+		[pieceOf(of, "seinetwillen").id, 0.41],
+		[pieceOf(of, "lange").id, 0.38],
+	]);
+	const der = pieceOf(of, "der", 2);
+	const geschichte = pieceOf(of, "Geschichte", 2);
+	const candidates: Candidates = {
+		...proposalOf(of, authoredInventory),
+		first: {},
+		slotAnswers: [
+			{ from: der.id, to: geschichte.id, share: 0.95, kind: "article" },
+		],
+		accepted: [],
+		fixed,
+	};
+	const asked = Object.keys(expressionsPlan(candidates).questions);
+	// Previously evicted at #15 and #16 by the sentence-wide 14-piece cap.
+	expect(asked).toContain(
+		`e_${pieceOf(of, "um", 1).id}_${pieceOf(of, "seinetwillen").id}`,
+	);
+	expect(asked).toContain(
+		`e_${pieceOf(of, "lange").id}_${pieceOf(of, "her").id}`,
+	);
+	// Owned articles stay out, since memberLinks drops every link on them.
+	expect(
+		asked.some((id) => id.split("_").slice(1).includes(String(der.id))),
+	).toBe(false);
+});
+
 test("a correlator's parts stand in one span", () => {
 	const of = sentence(
 		"Er kam nicht, um zu bleiben; er wollte nur kurz etwas holen, und zu Hause wartete man.",

@@ -86,7 +86,7 @@ test("a noun in free gender variation shows both articles in its Reading heading
 	);
 });
 
-test("a Reading Note pins its Heading and places Source Contexts before Personal Annotation", () => {
+test("a Reading Note pins its Heading and Source Contexts first, with Personal Annotation last", () => {
 	const note = readingNote([
 		{
 			attestationId: "attestation-1",
@@ -105,8 +105,8 @@ test("a Reading Note pins its Heading and places Source Contexts before Personal
 		if (props.resetToken) kinds.push(props.blockKind);
 		return false;
 	});
-	expect(kinds[0]).toBe("Heading");
-	expect(kinds.slice(-2)).toEqual(["SourceContexts", "PersonalAnnotation"]);
+	expect(kinds.slice(0, 2)).toEqual(["Heading", "SourceContexts"]);
+	expect(kinds.at(-1)).toBe("PersonalAnnotation");
 	expect(kinds.length).toBeGreaterThan(2);
 });
 

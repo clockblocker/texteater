@@ -22,3 +22,35 @@ export type TranslateSentenceInput = {
 	 */
 	readonly neighbours?: NeighbourSentences;
 };
+
+/**
+ * What `translate.selection` takes: the containing sentence(s) with the
+ * Learner's selected span wrapped in `<target>…</target>`, neighbouring
+ * context sentences, and one or more Dumrel translation languages.
+ */
+export type TranslateSelectionInput = {
+	/** The passage's language (any registered `SegmentLanguage`). */
+	readonly language: SegmentLanguage;
+	/**
+	 * The containing sentence(s) with the exact selected span wrapped in
+	 * `<target>…</target>`.
+	 */
+	readonly markedPassage: string;
+	/** The Dumrel translation languages to translate the selected span into. */
+	readonly into: readonly [
+		Dumrel.TranslationLanguage,
+		...Dumrel.TranslationLanguage[],
+	];
+	/**
+	 * The Sentences just before and after the containing sentence(s), as
+	 * context only. Luna reads them to resolve referents and contrasts, and
+	 * never translates them.
+	 */
+	readonly neighbours?: NeighbourSentences;
+};
+
+/** One contextual translation of the selected span into a target language. */
+export type SelectionTranslation = {
+	readonly language: Dumrel.TranslationLanguage;
+	readonly translation: string;
+};

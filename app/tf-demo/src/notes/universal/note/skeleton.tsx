@@ -94,6 +94,12 @@ function ReadingNoteSkeleton({ presentation, part }: SkeletonProps) {
 				</NoteList>
 			</NoteSectionSkeleton>
 			<NoteSectionSkeleton>
+				<NoteLinesSkeleton
+					className="max-w-[36rem] leading-relaxed"
+					widths={["w-full", "w-1/2"]}
+				/>
+			</NoteSectionSkeleton>
+			<NoteSectionSkeleton>
 				<NoteRouteRowsSkeleton
 					mark={
 						<RelationMark
@@ -102,12 +108,6 @@ function ReadingNoteSkeleton({ presentation, part }: SkeletonProps) {
 						/>
 					}
 					widths={["w-24", "w-32"]}
-				/>
-			</NoteSectionSkeleton>
-			<NoteSectionSkeleton>
-				<NoteLinesSkeleton
-					className="max-w-[36rem] leading-relaxed"
-					widths={["w-full", "w-1/2"]}
 				/>
 			</NoteSectionSkeleton>
 			<NoteTagsSkeleton count={3} />

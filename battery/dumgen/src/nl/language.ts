@@ -18,7 +18,10 @@ import {
 	writtenDutchSegments,
 } from "../segment/nl/segments.js";
 import { segmentDutchUnits } from "../segment/nl/units.js";
-import { sentenceTranslationPrompt as dutchSentenceTranslationPrompt } from "../translate/nl/prompt.js";
+import {
+	selectionTranslationPrompt as dutchSelectionTranslationPrompt,
+	sentenceTranslationPrompt as dutchSentenceTranslationPrompt,
+} from "../translate/nl/prompt.js";
 
 /** Static list of Luna stages `dutchLunaAhead` may request ahead of a click. */
 export const dutchLunaAheadStages = [dutchCanonicalStage] as const;
@@ -38,6 +41,7 @@ export function dutchLanguage(): LanguageModule<"nl"> {
 		lunaAhead: dutchLunaAhead,
 		lunaAheadStages: dutchLunaAheadStages,
 		translateSentencePrompt: dutchSentenceTranslationPrompt,
+		translateSelectionPrompt: dutchSelectionTranslationPrompt,
 		explainPronounPrompt: dutchPronounExplanationPrompt,
 		produceKnowledge: produceDutchKnowledge,
 		accumulateTranslations: accumulateDutchTranslations,

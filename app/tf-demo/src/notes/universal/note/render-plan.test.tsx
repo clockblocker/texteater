@@ -1,8 +1,13 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Id } from "../../../../convex/_generated/dataModel";
+import {
+	DEFAULT_READING_LANGUAGE_LAYOUTS,
+	READING_BLOCK_KIND_VALUES,
+} from "../../../../shared/reading-block-layout";
 import type { RegisteredBlockMap } from "../../renderer-registry";
 import { bareCitation } from "../blocks/citation";
+import { orderNoteLayoutBlockKinds } from "./block-ordering/order-blocks";
 import type { NoteDataFor } from "./data";
 import { renderUniversalNoteBody, renderUniversalNoteHeading } from "./render";
 import { resolveRenderPlan } from "./render-plan";
@@ -96,12 +101,12 @@ test("drops Anchor Blocks that a stale layout still names", () => {
 	expect([...layout.hidden]).toEqual([]);
 	expect(plan.heading?.blockKind).toBe("Heading");
 	expect(plan.body.map(({ blockKind }) => blockKind)).toEqual([
-		"Relations",
 		"SourceContexts",
+		"Relations",
 	]);
 });
 
-test("places Reading Source Contexts after lookup Blocks and before Personal Annotation", () => {
+test("pins Reading Source Contexts first and orders the remaining Blocks in default order", () => {
 	const registry: RegisteredBlockMap = {
 		Heading: () => <p>heading</p>,
 		Translations: () => <p>translations</p>,
@@ -118,14 +123,22 @@ test("places Reading Source Contexts after lookup Blocks and before Personal Ann
 	});
 
 	expect(plan.body.map(({ blockKind }) => blockKind)).toEqual([
-		"Translations",
+		"SourceContexts",
 		"Definition",
 		"Breakdown",
-		"Valency",
+		"Translations",
 		"Relations",
-		"SourceContexts",
+		"Valency",
 		"PersonalAnnotation",
 	]);
+});
+
+test("keeps default Reading language layouts aligned with default Block weights", () => {
+	const expectedOrder = orderNoteLayoutBlockKinds(
+		new Set(READING_BLOCK_KIND_VALUES),
+	);
+	expect(expectedOrder).toEqual(DEFAULT_READING_LANGUAGE_LAYOUTS.de.order);
+	expect(expectedOrder).toEqual(DEFAULT_READING_LANGUAGE_LAYOUTS.nl.order);
 });
 
 test("keeps Reading Source Contexts visible when layout Blocks are hidden, and leads Attestation Bodies with it", () => {
@@ -229,7 +242,7 @@ test("composes the Heading first inside the Body", () => {
 	);
 
 	expect(markup).toMatch(
-		/<article[^>]*><p>heading<\/p><p>relations<\/p><p>source contexts<\/p>/,
+		/<article[^>]*><p>heading<\/p><p>source contexts<\/p><p>relations<\/p>/,
 	);
 });
 

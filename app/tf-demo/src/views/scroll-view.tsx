@@ -28,6 +28,7 @@ import {
 	useStartPosition,
 } from "@/views/scroll-pages";
 import { ScrollEnd, useScrollReading } from "@/views/scroll-reading";
+import { SelectionTranslation } from "@/views/selection-translation";
 import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { useGroundPlace } from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
@@ -189,32 +190,37 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 
 	return (
 		<PronounExplainer scrollId={scrollDetail.scrollId} reader={reader}>
-			<ScrollPresentation
-				error={error}
-				notice={notice}
-				onSegmentClick={handleSegmentSelection}
-				focus={focus.occurrence}
-				selectedSegmentKey={selection.selectedSegmentKey}
-				language={scrollDetail.language}
-				sentences={sentences}
-				sceneBreaks={scrollDetail.sceneBreaks}
-				showSegmentAction={needsSegmentation}
-				isSegmenting={segmentText.isPending}
-				onSegmentText={() => void handleSegmentText()}
-				readerRef={reader}
-				leadIn={(sentence) => {
-					const folio = openings.get(sentence.sentenceId);
-					return folio ? <FolioRequest folio={folio} /> : null;
-				}}
-				end={
-					pages?.hasNext ? null : (
-						<ScrollEnd
-							scrollId={scrollDetail.scrollId}
-							originalUrl={scrollDetail.originalUrl}
-						/>
-					)
-				}
-			/>
+			<SelectionTranslation
+				scrollId={scrollDetail.scrollId}
+				reader={reader}
+			>
+				<ScrollPresentation
+					error={error}
+					notice={notice}
+					onSegmentClick={handleSegmentSelection}
+					focus={focus.occurrence}
+					selectedSegmentKey={selection.selectedSegmentKey}
+					language={scrollDetail.language}
+					sentences={sentences}
+					sceneBreaks={scrollDetail.sceneBreaks}
+					showSegmentAction={needsSegmentation}
+					isSegmenting={segmentText.isPending}
+					onSegmentText={() => void handleSegmentText()}
+					readerRef={reader}
+					leadIn={(sentence) => {
+						const folio = openings.get(sentence.sentenceId);
+						return folio ? <FolioRequest folio={folio} /> : null;
+					}}
+					end={
+						pages?.hasNext ? null : (
+							<ScrollEnd
+								scrollId={scrollDetail.scrollId}
+								originalUrl={scrollDetail.originalUrl}
+							/>
+						)
+					}
+				/>
+			</SelectionTranslation>
 		</PronounExplainer>
 	);
 }

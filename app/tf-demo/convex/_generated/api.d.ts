@@ -120,6 +120,8 @@ import type * as resolutionSessions from "../resolutionSessions.js";
 import type * as reviewedNavigation from "../reviewedNavigation.js";
 import type * as routeNotes from "../routeNotes.js";
 import type * as scrollViews from "../scrollViews.js";
+import type * as selectionTranslation from "../selectionTranslation.js";
+import type * as selectionTranslationActions from "../selectionTranslationActions.js";
 import type * as shadowNotes from "../shadowNotes.js";
 import type * as shadowResolution from "../shadowResolution.js";
 import type * as textFileIntake from "../textFileIntake.js";
@@ -249,6 +251,8 @@ declare const fullApi: ApiFromModules<{
   reviewedNavigation: typeof reviewedNavigation;
   routeNotes: typeof routeNotes;
   scrollViews: typeof scrollViews;
+  selectionTranslation: typeof selectionTranslation;
+  selectionTranslationActions: typeof selectionTranslationActions;
   shadowNotes: typeof shadowNotes;
   shadowResolution: typeof shadowResolution;
   textFileIntake: typeof textFileIntake;

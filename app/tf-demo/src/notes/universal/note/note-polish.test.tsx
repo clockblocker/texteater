@@ -228,13 +228,13 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 		renderNote({ noteData: note, capabilities }),
 	);
 
-	// Mid-sentence reading lookup priority order
+	// Reading Note section order
 	const positions = [
 		markup.indexOf('data-reading-title=""'),
-		markup.indexOf(">Translations</h2>"),
+		markup.indexOf(">In context</h2>"),
 		markup.indexOf(">Definition</h2>"),
 		markup.indexOf(">Breakdown</h2>"),
-		markup.indexOf(">In context</h2>"),
+		markup.indexOf(">Translations</h2>"),
 		markup.indexOf(">Margin note</label></h2>"),
 	];
 	for (let i = 1; i < positions.length; i++) {

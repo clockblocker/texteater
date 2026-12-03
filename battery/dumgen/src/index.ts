@@ -95,4 +95,7 @@ export {
 	type StoredLunaAnswer,
 	storedLunaAsk,
 } from "./stored-luna.js";
-export type { TranslateSentenceInput } from "./translate/types.js";
+export type {
+	TranslateSelectionInput,
+	TranslateSentenceInput,
+} from "./translate/types.js";

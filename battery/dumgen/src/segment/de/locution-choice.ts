@@ -54,6 +54,7 @@ import {
 } from "./assembly.js";
 import { fusedSiblings } from "./candidates.js";
 import { boundPieces, type CodeRule, withCodeRules } from "./code-rules.js";
+import { plainCircumpositions } from "./code-rules-words.js";
 import { fixedMemberQuestion, keptApart } from "./fixed-member.js";
 import {
 	freeMembers,
@@ -100,27 +101,109 @@ type MergeCandidate = {
 };
 
 /**
+ * An unfused free adposition right before a Lexeme unit that holds a
+ * possibly fixed non-article word (um seinetwillen, zu Hause, in der Regel):
+ * prepositions often miss the fixedness cut on their own in `candidates`, so
+ * `expressions` never pairs them with the word they open. Offering the pair
+ * to the Locution Choice weighs both halves by de/fixed-member-test.
+ */
+function unfusedAdpositionPairs(
+	nomination: Nomination,
+	membership: Pick<Membership, "familyOf">,
+	groupOf: ReadonlyMap<number, readonly number[]>,
+): (readonly [number, number])[] {
+	const { pieces, segments } = nomination.sentence;
+	const ownedArticles = new Set(
+		nomination.slotAnswers
+			.filter((link) => link.kind === "article")
+			.map((link) => link.from),
+	);
+	const pairs: (readonly [number, number])[] = [];
+	for (const piece of pieces) {
+		if (
+			piece.fusedWord !== undefined ||
+			!nomination.inventory.isAdposition(piece.surface) ||
+			groupOf.get(piece.id)?.length !== 1
+		)
+			continue;
+		const next = pieces[piece.id];
+		if (
+			!next ||
+			next.clause !== piece.clause ||
+			nomination.inventory.isAdposition(next.surface) ||
+			!segments
+				.slice(piece.segment + 1, next.segment)
+				.every((segment) => segment.kind === "Whitespace")
+		)
+			continue;
+		const right = groupOf.get(next.id);
+		if (
+			right &&
+			membership.familyOf(right) === "Lexeme" &&
+			right.some(
+				(id) =>
+					!ownedArticles.has(id) &&
+					(nomination.fixed.get(id) ?? 0) >= fixedFlag,
+			)
+		)
+			pairs.push([piece.id, next.id]);
+	}
+	return pairs;
+}
+
+/**
+ * Accepted non-zu-infinitive circumpositions (`um … willen`, `von … an`),
+ * keyed by groupKey: they stay out of `boundPieces` only so an idiom word
+ * inside the bracket (`Um Himmels willen`, `von Amts wegen`) can join them,
+ * never so a word outside the bracket merges into them (`um … um … willen`).
+ */
+function crossesCircumpositionBracket(
+	brackets: ReadonlyMap<string, readonly [number, number]>,
+	unit: readonly number[],
+	other: readonly number[],
+): boolean {
+	const bracket = brackets.get(groupKey(unit));
+	if (!bracket) return false;
+	const [start, end] = bracket;
+	return other.some((id) => id <= start || id >= end);
+}
+
+/**
  * The pairs of units a sub-floor link joins: an idiom host share of at
- * least 0.25, first or re-asked, an expression Noul of at least 0.5, or a
+ * least 0.25, first or re-asked, an expression Noul of at least 0.5, a
  * fused word's pieces split between a unit of its own and one with a
- * possibly fixed word, between pieces of two units, neither a Saying, holding a bound piece, nor
- * one word the Rules keep apart.
+ * possibly fixed word, or an unfused free adposition right before a Lexeme
+ * unit holding a possibly fixed non-article word, between pieces of two
+ * units, neither a Saying, holding a bound piece, nor one word the Rules
+ * keep apart. A plain circumposition (`um … willen`) merges only with units
+ * inside its bracket.
  */
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: complexity baseline (#994): decompose to remove
 function mergeCandidates(
 	nomination: Nomination,
-	membership: Pick<Membership, "partition" | "edges">,
+	membership: Pick<Membership, "partition" | "edges" | "familyOf">,
 	bound: ReadonlySet<number>,
 ): MergeCandidate[] {
 	const groupOf = pieceGroupMap(membership.partition);
 	const openPiece = openPiecePredicate(membership.edges, bound);
 	const open = (group: readonly number[]) =>
 		group.every(openPiece) && !keptApart(nomination, group);
+	const brackets = new Map<string, readonly [number, number]>(
+		plainCircumpositions(nomination).map(([left, right]) => [
+			groupKey([left, right]),
+			[left, right],
+		]),
+	);
 	const pairs = new Map<string, MergeCandidate>();
 	const flag = (a: number, b: number) => {
 		const left = groupOf.get(a);
 		const right = groupOf.get(b);
 		if (!left || !right || left === right || !open(left) || !open(right))
+			return;
+		if (
+			crossesCircumpositionBracket(brackets, left, right) ||
+			crossesCircumpositionBracket(brackets, right, left)
+		)
 			return;
 		const [first, second] =
 			(left[0] ?? 0) < (right[0] ?? 0) ? [left, right] : [right, left];
@@ -173,6 +256,12 @@ function mergeCandidates(
 				flag(id, sibling);
 		}
 	}
+	for (const [left, right] of unfusedAdpositionPairs(
+		nomination,
+		membership,
+		groupOf,
+	))
+		flag(left, right);
 	return [...pairs.values()].sort(
 		(a, b) =>
 			(a.left[0] ?? 0) - (b.left[0] ?? 0) ||
