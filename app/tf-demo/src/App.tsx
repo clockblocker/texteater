@@ -54,7 +54,7 @@ function OfflinePill() {
 				role="status"
 				aria-live="polite"
 				data-slot="offline-status"
-				className="rounded-full border border-line bg-paper-elevated/95 px-3 py-1 text-xs font-medium text-ink-muted shadow-sm backdrop-blur-xs select-none"
+				className="rounded-full border border-line bg-popover/95 px-3 py-1 text-xs font-medium text-ink-muted shadow-sm backdrop-blur-xs select-none"
 			>
 				Offline — showing saved texts
 			</p>

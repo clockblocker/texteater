@@ -355,7 +355,7 @@ export function ClipperHandoff({
 				<div
 					role={toast.kind === "error" ? "alert" : "status"}
 					aria-live={toast.kind === "error" ? "assertive" : "polite"}
-					className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-paper-elevated px-3.5 py-3 text-start text-sm text-ink shadow-card-rest ring-1 ring-foreground/10"
+					className="pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border border-line bg-popover px-3.5 py-3 text-start text-sm text-ink shadow-md ring-1 ring-foreground/10"
 				>
 					<ToastIcon kind={toast.kind} />
 					<div className="min-w-0 flex-1">

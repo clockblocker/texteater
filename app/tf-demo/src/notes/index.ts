@@ -10,7 +10,6 @@ export {
 } from "./render-note";
 export { citationFor } from "./renderer-registry";
 export { citationText, citedNoteReading } from "./universal/blocks/citation";
-export type { NotePresentationCapabilitiesFor } from "./universal/blocks/renderer";
 export { ResolvingReadingHeading } from "./universal/blocks/renderers/reading/heading/default";
 export {
 	attestationCaption,
@@ -32,10 +31,7 @@ export {
 	captionText,
 } from "./universal/caption/wording";
 export type { PronounExplainTarget } from "./universal/note/capabilities";
-export type { NoteData, NoteDataFor } from "./universal/note/data";
-export {
-	CARD_BODY_UNDER_HEADING,
-	defaultCapabilities,
-} from "./universal/note/render";
+export type { NoteDataFor } from "./universal/note/data";
+export { CARD_BODY_UNDER_HEADING } from "./universal/note/render";
 export { resolvingAttestationNoteParts } from "./universal/note/resolving-attestation";
 export { NoteSkeletonFor } from "./universal/note/skeleton";

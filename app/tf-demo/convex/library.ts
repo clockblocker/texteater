@@ -267,19 +267,33 @@ async function looseShelfScrolls(ctx: QueryCtx) {
  */
 export async function listLibrary(ctx: QueryCtx, visitorId: string) {
 	assertIdentifier(visitorId, "visitorId");
-	const [topSections, curatedSections, shared, own, curatedScrolls] =
-		await Promise.all([
-			ctx.db
-				.query("sections")
-				.withIndex("by_placement", (q) =>
-					q.eq("placement.sectionId", undefined),
-				)
-				.take(MAX_LIBRARY_SECTIONS),
-			shelfSections(ctx),
-			looseScrolls(ctx, undefined),
-			looseScrolls(ctx, visitorId),
-			looseShelfScrolls(ctx),
-		]);
+	const [topSections, shared, own] = await Promise.all([
+		ctx.db
+			.query("sections")
+			.withIndex("by_placement", (q) =>
+				q.eq("placement.sectionId", undefined),
+			)
+			.take(MAX_LIBRARY_SECTIONS),
+		looseScrolls(ctx, undefined),
+		looseScrolls(ctx, visitorId),
+	]);
+	// Only fall back to the submissionKey range when the top-level / shared
+	// index ranges saturate; below the cap those ranges already include every
+	// curated Shelf item without adding an extra read.
+	const [curatedSections, curatedScrolls] = await Promise.all([
+		topSections.length === MAX_LIBRARY_SECTIONS
+			? shelfSections(ctx)
+			: Promise.resolve([]),
+		shared.length === MAX_LIBRARY_SCROLLS
+			? looseShelfScrolls(ctx)
+			: Promise.resolve(
+					shared.filter((doc) =>
+						doc.submissionKey?.startsWith(
+							SHELF_SUBMISSION_KEY_PREFIX,
+						),
+					),
+				),
+	]);
 
 	const sectionsById = new Map<Id<"sections">, Doc<"sections">>();
 	for (const doc of curatedSections) sectionsById.set(doc._id, doc);

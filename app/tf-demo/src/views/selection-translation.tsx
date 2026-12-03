@@ -527,7 +527,7 @@ function SelectionActionPill({
 					}
 					onTranslate(selection);
 				}}
-				className="relative inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-paper-elevated px-3 py-1.5 text-xs leading-none font-medium text-ink shadow-[var(--shadow-gloss)] transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised"
+				className="relative inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-popover px-3 py-1.5 text-xs leading-none font-medium text-ink shadow-[var(--shadow-gloss)] transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised"
 			>
 				<LanguagesIcon
 					aria-hidden="true"
@@ -584,13 +584,13 @@ function AnchoredGlossPopover({
 							visibility: "hidden",
 						}
 			}
-			className="fixed z-50 w-max max-w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-[var(--border-card-rest)] bg-paper-elevated py-2.5 ps-3.5 pe-2.5 text-ink shadow-[var(--shadow-gloss)]"
+			className="fixed z-50 w-max max-w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-[var(--border-card-rest)] bg-popover py-2.5 ps-3.5 pe-2.5 text-ink shadow-[var(--shadow-gloss)]"
 		>
 			{placement ? (
 				<span
 					aria-hidden="true"
 					style={{ left: `${placement.caretLeft}px` }}
-					className={`pointer-events-none absolute size-[9px] rounded-tl-[2px] border-s border-t border-[var(--border-card-rest)] bg-paper-elevated ${
+					className={`pointer-events-none absolute size-[9px] rounded-tl-[2px] border-s border-t border-[var(--border-card-rest)] bg-popover ${
 						placement.placement === "above"
 							? "-bottom-[5px] rotate-[225deg]"
 							: "-top-[5px] rotate-45"

@@ -26,23 +26,23 @@ import {
  * Every Folio starts plain with zero paid model calls at seed time.
  */
 
-export type StarterShelfRun = {
+type StarterShelfRun = {
 	readonly kind: "Run";
 	readonly text: string;
 };
 
-export type StarterShelfParagraphBlock = {
+type StarterShelfParagraphBlock = {
 	readonly kind: "Paragraph";
 	readonly inlines: readonly [StarterShelfRun];
 };
 
-export type StarterShelfExtractedScroll = {
+type StarterShelfExtractedScroll = {
 	readonly kind: "Scroll";
 	readonly heading?: { readonly runs: readonly [StarterShelfRun] };
 	readonly blocks: readonly StarterShelfParagraphBlock[];
 };
 
-export type StarterShelfSentence = {
+type StarterShelfSentence = {
 	readonly position: number;
 	readonly paragraph: number;
 	readonly stitchedText: string;
