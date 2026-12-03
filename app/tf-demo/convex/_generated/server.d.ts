@@ -31,6 +31,7 @@ type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
   readonly CLICK_CALL_DEADLINE_MS: string | undefined;
+  readonly GOOGLE_CLOUD_TTS_API_KEY: string | undefined;
   readonly OPENAI_API_KEY: string | undefined;
   readonly TF_DEMO_ADMIN: string | undefined;
   readonly TF_INSPECTION: string | undefined;

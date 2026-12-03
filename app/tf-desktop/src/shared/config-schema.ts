@@ -3,6 +3,7 @@ import { z } from "zod";
 export const CONVEX_ENV_KEYS = [
 	"TYPESAFE_API_KEY",
 	"OPENAI_API_KEY",
+	"GOOGLE_CLOUD_TTS_API_KEY",
 	"TF_KNOWLEDGE_PRODUCTION",
 	"CLICK_CALL_DEADLINE_MS",
 	"TF_SEGMENT_PROPOSER_MODEL",
@@ -17,6 +18,7 @@ export type ConvexEnvKey = (typeof CONVEX_ENV_KEYS)[number];
 export const SECRET_ENV_KEYS: ReadonlySet<ConvexEnvKey> = new Set([
 	"TYPESAFE_API_KEY",
 	"OPENAI_API_KEY",
+	"GOOGLE_CLOUD_TTS_API_KEY",
 ]);
 
 export const LocalDeploymentStateSchema = z.object({

@@ -18,7 +18,7 @@ set -eu
 # list and the code drift apart.
 provider_keys="TYPESAFE_API_KEY OPENAI_API_KEY CLICK_CALL_DEADLINE_MS TF_KNOWLEDGE_PRODUCTION"
 # Optional deployment overrides: pushed when set, silently skipped when unset.
-optional_keys="TF_SEGMENT_PROPOSER_MODEL TF_SEGMENT_PROPOSER_EFFORT TF_LUNA_AHEAD"
+optional_keys="GOOGLE_CLOUD_TTS_API_KEY TF_SEGMENT_PROPOSER_MODEL TF_SEGMENT_PROPOSER_EFFORT TF_LUNA_AHEAD"
 # Flags set to "1" on a local deployment only.
 local_flags="TF_DEMO_ADMIN TF_INSPECTION"
 
