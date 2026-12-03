@@ -126,6 +126,8 @@ import type * as selectionTranslation from "../selectionTranslation.js";
 import type * as selectionTranslationActions from "../selectionTranslationActions.js";
 import type * as shadowNotes from "../shadowNotes.js";
 import type * as shadowResolution from "../shadowResolution.js";
+import type * as starterShelf from "../starterShelf.js";
+import type * as starterShelfData from "../starterShelfData.js";
 import type * as textFileIntake from "../textFileIntake.js";
 import type * as textFiles from "../textFiles.js";
 import type * as translationAccumulation from "../translationAccumulation.js";
@@ -261,6 +263,8 @@ declare const fullApi: ApiFromModules<{
   selectionTranslationActions: typeof selectionTranslationActions;
   shadowNotes: typeof shadowNotes;
   shadowResolution: typeof shadowResolution;
+  starterShelf: typeof starterShelf;
+  starterShelfData: typeof starterShelfData;
   textFileIntake: typeof textFileIntake;
   textFiles: typeof textFiles;
   translationAccumulation: typeof translationAccumulation;
