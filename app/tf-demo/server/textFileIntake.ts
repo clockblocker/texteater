@@ -1,4 +1,5 @@
 import {
+	cutBySize,
 	type ExtractedText,
 	type Scroll,
 	splitScroll,
@@ -79,9 +80,7 @@ const LONG_SCROLL_MESSAGE =
 const MANY_SECTIONS_MESSAGE =
 	"This file has more parts than a book can list. Files with more than 2,000 parts aren't supported yet.";
 
-const SIZE_CUT_TARGET = 20_000;
 const SIZE_CUT_CEILING = 30_000;
-const SIZE_CUT_SMALLEST_LAST = 5_000;
 
 type ContentItem = Contents[number];
 type ScrollBlock = Scroll["blocks"][number];
@@ -183,24 +182,11 @@ function blockCharLength(block: ScrollBlock): number {
 	);
 }
 
-function tidyCutBlocks(blocks: readonly ScrollBlock[]): ScrollBlock[] {
-	const kept: ScrollBlock[] = [];
-	for (const block of blocks) {
-		const last = kept.at(-1);
-		if (block.kind === "SceneBreak") {
-			if (last !== undefined && last.kind !== "SceneBreak")
-				kept.push(block);
-			continue;
-		}
-		if (block.kind === "Heading" && last?.kind === "SceneBreak") kept.pop();
-		kept.push(block);
-	}
-	while (
-		kept.at(-1)?.kind === "SceneBreak" ||
-		kept.at(-1)?.kind === "Heading"
-	)
-		kept.pop();
-	return kept;
+function scrollCharLength(scroll: Scroll): number {
+	return scroll.blocks.reduce(
+		(sum, block) => sum + blockCharLength(block),
+		0,
+	);
 }
 
 function scrollOverLimits(scroll: Scroll): boolean {
@@ -215,83 +201,50 @@ function scrollOverLimits(scroll: Scroll): boolean {
 }
 
 /**
- * Cuts an oversized Scroll at block boundaries (preferring Scene Breaks and
- * Headings) into Scrolls within `#1190`'s target size and Convex's per-Scroll
- * caps. A titled Scroll wraps its pieces in a Section; an untitled one splices
- * them directly in place.
+ * Cuts an oversized Scroll at block boundaries through `#1190`'s `cutBySize`,
+ * then re-cuts any piece still over Convex's sentence or byte limits without
+ * ever dropping a `Heading`. A titled Scroll wraps its pieces in a Section; an
+ * untitled one splices them directly in place.
  */
 function cutOversizedScroll(
 	scroll: Scroll,
 	forceSizeCut: boolean,
 ): readonly ContentItem[] {
-	const totalChars = scroll.blocks.reduce(
-		(sum, block) => sum + blockCharLength(block),
-		0,
-	);
+	const totalChars = scrollCharLength(scroll);
 	const needsCut =
 		(forceSizeCut && totalChars > SIZE_CUT_CEILING) ||
-		((totalChars > SIZE_CUT_TARGET ||
+		((totalChars >= MAX_SENTENCES_PER_SCROLL ||
 			scroll.blocks.length > MAX_SENTENCES_PER_SCROLL / 2) &&
 			scrollOverLimits(scroll));
 	if (!needsCut || scroll.blocks.length <= 1) return [scroll];
 
-	const parts: { blocks: ScrollBlock[]; chars: number; atBreak: boolean }[] =
-		[];
-	let current: ScrollBlock[] = [];
-	let chars = 0;
-	const flush = (atBreak: boolean) => {
-		if (current.length === 0) return;
-		parts.push({ blocks: current, chars, atBreak });
-		current = [];
-		chars = 0;
-	};
-	for (const block of scroll.blocks) {
-		if (block.kind === "SceneBreak") {
-			if (chars >= SIZE_CUT_TARGET) flush(true);
-			else current.push(block);
+	const pending: Scroll[] = cutBySize(scroll.blocks);
+	const fitted: Scroll[] = [];
+	while (pending.length > 0) {
+		const piece = pending.shift();
+		if (!piece || piece.blocks.length === 0) continue;
+		if (piece.blocks.length <= 1 || !scrollOverLimits(piece)) {
+			fitted.push(piece);
 			continue;
 		}
-		const size = blockCharLength(block);
-		if (
-			current.length > 0 &&
-			((block.kind === "Heading" && chars >= SIZE_CUT_TARGET) ||
-				chars + size > SIZE_CUT_CEILING)
-		)
-			flush(false);
-		current.push(block);
-		chars += size;
-		if (chars >= SIZE_CUT_TARGET) flush(false);
-	}
-	flush(false);
-
-	const last = parts.at(-1);
-	const previous = parts.at(-2);
-	if (
-		last !== undefined &&
-		previous !== undefined &&
-		last.chars < SIZE_CUT_SMALLEST_LAST &&
-		previous.chars + last.chars <= SIZE_CUT_CEILING
-	) {
-		parts.pop();
-		previous.blocks.push(
-			...(previous.atBreak ? [{ kind: "SceneBreak" as const }] : []),
-			...last.blocks,
-		);
+		const pieceChars = scrollCharLength(piece);
+		const ceiling = Math.max(1, Math.floor(pieceChars / 2));
+		const target = Math.max(1, Math.floor(ceiling * 0.7));
+		const splitPieces = cutBySize(piece.blocks, {
+			target,
+			ceiling,
+			smallestLast: 0,
+		});
+		if (splitPieces.length <= 1) {
+			fitted.push(piece);
+			continue;
+		}
+		pending.unshift(...splitPieces);
 	}
 
-	const cutScrolls = parts
-		.map(
-			(part): Scroll => ({
-				kind: "Scroll",
-				blocks: tidyCutBlocks(part.blocks),
-			}),
-		)
-		.filter((part) => part.blocks.length > 0);
-	if (cutScrolls.length <= 1) return [scroll];
+	if (fitted.length <= 1) return [scroll];
 	const title = scroll.heading ? runsText(scroll.heading.runs) : "";
-	return title
-		? [{ kind: "Section", title, contents: cutScrolls }]
-		: cutScrolls;
+	return title ? [{ kind: "Section", title, contents: fitted }] : fitted;
 }
 
 function normalizeOversized(

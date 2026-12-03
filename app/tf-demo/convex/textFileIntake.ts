@@ -1,11 +1,15 @@
 "use node";
 
 import { type Infer, v } from "convex/values";
+import { INVALID_EPUB_MESSAGE } from "../server/epubExtraction";
 import { assertIdentifier } from "../server/identifiers";
 import { unsupportedLanguageMessage } from "../server/intake";
 import { planTextFile, scrollBatches } from "../server/textFileIntake";
 import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
-import { fileSizeLimitViolation } from "../shared/text-file-limits";
+import {
+	fileSizeLimitViolation,
+	isEpubSubmission,
+} from "../shared/text-file-limits";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
 import { languageValidator } from "./model/validators";
@@ -100,11 +104,20 @@ export const submitTextFile = action({
 		});
 		if (sizeViolation !== undefined) return rejected(sizeViolation);
 		const bytes = new Uint8Array(await file.arrayBuffer());
-		const planned = planTextFile({
-			name: args.fileName,
-			mimeType: file.type,
-			bytes,
-		});
+		let planned: ReturnType<typeof planTextFile>;
+		try {
+			planned = planTextFile({
+				name: args.fileName,
+				mimeType: file.type,
+				bytes,
+			});
+		} catch {
+			return rejected(
+				isEpubSubmission({ name: args.fileName, mimeType: file.type })
+					? INVALID_EPUB_MESSAGE
+					: "This file couldn't be read.",
+			);
+		}
 		if (planned.kind === "Rejected") return rejected(planned.message);
 		const { plan } = planned;
 		const submissionKey = await submissionKeyOf(bytes);

@@ -35,7 +35,7 @@ export type Received = {
 };
 
 type Extractor = {
-	readonly id: "paste" | "txt" | "article" | "epub";
+	readonly id: "paste" | "txt" | "article";
 	accepts(received: Received): boolean;
 	extract(received: Received): ExtractedText;
 };
@@ -128,27 +128,12 @@ const article: Extractor = {
 	},
 };
 
-const epub: Extractor = {
-	id: "epub",
-	accepts: (received) => isEpubSubmission(received),
-	extract: (received) => {
-		const read = extractEpub({
-			name: nameOf(received),
-			bytes: bytesOf(received.body),
-		});
-		if (read.kind === "Rejected") throw new Error(read.message);
-		return read.text;
-	},
-};
-
 /** In order: the first Extractor that accepts what was received reads it. */
 export const EXTRACTORS: readonly Extractor[] = [paste, txt, article];
 
-const ALL_EXTRACTORS: readonly Extractor[] = [...EXTRACTORS, epub];
-
 /** The Extractor that reads `received`, or undefined when none accepts it. */
 export function extractorFor(received: Received): Extractor | undefined {
-	return ALL_EXTRACTORS.find((extractor) => extractor.accepts(received));
+	return EXTRACTORS.find((extractor) => extractor.accepts(received));
 }
 
 export type ExtractedBookResult =
@@ -165,7 +150,7 @@ export type ExtractedBookResult =
  * returning a learner-facing rejection instead of throwing on unsupported EPUBs.
  */
 export function extractBookFile(received: Received): ExtractedBookResult {
-	if (epub.accepts(received)) {
+	if (isEpubSubmission(received)) {
 		const read = extractEpub({
 			name: nameOf(received),
 			bytes: bytesOf(received.body),

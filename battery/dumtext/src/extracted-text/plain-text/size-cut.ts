@@ -10,7 +10,12 @@
  * before that ceiling, and the break itself goes. A last Scroll under 5,000 characters joins
  * the one before. Scrolls get no Heading: their number is their order.
  */
-import type { Paragraph, SceneBreak, Scroll } from "../extracted-text.js";
+import type {
+	Heading,
+	Paragraph,
+	SceneBreak,
+	Scroll,
+} from "../extracted-text.js";
 import { withoutStrayBreaks } from "./blocks.js";
 
 /** Where the size cut cuts, in characters. */
@@ -26,12 +31,15 @@ const defaultSizeCut: SizeCut = {
 	smallestLast: 5_000,
 };
 
-type Block = Paragraph | SceneBreak;
+type Block = Heading | Paragraph | SceneBreak;
 
 const textOf = (paragraph: Paragraph) =>
 	paragraph.inlines
 		.map((inline) => (inline.kind === "Run" ? inline.text : "\n"))
 		.join("");
+
+const textOfHeading = (heading: Heading) =>
+	heading.runs.map((run) => run.text).join("");
 
 const closers: Readonly<Record<string, string>> = {
 	"„": "“”",
@@ -78,10 +86,14 @@ function bound(before: Paragraph, after: Paragraph): boolean {
 }
 
 const sizeOf = (block: Block) =>
-	block.kind === "Paragraph" ? textOf(block).length : 0;
+	block.kind === "Paragraph"
+		? textOf(block).length
+		: block.kind === "Heading"
+			? textOfHeading(block).length
+			: 0;
 
 /**
- * The characters after each block up to the next Scene Break, or
+ * The characters after each block up to the next Scene Break or Heading, or
  * Infinity when none follows.
  */
 function untilBreaks(blocks: readonly Block[]): number[] {
@@ -91,12 +103,30 @@ function untilBreaks(blocks: readonly Block[]): number[] {
 		const block = blocks[index];
 		if (block?.kind === "SceneBreak") distance = 0;
 		until[index] = distance;
-		distance += block === undefined ? 0 : sizeOf(block);
+		distance =
+			block?.kind === "Heading"
+				? 0
+				: distance + (block === undefined ? 0 : sizeOf(block));
 	}
 	return until;
 }
 
-/** A book without chapters cut by size into Scrolls, at least one. */
+function shouldCutBeforeHeading(
+	current: readonly Block[],
+	size: number,
+	heading: Heading,
+	next: Block | undefined,
+	sizes: SizeCut,
+): boolean {
+	if (!current.some((item) => item.kind !== "Heading")) return false;
+	return (
+		size >= sizes.target ||
+		(next !== undefined &&
+			size + sizeOf(heading) + sizeOf(next) > sizes.ceiling)
+	);
+}
+
+/** A book or oversized Scroll cut by size into Scrolls, at least one. */
 export function cutBySize(
 	blocks: readonly Block[],
 	sizes: SizeCut = defaultSizeCut,
@@ -116,13 +146,21 @@ export function cutBySize(
 			else current.push(block);
 			continue;
 		}
+		const next = blocks[index + 1];
+		if (block.kind === "Heading") {
+			if (shouldCutBeforeHeading(current, size, block, next, sizes))
+				cut(false);
+			current.push(block);
+			size += sizeOf(block);
+			continue;
+		}
 		current.push(block);
 		size += sizeOf(block);
-		const next = blocks[index + 1];
 		if (
 			size < sizes.target ||
 			next === undefined ||
-			next.kind === "SceneBreak"
+			next.kind === "SceneBreak" ||
+			next.kind === "Heading"
 		)
 			continue;
 		const full = size + sizeOf(next) > sizes.ceiling;
@@ -139,7 +177,9 @@ export function cutBySize(
 	) {
 		parts.pop();
 		previous.blocks.push(
-			...(previous.atBreak ? [{ kind: "SceneBreak" } as const] : []),
+			...(previous.atBreak && last.blocks[0]?.kind !== "Heading"
+				? [{ kind: "SceneBreak" } as const]
+				: []),
 			...last.blocks,
 		);
 	}
