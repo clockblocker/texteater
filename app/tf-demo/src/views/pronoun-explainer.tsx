@@ -74,6 +74,9 @@ const findSentenceElement = (root: HTMLElement, sentenceId: string) =>
 		`[data-sentence="${escapeAttr(sentenceId)}"]`,
 	);
 
+const isReaderInert = (root: HTMLElement): boolean =>
+	root.closest("[inert]") !== null;
+
 /**
  * The pronoun explainer of one Scroll's reader: its Sentences' pronouns
  * explain on a click with the Explainer Modifier held, on touch long-press,
@@ -147,6 +150,7 @@ export function PronounExplainer({
 		return {
 			statusOf,
 			explain: (target, options) => {
+				if (reader.current && isReaderInert(reader.current)) return;
 				if (options?.sticky) {
 					setSticky(target);
 				} else {
@@ -193,6 +197,7 @@ export function PronounExplainer({
 		};
 	}, [
 		pin,
+		reader,
 		recordSelectionTiming,
 		refusals,
 		refuse,
@@ -209,9 +214,23 @@ export function PronounExplainer({
 		if (lastHandledNonceRef.current === explainRequest.nonce) return;
 		const root = reader.current;
 		if (!root) return;
+		const nonce = explainRequest.nonce;
+		lastHandledNonceRef.current = nonce;
+		if (isReaderInert(root)) {
+			// Let any active non-inert Scroll in this commit claim the request first;
+			// clear it on a microtask if nobody claimed it so it never replays later.
+			queueMicrotask(() => {
+				setExplainRequest((current) =>
+					current?.nonce === nonce ? null : current,
+				);
+			});
+			return;
+		}
 		const sentenceEl = findSentenceElement(root, explainRequest.sentenceId);
-		if (!sentenceEl) return;
-		lastHandledNonceRef.current = explainRequest.nonce;
+		if (!sentenceEl) {
+			setExplainRequest(null);
+			return;
+		}
 		const scroller = root.closest<HTMLElement>("[data-scroller]") ?? root;
 		const scrollerRect = scroller.getBoundingClientRect();
 		const sentenceRect = sentenceEl.getBoundingClientRect();

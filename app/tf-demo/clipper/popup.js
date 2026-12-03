@@ -15,6 +15,7 @@ const languageInputs = Array.from(
 
 let activeTab = null;
 let selectedLanguage = "de";
+let userSelectedLanguage = false;
 let canClipActiveTab = false;
 let isSending = false;
 
@@ -94,7 +95,7 @@ async function detectActiveTabLanguage(tabId) {
 			pagePreview.title = info.title;
 		}
 		const detected = detectSupportedLanguage(info.lang);
-		if (detected) {
+		if (detected && !userSelectedLanguage) {
 			setLanguage(detected, "Detected from page");
 		}
 	} catch {
@@ -150,7 +151,23 @@ async function init() {
 }
 
 for (const input of languageInputs) {
+	input.addEventListener("click", () => {
+		userSelectedLanguage = true;
+	});
+	input.addEventListener("keydown", (event) => {
+		if (
+			event.key === " " ||
+			event.key === "Enter" ||
+			event.key === "ArrowLeft" ||
+			event.key === "ArrowRight" ||
+			event.key === "ArrowUp" ||
+			event.key === "ArrowDown"
+		) {
+			userSelectedLanguage = true;
+		}
+	});
 	input.addEventListener("change", () => {
+		userSelectedLanguage = true;
 		if (input.checked) {
 			setLanguage(input.value, "");
 		}

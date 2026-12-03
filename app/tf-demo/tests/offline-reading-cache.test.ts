@@ -31,7 +31,11 @@ function flushMicrotasks(): Promise<void> {
 }
 
 describe("parseCacheableConvexQueryKey & offlineCacheKeyFor", () => {
-	test("accepts all six cacheable Convex reading queries", () => {
+	test("accepts all eight cacheable Convex reading queries", () => {
+		expect(CACHEABLE_CONVEX_QUERY_NAMES).toContain("knowledgeSettings:get");
+		expect(CACHEABLE_CONVEX_QUERY_NAMES).toContain(
+			"readingBlockLayouts:getFamilyKind",
+		);
 		for (const fnName of CACHEABLE_CONVEX_QUERY_NAMES) {
 			const parsed = parseCacheableConvexQueryKey([
 				"convexQuery",
@@ -60,7 +64,7 @@ describe("parseCacheableConvexQueryKey & offlineCacheKeyFor", () => {
 		expect(
 			parseCacheableConvexQueryKey([
 				"convexQuery",
-				"knowledgeSettings:get",
+				"library:progress",
 				{ visitorId: "v1" },
 			]),
 		).toBeNull();

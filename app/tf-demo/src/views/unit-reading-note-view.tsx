@@ -12,12 +12,12 @@ import { useSegmentSelection } from "@/hooks/use-segment-selection";
 import { useTtsPlayer } from "@/hooks/use-tts-player";
 import { useAudioPreferences } from "@/lib/audio-preferences";
 import { visitorErrorMessage } from "@/lib/visitor-error";
-import { citationFor } from "@/notes/renderer-registry";
 import {
+	citationFor,
 	citationText,
 	citedNoteReading,
-} from "@/notes/universal/blocks/citation";
-import type { PronounExplainTarget } from "@/notes/universal/note/capabilities";
+	type PronounExplainTarget,
+} from "@/notes";
 import { NotFoundView } from "@/views/not-found-view";
 import { usePaginatedNoteLoading } from "@/views/paginated-note-loading";
 import {
@@ -256,8 +256,7 @@ function ReadingNoteContainer({
 						selectSegment: definitionSelection.select,
 					},
 				}
-			: {}),
-		explainPronoun,
+			: { explainPronoun }),
 		follow,
 	};
 

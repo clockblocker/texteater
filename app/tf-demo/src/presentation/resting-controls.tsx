@@ -14,12 +14,14 @@ import {
  * works again.
  */
 
+const DECK_INTERACTIVE = '[data-deck-interactive="true"]';
+
 const CONTROL =
-	"a[href], button, input, select, textarea, summary, [contenteditable], [tabindex]";
+	'a[href]:not([data-deck-interactive="true"]), button:not([data-deck-interactive="true"]), input:not([data-deck-interactive="true"]), select:not([data-deck-interactive="true"]), textarea:not([data-deck-interactive="true"]), summary:not([data-deck-interactive="true"]), [contenteditable]:not([data-deck-interactive="true"]), [tabindex]:not([data-deck-interactive="true"])';
 
 /** A press on a control falls through to the Card, so it picks the Card up. */
 const PRESS_THROUGH =
-	"[&_:is(a[href],button,input,select,textarea,summary,[contenteditable],[tabindex])]:pointer-events-none";
+	"[&_:is(a[href],button,input,select,textarea,summary,[contenteditable],[tabindex]):not([data-deck-interactive='true'])]:pointer-events-none [&_[data-deck-interactive='true']]:pointer-events-auto";
 
 export function RestingControls({
 	resting,
@@ -42,6 +44,7 @@ export function RestingControls({
 	function swallow(event: ReactMouseEvent<HTMLDivElement>) {
 		if (!resting) return;
 		const target = event.target as HTMLElement;
+		if (target.closest(DECK_INTERACTIVE)) return;
 		if (!target.closest(CONTROL)) return;
 		event.preventDefault();
 		event.stopPropagation();
@@ -73,7 +76,10 @@ function restControls(root: HTMLElement): () => void {
 		control.setAttribute("tabindex", "-1");
 	};
 	const restAll = () => {
-		for (const control of root.querySelectorAll(CONTROL)) rest(control);
+		for (const control of root.querySelectorAll(CONTROL)) {
+			if (control.closest(DECK_INTERACTIVE)) continue;
+			rest(control);
+		}
 	};
 	restAll();
 	const observer = new MutationObserver(restAll);
@@ -81,7 +87,12 @@ function restControls(root: HTMLElement): () => void {
 		childList: true,
 		subtree: true,
 		attributes: true,
-		attributeFilter: ["tabindex", "href", "contenteditable"],
+		attributeFilter: [
+			"tabindex",
+			"href",
+			"contenteditable",
+			"data-deck-interactive",
+		],
 	});
 	return () => {
 		observer.disconnect();

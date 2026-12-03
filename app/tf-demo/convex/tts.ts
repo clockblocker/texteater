@@ -1,10 +1,5 @@
 import { v } from "convex/values";
-import {
-	isTtsLanguage,
-	normalizeTtsText,
-	ttsCacheKey,
-} from "../shared/spoken-citation";
-import { internalMutation, internalQuery, query } from "./_generated/server";
+import { internalMutation, internalQuery } from "./_generated/server";
 import { ttsScopeValidator } from "./model/tables/tts";
 import { languageValidator } from "./model/validators";
 
@@ -115,39 +110,6 @@ export const storeCached = internalMutation({
 			url,
 			mimeType: args.mimeType,
 			deduplicated: false,
-		};
-	},
-});
-
-/** Public read-only cache lookup so clients can check for already-cached audio. */
-export const getCachedUrl = query({
-	args: {
-		language: v.string(),
-		scope: ttsScopeValidator,
-		text: v.string(),
-	},
-	returns: v.union(
-		v.null(),
-		v.object({
-			url: v.string(),
-			mimeType: v.string(),
-		}),
-	),
-	handler: async (ctx, { language, scope, text }) => {
-		if (!isTtsLanguage(language)) return null;
-		const normalized = normalizeTtsText(text);
-		if (normalized.length === 0) return null;
-		const cacheKey = ttsCacheKey(language, scope, normalized);
-		const existing = await ctx.db
-			.query("ttsAudio")
-			.withIndex("by_cache_key", (q) => q.eq("cacheKey", cacheKey))
-			.first();
-		if (!existing) return null;
-		const url = await ctx.storage.getUrl(existing.storageId);
-		if (!url) return null;
-		return {
-			url,
-			mimeType: existing.mimeType,
 		};
 	},
 });

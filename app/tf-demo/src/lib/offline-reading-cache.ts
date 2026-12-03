@@ -6,8 +6,10 @@ import { useSyncExternalStore } from "react";
  *
  * Persists a bounded LRU of reading snapshots (`library:list`,
  * `library:codex`, `scrollViews:get`, `scrollViews:page`, `readingNotes:get`,
- * `routeNotes:get`) so previously opened texts and notes remain readable
- * when the device goes offline or reloads on a flaky connection.
+ * `routeNotes:get`, `knowledgeSettings:get`,
+ * `readingBlockLayouts:getFamilyKind`) so previously opened texts and notes
+ * remain readable when the device goes offline or reloads on a flaky
+ * connection.
  */
 
 export const CACHEABLE_CONVEX_QUERY_NAMES = [
@@ -17,6 +19,8 @@ export const CACHEABLE_CONVEX_QUERY_NAMES = [
 	"scrollViews:page",
 	"readingNotes:get",
 	"routeNotes:get",
+	"knowledgeSettings:get",
+	"readingBlockLayouts:getFamilyKind",
 ] as const;
 
 type CacheableConvexQueryName = (typeof CACHEABLE_CONVEX_QUERY_NAMES)[number];

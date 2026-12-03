@@ -1,5 +1,3 @@
-"use node";
-
 import { messageOf } from "common-utils";
 import { type Infer, v } from "convex/values";
 import { MAX_IDENTIFIER_LENGTH } from "../server/identifiers";
@@ -197,6 +195,16 @@ export const synthesize = action({
 			};
 		}
 
+		const apiKey = env.OPENAI_API_KEY?.trim();
+		const synthesizer: TtsSynthesizer | null = customSynthesizer
+			? customSynthesizer
+			: apiKey
+				? (ttsRequest) => synthesizeWithOpenAI(ttsRequest, apiKey)
+				: null;
+		if (!synthesizer) {
+			return { kind: "Rejected", message: NOT_CONFIGURED_MESSAGE };
+		}
+
 		const limit = await ctx.runMutation(
 			internal.rateLimits.consumeTtsSynthesis,
 			{ visitorId: args.visitorId },
@@ -205,7 +213,6 @@ export const synthesize = action({
 			return { kind: "Rejected", message: limit.message };
 		}
 
-		const apiKey = env.OPENAI_API_KEY?.trim();
 		const request: TtsSynthesisRequest = {
 			language: args.language,
 			scope: args.scope,
@@ -217,13 +224,7 @@ export const synthesize = action({
 
 		let synthesized: TtsSynthesisResponse;
 		try {
-			if (customSynthesizer) {
-				synthesized = await customSynthesizer(request);
-			} else if (apiKey) {
-				synthesized = await synthesizeWithOpenAI(request, apiKey);
-			} else {
-				return { kind: "Rejected", message: NOT_CONFIGURED_MESSAGE };
-			}
+			synthesized = await synthesizer(request);
 		} catch (cause) {
 			console.warn(`TTS synthesis failed: ${messageOf(cause)}`);
 			return {

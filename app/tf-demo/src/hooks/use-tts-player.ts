@@ -1,5 +1,7 @@
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { type ConvexReactClient, useConvex } from "convex/react";
-import { useCallback, useSyncExternalStore } from "react";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { useCallback, useContext } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { api } from "../../convex/_generated/api";
@@ -9,20 +11,14 @@ import {
 	type TtsScope,
 	ttsCacheKey,
 } from "../../shared/spoken-citation";
+import {
+	IDLE_TTS_PLAYBACK_STATE,
+	type TtsPlaybackState,
+	type TtsPlaybackStatus,
+	ttsPlaybackStateAtom,
+} from "./tts-player-atoms";
 
-export type TtsPlaybackStatus = "idle" | "loading" | "playing" | "error";
-
-export const SENTENCE_TTS_TONE_CLASSES: Readonly<
-	Record<TtsPlaybackStatus, string>
-> = {
-	idle: "text-ink-faint opacity-30 group-hover/s:opacity-100",
-	loading: "text-ink-muted opacity-100",
-	playing: "bg-raised text-link opacity-100",
-	error: "text-destructive opacity-100",
-};
-
-export const SENTENCE_TTS_BUTTON_CLASS =
-	"relative ms-1 me-0.5 inline-flex size-[1.15em] shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center rounded-sm border-0 bg-transparent p-0 align-[-0.18em] transition-[opacity,color,background-color] duration-150 after:absolute after:-inset-1.5 after:content-[''] hover:bg-raised hover:text-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 motion-reduce:transition-none [&_svg]:size-[0.78em] [&_svg]:stroke-[1.85]";
+export type { TtsPlaybackStatus };
 
 export function ttsControlLabel(
 	status: TtsPlaybackStatus,
@@ -39,88 +35,91 @@ export type TtsRequest = {
 	readonly text: string;
 };
 
-type TtsPlaybackState = {
-	readonly activeKey: string | null;
-	readonly status: TtsPlaybackStatus;
-	readonly error: string | null;
+type TtsPlayerRuntime = {
+	readonly urlCache: Map<string, string>;
+	audioElement: HTMLAudioElement | null;
+	playbackSeq: number;
 };
 
-const IDLE_STATE: TtsPlaybackState = Object.freeze({
-	activeKey: null,
-	status: "idle",
-	error: null,
-});
-
 const MAX_URL_CACHE_ENTRIES = 500;
-const urlCache = new Map<string, string>();
-const listeners = new Set<() => void>();
+const runtimesByRegistry = new WeakMap<
+	AtomRegistry.AtomRegistry,
+	TtsPlayerRuntime
+>();
 
-let currentState: TtsPlaybackState = IDLE_STATE;
-let audioElement: HTMLAudioElement | null = null;
-let playbackSeq = 0;
+function runtimeFor(registry: AtomRegistry.AtomRegistry): TtsPlayerRuntime {
+	let runtime = runtimesByRegistry.get(registry);
+	if (!runtime) {
+		runtime = {
+			urlCache: new Map<string, string>(),
+			audioElement: null,
+			playbackSeq: 0,
+		};
+		runtimesByRegistry.set(registry, runtime);
+	}
+	return runtime;
+}
 
-function emitState(next: TtsPlaybackState): void {
+function setPlaybackState(
+	registry: AtomRegistry.AtomRegistry,
+	next: TtsPlaybackState,
+): void {
+	const current = registry.get(ttsPlaybackStateAtom);
 	if (
-		currentState.activeKey === next.activeKey &&
-		currentState.status === next.status &&
-		currentState.error === next.error
+		current.activeKey === next.activeKey &&
+		current.activeScope === next.activeScope &&
+		current.status === next.status &&
+		current.error === next.error
 	) {
 		return;
 	}
-	currentState = next;
-	for (const listener of listeners) {
-		listener();
+	registry.set(ttsPlaybackStateAtom, next);
+}
+
+function writeUrlCache(
+	runtime: TtsPlayerRuntime,
+	key: string,
+	url: string,
+): void {
+	if (
+		runtime.urlCache.size >= MAX_URL_CACHE_ENTRIES &&
+		!runtime.urlCache.has(key)
+	) {
+		const oldest = runtime.urlCache.keys().next().value;
+		if (oldest !== undefined) runtime.urlCache.delete(oldest);
 	}
+	runtime.urlCache.set(key, url);
 }
 
-function subscribeTtsState(listener: () => void): () => void {
-	listeners.add(listener);
-	return () => {
-		listeners.delete(listener);
-	};
-}
-
-function getTtsState(): TtsPlaybackState {
-	return currentState;
-}
-
-function getServerTtsState(): TtsPlaybackState {
-	return IDLE_STATE;
-}
-
-function writeUrlCache(key: string, url: string): void {
-	if (urlCache.size >= MAX_URL_CACHE_ENTRIES && !urlCache.has(key)) {
-		const oldest = urlCache.keys().next().value;
-		if (oldest !== undefined) urlCache.delete(oldest);
-	}
-	urlCache.set(key, url);
-}
-
-function getAudioElement(): HTMLAudioElement | null {
+function getAudioElement(runtime: TtsPlayerRuntime): HTMLAudioElement | null {
 	if (typeof Audio === "undefined") return null;
-	if (!audioElement) {
-		audioElement = new Audio();
-		audioElement.preload = "auto";
+	if (!runtime.audioElement) {
+		runtime.audioElement = new Audio();
+		runtime.audioElement.preload = "auto";
 	}
-	return audioElement;
+	return runtime.audioElement;
 }
 
-function pauseActiveAudio(): void {
-	if (!audioElement) return;
-	audioElement.onended = null;
-	audioElement.onerror = null;
-	audioElement.pause();
+function pauseActiveAudio(runtime: TtsPlayerRuntime): void {
+	const audio = runtime.audioElement;
+	if (!audio) return;
+	audio.onended = null;
+	audio.onerror = null;
+	audio.pause();
 	try {
-		audioElement.currentTime = 0;
+		audio.currentTime = 0;
 	} catch {
 		// Some browsers reject seeking before metadata loads.
 	}
 }
 
-function stopPlayback(): void {
-	playbackSeq += 1;
-	pauseActiveAudio();
-	emitState(IDLE_STATE);
+function stopPlayback(
+	runtime: TtsPlayerRuntime,
+	registry: AtomRegistry.AtomRegistry,
+): void {
+	runtime.playbackSeq += 1;
+	pauseActiveAudio(runtime);
+	setPlaybackState(registry, IDLE_TTS_PLAYBACK_STATE);
 }
 
 function isErrorNamed(cause: unknown, name: string): boolean {
@@ -133,7 +132,10 @@ function isErrorNamed(cause: unknown, name: string): boolean {
 }
 
 function startAudioPlayback(
+	runtime: TtsPlayerRuntime,
+	registry: AtomRegistry.AtomRegistry,
 	key: string,
+	scope: TtsScope,
 	url: string,
 	seq: number,
 	options: {
@@ -142,33 +144,47 @@ function startAudioPlayback(
 		readonly onCachedUrlFailed?: () => void;
 	},
 ): void {
-	if (seq !== playbackSeq) return;
-	const audio = getAudioElement();
+	if (seq !== runtime.playbackSeq) return;
+	const audio = getAudioElement(runtime);
 	if (!audio) {
-		emitState({
+		setPlaybackState(registry, {
 			activeKey: key,
+			activeScope: scope,
 			status: "error",
 			error: "Audio playback is unavailable in this browser.",
 		});
 		return;
 	}
 
-	pauseActiveAudio();
-	emitState({ activeKey: key, status: "loading", error: null });
+	pauseActiveAudio(runtime);
+	setPlaybackState(registry, {
+		activeKey: key,
+		activeScope: scope,
+		status: "loading",
+		error: null,
+	});
+
+	let retried = false;
+	const retryCachedUrl = (): boolean => {
+		if (!options.fromCache || !options.onCachedUrlFailed) return false;
+		if (retried) return true;
+		retried = true;
+		runtime.urlCache.delete(key);
+		pauseActiveAudio(runtime);
+		options.onCachedUrlFailed();
+		return true;
+	};
 
 	audio.onended = () => {
-		if (seq !== playbackSeq) return;
-		emitState(IDLE_STATE);
+		if (retried || seq !== runtime.playbackSeq) return;
+		setPlaybackState(registry, IDLE_TTS_PLAYBACK_STATE);
 	};
 	audio.onerror = () => {
-		if (seq !== playbackSeq) return;
-		if (options.fromCache && options.onCachedUrlFailed) {
-			urlCache.delete(key);
-			options.onCachedUrlFailed();
-			return;
-		}
-		emitState({
+		if (retried || seq !== runtime.playbackSeq) return;
+		if (retryCachedUrl()) return;
+		setPlaybackState(registry, {
 			activeKey: key,
+			activeScope: scope,
 			status: "error",
 			error: "Audio playback failed.",
 		});
@@ -184,20 +200,26 @@ function startAudioPlayback(
 	const playPromise = audio.play();
 	void Promise.resolve(playPromise).then(
 		() => {
-			if (seq !== playbackSeq) return;
+			if (retried || seq !== runtime.playbackSeq) return;
 			if (!audio.ended) {
-				emitState({ activeKey: key, status: "playing", error: null });
+				setPlaybackState(registry, {
+					activeKey: key,
+					activeScope: scope,
+					status: "playing",
+					error: null,
+				});
 			}
 		},
 		(cause: unknown) => {
-			if (seq !== playbackSeq) return;
+			if (retried || seq !== runtime.playbackSeq) return;
 			if (isErrorNamed(cause, "AbortError")) {
-				emitState(IDLE_STATE);
+				setPlaybackState(registry, IDLE_TTS_PLAYBACK_STATE);
 				return;
 			}
 			if (isErrorNamed(cause, "NotAllowedError")) {
-				emitState({
+				setPlaybackState(registry, {
 					activeKey: key,
+					activeScope: scope,
 					status: "error",
 					error: options.auto
 						? "Browser blocked automatic audio. Click the speaker to listen."
@@ -205,13 +227,10 @@ function startAudioPlayback(
 				});
 				return;
 			}
-			if (options.fromCache && options.onCachedUrlFailed) {
-				urlCache.delete(key);
-				options.onCachedUrlFailed();
-				return;
-			}
-			emitState({
+			if (retryCachedUrl()) return;
+			setPlaybackState(registry, {
 				activeKey: key,
+				activeScope: scope,
 				status: "error",
 				error: "Audio could not be played right now.",
 			});
@@ -220,6 +239,8 @@ function startAudioPlayback(
 }
 
 async function fetchAndPlay(
+	runtime: TtsPlayerRuntime,
+	registry: AtomRegistry.AtomRegistry,
 	convex: ConvexReactClient,
 	visitorId: string,
 	request: TtsRequest,
@@ -227,8 +248,13 @@ async function fetchAndPlay(
 	seq: number,
 	auto: boolean,
 ): Promise<void> {
-	if (seq !== playbackSeq) return;
-	emitState({ activeKey: key, status: "loading", error: null });
+	if (seq !== runtime.playbackSeq) return;
+	setPlaybackState(registry, {
+		activeKey: key,
+		activeScope: request.scope,
+		status: "loading",
+		error: null,
+	});
 
 	try {
 		const result = await convex.action(api.ttsActions.synthesize, {
@@ -238,22 +264,32 @@ async function fetchAndPlay(
 			text: request.text,
 		});
 		if (result.kind === "Rejected") {
-			if (seq === playbackSeq) {
-				emitState({
+			if (seq === runtime.playbackSeq) {
+				setPlaybackState(registry, {
 					activeKey: key,
+					activeScope: request.scope,
 					status: "error",
 					error: result.message,
 				});
 			}
 			return;
 		}
-		writeUrlCache(key, result.url);
-		if (seq !== playbackSeq) return;
-		startAudioPlayback(key, result.url, seq, { auto, fromCache: false });
+		writeUrlCache(runtime, key, result.url);
+		if (seq !== runtime.playbackSeq) return;
+		startAudioPlayback(
+			runtime,
+			registry,
+			key,
+			request.scope,
+			result.url,
+			seq,
+			{ auto, fromCache: false },
+		);
 	} catch (cause) {
-		if (seq !== playbackSeq) return;
-		emitState({
+		if (seq !== runtime.playbackSeq) return;
+		setPlaybackState(registry, {
 			activeKey: key,
+			activeScope: request.scope,
 			status: "error",
 			error: visitorErrorMessage(
 				cause,
@@ -264,6 +300,8 @@ async function fetchAndPlay(
 }
 
 async function playTts(
+	runtime: TtsPlayerRuntime,
+	registry: AtomRegistry.AtomRegistry,
 	convex: ConvexReactClient,
 	visitorId: string,
 	request: TtsRequest,
@@ -279,42 +317,65 @@ async function playTts(
 		normalized,
 	);
 	const auto = options.auto ?? false;
+	const current = registry.get(ttsPlaybackStateAtom);
 
 	if (
 		auto &&
-		currentState.activeKey === key &&
-		(currentState.status === "loading" || currentState.status === "playing")
+		current.activeKey === key &&
+		(current.status === "loading" || current.status === "playing")
 	) {
 		return;
 	}
 
-	const seq = ++playbackSeq;
-	pauseActiveAudio();
+	const seq = ++runtime.playbackSeq;
+	pauseActiveAudio(runtime);
 
 	// Play cached URLs synchronously before awaiting so strict browsers keep user-gesture activation.
-	const cachedUrl = urlCache.get(key);
+	const cachedUrl = runtime.urlCache.get(key);
 	if (cachedUrl) {
-		startAudioPlayback(key, cachedUrl, seq, {
-			auto,
-			fromCache: true,
-			onCachedUrlFailed: () => {
-				void fetchAndPlay(
-					convex,
-					visitorId,
-					normalizedRequest,
-					key,
-					seq,
-					auto,
-				);
+		startAudioPlayback(
+			runtime,
+			registry,
+			key,
+			normalizedRequest.scope,
+			cachedUrl,
+			seq,
+			{
+				auto,
+				fromCache: true,
+				onCachedUrlFailed: () => {
+					const retrySeq = ++runtime.playbackSeq;
+					void fetchAndPlay(
+						runtime,
+						registry,
+						convex,
+						visitorId,
+						normalizedRequest,
+						key,
+						retrySeq,
+						auto,
+					);
+				},
 			},
-		});
+		);
 		return;
 	}
 
-	await fetchAndPlay(convex, visitorId, normalizedRequest, key, seq, auto);
+	await fetchAndPlay(
+		runtime,
+		registry,
+		convex,
+		visitorId,
+		normalizedRequest,
+		key,
+		seq,
+		auto,
+	);
 }
 
 async function toggleTts(
+	runtime: TtsPlayerRuntime,
+	registry: AtomRegistry.AtomRegistry,
 	convex: ConvexReactClient,
 	visitorId: string,
 	request: TtsRequest,
@@ -322,48 +383,63 @@ async function toggleTts(
 	const normalized = normalizeTtsText(request.text);
 	if (normalized.length === 0) return;
 	const key = ttsCacheKey(request.language, request.scope, normalized);
+	const current = registry.get(ttsPlaybackStateAtom);
 	if (
-		currentState.activeKey === key &&
-		(currentState.status === "loading" || currentState.status === "playing")
+		current.activeKey === key &&
+		(current.status === "loading" || current.status === "playing")
 	) {
-		stopPlayback();
+		stopPlayback(runtime, registry);
 		return;
 	}
-	await playTts(convex, visitorId, { ...request, text: normalized });
+	await playTts(runtime, registry, convex, visitorId, {
+		...request,
+		text: normalized,
+	});
 }
 
 /**
- * Shared singleton TTS audio player backed by Convex cached synthesis and an
- * in-memory URL cache. Safely reports `available: false` outside a ConvexProvider.
+ * Shared TTS audio player backed by Effect atoms (`ttsPlaybackStateAtom`),
+ * Convex cached synthesis, and a per-registry URL cache. Safely reports
+ * `available: false` outside a ConvexProvider.
  */
 export function useTtsPlayer() {
 	const convex: ConvexReactClient | undefined = useConvex();
 	const visitorId = useAnonymousVisitorId();
-	const state = useSyncExternalStore(
-		subscribeTtsState,
-		getTtsState,
-		getServerTtsState,
-	);
+	const registry = useContext(RegistryContext);
+	const state = useAtomValue(ttsPlaybackStateAtom);
 
 	const play = useCallback(
 		async (request: TtsRequest, options?: { readonly auto?: boolean }) => {
 			if (!convex) return;
-			await playTts(convex, visitorId, request, options);
+			await playTts(
+				runtimeFor(registry),
+				registry,
+				convex,
+				visitorId,
+				request,
+				options,
+			);
 		},
-		[convex, visitorId],
+		[convex, registry, visitorId],
 	);
 
 	const toggle = useCallback(
 		async (request: TtsRequest) => {
 			if (!convex) return;
-			await toggleTts(convex, visitorId, request);
+			await toggleTts(
+				runtimeFor(registry),
+				registry,
+				convex,
+				visitorId,
+				request,
+			);
 		},
-		[convex, visitorId],
+		[convex, registry, visitorId],
 	);
 
 	const stop = useCallback(() => {
-		stopPlayback();
-	}, []);
+		stopPlayback(runtimeFor(registry), registry);
+	}, [registry]);
 
 	const statusFor = useCallback(
 		(request: TtsRequest): TtsPlaybackStatus => {
@@ -398,6 +474,7 @@ export function useTtsPlayer() {
 	return {
 		available: convex !== undefined,
 		activeKey: state.activeKey,
+		activeScope: state.activeScope,
 		status: state.status,
 		error: state.error,
 		play,

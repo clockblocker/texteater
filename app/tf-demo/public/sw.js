@@ -40,6 +40,48 @@ self.addEventListener("activate", (event) => {
 	);
 });
 
+self.addEventListener("message", (event) => {
+	const data = event.data;
+	if (data?.type !== "tf-sw:warm-assets") return;
+	if (!Array.isArray(data.urls) || data.urls.length === 0) return;
+
+	const assetUrls = [];
+	const seen = new Set();
+	for (const raw of data.urls) {
+		if (typeof raw !== "string") continue;
+		try {
+			const parsed = new URL(raw, self.location.origin);
+			if (
+				parsed.origin === self.location.origin &&
+				parsed.pathname.startsWith("/assets/") &&
+				!seen.has(parsed.href)
+			) {
+				seen.add(parsed.href);
+				assetUrls.push(parsed.href);
+			}
+		} catch {
+			// Ignore malformed asset URLs.
+		}
+	}
+	if (assetUrls.length === 0) return;
+
+	event.waitUntil(
+		caches
+			.open(CACHE_NAME)
+			.then(async (cache) => {
+				const missing = [];
+				for (const assetUrl of assetUrls) {
+					const hit = await cache.match(assetUrl);
+					if (!hit) missing.push(assetUrl);
+				}
+				if (missing.length > 0) {
+					await cache.addAll(missing);
+				}
+			})
+			.catch(() => undefined),
+	);
+});
+
 self.addEventListener("fetch", (event) => {
 	const { request } = event;
 	if (request.method !== "GET") return;
@@ -86,9 +128,11 @@ self.addEventListener("fetch", (event) => {
 		caches.open(CACHE_NAME).then(async (cache) => {
 			const cached = await cache.match(request);
 			const networkUpdate = fetch(request)
-				.then((response) => {
+				.then(async (response) => {
 					if (response.ok && response.type === "basic") {
-						void cache.put(request, response.clone());
+						await cache
+							.put(request, response.clone())
+							.catch(() => undefined);
 					}
 					return response;
 				})

@@ -11,6 +11,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { useOnlineStatus } from "@/lib/offline-reading-cache";
 import { api } from "../../convex/_generated/api";
 
 /**
@@ -52,7 +53,8 @@ export function useStartPosition({
 	readonly focusPosition: number | null | undefined;
 }): number | null {
 	const convex = useConvex();
-	const asksSaved = ground && !focusing;
+	const online = useOnlineStatus();
+	const asksSaved = ground && !focusing && online;
 	const [saved, setSaved] = useState<{
 		readonly scrollId: string;
 		readonly position: number;
@@ -76,7 +78,9 @@ export function useStartPosition({
 	if (focusing)
 		return focusPosition === undefined ? null : (focusPosition ?? 0);
 	if (!ground) return 0;
-	return saved?.scrollId === scrollId ? saved.position : null;
+	if (saved?.scrollId === scrollId) return saved.position;
+	if (!online) return 0;
+	return null;
 }
 
 /** A book Scroll's loaded pages, as `useScrollPages` hands them out. */

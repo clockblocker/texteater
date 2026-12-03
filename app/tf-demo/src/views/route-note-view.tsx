@@ -6,7 +6,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useCallback } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { routeNoteQueryArgs } from "@/lib/note-queries";
-import type { PronounExplainTarget } from "@/notes/universal/note/capabilities";
+import type { PronounExplainTarget } from "@/notes";
 import { NotFoundView } from "@/views/not-found-view";
 import { usePaginatedNoteLoading } from "@/views/paginated-note-loading";
 import {
@@ -83,7 +83,7 @@ export function RouteNoteView({
 				noteData: noteQuery.data,
 				capabilities: {
 					...routeNoteCapabilities(follow, presentation),
-					explainPronoun,
+					...(presentation === "Card" ? { explainPronoun } : {}),
 					...(clickedSegmentIndex === undefined
 						? {}
 						: { clickedSegmentIndex }),

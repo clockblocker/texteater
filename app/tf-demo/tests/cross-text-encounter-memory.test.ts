@@ -469,7 +469,7 @@ test("Source Contexts block renders quiet encounter counts without ever printing
 		scrollCount: 1,
 		capped: false,
 	});
-	expect(singleText).toContain("Met 3 times in this text");
+	expect(singleText).toContain("Met 3 times in one text");
 
 	const once = renderWithSummary({
 		count: 1,

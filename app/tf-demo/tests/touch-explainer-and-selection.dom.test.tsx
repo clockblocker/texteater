@@ -13,9 +13,11 @@ import { ConvexProvider, type ConvexReactClient } from "convex/react";
 import { type ReactNode, useRef } from "react";
 import type { Id } from "../convex/_generated/dataModel";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../shared/knowledge-preferences";
-import { renderNote } from "../src/notes/render-note";
-import type { PronounExplainTarget } from "../src/notes/universal/note/capabilities";
-import type { NoteDataFor } from "../src/notes/universal/note/data";
+import {
+	type NoteDataFor,
+	type PronounExplainTarget,
+	renderNote,
+} from "../src/notes";
 import { PronounExplainer } from "../src/views/pronoun-explainer";
 import {
 	createExplainPronounRequest,

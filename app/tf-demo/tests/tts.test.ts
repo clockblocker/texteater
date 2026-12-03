@@ -13,7 +13,7 @@ import {
 	youglishHref,
 	youglishLabel,
 } from "../shared/spoken-citation";
-import { parseSpeakOnClick } from "../src/lib/audio-preferences";
+import { parseSpeakOnClick } from "../src/lib/audio-preferences-atoms";
 import { createTestConvex } from "./support/convex";
 
 const FAKE_MP3_BYTES = new Uint8Array([0x49, 0x44, 0x33, 0x03, 0x00, 0x00]);
@@ -286,10 +286,9 @@ describe("Convex shared TTS cache & synthesis", () => {
 			return { bytes: FAKE_MP3_BYTES, mimeType: "audio/mpeg" };
 		});
 
-		const beforeHit = await t.query(api.tts.getCachedUrl, {
-			language: "de",
-			scope: "citation",
-			text: "der Baum",
+		const cacheKey = ttsCacheKey("de", "citation", "der Baum");
+		const beforeHit = await t.query(internal.tts.lookupCached, {
+			cacheKey,
 		});
 		expect(beforeHit).toBeNull();
 
@@ -314,12 +313,10 @@ describe("Convex shared TTS cache & synthesis", () => {
 			voice: "coral",
 		});
 
-		const publicHit = await t.query(api.tts.getCachedUrl, {
-			language: "de",
-			scope: "citation",
-			text: "der Baum",
+		const cachedHit = await t.query(internal.tts.lookupCached, {
+			cacheKey,
 		});
-		expect(publicHit).toEqual({
+		expect(cachedHit).toMatchObject({
 			url: first.kind === "Ready" ? first.url : "",
 			mimeType: "audio/mpeg",
 		});
@@ -349,21 +346,40 @@ describe("Convex shared TTS cache & synthesis", () => {
 		expect(requests).toHaveLength(1);
 	});
 
-	test("rejects cache misses when OPENAI_API_KEY is unset", async () => {
+	test("rejects cache misses when OPENAI_API_KEY is unset without burning rate-limit tokens", async () => {
 		const t = createTestConvex();
 		resetTtsSynthesizer();
 		const savedKey = process.env.OPENAI_API_KEY;
 		delete process.env.OPENAI_API_KEY;
 		try {
-			const result = await t.action(api.ttsActions.synthesize, {
-				visitorId: "visitor-1",
+			const limit = RATE_LIMITS.ttsSynthesis.rate;
+			for (let index = 0; index < limit + 2; index += 1) {
+				const result = await t.action(api.ttsActions.synthesize, {
+					visitorId: "visitor-unconfigured",
+					language: "nl",
+					scope: "citation",
+					text: `het huis ${index}`,
+				});
+				expect(result).toEqual({
+					kind: "Rejected",
+					message: expect.stringContaining("OpenAI API key"),
+				});
+			}
+
+			// Once configured, the visitor still has their full rate-limit budget.
+			replaceTtsSynthesizer(async () => ({
+				bytes: FAKE_MP3_BYTES,
+				mimeType: "audio/mpeg",
+			}));
+			const firstConfigured = await t.action(api.ttsActions.synthesize, {
+				visitorId: "visitor-unconfigured",
 				language: "nl",
 				scope: "citation",
 				text: "het huis",
 			});
-			expect(result).toEqual({
-				kind: "Rejected",
-				message: expect.stringContaining("OpenAI API key"),
+			expect(firstConfigured).toMatchObject({
+				kind: "Ready",
+				cached: false,
 			});
 		} finally {
 			if (savedKey !== undefined) {

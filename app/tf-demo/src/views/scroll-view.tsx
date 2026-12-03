@@ -2,7 +2,7 @@ import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
 import { Button, NoteLinesSkeleton } from "lego";
-import { BookOpenIcon, Loader2Icon, Volume2Icon } from "lucide-react";
+import { BookOpenIcon } from "lucide-react";
 import {
 	type ComponentProps,
 	Fragment,
@@ -17,12 +17,7 @@ import {
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { usePendingAction } from "@/hooks/use-pending-action";
 import { useSegmentSelection } from "@/hooks/use-segment-selection";
-import {
-	SENTENCE_TTS_BUTTON_CLASS,
-	SENTENCE_TTS_TONE_CLASSES,
-	ttsControlLabel,
-	useTtsPlayer,
-} from "@/hooks/use-tts-player";
+import { useTtsPlayer } from "@/hooks/use-tts-player";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { FolioRequest, folioOpenings } from "@/views/folio-request";
 import { NotFoundView } from "@/views/not-found-view";
@@ -35,11 +30,12 @@ import {
 } from "@/views/scroll-pages";
 import { ScrollEnd, useScrollReading } from "@/views/scroll-reading";
 import { SelectionTranslation } from "@/views/selection-translation";
+import { SentenceAudioButton } from "@/views/sentence-audio-button";
 import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { useGroundPlace } from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
-import { isTtsLanguage, type TtsLanguage } from "../../shared/spoken-citation";
+import { isTtsLanguage } from "../../shared/spoken-citation";
 import {
 	isScrollLanguage,
 	type ScrollLanguage,
@@ -532,51 +528,12 @@ export function SentenceList({
 			})}
 			{tts.status === "error" &&
 			tts.error &&
-			tts.activeKey?.includes(":sentence:") ? (
+			tts.activeScope === "sentence" ? (
 				<p role="status" className="text-xs text-destructive">
 					{tts.error}
 				</p>
 			) : null}
 		</article>
-	);
-}
-
-function SentenceAudioButton({
-	language,
-	text,
-	tts,
-}: {
-	readonly language: TtsLanguage;
-	readonly text: string;
-	readonly tts: ReturnType<typeof useTtsPlayer>;
-}) {
-	const req = { language, scope: "sentence" as const, text };
-	const status = tts.statusFor(req);
-	const label = ttsControlLabel(status, "sentence");
-	return (
-		<button
-			type="button"
-			data-slot="tts-sentence-button"
-			data-state={status}
-			aria-label={label}
-			aria-pressed={status === "loading" || status === "playing"}
-			title={tts.errorFor(req) ?? label}
-			onPointerDown={(e) => e.stopPropagation()}
-			onClick={(e) => {
-				e.stopPropagation();
-				void tts.toggle(req);
-			}}
-			className={`${SENTENCE_TTS_BUTTON_CLASS} ${SENTENCE_TTS_TONE_CLASSES[status]}`}
-		>
-			{status === "loading" ? (
-				<Loader2Icon
-					aria-hidden="true"
-					className="animate-spin motion-reduce:animate-none"
-				/>
-			) : (
-				<Volume2Icon aria-hidden="true" />
-			)}
-		</button>
 	);
 }
 

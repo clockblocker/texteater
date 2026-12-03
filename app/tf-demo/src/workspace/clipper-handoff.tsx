@@ -316,7 +316,8 @@ export function ClipperHandoff({
 
 		function onMessage(event: MessageEvent) {
 			if (event.source !== window) return;
-			if (event.origin !== window.location.origin) return;
+			const origin = window.location.origin;
+			if (!origin || origin === "null" || event.origin !== origin) return;
 			if (!isRecord(event.data)) return;
 			if (event.data.type === "texteater:clip-ping") {
 				postClipperReply({
@@ -341,7 +342,14 @@ export function ClipperHandoff({
 	return (
 		<section
 			aria-label="Clipper status"
-			className="pointer-events-none fixed inset-x-4 bottom-4 z-50 flex justify-end sm:inset-x-auto sm:end-4"
+			style={{
+				paddingBottom: "calc(1rem + var(--safe-area-bottom, 0px))",
+				paddingInlineStart:
+					"calc(1rem + var(--safe-area-inline-start, 0px))",
+				paddingInlineEnd:
+					"calc(1rem + var(--safe-area-inline-end, 0px))",
+			}}
+			className="pointer-events-none fixed inset-x-0 bottom-0 z-50 flex justify-end sm:inset-x-auto sm:end-0"
 		>
 			{toast ? (
 				<div
@@ -368,7 +376,7 @@ export function ClipperHandoff({
 							type="button"
 							variant="ghost"
 							size="icon-sm"
-							className="-me-1.5 -mt-1 shrink-0 text-ink-muted hover:text-ink"
+							className="-me-1.5 -mt-1 shrink-0 touch-manipulation text-ink-muted transition-[color,transform] duration-150 active:scale-[0.95] active:text-ink motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 							onClick={dismissToast}
 							onBlur={() => {
 								if (dismissOnBlurRef.current) {

@@ -61,6 +61,7 @@ function measure(
 	shown: ExplainerTarget,
 	antecedents: Antecedents,
 ): Geometry | null {
+	if (root.closest("[inert]") !== null) return null;
 	const chunk =
 		segmentElement(root, shown.sentenceId, shown.segmentIndex) ??
 		segmentElement(root, shown.sentenceId, shown.pronoun[0] ?? -1);

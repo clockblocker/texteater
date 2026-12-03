@@ -256,6 +256,7 @@ function CitationSpeakerButton({
 		<button
 			type="button"
 			data-slot="tts-citation-button"
+			data-deck-interactive="true"
 			data-state={status}
 			aria-label={label}
 			aria-pressed={status === "playing" || status === "loading"}

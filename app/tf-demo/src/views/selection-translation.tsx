@@ -307,6 +307,8 @@ function SelectionGlossHost({
 					return;
 				}
 				if (pendingSelection !== null) {
+					event.preventDefault();
+					event.stopImmediatePropagation();
 					setPendingSelection(null);
 					return;
 				}
