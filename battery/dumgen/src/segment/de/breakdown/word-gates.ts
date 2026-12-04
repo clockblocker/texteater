@@ -189,23 +189,39 @@ function cranberrySpellings(letters: string): readonly string[] {
 export const headWordQuestion = (key: string, head: string) =>
 	`In \`${key}\`, is "${head}", spelled so, a real standalone German word that a dictionary lists as its own headword? Answer no when "${head}" is only a word ending, suffix, or meaningless letter sequence.`;
 
-/** Whether jev weighs a headed compound's second part a real standalone German word. */
-export const headIsRealWord = Effect.fnUntraced(function* (
-	letters: string,
+const headSpelling = (letters: string, kind: string) =>
+	kind === "NOUN" || kind === "PROPN"
+		? letters.charAt(0).toLocaleUpperCase("de") + letters.slice(1)
+		: letters.toLocaleLowerCase("de");
+
+/**
+ * Whether jev weighs each candidate headed compound's second part a real
+ * standalone German word, batched into one `breakdown-words` request.
+ */
+export const validHeadWords = Effect.fnUntraced(function* (
+	heads: readonly string[],
 	kind: string,
 	whole: Whole,
 	ask: Ask,
-): Effect.fn.Return<boolean, AskFailure> {
-	const head =
-		kind === "NOUN" || kind === "PROPN"
-			? letters.charAt(0).toLocaleUpperCase("de") + letters.slice(1)
-			: letters.toLocaleLowerCase("de");
+): Effect.fn.Return<ReadonlyMap<string, boolean>, AskFailure> {
+	if (heads.length === 0) return new Map();
+	const questions: Questions = Object.fromEntries(
+		heads.map((letters, index) => [
+			`h_${index}`,
+			noul(headWordQuestion(whole.key, headSpelling(letters, kind))),
+		]),
+	);
 	const answers = yield* ask({
 		stage: "breakdown-words",
 		state: whole.state,
-		questions: { h_0: noul(headWordQuestion(whole.key, head)) },
+		questions,
 	});
-	return noulOf(answers, "h_0") >= gateFloor;
+	return new Map(
+		heads.map((letters, index) => [
+			letters,
+			noulOf(answers, `h_${index}`) >= gateFloor,
+		]),
+	);
 });
 
 /** Whether jev weighs `letters` (and its interfix-stripped/lowercased forms) no word and no word's stem, so a cranberry Root may be offered. */

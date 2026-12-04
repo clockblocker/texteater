@@ -40,9 +40,9 @@ function suffixSense(suffix: WordPiece, base: string): string {
 	).replaceAll("{base}", base);
 }
 
-/** The words two pieces were written together from, after "a dictionary's word formation split(s) it". */
+/** The words two pieces were written together from, after "DWDS Wortzerlegung or Wiktionary etymology derive(s) it". */
 const writtenTogether = (first: string, second: string) =>
-	`into the two words ${first} and ${second}, each a word of its own, written together as one word, however far its sense has drifted from theirs`;
+	`from the two words ${first} and ${second} written together as one word (including an inflected pronoun like dem or dessen), however far its sense has drifted from theirs`;
 
 /** The question an analysis's sense must pass, by its shape, after "Think of … in the sense …". */
 function testOf(analysis: WordAnalysis, kind: string): string {
@@ -55,7 +55,7 @@ function testOf(analysis: WordAnalysis, kind: string): string {
 			return `Is it a ${head}, a kind of ${head} that ${first.letters} tells apart? Answer no when it is no ${head} at all.`;
 		}
 		if (!headedKinds.has(kind))
-			return `Does a dictionary's word formation split it ${writtenTogether(first.letters, second.letters)}? Answer no when its letters only happen to contain them.`;
+			return `Does DWDS Wortzerlegung or Wiktionary etymology derive it ${writtenTogether(first.letters, second.letters)}? Answer no for a simple primary word whose letters only happen to look like them.`;
 		return `Does it mean ${second.letters}, in a way ${first.letters} tells apart? Answer no when it does not mean ${second.letters} at all.`;
 	}
 	if (first?.role === "Word" && second?.role === "Suffix" && !third)
@@ -110,7 +110,7 @@ function claimOf(analysis: WordAnalysis, kind: string): string {
 			return `it is a ${head}, a kind of ${head} that ${first.letters} tells apart`;
 		}
 		if (!headedKinds.has(kind))
-			return `a dictionary's word formation splits it ${writtenTogether(first.letters, second.letters)}`;
+			return `DWDS Wortzerlegung or Wiktionary etymology derives it ${writtenTogether(first.letters, second.letters)}`;
 		return `it means ${second.letters}, in a way ${first.letters} tells apart`;
 	}
 	if (first?.role === "Word" && second?.role === "Suffix" && !third)

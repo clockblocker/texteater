@@ -45,6 +45,7 @@ import {
 	type ProducedPiece,
 } from "../../breakdown-pieces.js";
 import { allRoutes, type RouteKey } from "../routes.js";
+import { withValidatedContenders } from "./contender-gates.js";
 import {
 	germanMorphemeShadow,
 	inflectedDeterminerOrPronoun,
@@ -60,7 +61,6 @@ import {
 	keptPrefixOption,
 	prefixCutInstructions,
 	prefixCutOption,
-	withTestedPrefixes,
 } from "./prefix-cut.js";
 import {
 	citedWord,
@@ -77,7 +77,6 @@ import {
 	type Whole,
 } from "./targets.js";
 import {
-	headedKinds,
 	hyphenPrefixGlosses,
 	type WordAnalysis,
 	type WordPiece,
@@ -85,7 +84,6 @@ import {
 } from "./word-analyses.js";
 import {
 	adjectiveQuestion,
-	headIsRealWord,
 	headWordQuestion,
 	mayBeCranberry,
 	nounQuestion,
@@ -198,8 +196,9 @@ type Chosen = {
 };
 
 /**
- * The analysis jev picks, or none; with `sense`, once its sense is checked
- * when the pick is contested (`word-senses.ts`).
+ * The analysis jev picks, or none; with `sense`, once contenders are
+ * structurally validated and contested picks have their sense checked
+ * (`word-senses.ts`).
  */
 const chosenAnalysis = Effect.fnUntraced(function* (
 	analyses: readonly WordAnalysis[],
@@ -225,19 +224,19 @@ const chosenAnalysis = Effect.fnUntraced(function* (
 			? undefined
 			: analyses[Number(answer.choice.slice(1))];
 	if (sense === undefined) return { analysis: picked, bySense: false };
-	const tested = yield* withTestedPrefixes(
+	const validated = yield* withValidatedContenders(
 		weighedOptions(analyses, answer.probabilities),
 		picked,
 		{ whole, kind: sense.kind },
 		ask,
 	);
 	const checked = yield* senseChecked(
-		tested.options,
-		tested.picked,
+		validated.options,
+		validated.picked,
 		{ whole, ...sense },
 		ask,
 	);
-	return { analysis: checked, bySense: checked !== tested.picked };
+	return { analysis: checked, bySense: checked !== validated.picked };
 });
 
 /** The analysis a word breaks down by, or none. */
@@ -278,28 +277,10 @@ const wordConstituents = Effect.fnUntraced(function* (
 	);
 	if (analysis === undefined) return none;
 	const [first, suffix, ...rest] = analysis.pieces;
-	// A non-hyphenated headed compound's head must be a real standalone German
-	// word (kills non-word tails like `Fü + rst` or `Minister + ium`). Runs in
-	// parallel with `mayBeCranberry` when both apply.
-	const needsHeadCheck =
-		rest.length === 0 &&
-		first?.role === "Word" &&
-		suffix?.role === "Word" &&
-		headedKinds.has(kind);
-	const needsCranberryCheck =
-		cranberryShaped(analysis, kind) && !bySense && first !== undefined;
-	const [headValid, cranberry] = yield* Effect.all(
-		[
-			needsHeadCheck && suffix !== undefined
-				? headIsRealWord(suffix.letters, kind, whole, ask)
-				: Effect.succeed(true),
-			needsCranberryCheck && first !== undefined
-				? mayBeCranberry(first.letters, whole, ask)
-				: Effect.succeed(false),
-		],
-		{ concurrency: "unbounded" },
-	);
-	if (!headValid) return none;
+	const cranberry =
+		cranberryShaped(analysis, kind) && !bySense && first !== undefined
+			? yield* mayBeCranberry(first.letters, whole, ask)
+			: false;
 	const parts = openWordParts(analysis, kind, cranberry);
 	// A suffix's base with no one base Kind (and not already narrowed, e.g. `-in`): its letters may settle its route.
 	const baseRoute =

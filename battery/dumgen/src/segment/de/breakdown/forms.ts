@@ -260,6 +260,26 @@ export function inflectedDeterminerOrPronoun(word: string): boolean {
 }
 
 /**
+ * Whether a spelling is exclusively an authored dative DET/PRON cell (such as
+ * `dem`, `demjenigen`, `demselben`), so at the end of a non-headed word where
+ * no noun follows it can only be a PRON (Rule de/pron-or-det-by-use).
+ */
+export function dativeDeterminerOrPronoun(word: string): boolean {
+	const members = realizedBy(word);
+	if (members.length === 0) return false;
+	const kinds = new Set(members.map(({ member }) => member.lemma.kind));
+	return (
+		kinds.has("PRON") &&
+		[...kinds].every((kind) => kind === "DET" || kind === "PRON") &&
+		members.every(
+			({ member }) =>
+				"case" in member.lemma.coreFeatures &&
+				member.lemma.coreFeatures.case === "Dat",
+		)
+	);
+}
+
+/**
  * The candidate Canonical Forms of a part that reads `reads` and takes the
  * route `family`/`kind`, distinct, the letters as they stand first. A
  * Lexeme part judges its last word, the noun of an article group (`der

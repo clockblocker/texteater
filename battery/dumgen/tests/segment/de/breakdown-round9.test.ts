@@ -97,7 +97,7 @@ test("an adverb's two words are asked whether a dictionary splits them so, and t
 		.texts()
 		.filter((text) => text.startsWith("Think of irgendwann"));
 	expect(senses).toEqual([
-		"Think of irgendwann in the sense 🕰. Does a dictionary's word formation split it into the two words irgend and wann, each a word of its own, written together as one word, however far its sense has drifted from theirs? Answer no when its letters only happen to contain them.",
+		"Think of irgendwann in the sense 🕰. Does DWDS Wortzerlegung or Wiktionary etymology derive it from the two words irgend and wann written together as one word (including an inflected pronoun like dem or dessen), however far its sense has drifted from theirs? Answer no for a simple primary word whose letters only happen to look like them.",
 	]);
 });
 

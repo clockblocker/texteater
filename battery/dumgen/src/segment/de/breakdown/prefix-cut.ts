@@ -22,7 +22,6 @@ import { type Ask, type AskFailure, choice, choiceOf } from "../../ask.js";
 import { withoutUmlaut } from "./forms.js";
 import type { Whole } from "./targets.js";
 import type { WordAnalysis } from "./word-analyses.js";
-import { contendersOf, type Weighed } from "./word-senses.js";
 
 /**
  * The prefixes that fossilized inside many simple words, so a cut there
@@ -117,7 +116,7 @@ export const prefixCutConfirmed = Effect.fnUntraced(function* (
 });
 
 /** The affix-tested prefix an analysis cuts off first, with the letters it leaves, if any. */
-function testedPrefix(analysis: WordAnalysis | undefined) {
+export function testedPrefix(analysis: WordAnalysis | undefined) {
 	const [first, ...rest] = analysis?.pieces ?? [];
 	return first?.role === "Prefix" && isAffixTested(first.canonicalForm)
 		? {
@@ -126,63 +125,3 @@ function testedPrefix(analysis: WordAnalysis | undefined) {
 			}
 		: undefined;
 }
-
-/**
- * The analysis question's options and pick once every analysis that cuts
- * an affix-tested prefix off the word passes the affix test: asked, one
- * request per prefix and base, all at once, only when such an analysis is
- * the pick or one of its contenders (`word-senses.ts`). One that fails
- * leaves the options, and when it was the pick, the heaviest option left
- * is.
- */
-export const withTestedPrefixes = Effect.fnUntraced(function* (
-	options: readonly Weighed[],
-	picked: WordAnalysis | undefined,
-	word: { readonly whole: Whole; readonly kind: string },
-	ask: Ask,
-): Effect.fn.Return<
-	{
-		readonly options: readonly Weighed[];
-		readonly picked: WordAnalysis | undefined;
-	},
-	AskFailure
-> {
-	const inPlay =
-		contendersOf(options) ??
-		options.filter(({ analysis }) => analysis === picked);
-	const cuts = new Map<string, { prefix: string; base: string }>();
-	for (const { analysis } of inPlay) {
-		const cut = testedPrefix(analysis);
-		if (cut !== undefined) cuts.set(`${cut.prefix} ${cut.base}`, cut);
-	}
-	const confirmed = yield* Effect.forEach(
-		cuts,
-		([id, { prefix, base }]) =>
-			Effect.map(
-				prefixCutConfirmed(
-					prefix,
-					{ letters: base, noun: word.kind === "NOUN" },
-					word.whole,
-					ask,
-				),
-				(passed) => ({ id, passed }),
-			),
-		{ concurrency: "unbounded" },
-	);
-	const failed = new Set(
-		confirmed.flatMap(({ id, passed }) => (passed ? [] : [id])),
-	);
-	if (failed.size === 0) return { options, picked };
-	const fails = (analysis: WordAnalysis | undefined) => {
-		const cut = testedPrefix(analysis);
-		return cut !== undefined && failed.has(`${cut.prefix} ${cut.base}`);
-	};
-	const kept = options.filter(({ analysis }) => !fails(analysis));
-	const [heaviest] = [...kept].sort(
-		(left, right) => right.weight - left.weight,
-	);
-	return {
-		options: kept,
-		picked: fails(picked) ? heaviest?.analysis : picked,
-	};
-});

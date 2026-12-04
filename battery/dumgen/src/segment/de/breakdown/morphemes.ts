@@ -79,7 +79,41 @@ function endingOf(word: string, kind: string): ProducedPiece | undefined {
 /** One split of the word before its ending: an optional prefix, the Root, an optional suffix. */
 type Split = readonly ProducedPiece[];
 
-function splitsOf(body: string): Split[] {
+/** Suffixes that only form verbs (affixes.ts: -ieren, -isieren, -ifizieren, -eln). */
+const verbOnlySuffixes: ReadonlySet<string> = new Set([
+	"ier",
+	"isier",
+	"ifizier",
+	"el",
+]);
+
+/** The closed set of German verb-forming suffixes (Fleischer/Barz; Duden). */
+const verbSuffixes: ReadonlySet<string> = new Set([
+	...verbOnlySuffixes,
+	"er",
+	"ig",
+]);
+
+/** Whether a suffix from `germanSuffixes` can appear on a bottom word of `kind` with `ending`. */
+function suffixAllowedForKind(
+	spelled: string,
+	kind: string,
+	ending: ProducedPiece | undefined,
+): boolean {
+	if (kind === "VERB")
+		return (
+			verbSuffixes.has(spelled) &&
+			// Verbal -er only occurs before -n (`steig · er · n`), never before -en (`stud · ier · en`).
+			(spelled !== "er" || ending?.letters === "n")
+		);
+	return !verbOnlySuffixes.has(spelled);
+}
+
+function splitsOf(
+	body: string,
+	kind: string,
+	ending: ProducedPiece | undefined,
+): Split[] {
 	const folded = lower(body);
 	const prefixes = [
 		undefined,
@@ -91,7 +125,9 @@ function splitsOf(body: string): Split[] {
 		// ends a bottom word.
 		...germanSuffixes.filter(
 			({ spelled, makes }) =>
-				makes === undefined && folded.endsWith(spelled),
+				makes === undefined &&
+				folded.endsWith(spelled) &&
+				suffixAllowedForKind(spelled, kind, ending),
 		),
 	];
 	const result: Split[] = [];
@@ -193,9 +229,9 @@ const withoutUnconfirmedPrefixes = Effect.fnUntraced(function* (
 	});
 });
 
-/** The split question; its example is no Breakdown case (#693). */
+/** The split question; its examples are no Breakdown case (#693). */
 export const morphemesInstructions =
-	"Which split of `word` (in the sense `meaning`) into morphemes does school morphemic analysis (Wortbausteine, разбор по составу) give? A prefix or suffix is cut off only where the dictionary's word-formation analysis cuts it in this sense: the DWDS Wortzerlegung, else the Wiktionary etymology. Otherwise it stays inside the root (Geselle: gesell · e). Never split an ordinary personal or family proper name (`PROPN`), and never cut a suffix or prefix off letters that only look like one inside an unrelated stem.";
+	"Which split of `word` (in the sense `meaning`) into morphemes does school morphemic analysis (Wortbausteine, разбор по составу) give? `word` is a bottom word with no German base word inside it: a prefix or suffix is cut off only where German word formation genuinely attaches it in this sense — the DWDS Wortzerlegung, else the Wiktionary etymology (such as a bound prefix + root like ver · gess · en, or a German verb-forming suffix like stud · ier · en). Simplex stems and loanwords borrowed whole whose letters merely look like a prefix or suffix stay one whole Root (Geselle: gesell · e; Fenster: fenster · ∅; Keller: keller · ∅). Never split an ordinary personal or family proper name (`PROPN`).";
 
 /** German `segment.inMorphemes` on a single-word Lexeme. */
 export const germanMorphemes = Effect.fnUntraced(function* (
@@ -208,7 +244,7 @@ export const germanMorphemes = Effect.fnUntraced(function* (
 	const body = ending
 		? word.slice(0, word.length - ending.letters.length)
 		: word;
-	const splits = splitsOf(body).map((split) =>
+	const splits = splitsOf(body, lemma.kind, ending).map((split) =>
 		ending ? [...split, ending] : [...split],
 	);
 	const [bare] = splits;

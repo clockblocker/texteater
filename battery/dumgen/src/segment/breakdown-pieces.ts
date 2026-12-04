@@ -42,14 +42,18 @@ export type Constituents =
 
 /**
  * What a breakdown judge reads about the Reading, under `key`: the wording
- * its Breakdown spells (its Canonical Form), route, Emoji Description (its sense;
- * a Foreign Reading has none) and the Sentence that created it.
+ * its Breakdown spells (its Canonical Form), route, and Emoji Description
+ * (its sense; a Foreign Reading has none). A Breakdown is a Reading property
+ * (ADR 0050), never occurrence-specific, and no breakdown prompt reads
+ * `sentence` — omitting it keeps production aligned with the Breakdown eval
+ * suite and prevents long literary sentences from diluting System One's
+ * lexical judgments.
  */
 export function breakdownState(
 	input: BreakdownInput,
 	key: string,
 ): Record<string, EntryType> {
-	const { reading, sentence } = input;
+	const { reading } = input;
 	const { lemma } = reading;
 	return {
 		[key]: lemma.canonicalForm,
@@ -57,7 +61,6 @@ export function breakdownState(
 		...("emojiDescription" in reading
 			? { meaning: reading.emojiDescription }
 			: {}),
-		...(sentence ? { sentence } : {}),
 	};
 }
 

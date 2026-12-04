@@ -22,7 +22,13 @@ import {
 } from "dumcorpus/inventories";
 import type * as Dumrel from "dumrel/types";
 import { checkedRouteKey, type RouteKey } from "../routes.js";
-import { nounHeadForms, onlyPronoun, wordVerbForms } from "./forms.js";
+import {
+	dativeDeterminerOrPronoun,
+	inflectedDeterminerOrPronoun,
+	nounHeadForms,
+	onlyPronoun,
+	wordVerbForms,
+} from "./forms.js";
 import type { OpenPart } from "./targets.js";
 import { headedKinds, type WordAnalysis } from "./word-analyses.js";
 import { compoundRouteGuide, verbFirstPartRouteGuide } from "./word-prompts.js";
@@ -165,6 +171,28 @@ function trailingAdpositionPart(
 }
 
 /**
+ * Open part for a non-headed final pronoun piece (`dessen` in `unterdessen`,
+ * `dem` in `ehedem`/`außerdem`/`seitdem`): no noun can follow the word's last
+ * piece, so a closed-class pronoun or dative DET/PRON cell is a PRON unasked
+ * (Rule de/pron-or-det-by-use).
+ */
+function trailingPronounPart(
+	letters: string,
+	isLast: boolean,
+	kind: string,
+): OpenPart | undefined {
+	if (!isLast || headedKinds.has(kind) || letters.length < 3)
+		return undefined;
+	if (
+		onlyPronoun(letters) ||
+		inflectedDeterminerOrPronoun(letters) ||
+		dativeDeterminerOrPronoun(letters)
+	)
+		return { reads: letters, routes: ["Lexeme/PRON"] };
+	return undefined;
+}
+
+/**
  * The open parts of `analysis` of a word of Kind `kind`, in order; its
  * first part may be a cranberry piece when `cranberry`.
  */
@@ -207,7 +235,8 @@ export function openWordParts(
 				pieces[index + 1],
 				verbRouteForms,
 			) ??
-			trailingAdpositionPart(piece.letters, index === last, kind);
+			trailingAdpositionPart(piece.letters, index === last, kind) ??
+			trailingPronounPart(piece.letters, index === last, kind);
 		if (fixed !== undefined) return [fixed];
 		if (hyphenated && onlyPronoun(piece.letters))
 			return [{ reads: piece.letters, routes: ["Lexeme/PRON"] }];
