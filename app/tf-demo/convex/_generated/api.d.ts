@@ -137,6 +137,7 @@ import type * as ttsActions from "../ttsActions.js";
 import type * as valencyAccumulation from "../valencyAccumulation.js";
 import type * as valencyAccumulationActions from "../valencyAccumulationActions.js";
 import type * as visitorEncounters from "../visitorEncounters.js";
+import type * as youtubeIntake from "../youtubeIntake.js";
 
 import type {
   ApiFromModules,
@@ -274,6 +275,7 @@ declare const fullApi: ApiFromModules<{
   valencyAccumulation: typeof valencyAccumulation;
   valencyAccumulationActions: typeof valencyAccumulationActions;
   visitorEncounters: typeof visitorEncounters;
+  youtubeIntake: typeof youtubeIntake;
 }>;
 
 /**

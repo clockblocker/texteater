@@ -1,0 +1,137 @@
+/** Shared YouTube identity, URL, and playback-time helpers. */
+
+const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/u;
+
+export type SentenceTimeSpan = {
+	readonly startMs: number;
+	readonly endMs: number;
+};
+
+export type YoutubeScrollMedia = {
+	readonly kind: "youtube";
+	readonly videoId: string;
+	readonly channelTitle?: string;
+	readonly captionTrack?: string;
+};
+
+const YOUTUBE_HOSTS = new Set([
+	"youtube.com",
+	"www.youtube.com",
+	"m.youtube.com",
+	"music.youtube.com",
+	"youtube-nocookie.com",
+	"www.youtube-nocookie.com",
+]);
+
+/** Whether `value` is a syntactically valid 11-character YouTube video ID. */
+export function isValidYoutubeVideoId(value: string): boolean {
+	return YOUTUBE_VIDEO_ID_PATTERN.test(value);
+}
+
+/**
+ * Extracts the 11-character YouTube video ID from standard watch, short,
+ * embed, live, and `youtu.be` URLs, or returns `null` for any other URL.
+ */
+export function extractYoutubeVideoId(rawUrl: string): string | null {
+	const trimmed = rawUrl.trim();
+	if (trimmed.length === 0) return null;
+	let parsed: URL;
+	try {
+		parsed = new URL(trimmed);
+	} catch {
+		return null;
+	}
+	if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+		return null;
+	}
+	const host = parsed.hostname.toLowerCase();
+	if (host === "youtu.be") {
+		const candidate = parsed.pathname.split("/").filter(Boolean)[0] ?? "";
+		return isValidYoutubeVideoId(candidate) ? candidate : null;
+	}
+	if (!YOUTUBE_HOSTS.has(host)) return null;
+
+	const segments = parsed.pathname.split("/").filter(Boolean);
+	if (segments[0] === "watch") {
+		const candidate = parsed.searchParams.get("v") ?? "";
+		return isValidYoutubeVideoId(candidate) ? candidate : null;
+	}
+	if (
+		(segments[0] === "shorts" ||
+			segments[0] === "embed" ||
+			segments[0] === "live" ||
+			segments[0] === "v") &&
+		segments[1]
+	) {
+		return isValidYoutubeVideoId(segments[1]) ? segments[1] : null;
+	}
+	return null;
+}
+
+/** Canonical watch URL for a YouTube video, optionally jumping to `startMs`. */
+export function youtubeWatchUrl(videoId: string, startMs?: number): string {
+	const base = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+	if (startMs === undefined || !Number.isFinite(startMs) || startMs < 1000) {
+		return base;
+	}
+	return `${base}&t=${Math.floor(startMs / 1000)}s`;
+}
+
+/** Formats a millisecond offset as `m:ss` or `h:mm:ss` for reader timestamp pills. */
+export function formatTimestampMs(ms: number): string {
+	const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+	const hours = Math.floor(totalSeconds / 3600);
+	const minutes = Math.floor((totalSeconds % 3600) / 60);
+	const seconds = totalSeconds % 60;
+	const paddedSeconds = seconds.toString().padStart(2, "0");
+	if (hours > 0) {
+		return `${hours}:${minutes.toString().padStart(2, "0")}:${paddedSeconds}`;
+	}
+	return `${minutes}:${paddedSeconds}`;
+}
+
+/**
+ * Finds the Sentence whose `timeSpan` best matches `currentTimeMs`.
+ * Matches `[startMs, endMs]` first, then tolerates brief inter-cue pauses up
+ * to `GAP_BRIDGE_MS` so the highlight does not flicker between back-to-back lines.
+ */
+const GAP_BRIDGE_MS = 600;
+
+export function activeSentenceIdAt(
+	sentences: readonly {
+		readonly sentenceId: string;
+		readonly timeSpan?: SentenceTimeSpan;
+	}[],
+	currentTimeMs: number,
+): string | null {
+	if (!Number.isFinite(currentTimeMs) || currentTimeMs < 0) return null;
+	let lastPreceding: {
+		readonly sentenceId: string;
+		readonly endMs: number;
+	} | null = null;
+	for (const sentence of sentences) {
+		const span = sentence.timeSpan;
+		if (!span) continue;
+		if (currentTimeMs >= span.startMs && currentTimeMs <= span.endMs) {
+			return sentence.sentenceId;
+		}
+		if (span.endMs < currentTimeMs) {
+			lastPreceding = {
+				sentenceId: sentence.sentenceId,
+				endMs: span.endMs,
+			};
+		} else if (span.startMs > currentTimeMs) {
+			if (
+				lastPreceding &&
+				currentTimeMs - lastPreceding.endMs <= GAP_BRIDGE_MS
+			) {
+				return lastPreceding.sentenceId;
+			}
+			return null;
+		}
+	}
+	if (lastPreceding && currentTimeMs - lastPreceding.endMs <= GAP_BRIDGE_MS) {
+		return lastPreceding.sentenceId;
+	}
+	return null;
+}
