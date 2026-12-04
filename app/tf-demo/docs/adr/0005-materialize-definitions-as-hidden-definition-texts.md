@@ -43,8 +43,10 @@ nothing builds one on demand when a Note first opens.
 
 ## Consequences
 
-- The Definition block is loaded only when the definition is generated and
-  segmented; a permanent segmentation failure shows the bare prose.
+- The Definition block shows unclickable prose as soon as the definition
+  is generated and upgrades in place to selectable Segments once its
+  Definition Text is segmented; a permanent segmentation failure keeps the
+  bare prose with a failure alert.
 - A Reading's own Definition Text is excluded from its Source Contexts.
 - Readings that lose their last source inside a stripped definition are
   pruned like any other orphan, and their own Definition Texts are removed

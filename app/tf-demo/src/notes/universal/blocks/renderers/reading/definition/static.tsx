@@ -10,9 +10,11 @@ type DefinitionText =
 	Parameters<ReadingDefaultRenderer>[0]["noteData"]["definitionText"];
 
 /**
- * The Reading's definition. When `definition` selection capability is present
- * (Sheet), it reads like a Sentence whose words select like the reader's;
- * otherwise it renders bare prose through the exact same `NoteProse` molecule.
+ * The Reading's definition. Shows a skeleton while the definition itself is
+ * generating, renders unclickable prose as soon as the definition text lands
+ * (including while segmentation into units is still pending or on a Card),
+ * and upgrades in place to a clickable Sentence once its Definition Text is
+ * ready on a Sheet.
  */
 export const renderReadingDefinition = (({
 	noteData,
@@ -27,7 +29,7 @@ export const renderReadingDefinition = (({
 		text === undefined && noteData.knowledgeState.activity === "Loading";
 	if (text === undefined && !generating) return null;
 
-	if (generating || definitionText?.state === "Pending") {
+	if (generating) {
 		return (
 			<NoteSection label="Definition" aria-busy="true">
 				<NoteLinesSkeleton

@@ -157,12 +157,14 @@ test("a Card and a definition without a Definition Text stay plain prose", () =>
 	expect(plain).not.toContain('data-slot="reader-segment"');
 });
 
-test("the block waits for generation and segmentation, and keeps the prose when segmentation failed", () => {
+test("the block waits for generation, shows unclickable prose while segmentation is pending, and keeps the prose when segmentation failed", () => {
 	const pending = render({ state: "Pending" }, { definition: selection });
-	expect(pending).toContain('aria-busy="true"');
-	expect(pending).not.toContain("Ein Haus ist ein Haus.");
+	expect(pending).not.toContain('aria-busy="true"');
+	expect(pending).toContain("Ein Haus ist ein Haus.");
+	expect(pending).not.toContain('data-slot="reader-segment"');
 	const generating = render({ state: "Absent" }, { activity: "Loading" });
 	expect(generating).toContain('aria-busy="true"');
+	expect(generating).not.toContain("Ein Haus ist ein Haus.");
 	const absent = render({ state: "Absent" });
 	expect(absent).not.toContain(">Definition</h2>");
 	const failed = render(
