@@ -56,6 +56,15 @@ const scrollViewValidator = v.object({
 	submissionKey: v.string(),
 	/** The page a Scroll from a link came from, for the way back to it. */
 	originalUrl: v.optional(v.string()),
+	/** Synced media source for video/audio-backed Scrolls (e.g. YouTube). */
+	media: v.optional(
+		v.object({
+			kind: v.literal("youtube"),
+			videoId: v.string(),
+			channelTitle: v.optional(v.string()),
+			captionTrack: v.optional(v.string()),
+		}),
+	),
 	sourceText: v.string(),
 	createdAt: v.number(),
 	/** Every Sentence, for a Scroll with no `pages`; else none. */
@@ -127,7 +136,14 @@ export const get = query({
 			scrollId: scroll._id,
 			language: scrollLanguage,
 			submissionKey: scroll.submissionKey,
-			...(scroll.link ? { originalUrl: scroll.link.url } : {}),
+			...(scroll.link
+				? { originalUrl: scroll.link.url }
+				: scroll.media?.kind === "youtube"
+					? {
+							originalUrl: `https://www.youtube.com/watch?v=${encodeURIComponent(scroll.media.videoId)}`,
+						}
+					: {}),
+			...(scroll.media ? { media: scroll.media } : {}),
 			sourceText: scroll.sourceText,
 			createdAt: scroll._creationTime,
 			sentences: sentenceViews,

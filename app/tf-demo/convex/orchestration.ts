@@ -14,6 +14,7 @@ import {
 import { executeResolutionSession } from "../server/resolutionSessionExecution";
 import { submittedLink } from "../shared/submitted-link";
 import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
+import { extractYoutubeVideoId } from "../shared/youtube";
 import { internal } from "./_generated/api";
 import { action, internalAction } from "./_generated/server";
 import { orchestratorFor } from "./model/clickOrchestrator";
@@ -112,6 +113,13 @@ export const submitLink = action({
 		const link = submittedLink(args.link);
 		if (link === undefined)
 			return { status: "Rejected", message: LINK_REJECTED_MESSAGE };
+		if (extractYoutubeVideoId(link) !== null) {
+			return {
+				status: "Rejected",
+				message:
+					"YouTube blocks direct server caption downloads. Open this video in your browser and click Textfresser Clipper to import its synced transcript and embedded player.",
+			};
+		}
 		const submission = {
 			submissionKey: `link:v1:${args.visitorId}:${language}:${link}`,
 			sourceText: link,

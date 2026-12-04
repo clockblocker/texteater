@@ -8,6 +8,7 @@ import {
 	Fragment,
 	type ReactNode,
 	type Ref,
+	type RefObject,
 	useEffect,
 	useMemo,
 	useRef,
@@ -31,6 +32,15 @@ import {
 import { ScrollEnd, useScrollReading } from "@/views/scroll-reading";
 import { SelectionTranslation } from "@/views/selection-translation";
 import { SentenceAudioButton } from "@/views/sentence-audio-button";
+import {
+	type OccurrenceFocus,
+	useOccurrenceFocus,
+} from "@/views/use-occurrence-focus";
+import {
+	SentenceSeekButton,
+	type YoutubePlaybackHandle,
+	YoutubePlayerDock,
+} from "@/views/youtube-player-dock";
 import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { useGroundPlace } from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
@@ -69,6 +79,11 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 	const [segmentationError, setSegmentationError] = useState<string | null>(
 		null,
 	);
+	const [activePlaybackSentenceId, setActivePlaybackSentenceId] = useState<
+		string | null
+	>(null);
+	const youtubeControllerRef = useRef<YoutubePlaybackHandle | null>(null);
+	const sentenceElementsRef = useRef(new Map<string, HTMLParagraphElement>());
 	const selection = useSegmentSelection(visitorId);
 	const segmentText = usePendingAction(api.orchestration.submitText);
 	const focus = useOccurrenceFocus(
@@ -142,6 +157,7 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 		clickedSegmentIndex: number,
 		anchorElement: HTMLElement,
 	) {
+		youtubeControllerRef.current?.pauseForWordLookup();
 		setNotice(null);
 		await selection.select(
 			sentence.sentenceId,
@@ -210,6 +226,30 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 					isSegmenting={segmentText.isPending}
 					onSegmentText={() => void handleSegmentText()}
 					readerRef={reader}
+					sentenceElementsRef={sentenceElementsRef}
+					activePlaybackSentenceId={activePlaybackSentenceId}
+					onSeekSentence={
+						scrollDetail.media?.kind === "youtube"
+							? (startMs) =>
+									youtubeControllerRef.current?.seekToMs(
+										startMs,
+									)
+							: undefined
+					}
+					topMedia={
+						scrollDetail.media?.kind === "youtube" ? (
+							<YoutubePlayerDock
+								media={scrollDetail.media}
+								sentences={sentences}
+								activeSentenceId={activePlaybackSentenceId}
+								onActiveSentenceChange={
+									setActivePlaybackSentenceId
+								}
+								sentenceElementsRef={sentenceElementsRef}
+								controllerRef={youtubeControllerRef}
+							/>
+						) : null
+					}
 					leadIn={(sentence) => {
 						const folio = openings.get(sentence.sentenceId);
 						return folio ? <FolioRequest folio={folio} /> : null;
@@ -228,56 +268,6 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 	);
 }
 
-/** Where Go to source lands in a Scroll: one occurrence's Sentence and members. */
-type OccurrenceFocus = {
-	readonly sentenceId: string;
-	readonly memberSegmentIndices: readonly number[];
-};
-
-/**
- * The occurrence a Scroll Cover pushed by Go to source lands on, looked up
- * apart from the Scroll so the Scroll query keeps its identity, with its
- * Sentence's position: undefined while it is looked up. One that no
- * longer resolves is reported once, and the Scroll reads from its start.
- */
-function useOccurrenceFocus(
-	scrollId: string,
-	attestationId: string | null,
-	onMissing: () => void,
-): {
-	readonly occurrence: OccurrenceFocus | null;
-	readonly position: number | null | undefined;
-} {
-	const focusQuery = useQuery(
-		convexQuery(
-			api.scrollViews.occurrenceFocus,
-			attestationId ? { scrollId, attestationId } : "skip",
-		),
-	);
-	const focus = focusQuery.data;
-	const reported = useRef(false);
-	const latestOnMissing = useRef(onMissing);
-	latestOnMissing.current = onMissing;
-	useEffect(() => {
-		if (focus?.kind !== "Missing" || reported.current) return;
-		reported.current = true;
-		latestOnMissing.current();
-	}, [focus]);
-	if (focus?.kind === "Occurrence")
-		return {
-			occurrence: {
-				sentenceId: focus.sentenceId,
-				memberSegmentIndices: focus.memberSegmentIndices,
-			},
-			position: focus.position,
-		};
-	// Still looked up, unless the lookup failed: then it lands nowhere.
-	return {
-		occurrence: null,
-		position: focus === undefined && !focusQuery.error ? undefined : null,
-	};
-}
-
 export function ScrollPresentation({
 	language,
 	sentences,
@@ -291,6 +281,10 @@ export function ScrollPresentation({
 	isSegmenting = false,
 	onSegmentText,
 	readerRef,
+	sentenceElementsRef,
+	activePlaybackSentenceId = null,
+	onSeekSentence,
+	topMedia = null,
 	leadIn,
 	end = null,
 }: {
@@ -311,6 +305,10 @@ export function ScrollPresentation({
 	readonly isSegmenting?: boolean;
 	readonly onSegmentText?: () => void;
 	readonly readerRef?: Ref<HTMLDivElement>;
+	readonly sentenceElementsRef?: RefObject<Map<string, HTMLParagraphElement>>;
+	readonly activePlaybackSentenceId?: string | null;
+	readonly onSeekSentence?: (startMs: number) => void;
+	readonly topMedia?: ReactNode;
 	/** What opens the paragraph a Sentence starts, such as a book passage's control. */
 	readonly leadIn?: (sentence: SentenceView) => ReactNode;
 	/** What follows the last Sentence, such as the way on to the next Scroll. */
@@ -323,6 +321,7 @@ export function ScrollPresentation({
 			className="w-full min-h-full flex-auto bg-paper text-ink [overflow-anchor:none] motion-reduce:[&_*]:transition-none"
 		>
 			<div className={READER_BODY_CLASS} style={GROUND_COLUMN_STYLE}>
+				{topMedia}
 				<SentenceList
 					language={language}
 					sentences={sentences}
@@ -330,6 +329,9 @@ export function ScrollPresentation({
 					selectedSegmentKey={selectedSegmentKey}
 					onSegmentClick={onSegmentClick}
 					focus={focus}
+					sentenceElementsRef={sentenceElementsRef}
+					activePlaybackSentenceId={activePlaybackSentenceId}
+					onSeekSentence={onSeekSentence}
 					leadIn={leadIn}
 				/>
 				{showSegmentAction ? (
@@ -377,6 +379,9 @@ export function SentenceList({
 	selectedSegmentKey,
 	onSegmentClick,
 	focus = null,
+	sentenceElementsRef,
+	activePlaybackSentenceId = null,
+	onSeekSentence,
 	leadIn,
 }: {
 	language?: ScrollLanguage;
@@ -393,9 +398,15 @@ export function SentenceList({
 	) => Promise<void>;
 	/** The occurrence Go to source lands on: its Sentence is scrolled to once, its members lit. */
 	focus?: OccurrenceFocus | null;
+	sentenceElementsRef?: RefObject<Map<string, HTMLParagraphElement>>;
+	activePlaybackSentenceId?: string | null;
+	onSeekSentence?: (startMs: number) => void;
 }) {
 	const tts = useTtsPlayer();
-	const sentenceElements = useRef(new Map<string, HTMLParagraphElement>());
+	const localSentenceElements = useRef(
+		new Map<string, HTMLParagraphElement>(),
+	);
+	const sentenceElements = sentenceElementsRef ?? localSentenceElements;
 	const focusSentenceId = focus?.sentenceId ?? null;
 	const landed = useRef<string | null>(null);
 	const breaks = new Set(sceneBreaks);
@@ -434,6 +445,81 @@ export function SentenceList({
 		? scrollLanguage
 		: undefined;
 
+	function sentenceSpeakLanguage(sentence: SentenceView) {
+		if (!tts.available || sentence.plain) return null;
+		if (sentence.stitchedText.trim().length === 0) return null;
+		const lang =
+			sentence.language && sentence.language !== "other"
+				? sentence.language
+				: scrollTargetLanguage;
+		return lang && isTtsLanguage(lang) ? lang : null;
+	}
+
+	function renderSentenceItem(sentence: SentenceView, index: number) {
+		const speakLang = sentenceSpeakLanguage(sentence);
+		const isPlaybackActive =
+			activePlaybackSentenceId !== null &&
+			sentence.sentenceId === activePlaybackSentenceId;
+		const sentenceNode = (
+			<ReaderSentence
+				sentence={sentence}
+				scrollTargetLanguage={scrollTargetLanguage}
+				selectedSegmentKey={selectedSegmentKey}
+				focusMemberIndices={
+					sentence.sentenceId === focusSentenceId
+						? focus?.memberSegmentIndices
+						: undefined
+				}
+				onSegmentClick={onSegmentClick}
+				className={
+					isPlaybackActive
+						? "text-reader__sentence inline rounded-sm bg-raised/70 box-decoration-clone px-1 -mx-1"
+						: "text-reader__sentence inline"
+				}
+				onSentenceElement={(element) => {
+					if (element) {
+						sentenceElements.current.set(
+							sentence.sentenceId,
+							element,
+						);
+					} else {
+						sentenceElements.current.delete(sentence.sentenceId);
+					}
+				}}
+			/>
+		);
+		const trailing =
+			onSeekSentence && sentence.timeSpan ? (
+				<SentenceSeekButton
+					timeSpan={sentence.timeSpan}
+					active={isPlaybackActive}
+					onSeek={onSeekSentence}
+				/>
+			) : speakLang ? (
+				<SentenceAudioButton
+					language={speakLang}
+					text={sentence.stitchedText}
+					tts={tts}
+				/>
+			) : null;
+		return (
+			<Fragment key={sentence.sentenceId}>
+				{index > 0 ? " " : null}
+				{trailing ? (
+					<div
+						className="group/s inline"
+						data-playback-active={isPlaybackActive || undefined}
+					>
+						{sentenceNode}
+						{trailing}
+					</div>
+				) : (
+					sentenceNode
+				)}
+			</Fragment>
+		);
+	}
+
 	return (
 		<article
 			className={`space-y-7 ${READER_PROSE_CLASS} @max-md:space-y-6 @max-md:text-base`}
@@ -465,64 +551,7 @@ export function SentenceList({
 								{paragraph[0].heading}
 							</h2>
 						) : null}
-						{paragraph.map((sentence, index) => {
-							const lang =
-								sentence.language &&
-								sentence.language !== "other"
-									? sentence.language
-									: scrollTargetLanguage;
-							const speakLang =
-								tts.available &&
-								!sentence.plain &&
-								lang &&
-								isTtsLanguage(lang) &&
-								sentence.stitchedText.trim().length > 0
-									? lang
-									: null;
-							const sentenceNode = (
-								<ReaderSentence
-									sentence={sentence}
-									scrollTargetLanguage={scrollTargetLanguage}
-									selectedSegmentKey={selectedSegmentKey}
-									focusMemberIndices={
-										sentence.sentenceId === focusSentenceId
-											? focus?.memberSegmentIndices
-											: undefined
-									}
-									onSegmentClick={onSegmentClick}
-									className="text-reader__sentence inline"
-									onSentenceElement={(element) => {
-										if (element) {
-											sentenceElements.current.set(
-												sentence.sentenceId,
-												element,
-											);
-										} else {
-											sentenceElements.current.delete(
-												sentence.sentenceId,
-											);
-										}
-									}}
-								/>
-							);
-							return (
-								<Fragment key={sentence.sentenceId}>
-									{index > 0 ? " " : null}
-									{speakLang ? (
-										<div className="group/s inline">
-											{sentenceNode}
-											<SentenceAudioButton
-												language={speakLang}
-												text={sentence.stitchedText}
-												tts={tts}
-											/>
-										</div>
-									) : (
-										sentenceNode
-									)}
-								</Fragment>
-							);
-						})}
+						{paragraph.map(renderSentenceItem)}
 					</section>
 				);
 			})}

@@ -60,6 +60,13 @@ export const sentenceViewValidator = v.object({
 	heading: v.optional(v.string()),
 	/** Intake could not segment the Sentence: its Segments have no units. */
 	segmentationFailed: v.optional(v.literal(true)),
+	/** Playback time span in milliseconds when the Scroll is paired with video/audio. */
+	timeSpan: v.optional(
+		v.object({
+			startMs: v.number(),
+			endMs: v.number(),
+		}),
+	),
 	segments: v.array(sentenceSegmentViewValidator),
 });
 
@@ -161,6 +168,7 @@ export async function projectSentenceViews(
 				...(sentence.segmentationFailed
 					? { segmentationFailed: true as const }
 					: {}),
+				...(sentence.timeSpan ? { timeSpan: sentence.timeSpan } : {}),
 				segments: segments.map((segment) =>
 					projectSegmentView(segment, {
 						attestationsById,
