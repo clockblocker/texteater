@@ -281,51 +281,54 @@ describe("Convex shared TTS cache & synthesis", () => {
 	test("synthesizes on cache miss, shares across Visitors, and serves hits without an API key", async () => {
 		const t = createTestConvex();
 		const requests: TtsSynthesisRequest[] = [];
+		const savedGoogleKey = process.env.GOOGLE_CLOUD_TTS_API_KEY;
+		const savedOpenaiKey = process.env.OPENAI_API_KEY;
+		delete process.env.GOOGLE_CLOUD_TTS_API_KEY;
+		delete process.env.OPENAI_API_KEY;
 		replaceTtsSynthesizer(async (request) => {
 			requests.push(request);
 			return { bytes: FAKE_MP3_BYTES, mimeType: "audio/mpeg" };
 		});
 
-		const cacheKey = ttsCacheKey("de", "citation", "der Baum");
-		const beforeHit = await t.query(internal.tts.lookupCached, {
-			cacheKey,
-		});
-		expect(beforeHit).toBeNull();
-
-		const first = await t.action(api.ttsActions.synthesize, {
-			visitorId: "visitor-1",
-			language: "de",
-			scope: "citation",
-			text: "  der   Baum  ",
-		});
-		expect(first).toEqual({
-			kind: "Ready",
-			url: expect.any(String),
-			mimeType: "audio/mpeg",
-			cached: false,
-		});
-		expect(requests).toHaveLength(1);
-		expect(requests[0]).toMatchObject({
-			language: "de",
-			scope: "citation",
-			spokenText: "der Baum",
-			model: "gpt-4o-mini-tts",
-			voice: "coral",
-		});
-
-		const cachedHit = await t.query(internal.tts.lookupCached, {
-			cacheKey,
-		});
-		expect(cachedHit).toMatchObject({
-			url: first.kind === "Ready" ? first.url : "",
-			mimeType: "audio/mpeg",
-		});
-
-		// Remove test synthesizer AND clear OPENAI_API_KEY: cache hit must still succeed.
-		resetTtsSynthesizer();
-		const savedKey = process.env.OPENAI_API_KEY;
-		delete process.env.OPENAI_API_KEY;
 		try {
+			const cacheKey = ttsCacheKey("de", "citation", "der Baum");
+			const beforeHit = await t.query(internal.tts.lookupCached, {
+				cacheKey,
+			});
+			expect(beforeHit).toBeNull();
+
+			const first = await t.action(api.ttsActions.synthesize, {
+				visitorId: "visitor-1",
+				language: "de",
+				scope: "citation",
+				text: "  der   Baum  ",
+			});
+			expect(first).toEqual({
+				kind: "Ready",
+				url: expect.any(String),
+				mimeType: "audio/mpeg",
+				cached: false,
+			});
+			expect(requests).toHaveLength(1);
+			expect(requests[0]).toMatchObject({
+				provider: "openai",
+				language: "de",
+				scope: "citation",
+				spokenText: "der Baum",
+				model: "gpt-4o-mini-tts",
+				voice: "coral",
+			});
+
+			const cachedHit = await t.query(internal.tts.lookupCached, {
+				cacheKey,
+			});
+			expect(cachedHit).toMatchObject({
+				url: first.kind === "Ready" ? first.url : "",
+				mimeType: "audio/mpeg",
+			});
+
+			// Remove test synthesizer with both keys cleared: cache hit must still succeed.
+			resetTtsSynthesizer();
 			const second = await t.action(api.ttsActions.synthesize, {
 				visitorId: "visitor-2",
 				language: "de",
@@ -338,18 +341,23 @@ describe("Convex shared TTS cache & synthesis", () => {
 				mimeType: "audio/mpeg",
 				cached: true,
 			});
+			expect(requests).toHaveLength(1);
 		} finally {
-			if (savedKey !== undefined) {
-				process.env.OPENAI_API_KEY = savedKey;
+			if (savedGoogleKey !== undefined) {
+				process.env.GOOGLE_CLOUD_TTS_API_KEY = savedGoogleKey;
+			}
+			if (savedOpenaiKey !== undefined) {
+				process.env.OPENAI_API_KEY = savedOpenaiKey;
 			}
 		}
-		expect(requests).toHaveLength(1);
 	});
 
-	test("rejects cache misses when OPENAI_API_KEY is unset without burning rate-limit tokens", async () => {
+	test("rejects cache misses when neither TTS key is set without burning rate-limit tokens", async () => {
 		const t = createTestConvex();
 		resetTtsSynthesizer();
-		const savedKey = process.env.OPENAI_API_KEY;
+		const savedGoogleKey = process.env.GOOGLE_CLOUD_TTS_API_KEY;
+		const savedOpenaiKey = process.env.OPENAI_API_KEY;
+		delete process.env.GOOGLE_CLOUD_TTS_API_KEY;
 		delete process.env.OPENAI_API_KEY;
 		try {
 			const limit = RATE_LIMITS.ttsSynthesis.rate;
@@ -362,7 +370,9 @@ describe("Convex shared TTS cache & synthesis", () => {
 				});
 				expect(result).toEqual({
 					kind: "Rejected",
-					message: expect.stringContaining("OpenAI API key"),
+					message: expect.stringContaining(
+						"GOOGLE_CLOUD_TTS_API_KEY",
+					),
 				});
 			}
 
@@ -382,9 +392,180 @@ describe("Convex shared TTS cache & synthesis", () => {
 				cached: false,
 			});
 		} finally {
-			if (savedKey !== undefined) {
-				process.env.OPENAI_API_KEY = savedKey;
+			if (savedGoogleKey !== undefined) {
+				process.env.GOOGLE_CLOUD_TTS_API_KEY = savedGoogleKey;
 			}
+			if (savedOpenaiKey !== undefined) {
+				process.env.OPENAI_API_KEY = savedOpenaiKey;
+			}
+		}
+	});
+
+	test("prefers Google Cloud TTS (WaveNet for citations, Chirp 3 HD for sentences) and falls back to OpenAI when unset", async () => {
+		const t = createTestConvex();
+		resetTtsSynthesizer();
+		const savedGoogleKey = process.env.GOOGLE_CLOUD_TTS_API_KEY;
+		const savedOpenaiKey = process.env.OPENAI_API_KEY;
+		const savedFetch = globalThis.fetch;
+		const calls: Array<{
+			url: string;
+			headers: Record<string, string>;
+			body: Record<string, unknown>;
+		}> = [];
+		const fakeBase64 = Buffer.from(FAKE_MP3_BYTES).toString("base64");
+
+		globalThis.fetch = (async (input, init) => {
+			const url =
+				typeof input === "string"
+					? input
+					: input instanceof URL
+						? input.href
+						: input.url;
+			const headers = Object.fromEntries(
+				new Headers(init?.headers).entries(),
+			);
+			const body = JSON.parse(
+				typeof init?.body === "string" ? init.body : "{}",
+			) as Record<string, unknown>;
+			calls.push({ url, headers, body });
+			if (url.includes("texttospeech.googleapis.com")) {
+				return new Response(
+					JSON.stringify({ audioContent: fakeBase64 }),
+					{
+						status: 200,
+						headers: { "content-type": "application/json" },
+					},
+				);
+			}
+			return new Response(FAKE_MP3_BYTES, {
+				status: 200,
+				headers: { "content-type": "audio/mpeg" },
+			});
+		}) as typeof fetch;
+
+		try {
+			// Both keys set -> Google Cloud TTS wins.
+			process.env.GOOGLE_CLOUD_TTS_API_KEY = "goog-test-key";
+			process.env.OPENAI_API_KEY = "sk-test-key";
+
+			const citationRes = await t.action(api.ttsActions.synthesize, {
+				visitorId: "visitor-google",
+				language: "nl",
+				scope: "citation",
+				text: "de fiets",
+			});
+			expect(citationRes).toMatchObject({
+				kind: "Ready",
+				mimeType: "audio/mpeg",
+				cached: false,
+			});
+
+			const sentenceRes = await t.action(api.ttsActions.synthesize, {
+				visitorId: "visitor-google",
+				language: "de",
+				scope: "sentence",
+				text: "Die Sonne scheint heute.",
+			});
+			expect(sentenceRes).toMatchObject({
+				kind: "Ready",
+				mimeType: "audio/mpeg",
+				cached: false,
+			});
+
+			expect(calls).toHaveLength(2);
+			expect(calls[0]).toMatchObject({
+				url: "https://texttospeech.googleapis.com/v1/text:synthesize",
+				headers: { "x-goog-api-key": "goog-test-key" },
+				body: {
+					input: { text: "de fiets" },
+					voice: { languageCode: "nl-NL", name: "nl-NL-Wavenet-F" },
+					audioConfig: { audioEncoding: "MP3" },
+				},
+			});
+			expect(calls[1]).toMatchObject({
+				url: "https://texttospeech.googleapis.com/v1/text:synthesize",
+				headers: { "x-goog-api-key": "goog-test-key" },
+				body: {
+					input: { text: "Die Sonne scheint heute." },
+					voice: {
+						languageCode: "de-DE",
+						name: "de-DE-Chirp3-HD-Aoede",
+					},
+					audioConfig: { audioEncoding: "MP3" },
+				},
+			});
+
+			// Clear Google key -> falls back to OpenAI gpt-4o-mini-tts.
+			delete process.env.GOOGLE_CLOUD_TTS_API_KEY;
+			const fallbackRes = await t.action(api.ttsActions.synthesize, {
+				visitorId: "visitor-google",
+				language: "he",
+				scope: "citation",
+				text: "שלום",
+			});
+			expect(fallbackRes).toMatchObject({
+				kind: "Ready",
+				mimeType: "audio/mpeg",
+				cached: false,
+			});
+			expect(calls).toHaveLength(3);
+			expect(calls[2]).toMatchObject({
+				url: "https://api.openai.com/v1/audio/speech",
+				headers: { authorization: "Bearer sk-test-key" },
+				body: {
+					model: "gpt-4o-mini-tts",
+					voice: "coral",
+					input: "שלום",
+					response_format: "mp3",
+				},
+			});
+
+			const storedRows = await t.run(async (ctx) => {
+				const rows = await ctx.db.query("ttsAudio").collect();
+				const firstBlob = rows[0]
+					? await ctx.storage.get(rows[0].storageId)
+					: null;
+				const bytes = firstBlob
+					? Array.from(new Uint8Array(await firstBlob.arrayBuffer()))
+					: [];
+				return {
+					meta: rows.map(({ scope, language, voice, model }) => ({
+						scope,
+						language,
+						voice,
+						model,
+					})),
+					bytes,
+				};
+			});
+			expect(storedRows.bytes).toEqual(Array.from(FAKE_MP3_BYTES));
+			expect(storedRows.meta).toEqual([
+				{
+					scope: "citation",
+					language: "nl",
+					voice: "nl-NL-Wavenet-F",
+					model: "google-cloud-wavenet",
+				},
+				{
+					scope: "sentence",
+					language: "de",
+					voice: "de-DE-Chirp3-HD-Aoede",
+					model: "google-cloud-chirp3-hd",
+				},
+				{
+					scope: "citation",
+					language: "he",
+					voice: "coral",
+					model: "gpt-4o-mini-tts",
+				},
+			]);
+		} finally {
+			globalThis.fetch = savedFetch;
+			if (savedGoogleKey === undefined)
+				delete process.env.GOOGLE_CLOUD_TTS_API_KEY;
+			else process.env.GOOGLE_CLOUD_TTS_API_KEY = savedGoogleKey;
+			if (savedOpenaiKey === undefined) delete process.env.OPENAI_API_KEY;
+			else process.env.OPENAI_API_KEY = savedOpenaiKey;
 		}
 	});
 

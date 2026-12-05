@@ -50,6 +50,7 @@ describe("DesktopSecretStore", () => {
 			expect(changes).toEqual([
 				{ name: "TYPESAFE_API_KEY", value: "ts_live_123" },
 				{ name: "OPENAI_API_KEY", value: "sk_live_456" },
+				{ name: "GOOGLE_CLOUD_TTS_API_KEY", value: null },
 				{ name: "TF_KNOWLEDGE_PRODUCTION", value: "1" },
 				{ name: "CLICK_CALL_DEADLINE_MS", value: "20000" },
 				{ name: "TF_SEGMENT_PROPOSER_MODEL", value: null },
@@ -148,6 +149,7 @@ describe("DesktopSecretStore", () => {
 			expect(changes).toEqual([
 				{ name: "TYPESAFE_API_KEY", value: "ts_from_bundled" },
 				{ name: "OPENAI_API_KEY", value: "sk_from_userdata" },
+				{ name: "GOOGLE_CLOUD_TTS_API_KEY", value: null },
 				{ name: "TF_KNOWLEDGE_PRODUCTION", value: "1" },
 				{ name: "CLICK_CALL_DEADLINE_MS", value: null },
 				{ name: "TF_SEGMENT_PROPOSER_MODEL", value: "gpt-6-sol" },
