@@ -1,3 +1,8 @@
+import {
+	captureYoutubeTranscriptInMainWorld,
+	extractYoutubeVideoId,
+} from "./youtube.js";
+
 const MAX_CLIPPED_HTML_BYTES = 5 * 1024 * 1024;
 const SUPPORTED_LANGUAGES = ["de", "nl"];
 const TAB_LOAD_TIMEOUT_MS = 15_000;
@@ -135,13 +140,24 @@ function deliverClipToApp(payload) {
 
 			window.addEventListener("message", onMessage);
 			window.postMessage(
-				{
-					type: "texteater:clip",
-					html: payload.html,
-					url: payload.url,
-					title: payload.title,
-					language: payload.language,
-				},
+				payload.kind === "youtube"
+					? {
+							type: "texteater:clip-youtube",
+							videoId: payload.videoId,
+							url: payload.url,
+							title: payload.title,
+							channelTitle: payload.channelTitle,
+							language: payload.language,
+							captionTrack: payload.captionTrack,
+							cues: payload.cues,
+						}
+					: {
+							type: "texteater:clip",
+							html: payload.html,
+							url: payload.url,
+							title: payload.title,
+							language: payload.language,
+						},
 				origin,
 			);
 			timeoutTimer = setTimeout(() => {
@@ -261,6 +277,23 @@ async function captureFromTab(tabId) {
 	return snapshot;
 }
 
+async function captureYoutubeFromTab(tabId, requestedLanguage) {
+	const results = await chrome.scripting.executeScript({
+		target: { tabId },
+		world: "MAIN",
+		func: captureYoutubeTranscriptInMainWorld,
+		args: [requestedLanguage, SUPPORTED_LANGUAGES],
+	});
+	const outcome = results[0]?.result;
+	if (!outcome?.ok) {
+		throw new Error(
+			outcome?.message ||
+				"Could not read captions from the active YouTube tab.",
+		);
+	}
+	return outcome;
+}
+
 async function handleClipActiveTab(message) {
 	const sourceTabId = message.sourceTabId;
 	if (typeof sourceTabId !== "number") {
@@ -275,17 +308,45 @@ async function handleClipActiveTab(message) {
 	}
 
 	let sourceWindowId;
+	let sourceTabUrl = "";
 	try {
 		const sourceTab = await chrome.tabs.get(sourceTabId);
 		sourceWindowId = sourceTab.windowId;
+		sourceTabUrl = sourceTab.url ?? "";
 	} catch {
 		sourceWindowId = undefined;
 	}
 
-	const snapshot = await captureFromTab(sourceTabId);
-	const language = SUPPORTED_LANGUAGES.includes(message.language)
-		? message.language
-		: (detectSupportedLanguage(snapshot.lang) ?? "de");
+	const isYoutube = extractYoutubeVideoId(sourceTabUrl) !== null;
+	let deliveryPayload;
+	if (isYoutube) {
+		const requestedLanguage = SUPPORTED_LANGUAGES.includes(message.language)
+			? message.language
+			: "de";
+		const yt = await captureYoutubeFromTab(sourceTabId, requestedLanguage);
+		deliveryPayload = {
+			kind: "youtube",
+			videoId: yt.videoId,
+			url: yt.url,
+			title: yt.title || undefined,
+			channelTitle: yt.channelTitle || undefined,
+			captionTrack: yt.captionTrack || undefined,
+			language: yt.language,
+			cues: yt.cues,
+		};
+	} else {
+		const snapshot = await captureFromTab(sourceTabId);
+		const language = SUPPORTED_LANGUAGES.includes(message.language)
+			? message.language
+			: (detectSupportedLanguage(snapshot.lang) ?? "de");
+		deliveryPayload = {
+			kind: "html",
+			html: snapshot.html,
+			url: snapshot.url,
+			title: snapshot.title || undefined,
+			language,
+		};
+	}
 
 	const appTab = await openOrFocusAppTab(targetUrl, sourceWindowId);
 	if (appTab.id === undefined) {
@@ -296,14 +357,7 @@ async function handleClipActiveTab(message) {
 		const handoffResults = await chrome.scripting.executeScript({
 			target: { tabId: appTab.id },
 			func: deliverClipToApp,
-			args: [
-				{
-					html: snapshot.html,
-					url: snapshot.url,
-					title: snapshot.title || undefined,
-					language,
-				},
-			],
+			args: [deliveryPayload],
 		});
 		const outcome = handoffResults[0]?.result;
 		if (!outcome?.ok) {
@@ -311,10 +365,12 @@ async function handleClipActiveTab(message) {
 				ok: false,
 				message:
 					outcome?.message ||
-					"Textfresser rejected the clipped article.",
+					(isYoutube
+						? "Textfresser rejected the YouTube transcript."
+						: "Textfresser rejected the clipped article."),
 			};
 		}
-		return { ok: true };
+		return { ok: true, kind: deliveryPayload.kind };
 	} catch (error) {
 		const detail = error instanceof Error ? error.message : "";
 		return {

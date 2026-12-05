@@ -74,6 +74,18 @@ export const scrollTables = {
 			v.object({ url: v.string(), originalId: v.id("_storage") }),
 		),
 		/**
+		 * Synced video/audio media paired with this Scroll (e.g. a clipped
+		 * YouTube video whose transcript carries Sentence `timeSpan`s, #1183).
+		 */
+		media: v.optional(
+			v.object({
+				kind: v.literal("youtube"),
+				videoId: v.string(),
+				channelTitle: v.optional(v.string()),
+				captionTrack: v.optional(v.string()),
+			}),
+		),
+		/**
 		 * The Scroll's Extracted Text, Dumgen's `Scroll` (checked with
 		 * `parseScroll` when read): what intake re-runs from. Absent for a
 		 * Definition Text.
@@ -167,6 +179,16 @@ export const scrollTables = {
 		 * it stores no units, and the reader shows it as not segmented.
 		 */
 		segmentationFailed: v.optional(v.literal(true)),
+		/**
+		 * Synced playback span in milliseconds for media-backed Scrolls
+		 * (e.g. YouTube transcripts, #1183).
+		 */
+		timeSpan: v.optional(
+			v.object({
+				startMs: v.number(),
+				endMs: v.number(),
+			}),
+		),
 	})
 		.index("by_segmented_sentence_id", ["segmentedSentenceId"])
 		.index("by_scroll_id_and_position", ["scrollId", "position"]),

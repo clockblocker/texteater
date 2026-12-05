@@ -5,7 +5,7 @@ import {
 	planNavigation,
 	workspaceReducer,
 } from "compass";
-import { useAction } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { Button } from "lego";
 import {
@@ -24,6 +24,7 @@ import {
 	isSupportedTargetLanguage,
 	type SupportedTargetLanguage,
 } from "../../shared/supported-target-language";
+import { isValidYoutubeVideoId } from "../../shared/youtube";
 import { LIBRARY } from "./application-menu";
 import { compassWorkspaceOf } from "./compass/use-compass-workspace";
 import { addressedPane, isSameSheet } from "./workspace-address";
@@ -36,21 +37,54 @@ import {
 const CLIPPER_PROTOCOL_VERSION = 1;
 const ACCEPTED_DISMISS_MS = 3_500;
 
-type ValidatedClipMessage = {
+type ValidatedHtmlClipMessage = {
+	readonly kind: "html";
 	readonly html: string;
 	readonly url: string;
 	readonly title?: string;
 	readonly language?: SupportedTargetLanguage;
 };
 
+type ValidatedYoutubeCue = {
+	readonly startMs: number;
+	readonly endMs: number;
+	readonly text: string;
+};
+
+type ValidatedYoutubeClipMessage = {
+	readonly kind: "youtube";
+	readonly videoId: string;
+	readonly title?: string;
+	readonly channelTitle?: string;
+	readonly captionTrack?: string;
+	readonly language?: SupportedTargetLanguage;
+	readonly cues: readonly ValidatedYoutubeCue[];
+};
+
+type ValidatedClipMessage =
+	| ValidatedHtmlClipMessage
+	| ValidatedYoutubeClipMessage;
+
 type ClipValidationResult =
 	| { readonly ok: true; readonly clip: ValidatedClipMessage }
 	| { readonly ok: false; readonly message: string };
 
 type ClipperToast =
-	| { readonly kind: "importing"; readonly detail: string }
-	| { readonly kind: "accepted"; readonly detail: string }
-	| { readonly kind: "error"; readonly detail: string };
+	| {
+			readonly kind: "importing";
+			readonly detail: string;
+			readonly media?: "youtube";
+	  }
+	| {
+			readonly kind: "accepted";
+			readonly detail: string;
+			readonly media?: "youtube";
+	  }
+	| {
+			readonly kind: "error";
+			readonly detail: string;
+			readonly media?: "youtube";
+	  };
 
 /**
  * Validates an incoming `texteater:clip` payload before invoking Convex.
@@ -96,10 +130,87 @@ function validateClipPayload(
 	return {
 		ok: true,
 		clip: {
+			kind: "html",
 			html: data.html,
 			url: normalizedUrl,
 			...(trimmedTitle === undefined ? {} : { title: trimmedTitle }),
 			...(data.language === undefined ? {} : { language: data.language }),
+		},
+	};
+}
+
+function validateYoutubeClipPayload(
+	data: Record<string, unknown>,
+): ClipValidationResult {
+	if (
+		typeof data.videoId !== "string" ||
+		!isValidYoutubeVideoId(data.videoId.trim())
+	) {
+		return { ok: false, message: "Expected a valid YouTube video ID." };
+	}
+	if (
+		data.language !== undefined &&
+		!isSupportedTargetLanguage(data.language)
+	) {
+		return {
+			ok: false,
+			message:
+				"Textfresser reads German and Dutch transcripts only for now.",
+		};
+	}
+	if (!Array.isArray(data.cues) || data.cues.length === 0) {
+		return {
+			ok: false,
+			message: "No caption lines were found for this YouTube video.",
+		};
+	}
+	const cues: ValidatedYoutubeCue[] = [];
+	for (const item of data.cues) {
+		if (!isRecord(item)) continue;
+		if (
+			typeof item.startMs !== "number" ||
+			typeof item.endMs !== "number" ||
+			typeof item.text !== "string" ||
+			!Number.isFinite(item.startMs) ||
+			!Number.isFinite(item.endMs)
+		) {
+			continue;
+		}
+		if (item.text.trim().length === 0) continue;
+		cues.push({
+			startMs: item.startMs,
+			endMs: item.endMs,
+			text: item.text,
+		});
+	}
+	if (cues.length === 0) {
+		return {
+			ok: false,
+			message: "No readable caption lines were found for this video.",
+		};
+	}
+	const title =
+		typeof data.title === "string"
+			? data.title.trim() || undefined
+			: undefined;
+	const channelTitle =
+		typeof data.channelTitle === "string"
+			? data.channelTitle.trim() || undefined
+			: undefined;
+	const captionTrack =
+		typeof data.captionTrack === "string"
+			? data.captionTrack.trim() || undefined
+			: undefined;
+	return {
+		ok: true,
+		clip: {
+			kind: "youtube",
+			videoId: data.videoId.trim(),
+			...(title === undefined ? {} : { title }),
+			...(channelTitle === undefined ? {} : { channelTitle }),
+			...(captionTrack === undefined ? {} : { captionTrack }),
+			...(data.language === undefined ? {} : { language: data.language }),
+			cues,
 		},
 	};
 }
@@ -161,7 +272,29 @@ function openClippedArticle(
 	}
 }
 
-function buildClipActionArgs(visitorId: string, clip: ValidatedClipMessage) {
+function buildYoutubeActionArgs(
+	visitorId: string,
+	clip: ValidatedYoutubeClipMessage,
+) {
+	return {
+		visitorId,
+		videoId: clip.videoId,
+		...(clip.title === undefined ? {} : { title: clip.title }),
+		...(clip.channelTitle === undefined
+			? {}
+			: { channelTitle: clip.channelTitle }),
+		...(clip.captionTrack === undefined
+			? {}
+			: { captionTrack: clip.captionTrack }),
+		...(clip.language === undefined ? {} : { language: clip.language }),
+		cues: [...clip.cues],
+	};
+}
+
+function buildClipActionArgs(
+	visitorId: string,
+	clip: ValidatedHtmlClipMessage,
+) {
 	return {
 		visitorId,
 		html: clip.html,
@@ -173,11 +306,11 @@ function buildClipActionArgs(visitorId: string, clip: ValidatedClipMessage) {
 }
 
 /**
- * Workspace receiver for the zero-dependency browser clipper (#1375).
+ * Workspace receiver for the zero-dependency browser clipper (#1375, #1183).
  * Listens on `window` messages (never URL query/hash params, which ADR 0015
- * strips in `main.tsx`), handshakes readiness, submits clipped HTML to
- * Convex, shows a compact status toast, and opens the imported article on
- * the active Rooted Pane's Ground.
+ * strips in `main.tsx`), handshakes readiness, submits clipped HTML articles
+ * or timed YouTube transcripts to Convex, shows a compact status toast, and
+ * opens the imported Scroll on the active Rooted Pane's Ground.
  */
 export function ClipperHandoff({
 	cancelGestureRef,
@@ -187,6 +320,9 @@ export function ClipperHandoff({
 	const registry = useContext(RegistryContext);
 	const submitClippedHtml = useAction(
 		api.clippedHtmlIntake.submitClippedHtml,
+	);
+	const submitYoutubeTranscript = useMutation(
+		api.youtubeIntake.submitYoutubeTranscript,
 	);
 	const [toast, setToast] = useState<ClipperToast | null>(null);
 	const inFlightRef = useRef(false);
@@ -235,21 +371,31 @@ export function ClipperHandoff({
 
 		async function runClipSubmission(clip: ValidatedClipMessage) {
 			const visitorId = registry.get(anonymousVisitorIdAtom);
+			const media =
+				clip.kind === "youtube" ? ("youtube" as const) : undefined;
 			postClipperReply({
 				type: "texteater:clip-ack",
 				status: "Importing",
 			});
 			showToast({
 				kind: "importing",
-				detail: clip.title ?? clip.url,
+				detail:
+					clip.title ??
+					(clip.kind === "youtube" ? clip.videoId : clip.url),
+				media,
 			});
 
 			try {
-				const result = await submitClippedHtml(
-					buildClipActionArgs(visitorId, clip),
-				);
+				const result =
+					clip.kind === "youtube"
+						? await submitYoutubeTranscript(
+								buildYoutubeActionArgs(visitorId, clip),
+							)
+						: await submitClippedHtml(
+								buildClipActionArgs(visitorId, clip),
+							);
 				if (result.status === "Rejected") {
-					showToast({ kind: "error", detail: result.message });
+					showToast({ kind: "error", detail: result.message, media });
 					postClipperReply({
 						type: "texteater:clip-done",
 						status: "Rejected",
@@ -263,7 +409,7 @@ export function ClipperHandoff({
 					result.title,
 					() => cancelGestureRef?.current?.(),
 				);
-				showToast({ kind: "accepted", detail: result.title });
+				showToast({ kind: "accepted", detail: result.title, media });
 				scheduleDismiss();
 				postClipperReply({
 					type: "texteater:clip-done",
@@ -274,9 +420,11 @@ export function ClipperHandoff({
 			} catch (cause) {
 				const message = visitorErrorMessage(
 					cause,
-					"Could not add the clipped article.",
+					clip.kind === "youtube"
+						? "Could not add the clipped YouTube transcript."
+						: "Could not add the clipped article.",
 				);
-				showToast({ kind: "error", detail: message });
+				showToast({ kind: "error", detail: message, media });
 				postClipperReply({
 					type: "texteater:clip-done",
 					status: "Error",
@@ -285,11 +433,21 @@ export function ClipperHandoff({
 			}
 		}
 
-		async function handleClip(data: Record<string, unknown>) {
-			const validated = validateClipPayload(data);
+		async function handleClip(
+			data: Record<string, unknown>,
+			kind: "html" | "youtube",
+		) {
+			const validated =
+				kind === "youtube"
+					? validateYoutubeClipPayload(data)
+					: validateClipPayload(data);
 			if (!validated.ok) {
 				clearDismissTimer();
-				showToast({ kind: "error", detail: validated.message });
+				showToast({
+					kind: "error",
+					detail: validated.message,
+					media: kind === "youtube" ? "youtube" : undefined,
+				});
 				postClipperReply({
 					type: "texteater:clip-done",
 					status: "Rejected",
@@ -301,7 +459,7 @@ export function ClipperHandoff({
 				postClipperReply({
 					type: "texteater:clip-done",
 					status: "Rejected",
-					message: "Another article is already being added.",
+					message: "Another item is already being added.",
 				});
 				return;
 			}
@@ -327,7 +485,11 @@ export function ClipperHandoff({
 				return;
 			}
 			if (event.data.type === "texteater:clip") {
-				void handleClip(event.data);
+				void handleClip(event.data, "html");
+				return;
+			}
+			if (event.data.type === "texteater:clip-youtube") {
+				void handleClip(event.data, "youtube");
 			}
 		}
 
@@ -337,7 +499,12 @@ export function ClipperHandoff({
 			clearDismissTimer();
 			window.removeEventListener("message", onMessage);
 		};
-	}, [cancelGestureRef, registry, submitClippedHtml]);
+	}, [
+		cancelGestureRef,
+		registry,
+		submitClippedHtml,
+		submitYoutubeTranscript,
+	]);
 
 	return (
 		<section
@@ -361,10 +528,16 @@ export function ClipperHandoff({
 					<div className="min-w-0 flex-1">
 						<p className="font-medium text-ink">
 							{toast.kind === "importing"
-								? "Adding clipped article…"
+								? toast.media === "youtube"
+									? "Adding YouTube transcript…"
+									: "Adding clipped article…"
 								: toast.kind === "accepted"
-									? "Article ready"
-									: "Couldn't add clipped article"}
+									? toast.media === "youtube"
+										? "Video transcript ready"
+										: "Article ready"
+									: toast.media === "youtube"
+										? "Couldn't add YouTube transcript"
+										: "Couldn't add clipped article"}
 						</p>
 						<p className="mt-0.5 line-clamp-2 text-xs text-ink-muted text-pretty">
 							{toast.detail}

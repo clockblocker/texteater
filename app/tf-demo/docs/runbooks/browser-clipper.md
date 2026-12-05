@@ -1,9 +1,9 @@
 # Textfresser Clipper
 
 Zero-dependency Manifest V3 browser extension in `app/tf-demo/clipper/` that
-sends the active tab's rendered article HTML directly to Textfresser—so pages
-behind logins, cookie walls, or client-side rendering open cleanly without
-server-side fetching.
+sends the active tab's rendered article HTML—or a YouTube video's timed German
+or Dutch caption transcript—directly to Textfresser without server-side
+fetching.
 
 ## Install (unpacked)
 
@@ -12,17 +12,24 @@ Works in Chrome, Arc, Brave, and Edge with no build step:
 1. Open your browser's extensions page (`chrome://extensions`,
    `arc://extensions`, `brave://extensions`, or `edge://extensions`) and enable
    **Developer mode**.
-2. Click **Load unpacked** and select the `app/tf-demo/clipper` directory.
-3. Open any German or Dutch article, click **Textfresser Clipper** in the
-   toolbar, confirm the detected language and **App URL** (defaults to
-   `http://127.0.0.1:5173`), and click **Send article to Textfresser**.
+2. Click **Load unpacked** and select the `app/tf-demo/clipper` directory (or
+   click **Reload** on the extension card after pulling updates).
+3. Open any German or Dutch article—or any YouTube watch page with German or
+   Dutch captions—click **Textfresser Clipper** in the toolbar, confirm the
+   detected language and **App URL** (defaults to `http://127.0.0.1:5173`), and
+   click **Send article to Textfresser** / **Send video & transcript to
+   Textfresser**.
 
 ## Verification
 
 1. The browser opens or focuses the configured Textfresser tab.
-2. Textfresser hands the clipped HTML over via `window.postMessage` (no URL
-   fragment/query payload), ingests the article cleanly, and opens the new text
-   in the reader.
+2. For articles, Textfresser hands the clipped HTML over via `window.postMessage`
+   (no URL fragment/query payload), ingests the article cleanly, and opens the
+   new text in the reader.
+3. For YouTube videos, Textfresser imports the timed transcript with an embedded
+   synced YouTube player above the reading column—clicking any timestamp seeks
+   the video, playing highlights the active sentence, and tapping a word pauses
+   playback automatically.
 
 ## Permissions
 
