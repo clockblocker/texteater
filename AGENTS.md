@@ -6,8 +6,9 @@
   `docs/reference/browser-tooling.md`.
 - Before building or changing a prototype or demo surface, read
   `app/playground/docs/adr/0001-show-only-the-prototype-in-a-demo-surface.md`.
-- For GitHub issues, PRDs, labels, or Wayfinder work, read
-  `docs/reference/issue-tracker.md`.
+- For GitHub issues, PRs, CI, PRDs, labels, or Wayfinder work, use `bgh`
+  (`better-gh`) and read `docs/reference/issue-tracker.md`. File `better-gh`
+  bugs or feature requests as issues on `clockblocker/better-gh`.
 - Before exploring or changing domain language or decisions, read
   `docs/reference/domain-documentation.md`.
 - Before creating, moving, retaining, or deleting developer documentation,
