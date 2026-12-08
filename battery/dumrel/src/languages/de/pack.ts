@@ -1,0 +1,111 @@
+import { issue } from "../../issue.js";
+import { adverbialRoleValues } from "../../vocabulary.js";
+import { defineDumrelLanguagePack } from "../pack.js";
+import { germanParadigm } from "./paradigm.js";
+import { germanKnowledgePolicy } from "./selection-policy.js";
+import {
+	germanClauseFormValues,
+	germanPredicativeMarkerValues,
+} from "./vocabulary.js";
+
+const adverbialRoles: ReadonlySet<string> = new Set(adverbialRoleValues);
+const germanPredicativeMarkers: ReadonlySet<string> = new Set(
+	germanPredicativeMarkerValues,
+);
+const germanClauseForms: ReadonlySet<string> = new Set(germanClauseFormValues);
+
+const germanVerbComplements = [
+	"Case",
+	"Preposition",
+	"Adverbial",
+	"Predicative",
+	"Clause",
+	"Reflexive",
+] as const;
+const germanAdjectiveComplements = [
+	"Case",
+	"Preposition",
+	"Adverbial",
+	"Clause",
+] as const;
+const germanNounComplements = ["Preposition", "Clause"] as const;
+
+export const germanLanguagePack = defineDumrelLanguagePack({
+	language: "de",
+	knowledgePolicy: germanKnowledgePolicy,
+	paradigm: germanParadigm,
+	valency: {
+		policy: {
+			Lexeme: {
+				VERB: germanVerbComplements,
+				ADJ: germanAdjectiveComplements,
+				NOUN: germanNounComplements,
+			},
+			Locution: {
+				VERB: germanVerbComplements,
+				ADJ: germanAdjectiveComplements,
+				NOUN: germanNounComplements,
+			},
+		},
+		checkComplement(complement, path) {
+			switch (complement.kind) {
+				case "Preposition":
+					return "governedCase" in complement
+						? undefined
+						: issue(
+								path,
+								"A German Preposition complement names its governedCase",
+							);
+				case "Reflexive":
+					return "governedCase" in complement
+						? undefined
+						: issue(
+								path,
+								"A German Reflexive names its case; another language's names none",
+							);
+				case "Adverbial":
+					return adverbialRoles.has(complement.standIn)
+						? undefined
+						: issue(
+								[...path, "standIn"],
+								`Unsupported German Adverbial role: ${complement.standIn}`,
+							);
+				case "Predicative":
+					return germanPredicativeMarkers.has(complement.marker)
+						? undefined
+						: issue(
+								[...path, "marker"],
+								`Unsupported German Predicative marker: ${complement.marker}`,
+							);
+				case "Clause":
+					return germanClauseForms.has(complement.form)
+						? undefined
+						: issue(
+								[...path, "form"],
+								`Unsupported German Clause form: ${complement.form}`,
+							);
+				case "Case":
+					return undefined;
+				default:
+					return issue(
+						[...path, "kind"],
+						`German Readings take no ${complement.kind} complement`,
+					);
+			}
+		},
+		checkPattern(pattern, path) {
+			for (const [index, complement] of pattern.entries()) {
+				if (
+					index > 0 &&
+					complement.kind === "Case" &&
+					complement.governedCase === "Nom"
+				)
+					return issue(
+						[...path, index, "governedCase"],
+						"A Nom Case complement stands only first in a Valency Pattern, as its subject",
+					);
+			}
+			return undefined;
+		},
+	},
+});

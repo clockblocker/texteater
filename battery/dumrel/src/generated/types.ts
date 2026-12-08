@@ -90,16 +90,11 @@ export type GermanValencyComplement =
 	| {
 			kind: "Preposition";
 			preposition: Dumling.Lemma<"de", "Lexeme", "ADP">;
-			governedCase: GovernedCase;
+			governedCase: "Acc" | "Dat" | "Gen";
 	  }
 	| {
 			kind: "Adverbial";
-			standIn:
-				| "Irgendwo"
-				| "Irgendwohin"
-				| "Irgendwie"
-				| "IrgendwieLange"
-				| "IrgendwieViel";
+			standIn: "Place" | "Direction" | "Manner" | "Duration" | "Measure";
 	  }
 	| { kind: "Predicative"; marker: "None" | "Als" | "Für" }
 	| {
@@ -135,12 +130,7 @@ export type DutchValencyComplement =
 	| { kind: "Preposition"; preposition: Dumling.Lemma<"nl", "Lexeme", "ADP"> }
 	| {
 			kind: "Adverbial";
-			standIn:
-				| "Ergens"
-				| "ErgensNaartoe"
-				| "OpEenManier"
-				| "Zolang"
-				| "Zoveel";
+			standIn: "Place" | "Direction" | "Manner" | "Duration" | "Measure";
 	  }
 	| { kind: "Predicative"; marker: "None" | "Als" | "Voor" }
 	| {
@@ -189,12 +179,12 @@ export type ConjugationClass = "Strong" | "Weak" | "Mixed";
 export type DimensionId =
 	| "plural"
 	| "preterite"
-	| "preteritePlur"
 	| "present1"
 	| "present2"
 	| "present3"
 	| "pastParticiple"
-	| "subjunctivePast";
+	| "subjunctivePast"
+	| "preteritePlur";
 export type ParadigmProvenance = "Produced" | "Authored" | "Attested";
 export type LocutionType = "Idiom" | "Collocation";
 type SayingType = {

@@ -65,7 +65,7 @@ describe("Dutch valency, knowledge selection, paradigm, and morpheme propagation
 					],
 					[
 						{ kind: "Subject" },
-						{ kind: "Adverbial", standIn: "Ergens" },
+						{ kind: "Adverbial", standIn: "Place" },
 					],
 					[{ kind: "Subject" }, { kind: "Reflexive" }],
 				],
@@ -73,7 +73,7 @@ describe("Dutch valency, knowledge selection, paradigm, and morpheme propagation
 		});
 		expect(valid.success).toBe(true);
 
-		// Reject German stand-in, predicative marker, clause form, governedCase, and German ADP.
+		// Reject legacy German stand-in, German predicative marker, clause form, governedCase, and German ADP.
 		for (const bad of [
 			[[{ kind: "Adverbial", standIn: "Irgendwo" }]],
 			[[{ kind: "Predicative", marker: "Für" }]],

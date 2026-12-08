@@ -1,15 +1,9 @@
-import type { PluralPattern } from "./generated/types.js";
+import type { ConjugationClass, PluralPattern } from "../../generated/types.js";
 
 const UMLAUT: Readonly<Record<string, string>> = { a: "ä", o: "ö", u: "ü" };
 
-/**
- * The singular with one stem vowel umlauted, once per vowel it could be:
- * `mutter` → `mütter`, `haus` → `häus`, `saal` → `säl`. Comparing each with
- * the plural finds the umlaut wherever it falls.
- */
 function umlautings(singular: string): string[] {
 	const results: string[] = [];
-	// UTF-16 indexes, as `slice` takes; each stem vowel is one unit.
 	for (let index = 0; index < singular.length; index++) {
 		const letter = singular.charAt(index);
 		const umlaut = UMLAUT[letter];
@@ -24,15 +18,11 @@ function umlautings(singular: string): string[] {
 	return results;
 }
 
-/** Endings a foreign singular drops before `-en`: `Pizza` → `Pizzen`, `Museum` → `Museen`. */
 const FOREIGN_ENDINGS = ["a", "o", "um", "us", "on", "is"] as const;
 
 /**
  * The Plural Pattern that turns a German noun's nominative singular into this
- * nominative plural (#597). Both are compared without case. `-n` and `-en` are
- * one pattern, as are the doubled consonant of `Kenntnisse` and `Lehrerinnen`
- * and a foreign ending replaced by `-en`. A plural no pattern derives is
- * `Other`: `Visa`, `Kommata`.
+ * nominative plural (#597).
  */
 export function germanPluralPattern(
 	singular: string,
@@ -61,4 +51,39 @@ export function germanPluralPattern(
 		if (form === `${umlauted}er`) return "UmlautEr";
 	}
 	return "Other";
+}
+
+const words = (form: string) =>
+	form
+		.toLocaleLowerCase("de")
+		.split(/\s+/u)
+		.filter((word) => word !== "");
+
+const stemOf = (infinitive: string) =>
+	infinitive.endsWith("en")
+		? infinitive.slice(0, -2)
+		: infinitive.endsWith("n")
+			? infinitive.slice(0, -1)
+			: infinitive;
+
+/**
+ * The conjugation class this Präteritum form attests for a German verb (ADR
+ * 0038), judged on the stem.
+ */
+export function germanConjugationClass(
+	infinitive: string,
+	praeteritum: string,
+): ConjugationClass {
+	const [finite = "", ...particles] = words(praeteritum);
+	let stem = stemOf(words(infinitive).join(""));
+	const particle = particles.join("");
+	if (particle && stem.startsWith(particle))
+		stem = stem.slice(particle.length);
+	if (!finite.endsWith("te")) return "Strong";
+	const base = finite.slice(0, -2);
+	const keeps = (candidate: string) =>
+		candidate !== "" && (stem === candidate || stem.endsWith(candidate));
+	return keeps(base) || (base.endsWith("e") && keeps(base.slice(0, -1)))
+		? "Weak"
+		: "Mixed";
 }

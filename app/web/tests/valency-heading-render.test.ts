@@ -145,13 +145,13 @@ const cases: readonly {
 	},
 	{
 		lemma: verb("wohnen", null),
-		frame: [[nom, { kind: "Adverbial", standIn: "Irgendwo" }]],
+		frame: [[nom, { kind: "Adverbial", standIn: "Place" }]],
 		heading: "wohnen",
 		bullets: ["`irgendwo` wohnen"],
 	},
 	{
 		lemma: verb("legen", null),
-		frame: [[nom, acc, { kind: "Adverbial", standIn: "Irgendwohin" }]],
+		frame: [[nom, acc, { kind: "Adverbial", standIn: "Direction" }]],
 		heading: "legen",
 		bullets: ["`jN` `irgendwohin` legen"],
 	},
@@ -163,13 +163,13 @@ const cases: readonly {
 	},
 	{
 		lemma: verb("dauern", null),
-		frame: [[nom, { kind: "Adverbial", standIn: "IrgendwieLange" }]],
+		frame: [[nom, { kind: "Adverbial", standIn: "Duration" }]],
 		heading: "dauern",
 		bullets: ["`irgendwie lange` dauern"],
 	},
 	{
 		lemma: verb("kosten", null),
-		frame: [[nom, acc, { kind: "Adverbial", standIn: "IrgendwieViel" }]],
+		frame: [[nom, acc, { kind: "Adverbial", standIn: "Measure" }]],
 		heading: "kosten",
 		bullets: ["`jN` `irgendwie viel` kosten"],
 	},

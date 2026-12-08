@@ -10656,11 +10656,11 @@
 						"standIn": {
 							"type": "string",
 							"enum": [
-								"Irgendwo",
-								"Irgendwohin",
-								"Irgendwie",
-								"IrgendwieLange",
-								"IrgendwieViel"
+								"Place",
+								"Direction",
+								"Manner",
+								"Duration",
+								"Measure"
 							]
 						}
 					},
@@ -10750,12 +10750,12 @@
 			"enum": [
 				"plural",
 				"preterite",
-				"preteritePlur",
 				"present1",
 				"present2",
 				"present3",
 				"pastParticiple",
-				"subjunctivePast"
+				"subjunctivePast",
+				"preteritePlur"
 			]
 		},
 		"__schema406": {
@@ -10821,9 +10821,6 @@
 				"preterite": {
 					"$ref": "#/$defs/__schema407"
 				},
-				"preteritePlur": {
-					"$ref": "#/$defs/__schema407"
-				},
 				"present1": {
 					"$ref": "#/$defs/__schema407"
 				},
@@ -10837,6 +10834,9 @@
 					"$ref": "#/$defs/__schema407"
 				},
 				"subjunctivePast": {
+					"$ref": "#/$defs/__schema407"
+				},
+				"preteritePlur": {
 					"$ref": "#/$defs/__schema407"
 				}
 			},

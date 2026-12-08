@@ -1,41 +1,25 @@
 import { foldCase, normalizeForm } from "dumling";
 import type * as Dumling from "dumling/types";
 import type { DimensionId } from "./generated/types.js";
-import { germanParadigm } from "./paradigm-policy-de.js";
-import { dutchParadigm } from "./paradigm-policy-nl.js";
-import type {
-	DimensionRule,
-	LanguageParadigm,
-	ParadigmPolicy,
-} from "./paradigm-policy-types.js";
-import { lookupRoute } from "./route-policy.js";
-
-const languageParadigms: {
-	readonly [L in Dumling.Language]?: LanguageParadigm<L>;
-} = {
-	de: germanParadigm,
-	nl: dutchParadigm,
-};
-
-const paradigmPolicies: {
-	readonly [L in Dumling.Language]?: ParadigmPolicy<L>;
-} = {
-	de: germanParadigm.policy,
-	nl: dutchParadigm.policy,
-};
+import { dumrelLanguagePacks } from "./languages/registry.js";
+import type { DimensionRule } from "./paradigm-policy-types.js";
+import { lookupLanguageRoute } from "./route-policy.js";
 
 /**
  * The Variation Dimensions a route's Paradigm Policy names, in policy order
- * (ADR 0048): German and Dutch NOUNs have `plural`, German VERBs have
- * `preterite`, `present1`, `present2`, `present3`, `pastParticiple` and
- * `subjunctivePast` (ADR 0038), and Dutch VERBs have `preterite`,
- * `preteritePlur` and `pastParticiple` (nl/ADR-0004). Every other route has
- * none, so its Lemmas have no Paradigm and derive their forms from rules.
+ * (ADR 0048). Each language declares its Paradigm Policy and rules in
+ * `languages/<L>/pack.ts`. Every route with none derives its forms from rules.
  */
 export function paradigmDimensions(
 	route: Dumling.LemmaRoute,
 ): readonly DimensionId[] {
-	return lookupRoute(paradigmPolicies, route) ?? [];
+	const pack = dumrelLanguagePacks[route.language];
+	return "paradigm" in pack && pack.paradigm
+		? (lookupLanguageRoute<readonly DimensionId[]>(
+				pack.paradigm.policy,
+				route,
+			) ?? [])
+		: [];
 }
 
 /** The rule of a dimension the Lemma's route names, or undefined. */
@@ -44,7 +28,11 @@ function ruleOf(
 	dimension: DimensionId,
 ): DimensionRule | undefined {
 	if (!paradigmDimensions(lemma).includes(dimension)) return undefined;
-	return languageParadigms[lemma.language]?.rules[dimension];
+	const pack = dumrelLanguagePacks[lemma.language];
+	if (!("paradigm" in pack) || !pack.paradigm) return undefined;
+	const rules: Readonly<Record<string, DimensionRule | undefined>> =
+		pack.paradigm.rules;
+	return rules[dimension];
 }
 
 /** Whether a value is one of its dimension's markers, such as `NoPlural`. */

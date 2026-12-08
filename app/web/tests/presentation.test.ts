@@ -334,7 +334,7 @@ test("the Reading Note carries concrete Valency Patterns and renders them in the
 		},
 		{
 			lemma: verb("wohnen"),
-			valency: [[subject, { kind: "Adverbial", standIn: "Irgendwo" }]],
+			valency: [[subject, { kind: "Adverbial", standIn: "Place" }]],
 			expectedHeading: "wohnen",
 			expectedPatterns: ["irgendwo wohnen"],
 		},

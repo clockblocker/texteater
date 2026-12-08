@@ -60,13 +60,13 @@
 						{
 							"status": "Required",
 							"complements": [
-								{ "kind": "Adverbial", "standIn": "Irgendwo" }
+								{ "kind": "Adverbial", "standIn": "Place" }
 							]
 						},
 						{
 							"status": "Optional",
 							"complements": [
-								{ "kind": "Adverbial", "standIn": "Irgendwie" }
+								{ "kind": "Adverbial", "standIn": "Manner" }
 							]
 						}
 					]

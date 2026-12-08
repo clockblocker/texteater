@@ -10,21 +10,18 @@ export type RoutePolicy<L extends Dumling.Language, V> = {
 	};
 };
 
-type RouteLookup<V> = Readonly<Record<string, Readonly<Record<string, V>>>>;
+type RouteLookup<V> = Readonly<
+	Record<string, Readonly<Record<string, V | undefined>> | undefined>
+>;
 
 /**
- * Looks up a value by `language`, `family` and `kind` in a per-language route
- * policy map, guarding every level with `Object.hasOwn`.
+ * Looks up a value by `family` and `kind` in one language's route policy
+ * table, guarding every level with `Object.hasOwn`.
  */
-export function lookupRoute<V>(
-	policies: { readonly [L in Dumling.Language]?: RoutePolicy<L, V> },
+export function lookupLanguageRoute<V>(
+	policy: RouteLookup<V> | undefined,
 	route: Dumling.LemmaRoute,
 ): V | undefined {
-	const byLanguage: Readonly<Record<string, RouteLookup<V> | undefined>> =
-		policies;
-	const policy = Object.hasOwn(byLanguage, route.language)
-		? byLanguage[route.language]
-		: undefined;
 	const kinds =
 		policy && Object.hasOwn(policy, route.family)
 			? policy[route.family]

@@ -14,11 +14,11 @@ import {
 type PatternComplement = ValencyPatternLike[number];
 
 const DUTCH_ADVERBIAL_STAND_IN: Readonly<Record<string, string>> = {
-	Ergens: "ergens",
-	ErgensNaartoe: "ergens naartoe",
-	OpEenManier: "op een manier",
-	Zolang: "zolang",
-	Zoveel: "zoveel",
+	Place: "ergens",
+	Direction: "ergens naartoe",
+	Manner: "op een manier",
+	Duration: "zolang",
+	Measure: "zoveel",
 };
 
 const DUTCH_PREDICATIVE_MARKER: Readonly<Record<string, string | null>> = {

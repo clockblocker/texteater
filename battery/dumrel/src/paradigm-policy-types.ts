@@ -1,5 +1,4 @@
 import type * as Dumling from "dumling/types";
-import type { DimensionId } from "./generated/types.js";
 import type { RoutePolicy } from "./route-policy.js";
 
 /**
@@ -22,26 +21,29 @@ export type DimensionRule = {
  */
 export type ParadigmPolicy<
 	L extends Dumling.Language,
-	D extends DimensionId = DimensionId,
+	D extends string = string,
 > = RoutePolicy<L, readonly D[]>;
 
 /**
- * A language's paired Paradigm Policy and dimension rules. Pairing them via
- * {@link defineLanguageParadigm} enforces at compile time that every dimension
- * declared by any route in `policy` has a corresponding rule in `rules`.
+ * A language's paired Variation Dimensions, Paradigm Policy, and dimension
+ * rules. Pairing them via {@link defineLanguageParadigm} enforces at compile
+ * time that every dimension declared by any route in `policy` has a
+ * corresponding rule in `rules`.
  */
 export type LanguageParadigm<
 	L extends Dumling.Language,
-	D extends DimensionId = DimensionId,
+	D extends string = string,
 > = {
+	readonly dimensions: readonly D[];
 	readonly policy: ParadigmPolicy<L, D>;
-	readonly rules: Readonly<Partial<Record<DimensionId, DimensionRule>>>;
+	readonly rules: { readonly [key: string]: DimensionRule | undefined };
 };
 
 export function defineLanguageParadigm<
 	L extends Dumling.Language,
-	const D extends DimensionId,
+	const D extends string,
 >(definition: {
+	readonly dimensions: readonly D[];
 	readonly policy: ParadigmPolicy<L, D>;
 	readonly rules: Readonly<Record<D, DimensionRule>>;
 }): LanguageParadigm<L, D> {

@@ -7623,12 +7623,12 @@
 			"enum": [
 				"plural",
 				"preterite",
-				"preteritePlur",
 				"present1",
 				"present2",
 				"present3",
 				"pastParticiple",
-				"subjunctivePast"
+				"subjunctivePast",
+				"preteritePlur"
 			]
 		},
 		"__schema242": {
@@ -7694,9 +7694,6 @@
 				"preterite": {
 					"$ref": "#/$defs/__schema243"
 				},
-				"preteritePlur": {
-					"$ref": "#/$defs/__schema243"
-				},
 				"present1": {
 					"$ref": "#/$defs/__schema243"
 				},
@@ -7710,6 +7707,9 @@
 					"$ref": "#/$defs/__schema243"
 				},
 				"subjunctivePast": {
+					"$ref": "#/$defs/__schema243"
+				},
+				"preteritePlur": {
 					"$ref": "#/$defs/__schema243"
 				}
 			},

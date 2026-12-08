@@ -5,7 +5,6 @@ import {
 	sayingTypeValues,
 	translationPieceKindValues,
 } from "dumrel";
-import type * as Dumrel from "dumrel/types";
 import { literalUnion } from "../../model/validators";
 import { participleMeaningValidator } from "./relations";
 
@@ -57,79 +56,40 @@ export const governedCaseValidator = v.union(
 	v.literal("Gen"),
 );
 
-type ComplementOfKind<Kind extends Dumrel.ValencyComplement["kind"]> = Extract<
-	Dumrel.ValencyComplement,
-	{ kind: Kind }
->;
-
-const adverbialStandInValues = [
-	"Irgendwo",
-	"Irgendwohin",
-	"Irgendwie",
-	"IrgendwieLange",
-	"IrgendwieViel",
-	"Ergens",
-	"ErgensNaartoe",
-	"OpEenManier",
-	"Zolang",
-	"Zoveel",
-] as const satisfies readonly ComplementOfKind<"Adverbial">["standIn"][];
-const predicativeMarkerValues = [
-	"None",
-	"Als",
-	"Für",
-	"Voor",
-] as const satisfies readonly ComplementOfKind<"Predicative">["marker"][];
-const clauseFormValues = [
-	"ZuInfinitive",
-	"TeInfinitive",
-	"BareInfinitive",
-	"Dass",
-	"Dat",
-	"Ob",
-	"Of",
-	"W",
-] as const satisfies readonly ComplementOfKind<"Clause">["form"][];
-
 /**
  * One concrete Valency Pattern realized by an occurrence of a Reading
- * (ADR 0034): a flat array of concrete complements, with no optionality
- * statuses and no inline alternatives. German complements are marked by case,
- * or are an Adverbial, Predicative, Clause (with optional `da(r)-` correlate
- * preposition), or Reflexive; Hebrew and English ones are marked by function
- * or position and preposition.
+ * (ADR 0034): a structural discriminated union over complement kinds. Exact
+ * per-language payload vocabularies (`governedCase`, `standIn`, `marker`,
+ * `form`) are enforced at write time by Dumrel's compiled validator, keeping
+ * this Convex wire validator language-agnostic.
  */
 export const valencyPatternValidator = v.array(
 	v.union(
 		v.object({
 			kind: v.literal("Case"),
-			governedCase: v.union(v.literal("Nom"), governedCaseValidator),
+			governedCase: v.string(),
 		}),
 		v.object({
 			kind: v.literal("Preposition"),
 			preposition: readingValueLemmaValidator,
-			governedCase: governedCaseValidator,
+			governedCase: v.optional(v.string()),
 		}),
 		v.object({
 			kind: v.literal("Adverbial"),
-			standIn: literalUnion(adverbialStandInValues),
+			standIn: v.string(),
 		}),
 		v.object({
 			kind: v.literal("Predicative"),
-			marker: literalUnion(predicativeMarkerValues),
+			marker: v.string(),
 		}),
 		v.object({
 			kind: v.literal("Clause"),
-			form: literalUnion(clauseFormValues),
+			form: v.string(),
 			preposition: v.optional(readingValueLemmaValidator),
 		}),
-		// A lexical reflexive: German names its case, English none, and
-		// one inside a fixed phrase its preposition (ADR 0052).
 		v.object({
 			kind: v.literal("Reflexive"),
-			governedCase: v.optional(
-				v.union(v.literal("Acc"), v.literal("Dat")),
-			),
+			governedCase: v.optional(v.string()),
 			preposition: v.optional(readingValueLemmaValidator),
 		}),
 		v.object({
@@ -138,10 +98,6 @@ export const valencyPatternValidator = v.array(
 				v.literal("DirectObject"),
 				v.literal("IndirectObject"),
 			),
-		}),
-		v.object({
-			kind: v.literal("Preposition"),
-			preposition: readingValueLemmaValidator,
 		}),
 	),
 );

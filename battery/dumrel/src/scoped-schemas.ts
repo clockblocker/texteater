@@ -15,16 +15,18 @@ import type {
 	ValencyComplement,
 	ValencyPattern,
 } from "./generated/types.js";
+import {
+	germanConjugationClassValues,
+	germanPluralPatternValues,
+} from "./languages/de/vocabulary.js";
+import { dimensionIdValues } from "./languages/registry.js";
 import { governedCaseSchema } from "./valency-schemas.js";
 import {
-	conjugationClassValues,
-	dimensionIdValues,
 	directSemanticRelationValues,
 	formulaRoleValues,
 	locutionTypeValues,
 	paradigmProvenanceValues,
 	participleMeaningValues,
-	pluralPatternValues,
 	sayingTypeValues,
 	translationLanguageValues,
 	translationPieceKindValues,
@@ -55,12 +57,12 @@ export const participleMeaningSchema = z.enum(participleMeaningValues);
  * A Plural Pattern, derived from each plural form in a NOUN Lemma's Paradigm,
  * never stored itself (ADR 0038).
  */
-export const pluralPatternSchema = z.enum(pluralPatternValues);
+export const pluralPatternSchema = z.enum(germanPluralPatternValues);
 /**
  * A Conjugation Class, derived from each Präteritum form in a VERB Lemma's
  * Paradigm, never stored itself (ADR 0038).
  */
-export const conjugationClassSchema = z.enum(conjugationClassValues);
+export const conjugationClassSchema = z.enum(germanConjugationClassValues);
 
 /**
  * A Variation Dimension (ADR 0048): one part of a route's paradigm that may

@@ -1,9 +1,9 @@
 import { foldCase } from "dumling";
 import type * as Dumling from "dumling/types";
-import { defineLanguageParadigm } from "./paradigm-policy-types.js";
-import { pluralMarkerValues } from "./vocabulary.js";
+import { defineLanguageParadigm } from "../../paradigm-policy-types.js";
+import { pluralMarkerValues } from "../../vocabulary.js";
+import { dutchDimensionIdValues } from "./vocabulary.js";
 
-/** The separable particle a Dutch VERB Lemma names in Core, or undefined. */
 function separablePrefixOf(lemma: Dumling.Lemma): string | undefined {
 	const core: Readonly<Record<string, unknown>> = lemma.coreFeatures;
 	return typeof core.hasSepPrefix === "string"
@@ -11,11 +11,6 @@ function separablePrefixOf(lemma: Dumling.Lemma): string | undefined {
 		: undefined;
 }
 
-/**
- * Why a Dutch finite past form is not one a dictionary cites, or undefined:
- * one word, or a separable verb's finite word and particle split off (`belde
- * op`, `nam mee`).
- */
 function finiteFormIssue(
 	name: string,
 	ending?: { readonly test: RegExp; readonly message: string },
@@ -37,12 +32,6 @@ function finiteFormIssue(
 	};
 }
 
-/**
- * Why a Dutch past participle (`voltooid deelwoord`) is not one a dictionary
- * cites, or undefined: one word ending in -d, -t, or -n (`geleefd`, `gewerkt`,
- * `gelopen`, `opgebeld`, `opgestaan`), opening with its particle when
- * separable (nl/ADR-0004).
- */
 function participleIssue(
 	form: string,
 	lemma: Dumling.Lemma,
@@ -65,16 +54,11 @@ const pluralFormIssue = (): undefined => undefined;
 const nominal = ["plural"] as const;
 const verbal = ["preterite", "preteritePlur", "pastParticiple"] as const;
 
-type DutchDimensionId = (typeof nominal)[number] | (typeof verbal)[number];
+type DutchDimensionId = (typeof dutchDimensionIdValues)[number];
 
-/**
- * The Dutch Paradigm Policy and dimension rules (nl/ADR-0004, ADR 0048).
- * Nouns store concrete plural forms (or NoPlural / PluralOnly); verbs store
- * singular preterite, optional plural preterite when the vowel length shifts
- * (`nam`/`namen`, `was`/`waren`), and past participle ending in `-d`, `-t`,
- * or `-n`.
- */
+/** The Dutch Paradigm Policy and dimension rules (nl/ADR-0004, ADR 0048). */
 export const dutchParadigm = defineLanguageParadigm<"nl", DutchDimensionId>({
+	dimensions: dutchDimensionIdValues,
 	policy: {
 		Lexeme: { NOUN: nominal, VERB: verbal },
 	},

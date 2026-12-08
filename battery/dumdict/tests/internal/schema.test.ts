@@ -184,7 +184,7 @@ describe("public storage-facing schemas", () => {
 			coreFeatures: {},
 		};
 		for (const complements of [
-			[{ kind: "Adverbial", standIn: "Irgendwohin" }],
+			[{ kind: "Adverbial", standIn: "Direction" }],
 			[{ kind: "Predicative", marker: "Als" }],
 			[
 				{ kind: "Case", governedCase: "Acc" },

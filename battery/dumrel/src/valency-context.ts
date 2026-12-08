@@ -3,198 +3,23 @@ import { foldCase, parseUnit } from "dumling";
 import type * as Dumling from "dumling/types";
 import { structuralKeys } from "./fingerprint.js";
 import { issue, type Path, prefixIssues } from "./issue.js";
+import { dumrelLanguagePacks } from "./languages/registry.js";
 import type {
 	ValencyComplement,
 	ValencyFrame,
 	ValencyPattern,
 } from "./types.js";
 import { allowedComplementKinds } from "./valency-policy.js";
-import {
-	adverbialStandInValues,
-	clauseFormValues,
-	dutchAdverbialStandInValues,
-	dutchClauseFormValues,
-	dutchPredicativeMarkerValues,
-	predicativeMarkerValues,
-} from "./vocabulary.js";
-
-const germanStandIns: ReadonlySet<string> = new Set(adverbialStandInValues);
-const germanPredicativeMarkers: ReadonlySet<string> = new Set(
-	predicativeMarkerValues,
-);
-const germanClauseForms: ReadonlySet<string> = new Set(clauseFormValues);
-const dutchStandIns: ReadonlySet<string> = new Set(dutchAdverbialStandInValues);
-const dutchPredicativeMarkers: ReadonlySet<string> = new Set(
-	dutchPredicativeMarkerValues,
-);
-const dutchClauseForms: ReadonlySet<string> = new Set(dutchClauseFormValues);
-
-type ComplementLanguageCheck = (
-	complement: ValencyComplement,
-	path: Path,
-) => ParsingError | undefined;
-
-/**
- * Per-language complement shape checks over the shared `ValencyComplement`
- * union so one language's complement payload (such as German `governedCase`,
- * `standIn`, `marker`, or `form`) can never leak into another language's
- * Reading even when both languages allow the same complement `kind`.
- */
-const complementLanguageChecks: {
-	readonly [L in Dumling.Language]: ComplementLanguageCheck;
-} = {
-	de(complement, path) {
-		switch (complement.kind) {
-			case "Preposition":
-				return "governedCase" in complement
-					? undefined
-					: issue(
-							path,
-							"A German Preposition complement names its governedCase",
-						);
-			case "Reflexive":
-				return "governedCase" in complement
-					? undefined
-					: issue(
-							path,
-							"A German Reflexive names its case; another language's names none",
-						);
-			case "Adverbial":
-				return germanStandIns.has(complement.standIn)
-					? undefined
-					: issue(
-							[...path, "standIn"],
-							`Unsupported German Adverbial stand-in: ${complement.standIn}`,
-						);
-			case "Predicative":
-				return germanPredicativeMarkers.has(complement.marker)
-					? undefined
-					: issue(
-							[...path, "marker"],
-							`Unsupported German Predicative marker: ${complement.marker}`,
-						);
-			case "Clause":
-				return germanClauseForms.has(complement.form)
-					? undefined
-					: issue(
-							[...path, "form"],
-							`Unsupported German Clause form: ${complement.form}`,
-						);
-			case "Case":
-				return undefined;
-			default:
-				return issue(
-					[...path, "kind"],
-					`German Readings take no ${complement.kind} complement`,
-				);
-		}
-	},
-	en(complement, path) {
-		switch (complement.kind) {
-			case "Preposition":
-				return "governedCase" in complement
-					? issue(
-							path,
-							"An English Preposition complement names no governedCase",
-						)
-					: undefined;
-			case "Reflexive":
-				return "governedCase" in complement
-					? issue(
-							path,
-							"A German Reflexive names its case; another language's names none",
-						)
-					: undefined;
-			case "Subject":
-			case "DirectObject":
-			case "IndirectObject":
-				return undefined;
-			default:
-				return issue(
-					[...path, "kind"],
-					`English Readings take no ${complement.kind} complement`,
-				);
-		}
-	},
-	he(complement, path) {
-		switch (complement.kind) {
-			case "Preposition":
-				return "governedCase" in complement
-					? issue(
-							path,
-							"A Hebrew Preposition complement names no governedCase",
-						)
-					: undefined;
-			case "Subject":
-			case "DirectObject":
-				return undefined;
-			default:
-				return issue(
-					[...path, "kind"],
-					`Hebrew Readings take no ${complement.kind} complement`,
-				);
-		}
-	},
-	nl(complement, path) {
-		switch (complement.kind) {
-			case "Preposition":
-				return "governedCase" in complement
-					? issue(
-							path,
-							"A Dutch Preposition complement names no governedCase",
-						)
-					: undefined;
-			case "Reflexive":
-				return "governedCase" in complement
-					? issue(
-							path,
-							"A German Reflexive names its case; another language's names none",
-						)
-					: undefined;
-			case "Adverbial":
-				return dutchStandIns.has(complement.standIn)
-					? undefined
-					: issue(
-							[...path, "standIn"],
-							`Unsupported Dutch Adverbial stand-in: ${complement.standIn}`,
-						);
-			case "Predicative":
-				return dutchPredicativeMarkers.has(complement.marker)
-					? undefined
-					: issue(
-							[...path, "marker"],
-							`Unsupported Dutch Predicative marker: ${complement.marker}`,
-						);
-			case "Clause":
-				return dutchClauseForms.has(complement.form)
-					? undefined
-					: issue(
-							[...path, "form"],
-							`Unsupported Dutch Clause form: ${complement.form}`,
-						);
-			case "Subject":
-			case "DirectObject":
-			case "IndirectObject":
-				return undefined;
-			default:
-				return issue(
-					[...path, "kind"],
-					`Dutch Readings take no ${complement.kind} complement`,
-				);
-		}
-	},
-};
 
 /**
  * A complement the source's route allows. A Preposition complement names an
- * ADP Lemma of the source Language. A German one names an oblique case, and
- * dumcorpus checks it against the ADP Case Table (ADR 0041). A Hebrew,
- * English or Dutch one names no case (`סמך על`, `depend on`, `wachten op`). A
- * German Reflexive names its case, another language's none. A Reflexive that
- * is the object of a fixed phrase's preposition names that ADP Lemma too, and
- * the preposition is a word of the source's Canonical Form (`außer sein`, `op
- * nemen`); dumcorpus checks German's case (ADR 0052). A German or Dutch Clause
- * with a `da(r)-`/`er-` correlate names that ADP Lemma as its `preposition`.
+ * ADP Lemma of the source Language. Each language's pack validates its own
+ * complement payload shapes (`languages/<L>/pack.ts`), keeping one language's
+ * fields (such as German `governedCase`, `marker`, or `form`) from leaking
+ * into another language's Reading even when both allow the same `kind`. A
+ * Reflexive that is the object of a fixed phrase's preposition names that ADP
+ * Lemma too, and the preposition is a word of the source's Canonical Form
+ * (`außer sein`, `op nemen`) (ADR 0052).
  */
 function parseValencyComplement<R extends Dumling.Reading>(
 	source: R,
@@ -207,10 +32,9 @@ function parseValencyComplement<R extends Dumling.Reading>(
 			[...path, "kind"],
 			`${family} ${kind} Readings take no ${complement.kind} complement`,
 		);
-	const languageFailure = complementLanguageChecks[language](
-		complement,
-		path,
-	);
+	const languageFailure = dumrelLanguagePacks[
+		language
+	].valency.checkComplement(complement, path);
 	if (languageFailure) return languageFailure;
 	if (!("preposition" in complement) || complement.preposition === undefined)
 		return complement;
@@ -269,37 +93,10 @@ const onceInPattern: ReadonlySet<ValencyComplement["kind"]> = new Set([
 	"IndirectObject",
 ]);
 
-type PatternLanguageCheck = (
-	pattern: ValencyPattern,
-	path: Path,
-) => ParsingError | undefined;
-
-/**
- * Per-language pattern-level invariants (e.g., German `Nom` stands only first
- * in a Valency Pattern, as its subject).
- */
-const patternLanguageChecks: {
-	readonly [L in Dumling.Language]?: PatternLanguageCheck;
-} = {
-	de(pattern, path) {
-		for (const [index, complement] of pattern.entries()) {
-			if (
-				index > 0 &&
-				complement.kind === "Case" &&
-				complement.governedCase === "Nom"
-			)
-				return issue(
-					[...path, index, "governedCase"],
-					"A Nom Case complement stands only first in a Valency Pattern, as its subject",
-				);
-		}
-		return undefined;
-	},
-};
-
 /**
  * Checks structural invariants of one concrete pattern: at most one Reflexive
- * per pattern universally, plus any language-specific pattern invariants.
+ * per pattern universally, plus any language-specific pattern invariants
+ * registered in `languages/<L>/pack.ts`.
  */
 function checkPatternInvariants(
 	pattern: ValencyPattern,
@@ -317,7 +114,10 @@ function checkPatternInvariants(
 			seenReflexive = true;
 		}
 	}
-	return patternLanguageChecks[language]?.(pattern, path);
+	const { valency } = dumrelLanguagePacks[language];
+	return "checkPattern" in valency
+		? valency.checkPattern?.(pattern, path)
+		: undefined;
 }
 
 /**

@@ -122,7 +122,7 @@ test("a Hebrew pattern takes only its route's Hebrew complements", () => {
 	for (const complement of [
 		aufAcc,
 		{ ...al, governedCase: "Acc" },
-		{ kind: "Adverbial", standIn: "Irgendwo" },
+		{ kind: "Adverbial", standIn: "Place" },
 		{ ...al, preposition: { ...alLemma, language: "de" } },
 	] as unknown[])
 		expect(

@@ -173,7 +173,7 @@ test("valency evidence names only Case and Preposition complements, by their gov
 	).toBe(true);
 	for (const complement of [
 		{ kind: "Case", case: "Nom" },
-		{ kind: "Adverbial", standIn: "Irgendwo" },
+		{ kind: "Adverbial", standIn: "Place" },
 		{ kind: "Predicative", marker: "None" },
 		{ kind: "Clause", form: "Dass" },
 		{ kind: "Clause", form: "ZuInfinitive", correlate: "Optional" },

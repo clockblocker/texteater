@@ -30,11 +30,11 @@ export type ProposedDutchComplement =
 	| {
 			readonly kind: "Adverbial";
 			readonly standIn:
-				| "Ergens"
-				| "ErgensNaartoe"
-				| "OpEenManier"
-				| "Zolang"
-				| "Zoveel";
+				| "Place"
+				| "Direction"
+				| "Manner"
+				| "Duration"
+				| "Measure";
 	  }
 	| {
 			readonly kind: "Predicative";
@@ -79,11 +79,11 @@ const clauseOfWord = new Map<string, keyof typeof clauseWord>(
 );
 
 const adverbialWords = {
-	Ergens: "ergens",
-	ErgensNaartoe: "ergens naartoe",
-	OpEenManier: "op een manier",
-	Zolang: "zolang",
-	Zoveel: "zoveel",
+	Place: "ergens",
+	Direction: "ergens naartoe",
+	Manner: "op een manier",
+	Duration: "zolang",
+	Measure: "zoveel",
 } as const;
 
 const adverbialOfWords = new Map<string, keyof typeof adverbialWords>(

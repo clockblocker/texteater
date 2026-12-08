@@ -1,4 +1,11 @@
-import type { ValencyPolicy } from "../../src/valency-policy.js";
+import type { ValencyPack } from "../../src/languages/pack.js";
+
+type ValencyPolicy = {
+	readonly de: ValencyPack<"de">["policy"];
+	readonly he: ValencyPack<"he">["policy"];
+	readonly en: ValencyPack<"en">["policy"];
+	readonly nl: ValencyPack<"nl">["policy"];
+};
 
 const valid = {
 	de: { Lexeme: { VERB: ["Case"] }, Locution: { NOUN: ["Preposition"] } },

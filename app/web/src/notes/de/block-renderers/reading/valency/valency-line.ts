@@ -151,11 +151,11 @@ function reflexivePart(
 type ComplementPart = Extract<ValencyLinePart, { part: "Complement" }>;
 
 const ADVERBIAL_STAND_IN: Readonly<Record<string, string>> = {
-	Irgendwo: "irgendwo",
-	Irgendwohin: "irgendwohin",
-	Irgendwie: "irgendwie",
-	IrgendwieLange: "irgendwie lange",
-	IrgendwieViel: "irgendwie viel",
+	Place: "irgendwo",
+	Direction: "irgendwohin",
+	Manner: "irgendwie",
+	Duration: "irgendwie lange",
+	Measure: "irgendwie viel",
 };
 
 const PREDICATIVE_MARKER: Readonly<Record<string, string | null>> = {

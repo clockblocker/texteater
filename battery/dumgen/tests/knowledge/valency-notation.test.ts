@@ -74,7 +74,7 @@ test("concrete patterns read as the model holds them", () => {
 		ok: true,
 		pattern: [
 			{ kind: "Case", governedCase: "Dat" },
-			{ kind: "Adverbial", standIn: "Irgendwie" },
+			{ kind: "Adverbial", standIn: "Manner" },
 		],
 	});
 	expect(parseGermanPattern("N außer sich(D)")).toEqual({

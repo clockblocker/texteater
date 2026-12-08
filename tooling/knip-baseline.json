@@ -109,13 +109,16 @@
 		"battery/dumling/src/types.ts: types FeatureValue"
 	],
 	"battery/dumrel": [
+		"battery/dumrel/src/generated/types.ts: types EnglishValencyComplement",
+		"battery/dumrel/src/generated/types.ts: types HebrewValencyComplement",
 		"battery/dumrel/src/index.ts: exports germanPluralPattern",
 		"battery/dumrel/src/select-knowledge.ts: types KnowledgePolicyUnavailable",
 		"battery/dumrel/src/types.ts: types KnowledgeParse",
 		"battery/dumrel/src/types.ts: types KnowledgePolicyUnavailable",
 		"battery/dumrel/src/types.ts: types KnowledgeSelection",
 		"battery/dumrel/src/types.ts: types ParadigmProvenance",
-		"battery/dumrel/src/types.ts: types PluralPattern"
+		"battery/dumrel/src/types.ts: types PluralPattern",
+		"battery/dumrel/src/types.ts: types ValencyComplement"
 	],
 	"battery/dumtext": [
 		"battery/dumtext/src/index.ts: exports splitMarkdown",

@@ -1,4 +1,4 @@
-import type { KnowledgePolicy } from "../../src/knowledge-policies.js";
+import type { KnowledgePolicy } from "../../src/languages/pack.js";
 
 const mask = { definition: null } as const;
 

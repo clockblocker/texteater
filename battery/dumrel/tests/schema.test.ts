@@ -73,21 +73,27 @@ test("schemasFor(language) restricts lemmas, unit shadows, and valency complemen
 	expect(
 		de.valencyComplementSchema.safeParse({
 			kind: "Adverbial",
-			standIn: "Irgendwo",
+			standIn: "Place",
 		}).success,
 	).toBe(true);
 	expect(
 		de.valencyComplementSchema.safeParse({
-			kind: "Adverbial",
-			standIn: "Ergens",
+			kind: "Predicative",
+			marker: "Voor",
 		}).success,
 	).toBe(false);
 	expect(
 		nl.valencyComplementSchema.safeParse({
 			kind: "Adverbial",
-			standIn: "Ergens",
+			standIn: "Place",
 		}).success,
 	).toBe(true);
+	expect(
+		nl.valencyComplementSchema.safeParse({
+			kind: "Predicative",
+			marker: "Für",
+		}).success,
+	).toBe(false);
 	expect(
 		nl.valencyComplementSchema.safeParse({
 			kind: "Case",

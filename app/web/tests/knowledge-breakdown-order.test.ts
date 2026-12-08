@@ -19,7 +19,12 @@ const ENTSPANNUNG = {
 	emojiDescription: "🧘",
 } as const satisfies Dumling.Reading<"de">;
 const shadow = (family: string, kind: string, canonicalForm: string) =>
-	({ language: "de", family, kind, canonicalForm }) as Dumrel.UnitShadow<"de">;
+	({
+		language: "de",
+		family,
+		kind,
+		canonicalForm,
+	}) as Dumrel.UnitShadow<"de">;
 const CONSTITUENTS = [
 	{ letters: "Entspann", target: shadow("Lexeme", "VERB", "entspannen") },
 	{ letters: "ung", target: shadow("Morpheme", "Suffix", "-ung") },

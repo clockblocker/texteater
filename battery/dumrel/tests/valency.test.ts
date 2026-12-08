@@ -352,8 +352,8 @@ const vonDat = {
 	governedCase: "Dat",
 } as const;
 const mitDat = { ...vonDat, preposition: mitLemma } as const;
-const irgendwo = { kind: "Adverbial", standIn: "Irgendwo" } as const;
-const irgendwie = { kind: "Adverbial", standIn: "Irgendwie" } as const;
+const irgendwo = { kind: "Adverbial", standIn: "Place" } as const;
+const irgendwie = { kind: "Adverbial", standIn: "Manner" } as const;
 const dassClause = { kind: "Clause", form: "Dass" } as const;
 const obClause = { kind: "Clause", form: "Ob" } as const;
 /** `reden` accumulated across encounters: `mit jM über jN` and `von jM`. */

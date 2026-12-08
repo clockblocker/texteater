@@ -51,11 +51,11 @@ export type ProposedComplement =
 	| {
 			readonly kind: "Adverbial";
 			readonly standIn:
-				| "Irgendwo"
-				| "Irgendwohin"
-				| "Irgendwie"
-				| "IrgendwieLange"
-				| "IrgendwieViel";
+				| "Place"
+				| "Direction"
+				| "Manner"
+				| "Duration"
+				| "Measure";
 	  }
 	| {
 			readonly kind: "Predicative";
@@ -118,11 +118,11 @@ const clauseOfWord = new Map<string, keyof typeof clauseWord>(
 );
 
 const adverbialWords = {
-	Irgendwo: "irgendwo",
-	Irgendwohin: "irgendwohin",
-	Irgendwie: "irgendwie",
-	IrgendwieLange: "irgendwie lange",
-	IrgendwieViel: "irgendwie viel",
+	Place: "irgendwo",
+	Direction: "irgendwohin",
+	Manner: "irgendwie",
+	Duration: "irgendwie lange",
+	Measure: "irgendwie viel",
 } as const;
 const adverbialOfWords = new Map<string, keyof typeof adverbialWords>(
 	Object.entries(adverbialWords).map(([standIn, words]) => [

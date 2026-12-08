@@ -10396,11 +10396,11 @@
 						"standIn": {
 							"type": "string",
 							"enum": [
-								"Ergens",
-								"ErgensNaartoe",
-								"OpEenManier",
-								"Zolang",
-								"Zoveel"
+								"Place",
+								"Direction",
+								"Manner",
+								"Duration",
+								"Measure"
 							]
 						}
 					},
@@ -10482,12 +10482,12 @@
 			"enum": [
 				"plural",
 				"preterite",
-				"preteritePlur",
 				"present1",
 				"present2",
 				"present3",
 				"pastParticiple",
-				"subjunctivePast"
+				"subjunctivePast",
+				"preteritePlur"
 			]
 		},
 		"__schema386": {
@@ -10553,9 +10553,6 @@
 				"preterite": {
 					"$ref": "#/$defs/__schema387"
 				},
-				"preteritePlur": {
-					"$ref": "#/$defs/__schema387"
-				},
 				"present1": {
 					"$ref": "#/$defs/__schema387"
 				},
@@ -10569,6 +10566,9 @@
 					"$ref": "#/$defs/__schema387"
 				},
 				"subjunctivePast": {
+					"$ref": "#/$defs/__schema387"
+				},
+				"preteritePlur": {
 					"$ref": "#/$defs/__schema387"
 				}
 			},

@@ -4,8 +4,11 @@ export {
 	parseKnowledgeChange,
 } from "./apply-knowledge-change.js";
 export { applyParadigmChanges } from "./apply-paradigm-changes.js";
-export { germanConjugationClass } from "./german-conjugation-class.js";
-export { germanPluralPattern } from "./german-plural-pattern.js";
+export {
+	germanConjugationClass,
+	germanPluralPattern,
+} from "./languages/de/derivations.js";
+export { dimensionIdValues } from "./languages/registry.js";
 export {
 	isFree,
 	licenceGroups,
@@ -24,7 +27,6 @@ export { selectKnowledge } from "./select-knowledge.js";
 export { translationText } from "./translation.js";
 export { allowedComplementKinds } from "./valency-policy.js";
 export {
-	dimensionIdValues,
 	directSemanticRelationValues,
 	formulaRoleValues,
 	locutionTypeValues,
