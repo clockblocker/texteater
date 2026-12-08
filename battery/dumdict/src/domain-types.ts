@@ -56,7 +56,7 @@ export type AttestationLink<out L extends Dumling.Language> = {
  */
 export type ReadingEntry<out L extends Dumling.Language> = {
 	reading: Dumling.Reading<L>;
-	knowledge?: Dumrel.ReadingKnowledge<Dumling.Reading<L>>;
+	knowledge?: Dumrel.LanguageReadingKnowledge<L>;
 	attestedTranslations: string[];
 	/** Each occurrence judged to be this Reading, each `ref` once. */
 	attestationLinks: AttestationLink<L>[];
@@ -85,7 +85,7 @@ export type PendingSemanticRelationLocator<L extends Dumling.Language> = {
 
 export type DumdictPendingSemanticRelation<out L extends Dumling.Language> = {
 	relation: Dumrel.DirectSemanticRelation;
-	target: Dumrel.UnitShadow & { language: L };
+	target: Dumrel.UnitShadow<L>;
 };
 
 /**
@@ -127,7 +127,7 @@ export type ChangePrecondition<L extends Dumling.Language> =
 
 export type ReadingKnowledgeChange<L extends Dumling.Language> = {
 	reading: Dumling.Reading<L>;
-	change: Dumrel.KnowledgeChange<Dumling.Reading<L>>;
+	change: Dumrel.LanguageKnowledgeChange<L>;
 };
 
 export type ReadingPatchOp<L extends Dumling.Language> =

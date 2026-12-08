@@ -125,10 +125,10 @@ function createSchemasFor<const L extends Dumling.Language>(
 	);
 	const baseLanguageReadingKnowledgeSchema = (
 		readingKnowledgeSchema as unknown as ZodType<
-			Dumrel.ReadingKnowledge<Dumling.Reading<L>>
+			Dumrel.LanguageReadingKnowledge<L>
 		>
 	).refine(
-		namedValidationPredicate<Dumrel.ReadingKnowledge<Dumling.Reading<L>>>(
+		namedValidationPredicate<Dumrel.LanguageReadingKnowledge<L>>(
 			`dumdict.reading-knowledge.language.${language}`,
 		),
 		namedValidationError(`dumdict.reading-knowledge.language.${language}`),
@@ -138,7 +138,7 @@ function createSchemasFor<const L extends Dumling.Language>(
 		language === "de"
 			? baseLanguageReadingKnowledgeSchema.refine(
 					namedValidationPredicate<
-						Dumrel.ReadingKnowledge<Dumling.Reading<L>>
+						Dumrel.LanguageReadingKnowledge<L>
 					>("dumdict.reading-knowledge.preposition-case"),
 					namedValidationError(
 						"dumdict.reading-knowledge.preposition-case",
@@ -148,12 +148,12 @@ function createSchemasFor<const L extends Dumling.Language>(
 	const languagePendingSemanticRelationSchema = (
 		pendingSemanticRelationSchema as unknown as ZodType<{
 			relation: z.output<typeof directSemanticRelationSchema>;
-			target: Dumrel.UnitShadow & { language: L };
+			target: Dumrel.UnitShadow<L>;
 		}>
 	).refine(
 		namedValidationPredicate<{
 			relation: z.output<typeof directSemanticRelationSchema>;
-			target: Dumrel.UnitShadow & { language: L };
+			target: Dumrel.UnitShadow<L>;
 		}>(`dumdict.pending.target-language.${language}`),
 		namedValidationError(`dumdict.pending.target-language.${language}`),
 	);
@@ -315,7 +315,7 @@ function createSchemasFor<const L extends Dumling.Language>(
 				),
 			)
 		: baseKnowledgeChangeValueSchema) as unknown as ZodType<
-		Dumrel.KnowledgeChange<Dumling.Reading<L>>
+		Dumrel.LanguageKnowledgeChange<L>
 	>;
 	const readingKnowledgeChangeSchema = z.strictObject({
 		reading: languageReadingSchema,

@@ -99,9 +99,14 @@ export function emitValidationOutputTypes(options: {
 				: named.emit(root);
 		return `${unexported.has(name) ? "" : "export "}type ${name} = ${body};`;
 	});
-	const imports = (options.external ?? [])
-		.filter((_, owner) => usedOwners.has(owner))
-		.map((source) => source.import);
+	const imports = [
+		...new Set(
+			(options.external ?? [])
+				.filter((_, owner) => usedOwners.has(owner))
+				.map((source) => source.import)
+				.filter((statement) => statement !== ""),
+		),
+	];
 	return [...imports, ...declarations].join("\n");
 }
 

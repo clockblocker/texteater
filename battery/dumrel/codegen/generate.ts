@@ -8,9 +8,15 @@ import {
 import {
 	registrations as dumlingOperations,
 	dumlingOutputTypes,
+	dumlingRoutes,
 	dumlingTypePreservingOperations,
 } from "dumling/codegen";
 import { encodedValidation as dumlingValidation } from "dumling/validation-artifact";
+import {
+	knowledgeRouteSchema,
+	lemmaSchema,
+	readingSchema,
+} from "../src/generated/dumling-schemas.js";
 import {
 	breakdownPartSchema,
 	breakdownPieceSchema,
@@ -72,7 +78,6 @@ const outputTypeExports = {
 	TranslationPieceKind: "translationPieceKind",
 	TranslationPiece: "translationPiece",
 	Translation: "translation",
-	UnitShadow: "unitShadow",
 	LinkTarget: "linkTarget",
 	Breakdown: "breakdown",
 	BreakdownPart: "breakdownPart",
@@ -112,6 +117,40 @@ const unexportedOutputTypes = [
 ];
 
 const operations = dumlingOperations;
+const dumlingAggregates = compileZodValidationArtifacts({
+	schemas: {
+		lemma: lemmaSchema,
+		reading: readingSchema,
+		lemmaRoute: knowledgeRouteSchema,
+		unitShadow: unitShadowSchema,
+	},
+	operations,
+});
+function emitUnitShadowTypes(): string {
+	const languages = [
+		...new Set(dumlingRoutes.map((route) => route.language)),
+	].toSorted();
+	const typeName = (language: string) =>
+		`${language[0]?.toUpperCase()}${language.slice(1)}UnitShadow`;
+	const perLanguage = languages.map((language) => {
+		const members = dumlingRoutes
+			.filter((route) => route.language === language)
+			.map(
+				(route) =>
+					`{ language: ${JSON.stringify(route.language)}; canonicalForm: string; family: ${JSON.stringify(route.family)}; kind: ${JSON.stringify(route.kind)}; }`,
+			)
+			.join(" | ");
+		return `type ${typeName(language)} = ${members};`;
+	});
+	const mapEntries = languages
+		.map((language) => `${language}: ${typeName(language)};`)
+		.join(" ");
+	return [
+		...perLanguage,
+		`type UnitShadowMap = { ${mapEntries} };`,
+		"export type UnitShadow<L extends Dumling.Language = Dumling.Language> = { [P in L]: UnitShadowMap[P]; }[L];",
+	].join("\n");
+}
 const compiled = compileZodValidationArtifacts({
 	schemas: {
 		knowledgeSettings: knowledgeSettingsSchema,
@@ -171,9 +210,22 @@ const outputs = {
 			exports: outputTypeExports,
 			unexported: unexportedOutputTypes,
 			typePreservingOperations: dumlingTypePreservingOperations,
-			external: [dumlingOutputTypes()],
+			external: [
+				{
+					import: 'import type * as Dumling from "dumling/types";',
+					artifact: dumlingAggregates,
+					types: {
+						lemma: "Dumling.Lemma",
+						reading: "Dumling.Reading",
+						lemmaRoute: "Dumling.LemmaRoute",
+						unitShadow: "UnitShadow",
+					},
+					typePreservingOperations: dumlingTypePreservingOperations,
+				},
+				dumlingOutputTypes(),
+			],
 		},
-	)}\n`,
+	)}\n${emitUnitShadowTypes()}\n`,
 	"validation.ts": `// Generated from canonical Dumrel Zod schemas. Run bun run generate.\nexport const encodedValidation: string = ${JSON.stringify(JSON.stringify(compiled))};\n`,
 };
 const generated = new URL("../src/generated/", import.meta.url);

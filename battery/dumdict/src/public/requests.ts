@@ -3,6 +3,7 @@ import type * as Dumrel from "dumrel/types";
 
 import type {
 	AttestationLink,
+	DumdictPendingSemanticRelation,
 	PendingSemanticRelationLocator,
 	ReadingEntry,
 	StoreRevision,
@@ -29,18 +30,13 @@ export type EnsureReadingEntryRequest<L extends Dumling.Language> = {
 
 export type ApplyGeneratedKnowledgeRequest<L extends Dumling.Language> = {
 	reading: Dumling.Reading<L>;
-	changes: readonly Dumrel.KnowledgeChange<Dumling.Reading<L>>[];
+	changes: readonly Dumrel.LanguageKnowledgeChange<L>[];
 	/**
 	 * Paradigm Changes for the Reading's Lemma, applied after the Knowledge
 	 * Changes with every Reading of the Lemma (system ADR 0048).
 	 */
 	paradigmChanges?: readonly Dumrel.ParadigmChange[];
-	pendingRelations: readonly (Omit<
-		Dumrel.PendingSemanticRelation,
-		"target"
-	> & {
-		target: Dumrel.UnitShadow & { language: L };
-	})[];
+	pendingRelations: readonly DumdictPendingSemanticRelation<L>[];
 };
 
 export type CleanupRelationResolution<L extends Dumling.Language> = {

@@ -1,6 +1,7 @@
 import { sameLemma, sameReading } from "dumling";
 import type * as Dumling from "dumling/types";
 import { applyKnowledgeChanges } from "dumrel";
+import type * as Dumrel from "dumrel/types";
 
 import type { ReadingEntry, ReadingKnowledgeChange } from "../domain-types";
 
@@ -69,5 +70,9 @@ function applyChanges<L extends Dumling.Language>(
 	const { knowledge: _existing, ...withoutKnowledge } = record;
 	return Object.keys(result.value).length === 0
 		? withoutKnowledge
-		: { ...withoutKnowledge, knowledge: result.value };
+		: {
+				...withoutKnowledge,
+				// applyKnowledgeChanges checked every target against record.reading of language L.
+				knowledge: result.value as Dumrel.LanguageReadingKnowledge<L>,
+			};
 }

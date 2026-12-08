@@ -107,7 +107,7 @@ function namedLemmaShadows<L extends Dumling.Language>(
 		change.targetKind !== "reading"
 			? change.value.map((lemma) => ({
 					relation: change.relation,
-					target: unitShadowOf(lemma),
+					target: unitShadowOf<L>(lemma),
 				}))
 			: [],
 	);

@@ -46,25 +46,37 @@ export type ValencyFrame = NonNullable<CanonicalReadingKnowledge["valency"]>;
  * Locution share one relation space, and every other Family relates only
  * within itself (ADR 0039).
  */
-type RelationFamily<F extends Dumling.Family> = F extends "Lexeme" | "Locution"
-	? "Lexeme" | "Locution"
-	: F;
-type RelatedLemma<R extends Dumling.Reading> = Extract<
-	Dumling.Lemma,
-	{
-		language: R["lemma"]["language"];
-		family: RelationFamily<R["lemma"]["family"]>;
-	}
->;
-type RelatedReading<R extends Dumling.Reading> = Extract<
-	Dumling.Reading,
-	{
-		lemma: {
-			language: R["lemma"]["language"];
-			family: RelationFamily<R["lemma"]["family"]>;
-		};
-	}
->;
+type RelatedLemmaGrid = {
+	[L in Dumling.Language]: {
+		Foreign: Dumling.Lemma<L, "Foreign">;
+		Lexeme: Dumling.Lemma<L, "Lexeme" | "Locution">;
+		Locution: Dumling.Lemma<L, "Lexeme" | "Locution">;
+		Morpheme: Dumling.Lemma<L, "Morpheme">;
+		Saying: Dumling.Lemma<L, "Saying">;
+	};
+};
+type RelatedReadingGrid = {
+	[L in Dumling.Language]: {
+		Foreign: Dumling.Reading<L, "Foreign">;
+		Lexeme: Dumling.Reading<L, "Lexeme" | "Locution">;
+		Locution: Dumling.Reading<L, "Lexeme" | "Locution">;
+		Morpheme: Dumling.Reading<L, "Morpheme">;
+		Saying: Dumling.Reading<L, "Saying">;
+	};
+};
+type EndonymTargetGrid = {
+	[L in Dumling.Language]: {
+		Foreign: never;
+		Lexeme: Dumling.Lemma<L, "Lexeme", "PROPN">;
+		Locution: Dumling.Lemma<L, "Lexeme", "PROPN">;
+		Morpheme: never;
+		Saying: never;
+	};
+};
+type RelatedLemma<R extends Dumling.Reading> =
+	RelatedLemmaGrid[R["lemma"]["language"]][R["lemma"]["family"]];
+type RelatedReading<R extends Dumling.Reading> =
+	RelatedReadingGrid[R["lemma"]["language"]][R["lemma"]["family"]];
 
 type SourceTargets<R extends Dumling.Reading, Target> = Target extends {
 	targetKind: "reading";
@@ -73,10 +85,8 @@ type SourceTargets<R extends Dumling.Reading, Target> = Target extends {
 	: RelatedLemma<R>[];
 
 /** An endonym names a PROPN Lemma: `Pressburg` stores `Bratislava`. */
-type EndonymTargets<R extends Dumling.Reading> = Extract<
-	RelatedLemma<R>,
-	{ family: "Lexeme"; kind: "PROPN" }
->[];
+type EndonymTargets<R extends Dumling.Reading> =
+	EndonymTargetGrid[R["lemma"]["language"]][R["lemma"]["family"]][];
 
 // Distribute over canonical branches, preserving their keys and discriminants.
 type SourceSemanticRelations<
@@ -98,13 +108,17 @@ export type SemanticRelations<R extends Dumling.Reading = Dumling.Reading> = [
 	? CanonicalSemanticRelations
 	: SourceSemanticRelations<R>;
 
+type SourceReadingKnowledge<R extends Dumling.Reading> = {
+	[Key in keyof CanonicalReadingKnowledge]: Key extends "semanticRelations"
+		? SourceSemanticRelations<R> | undefined
+		: CanonicalReadingKnowledge[Key];
+};
+
 export type ReadingKnowledge<R extends Dumling.Reading = Dumling.Reading> = [
 	Dumling.Reading,
 ] extends [R]
 	? CanonicalReadingKnowledge
-	: Omit<CanonicalReadingKnowledge, "semanticRelations"> & {
-			semanticRelations?: SourceSemanticRelations<R>;
-		};
+	: SourceReadingKnowledge<R>;
 
 /**
  * What `parseReadingKnowledge` and `applyKnowledgeChange` answer: the Reading
@@ -130,6 +144,49 @@ export type KnowledgeChange<R extends Dumling.Reading = Dumling.Reading> = [
 ] extends [R]
 	? CanonicalKnowledgeChange
 	: SourceKnowledgeChange<R>;
+
+type LanguageSemanticRelations<L extends Dumling.Language> =
+	| { targetKind: "reading"; synonym?: Dumling.Reading<L>[] | undefined }
+	| {
+			targetKind?: "lemma" | undefined;
+			synonym?: Dumling.Lemma<L>[] | undefined;
+			nearSynonym?: Dumling.Lemma<L>[] | undefined;
+			antonym?: Dumling.Lemma<L>[] | undefined;
+			nearAntonym?: Dumling.Lemma<L>[] | undefined;
+			hypernym?: Dumling.Lemma<L>[] | undefined;
+			holonym?: Dumling.Lemma<L>[] | undefined;
+			endonym?: Dumling.Lemma<L>[] | undefined;
+	  };
+
+/** Reading Knowledge whose Semantic Relation targets belong to language `L`. */
+export type LanguageReadingKnowledge<L extends Dumling.Language> = {
+	[Key in keyof CanonicalReadingKnowledge]: Key extends "semanticRelations"
+		? LanguageSemanticRelations<L> | undefined
+		: CanonicalReadingKnowledge[Key];
+};
+
+type NonTargetKnowledgeChange = Exclude<
+	CanonicalKnowledgeChange,
+	{ aspect: "semanticRelations"; value: unknown }
+>;
+
+/** A Knowledge Change whose Semantic Relation targets belong to language `L`. */
+export type LanguageKnowledgeChange<L extends Dumling.Language> =
+	| NonTargetKnowledgeChange
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "semanticRelations";
+			relation: "synonym";
+			targetKind: "reading";
+			value: Dumling.Reading<L>[];
+	  }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "semanticRelations";
+			relation: DirectSemanticRelation;
+			targetKind?: "lemma" | undefined;
+			value: Dumling.Lemma<L>[];
+	  };
 
 export type {
 	KnowledgeRequestMask,
@@ -170,7 +227,9 @@ export type ParadigmVariant<P = string> = {
  */
 export type ParadigmDimension<P = string> = {
 	readonly variants: readonly ParadigmVariant<P>[];
-	readonly licences: Readonly<Record<ReadingKey, readonly VariantId[]>>;
+	readonly licences: {
+		readonly [readingKey: ReadingKey]: readonly VariantId[];
+	};
 };
 
 /**
@@ -180,9 +239,9 @@ export type ParadigmDimension<P = string> = {
  * `dimensions` map and derives its forms from the language's rules alone.
  */
 export type LemmaParadigm<P = string> = {
-	readonly dimensions: Readonly<
-		Partial<Record<DimensionId, ParadigmDimension<P>>>
-	>;
+	readonly dimensions: {
+		readonly [Dimension in DimensionId]?: ParadigmDimension<P>;
+	};
 };
 
 /**
@@ -192,9 +251,9 @@ export type LemmaParadigm<P = string> = {
  */
 export type LicenceGroup = {
 	readonly readings: readonly ReadingKey[];
-	readonly selection: Readonly<
-		Partial<Record<DimensionId, readonly VariantId[]>>
-	>;
+	readonly selection: {
+		readonly [Dimension in DimensionId]?: readonly VariantId[];
+	};
 	readonly key: string;
 };
 

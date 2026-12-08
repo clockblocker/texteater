@@ -60,7 +60,7 @@ export function spellingTarget<L extends Dumling.Language>(
  * independent of order.
  */
 export function resolveShadow<L extends Dumling.Language>(
-	shadow: Dumrel.UnitShadow & { language: L },
+	shadow: Dumrel.UnitShadow<L>,
 	lemmas: Iterable<Dumling.Lemma<L>>,
 ): SpellingLinkTarget<L> | LemmaLinkTarget<L> {
 	const matches = new Map<string, Dumling.Lemma<L>>();
@@ -70,7 +70,8 @@ export function resolveShadow<L extends Dumling.Language>(
 	const [only, ...others] = matches.values();
 	return only && others.length === 0
 		? { kind: "Lemma", lemma: only }
-		: spellingTarget(shadow.language, shadow.canonicalForm);
+		: // Generic L widens UnitShadow<L>["language"] to Language; shadow carries L.
+			spellingTarget(shadow.language as L, shadow.canonicalForm);
 }
 
 /** One string per Link Target: equal targets have equal keys. */
@@ -100,8 +101,9 @@ export function pendingRelationTarget<L extends Dumling.Language>(
 ): SpellingLinkTarget<L> | LemmaLinkTarget<L> {
 	return record.resolvedLemma
 		? { kind: "Lemma", lemma: record.resolvedLemma }
-		: spellingTarget(
-				record.pending.target.language,
+		: // Generic L widens UnitShadow<L>["language"] to Language; target carries L.
+			spellingTarget(
+				record.pending.target.language as L,
 				record.pending.target.canonicalForm,
 			);
 }

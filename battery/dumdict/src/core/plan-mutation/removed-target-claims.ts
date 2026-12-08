@@ -93,9 +93,9 @@ function claimsOnLemmas<L extends Dumling.Language>(
 		(relations[relation] ?? [])
 			.filter((lemma) => removedLemmaKeys.has(lemmaIdentityKey(lemma)))
 			.map((targetLemma) => {
-				const fresh = createPendingSemanticRelationRecord(reading, {
+				const fresh = createPendingSemanticRelationRecord<L>(reading, {
 					relation,
-					target: unitShadowOf(targetLemma),
+					target: unitShadowOf<L>(targetLemma),
 				});
 				const stored = storedByLocator.get(
 					pendingSemanticRelationLocatorKey(fresh.locator),

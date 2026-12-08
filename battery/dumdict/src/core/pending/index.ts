@@ -13,9 +13,13 @@ import type {
  * names the schema already matched exactly, so they stay as they are.
  */
 function normalizeUnitShadow<L extends Dumling.Language>(
-	target: Dumrel.UnitShadow & { language: L },
-): Dumrel.UnitShadow & { language: L } {
-	return { ...target, canonicalForm: normalizeForm(target.canonicalForm) };
+	target: Dumrel.UnitShadow<L>,
+): Dumrel.UnitShadow<L> {
+	// Spreading a union widens the object literal; all route fields are unchanged.
+	return {
+		...target,
+		canonicalForm: normalizeForm(target.canonicalForm),
+	} as Dumrel.UnitShadow<L>;
 }
 
 /**
@@ -23,8 +27,14 @@ function normalizeUnitShadow<L extends Dumling.Language>(
  * Lemma identity keys it, so `LOL` and `lol`, and `um ... willen` and
  * `um … willen`, name one entry, as they name one Lemma (system ADR 0002).
  */
+export function derivePendingEntryId<const S extends Dumrel.UnitShadow>(
+	target: S,
+): PendingEntryId<S["language"]>;
 export function derivePendingEntryId<L extends Dumling.Language>(
-	target: Dumrel.UnitShadow & { language: L },
+	target: Dumrel.UnitShadow<L>,
+): PendingEntryId<L>;
+export function derivePendingEntryId<L extends Dumling.Language>(
+	target: Dumrel.UnitShadow<L>,
 ): PendingEntryId<L> {
 	const normalized = normalizeUnitShadow<L>(target);
 	const description = [
@@ -50,6 +60,16 @@ export function derivePendingSemanticRelationLocator<
 	};
 }
 
+export function createPendingSemanticRelationRecord<
+	const R extends Dumling.Reading,
+>(
+	sourceReading: R,
+	pending: DumdictPendingSemanticRelation<R["lemma"]["language"]>,
+): PendingSemanticRelationRecord<R["lemma"]["language"]>;
+export function createPendingSemanticRelationRecord<L extends Dumling.Language>(
+	sourceReading: Dumling.Reading<L>,
+	pending: DumdictPendingSemanticRelation<L>,
+): PendingSemanticRelationRecord<L>;
 export function createPendingSemanticRelationRecord<L extends Dumling.Language>(
 	sourceReading: Dumling.Reading<L>,
 	pending: DumdictPendingSemanticRelation<L>,
@@ -129,9 +149,15 @@ export function assertPendingSemanticRelationRecordIdentity<
  * Canonical Form. Every Shadow that matches the Lemma has its Pending Entry
  * ID.
  */
+export function unitShadowOf<const T extends Dumling.Lemma>(
+	lemma: T,
+): Dumrel.UnitShadow<T["language"]>;
 export function unitShadowOf<L extends Dumling.Language>(
 	lemma: Dumling.Lemma<L>,
-): Dumrel.UnitShadow & { language: L } {
+): Dumrel.UnitShadow<L>;
+export function unitShadowOf<L extends Dumling.Language>(
+	lemma: Dumling.Lemma<L>,
+): Dumrel.UnitShadow<L> {
 	// A Lemma's route is a Shadow's route; the union can't be narrowed field
 	// by field, so the four fields are copied as one Shadow.
 	return {
@@ -139,7 +165,7 @@ export function unitShadowOf<L extends Dumling.Language>(
 		family: lemma.family,
 		kind: lemma.kind,
 		canonicalForm: lemma.canonicalForm,
-	} as Dumrel.UnitShadow & { language: L };
+	} as Dumrel.UnitShadow<L>;
 }
 
 /**
@@ -154,7 +180,7 @@ export function reevaluatedPendingEntryIds<
 	return [
 		...new Set(
 			(request.removedLemmas ?? []).map((lemma) =>
-				derivePendingEntryId<L>(unitShadowOf(lemma)),
+				derivePendingEntryId<L>(unitShadowOf<L>(lemma)),
 			),
 		),
 	];

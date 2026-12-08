@@ -47,7 +47,7 @@ function uniqueBy<T>(values: T[], keyFor: (value: T) => string): T[] {
 }
 
 function appendRelation<L extends Dumling.Language>(
-	knowledge: Dumrel.ReadingKnowledge<Dumling.Reading<L>>,
+	knowledge: Dumrel.LanguageReadingKnowledge<L>,
 	relation: Dumrel.DirectSemanticRelation,
 	target: Dumling.Lemma<L>,
 ) {
@@ -74,7 +74,7 @@ function makePendingRecords<L extends Dumling.Language>(
 	return deduplicatePendingSemanticRelationRecords(
 		(request.draft.relations ?? []).flatMap((relation) => {
 			if (relation.target.kind !== "pending") return [];
-			const record = createPendingSemanticRelationRecord(
+			const record = createPendingSemanticRelationRecord<L>(
 				request.draft.reading,
 				relation.target.pending,
 			);
@@ -224,7 +224,7 @@ export function planAddNewNote<L extends Dumling.Language>(
 	});
 	if (relationPlan.status === "rejected") return relationPlan;
 
-	const knowledge: Dumrel.ReadingKnowledge<Dumling.Reading<L>> = {};
+	const knowledge: Dumrel.LanguageReadingKnowledge<L> = {};
 	for (const addition of relationPlan.additions) {
 		if (
 			addition.targetKind !== "reading" &&

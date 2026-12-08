@@ -189,7 +189,7 @@ function validateClaimsOnSlice<L extends Dumling.Language>(
 	);
 	const pendingIds = new Set<string>(
 		slice.lemmas.map(({ lemmaRecord }) =>
-			derivePendingEntryId<L>(unitShadowOf(lemmaRecord.lemma)),
+			derivePendingEntryId<L>(unitShadowOf<L>(lemmaRecord.lemma)),
 		),
 	);
 	for (const record of slice.pendingRelationsMatchingLemmas) {

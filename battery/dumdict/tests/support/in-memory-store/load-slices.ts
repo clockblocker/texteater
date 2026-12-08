@@ -248,7 +248,7 @@ export function loadOccurrenceSlice<L extends Dumling.Language>(
 	};
 	const ids = new Set<string>(
 		lemmas.map(({ lemmaRecord }) =>
-			derivePendingEntryId<L>(unitShadowOf(lemmaRecord.lemma)),
+			derivePendingEntryId<L>(unitShadowOf<L>(lemmaRecord.lemma)),
 		),
 	);
 	return {

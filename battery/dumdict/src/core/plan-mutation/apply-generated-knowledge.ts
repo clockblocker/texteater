@@ -36,7 +36,7 @@ function pendingRecords<L extends Dumling.Language>(
 	// The planner's check has already rejected other target languages.
 	const language = lemmaLanguage(readingLemma(request.reading));
 	const records = request.pendingRelations.map((value) =>
-		createPendingSemanticRelationRecord(
+		createPendingSemanticRelationRecord<L>(
 			request.reading,
 			parsePendingSemanticRelationInLanguage(value, language),
 		),

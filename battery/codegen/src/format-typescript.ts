@@ -30,8 +30,9 @@ export async function formatTypeScript(
 
 function formatOnce(source: string, path: URL): string {
 	const result = spawnSync(
-		biome,
+		process.execPath,
 		[
+			biome,
 			"check",
 			"--write",
 			"--linter-enabled=false",
