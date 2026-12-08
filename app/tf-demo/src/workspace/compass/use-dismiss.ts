@@ -28,6 +28,7 @@ const DISMISS_EXEMPT_SELECTOR = [
 	'[data-form="card"]',
 	"[data-return-zone]",
 	"[data-pane-bar]",
+	"[data-nav-popover]",
 	/* a Cover's Heading is its handle and its ← */
 	"[data-heading]",
 ].join(", ");

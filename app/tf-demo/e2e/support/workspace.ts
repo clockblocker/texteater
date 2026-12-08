@@ -55,7 +55,7 @@ export async function openBanken(page: Page) {
 	await page.getByRole("button", { name: "Add a text" }).click();
 	const dialog = page.getByRole("dialog", { name: "Add a text" });
 	await dialog
-		.getByLabel("German text, or a link to an article")
+		.getByLabel("German text, article link, or YouTube video URL")
 		.fill(BANKEN_TEXT);
 	await dialog.getByRole("button", { name: "Analyze text" }).click();
 	await expect(dialog).toHaveCount(0, { timeout: 60_000 });

@@ -32,7 +32,7 @@ export function SettingsView() {
 	);
 
 	return (
-		<div className="flex-1 bg-muted/30 py-8 sm:py-12">
+		<div className="flex-1 bg-muted/30 pt-4 pb-12 sm:pt-8">
 			<div
 				className="mx-auto flex w-full flex-col gap-6"
 				style={GROUND_COLUMN_STYLE}

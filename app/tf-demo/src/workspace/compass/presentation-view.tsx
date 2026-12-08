@@ -341,6 +341,7 @@ export function PresentationView<S>({
 		form: as,
 		place,
 		ground,
+		covered,
 		lit,
 		...actions,
 	});

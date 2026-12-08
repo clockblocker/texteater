@@ -91,6 +91,8 @@ export type ScrollPages = {
 	readonly hasNext: boolean;
 	readonly loadPrevious: () => void;
 	readonly loadNext: () => void;
+	/** Ensures the page holding `position` is loaded (e.g. when scrubbing synced video). */
+	readonly jumpToPosition: (position: number) => void;
 	readonly error: Error | null;
 };
 
@@ -156,8 +158,8 @@ export function useScrollPages({
 		combine: combinePages,
 	});
 	/* the latest state, for loaders that keep their identity */
-	const latest = useRef({ current, count, datas });
-	latest.current = { current, count, datas };
+	const latest = useRef({ current, count, datas, pages, scrollId });
+	latest.current = { current, count, datas, pages, scrollId };
 	const loadPrevious = useCallback(() => {
 		const { current, datas } = latest.current;
 		if (!current || current.first === 0 || datas[0] === undefined) return;
@@ -168,6 +170,23 @@ export function useScrollPages({
 		if (!current || current.last >= count - 1 || datas.at(-1) === undefined)
 			return;
 		setLoaded({ ...current, last: current.last + 1 });
+	}, []);
+	const jumpToPosition = useCallback((position: number) => {
+		const { current, pages, scrollId } = latest.current;
+		if (!pages || pages.length === 0) return;
+		const target = pageAt(pages, position);
+		if (current && target >= current.first && target <= current.last) {
+			return;
+		}
+		if (current && target === current.last + 1) {
+			setLoaded({ ...current, last: target });
+			return;
+		}
+		if (current && target === current.first - 1) {
+			setLoaded({ ...current, first: target });
+			return;
+		}
+		setLoaded({ scrollId, first: target, last: target });
 	}, []);
 	/* `datas` keeps its identity until a page's answer changes */
 	const sentences = useMemo(
@@ -184,6 +203,7 @@ export function useScrollPages({
 		hasNext: current !== null && current.last < count - 1,
 		loadPrevious,
 		loadNext,
+		jumpToPosition,
 		error,
 	};
 }

@@ -122,7 +122,10 @@ function MenuItemRung({ children }: { children: ReactNode }) {
 			className="flex h-full min-h-0 flex-col"
 			style={{ paddingTop: `${BAR_REM.toString()}rem` }}
 		>
-			<div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+			<div
+				data-scroller=""
+				className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+			>
 				{children}
 			</div>
 		</div>

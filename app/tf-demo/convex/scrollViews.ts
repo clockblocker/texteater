@@ -2,9 +2,11 @@ import { v } from "convex/values";
 import { PAGE_SENTENCES, readerPages } from "../server/folios";
 import { MAX_SENTENCES_PER_SCROLL } from "../server/textSubmissionLimits";
 import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
+import { youtubeWatchUrl } from "../shared/youtube";
 import type { Id } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
 import { loadCompleteOccurrenceMembers } from "./model/occurrenceAttestations";
+import { scrollMediaValidator } from "./model/tables/scrolls";
 import { languageValidator } from "./model/validators";
 import {
 	projectSentenceViews,
@@ -32,6 +34,23 @@ const sentenceRangeValidator = v.object({
 	end: v.number(),
 });
 
+const pageTimeSpanValidator = v.object({
+	start: v.number(),
+	end: v.number(),
+	startMs: v.number(),
+	endMs: v.number(),
+});
+
+const siblingPartValidator = v.object({
+	scrollId: v.id("scrolls"),
+	title: v.string(),
+	startMs: v.number(),
+	endMs: v.number(),
+});
+
+/** Maximum sibling chapters indexed for cross-chapter video scrubbing. */
+const MAX_SIBLING_PARTS = 120;
+
 /** A book Scroll's Folio as the reader offers it for processing (#1216). */
 const folioViewValidator = v.object({
 	folioId: v.id("folios"),
@@ -56,6 +75,8 @@ const scrollViewValidator = v.object({
 	submissionKey: v.string(),
 	/** The page a Scroll from a link came from, for the way back to it. */
 	originalUrl: v.optional(v.string()),
+	/** Synced media source for video/audio-backed Scrolls (e.g. YouTube). */
+	media: v.optional(scrollMediaValidator),
 	sourceText: v.string(),
 	createdAt: v.number(),
 	/** Every Sentence, for a Scroll with no `pages`; else none. */
@@ -65,6 +86,10 @@ const scrollViewValidator = v.object({
 	 * Sentences a page at a time with `page`.
 	 */
 	pages: v.optional(v.array(sentenceRangeValidator)),
+	/** Time ranges for each page of a media-backed Scroll, enabling seek-to-page. */
+	pageTimeSpans: v.optional(v.array(pageTimeSpanValidator)),
+	/** Sibling chapter Scrolls in the same video book Section, in reading order. */
+	siblingParts: v.optional(v.array(siblingPartValidator)),
 	/** A book Scroll's Folios in order, each processed when asked for. */
 	folios: v.optional(v.array(folioViewValidator)),
 	/** The paragraphs a Scene Break stands before. */
@@ -118,6 +143,23 @@ export const get = query({
 			scrollLanguage,
 		);
 
+		const pages = folios.length > 0 ? readerPages(folios) : undefined;
+		const [pageTimeSpans, siblingParts] =
+			scroll.media?.kind === "youtube"
+				? await Promise.all([
+						pages && pages.length > 0
+							? loadPageTimeSpans(ctx, scroll._id, pages)
+							: Promise.resolve(undefined),
+						scroll.placement
+							? loadSiblingYoutubeParts(
+									ctx,
+									scroll.placement.sectionId,
+									scroll.media.videoId,
+								)
+							: Promise.resolve(undefined),
+					])
+				: [undefined, undefined];
+
 		return {
 			kind: "Scroll" as const,
 			target: {
@@ -127,13 +169,26 @@ export const get = query({
 			scrollId: scroll._id,
 			language: scrollLanguage,
 			submissionKey: scroll.submissionKey,
-			...(scroll.link ? { originalUrl: scroll.link.url } : {}),
+			...(scroll.link
+				? { originalUrl: scroll.link.url }
+				: scroll.media?.kind === "youtube"
+					? {
+							originalUrl: youtubeWatchUrl(
+								scroll.media.videoId,
+								scroll.media.partStartMs,
+							),
+						}
+					: {}),
+			...(scroll.media ? { media: scroll.media } : {}),
 			sourceText: scroll.sourceText,
 			createdAt: scroll._creationTime,
 			sentences: sentenceViews,
-			...(folios.length > 0
+			...(pages && folios.length > 0
 				? {
-						pages: readerPages(folios),
+						pages,
+						...(pageTimeSpans && pageTimeSpans.length > 0
+							? { pageTimeSpans }
+							: {}),
 						folios: folios.map(({ _id, start, end, state }) => ({
 							folioId: _id,
 							start,
@@ -142,10 +197,89 @@ export const get = query({
 						})),
 					}
 				: {}),
+			...(siblingParts && siblingParts.length > 1
+				? { siblingParts }
+				: {}),
 			sceneBreaks: scroll.sceneBreaks ?? [],
 		};
 	},
 });
+
+async function loadPageTimeSpans(
+	ctx: QueryCtx,
+	scrollId: Id<"scrolls">,
+	pages: readonly { readonly start: number; readonly end: number }[],
+) {
+	const spans = await Promise.all(
+		pages.map(async ({ start, end }) => {
+			const [first, last] = await Promise.all([
+				ctx.db
+					.query("sentences")
+					.withIndex("by_scroll_id_and_position", (q) =>
+						q.eq("scrollId", scrollId).eq("position", start),
+					)
+					.unique(),
+				end - 1 === start
+					? Promise.resolve(null)
+					: ctx.db
+							.query("sentences")
+							.withIndex("by_scroll_id_and_position", (q) =>
+								q
+									.eq("scrollId", scrollId)
+									.eq("position", end - 1),
+							)
+							.unique(),
+			]);
+			const firstSpan = first?.timeSpan;
+			const lastSpan = (last ?? first)?.timeSpan;
+			if (!firstSpan || !lastSpan) return null;
+			return {
+				start,
+				end,
+				startMs: firstSpan.startMs,
+				endMs: Math.max(firstSpan.startMs, lastSpan.endMs),
+			};
+		}),
+	);
+	return spans.filter(
+		(span): span is NonNullable<typeof span> => span !== null,
+	);
+}
+
+async function loadSiblingYoutubeParts(
+	ctx: QueryCtx,
+	sectionId: Id<"sections">,
+	videoId: string,
+) {
+	const siblings = await ctx.db
+		.query("scrolls")
+		.withIndex("by_placement", (q) =>
+			q.eq("placement.sectionId", sectionId),
+		)
+		.take(MAX_SIBLING_PARTS);
+	return siblings
+		.filter(
+			(
+				doc,
+			): doc is typeof doc & {
+				media: NonNullable<typeof doc.media> & {
+					partStartMs: number;
+					partEndMs: number;
+				};
+			} =>
+				doc.media?.kind === "youtube" &&
+				doc.media.videoId === videoId &&
+				doc.media.partStartMs !== undefined &&
+				doc.media.partEndMs !== undefined,
+		)
+		.sort((a, b) => (a.placement?.order ?? 0) - (b.placement?.order ?? 0))
+		.map((doc) => ({
+			scrollId: doc._id,
+			title: doc.title ?? `Part ${(doc.placement?.order ?? 0) + 1}`,
+			startMs: doc.media.partStartMs,
+			endMs: doc.media.partEndMs,
+		}));
+}
 
 /**
  * One page of a book Scroll, as `get` lists them: its Sentences as the

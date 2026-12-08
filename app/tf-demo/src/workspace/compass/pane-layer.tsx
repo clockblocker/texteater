@@ -56,6 +56,7 @@ function renderGroundRung<S>(
 	if (ground.kind !== "Menu" && ground.kind !== "MenuItem") return null;
 	return (
 		<div
+			data-ground-id={ground.id}
 			inert={covered || undefined}
 			aria-hidden={covered || undefined}
 			className="h-full"
@@ -79,6 +80,36 @@ function renderGroundRung<S>(
 	);
 }
 
+function paneColumnWidth<S>(
+	pane: PaneNode<S>,
+	renderer: SubjectRenderer<S>,
+): string {
+	const ground = groundOf(pane);
+	if (!isRooted(pane) && ground.kind === "Sheet") {
+		return sheetColumn(
+			renderer.columnRem(ground.presentation.subject),
+			true,
+		).body;
+	}
+	return GROUND_COLUMN_STYLE.maxWidth;
+}
+
+function paneBackControl<S>(
+	pane: PaneNode<S>,
+	covered: boolean,
+	scope: PaneScope<S>,
+) {
+	if (!isRooted(pane)) return null;
+	const below = pane.line.at(-2);
+	return {
+		label: below
+			? `Back to ${rungLabel(below, scope.renderer, scope.menu)}`
+			: "At the Menu",
+		enabled: below !== undefined && !covered,
+		onPress: () => scope.commands.back(pane.id),
+	};
+}
+
 function renderPane<S>(pane: PaneNode<S>, scope: PaneScope<S>): ReactNode {
 	const {
 		renderer,
@@ -100,8 +131,10 @@ function renderPane<S>(pane: PaneNode<S>, scope: PaneScope<S>): ReactNode {
 	const covered = pane.covers.length > 0;
 	/* the bar is a handle only while its Ground is a Sheet and uncovered */
 	const lifts = ground.kind === "Sheet" && !covered;
-	const below = pane.line.at(-2);
 	const barSelector = `[data-deck-pane="${pane.id}"] [data-pane-bar]`;
+	const menuItemRung = pane.line[1];
+	const activeMenuItem =
+		rooted && menuItemRung?.kind === "MenuItem" ? menuItemRung.item : null;
 	return (
 		<section
 			key={pane.id}
@@ -122,30 +155,21 @@ function renderPane<S>(pane: PaneNode<S>, scope: PaneScope<S>): ReactNode {
 				preview={preview}
 				handle={lifts ? (rooted ? "press" : "drag") : "none"}
 				holding={drags.barHolding === pane.id}
-				/* a Rooted Pane's trail sits on its Ground's column; a
-				   Floating Pane's title on its Note's */
-				columnWidth={
-					!rooted && ground.kind === "Sheet"
-						? sheetColumn(
-								renderer.columnRem(ground.presentation.subject),
-								true,
-							).body
-						: GROUND_COLUMN_STYLE.maxWidth
-				}
-				/* the Pane bar is the Ground's: ← steps its line (not
-				   while it is covered), X closes a Floating Pane with
-				   everything on it. Each Cover carries its own bar. */
-				back={
+				scrolled={rooted ? fold.isScrolled(pane) : false}
+				menu={rooted ? menu : undefined}
+				activeMenuItem={activeMenuItem}
+				onJumpToRung={
 					rooted
-						? {
-								label: below
-									? `Back to ${rungLabel(below, renderer, menu)}`
-									: "At the Menu",
-								enabled: below !== undefined && !covered,
-								onPress: () => commands.back(pane.id),
-							}
-						: null
+						? (rungIndex) => commands.jumpToRung(pane.id, rungIndex)
+						: undefined
 				}
+				onSelectMenuItem={
+					rooted
+						? (item) => commands.goToMenuItem(pane.id, item)
+						: undefined
+				}
+				columnWidth={paneColumnWidth(pane, renderer)}
+				back={paneBackControl(pane, covered, scope)}
 				clear={
 					rooted
 						? null
@@ -188,6 +212,7 @@ function renderPane<S>(pane: PaneNode<S>, scope: PaneScope<S>): ReactNode {
 									form: "sheet",
 									place: "open",
 									ground: true,
+									covered,
 									lit: null,
 									...(preview
 										? inert

@@ -1,43 +1,9 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useMutation } from "convex/react";
-import {
-	Badge,
-	Button,
-	Card,
-	CardContent,
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogFooter,
-	DialogHeader,
-	DialogTitle,
-	DialogTrigger,
-	Field,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-	FieldTitle,
-	Skeleton,
-	Textarea,
-} from "lego";
-import {
-	BookOpenIcon,
-	ChevronRightIcon,
-	FileTextIcon,
-	FolderIcon,
-	LibraryIcon,
-	PlusIcon,
-} from "lucide-react";
-import {
-	type ChangeEvent,
-	type FormEvent,
-	type KeyboardEvent,
-	useEffect,
-	useId,
-	useRef,
-	useState,
-} from "react";
+import { Button, Dialog, DialogTrigger, Skeleton } from "lego";
+import { ChevronRightIcon, PlusIcon } from "lucide-react";
+import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { useTextFileSubmission } from "@/hooks/use-text-file-submission";
 import { useTextOrLinkSubmission } from "@/hooks/use-text-or-link-submission";
@@ -53,24 +19,11 @@ import {
 	type SupportedTargetLanguage,
 } from "../../shared/supported-target-language";
 import { type CodexEntry, CodexEntryList, entryTarget } from "./codex-entries";
-
-const LANGUAGE_META: Readonly<
-	Record<
-		SupportedTargetLanguage,
-		{ readonly label: string; readonly exampleText: string }
-	>
-> = {
-	de: {
-		label: "German",
-		exampleText:
-			"Die Banken sind geöffnet. Morgen bleiben sie geschlossen.",
-	},
-	nl: {
-		label: "Dutch",
-		exampleText:
-			"Wij hebben op de trein gewacht. Zij herinnert zich het oude huis.",
-	},
-};
+import {
+	AddTextDialogContent,
+	LIBRARY_LANGUAGE_META,
+	submissionKeyFor,
+} from "./library-add-dialog";
 
 /** Number of curated starter Shelf works seeded by `api.starterShelf.ensureStarterShelf`. */
 export const STARTER_SHELF_COUNT = 4;
@@ -84,20 +37,223 @@ const SHELF_FILTER_OPTIONS: readonly {
 	{ value: "all", label: "All" },
 	...SUPPORTED_TARGET_LANGUAGE_VALUES.map((code) => ({
 		value: code,
-		label: LANGUAGE_META[code].label,
+		label: LIBRARY_LANGUAGE_META[code].label,
 	})),
 ];
+
+function isEditableElement(target: EventTarget | null): boolean {
+	if (!(target instanceof HTMLElement)) return false;
+	if (target.isContentEditable) return true;
+	return (
+		target.closest("input, textarea, select, [contenteditable='true']") !==
+		null
+	);
+}
+
+function useFileDropOverlay(onDropFile: (file: File) => void): boolean {
+	const [isDragOver, setIsDragOver] = useState(false);
+	const onDropRef = useRef(onDropFile);
+	onDropRef.current = onDropFile;
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- subscribes window drag/drop listeners for full-pane .txt/.epub import while Library is mounted
+	useEffect(() => {
+		let depth = 0;
+		const onDragEnter = (event: globalThis.DragEvent) => {
+			if (!event.dataTransfer?.types.includes("Files")) return;
+			event.preventDefault();
+			depth += 1;
+			setIsDragOver(true);
+		};
+		const onDragOver = (event: globalThis.DragEvent) => {
+			if (!event.dataTransfer?.types.includes("Files")) return;
+			event.preventDefault();
+		};
+		const onDragLeave = (event: globalThis.DragEvent) => {
+			if (!event.dataTransfer?.types.includes("Files")) return;
+			depth = Math.max(0, depth - 1);
+			if (depth === 0) setIsDragOver(false);
+		};
+		const onDrop = (event: globalThis.DragEvent) => {
+			depth = 0;
+			setIsDragOver(false);
+			const file = event.dataTransfer?.files?.[0];
+			if (!file) return;
+			event.preventDefault();
+			onDropRef.current(file);
+		};
+		window.addEventListener("dragenter", onDragEnter);
+		window.addEventListener("dragover", onDragOver);
+		window.addEventListener("dragleave", onDragLeave);
+		window.addEventListener("drop", onDrop);
+		return () => {
+			window.removeEventListener("dragenter", onDragEnter);
+			window.removeEventListener("dragover", onDragOver);
+			window.removeEventListener("dragleave", onDragLeave);
+			window.removeEventListener("drop", onDrop);
+		};
+	}, []);
+
+	return isDragOver;
+}
+
+function LibraryListSection({
+	id,
+	label,
+	entries,
+	isLoading,
+	skeletonCount,
+	skeletonLabel,
+	dated,
+	showLanguage,
+	className,
+	onOpen,
+}: {
+	readonly id: string;
+	readonly label: string;
+	readonly entries: readonly CodexEntry[] | undefined;
+	readonly isLoading: boolean;
+	readonly skeletonCount: number;
+	readonly skeletonLabel: string;
+	readonly dated?: boolean;
+	readonly showLanguage: boolean;
+	readonly className: string;
+	readonly onOpen: (entry: CodexEntry) => void;
+}) {
+	if (!isLoading && (!entries || entries.length === 0)) {
+		return null;
+	}
+	return (
+		<section className={className} aria-labelledby={id}>
+			<SectionEyebrow
+				id={id}
+				label={label}
+				count={isLoading ? undefined : entries?.length}
+			/>
+			{isLoading ? (
+				<LibrarySkeleton count={skeletonCount} label={skeletonLabel} />
+			) : entries ? (
+				<CodexEntryList
+					entries={entries}
+					onOpen={onOpen}
+					dated={dated}
+					showLanguage={showLanguage}
+				/>
+			) : null}
+		</section>
+	);
+}
+
+function LibrarySections({
+	isPending,
+	showShelfSkeleton,
+	shelfLanguage,
+	visibleStored,
+	visibleShelf,
+	fixtureEntries,
+	onResetLanguage,
+	onOpen,
+}: {
+	readonly isPending: boolean;
+	readonly showShelfSkeleton: boolean;
+	readonly shelfLanguage: ShelfLanguageFilter;
+	readonly visibleStored: readonly CodexEntry[] | undefined;
+	readonly visibleShelf: readonly CodexEntry[] | undefined;
+	readonly fixtureEntries: readonly CodexEntry[] | undefined;
+	readonly onResetLanguage: () => void;
+	readonly onOpen: (entry: CodexEntry) => void;
+}) {
+	const idPrefix = useId();
+	const storedTitleId = `${idPrefix}-stored-title`;
+	const shelfTitleId = `${idPrefix}-shelf-title`;
+	const showLanguageBadges = shelfLanguage === "all";
+	const hasStored = (visibleStored?.length ?? 0) > 0;
+	const hasShelf = (visibleShelf?.length ?? 0) > 0;
+	const showStoredSection = isPending || hasStored;
+
+	if (
+		!isPending &&
+		!showShelfSkeleton &&
+		!showLanguageBadges &&
+		!hasStored &&
+		!hasShelf
+	) {
+		return (
+			<div className="mt-10 flex flex-col items-start gap-2.5">
+				<p className="text-sm text-ink-muted">
+					No {LIBRARY_LANGUAGE_META[shelfLanguage].label} texts in
+					your library yet.
+				</p>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					onClick={onResetLanguage}
+				>
+					Show all languages
+				</Button>
+			</div>
+		);
+	}
+
+	return (
+		<>
+			<LibraryListSection
+				id={storedTitleId}
+				label="Your texts"
+				entries={visibleStored}
+				isLoading={isPending}
+				skeletonCount={3}
+				skeletonLabel="Loading your texts"
+				dated
+				showLanguage={showLanguageBadges}
+				className="mt-6 flex flex-col sm:mt-7"
+				onOpen={onOpen}
+			/>
+
+			<LibraryListSection
+				id={shelfTitleId}
+				label="Starter shelf"
+				entries={visibleShelf}
+				isLoading={showShelfSkeleton}
+				skeletonCount={2}
+				skeletonLabel="Loading starter shelf"
+				showLanguage={showLanguageBadges}
+				className={`${showStoredSection ? "mt-8 sm:mt-10" : "mt-6 sm:mt-7"} flex flex-col`}
+				onOpen={onOpen}
+			/>
+
+			{fixtureEntries && fixtureEntries.length > 0 ? (
+				<details className="group/fixtures mt-8 border-t border-hairline pt-4">
+					<summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-xs font-medium text-ink-muted transition-colors duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&::-webkit-details-marker]:hidden">
+						<ChevronRightIcon
+							className="size-3.5 text-ink-faint transition-transform duration-150 ease-out group-open/fixtures:rotate-90 rtl:-scale-x-100 motion-reduce:transition-none"
+							aria-hidden="true"
+						/>
+						<span>E2E fixtures</span>
+						<span className="font-mono text-[0.6875rem] text-ink-faint tabular-nums">
+							({fixtureEntries.length})
+						</span>
+					</summary>
+					<div className="mt-2">
+						<CodexEntryList
+							entries={fixtureEntries}
+							onOpen={onOpen}
+							dated
+							showLanguage={showLanguageBadges}
+						/>
+					</div>
+				</details>
+			) : null}
+		</>
+	);
+}
 
 export function LibraryView() {
 	const visitorId = useAnonymousVisitorId();
 	const online = useOnlineStatus();
-	const idPrefix = useId();
-	const storedTitleId = `${idPrefix}-stored-title`;
-	const formId = `${idPrefix}-text-submission`;
-	const languageLabelId = `${idPrefix}-language-label`;
-	const sourceTextId = `${idPrefix}-source-text`;
-	const textFileId = `${idPrefix}-text-file`;
+	const filterRadioName = useId();
 	const { follow } = useWorkspaceInteraction();
+
 	const [isAddScrollOpen, setIsAddScrollOpen] = useState(false);
 	const [shelfLanguage, setShelfLanguage] =
 		useState<ShelfLanguageFilter>("all");
@@ -105,21 +261,16 @@ export function LibraryView() {
 	const [language, setLanguage] = useState<SupportedTargetLanguage>(
 		SCROLL_TARGET_LANGUAGE,
 	);
-	const [sourceText, setSourceText] = useState(
-		LANGUAGE_META[SCROLL_TARGET_LANGUAGE].exampleText,
-	);
+	const [sourceText, setSourceText] = useState("");
 	const [interactionError, setInteractionError] = useState<string | null>(
 		null,
 	);
+
 	const libraryQuery = useQuery(convexQuery(api.library.list, { visitorId }));
 	const ensureStarterShelf = useMutation(api.starterShelf.ensureStarterShelf);
 	const submitText = useTextOrLinkSubmission();
 	const textFile = useTextFileSubmission(visitorId);
-	const fileInput = useRef<HTMLInputElement>(null);
 	const starterShelfTriggeredRef = useRef(false);
-	const languageRadioRefs = useRef<
-		Partial<Record<SupportedTargetLanguage, HTMLButtonElement | null>>
-	>({});
 	const isSubmitting = submitText.isPending || textFile.isPending;
 
 	const shelfEntries = libraryQuery.data?.filter(
@@ -155,32 +306,31 @@ export function LibraryView() {
 			});
 	}, [ensureStarterShelf, needsStarterShelf]);
 
-	function selectLanguage(next: SupportedTargetLanguage) {
-		if (next === language) return;
-		const previousExample = LANGUAGE_META[language].exampleText;
-		setLanguage(next);
-		if (sourceText.trim().length === 0 || sourceText === previousExample) {
-			setSourceText(LANGUAGE_META[next].exampleText);
-		}
-	}
+	// Paste-anywhere convenience: pasting text or a YouTube URL in Library opens the Add dialog pre-filled.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- subscribes window paste listener while Library is mounted to open Add dialog with pasted URL/text
+	useEffect(() => {
+		const onPaste = (event: ClipboardEvent) => {
+			if (isAddScrollOpen || isEditableElement(event.target)) return;
+			const pasted = event.clipboardData?.getData("text/plain")?.trim();
+			if (!pasted) return;
+			event.preventDefault();
+			setInteractionError(null);
+			if (shelfLanguage !== "all") setLanguage(shelfLanguage);
+			setSourceText(pasted);
+			setIsAddScrollOpen(true);
+		};
+		window.addEventListener("paste", onPaste);
+		return () => window.removeEventListener("paste", onPaste);
+	}, [isAddScrollOpen, shelfLanguage]);
 
-	function handleLanguageKeyDown(
-		event: KeyboardEvent<HTMLButtonElement>,
-		index: number,
-	) {
-		const count = SUPPORTED_TARGET_LANGUAGE_VALUES.length;
-		let nextIndex: number | null = null;
-		if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-			nextIndex = (index + 1) % count;
-		} else if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-			nextIndex = (index - 1 + count) % count;
+	function handleOpenAddDialog(open: boolean) {
+		setIsAddScrollOpen(open);
+		if (open) {
+			setInteractionError(null);
+			if (shelfLanguage !== "all") {
+				setLanguage(shelfLanguage);
+			}
 		}
-		if (nextIndex === null) return;
-		const nextLanguage = SUPPORTED_TARGET_LANGUAGE_VALUES[nextIndex];
-		if (!nextLanguage) return;
-		event.preventDefault();
-		selectLanguage(nextLanguage);
-		languageRadioRefs.current[nextLanguage]?.focus();
 	}
 
 	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -203,27 +353,35 @@ export function LibraryView() {
 				setInteractionError(result.message);
 				return;
 			}
-			follow({
-				kind: "Scroll",
-				scrollId: result.scrollId,
-				title: result.title ?? scrollTitle({ sourceText: normalized }),
-			});
+			if ("sectionId" in result) {
+				follow({
+					kind: "Section",
+					sectionId: result.sectionId,
+					title: result.title,
+				});
+			} else {
+				follow({
+					kind: "Scroll",
+					scrollId: result.scrollId,
+					title:
+						result.title ?? scrollTitle({ sourceText: normalized }),
+				});
+			}
+			setSourceText("");
 			setIsAddScrollOpen(false);
 		} catch (cause) {
 			setInteractionError(visitorErrorMessage(cause));
 		}
 	}
 
-	/* a .txt or .epub book opens its Codex once intake has written it */
-	async function handleFile(event: ChangeEvent<HTMLInputElement>) {
-		const file = event.target.files?.[0];
-		event.target.value = "";
-		if (!file) return;
+	async function submitBookFile(file: File) {
 		setInteractionError(null);
+		const targetLang = shelfLanguage !== "all" ? shelfLanguage : language;
 		try {
-			const result = await textFile.run(file, language);
+			const result = await textFile.run(file, targetLang);
 			if (result.status === "Rejected") {
 				setInteractionError(result.message);
+				setIsAddScrollOpen(true);
 				return;
 			}
 			follow({
@@ -234,359 +392,200 @@ export function LibraryView() {
 			setIsAddScrollOpen(false);
 		} catch (cause) {
 			setInteractionError(visitorErrorMessage(cause));
+			setIsAddScrollOpen(true);
 		}
 	}
 
+	const isDragOver = useFileDropOverlay((file) => void submitBookFile(file));
+
+	const filterByLang = (list: readonly CodexEntry[] | undefined) =>
+		list?.filter(
+			(entry) =>
+				shelfLanguage === "all" || entry.language === shelfLanguage,
+		);
+
+	const visibleStored = filterByLang(storedEntries);
+	const visibleShelf = filterByLang(shelfEntries);
 	const showShelfSkeleton =
 		online &&
 		(libraryQuery.isPending || (isSeedingShelf && !hasShelfEntries));
-
-	/* a Section opens its Codex, a Scroll the reader */
-	function openEntry(entry: CodexEntry) {
-		follow(entryTarget(entry));
-	}
-
-	const error =
-		interactionError ??
-		(libraryQuery.error ? visitorErrorMessage(libraryQuery.error) : null);
+	const queryError = libraryQuery.error
+		? visitorErrorMessage(libraryQuery.error)
+		: null;
+	const dialogError = interactionError ?? queryError;
 
 	return (
-		<div className="relative flex h-full min-h-0 flex-col bg-muted/30">
-			<div className="min-h-0 flex-1 overflow-y-auto py-8 pb-24 sm:py-12 sm:pb-24">
+		<div className="relative flex h-full min-h-0 flex-col bg-paper text-ink">
+			<Dialog open={isAddScrollOpen} onOpenChange={handleOpenAddDialog}>
 				<div
-					className="mx-auto flex w-full flex-col gap-6"
-					style={GROUND_COLUMN_STYLE}
+					data-scroller=""
+					className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 sm:pt-10"
+					style={{
+						paddingBlockEnd:
+							"calc(4rem + var(--safe-area-bottom, 0px))",
+					}}
 				>
-					<header>
-						<h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-							Library
-						</h1>
-					</header>
-
-					<ShelfSection
-						entries={shelfEntries}
-						language={shelfLanguage}
-						onLanguageChange={setShelfLanguage}
-						loading={showShelfSkeleton}
-						onOpen={openEntry}
-					/>
-
-					<section
-						className="flex flex-col gap-3"
-						aria-labelledby={storedTitleId}
+					<div
+						className="mx-auto flex w-full flex-col"
+						style={GROUND_COLUMN_STYLE}
 					>
-						<div className="flex items-center justify-between gap-4">
-							<h2
-								id={storedTitleId}
-								className="text-lg font-semibold text-balance"
-							>
-								Stored texts
-							</h2>
-							{storedEntries ? (
-								<Badge variant="secondary">
-									{storedEntries.length}
-								</Badge>
-							) : null}
-						</div>
-
-						{libraryQuery.isPending ? (
-							<LibrarySkeleton />
-						) : storedEntries && storedEntries.length > 0 ? (
-							<CodexEntryList
-								entries={storedEntries}
-								onOpen={openEntry}
-								dated
-							/>
-						) : (
-							<Card size="sm">
-								<CardContent className="flex items-center gap-3 py-3 text-ink-muted">
-									<LibraryIcon
-										className="size-5"
-										strokeWidth={1.5}
+						<header className="flex items-center justify-between gap-4">
+							<h1 className="text-[1.625rem] leading-[1.15] font-semibold tracking-[-0.025em] text-ink text-balance sm:text-[1.75rem]">
+								Library
+							</h1>
+							<DialogTrigger
+								render={
+									<Button
+										variant="default"
+										size="sm"
+										className="relative h-8 rounded-lg px-3 text-[0.8125rem] font-medium shadow-xs [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-1 [@media(pointer:coarse)]:before:-inset-y-1.5 [@media(pointer:coarse)]:before:content-['']"
 									/>
-									<p className="text-pretty">
-										No stored texts yet. Add one with the
-										plus button.
-									</p>
-								</CardContent>
-							</Card>
-						)}
-					</section>
-
-					{fixtureEntries && fixtureEntries.length > 0 ? (
-						<details className="group/fixtures">
-							<summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-md select-none focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-								<span className="flex items-center gap-2">
-									<ChevronRightIcon
-										className="size-4 text-ink-muted transition-transform group-open/fixtures:rotate-90 rtl:-scale-x-100"
-										aria-hidden="true"
-									/>
-									<FolderIcon
-										className="size-4 text-ink-muted"
-										aria-hidden="true"
-									/>
-									<span className="text-lg font-semibold text-balance">
-										E2E fixtures
-									</span>
-								</span>
-								<Badge variant="secondary">
-									{fixtureEntries.length}
-								</Badge>
-							</summary>
-							<div className="pt-3">
-								<CodexEntryList
-									entries={fixtureEntries}
-									onOpen={openEntry}
-									dated
-								/>
-							</div>
-						</details>
-					) : null}
-				</div>
-			</div>
-
-			<Dialog open={isAddScrollOpen} onOpenChange={setIsAddScrollOpen}>
-				<DialogTrigger
-					render={
-						<Button
-							size="icon-lg"
-							className="absolute end-4 bottom-6 z-10 size-14 rounded-full shadow-lg ring-1 ring-foreground/10 sm:end-6"
-						/>
-					}
-				>
-					<PlusIcon className="size-6" aria-hidden="true" />
-					<span className="sr-only">Add a text</span>
-				</DialogTrigger>
-				<DialogContent className="sm:max-w-3xl">
-					<DialogHeader>
-						<DialogTitle>Add a text</DialogTitle>
-						<DialogDescription>
-							Paste {LANGUAGE_META[language].label} prose, lyrics,
-							a book excerpt, or a link to an article, or add a
-							whole book as a .txt or .epub file. Pasted text is
-							split into sentences before analysis.
-						</DialogDescription>
-					</DialogHeader>
-					<form
-						id={formId}
-						className="flex flex-col gap-4"
-						aria-label="Add text to library"
-						onSubmit={(event) => void handleSubmit(event)}
-					>
-						<FieldGroup>
-							<Field data-disabled={isSubmitting || undefined}>
-								<FieldTitle id={languageLabelId}>
-									Language
-								</FieldTitle>
-								<div
-									role="radiogroup"
-									aria-labelledby={languageLabelId}
-									className="inline-flex w-fit gap-1.5"
-								>
-									{SUPPORTED_TARGET_LANGUAGE_VALUES.map(
-										(option, index) => {
-											const selected =
-												language === option;
-											return (
-												<Button
-													key={option}
-													ref={(node) => {
-														languageRadioRefs.current[
-															option
-														] = node;
-													}}
-													type="button"
-													role="radio"
-													aria-checked={selected}
-													tabIndex={selected ? 0 : -1}
-													variant={
-														selected
-															? "default"
-															: "outline"
-													}
-													size="sm"
-													disabled={isSubmitting}
-													onClick={() =>
-														selectLanguage(option)
-													}
-													onKeyDown={(event) =>
-														handleLanguageKeyDown(
-															event,
-															index,
-														)
-													}
-												>
-													{
-														LANGUAGE_META[option]
-															.label
-													}
-												</Button>
-											);
-										},
-									)}
-								</div>
-							</Field>
-							<Field data-disabled={isSubmitting || undefined}>
-								<FieldLabel htmlFor={sourceTextId}>
-									{LANGUAGE_META[language].label} text, or a
-									link to an article
-								</FieldLabel>
-								<Textarea
-									id={sourceTextId}
-									name="text"
-									dir="auto"
-									className="min-h-36 max-h-[40vh] resize-y"
-									value={sourceText}
-									onChange={(event) =>
-										setSourceText(event.target.value)
-									}
-									disabled={isSubmitting}
-								/>
-							</Field>
-							<Field data-disabled={isSubmitting || undefined}>
-								<FieldLabel htmlFor={textFileId}>
-									Or a .txt (up to 16 MB) or .epub (up to 50
-									MB) file
-								</FieldLabel>
-								<input
-									ref={fileInput}
-									id={textFileId}
-									name="file"
-									type="file"
-									accept=".txt,.epub,text/plain,application/epub+zip"
-									className="sr-only"
-									disabled={isSubmitting}
-									onChange={(event) => void handleFile(event)}
-								/>
-								<Button
-									type="button"
-									variant="outline"
-									className="self-start"
-									disabled={isSubmitting}
-									onClick={() => fileInput.current?.click()}
-								>
-									<FileTextIcon data-icon="inline-start" />
-									{textFile.isPending
-										? "Adding the file…"
-										: "Choose a file"}
-								</Button>
-							</Field>
-						</FieldGroup>
-						{error ? <FieldError>{error}</FieldError> : null}
-						<DialogFooter>
-							<Button
-								type="submit"
-								disabled={
-									isSubmitting ||
-									sourceText.trim().length === 0
 								}
 							>
-								<BookOpenIcon data-icon="inline-start" />
-								{submitText.isPending
-									? "Analyzing…"
-									: "Analyze text"}
-							</Button>
-						</DialogFooter>
-					</form>
-				</DialogContent>
+								<PlusIcon
+									data-icon="inline-start"
+									className="relative size-3.5 stroke-[2.25]"
+									aria-hidden="true"
+								/>
+								<span className="relative">
+									Add
+									<span className="sr-only sm:not-sr-only">
+										{" "}
+										a text
+									</span>
+								</span>
+							</DialogTrigger>
+						</header>
+
+						<LanguageFilterTabs
+							name={filterRadioName}
+							value={shelfLanguage}
+							onChange={setShelfLanguage}
+						/>
+
+						{queryError ? (
+							<p
+								role="alert"
+								className="mt-5 rounded-lg border border-destructive/25 bg-destructive/8 px-3.5 py-2.5 text-xs text-destructive"
+							>
+								{queryError}
+							</p>
+						) : null}
+
+						<LibrarySections
+							isPending={libraryQuery.isPending}
+							showShelfSkeleton={showShelfSkeleton}
+							shelfLanguage={shelfLanguage}
+							visibleStored={visibleStored}
+							visibleShelf={visibleShelf}
+							fixtureEntries={fixtureEntries}
+							onResetLanguage={() => setShelfLanguage("all")}
+							onOpen={(entry) => follow(entryTarget(entry))}
+						/>
+					</div>
+				</div>
+
+				<AddTextDialogContent
+					language={language}
+					sourceText={sourceText}
+					isSubmitting={isSubmitting}
+					isTextPending={submitText.isPending}
+					isFilePending={textFile.isPending}
+					error={dialogError}
+					onLanguageChange={setLanguage}
+					onSourceTextChange={setSourceText}
+					onSubmit={(event) => void handleSubmit(event)}
+					onFileSelected={(file) => void submitBookFile(file)}
+				/>
 			</Dialog>
+
+			{isDragOver ? (
+				<div
+					aria-hidden="true"
+					className="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-paper/80 backdrop-blur-xs"
+				>
+					<div className="rounded-xl border border-dashed border-link/50 bg-paper-elevated px-6 py-5 text-center shadow-card-tail">
+						<p className="text-sm font-medium text-ink">
+							Drop .txt or .epub to add
+						</p>
+						<p className="mt-1 text-xs text-ink-muted">
+							{
+								LIBRARY_LANGUAGE_META[
+									shelfLanguage !== "all"
+										? shelfLanguage
+										: language
+								].label
+							}
+						</p>
+					</div>
+				</div>
+			) : null}
 		</div>
 	);
 }
 
-function ShelfSection({
-	entries,
-	language,
-	onLanguageChange,
-	loading,
-	onOpen,
+function LanguageFilterTabs({
+	name,
+	value,
+	onChange,
 }: {
-	readonly entries: readonly CodexEntry[] | undefined;
-	readonly language: ShelfLanguageFilter;
-	readonly onLanguageChange: (language: ShelfLanguageFilter) => void;
-	readonly loading: boolean;
-	readonly onOpen: (entry: CodexEntry) => void;
+	readonly name: string;
+	readonly value: ShelfLanguageFilter;
+	readonly onChange: (next: ShelfLanguageFilter) => void;
 }) {
-	const idPrefix = useId();
-	const shelfTitleId = `${idPrefix}-shelf-title`;
-	const shelfLanguageName = `${idPrefix}-shelf-language`;
-	const visibleEntries = entries?.filter(
-		(entry) => language === "all" || entry.language === language,
-	);
-	const hasAnyEntries = entries !== undefined && entries.length > 0;
-
 	return (
-		<section className="flex flex-col gap-3" aria-labelledby={shelfTitleId}>
-			<div className="flex flex-wrap items-center justify-between gap-3">
-				<div className="flex items-center gap-2.5">
-					<h2
-						id={shelfTitleId}
-						className="text-lg font-semibold text-balance"
+		<fieldset className="mt-3 flex items-center gap-5 border-b border-hairline sm:mt-4">
+			<legend className="sr-only">Filter Library by language</legend>
+			{SHELF_FILTER_OPTIONS.map((option) => {
+				const selected = value === option.value;
+				return (
+					<label
+						key={option.value}
+						className={`relative -mb-px inline-flex h-9 cursor-pointer touch-manipulation items-center border-b-[1.5px] text-[0.8125rem] transition-[color,border-color] duration-150 ease-out select-none before:absolute before:-inset-x-2 before:-inset-y-1 before:content-[''] has-[:focus-visible]:rounded-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-link/50 motion-reduce:transition-none ${
+							selected
+								? "border-ink font-medium text-ink"
+								: "border-transparent font-normal text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+						}`}
 					>
-						Shelf
-					</h2>
-					{visibleEntries ? (
-						<Badge variant="secondary">
-							{visibleEntries.length}
-						</Badge>
-					) : null}
-				</div>
-				<fieldset className="inline-flex w-fit flex-wrap items-center gap-1 rounded-full border-0 bg-card p-1 ring-1 ring-foreground/10">
-					<legend className="sr-only">
-						Filter Shelf by language
-					</legend>
-					{SHELF_FILTER_OPTIONS.map((option) => {
-						const selected = language === option.value;
-						return (
-							<label
-								key={option.value}
-								className={`inline-flex min-h-8 cursor-pointer touch-manipulation items-center rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 ease-out select-none has-[:focus-visible]:ring-3 has-[:focus-visible]:ring-ring/50 active:scale-[0.97] motion-reduce:transition-none [@media(pointer:coarse)]:min-h-11 ${
-									selected
-										? "bg-primary text-primary-foreground shadow-xs"
-										: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:bg-muted/70 [@media(hover:hover)_and_(pointer:fine)]:hover:text-foreground"
-								}`}
-							>
-								<input
-									type="radio"
-									name={shelfLanguageName}
-									value={option.value}
-									checked={selected}
-									onChange={() =>
-										onLanguageChange(option.value)
-									}
-									className="sr-only"
-								/>
-								<span>{option.label}</span>
-							</label>
-						);
-					})}
-				</fieldset>
-			</div>
-			<p className="text-sm text-ink-muted text-pretty">
-				Curated German and Dutch classics, ready to read.
-			</p>
-
-			{loading ? (
-				<LibrarySkeleton count={2} label="Loading Shelf texts" />
-			) : visibleEntries && visibleEntries.length > 0 ? (
-				<CodexEntryList entries={visibleEntries} onOpen={onOpen} />
-			) : (
-				<Card size="sm">
-					<CardContent className="flex items-center gap-3 py-3 text-ink-muted">
-						<BookOpenIcon
-							className="size-5 shrink-0"
-							strokeWidth={1.5}
-							aria-hidden="true"
+						<input
+							type="radio"
+							name={name}
+							value={option.value}
+							checked={selected}
+							onChange={() => onChange(option.value)}
+							className="sr-only"
 						/>
-						<p className="text-pretty">
-							{hasAnyEntries
-								? "No Shelf texts in this language yet."
-								: "Starter texts will appear here once connected."}
-						</p>
-					</CardContent>
-				</Card>
-			)}
-		</section>
+						<span className="relative">{option.label}</span>
+					</label>
+				);
+			})}
+		</fieldset>
+	);
+}
+
+function SectionEyebrow({
+	id,
+	label,
+	count,
+}: {
+	readonly id: string;
+	readonly label: string;
+	readonly count?: number;
+}) {
+	return (
+		<div className="mb-1 flex items-baseline justify-between gap-3">
+			<h2
+				id={id}
+				className="text-[0.6875rem] font-semibold tracking-[0.08em] text-ink-faint uppercase select-none"
+			>
+				{label}
+			</h2>
+			{count !== undefined ? (
+				<span className="font-mono text-[0.6875rem] text-ink-faint tabular-nums">
+					{count}
+				</span>
+			) : null}
+		</div>
 	);
 }
 
@@ -598,25 +597,17 @@ function LibrarySkeleton({
 	readonly label?: string;
 }) {
 	return (
-		<div className="grid gap-3" role="status" aria-label={label}>
+		<div
+			className="divide-y divide-hairline"
+			role="status"
+			aria-label={label}
+		>
 			{Array.from({ length: count }, (_, index) => (
-				<Card key={index} size="sm">
-					<CardContent className="flex flex-col gap-3">
-						<Skeleton className="h-5 w-4/5" />
-						<Skeleton className="h-4 w-2/5" />
-					</CardContent>
-				</Card>
+				<div key={index} className="flex flex-col gap-2 py-3.5">
+					<Skeleton className="h-4 w-3/5 rounded-xs" />
+					<Skeleton className="h-3 w-2/5 rounded-xs" />
+				</div>
 			))}
 		</div>
 	);
-}
-
-function submissionKeyFor(
-	sourceText: string,
-	language: SupportedTargetLanguage = SCROLL_TARGET_LANGUAGE,
-): string {
-	const normalized = sourceText.trim().normalize("NFC");
-	return language === SCROLL_TARGET_LANGUAGE
-		? `text:v1:${normalized}`
-		: `text:v1:${language}:${normalized}`;
 }

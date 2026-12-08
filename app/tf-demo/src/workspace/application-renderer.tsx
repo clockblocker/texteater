@@ -135,10 +135,14 @@ function usePlaceOf(view: SubjectView<WorkspaceSubject>): GroundPlace {
 		[],
 	);
 	const ground = view.ground && view.form === "sheet";
+	const covered = view.covered;
 	const line = view.line?.map((subject) => subject.target) ?? null;
 	const lineKey = line?.map(lineRungKey).join("/") ?? null;
 	/* the line is a fresh array every render; it is compared by its rungs */
-	return useMemo(() => ({ ground, line, walk }), [ground, lineKey, walk]);
+	return useMemo(
+		() => ({ ground, covered, line, walk }),
+		[covered, ground, lineKey, walk],
+	);
 }
 
 function lineRungKey(target: WorkspaceTarget): string {

@@ -42,12 +42,14 @@ export type WorkspaceInteraction = {
  */
 export type GroundPlace = {
 	readonly ground: boolean;
+	readonly covered: boolean;
 	readonly line: readonly WorkspaceTarget[] | null;
 	readonly walk: (keep: number, to: readonly WorkspaceTarget[]) => void;
 };
 
 const NOT_ON_A_GROUND: GroundPlace = {
 	ground: false,
+	covered: false,
 	line: null,
 	walk: () => {},
 };

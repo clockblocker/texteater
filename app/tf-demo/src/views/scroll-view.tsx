@@ -1,13 +1,14 @@
 import { convexQuery } from "@convex-dev/react-query";
+import { useAtomSet } from "@effect/atom-react";
 import { useQuery } from "@tanstack/react-query";
-import type { FunctionReturnType } from "convex/server";
+import { useMutation } from "convex/react";
 import { Button, NoteLinesSkeleton } from "lego";
 import { BookOpenIcon } from "lucide-react";
 import {
 	type ComponentProps,
-	Fragment,
 	type ReactNode,
 	type Ref,
+	type RefObject,
 	useEffect,
 	useMemo,
 	useRef,
@@ -17,30 +18,40 @@ import {
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { usePendingAction } from "@/hooks/use-pending-action";
 import { useSegmentSelection } from "@/hooks/use-segment-selection";
-import { useTtsPlayer } from "@/hooks/use-tts-player";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { FolioRequest, folioOpenings } from "@/views/folio-request";
 import { NotFoundView } from "@/views/not-found-view";
 import { PronounExplainer } from "@/views/pronoun-explainer";
-import { ReaderSentence } from "@/views/reader-sentence";
 import {
 	usePagedScrolling,
 	useScrollPages,
 	useStartPosition,
 } from "@/views/scroll-pages";
+import { centerInScroller, ProseSentenceList } from "@/views/scroll-prose-list";
 import { ScrollEnd, useScrollReading } from "@/views/scroll-reading";
 import { SelectionTranslation } from "@/views/selection-translation";
-import { SentenceAudioButton } from "@/views/sentence-audio-button";
+import {
+	type SentenceView,
+	TimedTranscriptList,
+} from "@/views/timed-transcript-list";
+import {
+	type OccurrenceFocus,
+	useOccurrenceFocus,
+} from "@/views/use-occurrence-focus";
+import {
+	type YoutubePlaybackHandle,
+	YoutubePlayerDock,
+} from "@/views/youtube-player-dock";
 import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
+import { paneChapterMenuAtom } from "@/workspace/compass/pane-header-meta";
 import { useGroundPlace } from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
-import { isTtsLanguage } from "../../shared/spoken-citation";
 import {
 	isScrollLanguage,
 	type ScrollLanguage,
 } from "../../shared/supported-target-language";
-import { dirOf } from "../../shared/text-direction";
+import type { YoutubeBookPartLink } from "../../shared/youtube";
 
 /**
  * The reading column: the Ground column (`GROUND_COLUMN_STYLE`), so a
@@ -54,14 +65,17 @@ export const READER_PROSE_CLASS =
 	"text-lg leading-[1.52] font-[430] tracking-[-0.015em]";
 
 const READER_BODY_CLASS =
-	"mx-auto w-full pt-14 pb-[max(5rem,calc(100svh-12rem))] @max-md:pt-8";
+	"mx-auto w-full pt-8 pb-[max(5rem,calc(100svh-12rem))] sm:pt-12";
+
+const MEDIA_READER_LAYOUT_CLASS = [
+	"mx-auto w-full pb-[max(5rem,calc(100svh-12rem))]",
+	"@min-[58rem]:grid @min-[58rem]:max-w-[78rem] @min-[58rem]:justify-center",
+	"@min-[58rem]:grid-cols-[minmax(0,42.5rem)_minmax(18rem,22rem)] @min-[58rem]:gap-8 @min-[58rem]:px-6 @min-[58rem]:pt-10",
+	"@min-[80rem]:grid-cols-[minmax(0,42.5rem)_24rem] @min-[80rem]:gap-12 @min-[80rem]:px-10 @min-[80rem]:pt-12",
+].join(" ");
 
 const MISSING_SOURCE_CONTEXT_NOTICE =
 	"This Source Context is no longer available. The Text is still open, and no new resolution was started.";
-
-type SentenceView = NonNullable<
-	FunctionReturnType<typeof api.scrollViews.get>
->["sentences"][number];
 
 export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 	const visitorId = useAnonymousVisitorId();
@@ -69,8 +83,16 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 	const [segmentationError, setSegmentationError] = useState<string | null>(
 		null,
 	);
+	const [activePlaybackSentenceId, setActivePlaybackSentenceId] = useState<
+		string | null
+	>(null);
+	const [isPlaybackPlaying, setIsPlaybackPlaying] = useState(false);
+	const youtubeControllerRef = useRef<YoutubePlaybackHandle | null>(null);
+	const sentenceElementsRef = useRef(new Map<string, HTMLParagraphElement>());
 	const selection = useSegmentSelection(visitorId);
+	const setChapterMenu = useAtomSet(paneChapterMenuAtom);
 	const segmentText = usePendingAction(api.orchestration.submitText);
+	const setDone = useMutation(api.library.setDone);
 	const focus = useOccurrenceFocus(
 		target.scrollId,
 		target.focusAttestationId ?? null,
@@ -85,7 +107,8 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 	);
 
 	const scrollDetail = scrollQuery.data;
-	const { ground } = useGroundPlace();
+	const place = useGroundPlace();
+	const { ground } = place;
 	const startPosition = useStartPosition({
 		scrollId: target.scrollId,
 		visitorId,
@@ -142,6 +165,7 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 		clickedSegmentIndex: number,
 		anchorElement: HTMLElement,
 	) {
+		youtubeControllerRef.current?.pauseForWordLookup();
 		setNotice(null);
 		await selection.select(
 			sentence.sentenceId,
@@ -149,6 +173,52 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 			anchorElement,
 		);
 	}
+
+	function handleOpenSiblingPart(
+		part: YoutubeBookPartLink,
+		markCurrentDone: boolean,
+	) {
+		if (!scrollDetail) return;
+		if (markCurrentDone && place.ground) {
+			void setDone({
+				scrollId: scrollDetail.scrollId,
+				visitorId,
+				done: true,
+			});
+		}
+		const targetScroll = {
+			kind: "Scroll" as const,
+			scrollId: part.scrollId,
+			title: part.title,
+		};
+		if (place.line && place.line.length > 0) {
+			place.walk(place.line.length - 1, [targetScroll]);
+		} else {
+			place.walk(0, [targetScroll]);
+		}
+	}
+
+	const openSiblingRef = useRef(handleOpenSiblingPart);
+	openSiblingRef.current = handleOpenSiblingPart;
+	const siblingParts = scrollDetail?.siblingParts;
+	const activeScrollId = scrollDetail?.scrollId;
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- publishes active book chapter list to the top bar's Location Popover while mounted
+	useEffect(() => {
+		if (
+			!place.ground ||
+			!activeScrollId ||
+			!siblingParts ||
+			siblingParts.length <= 1
+		) {
+			return;
+		}
+		setChapterMenu({
+			currentScrollId: activeScrollId,
+			parts: siblingParts,
+			onSelectPart: (part) => openSiblingRef.current(part, false),
+		});
+		return () => setChapterMenu(null);
+	}, [activeScrollId, place.ground, setChapterMenu, siblingParts]);
 
 	async function handleSegmentText() {
 		if (!scrollDetail) return;
@@ -210,6 +280,41 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 					isSegmenting={segmentText.isPending}
 					onSegmentText={() => void handleSegmentText()}
 					readerRef={reader}
+					sentenceElementsRef={sentenceElementsRef}
+					activePlaybackSentenceId={activePlaybackSentenceId}
+					isPlaybackPlaying={isPlaybackPlaying}
+					onSeekSentence={
+						scrollDetail.media?.kind === "youtube"
+							? (startMs) =>
+									youtubeControllerRef.current?.seekToMs(
+										startMs,
+									)
+							: undefined
+					}
+					companionMedia={
+						scrollDetail.media?.kind === "youtube" ? (
+							<YoutubePlayerDock
+								scrollId={scrollDetail.scrollId}
+								media={scrollDetail.media}
+								sentences={sentences}
+								pageTimeSpans={scrollDetail.pageTimeSpans}
+								siblingParts={scrollDetail.siblingParts}
+								activeSentenceId={activePlaybackSentenceId}
+								deckOpen={
+									selection.selectedSegmentKey !== null ||
+									place.covered
+								}
+								onActiveSentenceChange={
+									setActivePlaybackSentenceId
+								}
+								onPlayingChange={setIsPlaybackPlaying}
+								onEnsurePositionLoaded={pages?.jumpToPosition}
+								onOpenSiblingPart={handleOpenSiblingPart}
+								sentenceElementsRef={sentenceElementsRef}
+								controllerRef={youtubeControllerRef}
+							/>
+						) : null
+					}
 					leadIn={(sentence) => {
 						const folio = openings.get(sentence.sentenceId);
 						return folio ? <FolioRequest folio={folio} /> : null;
@@ -228,56 +333,6 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 	);
 }
 
-/** Where Go to source lands in a Scroll: one occurrence's Sentence and members. */
-type OccurrenceFocus = {
-	readonly sentenceId: string;
-	readonly memberSegmentIndices: readonly number[];
-};
-
-/**
- * The occurrence a Scroll Cover pushed by Go to source lands on, looked up
- * apart from the Scroll so the Scroll query keeps its identity, with its
- * Sentence's position: undefined while it is looked up. One that no
- * longer resolves is reported once, and the Scroll reads from its start.
- */
-function useOccurrenceFocus(
-	scrollId: string,
-	attestationId: string | null,
-	onMissing: () => void,
-): {
-	readonly occurrence: OccurrenceFocus | null;
-	readonly position: number | null | undefined;
-} {
-	const focusQuery = useQuery(
-		convexQuery(
-			api.scrollViews.occurrenceFocus,
-			attestationId ? { scrollId, attestationId } : "skip",
-		),
-	);
-	const focus = focusQuery.data;
-	const reported = useRef(false);
-	const latestOnMissing = useRef(onMissing);
-	latestOnMissing.current = onMissing;
-	useEffect(() => {
-		if (focus?.kind !== "Missing" || reported.current) return;
-		reported.current = true;
-		latestOnMissing.current();
-	}, [focus]);
-	if (focus?.kind === "Occurrence")
-		return {
-			occurrence: {
-				sentenceId: focus.sentenceId,
-				memberSegmentIndices: focus.memberSegmentIndices,
-			},
-			position: focus.position,
-		};
-	// Still looked up, unless the lookup failed: then it lands nowhere.
-	return {
-		occurrence: null,
-		position: focus === undefined && !focusQuery.error ? undefined : null,
-	};
-}
-
 export function ScrollPresentation({
 	language,
 	sentences,
@@ -291,6 +346,11 @@ export function ScrollPresentation({
 	isSegmenting = false,
 	onSegmentText,
 	readerRef,
+	sentenceElementsRef,
+	activePlaybackSentenceId = null,
+	isPlaybackPlaying = false,
+	onSeekSentence,
+	companionMedia = null,
 	leadIn,
 	end = null,
 }: {
@@ -311,52 +371,78 @@ export function ScrollPresentation({
 	readonly isSegmenting?: boolean;
 	readonly onSegmentText?: () => void;
 	readonly readerRef?: Ref<HTMLDivElement>;
+	readonly sentenceElementsRef?: RefObject<Map<string, HTMLParagraphElement>>;
+	readonly activePlaybackSentenceId?: string | null;
+	readonly isPlaybackPlaying?: boolean;
+	readonly onSeekSentence?: (startMs: number) => void;
+	/** Synced media companion (sticky side column on wide panes, stacked top dock on narrow). */
+	readonly companionMedia?: ReactNode;
 	/** What opens the paragraph a Sentence starts, such as a book passage's control. */
 	readonly leadIn?: (sentence: SentenceView) => ReactNode;
 	/** What follows the last Sentence, such as the way on to the next Scroll. */
 	readonly end?: ReactNode;
 }) {
+	const proseBody = (
+		<>
+			<SentenceList
+				language={language}
+				sentences={sentences}
+				sceneBreaks={sceneBreaks}
+				selectedSegmentKey={selectedSegmentKey}
+				onSegmentClick={onSegmentClick}
+				focus={focus}
+				sentenceElementsRef={sentenceElementsRef}
+				activePlaybackSentenceId={activePlaybackSentenceId}
+				isPlaybackPlaying={isPlaybackPlaying}
+				onSeekSentence={onSeekSentence}
+				leadIn={leadIn}
+			/>
+			{showSegmentAction ? (
+				<div className="mt-8">
+					<Button
+						type="button"
+						disabled={isSegmenting}
+						onClick={onSegmentText}
+					>
+						<BookOpenIcon data-icon="inline-start" />
+						{isSegmenting ? "Splitting…" : "Split into segments"}
+					</Button>
+				</div>
+			) : null}
+
+			{notice ? (
+				<ReaderStatus aria-live="polite">{notice}</ReaderStatus>
+			) : null}
+			{error ? (
+				<ReaderStatus role="alert" className="text-destructive">
+					{error}
+				</ReaderStatus>
+			) : null}
+			{end}
+		</>
+	);
+
 	return (
 		<div
 			ref={readerRef}
 			data-slot="text-reader"
-			className="w-full min-h-full flex-auto bg-paper text-ink [overflow-anchor:none] motion-reduce:[&_*]:transition-none"
+			className="@container w-full min-h-full flex-auto bg-paper text-ink [overflow-anchor:none] motion-reduce:[&_*]:transition-none"
 		>
-			<div className={READER_BODY_CLASS} style={GROUND_COLUMN_STYLE}>
-				<SentenceList
-					language={language}
-					sentences={sentences}
-					sceneBreaks={sceneBreaks}
-					selectedSegmentKey={selectedSegmentKey}
-					onSegmentClick={onSegmentClick}
-					focus={focus}
-					leadIn={leadIn}
-				/>
-				{showSegmentAction ? (
-					<div className="mt-8">
-						<Button
-							type="button"
-							disabled={isSegmenting}
-							onClick={onSegmentText}
-						>
-							<BookOpenIcon data-icon="inline-start" />
-							{isSegmenting
-								? "Splitting…"
-								: "Split into segments"}
-						</Button>
+			{companionMedia ? (
+				<div className={MEDIA_READER_LAYOUT_CLASS}>
+					{companionMedia}
+					<div
+						data-scroll-prose=""
+						className="mx-auto w-full px-2.5 pt-3 @min-[30rem]:max-w-[46.5rem] @min-[30rem]:px-6 @min-[30rem]:pt-5 @min-[58rem]:order-1 @min-[58rem]:mx-0 @min-[58rem]:max-w-none @min-[58rem]:px-0 @min-[58rem]:pt-0"
+					>
+						{proseBody}
 					</div>
-				) : null}
-
-				{notice ? (
-					<ReaderStatus aria-live="polite">{notice}</ReaderStatus>
-				) : null}
-				{error ? (
-					<ReaderStatus role="alert" className="text-destructive">
-						{error}
-					</ReaderStatus>
-				) : null}
-				{end}
-			</div>
+				</div>
+			) : (
+				<div className={READER_BODY_CLASS} style={GROUND_COLUMN_STYLE}>
+					{proseBody}
+				</div>
+			)}
 		</div>
 	);
 }
@@ -377,6 +463,10 @@ export function SentenceList({
 	selectedSegmentKey,
 	onSegmentClick,
 	focus = null,
+	sentenceElementsRef,
+	activePlaybackSentenceId = null,
+	isPlaybackPlaying = false,
+	onSeekSentence,
 	leadIn,
 }: {
 	language?: ScrollLanguage;
@@ -393,16 +483,22 @@ export function SentenceList({
 	) => Promise<void>;
 	/** The occurrence Go to source lands on: its Sentence is scrolled to once, its members lit. */
 	focus?: OccurrenceFocus | null;
+	sentenceElementsRef?: RefObject<Map<string, HTMLParagraphElement>>;
+	activePlaybackSentenceId?: string | null;
+	isPlaybackPlaying?: boolean;
+	onSeekSentence?: (startMs: number) => void;
 }) {
-	const tts = useTtsPlayer();
-	const sentenceElements = useRef(new Map<string, HTMLParagraphElement>());
+	const localSentenceElements = useRef(
+		new Map<string, HTMLParagraphElement>(),
+	);
+	const sentenceElements = sentenceElementsRef ?? localSentenceElements;
 	const focusSentenceId = focus?.sentenceId ?? null;
 	const landed = useRef<string | null>(null);
 	const breaks = new Set(sceneBreaks);
-	const drawn = new Set<number>();
 
 	/* a book's page with the Sentence may come in after the focus */
 	const sentenceCount = sentences.length;
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- scrolls once to the target occurrence Sentence after its page mounts
 	useEffect(() => {
 		if (
 			!focusSentenceId ||
@@ -434,176 +530,42 @@ export function SentenceList({
 		? scrollLanguage
 		: undefined;
 
-	return (
-		<article
-			className={`space-y-7 ${READER_PROSE_CLASS} @max-md:space-y-6 @max-md:text-base`}
-			aria-label="Text"
-			lang={scrollLanguage}
-			dir={scrollLanguage ? dirOf(scrollLanguage) : undefined}
-		>
-			{paragraphsOf(sentences).map((paragraph) => {
-				const paragraphLanguage = paragraph.find(
-					(sentence) =>
-						sentence.language && sentence.language !== "other",
-				)?.language;
-				return (
-					<section
-						key={paragraph[0].sentenceId}
-						lang={paragraphLanguage}
-						dir={
-							paragraphLanguage
-								? dirOf(paragraphLanguage)
-								: undefined
-						}
-					>
-						{sceneBreakBefore(paragraph[0], breaks, drawn) ? (
-							<SceneBreak />
-						) : null}
-						{leadIn?.(paragraph[0])}
-						{paragraph[0].heading ? (
-							<h2 className="mb-2 text-base font-semibold tracking-normal">
-								{paragraph[0].heading}
-							</h2>
-						) : null}
-						{paragraph.map((sentence, index) => {
-							const lang =
-								sentence.language &&
-								sentence.language !== "other"
-									? sentence.language
-									: scrollTargetLanguage;
-							const speakLang =
-								tts.available &&
-								!sentence.plain &&
-								lang &&
-								isTtsLanguage(lang) &&
-								sentence.stitchedText.trim().length > 0
-									? lang
-									: null;
-							const sentenceNode = (
-								<ReaderSentence
-									sentence={sentence}
-									scrollTargetLanguage={scrollTargetLanguage}
-									selectedSegmentKey={selectedSegmentKey}
-									focusMemberIndices={
-										sentence.sentenceId === focusSentenceId
-											? focus?.memberSegmentIndices
-											: undefined
-									}
-									onSegmentClick={onSegmentClick}
-									className="text-reader__sentence inline"
-									onSentenceElement={(element) => {
-										if (element) {
-											sentenceElements.current.set(
-												sentence.sentenceId,
-												element,
-											);
-										} else {
-											sentenceElements.current.delete(
-												sentence.sentenceId,
-											);
-										}
-									}}
-								/>
-							);
-							return (
-								<Fragment key={sentence.sentenceId}>
-									{index > 0 ? " " : null}
-									{speakLang ? (
-										<div className="group/s inline">
-											{sentenceNode}
-											<SentenceAudioButton
-												language={speakLang}
-												text={sentence.stitchedText}
-												tts={tts}
-											/>
-										</div>
-									) : (
-										sentenceNode
-									)}
-								</Fragment>
-							);
-						})}
-					</section>
-				);
-			})}
-			{tts.status === "error" &&
-			tts.error &&
-			tts.activeScope === "sentence" ? (
-				<p role="status" className="text-xs text-destructive">
-					{tts.error}
-				</p>
-			) : null}
-		</article>
-	);
-}
+	if (onSeekSentence) {
+		return (
+			<TimedTranscriptList
+				sentences={sentences}
+				breaks={breaks}
+				proseClassName={READER_PROSE_CLASS}
+				scrollLanguage={scrollLanguage}
+				scrollTargetLanguage={scrollTargetLanguage}
+				selectedSegmentKey={selectedSegmentKey}
+				focus={focus}
+				focusSentenceId={focusSentenceId}
+				activePlaybackSentenceId={activePlaybackSentenceId}
+				isPlaybackPlaying={isPlaybackPlaying}
+				sentenceElements={sentenceElements}
+				onSegmentClick={onSegmentClick}
+				onSeekSentence={onSeekSentence}
+				leadIn={leadIn}
+			/>
+		);
+	}
 
-/**
- * Whether a Scene Break stands before this paragraph, drawn once even when
- * the paragraph's Sentences come as several runs.
- */
-function sceneBreakBefore(
-	first: SentenceView,
-	breaks: ReadonlySet<number>,
-	drawn: Set<number>,
-): boolean {
-	const { paragraph } = first;
-	if (
-		paragraph === undefined ||
-		!breaks.has(paragraph) ||
-		drawn.has(paragraph)
-	)
-		return false;
-	drawn.add(paragraph);
-	return true;
-}
-
-/** A Scene Break: a row of stars between two stretches of a Scroll. */
-function SceneBreak() {
 	return (
-		<hr
-			data-slot="scene-break"
-			className="mb-7 h-auto border-0 text-center text-base leading-none text-ink-muted before:ps-[0.5em] before:tracking-[0.5em] before:content-['*_*_*'] @max-md:mb-6"
+		<ProseSentenceList
+			sentences={sentences}
+			breaks={breaks}
+			proseClassName={READER_PROSE_CLASS}
+			scrollLanguage={scrollLanguage}
+			scrollTargetLanguage={scrollTargetLanguage}
+			selectedSegmentKey={selectedSegmentKey}
+			focus={focus}
+			focusSentenceId={focusSentenceId}
+			sentenceElements={sentenceElements}
+			onSegmentClick={onSegmentClick}
+			leadIn={leadIn}
 		/>
 	);
-}
-
-/**
- * Scrolls the Sheet's own scroller, and only it, so the Sentence sits in
- * its middle; nothing around the Sheet moves.
- */
-function centerInScroller(sentence: HTMLElement): void {
-	const scroller = sentence.closest<HTMLElement>("[data-scroller]");
-	if (!scroller) {
-		sentence.scrollIntoView({ block: "center", behavior: "auto" });
-		return;
-	}
-	const frame = scroller.getBoundingClientRect();
-	const box = sentence.getBoundingClientRect();
-	scroller.scrollTop += box.top - frame.top - (frame.height - box.height) / 2;
-}
-
-type Paragraph = readonly [SentenceView, ...SentenceView[]];
-
-/**
- * Consecutive Sentences sharing a paragraph, in order. A Sentence opening
- * under a heading starts a paragraph of its own.
- */
-function paragraphsOf(sentences: readonly SentenceView[]): Paragraph[] {
-	const paragraphs: Paragraph[] = [];
-	let current: [SentenceView, ...SentenceView[]] | undefined;
-	for (const sentence of sentences) {
-		if (
-			current &&
-			sentence.paragraph === current[0].paragraph &&
-			!sentence.heading
-		) {
-			current.push(sentence);
-		} else {
-			current = [sentence];
-			paragraphs.push(current);
-		}
-	}
-	return paragraphs;
 }
 
 /** The reading column before its sentences arrive: two passages of bones set on the passage leading. */

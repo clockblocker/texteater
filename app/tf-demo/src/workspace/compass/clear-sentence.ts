@@ -330,9 +330,22 @@ export function clearSentence(
 	const sentenceSpan = sentence ? spanOf(sentence) : unitSpan;
 	const lineHeight = estimateLineHeight(segment, sentence, segmentSpan);
 	const scrollerRect = scroller.getBoundingClientRect();
+	const stickyHeader = scroller.querySelector<HTMLElement>(
+		"[data-sticky-header]",
+	);
+	const stickyRect = stickyHeader?.getBoundingClientRect();
+	const segmentRect = segment.getBoundingClientRect();
+	const overlapsHorizontally =
+		stickyRect !== undefined &&
+		stickyRect.height > 0 &&
+		stickyRect.left < segmentRect.right &&
+		stickyRect.right > segmentRect.left;
+	const effectiveTop = overlapsHorizontally
+		? Math.max(scrollerRect.top, stickyRect.bottom)
+		: scrollerRect.top;
 
 	const delta = clearScrollDelta({
-		scrollerTop: scrollerRect.top,
+		scrollerTop: effectiveTop,
 		deckTop,
 		segment: segmentSpan,
 		unit: unitSpan,

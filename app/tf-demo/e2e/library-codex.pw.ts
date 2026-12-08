@@ -86,7 +86,7 @@ test("a nested book: Library, Codex, status, next across Sections, and back down
 		.locator("[data-codex-entry='Section']")
 		.filter({ hasText: "Die lange Reise" })
 		.click();
-	await expectTrail(page, ["Menu", "Library", "Die lange Reise"]);
+	await expectTrail(page, ["Library", "Die lange Reise"]);
 	await expect(entry(page, "Teil 1")).toHaveAttribute(
 		"data-status",
 		"NotStarted",
@@ -100,10 +100,9 @@ test("a nested book: Library, Codex, status, next across Sections, and back down
 
 	/* a pick steps one rung up the line */
 	await entry(page, "Teil 1").click();
-	await expectTrail(page, ["Menu", "Library", "Die lange Reise", "Teil 1"]);
+	await expectTrail(page, ["Library", "Die lange Reise", "Teil 1"]);
 	await entry(page, "Kapitel 2").click();
 	await expectTrail(page, [
-		"Menu",
 		"Library",
 		"Die lange Reise",
 		"Teil 1",
@@ -116,7 +115,6 @@ test("a nested book: Library, Codex, status, next across Sections, and back down
 	/* next crosses out of Teil 1, into Teil 2 and down into Abschnitt A */
 	await end.getByRole("button", { name: /^Next: Kapitel 3/ }).click();
 	await expectTrail(page, [
-		"Menu",
 		"Library",
 		"Die lange Reise",
 		"Teil 2",
@@ -131,7 +129,6 @@ test("a nested book: Library, Codex, status, next across Sections, and back down
 	   the browser's Back does what ← does (tf-demo ADR 0015) */
 	await page.goBack();
 	await expectTrail(page, [
-		"Menu",
 		"Library",
 		"Die lange Reise",
 		"Teil 2",

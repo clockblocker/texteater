@@ -28,6 +28,8 @@ export type SubjectView<S> = {
 	readonly place: Place;
 	/** A Ground fills its Pane; its Heading folds shut into the Pane bar. */
 	readonly ground: boolean;
+	/** Whether another Sheet (a Cover) sits on top of this Sheet. */
+	readonly covered: boolean;
 	/** The selection this Sheet's Deck was dealt for, to light in its Segments. */
 	readonly lit: string | null;
 	/**

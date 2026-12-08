@@ -29,9 +29,9 @@ test("the URL spells the Ground line: the Library is its first selection and Set
 }) => {
 	await page.goto("/library");
 	await expect(page).toHaveURL("/library");
-	await expect(trail(page)).toHaveText(/Menu\s*›\s*Library/i);
+	await expect(trail(page)).toHaveText(/^Library$/i);
 	await expect(page.getByRole("heading", { name: "Library" })).toBeVisible();
-	/* the sidebar keeps only the development Playground link */
+	/* the workspace never mounts a shell sidebar */
 	await expect(page.getByRole("navigation", { name: "Primary" })).toHaveCount(
 		0,
 	);
@@ -45,7 +45,7 @@ test("the URL spells the Ground line: the Library is its first selection and Set
 	await expect(menu).toHaveText(["Library", "Settings"]);
 
 	await menu.filter({ hasText: "Settings" }).click();
-	await expect(trail(page)).toHaveText(/Menu\s*›\s*Settings/i);
+	await expect(trail(page)).toHaveText(/^Settings$/i);
 	await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
 	await expect(page).toHaveURL("/settings");
 
@@ -233,7 +233,7 @@ test("Go to source pushes the Scroll as a Cover at its Sentence; Back retraces t
 	await rootedPane(page)
 		.getByRole("button", { name: "Back to Library" })
 		.click();
-	await expect(trail(page)).toHaveText(/Menu\s*›\s*Library/i);
+	await expect(trail(page)).toHaveText(/^Library$/i);
 });
 
 test("the Scroll's Segments stay hoverable after a dismissive click sweeps the Deck", async ({

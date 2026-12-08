@@ -307,7 +307,8 @@ test("submitLink stores the article as one Scroll private to its Visitor, with i
 			visitorId,
 		});
 	const result = await submit("visitor-1");
-	if (result.status !== "Accepted") throw new Error(JSON.stringify(result));
+	if (result.status !== "Accepted" || !("scrollId" in result))
+		throw new Error(JSON.stringify(result));
 	expect(result.title).toBe("Die Fähre fährt wieder");
 
 	const scroll = await t.run((ctx) => ctx.db.get(result.scrollId));
@@ -345,9 +346,9 @@ test("submitLink stores the article as one Scroll private to its Visitor, with i
 	expect(pageRequests).toEqual([ARTICLE_URL]);
 	expect(providers.jev.sent.length).toBe(asked);
 	const other = await submit("visitor-2");
-	expect(other.status === "Accepted" && other.scrollId).not.toBe(
-		result.scrollId,
-	);
+	expect(
+		other.status === "Accepted" && "scrollId" in other && other.scrollId,
+	).not.toBe(result.scrollId);
 });
 
 test("submitLink rejects a blocked page before any model work and stores nothing", async () => {

@@ -6,7 +6,9 @@ import {
 	groundOf,
 	isRooted,
 	type Presentation,
+	planNavigation,
 	restingCards,
+	type WorkspaceCommand,
 } from "compass";
 import { clearSentence } from "./clear-sentence";
 import { findSheet, type SheetView, topSheetOf } from "./sheets";
@@ -35,7 +37,18 @@ export function useWorkspaceCommands<S>({
 		run?: () => Promise<unknown>,
 	) => void;
 }) {
-	const { current, dispatch } = workspace;
+	const { current, dispatch, dispatchBatch } = workspace;
+
+	function applyBatch(commands: readonly WorkspaceCommand<S>[]) {
+		if (commands.length === 0) return;
+		if (dispatchBatch) {
+			dispatchBatch(commands);
+			return;
+		}
+		for (const command of commands) {
+			dispatch(command);
+		}
+	}
 
 	/** ← on a Ground: one rung down the line. The rung's Deck leaves with it. */
 	function stepDown(paneId: string) {
@@ -72,6 +85,32 @@ export function useWorkspaceCommands<S>({
 				paneId,
 				to: { kind: "MenuItem", item },
 			});
+		},
+		/** Jump directly to a top-level Menu Item (e.g. Library or Settings) from any rung. */
+		goToMenuItem: (paneId: string, item: string) => {
+			const state = current();
+			const commands = planNavigation(
+				state,
+				paneId,
+				{
+					line: [{ kind: "Menu" }, { kind: "MenuItem", item }],
+					covers: [],
+				},
+				() => false,
+			);
+			applyBatch(commands);
+		},
+		/** Jump directly down a Rooted Pane's line to `targetIndex` (0 = Menu, 1 = MenuItem, …). */
+		jumpToRung: (paneId: string, targetIndex: number) => {
+			const pane = findPane(current().layout, paneId);
+			if (!pane || !isRooted(pane) || pane.covers.length > 0) return;
+			if (targetIndex < 0 || targetIndex >= pane.line.length - 1) return;
+			const commands: WorkspaceCommand<S>[] = [];
+			for (let i = pane.line.length - 1; i > targetIndex; i -= 1) {
+				const rung = pane.line[i];
+				if (rung) commands.push({ type: "GoBack", sheetId: rung.id });
+			}
+			applyBatch(commands);
 		},
 		/** A Menu Item's selection: it is the Ground's content now. */
 		select: (paneId: string, subject: S) => {

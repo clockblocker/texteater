@@ -21,6 +21,27 @@ const folioStateValidator = v.union(
 	v.literal("Failed"),
 );
 
+/** Synced video/audio media paired with a video book Section. */
+export const sectionMediaValidator = v.object({
+	kind: v.literal("youtube"),
+	videoId: v.string(),
+	channelTitle: v.optional(v.string()),
+	captionTrack: v.optional(v.string()),
+	durationMs: v.optional(v.number()),
+});
+
+/** Synced video/audio media paired with one Scroll (loose or a book chapter). */
+export const scrollMediaValidator = sectionMediaValidator.extend({
+	partStartMs: v.optional(v.number()),
+	partEndMs: v.optional(v.number()),
+});
+
+/** Playback time span in milliseconds for a timed Sentence. */
+export const sentenceTimeSpanValidator = v.object({
+	startMs: v.number(),
+	endMs: v.number(),
+});
+
 /**
  * The Library and its text: intake runs, Sections, Scrolls, hidden Definition
  * Texts, Sentences and Segments.
@@ -50,6 +71,8 @@ export const scrollTables = {
 		submissionKey: v.optional(v.string()),
 		/** The submitted file, kept as the Original (#1191); on a top Section only. */
 		originalId: v.optional(v.id("_storage")),
+		/** Synced media source on a video book's top Section (#1183). */
+		media: v.optional(sectionMediaValidator),
 	})
 		.index("by_placement", ["placement.sectionId", "placement.order"])
 		.index("by_submission_key", ["submissionKey"]),
@@ -73,6 +96,11 @@ export const scrollTables = {
 		link: v.optional(
 			v.object({ url: v.string(), originalId: v.id("_storage") }),
 		),
+		/**
+		 * Synced video/audio media paired with this Scroll (e.g. a YouTube
+		 * transcript book chapter or loose video, #1183).
+		 */
+		media: v.optional(scrollMediaValidator),
 		/**
 		 * The Scroll's Extracted Text, Dumgen's `Scroll` (checked with
 		 * `parseScroll` when read): what intake re-runs from. Absent for a
@@ -167,6 +195,11 @@ export const scrollTables = {
 		 * it stores no units, and the reader shows it as not segmented.
 		 */
 		segmentationFailed: v.optional(v.literal(true)),
+		/**
+		 * Synced playback span in milliseconds for media-backed Scrolls
+		 * (e.g. YouTube transcripts, #1183).
+		 */
+		timeSpan: v.optional(sentenceTimeSpanValidator),
 	})
 		.index("by_segmented_sentence_id", ["segmentedSentenceId"])
 		.index("by_scroll_id_and_position", ["scrollId", "position"]),

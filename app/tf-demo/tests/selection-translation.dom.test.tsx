@@ -15,6 +15,7 @@ import {
 	type ReaderSentenceData,
 } from "../src/views/reader-sentence";
 import {
+	captureReaderSelection,
 	isTranslateSelectionShortcut,
 	placeSelectionGloss,
 } from "../src/views/selection-gloss-geometry";
@@ -345,4 +346,47 @@ test("Opt+T opens loading gloss immediately, renders translation, caches repeat 
 	expect(
 		document.body.querySelector('[data-slot="selection-gloss"]'),
 	).toBeNull();
+});
+
+test("cross-row selection across timed transcript cue rows excludes gutter timestamp buttons", () => {
+	const root = document.createElement("div");
+	root.innerHTML = `
+		<article data-transcript="timed">
+			<div data-slot="transcript-cue">
+				<button type="button" data-slot="sentence-seek-button">6:06</button>
+				<p data-sentence="s1"><span>Die stehen seit 1961.</span></p>
+			</div>
+			<div data-slot="transcript-cue">
+				<button type="button" data-slot="sentence-seek-button">6:16</button>
+				<p data-sentence="s2"><span>Mallorca.</span></p>
+			</div>
+		</article>
+	`;
+	document.body.appendChild(root);
+	try {
+		const s1Text = root.querySelector(
+			'[data-sentence="s1"] span',
+		)?.firstChild;
+		const s2Text = root.querySelector(
+			'[data-sentence="s2"] span',
+		)?.firstChild;
+		if (!s1Text || !s2Text) throw new Error("Missing text nodes");
+		const range = document.createRange();
+		range.setStart(s1Text, 4);
+		range.setEnd(s2Text, 8);
+		const selection = window.getSelection();
+		selection?.removeAllRanges();
+		selection?.addRange(range);
+
+		const captured = captureReaderSelection(root);
+		expect(captured).not.toBeNull();
+		expect(captured?.startSentenceId).toBe("s1");
+		expect(captured?.endSentenceId).toBe("s2");
+		expect(captured?.selectedText).toBe("stehen seit 1961. Mallorca");
+		expect(captured?.selectedText).not.toContain("6:16");
+		expect(captured?.highlightRanges).toHaveLength(2);
+	} finally {
+		window.getSelection()?.removeAllRanges();
+		root.remove();
+	}
 });

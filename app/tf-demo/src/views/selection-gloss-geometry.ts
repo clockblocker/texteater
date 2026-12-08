@@ -2,6 +2,8 @@ import { type Box, lineBoxes } from "@/views/pen-strokes";
 
 export type CapturedSelection = {
 	readonly range: Range;
+	/** Per-`[data-sentence]` sub-ranges clamped strictly to prose (excludes gutter chrome). */
+	readonly highlightRanges: readonly Range[];
 	readonly startSentenceId: string;
 	readonly endSentenceId: string;
 	readonly startOffset: number;
@@ -82,6 +84,47 @@ function textOffsetWithin(
 	}
 }
 
+function clampRangeToSentence(
+	sentenceEl: HTMLElement,
+	range: Range,
+): Range | null {
+	try {
+		const sub = document.createRange();
+		if (sentenceEl.contains(range.startContainer)) {
+			sub.setStart(range.startContainer, range.startOffset);
+		} else {
+			sub.setStart(sentenceEl, 0);
+		}
+		if (sentenceEl.contains(range.endContainer)) {
+			sub.setEnd(range.endContainer, range.endOffset);
+		} else {
+			sub.setEnd(sentenceEl, sentenceEl.childNodes.length);
+		}
+		return sub.collapsed ? null : sub;
+	} catch {
+		return null;
+	}
+}
+
+function proseRangesForSelection(
+	root: HTMLElement,
+	range: Range,
+	startSentenceEl: HTMLElement,
+	endSentenceEl: HTMLElement,
+): readonly Range[] {
+	if (startSentenceEl === endSentenceEl) {
+		const clamped = clampRangeToSentence(startSentenceEl, range);
+		return clamped ? [clamped] : [range.cloneRange()];
+	}
+	const intersected = sentenceElementsInRange(root, range);
+	const clamped: Range[] = [];
+	for (const sentenceEl of intersected) {
+		const sub = clampRangeToSentence(sentenceEl, range);
+		if (sub) clamped.push(sub);
+	}
+	return clamped.length > 0 ? clamped : [range.cloneRange()];
+}
+
 /**
  * Captures the current non-collapsed text selection inside `root` along with
  * its enclosing `[data-sentence]` IDs and exact UTF-16 character offsets.
@@ -92,8 +135,8 @@ export function captureReaderSelection(
 	const selection = window.getSelection();
 	if (!selection || selection.rangeCount === 0 || selection.isCollapsed)
 		return null;
-	const selectedText = selection.toString().trim();
-	if (selectedText.length === 0) return null;
+	const rawSelectedText = selection.toString().trim();
+	if (rawSelectedText.length === 0) return null;
 
 	const range = selection.getRangeAt(0);
 	const startElement = elementOf(range.startContainer);
@@ -128,6 +171,18 @@ export function captureReaderSelection(
 	)
 		return null;
 
+	const highlightRanges = proseRangesForSelection(
+		root,
+		range,
+		startSentenceEl,
+		endSentenceEl,
+	);
+	const proseText = highlightRanges
+		.map((sub) => sub.toString().trim())
+		.filter((part) => part.length > 0)
+		.join(" ");
+	const selectedText = proseText.length > 0 ? proseText : rawSelectedText;
+
 	const startOffset = textOffsetWithin(
 		startSentenceEl,
 		range.startContainer,
@@ -146,6 +201,7 @@ export function captureReaderSelection(
 
 	return {
 		range: range.cloneRange(),
+		highlightRanges,
 		startSentenceId,
 		endSentenceId,
 		startOffset,
@@ -281,6 +337,7 @@ export function measureSelectionPlacement({
 	root,
 	popover,
 	range,
+	ranges,
 	dir,
 	fallbackSize,
 	gapPx,
@@ -288,11 +345,15 @@ export function measureSelectionPlacement({
 	readonly root: HTMLElement;
 	readonly popover: HTMLElement;
 	readonly range: Range;
+	readonly ranges?: readonly Range[];
 	readonly dir: "ltr" | "rtl";
 	readonly fallbackSize: { readonly width: number; readonly height: number };
 	readonly gapPx?: number;
 }): GlossPlacement | null {
-	const rectList = Array.from(range.getClientRects());
+	const activeRanges = ranges && ranges.length > 0 ? ranges : [range];
+	const rectList = activeRanges.flatMap((sub) =>
+		Array.from(sub.getClientRects()),
+	);
 	const rawRects =
 		rectList.length > 0
 			? rectList.map(boxOf)

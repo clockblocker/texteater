@@ -23,6 +23,10 @@ export type CompassWorkspace<S> = {
 	 */
 	readonly current: () => WorkspaceState<S>;
 	readonly dispatch: (command: WorkspaceCommand<S>) => WorkspaceState<S>;
+	/** Apply a sequence of commands atomically with one atom write. */
+	readonly dispatchBatch?: (
+		commands: readonly WorkspaceCommand<S>[],
+	) => WorkspaceState<S>;
 	/** Start over from `state`. */
 	readonly reset: (state: WorkspaceState<S>) => void;
 };
@@ -40,6 +44,15 @@ export function compassWorkspaceOf<S>(
 			const next = workspaceReducer(registry.get(atom), command);
 			registry.set(atom, next);
 			return next;
+		},
+		dispatchBatch: (commands) => {
+			let state = registry.get(atom);
+			if (commands.length === 0) return state;
+			for (const command of commands) {
+				state = workspaceReducer(state, command);
+			}
+			registry.set(atom, state);
+			return state;
 		},
 		reset: (fresh) => registry.set(atom, fresh),
 	};

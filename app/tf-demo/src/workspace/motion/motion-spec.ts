@@ -378,3 +378,18 @@ export const FLICK_SPEED = 0.6;
  * the finger reads as thrown rather than let go.
  */
 export const TEAR_CATCH_UP = spring(900, 55);
+
+/* -------------------------------------------------------- sentence lift */
+
+/**
+ * Apple-style long-press sentence lift: a taut tactile lift (ζ ≈ 0.87) off
+ * the page, a critically damped contextual menu (ζ ≈ 1.01, zero overshoot),
+ * and brisk asymmetric ease-out exits so dismissal never fights the next tap.
+ */
+export const SENTENCE_LIFT = spring(500, 39);
+export const SENTENCE_LIFT_EXIT = tween(140);
+export const SENTENCE_MENU = spring(540, 47);
+export const SENTENCE_MENU_EXIT = tween(120);
+export const SENTENCE_SCRIM = tween(180);
+export const SENTENCE_SCRIM_EXIT = tween(150);
+export const SENTENCE_REDUCED = tween(140);

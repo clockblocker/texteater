@@ -53,6 +53,7 @@ import type * as model_knowledgeCoverage from "../model/knowledgeCoverage.js";
 import type * as model_knowledgeProductionRuns from "../model/knowledgeProductionRuns.js";
 import type * as model_knowledgeScheduling from "../model/knowledgeScheduling.js";
 import type * as model_lemmaRoutes from "../model/lemmaRoutes.js";
+import type * as model_libraryProjection from "../model/libraryProjection.js";
 import type * as model_occurrenceAttestations from "../model/occurrenceAttestations.js";
 import type * as model_occurrenceCommit from "../model/occurrenceCommit.js";
 import type * as model_ownedRowCleanup from "../model/ownedRowCleanup.js";
@@ -137,6 +138,7 @@ import type * as ttsActions from "../ttsActions.js";
 import type * as valencyAccumulation from "../valencyAccumulation.js";
 import type * as valencyAccumulationActions from "../valencyAccumulationActions.js";
 import type * as visitorEncounters from "../visitorEncounters.js";
+import type * as youtubeIntake from "../youtubeIntake.js";
 
 import type {
   ApiFromModules,
@@ -190,6 +192,7 @@ declare const fullApi: ApiFromModules<{
   "model/knowledgeProductionRuns": typeof model_knowledgeProductionRuns;
   "model/knowledgeScheduling": typeof model_knowledgeScheduling;
   "model/lemmaRoutes": typeof model_lemmaRoutes;
+  "model/libraryProjection": typeof model_libraryProjection;
   "model/occurrenceAttestations": typeof model_occurrenceAttestations;
   "model/occurrenceCommit": typeof model_occurrenceCommit;
   "model/ownedRowCleanup": typeof model_ownedRowCleanup;
@@ -274,6 +277,7 @@ declare const fullApi: ApiFromModules<{
   valencyAccumulation: typeof valencyAccumulation;
   valencyAccumulationActions: typeof valencyAccumulationActions;
   visitorEncounters: typeof visitorEncounters;
+  youtubeIntake: typeof youtubeIntake;
 }>;
 
 /**

@@ -83,7 +83,7 @@ export function PlaygroundView() {
 	};
 
 	return (
-		<div className="flex h-svh min-h-0 flex-col bg-canvas text-ink max-md:h-[calc(100svh-3rem)]">
+		<div className="flex min-h-0 flex-1 flex-col bg-canvas text-ink">
 			<div key={active.key} className="min-h-0 flex-1 overflow-auto">
 				{ENTRY_RENDERERS[active.key](route)}
 			</div>

@@ -1,8 +1,9 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Card, CardContent, Skeleton } from "lego";
-import { BookOpenIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { FunctionReturnType } from "convex/server";
+import { Button, Skeleton } from "lego";
+import { ArrowUpRightIcon, BookOpenIcon, PlayIcon } from "lucide-react";
+import { Fragment, type ReactNode, useId, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { NotFoundView } from "@/views/not-found-view";
@@ -14,16 +15,261 @@ import {
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
 import type { SectionTarget } from "../../shared/navigation";
-import { type CodexEntry, CodexEntryList, entryTarget } from "./codex-entries";
+import {
+	formatDurationMs,
+	youtubeThumbnailUrl,
+	youtubeWatchUrl,
+} from "../../shared/youtube";
+import {
+	CodexTocList,
+	cleanChapterTitle,
+	entryTarget,
+	formatBookLanguageLabel,
+	splitBookTitleByline,
+	splitYoutubeBookHeading,
+} from "./codex-entries";
+
+type CodexData = NonNullable<FunctionReturnType<typeof api.library.codex>>;
+type ScrollPlace = NonNullable<CodexData["lastRead"]>;
+
+function placeTargets(place: ScrollPlace): WorkspaceTarget[] {
+	return [
+		...place.sections.map((section) => ({
+			kind: "Section" as const,
+			sectionId: section.sectionId,
+			title: section.title,
+		})),
+		{
+			kind: "Scroll" as const,
+			scrollId: place.scrollId,
+			title: place.title,
+		},
+	];
+}
+
+function VideoBookCover({ videoId }: { readonly videoId: string }) {
+	const [failed, setFailed] = useState(false);
+	return (
+		<div className="relative aspect-video w-full overflow-hidden rounded-lg bg-raised/65 shadow-card-tail @min-[32rem]:rounded-xl">
+			{failed ? (
+				<div className="flex size-full items-center justify-center text-ink-faint">
+					<PlayIcon
+						className="size-6 translate-x-[0.06em] stroke-[1.5] rtl:-translate-x-[0.06em] rtl:-scale-x-100"
+						aria-hidden="true"
+					/>
+				</div>
+			) : (
+				<img
+					src={youtubeThumbnailUrl(videoId, "hq")}
+					alt=""
+					loading="eager"
+					decoding="async"
+					onError={() => setFailed(true)}
+					className="size-full object-cover object-center"
+				/>
+			)}
+			<span
+				aria-hidden="true"
+				className="pointer-events-none absolute inset-0 rounded-lg ring-1 ring-inset ring-black/10 dark:ring-white/10 @min-[32rem]:rounded-xl"
+			/>
+		</div>
+	);
+}
+
+function HeroMetaLine({ items }: { readonly items: readonly string[] }) {
+	if (items.length === 0) return null;
+	return (
+		<p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[0.8125rem] leading-snug text-ink-muted tabular-nums">
+			{items.map((item, idx) => (
+				<Fragment key={item}>
+					{idx > 0 ? (
+						<span aria-hidden="true" className="text-ink-faint">
+							·
+						</span>
+					) : null}
+					<span>{item}</span>
+				</Fragment>
+			))}
+		</p>
+	);
+}
+
+function PrimaryReadButton({
+	codex,
+	isVideo,
+	onOpen,
+	className,
+}: {
+	readonly codex: CodexData;
+	readonly isVideo: boolean;
+	readonly onOpen: (to: readonly WorkspaceTarget[]) => void;
+	readonly className: string;
+}) {
+	const icon = isVideo ? (
+		<PlayIcon
+			data-icon="inline-start"
+			className="size-3.5 translate-x-[0.06em] fill-current rtl:-translate-x-[0.06em] rtl:-scale-x-100"
+		/>
+	) : (
+		<BookOpenIcon data-icon="inline-start" className="size-4" />
+	);
+
+	if (codex.lastRead && codex.status !== "Done") {
+		const resumePlace = codex.lastRead;
+		const cleanTitle = cleanChapterTitle(resumePlace.title);
+		return (
+			<Button
+				type="button"
+				variant="default"
+				aria-label={`Continue: ${cleanTitle}`}
+				onClick={() => onOpen(placeTargets(resumePlace))}
+				className={className}
+			>
+				{icon}
+				<span>Continue</span>
+				<span className="max-w-[16ch] truncate font-normal text-primary-foreground/75">
+					· {cleanTitle}
+				</span>
+			</Button>
+		);
+	}
+
+	const startPlace = codex.firstScroll;
+	if (!startPlace) return null;
+	const isDone = codex.status === "Done";
+	return (
+		<Button
+			type="button"
+			variant={isDone ? "secondary" : "default"}
+			onClick={() => onOpen(placeTargets(startPlace))}
+			className={className}
+		>
+			{icon}
+			<span>{isDone ? "Read again" : "Start reading"}</span>
+		</Button>
+	);
+}
+
+function VideoBookHero({
+	codex,
+	media,
+	onOpen,
+}: {
+	readonly codex: CodexData;
+	readonly media: NonNullable<CodexData["media"]>;
+	readonly onOpen: (to: readonly WorkspaceTarget[]) => void;
+}) {
+	const { heading, byline } = splitYoutubeBookHeading(
+		codex.title,
+		media.channelTitle,
+	);
+	const durationLabel =
+		media.durationMs !== undefined
+			? formatDurationMs(media.durationMs)
+			: undefined;
+	const partsLabel =
+		codex.entries.length > 0
+			? `${codex.entries.length} ${codex.entries.length === 1 ? "part" : "parts"}`
+			: undefined;
+	const languageLabel = formatBookLanguageLabel(
+		media.captionTrack,
+		codex.language,
+	);
+	const metaItems = [partsLabel, durationLabel, languageLabel].filter(
+		(v): v is string => Boolean(v),
+	);
+
+	return (
+		<header className="grid grid-cols-[8rem_minmax(0,1fr)] items-start gap-x-3.5 gap-y-4 @min-[32rem]:grid-cols-[13.5rem_minmax(0,1fr)] @min-[32rem]:gap-x-6 @min-[32rem]:gap-y-0">
+			<div className="col-start-1 row-start-1 @min-[32rem]:row-span-2">
+				<VideoBookCover key={media.videoId} videoId={media.videoId} />
+			</div>
+
+			<div className="col-start-2 row-start-1 flex min-w-0 flex-col">
+				<h1 className="text-[1.25rem] leading-[1.2] font-semibold tracking-[-0.02em] text-ink text-balance @min-[32rem]:text-[1.625rem] @min-[32rem]:leading-[1.15] @min-[32rem]:tracking-[-0.025em]">
+					<bdi>{heading}</bdi>
+				</h1>
+				{byline ? (
+					<p className="mt-1 truncate text-sm leading-snug font-medium text-ink-soft">
+						<bdi>{byline}</bdi>
+					</p>
+				) : null}
+				<HeroMetaLine items={metaItems} />
+			</div>
+
+			<div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 @min-[32rem]:col-span-1 @min-[32rem]:col-start-2 @min-[32rem]:mt-4">
+				<PrimaryReadButton
+					codex={codex}
+					isVideo
+					onOpen={onOpen}
+					className="h-10 flex-1 rounded-lg px-4 [@media(pointer:coarse)]:h-11 @min-[32rem]:h-9 @min-[32rem]:flex-initial @min-[32rem]:px-3.5"
+				/>
+				<a
+					href={youtubeWatchUrl(media.videoId)}
+					target="_blank"
+					rel="noopener noreferrer"
+					aria-label="Watch on YouTube"
+					className="inline-flex h-10 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-lg border border-line/75 bg-transparent px-3.5 text-sm font-medium text-ink-muted transition-[background-color,color,border-color,transform] duration-150 ease-out active:scale-[0.96] active:bg-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 motion-reduce:transition-none [@media(pointer:coarse)]:h-11 @min-[32rem]:h-9 @min-[32rem]:px-3 [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised/60 [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+				>
+					<span>YouTube</span>
+					<ArrowUpRightIcon
+						className="size-3.5 text-ink-faint rtl:-scale-x-100"
+						aria-hidden="true"
+					/>
+				</a>
+			</div>
+		</header>
+	);
+}
+
+function TextBookHero({
+	codex,
+	onOpen,
+}: {
+	readonly codex: CodexData;
+	readonly onOpen: (to: readonly WorkspaceTarget[]) => void;
+}) {
+	const { primary, byline } = splitBookTitleByline(codex.title);
+	const chaptersLabel =
+		codex.scrollCount > 0
+			? `${codex.scrollCount} ${codex.scrollCount === 1 ? "chapter" : "chapters"}`
+			: undefined;
+	const languageLabel = formatBookLanguageLabel(undefined, codex.language);
+	const metaItems = [chaptersLabel, languageLabel].filter((v): v is string =>
+		Boolean(v),
+	);
+
+	return (
+		<header className="flex flex-col gap-3.5">
+			<div>
+				<h1 className="text-[1.5rem] leading-[1.15] font-semibold tracking-[-0.025em] text-ink text-balance @min-[32rem]:text-[1.75rem]">
+					<bdi>{primary}</bdi>
+				</h1>
+				{byline ? (
+					<p className="mt-1 text-sm leading-snug font-medium text-ink-soft">
+						<bdi>{byline}</bdi>
+					</p>
+				) : null}
+				<HeroMetaLine items={metaItems} />
+			</div>
+			<PrimaryReadButton
+				codex={codex}
+				isVideo={false}
+				onOpen={onOpen}
+				className="h-10 self-start rounded-lg px-4 [@media(pointer:coarse)]:h-11 @min-[32rem]:h-9 @min-[32rem]:px-3.5"
+			/>
+		</header>
+	);
+}
 
 /**
- * A Section's Codex: its Sections and Scrolls in order, each with the
- * Learner's status, and the last one read under it to continue from. On a
- * Rooted Ground a pick is the line's next rung, so ← comes back here;
- * anywhere else it opens as a Cover.
+ * A Section's Codex: an editorial book hero and hairline-divided Table of
+ * Contents. On a Rooted Ground a pick is the line's next rung, so ← returns
+ * here; anywhere else it opens as a Cover.
  */
 export function CodexView({ target }: { target: SectionTarget }) {
 	const visitorId = useAnonymousVisitorId();
+	const tocHeadingId = useId();
 	const { follow } = useWorkspaceInteraction();
 	const place = useGroundPlace();
 	const codexQuery = useQuery(
@@ -55,53 +301,76 @@ export function CodexView({ target }: { target: SectionTarget }) {
 			/>
 		);
 	}
-	const lastRead = codex.lastRead;
+
+	const youtubeMedia =
+		codex.media?.kind === "youtube" ? codex.media : undefined;
+	const showProgress = codex.scrollCount > 0 && codex.doneScrolls > 0;
+	const progressPct = showProgress
+		? Math.min(
+				100,
+				Math.round((codex.doneScrolls / codex.scrollCount) * 100),
+			)
+		: 0;
+	const activeEntryId =
+		codex.status === "Done"
+			? null
+			: (codex.lastRead?.sections[0]?.sectionId ??
+				codex.lastRead?.scrollId ??
+				null);
 
 	return (
 		<CodexColumn>
-			<header className="flex flex-col gap-3">
-				<h1 className="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-					{codex.title}
-				</h1>
-				{lastRead && codex.status !== "Done" ? (
-					<div>
-						<Button
-							type="button"
-							variant="secondary"
-							onClick={() =>
-								open([
-									...lastRead.sections.map(
-										({ sectionId, title }) => ({
-											kind: "Section" as const,
-											sectionId,
-											title,
-										}),
-									),
-									{
-										kind: "Scroll",
-										scrollId: lastRead.scrollId,
-										title: lastRead.title,
-									},
-								])
-							}
-						>
-							<BookOpenIcon data-icon="inline-start" />
-							Continue: {lastRead.title}
-						</Button>
-					</div>
-				) : null}
-			</header>
-			{codex.entries.length > 0 ? (
-				<CodexEntryList
-					entries={codex.entries}
-					onOpen={(entry: CodexEntry) => open([entryTarget(entry)])}
+			{youtubeMedia ? (
+				<VideoBookHero
+					codex={codex}
+					media={youtubeMedia}
+					onOpen={open}
 				/>
 			) : (
-				<Card size="sm">
-					<CardContent className="py-3 text-ink-muted">
-						<p className="text-pretty">Nothing here yet.</p>
-					</CardContent>
-				</Card>
+				<TextBookHero codex={codex} onOpen={open} />
+			)}
+
+			{codex.entries.length > 0 ? (
+				<section
+					aria-labelledby={tocHeadingId}
+					className="flex flex-col"
+				>
+					<div className="mb-2.5 flex items-baseline justify-between gap-4">
+						<h2
+							id={tocHeadingId}
+							className="text-[0.6875rem] leading-none font-semibold tracking-[0.08em] text-ink-faint uppercase select-none"
+						>
+							{youtubeMedia ? "Parts" : "Contents"}
+						</h2>
+						{showProgress ? (
+							<span className="font-mono text-xs tabular-nums text-ink-muted">
+								{codex.status === "Done"
+									? "Completed"
+									: `${codex.doneScrolls} of ${codex.scrollCount} done`}
+							</span>
+						) : null}
+					</div>
+					{showProgress ? (
+						<div
+							aria-hidden="true"
+							className="mb-1 h-0.5 w-full overflow-hidden rounded-full bg-hairline"
+						>
+							<div
+								className="h-full rounded-full bg-link/75 transition-[width] duration-300 ease-out"
+								style={{ width: `${progressPct}%` }}
+							/>
+						</div>
+					) : null}
+					<CodexTocList
+						entries={codex.entries}
+						activeEntryId={activeEntryId}
+						onOpen={(entry) => open([entryTarget(entry)])}
+					/>
+				</section>
+			) : (
+				<p className="text-sm text-ink-muted text-pretty">
+					Nothing in this section yet.
+				</p>
 			)}
 		</CodexColumn>
 	);
@@ -111,10 +380,10 @@ function CodexColumn({ children }: { children: ReactNode }) {
 	return (
 		<div
 			data-slot="codex"
-			className="w-full min-h-full flex-auto bg-muted/30"
+			className="w-full min-h-full flex-auto bg-paper text-ink"
 		>
 			<div
-				className="mx-auto flex w-full flex-col gap-6 pt-14 pb-24 @max-md:pt-8"
+				className="@container mx-auto flex w-full flex-col gap-7 pt-4 pb-[calc(4rem+var(--safe-area-bottom,0px))] sm:pt-8"
 				style={GROUND_COLUMN_STYLE}
 			>
 				{children}
@@ -127,19 +396,29 @@ export function CodexSkeleton() {
 	return (
 		<CodexColumn>
 			<div
-				className="grid gap-3"
+				className="flex flex-col gap-6"
 				role="status"
 				aria-label="Loading contents"
 			>
-				<Skeleton className="h-8 w-3/5" />
-				{[0, 1, 2].map((index) => (
-					<Card key={index} size="sm">
-						<CardContent className="flex flex-col gap-3">
-							<Skeleton className="h-5 w-4/5" />
-							<Skeleton className="h-4 w-2/5" />
-						</CardContent>
-					</Card>
-				))}
+				<div className="flex flex-col gap-3">
+					<Skeleton className="h-7 w-2/3 rounded-sm" />
+					<Skeleton className="h-4 w-2/5 rounded-sm" />
+					<Skeleton className="mt-1 h-9 w-36 rounded-lg" />
+				</div>
+				<div className="divide-y divide-hairline border-t border-hairline">
+					{[0, 1, 2, 3].map((index) => (
+						<div
+							key={index}
+							className="grid grid-cols-[1.75rem_minmax(0,1fr)] gap-x-2.5 py-3.5"
+						>
+							<Skeleton className="mt-0.5 h-4 w-5 rounded-xs" />
+							<div className="flex flex-col gap-2">
+								<Skeleton className="h-4 w-3/5 rounded-xs" />
+								<Skeleton className="h-3.5 w-4/5 rounded-xs" />
+							</div>
+						</div>
+					))}
+				</div>
 			</div>
 		</CodexColumn>
 	);

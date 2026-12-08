@@ -19,6 +19,18 @@ import {
 	sectionStatusFromProgress,
 	sectionsAbove,
 } from "./model/codex";
+import {
+	type CodexEntryDto,
+	chapterExcerpt,
+	codexEntryValidator,
+	fixtureFlag,
+	readingStatusValidator,
+	scrollMediaProjection,
+	scrollPlaceValidator,
+	sectionMediaProjection,
+	shelfFlag,
+} from "./model/libraryProjection";
+import { sectionMediaValidator } from "./model/tables/scrolls";
 import { languageValidator, visitorError } from "./model/validators";
 import { readableScroll } from "./scrollViews";
 import { SHELF_SUBMISSION_KEY_PREFIX } from "./starterShelfData";
@@ -39,73 +51,12 @@ const PREVIEW_LENGTH = 280;
 const MAX_SECTION_LANGUAGE_DEPTH = 32;
 const MAX_SECTION_LANGUAGE_VISITS = 32;
 
-/**
- * The submissionKey prefix of what an e2e spec or a fixture seeded. The
- * Library shelves it in its own folder, apart from ordinary entries.
- */
-const E2E_SUBMISSION_KEY_PREFIX = "e2e:";
-
 /** Exclusive upper bound for `by_submission_key` range queries matching `SHELF_SUBMISSION_KEY_PREFIX`. */
 const SHELF_SUBMISSION_KEY_UPPER_BOUND = `${SHELF_SUBMISSION_KEY_PREFIX.slice(0, -1)}${String.fromCharCode(
 	SHELF_SUBMISSION_KEY_PREFIX.charCodeAt(
 		SHELF_SUBMISSION_KEY_PREFIX.length - 1,
 	) + 1,
 )}`;
-
-const readingStatusValidator = v.union(
-	v.literal("NotStarted"),
-	v.literal("InProgress"),
-	v.literal("Done"),
-);
-
-const codexEntryValidator = v.union(
-	v.object({
-		kind: v.literal("Section"),
-		sectionId: v.id("sections"),
-		language: v.optional(languageValidator),
-		title: v.string(),
-		status: readingStatusValidator,
-		fixture: v.optional(v.literal(true)),
-		shelf: v.optional(v.literal(true)),
-	}),
-	v.object({
-		kind: v.literal("Scroll"),
-		scrollId: v.id("scrolls"),
-		language: languageValidator,
-		/** What the Scroll is called wherever it is named. */
-		title: v.string(),
-		/** Its title or label, or a loose one's start of its text. */
-		preview: v.string(),
-		createdAt: v.number(),
-		status: readingStatusValidator,
-		fixture: v.optional(v.literal(true)),
-		shelf: v.optional(v.literal(true)),
-	}),
-);
-
-const sectionRefValidator = v.object({
-	sectionId: v.id("sections"),
-	title: v.string(),
-});
-
-/** A Scroll to open from elsewhere, with the Sections it sits in, top first. */
-const scrollPlaceValidator = v.object({
-	scrollId: v.id("scrolls"),
-	title: v.string(),
-	sections: v.array(sectionRefValidator),
-});
-
-function fixtureFlag(submissionKey: string | undefined) {
-	return submissionKey?.startsWith(E2E_SUBMISSION_KEY_PREFIX)
-		? { fixture: true as const }
-		: {};
-}
-
-function shelfFlag(submissionKey: string | undefined) {
-	return submissionKey?.startsWith(SHELF_SUBMISSION_KEY_PREFIX)
-		? { shelf: true as const }
-		: {};
-}
 
 async function sectionLanguage(
 	ctx: QueryCtx,
@@ -150,7 +101,7 @@ async function projectItem(
 	visitorId: string,
 	item: CodexItem,
 	nextSibling?: CodexItem | null,
-) {
+): Promise<CodexEntryDto> {
 	if (item.kind === "Section") {
 		const [status, language] = await Promise.all([
 			sectionStatus(ctx, visitorId, item.doc),
@@ -164,6 +115,7 @@ async function projectItem(
 			status,
 			...fixtureFlag(item.doc.submissionKey),
 			...shelfFlag(item.doc.submissionKey),
+			...sectionMediaProjection(item.doc),
 		};
 	}
 	const scroll = item.doc;
@@ -171,6 +123,7 @@ async function projectItem(
 		scrollLabel(ctx, scroll, nextSibling),
 		scrollStatus(ctx, visitorId, scroll._id),
 	]);
+	const excerpt = chapterExcerpt(scroll);
 	return {
 		kind: "Scroll" as const,
 		scrollId: scroll._id,
@@ -180,6 +133,8 @@ async function projectItem(
 			scroll.title || scroll.placement
 				? title
 				: scroll.sourceText.slice(0, PREVIEW_LENGTH),
+		...(excerpt ? { excerpt } : {}),
+		...scrollMediaProjection(scroll),
 		createdAt: scroll._creationTime,
 		status,
 		...fixtureFlag(scroll.submissionKey),
@@ -356,6 +311,31 @@ export const title = query({
 	},
 });
 
+/** Finds the first leaf Scroll inside `rootSectionId` in Codex order (for Start / Read again CTA). */
+async function firstScrollInSection(
+	ctx: QueryCtx,
+	rootSectionId: Id<"sections">,
+): Promise<Doc<"scrolls"> | null> {
+	let currentSectionId: Id<"sections"> | null = rootSectionId;
+	const visited = new Set<Id<"sections">>();
+	for (
+		let depth = 0;
+		depth < MAX_SECTION_LANGUAGE_DEPTH && currentSectionId;
+		depth += 1
+	) {
+		if (visited.has(currentSectionId)) break;
+		visited.add(currentSectionId);
+		const children = await codexItems(ctx, currentSectionId, 16);
+		let nextSection: Id<"sections"> | null = null;
+		for (const child of children) {
+			if (child.kind === "Scroll") return child.doc;
+			if (nextSection === null) nextSection = child.doc._id;
+		}
+		currentSectionId = nextSection;
+	}
+	return null;
+}
+
 /**
  * A Section's Codex: its Sections and Scrolls in order, each with the
  * Visitor's status, and the last Scroll the Visitor read under it.
@@ -367,8 +347,13 @@ export const codex = query({
 		v.object({
 			sectionId: v.id("sections"),
 			title: v.string(),
+			language: v.optional(languageValidator),
 			status: readingStatusValidator,
+			scrollCount: v.number(),
+			doneScrolls: v.number(),
+			media: v.optional(sectionMediaValidator),
 			lastRead: v.union(v.null(), scrollPlaceValidator),
+			firstScroll: v.union(v.null(), scrollPlaceValidator),
 			entries: v.array(codexEntryValidator),
 		}),
 	),
@@ -381,6 +366,7 @@ export const codex = query({
 			codexItems(ctx, section._id, MAX_CODEX_ITEMS),
 			findSectionProgress(ctx, visitorId, section._id),
 		]);
+		const status = sectionStatusFromProgress(section, progress);
 		const loadLastRead = async () => {
 			const last = progress
 				? await ctx.db.get(progress.lastScrollId)
@@ -392,8 +378,19 @@ export const codex = query({
 			]);
 			return { scrollId: last._id, title: lastTitle, sections };
 		};
-		const [lastRead, entries] = await Promise.all([
+		const loadFirstScroll = async () => {
+			if (progress && status !== "Done") return null;
+			const first = await firstScrollInSection(ctx, section._id);
+			if (!first) return null;
+			const [firstTitle, sections] = await Promise.all([
+				scrollLabel(ctx, first),
+				sectionsDownTo(ctx, first, section._id),
+			]);
+			return { scrollId: first._id, title: firstTitle, sections };
+		};
+		const [lastRead, firstScroll, entries] = await Promise.all([
 			loadLastRead(),
+			loadFirstScroll(),
 			Promise.all(
 				items.map((item, index) => {
 					const nextSibling =
@@ -411,11 +408,19 @@ export const codex = query({
 				}),
 			),
 		]);
+		const language =
+			section.language ??
+			entries.find((entry) => entry.language)?.language;
 		return {
 			sectionId: section._id,
 			title: section.title,
-			status: sectionStatusFromProgress(section, progress),
+			...(language ? { language } : {}),
+			status,
+			scrollCount: section.scrollCount,
+			doneScrolls: progress?.doneScrolls ?? 0,
+			...(section.media ? { media: section.media } : {}),
 			lastRead,
+			firstScroll,
 			entries,
 		};
 	},

@@ -6,7 +6,7 @@ import {
 	type ReaderSegmentInteraction,
 	type ReaderSegmentTone,
 } from "lego";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 
 import { segmentKey } from "@/hooks/use-segment-selection";
 import {
@@ -115,6 +115,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	onSegmentClick,
 	onSentenceElement,
 	className = "text-reader__sentence",
+	trailing = null,
 	longPressScheduler = defaultLongPressScheduler,
 }: {
 	readonly sentence: S;
@@ -128,6 +129,8 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	) => Promise<void> | void;
 	readonly onSentenceElement?: (element: HTMLParagraphElement | null) => void;
 	readonly className?: string;
+	/** Optional inline control (e.g. sentence play icon) glued to the final word so it never orphans onto a new line. */
+	readonly trailing?: ReactNode;
 	readonly longPressScheduler?: LongPressScheduler;
 }) {
 	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -167,9 +170,90 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			? sentence.language
 			: undefined;
 
+	const runs = fusedRuns(sentence.segments);
+
+	function renderPlainWithTrailing(text: string): ReactNode {
+		if (!trailing) return <span>{text}</span>;
+		const trimmedEnd = text.trimEnd();
+		const lastSpace = trimmedEnd.lastIndexOf(" ");
+		const head = lastSpace >= 0 ? trimmedEnd.slice(0, lastSpace + 1) : "";
+		const tail =
+			lastSpace >= 0 ? trimmedEnd.slice(lastSpace + 1) : trimmedEnd;
+		if (tail.length > 24) {
+			return (
+				<>
+					<span>{text}</span>
+					{"\u2060"}
+					{trailing}
+				</>
+			);
+		}
+		return (
+			<>
+				{head ? <span>{head}</span> : null}
+				<span className="whitespace-nowrap">
+					<span>{tail}</span>
+					{trailing}
+				</span>
+			</>
+		);
+	}
+
+	function renderRun(run: SentenceSegmentView[]) {
+		if (run.length === 1) {
+			return renderSegment(run[0] as SentenceSegmentView);
+		}
+		return (
+			<span key={`fused-${run[0]?.index}`} className="whitespace-nowrap">
+				{run.map(renderSegment)}
+			</span>
+		);
+	}
+
+	function renderRunsWithTrailing(): ReactNode {
+		if (!trailing || runs.length === 0) {
+			return runs.map(renderRun);
+		}
+		// Walk backward from the end to find the last word run + any trailing punctuation attached to it.
+		let glueStart = runs.length - 1;
+		while (glueStart > 0) {
+			const run = runs[glueStart];
+			const onlyPlainPunct =
+				run?.length === 1 &&
+				run[0]?.kind !== "ResolvableText" &&
+				!/^\s/u.test(run[0]?.text ?? "");
+			if (!onlyPlainPunct) break;
+			glueStart -= 1;
+		}
+		const tailChars = runs
+			.slice(glueStart)
+			.flat()
+			.reduce((sum, seg) => sum + seg.text.length, 0);
+		if (tailChars > 24) {
+			return (
+				<>
+					{runs.map(renderRun)}
+					{"\u2060"}
+					{trailing}
+				</>
+			);
+		}
+		const leadRuns = runs.slice(0, glueStart);
+		const gluedRuns = runs.slice(glueStart);
+		return (
+			<>
+				{leadRuns.map(renderRun)}
+				<span className="whitespace-nowrap">
+					{gluedRuns.map(renderRun)}
+					{trailing}
+				</span>
+			</>
+		);
+	}
+
 	return (
 		<p
-			className={className}
+			className={trailing ? `group/s ${className}` : className}
 			ref={onSentenceElement}
 			data-sentence={sentence.sentenceId}
 			data-segmentation={notSegmented ? "failed" : undefined}
@@ -180,22 +264,9 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			}
 			title={notSegmented ? "Not segmented" : undefined}
 		>
-			{sentence.segments.length === 0 ? (
-				<span>{sentence.stitchedText}</span>
-			) : null}
-			{fusedRuns(sentence.segments).map((run) =>
-				run.length === 1 ? (
-					renderSegment(run[0] as SentenceSegmentView)
-				) : (
-					// A fused word's components wrap as the one word they spell.
-					<span
-						key={`fused-${run[0]?.index}`}
-						className="whitespace-nowrap"
-					>
-						{run.map(renderSegment)}
-					</span>
-				),
-			)}
+			{sentence.segments.length === 0
+				? renderPlainWithTrailing(sentence.stitchedText)
+				: renderRunsWithTrailing()}
 		</p>
 	);
 
@@ -275,6 +346,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 				familiar={isFamiliar}
 				interaction={segmentInteraction(displayState)}
 				data-segment={segment.index}
+				data-pronoun-explainer={longPressTrigger ? "true" : undefined}
 				data-segment-group={segmentGroupAttr(
 					notSegmented,
 					groups,

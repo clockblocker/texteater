@@ -69,6 +69,7 @@ export async function insertSection(
 		readonly placement?: CodexPlacement;
 		readonly submissionKey?: string;
 		readonly originalId?: Id<"_storage">;
+		readonly media?: Doc<"sections">["media"];
 	},
 ): Promise<Id<"sections">> {
 	if (section.placement && !(await ctx.db.get(section.placement.sectionId)))

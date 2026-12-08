@@ -1,5 +1,10 @@
 import { NoteTitleRow, Skeleton } from "lego";
-import { createContext, type ReactElement, useContext } from "react";
+import {
+	type Context,
+	createContext,
+	type ReactElement,
+	useContext,
+} from "react";
 import { NoteSkeletonFor, renderNote, renderNoteParts } from "@/notes";
 
 /**
@@ -10,7 +15,13 @@ import { NoteSkeletonFor, renderNote, renderNoteParts } from "@/notes";
  */
 export type NotePart = "heading" | "body";
 
-const NotePartContext = createContext<NotePart | null>(null);
+const NotePartContext: Context<NotePart | null> =
+	(import.meta.hot?.data.notePartContext as
+		| Context<NotePart | null>
+		| undefined) ?? createContext<NotePart | null>(null);
+if (import.meta.hot) {
+	import.meta.hot.data.notePartContext = NotePartContext;
+}
 
 export const NotePartProvider = NotePartContext.Provider;
 

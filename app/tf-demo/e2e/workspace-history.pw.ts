@@ -75,7 +75,7 @@ test("browser Back does what ← does at every step, and Forward reopens a Sheet
 
 	/* on the Ground, Back steps one rung down and the Deck ends with it */
 	await page.goBack();
-	await expect(trail(page)).toHaveText(/Menu\s*›\s*Library/i);
+	await expect(trail(page)).toHaveText(/^Library$/i);
 	await expect(page).toHaveURL("/library");
 	await expect(cards(page)).toHaveCount(0);
 });
@@ -92,7 +92,7 @@ test("× goes back past every Cover, so the next Back steps down the line", asyn
 	await expect(page).toHaveURL(SCROLL);
 	await page.goBack();
 	await expect(page).toHaveURL("/library");
-	await expect(trail(page)).toHaveText(/Menu\s*›\s*Library/i);
+	await expect(trail(page)).toHaveText(/^Library$/i);
 });
 
 test("a reload keeps the line, the Covers and the Deck; a pasted link opens the same line and Covers with no Deck", async ({
@@ -159,7 +159,7 @@ test("Close all goes back to the Library's entry, so Back reaches the Menu", asy
 	await page.goto("/settings");
 	await page.getByRole("button", { name: "Close all sheets" }).click();
 	await expect(page).toHaveURL("/library");
-	await expect(trail(page)).toHaveText(/Menu\s*›\s*Library/i);
+	await expect(trail(page)).toHaveText(/^Library$/i);
 	await page.goBack();
 	await expect(page).toHaveURL("/menu");
 	await expect(trail(page)).toHaveText(/^Menu$/i);

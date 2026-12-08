@@ -1,7 +1,13 @@
+import {
+	extractYoutubeVideoId,
+	inspectYoutubeTabInMainWorld,
+} from "./youtube.js";
+
 const DEFAULT_APP_URL = "http://127.0.0.1:5173";
 const STORAGE_KEY_APP_URL = "appUrl";
 const SUPPORTED_LANGUAGES = ["de", "nl"];
-const SEND_LABEL = "Send article to Textfresser";
+const ARTICLE_SEND_LABEL = "Send article to Textfresser";
+const YOUTUBE_SEND_LABEL = "Send video & transcript to Textfresser";
 
 const form = document.getElementById("clip-form");
 const appUrlInput = document.getElementById("app-url");
@@ -14,6 +20,7 @@ const languageInputs = Array.from(
 );
 
 let activeTab = null;
+let activeTabIsYoutube = false;
 let selectedLanguage = "de";
 let userSelectedLanguage = false;
 let canClipActiveTab = false;
@@ -60,7 +67,13 @@ function setLanguage(language, hint = "") {
 function setBusy(busy) {
 	isSending = busy;
 	sendButton.disabled = busy || !canClipActiveTab;
-	sendButton.textContent = busy ? "Sending article…" : SEND_LABEL;
+	sendButton.textContent = busy
+		? activeTabIsYoutube
+			? "Extracting captions…"
+			: "Sending article…"
+		: activeTabIsYoutube
+			? YOUTUBE_SEND_LABEL
+			: ARTICLE_SEND_LABEL;
 	appUrlInput.disabled = busy;
 	for (const input of languageInputs) {
 		input.disabled = busy;
@@ -121,6 +134,35 @@ async function ensureOriginPermission(url) {
 	return chrome.permissions.request({ origins });
 }
 
+async function inspectActiveYoutubeTab(tabId) {
+	try {
+		const results = await chrome.scripting.executeScript({
+			target: { tabId },
+			world: "MAIN",
+			func: inspectYoutubeTabInMainWorld,
+			args: [SUPPORTED_LANGUAGES],
+		});
+		const info = results[0]?.result;
+		if (!info) return;
+		if (info.title) {
+			pagePreview.textContent = info.title;
+			pagePreview.title = info.title;
+		}
+		const firstTrack = Array.isArray(info.tracks) ? info.tracks[0] : null;
+		if (firstTrack && !userSelectedLanguage) {
+			const autoSuffix = firstTrack.kind === "asr" ? " (auto)" : "";
+			setLanguage(
+				firstTrack.language,
+				`YouTube · ${firstTrack.label}${autoSuffix}`,
+			);
+		} else if (!firstTrack) {
+			languageHint.textContent = "No DE/NL captions detected";
+		}
+	} catch {
+		// Fall back cleanly to manual language selection.
+	}
+}
+
 async function init() {
 	const stored = await chrome.storage.local.get(STORAGE_KEY_APP_URL);
 	const savedUrl =
@@ -136,18 +178,26 @@ async function init() {
 
 	if (!activeTab?.id || !parsedTabUrl) {
 		canClipActiveTab = false;
+		activeTabIsYoutube = false;
 		pagePreview.textContent = "No article page open";
-		setStatus("Open an http:// or https:// article page to clip it.");
+		setStatus(
+			"Open an http:// or https:// article or YouTube video to clip it.",
+		);
 		setBusy(false);
 		return;
 	}
 
+	activeTabIsYoutube = extractYoutubeVideoId(parsedTabUrl.href) !== null;
 	canClipActiveTab = true;
 	const previewText = activeTab.title || parsedTabUrl.hostname;
 	pagePreview.textContent = previewText;
 	pagePreview.title = previewText;
 	setBusy(false);
-	await detectActiveTabLanguage(activeTab.id);
+	if (activeTabIsYoutube) {
+		await inspectActiveYoutubeTab(activeTab.id);
+	} else {
+		await detectActiveTabLanguage(activeTab.id);
+	}
 }
 
 for (const input of languageInputs) {
@@ -201,7 +251,7 @@ form.addEventListener("submit", async (event) => {
 		const granted = await ensureOriginPermission(parsedAppUrl);
 		if (!granted) {
 			setStatus(
-				`Permission is required to hand off articles to ${parsedAppUrl.origin}.`,
+				`Permission is required to hand off content to ${parsedAppUrl.origin}.`,
 				"error",
 			);
 			return;
@@ -217,7 +267,12 @@ form.addEventListener("submit", async (event) => {
 	}
 
 	setBusy(true);
-	setStatus("Sending article to Textfresser…", "busy");
+	setStatus(
+		activeTabIsYoutube
+			? "Reading captions and sending video to Textfresser…"
+			: "Sending article to Textfresser…",
+		"busy",
+	);
 
 	try {
 		const response = await chrome.runtime.sendMessage({
@@ -227,10 +282,18 @@ form.addEventListener("submit", async (event) => {
 			language: selectedLanguage,
 		});
 		if (response?.ok) {
-			setStatus("Article sent to Textfresser.", "success");
+			setStatus(
+				activeTabIsYoutube
+					? "Video & transcript sent to Textfresser."
+					: "Article sent to Textfresser.",
+				"success",
+			);
 		} else {
 			setStatus(
-				response?.message || "Could not send article to Textfresser.",
+				response?.message ||
+					(activeTabIsYoutube
+						? "Could not send YouTube transcript to Textfresser."
+						: "Could not send article to Textfresser."),
 				"error",
 			);
 		}
