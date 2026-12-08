@@ -3,9 +3,9 @@ import {
 	type SupportedTargetLanguage,
 } from "../../shared/supported-target-language";
 import { germanCitation } from "./de/citation";
-import { DE_RENDERER_OVERRIDES } from "./de/overrides";
+import { DE_RENDERER_OVERRIDES } from "./de/registry";
 import { dutchCitation } from "./nl/citation";
-import { NL_RENDERER_OVERRIDES } from "./nl/overrides";
+import { NL_RENDERER_OVERRIDES } from "./nl/registry";
 import {
 	bareCitation,
 	type CitationPresenter,

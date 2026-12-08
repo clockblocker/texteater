@@ -1,6 +1,6 @@
 import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
-import { DE_RENDERER_OVERRIDES } from "./de/overrides";
-import { NL_RENDERER_OVERRIDES } from "./nl/overrides";
+import { DE_RENDERER_OVERRIDES } from "./de/registry";
+import { NL_RENDERER_OVERRIDES } from "./nl/registry";
 import { LANGUAGE_RENDERER_OVERRIDES } from "./renderer-registry";
 import type {
 	NoteBlockRenderer,

@@ -2,7 +2,7 @@ import {
 	authoredRealizations,
 	germanGovernablePrepositions,
 } from "dumcorpus/inventories";
-import type { PhraseOpeners } from "../universal/blocks/renderers/common/phrase-openers-types";
+import type { PhraseOpeners } from "../phrase-openers-types";
 
 const OPENING_DETERMINER_TYPES = new Set(["Art", "Dem", "Prs", "Neg"]);
 

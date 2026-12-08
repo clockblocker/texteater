@@ -5,7 +5,7 @@ import {
 	formatFusionFallback,
 	grammaticalComponentKey,
 	normalizeFusionForm,
-} from "../convex/model/authoredCatalog";
+} from "../shared/authored-catalog";
 import { buildAuthoredCatalogSnapshot } from "./authoredCatalogSnapshot";
 import { lemmaIdentityKey, readingIdentityKey } from "./linguisticIdentity";
 

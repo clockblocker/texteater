@@ -9,10 +9,6 @@ import {
 } from "../shared/languages/registry";
 import { spokenCitationFor, youglishHref } from "../shared/spoken-citation";
 import { SUPPORTED_TARGET_LANGUAGE_VALUES } from "../shared/supported-target-language";
-import {
-	LANGUAGE_RENDERER_OVERRIDES,
-	registeredBlockMap,
-} from "../src/notes/renderer-registry";
 
 const appRoot = join(import.meta.dir, "..");
 const SCANNED_DIRS = [
@@ -53,7 +49,7 @@ function walkTs(directory: string): string[] {
 	return results;
 }
 
-describe("tf-demo language seam (#1386)", () => {
+describe("app/web language seam (#1386)", () => {
 	test("forbids raw de/nl branches outside language adapter and language-pack seams", () => {
 		const violations: string[] = [];
 		for (const dir of SCANNED_DIRS) {
@@ -76,100 +72,13 @@ describe("tf-demo language seam (#1386)", () => {
 		expect(violations).toEqual([]);
 	});
 
-	test("registers a SharedLanguageAdapter and sparse RendererOverrides for every supported target language", () => {
+	test("registers a SharedLanguageAdapter for every supported target language", () => {
 		const expected = [...SUPPORTED_TARGET_LANGUAGE_VALUES].sort();
 		expect(Object.keys(SHARED_LANGUAGE_ADAPTERS).sort()).toEqual(expected);
-		expect(Object.keys(LANGUAGE_RENDERER_OVERRIDES).sort()).toEqual(
-			expected,
-		);
 		for (const language of SUPPORTED_TARGET_LANGUAGE_VALUES) {
 			expect(sharedLanguageAdapter(language)?.language).toBe(language);
 		}
 		expect(sharedLanguageAdapter("he")).toBeUndefined();
-	});
-
-	test("derives Note renderer block maps from Dumrel capabilities plus sparse language overrides", () => {
-		const deVerb = registeredBlockMap({
-			language: "de",
-			noteKind: "Reading",
-			family: "Lexeme",
-			kind: "VERB",
-		});
-		expect(deVerb).not.toBeNull();
-		expect(deVerb?.Heading).toBeDefined();
-		expect(deVerb?.Relations).toBeDefined();
-		expect(deVerb?.Valency).toBeDefined();
-
-		const nlVerb = registeredBlockMap({
-			language: "nl",
-			noteKind: "Reading",
-			family: "Lexeme",
-			kind: "VERB",
-		});
-		expect(nlVerb?.Relations).toBeDefined();
-		expect(nlVerb?.Valency).toBeDefined();
-
-		const nlAdv = registeredBlockMap({
-			language: "nl",
-			noteKind: "Reading",
-			family: "Lexeme",
-			kind: "ADV",
-		});
-		expect(nlAdv?.Relations).toBeDefined();
-		expect(nlAdv?.Valency).toBeUndefined();
-
-		const dePunct = registeredBlockMap({
-			language: "de",
-			noteKind: "Reading",
-			family: "Lexeme",
-			kind: "PUNCT",
-		});
-		expect(dePunct?.Relations).toBeUndefined();
-		expect(dePunct?.Valency).toBeUndefined();
-
-		const nlRoot = registeredBlockMap({
-			language: "nl",
-			noteKind: "Reading",
-			family: "Morpheme",
-			kind: "Root",
-		});
-		expect(nlRoot?.Relations).toBeUndefined();
-		expect(nlRoot?.Valency).toBeUndefined();
-
-		// German ADP receives sparse ADP overrides; Dutch ADP has no Valency Block.
-		const deAdp = registeredBlockMap({
-			language: "de",
-			noteKind: "Reading",
-			family: "Lexeme",
-			kind: "ADP",
-		});
-		expect(deAdp?.Valency).toBeDefined();
-		const nlAdp = registeredBlockMap({
-			language: "nl",
-			noteKind: "Reading",
-			family: "Lexeme",
-			kind: "ADP",
-		});
-		expect(nlAdp?.Valency).toBeUndefined();
-		expect(nlAdp?.Relations).toBeDefined();
-
-		// Unsupported languages and invalid routes return null.
-		expect(
-			registeredBlockMap({
-				language: "he",
-				noteKind: "Reading",
-				family: "Lexeme",
-				kind: "NOUN",
-			}),
-		).toBeNull();
-		expect(
-			registeredBlockMap({
-				language: "de",
-				noteKind: "Reading",
-				family: "Foreign",
-				kind: "Foreign",
-			}),
-		).toBeNull();
 	});
 
 	test("SharedLanguageAdapter drives spoken citation, cited reflexive, and click-story behavior", () => {

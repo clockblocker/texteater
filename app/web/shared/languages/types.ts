@@ -3,7 +3,7 @@ import type { GrammaticalGender } from "../grammatical-gender";
 import type { SupportedTargetLanguage } from "../supported-target-language";
 
 /**
- * Single isolate-safe language seam for `app/tf-demo` (#1386). Every
+ * Single isolate-safe language seam for `app/web` (#1386). Every
  * supported target language registers one adapter in
  * `shared/languages/registry.ts` (`satisfies { [L in SupportedTargetLanguage]: SharedLanguageAdapter<L> }`),
  * replacing scattered `"de"` / `"nl"` branches across `shared/`, `server/`,

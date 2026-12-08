@@ -36,6 +36,7 @@ const DUM_PUBLIC_ZOD_SURFACES = {
 		"readingKnowledgeSchema",
 		"readingWithKnowledgeSchema",
 		"sayingTypeSchema",
+		"schemasFor",
 		"semanticProjectionInputSchema",
 		"semanticRelationProjectionSchema",
 		"semanticRelationSchema",

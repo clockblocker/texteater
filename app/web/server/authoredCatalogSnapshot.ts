@@ -13,13 +13,15 @@ import type * as Dumling from "dumling/types";
 import {
 	type AuthoredGrammaticalAlternative,
 	closedRouteKey,
-	definiteArticleComponentKey,
 	normalizeFusionForm,
+} from "../shared/authored-catalog";
+import {
+	definiteArticleComponentKey,
 	SUBJECT_EXPLETIVE_ES_COMPONENT_KEY,
-} from "../convex/model/authoredCatalog";
+} from "../shared/languages/de";
 import { lemmaIdentityKey, readingIdentityKey } from "./linguisticIdentity";
 
-export type AuthoredCatalogReadingRow = {
+type AuthoredCatalogReadingRow = {
 	readonly readingKey: string;
 	readonly lemmaKey: string;
 	readonly language: string;
@@ -29,21 +31,21 @@ export type AuthoredCatalogReadingRow = {
 	readonly knowledge: unknown;
 };
 
-export type AuthoredCatalogFusionRow = {
+type AuthoredCatalogFusionRow = {
 	readonly language: string;
 	readonly form: string;
 	readonly components: readonly string[];
 	readonly oneLiner: string;
 };
 
-export type AuthoredCatalogComponentRow = {
+type AuthoredCatalogComponentRow = {
 	readonly componentKey: string;
 	readonly language: string;
 	readonly reading: unknown;
 	readonly surface: unknown;
 };
 
-export type AuthoredCatalogAlternativeRow = {
+type AuthoredCatalogAlternativeRow = {
 	readonly lemmaKey: string;
 	readonly language: string;
 	readonly alternatives: readonly AuthoredGrammaticalAlternative[];
