@@ -34,12 +34,44 @@ import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import { api } from "../../convex/_generated/api";
 import type { KnowledgePreferences } from "../../shared/knowledge-preferences";
 import type { ReadingNoteTarget } from "../../shared/navigation";
-import { isTtsLanguage, spokenCitationFor } from "../../shared/spoken-citation";
+import {
+	isTtsLanguage,
+	spokenCitationFor,
+	type TtsLanguage,
+} from "../../shared/spoken-citation";
 
 type UnitReadingNote = Extract<
 	NonNullable<FunctionReturnType<typeof api.readingNotes.get>>,
 	{ readonly kind: "Reading" }
 >;
+
+/** Computes the citation text spoken on mount when speak-on-click is enabled (#1393). */
+export function autoSpokenCitationForNote(note: {
+	readonly reading: {
+		readonly lemma: {
+			readonly language: string;
+			readonly family: string;
+			readonly kind: string;
+			readonly canonicalForm: string;
+			readonly coreFeatures: unknown;
+		};
+		readonly emojiDescription: string;
+	};
+	readonly knowledge: {
+		readonly displayForm?: string | null;
+		readonly valency?: UnitReadingNote["knowledge"]["valency"];
+	};
+}): { readonly language: TtsLanguage; readonly text: string } | null {
+	const { language } = note.reading.lemma;
+	if (!isTtsLanguage(language)) return null;
+	const cited = citationText(citationFor(language)(citedNoteReading(note)));
+	const spoken = spokenCitationFor(
+		note.reading.lemma,
+		cited,
+		note.knowledge.displayForm,
+	);
+	return spoken ? { language, text: spoken } : null;
+}
 
 export function UnitReadingNoteView({
 	target,
@@ -204,15 +236,10 @@ function ReadingNoteContainer({
 		if (!ownsEffects || autoSpokenRef.current) return;
 		autoSpokenRef.current = true;
 		if (!speakOnClick || !ttsAvailable) return;
-		const { language } = note.reading.lemma;
-		if (!isTtsLanguage(language)) return;
-		const cited = citationText(
-			citationFor(language)(citedNoteReading(note)),
-		);
-		const spoken = spokenCitationFor(note.reading.lemma, cited);
+		const spoken = autoSpokenCitationForNote(note);
 		if (!spoken) return;
 		void playTts(
-			{ language, scope: "citation", text: spoken },
+			{ language: spoken.language, scope: "citation", text: spoken.text },
 			{ auto: true },
 		);
 	}, [note, ownsEffects, playTts, speakOnClick, ttsAvailable]);

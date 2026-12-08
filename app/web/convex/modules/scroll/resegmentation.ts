@@ -56,7 +56,8 @@ export async function storeResegmentation(
 				row.index === index &&
 				row.kind === segment.kind &&
 				row.text === segment.text &&
-				row.surface === segment.surface
+				row.surface === segment.surface &&
+				row.fusionGroup === segment.fusionGroup
 			);
 		});
 	let clickedSegmentIndex = args.clickedSegmentIndex;
@@ -112,6 +113,7 @@ export async function storeResegmentation(
 				kind: segment.kind,
 				text: segment.text,
 				surface: segment.surface,
+				fusionGroup: segment.fusionGroup,
 			};
 			const row = index === clickedSegmentIndex ? clicked : spare.shift();
 			if (row) await ctx.db.patch(row._id, fields);
@@ -124,6 +126,9 @@ export async function storeResegmentation(
 					...(segment.surface === undefined
 						? {}
 						: { surface: segment.surface }),
+					...(segment.fusionGroup === undefined
+						? {}
+						: { fusionGroup: segment.fusionGroup }),
 				});
 		}
 		for (const row of spare) await ctx.db.delete(row._id);

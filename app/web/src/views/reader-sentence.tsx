@@ -530,6 +530,19 @@ export function segmentGroups(
 	return groups;
 }
 
+function sameFusedRun(
+	previous: SentenceSegmentView | undefined,
+	segment: SentenceSegmentView,
+): boolean {
+	if (!previous) return false;
+	if (previous.fusionGroup !== undefined || segment.fusionGroup !== undefined)
+		return (
+			previous.fusionGroup !== undefined &&
+			previous.fusionGroup === segment.fusionGroup
+		);
+	return previous.surface !== undefined && segment.surface !== undefined;
+}
+
 /** Segments in reading order, a fused word's components grouped into one run. */
 function fusedRuns(
 	segments: readonly SentenceSegmentView[],
@@ -537,13 +550,7 @@ function fusedRuns(
 	const runs: SentenceSegmentView[][] = [];
 	for (const segment of segments) {
 		const last = runs.at(-1);
-		const previous = last?.at(-1);
-		if (
-			last &&
-			previous?.surface !== undefined &&
-			segment.surface !== undefined
-		)
-			last.push(segment);
+		if (last && sameFusedRun(last.at(-1), segment)) last.push(segment);
 		else runs.push([segment]);
 	}
 	return runs;

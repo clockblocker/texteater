@@ -74,6 +74,10 @@ export type UiWording = {
 	readonly verb: Readonly<Record<VerbFormKey, string>>;
 	/** `{verb}` is the tense phrase a passive form takes. */
 	readonly passive: string;
+	/** `{verb}` is the tense phrase a causative form takes (#1397). */
+	readonly causative: string;
+	/** `{verb}` is the tense phrase a causative-passive form takes (#1397). */
+	readonly causativePassive: string;
 	readonly case: Readonly<
 		Record<"Nom" | "Acc" | "Dat" | "Gen" | "Par", string>
 	>;
@@ -133,6 +137,8 @@ export const uiWordings = {
 			presentParticiple: "present participle",
 		},
 		passive: "{verb} passive",
+		causative: "causative {verb}",
+		causativePassive: "causative passive {verb}",
 		case: {
 			Nom: "nominative",
 			Acc: "accusative",

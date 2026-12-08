@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
 	buildEngineSentence,
+	computeBracketClauses,
 	fusedSiblingsOf,
 } from "../src/segment/engine/types.js";
 import {
@@ -420,5 +421,81 @@ describe("Case 4: Generalized FusionTable (chained clitics, zero-span hidden com
 		expect(splitClitic(safeTable, "скажи-ка")?.host).toBe("скажи");
 		expect(splitClitic(safeTable, "enkä")?.host).toBe("en");
 		expect(splitClitic(safeTable, "sankä")).toBeUndefined();
+
+		const frenchProcliticTable: FusionTable = {
+			language: "en",
+			abbreviationCase: "Authored",
+			fusions: [],
+			clitics: [
+				{
+					clitic: "l'",
+					surface: "le",
+					role: "Article",
+					attachment: "Attached",
+					position: "Proclitic",
+					safeForBlindCut: true,
+					hosts: null,
+					oneLiner: "elided definite article",
+					register: "Standard",
+				},
+			],
+			abbreviations: [],
+		};
+		expect(splitProclitic(frenchProcliticTable, "l'homme")?.host).toBe(
+			"homme",
+		);
+		expect(splitProclitic(frenchProcliticTable, "L'homme")?.host).toBe(
+			"homme",
+		);
+		expect(splitProclitic(frenchProcliticTable, "L’Homme")?.host).toBe(
+			"Homme",
+		);
+	});
+
+	test("breaks clauses, spans, and bracket clauses on CJK and Arabic punctuation", () => {
+		const jpSegments: Segment[] = [
+			{ kind: "ResolvableText", text: "朝" },
+			{ kind: "Punctuation", text: "、" },
+			{ kind: "Punctuation", text: "「" },
+			{ kind: "ResolvableText", text: "本" },
+			{ kind: "Punctuation", text: "」" },
+			{ kind: "ResolvableText", text: "読む" },
+			{ kind: "Punctuation", text: "。" },
+			{ kind: "ResolvableText", text: "寝る" },
+		];
+		const jpSentence = buildEngineSentence(jpSegments, (s) => s, "none");
+		const jpPieces = jpSentence.pieces;
+		// `、` breaks clause and bracket clause.
+		expect(jpPieces[0]?.clause).toBe(0);
+		expect(jpPieces[1]?.clause).toBeGreaterThan(0);
+		// `「...」` pushes and pops a nested span around `本`.
+		expect(jpPieces[1]?.span).not.toBe(jpPieces[0]?.span);
+		expect(jpPieces[2]?.span).toBe(jpPieces[0]?.span);
+		// `。` breaks both clause and span.
+		expect(jpPieces[3]?.span).not.toBe(jpPieces[2]?.span);
+		const jpBracket = computeBracketClauses(jpSentence);
+		expect(jpBracket.get(1)).toBe(0);
+		expect(jpBracket.get(2)).toBe(1);
+		expect(jpBracket.get(4)).toBe(2);
+
+		const arSegments: Segment[] = [
+			{ kind: "ResolvableText", text: "قرأ" },
+			{ kind: "Punctuation", text: "،" },
+			{ kind: "ResolvableText", text: "كتب" },
+			{ kind: "Punctuation", text: "؛" },
+			{ kind: "ResolvableText", text: "نام" },
+			{ kind: "Punctuation", text: "؟" },
+			{ kind: "ResolvableText", text: "نعم" },
+		];
+		const arSentence = buildEngineSentence(arSegments);
+		expect(arSentence.pieces.map((p) => p.clause)).toEqual([0, 1, 2, 3]);
+		expect(arSentence.pieces[3]?.span).not.toBe(arSentence.pieces[2]?.span);
+		const arBracket = computeBracketClauses(arSentence);
+		expect([
+			arBracket.get(1),
+			arBracket.get(2),
+			arBracket.get(3),
+			arBracket.get(4),
+		]).toEqual([0, 1, 2, 3]);
 	});
 });

@@ -172,10 +172,11 @@ function valencyUsesLanguage(
 }
 
 /**
- * Each German Preposition complement, Clause correlate preposition, and
- * fixed-phrase Reflexive preposition names a preposition the German ADP Case
- * Table lists and a case it allows (ADR 0034, ADR 0052). `schema.ts` attaches
- * these refinements only to German schemas.
+ * Each Preposition complement, Clause correlate preposition, and fixed-phrase
+ * Reflexive preposition in a language with an authored ADP Case Table names a
+ * preposition that table lists and a case it allows (ADR 0034, ADR 0052, #1397).
+ * `schema.ts` attaches these refinements whenever `hasAdpositionCaseTable(language)`
+ * is true.
  */
 function knowledgePrepositionCasesAllowed(
 	knowledge: Dumrel.ReadingKnowledge,

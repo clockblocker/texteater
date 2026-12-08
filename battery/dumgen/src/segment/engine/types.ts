@@ -202,9 +202,11 @@ export function addAllIds(
 	for (const id of members) target.add(id);
 }
 
-const CLAUSE_BREAK = /[,;:.!?–—"„“”«»‚‘’()[\]]/u;
-const SPAN_BREAK = /[;:.!?]/u;
-const BRACKET_BREAK = /[,;:.!?–—]/u;
+const CLAUSE_BREAK = /[,;:.!?–—"„“”«»‚‘’()[\]、。！？，；：「」『』（）،؛؟]/u;
+const SPAN_BREAK = /[;:.!?。！？；؟]/u;
+const BRACKET_BREAK = /[,;:.!?–—、。！？，；،؛؟]/u;
+const SPAN_OPEN = new Set(["(", "[", "（", "「", "『"]);
+const SPAN_CLOSE = new Set([")", "]", "）", "」", "』"]);
 
 /**
  * Whether two adjacent Segments belong to the same fused word (#1396):
@@ -240,12 +242,9 @@ export function buildEngineSentence(
 	for (const [index, segment] of segments.entries()) {
 		if (segment.kind === "Punctuation") {
 			if (CLAUSE_BREAK.test(segment.text)) clause++;
-			if (segment.text === "(" || segment.text === "[") {
+			if (SPAN_OPEN.has(segment.text)) {
 				open.push(++spans);
-			} else if (
-				(segment.text === ")" || segment.text === "]") &&
-				open.length > 1
-			) {
+			} else if (SPAN_CLOSE.has(segment.text) && open.length > 1) {
 				open.pop();
 			} else if (SPAN_BREAK.test(segment.text)) {
 				open[open.length - 1] = ++spans;

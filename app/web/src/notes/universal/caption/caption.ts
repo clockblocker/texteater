@@ -2,6 +2,7 @@ import {
 	type FormFeatures,
 	formFeatures,
 	surfaceSaysSomething,
+	type VerbFormFeatures,
 } from "../../../../shared/click-story";
 import { coreGenders } from "../../../../shared/grammatical-gender";
 import type { SupportedTargetLanguage } from "../../../../shared/supported-target-language";
@@ -150,6 +151,23 @@ function surfaceForm(
 }
 
 /**
+ * Formats a verb's tense/mood and voice phrase using `ui` templates (#1397),
+ * falling back to the raw `verb.form` string when a language adapter returns
+ * a non-Germanic form key outside `ui.verb`.
+ */
+export function formatVerbPhrase(
+	verb: VerbFormFeatures,
+	ui: UiWording,
+): string {
+	const verbLabels: Readonly<Record<string, string>> = ui.verb;
+	const tense = verbLabels[verb.form] ?? verb.form;
+	if (verb.voice === "CauPass")
+		return fillText(ui.causativePassive, { verb: tense });
+	if (verb.voice === "Cau") return fillText(ui.causative, { verb: tense });
+	return verb.passive ? fillText(ui.passive, { verb: tense }) : tense;
+}
+
+/**
  * What a Surface's inflection says, phrase by phrase: a verb's tense and the
  * pronoun its person fixes; a degree; a declension's case, gender and number
  * as one phrase (`accusative plural`).
@@ -161,19 +179,10 @@ function inflectionPhrases(
 ): (readonly CaptionToken[])[] {
 	const phrases: (readonly CaptionToken[])[] = [];
 	if (features.part) phrases.push([{ kind: "Word", text: ui.part }]);
-	if (features.verb) {
-		const tense = ui.verb[features.verb.form];
-		const voice = features.verb.voice;
-		const text =
-			voice === "CauPass"
-				? `causative passive ${tense}`
-				: voice === "Cau"
-					? `causative ${tense}`
-					: features.verb.passive
-						? fillText(ui.passive, { verb: tense })
-						: tense;
-		phrases.push([{ kind: "Word", text }]);
-	}
+	if (features.verb)
+		phrases.push([
+			{ kind: "Word", text: formatVerbPhrase(features.verb, ui) },
+		]);
 	const pronoun = features.person && pronounOf(features.person, target);
 	if (pronoun) phrases.push([{ kind: "Target", text: pronoun }]);
 	if (features.degree)

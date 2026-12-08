@@ -88,12 +88,15 @@ export function projectSentenceForResolution(
 		scrollId: sentence.scrollId,
 		language: sentence.language,
 		stitchedText: sentence.stitchedText,
-		segments: segments.map(({ index, kind, text, surface }) => ({
-			index,
-			kind,
-			text,
-			...(surface === undefined ? {} : { surface }),
-		})),
+		segments: segments.map(
+			({ index, kind, text, surface, fusionGroup }) => ({
+				index,
+				kind,
+				text,
+				...(surface === undefined ? {} : { surface }),
+				...(fusionGroup === undefined ? {} : { fusionGroup }),
+			}),
+		),
 		...(sentence.units ? { units: sentence.units } : {}),
 		definitionText: scroll?.origin?.kind === "Definition",
 		...(sentence.segmentationFailed

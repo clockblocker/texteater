@@ -49,6 +49,7 @@ const sourceSegmentValidator = v.object({
 	kind: segmentKindValidator,
 	text: v.string(),
 	gender: v.optional(grammaticalGenderValidator),
+	fusionGroup: v.optional(v.number()),
 });
 
 /** Shared validator fields for every quoted occurrence source across Reading and Attestation Notes. */
@@ -174,6 +175,10 @@ export async function projectOccurrenceSource(
 				text: segment.text,
 				...("gender" in segment && segment.gender
 					? { gender: segment.gender }
+					: {}),
+				...("fusionGroup" in segment &&
+				segment.fusionGroup !== undefined
+					? { fusionGroup: segment.fusionGroup }
 					: {}),
 			}),
 		),

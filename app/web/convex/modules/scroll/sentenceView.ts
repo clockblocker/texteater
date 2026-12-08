@@ -310,6 +310,9 @@ function projectSegmentView(
 		kind: segment.kind,
 		text: segment.text,
 		...(segment.surface === undefined ? {} : { surface: segment.surface }),
+		...(segment.fusionGroup === undefined
+			? {}
+			: { fusionGroup: segment.fusionGroup }),
 		...(attestationId ? { attestationId } : {}),
 		encountered,
 		...(familiar ? { familiar: true as const } : {}),

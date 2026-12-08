@@ -11,13 +11,10 @@ import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
 import {
 	adpositionCaseTables,
+	dispatchFrameAdpositionCaseIssues,
 	type FrameComplement,
-	frameAdpositionCaseIssuesWithTable,
 } from "./adposition-cases-core.js";
-import {
-	type AdpositionCaseIssue,
-	frameAdpositionCaseIssues as germanFrameAdpositionCaseIssues,
-} from "./de/check-adposition-cases.js";
+import type { AdpositionCaseIssue } from "./de/check-adposition-cases.js";
 
 /** Whether `language` registers an authored ADP Case Table (false for caseless languages). */
 export function hasAdpositionCaseTable(language: Dumling.Language): boolean {
@@ -33,16 +30,9 @@ export function frameAdpositionCaseIssues(
 	frame: Dumrel.ValencyFrame,
 	language?: Dumling.Language,
 ): AdpositionCaseIssue[] {
-	if (language !== undefined) {
-		if (language === "de") return germanFrameAdpositionCaseIssues(frame);
-		const table = adpositionCaseTables[language];
-		return table
-			? frameAdpositionCaseIssuesWithTable(
-					frame as readonly (readonly FrameComplement[])[],
-					table,
-					language,
-				)
-			: [];
-	}
-	return germanFrameAdpositionCaseIssues(frame);
+	return dispatchFrameAdpositionCaseIssues(
+		frame as readonly (readonly FrameComplement[])[],
+		adpositionCaseTables,
+		language,
+	);
 }

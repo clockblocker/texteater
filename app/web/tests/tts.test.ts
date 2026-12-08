@@ -102,6 +102,52 @@ describe("spokenCitationFor", () => {
 		expect(spokenCitationFor(hebrewNoun, "ספר", null)).toBe("ספר");
 	});
 
+	test("autoSpokenCitationForNote passes Reading displayForm into speak-on-click TTS (#1393)", async () => {
+		const { autoSpokenCitationForNote } = await import(
+			"../src/views/unit-reading-note-view"
+		);
+		const bookNote = {
+			reading: {
+				lemma: {
+					language: "he",
+					family: "Lexeme",
+					kind: "NOUN",
+					canonicalForm: "ספר",
+					coreFeatures: {},
+				},
+				emojiDescription: "📖",
+			},
+			knowledge: {
+				displayForm: "סֵפֶר",
+				valency: [],
+			},
+		};
+		const barberNote = {
+			...bookNote,
+			knowledge: {
+				displayForm: "סַפָּר",
+				valency: [],
+			},
+		};
+		expect(autoSpokenCitationForNote(bookNote)).toEqual({
+			language: "he",
+			text: "סֵפֶר",
+		});
+		expect(autoSpokenCitationForNote(barberNote)).toEqual({
+			language: "he",
+			text: "סַפָּר",
+		});
+		expect(
+			autoSpokenCitationForNote({
+				...bookNote,
+				knowledge: { valency: [] },
+			}),
+		).toEqual({
+			language: "he",
+			text: "ספר",
+		});
+	});
+
 	test("prepends German and Dutch definite articles for single-gender Lexeme/NOUN without double-prepending", () => {
 		expect(
 			spokenCitationFor(

@@ -1,6 +1,10 @@
 import type * as Dumling from "dumling/types";
+import type * as Dumrel from "dumrel/types";
 import { germanAdpositionEntry } from "./de/adposition-cases.js";
-import type { AdpositionCaseIssue } from "./de/check-adposition-cases.js";
+import {
+	type AdpositionCaseIssue,
+	frameAdpositionCaseIssues as germanFrameAdpositionCaseIssues,
+} from "./de/check-adposition-cases.js";
 
 /** Minimal validation-core entry for one adposition: allowed governed cases only. */
 type AdpositionCaseValidationEntry =
@@ -103,6 +107,57 @@ export function frameAdpositionCaseIssuesWithTable(
 				});
 			}
 		}
+	}
+	return issues;
+}
+
+/**
+ * Dispatches Valency Frame validation across registered language ADP Case
+ * Tables (#1397). When `language` is omitted, inspects each complement's
+ * `preposition.language` (defaulting omitted legacy language tags to `"de"`)
+ * so every registered language is validated rather than only German.
+ */
+export function dispatchFrameAdpositionCaseIssues(
+	frame: readonly (readonly FrameComplement[])[],
+	tables: Readonly<Record<string, AdpositionCaseTable | undefined>>,
+	language?: string,
+): AdpositionCaseIssue[] {
+	if (language !== undefined) {
+		if (language === "de")
+			return germanFrameAdpositionCaseIssues(
+				frame as Dumrel.ValencyFrame,
+			);
+		const table = tables[language];
+		return table
+			? frameAdpositionCaseIssuesWithTable(frame, table, language)
+			: [];
+	}
+	const languages = new Set<string>();
+	for (const pattern of frame) {
+		for (const complement of pattern) {
+			if (!complement.preposition) continue;
+			languages.add(complement.preposition.language ?? "de");
+		}
+	}
+	const issues: AdpositionCaseIssue[] = [];
+	for (const targetLanguage of languages) {
+		if (targetLanguage === "de") {
+			issues.push(
+				...germanFrameAdpositionCaseIssues(
+					frame as Dumrel.ValencyFrame,
+				),
+			);
+			continue;
+		}
+		const table = tables[targetLanguage];
+		if (table)
+			issues.push(
+				...frameAdpositionCaseIssuesWithTable(
+					frame,
+					table,
+					targetLanguage,
+				),
+			);
 	}
 	return issues;
 }

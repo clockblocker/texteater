@@ -454,3 +454,32 @@ test("only a Surface that holds its expletive es names it", () => {
 		)?.sheet,
 	).toBe("present of mit zu tun haben");
 });
+
+test("renders causative and causative-passive voices via UiWording", () => {
+	expect(
+		text(
+			surfaceCaption(
+				baseOrder("eat-caus", "eat", {
+					...pastThirdSingular,
+					causative: "Yes",
+				}),
+				"eat",
+				languages,
+			),
+		)?.sheet,
+	).toBe("causative past of eat");
+
+	expect(
+		text(
+			surfaceCaption(
+				baseOrder("eat-caus-pass", "eat", {
+					...pastThirdSingular,
+					causative: "Yes",
+					voice: "Pass",
+				}),
+				"eat",
+				languages,
+			),
+		)?.sheet,
+	).toBe("causative passive past of eat");
+});

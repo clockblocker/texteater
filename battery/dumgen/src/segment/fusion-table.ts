@@ -528,8 +528,16 @@ export function splitProclitic(
 			!isSafeForBlindCut(entry)
 		)
 			continue;
-		if (!normalized.startsWith(entry.clitic)) continue;
-		const host = normalized.slice(entry.clitic.length);
+		const clitic = foldApostrophes(entry.clitic);
+		if (
+			normalized.length <= clitic.length ||
+			normalized
+				.slice(0, clitic.length)
+				.toLocaleLowerCase(table.language) !==
+				clitic.toLocaleLowerCase(table.language)
+		)
+			continue;
+		const host = normalized.slice(clitic.length);
 		if (!host || !/^[\p{L}\p{M}]/u.test(host)) continue;
 		if (!cliticAllowsHost(table, entry, host)) continue;
 		return { host, entry };

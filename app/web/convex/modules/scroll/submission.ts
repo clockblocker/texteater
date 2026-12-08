@@ -138,6 +138,7 @@ type StoredSegmentFields = {
 	readonly kind: string;
 	readonly text: string;
 	readonly surface?: string;
+	readonly fusionGroup?: number;
 };
 
 /**
@@ -260,7 +261,9 @@ export function matchesStoredAnalysis(
 						segment.text ===
 							sentence.segments[segmentIndex]?.text &&
 						segment.surface ===
-							sentence.segments[segmentIndex]?.surface,
+							sentence.segments[segmentIndex]?.surface &&
+						segment.fusionGroup ===
+							sentence.segments[segmentIndex]?.fusionGroup,
 				)
 			);
 		})

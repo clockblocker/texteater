@@ -332,4 +332,52 @@ describe("Case 3: Unified extensible RelationSpec registry (#1395)", () => {
 			),
 		).toEqual([]);
 	});
+
+	test("transitive closure runs before inverse projection so transitive hops project their inverses", () => {
+		const hierarchySpecs: RelationSpecMap = {
+			broader: {
+				inverse: "narrower",
+				substituteThroughSynonyms: true,
+				transitive: true,
+			},
+			narrower: {
+				inverse: "broader",
+				substituteThroughSynonyms: true,
+				transitive: true,
+			},
+		};
+		const poodle = nounReading("Pudel", "🐩");
+		const dog = nounReading("Hund", "🐕");
+		const animal = nounReading("Tier", "🐾");
+
+		const projected = projectSemanticRelationsWithSpecs(
+			[
+				{
+					reading: poodle,
+					knowledge: { semanticRelations: { broader: [dog.lemma] } },
+				},
+				{
+					reading: dog,
+					knowledge: {
+						semanticRelations: { broader: [animal.lemma] },
+					},
+				},
+				{ reading: animal, knowledge: {} },
+			],
+			hierarchySpecs,
+		);
+		expect(projected.success).toBe(true);
+		if (!projected.success) return;
+
+		const edges = projected.value.map((edge) => [
+			edge.source.lemma.canonicalForm,
+			edge.relation,
+			edge.target.unitKind === "Reading"
+				? edge.target.lemma.canonicalForm
+				: edge.target.canonicalForm,
+			edge.provenance,
+		]);
+		expect(edges).toContainEqual(["Pudel", "broader", "Tier", "inferred"]);
+		expect(edges).toContainEqual(["Tier", "narrower", "Pudel", "inferred"]);
+	});
 });

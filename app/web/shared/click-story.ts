@@ -174,15 +174,17 @@ type Gender = GrammaticalGender;
  * - Any Surface not its Grundform that quotes only some of its Lemma's
  *   words, in order: that it is a part.
  */
+export type VerbFormFeatures = {
+	readonly form: VerbFormKey | (string & {});
+	readonly passive: boolean;
+	/** Non-active voice label when present (`"Pass"`, `"Cau"`, `"CauPass"`, etc., #1397). */
+	readonly voice?: string;
+};
+
 export type FormFeatures = {
 	/** The Surface quotes only some of its Lemma's words. */
 	readonly part?: true;
-	readonly verb?: {
-		readonly form: VerbFormKey;
-		readonly passive: boolean;
-		/** Non-active voice label when present (`"Pass"`, `"Cau"`, `"CauPass"`, etc., #1397). */
-		readonly voice?: string;
-	};
+	readonly verb?: VerbFormFeatures;
 	readonly person?:
 		| { readonly kind: "Expletive" }
 		| {
@@ -261,7 +263,7 @@ function verbFeaturesOf(
 	if (adapterVerb) {
 		return {
 			verb: {
-				form: adapterVerb.form as VerbFormKey,
+				form: adapterVerb.form,
 				passive: adapterVerb.passive,
 				...(adapterVerb.voice !== undefined
 					? { voice: adapterVerb.voice }

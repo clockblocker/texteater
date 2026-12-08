@@ -5,6 +5,7 @@ import {
 } from "../src/adposition-cases.js";
 import {
 	type AdpositionCaseTable,
+	dispatchFrameAdpositionCaseIssues,
 	frameAdpositionCaseIssuesWithTable,
 } from "../src/adposition-cases-core.js";
 
@@ -141,5 +142,108 @@ describe("Case 5A.2: Language-keyed ADP Case Table validation core (#1397)", () 
 				"tr",
 			),
 		).toHaveLength(1);
+	});
+
+	test("dispatches registered non-German tables even when language is omitted", () => {
+		const ruTable: AdpositionCaseTable = {
+			lookup: ({ canonicalForm }) =>
+				canonicalForm === "с"
+					? {
+							family: "Lexeme",
+							positions: {
+								Prep: { allowed: ["Gen", "Ins", "Acc"] },
+							},
+						}
+					: undefined,
+		};
+		const tables = { ru: ruTable };
+
+		// Valid Russian complement passes when language is inferred from preposition.language.
+		expect(
+			dispatchFrameAdpositionCaseIssues(
+				[
+					[
+						{
+							kind: "Preposition",
+							preposition: {
+								language: "ru",
+								family: "Lexeme",
+								canonicalForm: "с",
+							},
+							governedCase: "Ins",
+						},
+					],
+				],
+				tables,
+			),
+		).toEqual([]);
+
+		// Invalid Russian complement (`с + Dat`) is rejected without explicit language arg.
+		expect(
+			dispatchFrameAdpositionCaseIssues(
+				[
+					[
+						{
+							kind: "Preposition",
+							preposition: {
+								language: "ru",
+								family: "Lexeme",
+								canonicalForm: "с",
+							},
+							governedCase: "Dat",
+						},
+					],
+				],
+				tables,
+			),
+		).toEqual([
+			{
+				path: "knowledge.valency.0.0.governedCase",
+				message: "с does not take Dat",
+			},
+		]);
+
+		// Unregistered caseless language returns [] when language is omitted.
+		expect(
+			dispatchFrameAdpositionCaseIssues(
+				[
+					[
+						{
+							kind: "Preposition",
+							preposition: {
+								language: "he",
+								family: "Lexeme",
+								canonicalForm: "על",
+							},
+						},
+					],
+				],
+				tables,
+			),
+		).toEqual([]);
+
+		// German legacy complements (including omitted language) still dispatch to German checker.
+		expect(
+			dispatchFrameAdpositionCaseIssues(
+				[
+					[
+						{
+							kind: "Preposition",
+							preposition: {
+								family: "Lexeme",
+								canonicalForm: "für",
+							},
+							governedCase: "Dat",
+						},
+					],
+				],
+				tables,
+			),
+		).toEqual([
+			{
+				path: "0.0.governedCase",
+				message: "für does not take Dat",
+			},
+		]);
 	});
 });
