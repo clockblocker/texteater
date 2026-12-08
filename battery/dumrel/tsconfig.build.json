@@ -1,26 +1,19 @@
 {
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
+		"composite": true,
 		"customConditions": [],
 		"declaration": true,
+		"declarationMap": true,
 		"emitDeclarationOnly": true,
 		"noEmit": false,
 		"outDir": "./dist",
 		"rootDir": "./src",
-		"paths": {
-			"common-utils": ["../common-utils/dist/index.d.ts"],
-			"dumling": ["../dumling/dist/index.d.ts"],
-			"dumling/types": ["../dumling/dist/types.d.ts"],
-			"dumling/validation": [
-				"../dumling/dist/validation/operations.d.ts"
-			],
-			"dumling/schema/*": ["../dumling/dist/generated/schemas/*"]
-		}
+		"tsBuildInfoFile": "./dist/tsconfig.build.tsbuildinfo"
 	},
-	"include": [
-		"src/index.ts",
-		"src/types.ts",
-		"src/schemas.ts",
-		"src/generated/validation.ts"
+	"include": ["src/**/*.ts"],
+	"references": [
+		{ "path": "../common-utils/tsconfig.build.json" },
+		{ "path": "../dumling/tsconfig.build.json" }
 	]
 }

@@ -1,13 +1,17 @@
 {
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
+		"composite": true,
 		"customConditions": [],
 		"declaration": true,
+		"declarationMap": true,
 		"emitDeclarationOnly": true,
 		"noEmit": false,
 		"outDir": "./dist",
-		"rootDir": "./src"
+		"rootDir": "./src",
+		"tsBuildInfoFile": "./dist/tsconfig.build.tsbuildinfo"
 	},
 	"include": ["src/**/*.ts", "src/**/*.tsx"],
-	"exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
+	"exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"],
+	"references": [{ "path": "../compass/tsconfig.build.json" }]
 }

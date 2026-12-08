@@ -9,12 +9,39 @@ import {
 	uncoveredFiles,
 } from "./lib/package-types";
 import { toolPaths } from "./lib/tools";
-import { findRepositoryRoot } from "./lib/workspaces";
+import {
+	discoverWorkspaces,
+	findRepositoryRoot,
+	readJson,
+	stringRecord,
+} from "./lib/workspaces";
 
 // Real, so it matches the real paths packageOwnFiles returns and git ls-files
 // paths joined onto it do too.
 const packageDir = realpathSync(process.cwd());
 const repositoryRoot = await findRepositoryRoot(packageDir);
+const typescriptPath = toolPaths(repositoryRoot).typescript;
+
+// Ensure upstream composite declaration boundaries exist and stay fresh even
+// when `bun run check` is invoked directly without Turbo.
+const upstreamBuildConfigs = await discoverUpstreamBuildConfigs();
+if (upstreamBuildConfigs.length > 0) {
+	const buildDeps = Bun.spawn(
+		["bun", typescriptPath, "-b", ...upstreamBuildConfigs],
+		{
+			cwd: repositoryRoot,
+			env: process.env,
+			stdin: "inherit",
+			stdout: "inherit",
+			stderr: "inherit",
+		},
+	);
+	const depExit = await buildDeps.exited;
+	if (depExit !== 0) {
+		process.exit(depExit);
+	}
+}
+
 const tsconfig = "tsconfig.json";
 const hasReferences = hasProjectReferences(
 	Bun.JSONC.parse(await readFile(join(packageDir, tsconfig), "utf8")),
@@ -25,7 +52,7 @@ const child = Bun.spawn(
 		hasReferences,
 		pretty: process.stdout.isTTY === true,
 		tsconfig,
-		typescriptPath: toolPaths(repositoryRoot).typescript,
+		typescriptPath,
 	}),
 	{
 		cwd: packageDir,
@@ -65,6 +92,41 @@ if (exitCode !== 0) {
 			`Type-checked ${checkedFiles.length} package files (${hasReferences ? "tsc -b" : "tsc -p"}).`,
 		);
 	}
+}
+
+/** Direct workspace dependencies whose `tsconfig.build.json` emits composite `.d.ts` boundaries. */
+async function discoverUpstreamBuildConfigs(): Promise<string[]> {
+	const manifestPath = join(packageDir, "package.json");
+	if (!existsSync(manifestPath)) return [];
+	const manifest = await readJson(manifestPath);
+	const workspaceDeps = new Set<string>();
+	for (const field of [
+		"dependencies",
+		"devDependencies",
+		"optionalDependencies",
+		"peerDependencies",
+	] as const) {
+		for (const [name, version] of Object.entries(
+			stringRecord(manifest[field]),
+		)) {
+			if (version.startsWith("workspace:")) workspaceDeps.add(name);
+		}
+	}
+	if (workspaceDeps.size === 0) return [];
+	const workspaces = await discoverWorkspaces(repositoryRoot);
+	const configs: string[] = [];
+	for (const workspace of workspaces) {
+		if (typeof workspace.manifest.name !== "string") continue;
+		if (!workspaceDeps.has(workspace.manifest.name)) continue;
+		const buildConfig = join(workspace.dir, "tsconfig.build.json");
+		if (!existsSync(buildConfig)) continue;
+		const parsed = Bun.JSONC.parse(await readFile(buildConfig, "utf8")) as {
+			compilerOptions?: { composite?: boolean };
+		};
+		if (parsed.compilerOptions?.composite === true)
+			configs.push(buildConfig);
+	}
+	return configs;
 }
 
 /** Tracked and untracked-but-not-ignored files under the package, as absolute paths. */

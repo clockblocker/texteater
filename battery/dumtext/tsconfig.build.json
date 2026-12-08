@@ -1,15 +1,16 @@
 {
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
+		"composite": true,
 		"customConditions": [],
 		"declaration": true,
+		"declarationMap": true,
 		"emitDeclarationOnly": true,
 		"noEmit": false,
 		"outDir": "./dist",
 		"rootDir": "./src",
-		"paths": {
-			"common-utils": ["../common-utils/dist/index.d.ts"]
-		}
+		"tsBuildInfoFile": "./dist/tsconfig.build.tsbuildinfo"
 	},
-	"include": ["src/index.ts"]
+	"include": ["src/**/*.ts"],
+	"references": [{ "path": "../common-utils/tsconfig.build.json" }]
 }

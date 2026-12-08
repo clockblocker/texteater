@@ -10,6 +10,14 @@
 			"dependsOn": ["^build:package"],
 			"outputs": ["dist/**"]
 		},
+		"build:types": {
+			"dependsOn": ["^build:types"],
+			"outputs": [
+				"dist/**/*.d.ts",
+				"dist/**/*.d.ts.map",
+				"dist/**/*.tsbuildinfo"
+			]
+		},
 		"dev:package": {
 			"dependsOn": ["^build:package"],
 			"cache": false,
@@ -19,7 +27,7 @@
 			"dependsOn": ["^transit"]
 		},
 		"check": {
-			"dependsOn": ["transit"],
+			"dependsOn": ["transit", "^build:types"],
 			"outputs": []
 		},
 		"lint": {

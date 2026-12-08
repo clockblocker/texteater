@@ -46,9 +46,18 @@ function surfaceOf(
 	};
 }
 
-export const baenke = surfaceOf("Bänke", "Plur");
-export const banken = surfaceOf("Banken", "Plur");
-export const bankSingular = surfaceOf("Bank", "Sing");
+export const baenke: Dumling.Surface<"de", "Lexeme", "NOUN"> = surfaceOf(
+	"Bänke",
+	"Plur",
+);
+export const banken: Dumling.Surface<"de", "Lexeme", "NOUN"> = surfaceOf(
+	"Banken",
+	"Plur",
+);
+export const bankSingular: Dumling.Surface<"de", "Lexeme", "NOUN"> = surfaceOf(
+	"Bank",
+	"Sing",
+);
 /** `Bänke` as a Dumling change might re-describe it, under another id. */
 export const respelledBaenke: Dumling.Surface<"de", "Lexeme", "NOUN"> = {
 	...baenke,

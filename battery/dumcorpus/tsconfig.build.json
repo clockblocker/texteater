@@ -1,25 +1,20 @@
 {
 	"extends": "../../tooling/typescript/battery.json",
 	"compilerOptions": {
+		"composite": true,
 		"customConditions": [],
 		"declaration": true,
+		"declarationMap": true,
 		"emitDeclarationOnly": true,
 		"noEmit": false,
 		"outDir": "./dist",
 		"rootDir": "./src",
-		"paths": {
-			"common-utils": ["../common-utils/dist/index.d.ts"],
-			"dumling": ["../dumling/dist/index.d.ts"],
-			"dumling/types": ["../dumling/dist/types.d.ts"],
-			"dumrel": ["../dumrel/dist/index.d.ts"],
-			"dumrel/types": ["../dumrel/dist/types.d.ts"]
-		}
+		"tsBuildInfoFile": "./dist/tsconfig.build.tsbuildinfo"
 	},
-	"include": [
-		"src/adposition-cases.ts",
-		"src/index.ts",
-		"src/inflection.ts",
-		"src/inventories.ts",
-		"src/types.ts"
+	"include": ["src/**/*.ts"],
+	"exclude": ["src/**/worklist/**"],
+	"references": [
+		{ "path": "../dumling/tsconfig.build.json" },
+		{ "path": "../dumrel/tsconfig.build.json" }
 	]
 }

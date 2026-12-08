@@ -1,13 +1,21 @@
 {
 	"extends": "../../tooling/typescript/battery.json",
 	"compilerOptions": {
+		"composite": true,
 		"customConditions": [],
 		"declaration": true,
+		"declarationMap": true,
 		"emitDeclarationOnly": true,
 		"noEmit": false,
 		"outDir": "./dist",
 		"rootDir": "./src",
-		"paths": {}
+		"tsBuildInfoFile": "./dist/tsconfig.build.tsbuildinfo"
 	},
-	"include": ["src/**/*.ts"]
+	"include": ["src/**/*.ts"],
+	"references": [
+		{ "path": "../common-utils/tsconfig.build.json" },
+		{ "path": "../dumling/tsconfig.build.json" },
+		{ "path": "../dumrel/tsconfig.build.json" },
+		{ "path": "../dumcorpus/tsconfig.build.json" }
+	]
 }

@@ -42,13 +42,13 @@ import { type ZodType, z } from "zod";
 ${imports.join("\n")}
 import type { UnitShadow } from "./types.js";
 const normalizedTextSchema = z.string().overwrite(normalizeForm).min(1);
-type UnitShadowOption = z.ZodObject<{
+export type UnitShadowOption = z.ZodObject<{
 	language: ZodType;
 	canonicalForm: ZodType;
 	family: ZodType;
 	kind: ZodType;
 }>;
-interface UnitShadowSchema extends ZodType<UnitShadow> {
+export interface UnitShadowSchema extends ZodType<UnitShadow> {
 	readonly options: readonly UnitShadowOption[];
 }
 // Generated from Dumling's route catalog, so each route's schema belongs to T without evaluating 137-branch ZodObject/ZodUnion assignability.

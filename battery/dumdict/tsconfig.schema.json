@@ -1,5 +1,10 @@
 {
 	"extends": "../../tooling/typescript/battery.json",
+	"compilerOptions": {
+		"paths": {
+			"dumdict": ["./src/index.ts"]
+		}
+	},
 	"include": [
 		"codegen/**/*.ts",
 		"generate-readme/**/*.ts",
