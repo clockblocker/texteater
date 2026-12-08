@@ -127,7 +127,11 @@ function translationLanguagesObjectSchema<Value extends z.ZodType>(
 
 const setKinds = z.enum(["Contribute", "Correct"]);
 export const breakdownPartSchema = z.enum(["constituents", "morphemes"]);
-const atomicAspectSchema = z.enum(["transcription", "definition"]);
+const atomicAspectSchema = z.enum([
+	"transcription",
+	"displayForm",
+	"definition",
+]);
 
 export const semanticRelationSchema = z.enum([
 	"synonym",
@@ -149,6 +153,7 @@ export const semanticRelationSchema = z.enum([
 function knowledgeAspectsSchema<Leaf extends z.ZodType>(leaf: Leaf) {
 	return z.strictObject({
 		transcription: leaf,
+		displayForm: leaf,
 		definition: leaf,
 		valency: leaf,
 		source: leaf,
@@ -329,6 +334,7 @@ export function buildScopedSchemas<
 	]);
 	const scopedReadingKnowledgeSchema = z.strictObject({
 		transcription: normalizedTextSchema.optional(),
+		displayForm: normalizedTextSchema.optional(),
 		definition: normalizedTextSchema.optional(),
 		translations: translationLanguagesObjectSchema(
 			translationListSchema.optional(),

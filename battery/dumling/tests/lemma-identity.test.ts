@@ -4,6 +4,7 @@ import {
 	foldCase,
 	lemmaIdentityKey,
 	normalizeForm,
+	plainFormKey,
 	readingIdentityKey,
 	sameLemma,
 	sameReading,
@@ -271,6 +272,27 @@ describe("Reading identity", () => {
 			}) as unknown as Reading;
 		expect(readingIdentityKey(foreign("Whatever"))).toBe(
 			readingIdentityKey(foreign("whatever")),
+		);
+	});
+});
+
+describe("plainFormKey (#1393)", () => {
+	test("defaults to canonicalFormKey for languages without optional orthographic marks", () => {
+		expect(plainFormKey("Straße", "de")).toBe(
+			canonicalFormKey("Straße", "de"),
+		);
+		expect(plainFormKey("Ĳs", "nl")).toBe(canonicalFormKey("Ĳs", "nl"));
+		expect(plainFormKey("Color", "en")).toBe(
+			canonicalFormKey("Color", "en"),
+		);
+	});
+
+	test("strips Hebrew niqqud/cantillation for plain lookup while keeping canonicalFormKey exact", () => {
+		expect(plainFormKey("סֵפֶר", "he")).toBe("ספר");
+		expect(plainFormKey("סַפָּר", "he")).toBe("ספר");
+		expect(plainFormKey("ספר", "he")).toBe("ספר");
+		expect(canonicalFormKey("סֵפֶר", "he")).not.toBe(
+			canonicalFormKey("ספר", "he"),
 		);
 	});
 });

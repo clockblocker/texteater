@@ -138,6 +138,7 @@ function apply(
 		case "breakdown":
 			return applyBreakdown(knowledge, change);
 		case "transcription":
+		case "displayForm":
 		case "definition":
 		case "source":
 		case "locutionType":
@@ -267,6 +268,7 @@ type AtomicChange = Extract<
 	{
 		aspect:
 			| "transcription"
+			| "displayForm"
 			| "definition"
 			| "source"
 			| "locutionType"
@@ -308,6 +310,9 @@ function storeAtomic(
 	switch (change.aspect) {
 		case "transcription":
 			knowledge.transcription = change.value;
+			return;
+		case "displayForm":
+			knowledge.displayForm = change.value;
 			return;
 		case "definition":
 			knowledge.definition = change.value;

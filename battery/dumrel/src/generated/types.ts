@@ -2,6 +2,7 @@
 import type * as Dumling from "dumling/types";
 export type KnowledgeSettings = {
 	transcription?: boolean | undefined;
+	displayForm?: boolean | undefined;
 	definition?: boolean | undefined;
 	valency?: boolean | undefined;
 	source?: boolean | undefined;
@@ -28,6 +29,7 @@ export type KnowledgeSettings = {
 };
 export type KnowledgeRequestMask = {
 	transcription?: null | undefined;
+	displayForm?: null | undefined;
 	definition?: null | undefined;
 	valency?: null | undefined;
 	source?: null | undefined;
@@ -702,6 +704,7 @@ export type SemanticRelations<L extends Dumling.Language = Dumling.Language> =
 	  };
 export type ReadingKnowledge<L extends Dumling.Language = Dumling.Language> = {
 	transcription?: string | undefined;
+	displayForm?: string | undefined;
 	definition?: string | undefined;
 	translations?:
 		| {
@@ -720,10 +723,13 @@ export type ReadingKnowledge<L extends Dumling.Language = Dumling.Language> = {
 export type KnowledgeChange<L extends Dumling.Language = Dumling.Language> =
 	| {
 			kind: "Contribute" | "Correct";
-			aspect: "transcription" | "definition";
+			aspect: "transcription" | "displayForm" | "definition";
 			value: string;
 	  }
-	| { kind: "Retract"; aspect: "transcription" | "definition" }
+	| {
+			kind: "Retract";
+			aspect: "transcription" | "displayForm" | "definition";
+	  }
 	| {
 			kind: "Contribute" | "Correct";
 			aspect: "translations";

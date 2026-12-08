@@ -12,6 +12,12 @@ export interface LanguageNormalization {
 	 * normalizes the form and applies the language's key-folding rules.
 	 */
 	readonly canonicalFormKey: (value: string) => string;
+	/**
+	 * Optional unpointed/unaccented lookup key for Spelling Crossroads and
+	 * search (e.g. stripping Hebrew niqqud or Russian stress/ё marks) while
+	 * leaving `canonicalFormKey` exact. Defaults to `canonicalFormKey`.
+	 */
+	readonly plainFormKey?: (value: string) => string;
 }
 
 /**

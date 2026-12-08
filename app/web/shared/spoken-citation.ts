@@ -54,6 +54,9 @@ const EXTRA_YOUGLISH_LANGUAGE_NAMES: Readonly<Record<string, string>> = {
 
 /**
  * Turns a printed Note Citation into natural spoken text for TTS:
+ * - prefers an optional Reading-level orthographic `displayForm` (e.g. pointed
+ *   Hebrew, stressed Russian, Japanese reading/furigana, Chinese pinyin) when
+ *   provided so same-POS homographs synthesize and cache separately (#1393)
  * - strips separable-prefix bars (`auf|passen` -> `aufpassen`)
  * - unwraps optional reflexive parentheses (`(sich) erinnern` -> `sich erinnern`)
  * - prepends the definite article for single-gender `Lexeme/NOUN` readings
@@ -63,11 +66,16 @@ const EXTRA_YOUGLISH_LANGUAGE_NAMES: Readonly<Record<string, string>> = {
 export function spokenCitationFor(
 	lemma: SpokenCitationLemma,
 	citationText: string,
+	displayForm?: string | null,
 ): string {
+	const sourceText =
+		displayForm !== null &&
+		displayForm !== undefined &&
+		displayForm.trim().length > 0
+			? displayForm
+			: citationText;
 	const cleaned = normalizeTtsText(
-		citationText
-			.replaceAll("|", "")
-			.replace(OPTIONAL_REFLEXIVE_PARENS, "$1"),
+		sourceText.replaceAll("|", "").replace(OPTIONAL_REFLEXIVE_PARENS, "$1"),
 	);
 	if (cleaned.length === 0) return "";
 	if (lemma.family !== "Lexeme" || lemma.kind !== "NOUN") return cleaned;

@@ -85,6 +85,23 @@ describe("spokenCitationFor", () => {
 		).toBe("zich vervelen");
 	});
 
+	test("prefers Reading displayForm for homograph TTS and produces distinct cache keys (#1393)", () => {
+		const hebrewNoun = {
+			language: "he",
+			family: "Lexeme",
+			kind: "NOUN",
+			coreFeatures: { gender: "Masc" },
+		};
+		const bookSpoken = spokenCitationFor(hebrewNoun, "ספר", "סֵפֶר");
+		const barberSpoken = spokenCitationFor(hebrewNoun, "ספר", "סַפָּר");
+		expect(bookSpoken).toBe("סֵפֶר");
+		expect(barberSpoken).toBe("סַפָּר");
+		expect(ttsCacheKey("he", "citation", bookSpoken)).not.toBe(
+			ttsCacheKey("he", "citation", barberSpoken),
+		);
+		expect(spokenCitationFor(hebrewNoun, "ספר", null)).toBe("ספר");
+	});
+
 	test("prepends German and Dutch definite articles for single-gender Lexeme/NOUN without double-prepending", () => {
 		expect(
 			spokenCitationFor(

@@ -1,8 +1,4 @@
-import {
-	canonicalFormKey,
-	lemmaIdentityKey,
-	readingIdentityKey,
-} from "dumling";
+import { lemmaIdentityKey, plainFormKey, readingIdentityKey } from "dumling";
 import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
 
@@ -44,7 +40,7 @@ export function spellingTarget<L extends Dumling.Language>(
 	return {
 		kind: "Spelling",
 		language,
-		key: canonicalFormKey(form, language),
+		key: plainFormKey(form, language),
 	};
 }
 

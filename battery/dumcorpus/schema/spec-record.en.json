@@ -2210,6 +2210,9 @@
 									"transcription": {
 										"$ref": "#/$defs/__schema250"
 									},
+									"displayForm": {
+										"$ref": "#/$defs/__schema250"
+									},
 									"definition": {
 										"$ref": "#/$defs/__schema250"
 									},

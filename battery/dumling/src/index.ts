@@ -2,6 +2,7 @@ export {
 	canonicalFormKey,
 	foldCase,
 	lemmaIdentityKey,
+	plainFormKey,
 	readingIdentityKey,
 	sameLemma,
 	sameReading,

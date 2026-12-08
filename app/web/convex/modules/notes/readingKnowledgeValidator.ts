@@ -108,6 +108,7 @@ export const valencyPatternValidator = v.array(
  */
 export const readingKnowledgeValidator = v.object({
 	transcription: v.optional(v.string()),
+	displayForm: v.optional(v.string()),
 	definition: v.optional(v.string()),
 	translations: v.optional(
 		v.object({

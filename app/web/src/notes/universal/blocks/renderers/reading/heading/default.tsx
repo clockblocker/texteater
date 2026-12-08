@@ -64,7 +64,10 @@ export function ReadingHeading({
 				coreFeatures: Readonly<Record<string, unknown>>;
 			};
 		};
-		knowledge: { transcription?: string | null };
+		knowledge: {
+			transcription?: string | null;
+			displayForm?: string | null;
+		};
 		pending?: ReadingNotePending;
 	};
 	capabilities: ReadingPresentationCapabilities;
@@ -77,10 +80,13 @@ export function ReadingHeading({
 	const gender = coreGender(lemma);
 	const pending = note.pending;
 	const cited = citationText(citation);
-	const headword = title ?? cited;
+	const displayForm = note.knowledge.displayForm ?? null;
+	const headword = title ?? (displayForm || cited);
 	const ttsLanguage =
 		!pending && isTtsLanguage(lemma.language) ? lemma.language : null;
-	const spoken = ttsLanguage ? spokenCitationFor(lemma, cited) : "";
+	const spoken = ttsLanguage
+		? spokenCitationFor(lemma, cited, displayForm)
+		: "";
 	const ttsRequest =
 		ttsLanguage && spoken.length > 0
 			? {

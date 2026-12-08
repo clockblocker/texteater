@@ -92,10 +92,13 @@ strings, which lost which Surface an occurrence realized. Recording an
 occurrence ensures its Surface and appends its link in one operation. The
 same ref with the same Surface and Reading is a no-op; with anything else it
 is rejected, since re-attribution is a move
-([ADR 0043](./0043-correct-identity-by-moving-occurrences.md)). A link
-gives a Reading its contexts, and it serves moves, Licence Conflicts, added
-variants (ADR 0048) and forgetting. It never places a form: forms are the
-Lemma's, so a met Surface shows in every table whose variants it fits.
+([ADR 0043](./0043-correct-identity-by-moving-occurrences.md)). A link gives a Reading its contexts, and it serves moves, Licence Conflicts,
+added variants (ADR 0048), forgetting, and scoped attestation placement across
+Conditioned Licence Groups: when a Surface has Attestation Links, each group's
+table shows only the occurrences linked to that group's Readings (plus Licence
+Conflicts whose own group rejects the form), so homographs with separate
+conditioned tables do not bleed attestations across groups. Unattested kept
+Surfaces still show in every group whose variants fit them.
 
 **Forgetting.** When a move or removal takes a Surface's last Attestation
 Link, its Lemma forgets it, unless it holds user text: its notes, or

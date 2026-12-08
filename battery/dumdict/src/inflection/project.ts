@@ -105,6 +105,7 @@ export function projectLemmaTables<L extends Dumling.Language, F, P = string>(
 		},
 	);
 	const links = linksOf(slice);
+	const linksBySurfaceId = groupLinksBySurfaceId(links);
 	const refsBySurfaceId = groupRefsBySurfaceId(links);
 	const met = metSurfaces(pack, schema, slice, refsBySurfaceId);
 	const metByCell = groupMetByCell(met);
@@ -171,6 +172,7 @@ export function projectLemmaTables<L extends Dumling.Language, F, P = string>(
 		]),
 	);
 	const conflicts: LicenceConflict<L>[] = [];
+	const conflictLinks = new Set<Link>();
 	for (const link of links) {
 		const fit = lineFitById.get(link.surfaceId);
 		const own = groupOf.get(link.reading);
@@ -179,13 +181,15 @@ export function projectLemmaTables<L extends Dumling.Language, F, P = string>(
 			own &&
 			fit.groups.length > 0 &&
 			!fit.groupSet.has(own.group.key)
-		)
+		) {
+			conflictLinks.add(link);
 			conflicts.push({
 				ref: link.ref,
 				reading: link.reading,
 				surfaceId: fit.surfaceId,
 				fitsGroups: fit.groups,
 			});
+		}
 	}
 
 	return {
@@ -194,13 +198,21 @@ export function projectLemmaTables<L extends Dumling.Language, F, P = string>(
 			? {}
 			: { schema: { id: schema.id, version: schema.version } }),
 		free: isFree(paradigm, readingKeys),
-		groups: groups.map((group) =>
-			groupView(group, readings, schema, (key) => ({
+		groups: groups.map((group) => {
+			const groupReadings = new Set(group.group.readings);
+			return groupView(group, readings, schema, (key) => ({
 				state: group.state(key),
 				undescribed: undescribed.has(key),
-				attested: attestedIn(metByCell, group, key),
-			})),
-		),
+				attested: attestedIn(
+					metByCell,
+					linksBySurfaceId,
+					conflictLinks,
+					groupReadings,
+					group,
+					key,
+				),
+			}));
+		}),
 		surfaces: lines,
 		conflicts,
 	};
@@ -251,6 +263,16 @@ function linksOf<L extends Dumling.Language, P>(
 			compareCodeUnits(left.reading, right.reading) ||
 			compareCodeUnits(left.surfaceId ?? "", right.surfaceId ?? ""),
 	);
+}
+
+function groupLinksBySurfaceId(links: readonly Link[]): Map<string, Link[]> {
+	const bySurfaceId = new Map<string, Link[]>();
+	for (const link of links) {
+		const bucket = bySurfaceId.get(link.surfaceId);
+		if (bucket) bucket.push(link);
+		else bySurfaceId.set(link.surfaceId, [link]);
+	}
+	return bySurfaceId;
 }
 
 function groupRefsBySurfaceId(
@@ -314,26 +336,55 @@ function metSurfaces<L extends Dumling.Language, F, P>(
 	);
 }
 
-/** The met Surfaces a group writes into one cell. */
+/**
+ * The met Surfaces a group writes into one cell. When a Surface carries
+ * Attestation Links, only occurrences linked to this group's Readings (plus
+ * Licence Conflicts whose own group rejects the form) populate this group's
+ * cell, preventing homographs with separate Conditioned Licence Groups from
+ * bleeding attestations across tables (ADR 0049, #1393).
+ */
 function attestedIn<L extends Dumling.Language, F>(
 	metByCell: ReadonlyMap<Dumling.CellKey, readonly Met<L, F>[]>,
+	linksBySurfaceId: ReadonlyMap<string, readonly Link[]>,
+	conflictLinks: ReadonlySet<Link>,
+	groupReadings: ReadonlySet<Dumrel.ReadingKey>,
 	group: Group<F>,
 	key: Dumling.CellKey,
 ): Attested<L, F>[] {
 	const candidates = metByCell.get(key);
 	if (!candidates) return [];
 	const state = group.state(key);
-	return candidates
-		.filter((surface) => fits(state, surface.key))
-		.map((surface) => ({
+	const result: Attested<L, F>[] = [];
+	for (const surface of candidates) {
+		if (!fits(state, surface.key)) continue;
+		const surfaceLinks = linksBySurfaceId.get(surface.id) ?? [];
+		let refs: readonly string[];
+		if (surfaceLinks.length === 0) {
+			refs = [];
+		} else {
+			const matched = new Set<string>();
+			for (const link of surfaceLinks) {
+				if (
+					groupReadings.has(link.reading) ||
+					conflictLinks.has(link)
+				) {
+					matched.add(link.ref);
+				}
+			}
+			if (matched.size === 0) continue;
+			refs = [...matched].sort(compareCodeUnits);
+		}
+		result.push({
 			form: surface.form,
 			key: surface.key,
 			source: {
 				surfaceId: surface.id,
-				refs: surface.refs,
+				refs,
 				uncertain: surface.placement.kind === "OneOf",
 			},
-		}));
+		});
+	}
+	return result;
 }
 
 function groupView<L extends Dumling.Language, F>(

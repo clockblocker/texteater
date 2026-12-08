@@ -142,6 +142,39 @@ describe("Conditioned dimensions: one table per Licence Group", () => {
 		expect(view.conflicts).toEqual([]);
 	});
 
+	test("a shared singular surface met on one conditioned Reading never bleeds attested into another group's table (#1393)", () => {
+		const view = projectLemmaTables(
+			toyPack(),
+			sliceOf({
+				lemma: bank,
+				paradigm,
+				readings: [bench, money],
+				occurrences: [
+					[
+						"r-bench",
+						bench,
+						nounSurface(bank, "Bank", "Nom", "Sing"),
+					],
+				],
+			}),
+		);
+		const benchGroup = view.groups.findIndex((group) =>
+			group.readingKeys.includes(key(bench)),
+		);
+		const moneyGroup = 1 - benchGroup;
+		expect(
+			cellAt(view, benchGroup, "declension", 0, SING).forms[0]?.attested,
+		).toHaveLength(1);
+		expect(
+			cellAt(view, benchGroup, "declension", 0, SING).forms[0]
+				?.attested[0]?.refs,
+		).toEqual(["r-bench"]);
+		expect(
+			cellAt(view, moneyGroup, "declension", 0, SING).forms[0]?.attested,
+		).toEqual([]);
+		expect(view.conflicts).toEqual([]);
+	});
+
 	test("a NoPlural variant leaves its group's plural cells Absent", () => {
 		const wasser = lemmaOf("NOUN", "Wasser");
 		const water = readingOf(wasser, "💧");

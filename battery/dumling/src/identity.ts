@@ -27,6 +27,17 @@ export function canonicalFormKey(
 }
 
 /**
+ * The plain orthographic lookup key for Spelling Crossroads and unpointed /
+ * unaccented search. Defaults to {@link canonicalFormKey} unless the language
+ * defines a `plainFormKey` hook (for example stripping Hebrew niqqud or
+ * Russian stress/ё marks).
+ */
+export function plainFormKey(form: string, language: Language): string {
+	const normalization = languageNormalizations[language];
+	return (normalization.plainFormKey ?? normalization.canonicalFormKey)(form);
+}
+
+/**
  * The key of a Lemma's identity: language, Family, Kind, Core Features and
  * the case-folded Canonical Form (system ADR 0002). Two Lemmas are one Lemma
  * exactly when their keys are equal, so the INTJ `LOL` and `lol` are one,

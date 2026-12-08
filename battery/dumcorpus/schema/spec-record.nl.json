@@ -2503,6 +2503,9 @@
 									"transcription": {
 										"$ref": "#/$defs/__schema373"
 									},
+									"displayForm": {
+										"$ref": "#/$defs/__schema373"
+									},
 									"definition": {
 										"$ref": "#/$defs/__schema373"
 									},

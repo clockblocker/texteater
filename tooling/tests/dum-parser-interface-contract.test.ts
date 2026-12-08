@@ -26,6 +26,7 @@ test("replacement public operations use the settled unit and Knowledge contracts
 		"normalizeForm",
 		"parseTableSchemaFor",
 		"parseUnit",
+		"plainFormKey",
 		"readingIdentityKey",
 		"routeOf",
 		"sameLemma",
