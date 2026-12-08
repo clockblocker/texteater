@@ -9,7 +9,11 @@ import {
 	wordBefore,
 	wordsIn,
 } from "./source-excerpt-pieces";
-import { type Excerpt, stitch } from "./source-excerpt-stitch";
+import {
+	type Excerpt,
+	stitch,
+	type WordSeparation,
+} from "./source-excerpt-stitch";
 
 const LIMITS = {
 	/** A sentence this many words long or shorter is quoted whole. */
@@ -67,6 +71,7 @@ export function excerptSourceSentence(
 		determiners: new Set(),
 		prepositions: new Set(),
 	},
+	wordSeparation: WordSeparation = "whitespace",
 ): Excerpt {
 	const whole = { segments, memberSegmentIndices };
 	const totalWords = segments.filter(isWord).length;
@@ -85,7 +90,13 @@ export function excerptSourceSentence(
 	const joined = joinRanges(segments, ranges);
 	if (totalWords - wordsIn(segments, joined) < LIMITS.minElidedWords)
 		return whole;
-	return stitch(segments, joined, memberSegmentIndices, phraseOpeners);
+	return stitch(
+		segments,
+		joined,
+		memberSegmentIndices,
+		phraseOpeners,
+		wordSeparation,
+	);
 }
 
 /**

@@ -20,11 +20,16 @@ export function isSegmentLanguage(
 	return (segmentLanguages as readonly string[]).includes(language);
 }
 
+/** Whether a language separates words with spaces (`"whitespace"`) or writes words adjacently (`"none"`, e.g. Japanese, Chinese). */
+export type WordSeparation = "whitespace" | "none";
+
 /**
  * The one clickable piece of a Segmented Sentence, or the whitespace,
  * punctuation or opaque text between them. A fused word yields one Segment
  * per component, each with the `surface` it stands for: `m` of `im` stands
- * for `dem`.
+ * for `dem`. Adjacent `ResolvableText` segments belong to one fusion when they
+ * share a `fusionGroup` id (required in whitespace-free scripts; whitespace
+ * languages fall back to adjacency when `fusionGroup` is omitted).
  */
 export type Segment = {
 	readonly kind:
@@ -34,6 +39,7 @@ export type Segment = {
 		| "Punctuation";
 	readonly text: string;
 	readonly surface?: string;
+	readonly fusionGroup?: number;
 };
 
 /**

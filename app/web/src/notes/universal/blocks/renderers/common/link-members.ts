@@ -6,6 +6,7 @@ export type SourceSegment = {
 	readonly kind: string;
 	readonly text: string;
 	readonly gender?: GrammaticalGender;
+	readonly fusionGroup?: number;
 };
 
 /**

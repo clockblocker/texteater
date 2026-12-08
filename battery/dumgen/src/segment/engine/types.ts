@@ -5,7 +5,11 @@
 import type * as Dumling from "dumling/types";
 import type { AskRequest } from "../ask.js";
 import type { ProposalRelation, VerbSubkind } from "../proposer.js";
-import type { ClosedClassIdentity, Segment } from "../segmented-sentence.js";
+import type {
+	ClosedClassIdentity,
+	Segment,
+	WordSeparation,
+} from "../segmented-sentence.js";
 import type { Degraded } from "../stage-graph.js";
 
 /** Any Dumling Family that a biggest unit routes to (excludes Morpheme). */
@@ -54,6 +58,7 @@ export type EngineSentence = {
 	readonly text: string;
 	readonly pieces: readonly EnginePiece[];
 	readonly segments: readonly Segment[];
+	readonly wordSeparation?: WordSeparation;
 };
 
 export type QuestionMap = AskRequest["questions"];
@@ -201,10 +206,32 @@ const CLAUSE_BREAK = /[,;:.!?–—"„“”«»‚‘’()[\]]/u;
 const SPAN_BREAK = /[;:.!?]/u;
 const BRACKET_BREAK = /[,;:.!?–—]/u;
 
+/**
+ * Whether two adjacent Segments belong to the same fused word (#1396):
+ * - Both must be `ResolvableText`.
+ * - If either carries `fusionGroup`, they fuse iff their `fusionGroup` values match.
+ * - When neither carries `fusionGroup`, adjacency fuses only in `"whitespace"` scripts.
+ */
+function sameFusionRun(
+	left: Segment | undefined,
+	right: Segment | undefined,
+	wordSeparation: WordSeparation = "whitespace",
+): boolean {
+	if (left?.kind !== "ResolvableText" || right?.kind !== "ResolvableText")
+		return false;
+	if (left.fusionGroup !== undefined || right.fusionGroup !== undefined)
+		return (
+			left.fusionGroup !== undefined &&
+			left.fusionGroup === right.fusionGroup
+		);
+	return wordSeparation === "whitespace";
+}
+
 /** Builds an `EngineSentence` from `segments`, normalizing words via `normalizeWord`. */
 export function buildEngineSentence(
 	segments: readonly Segment[],
 	normalizeWord: (surface: string) => string = (surface) => surface,
+	wordSeparation: WordSeparation = "whitespace",
 ): EngineSentence {
 	const pieces: EnginePiece[] = [];
 	let clause = 0;
@@ -238,9 +265,13 @@ export function buildEngineSentence(
 	}
 	const withFusion = pieces.map((piece) => {
 		let start = piece.segment;
-		while (segments[start - 1]?.kind === "ResolvableText") start--;
+		while (
+			sameFusionRun(segments[start - 1], segments[start], wordSeparation)
+		)
+			start--;
 		let end = piece.segment;
-		while (segments[end + 1]?.kind === "ResolvableText") end++;
+		while (sameFusionRun(segments[end], segments[end + 1], wordSeparation))
+			end++;
 		if (start === end) return piece;
 		const fusedWord = segments
 			.slice(start, end + 1)
@@ -252,6 +283,7 @@ export function buildEngineSentence(
 		text: segments.map(({ text }) => text).join(""),
 		pieces: withFusion,
 		segments,
+		wordSeparation,
 	};
 }
 
@@ -280,7 +312,8 @@ export function fusedSiblingsOf(
 	sentence: EngineSentence,
 ): Map<number, readonly number[]> {
 	const siblings = new Map<number, readonly number[]>();
-	const { pieces } = sentence;
+	const { pieces, segments } = sentence;
+	const wordSeparation = sentence.wordSeparation ?? "whitespace";
 	let i = 0;
 	while (i < pieces.length) {
 		const startPiece = pieces[i];
@@ -289,7 +322,17 @@ export function fusedSiblingsOf(
 		while (end + 1 < pieces.length) {
 			const cur = pieces[end];
 			const next = pieces[end + 1];
-			if (!cur || !next || next.segment !== cur.segment + 1) break;
+			if (
+				!cur ||
+				!next ||
+				next.segment !== cur.segment + 1 ||
+				!sameFusionRun(
+					segments[cur.segment],
+					segments[next.segment],
+					wordSeparation,
+				)
+			)
+				break;
 			end++;
 		}
 		if (end > i) {

@@ -132,12 +132,12 @@ export const segmentInputValidator = v.object({
 	text: v.string(),
 });
 
-/** A Segment to store; `surface` marks a fusion component. */
+/** A Segment to store; `surface` and `fusionGroup` mark fusion pieces. */
 export const storedSegmentInputValidator = v.object({
 	kind: segmentKindValidator,
 	text: v.string(),
-	/** The word the Segment stands for: `in` for the `i` of `im`, `es` for `'s`. */
 	surface: v.optional(v.string()),
+	fusionGroup: v.optional(v.number()),
 });
 
 /** A stored Segment at its storage key; see server/storedSegments.ts. */

@@ -1,6 +1,7 @@
 import { LinkButton, type NoteTitleTone, Quote } from "lego";
 import type { ReactNode } from "react";
 
+import { sharedLanguageAdapter } from "../../../../../../shared/languages/registry";
 import type { ReflexiveSlot } from "../../../../../../shared/reflexive-slot";
 import { dirOf } from "../../../../../../shared/text-direction";
 import { type CitationPresenter, citationText } from "../../citation";
@@ -71,6 +72,7 @@ export function SourceQuote({
 		segments,
 		memberSegmentIndices,
 		phraseOpenersFor(language),
+		sharedLanguageAdapter(language)?.wordSeparation ?? "whitespace",
 	);
 	const members = linkMembers(
 		excerpt.segments,

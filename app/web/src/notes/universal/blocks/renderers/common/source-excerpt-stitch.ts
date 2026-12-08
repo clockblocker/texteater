@@ -12,7 +12,18 @@ const ELLIPSIS = "…";
 /** How many phrase-opening words a cut may move back over. */
 const MAX_OPENERS_TAKEN = 2;
 
-const QUOTE_OPENERS = new Set(["(", "„", "»", "›", "‚", "“", '"']);
+const QUOTE_OPENERS = new Set([
+	"(",
+	"„",
+	"»",
+	"›",
+	"‚",
+	"“",
+	'"',
+	"「",
+	"『",
+	"（",
+]);
 /** Each closing mark and the openers it closes. */
 const QUOTE_CLOSERS = new Map<string, readonly string[]>([
 	[")", ["("]],
@@ -22,7 +33,31 @@ const QUOTE_CLOSERS = new Map<string, readonly string[]>([
 	["‹", ["›"]],
 	["‘", ["‚"]],
 	['"', ['"']],
+	["」", ["「"]],
+	["』", ["『"]],
+	["）", ["（"]],
 ]);
+
+export type WordSeparation = "whitespace" | "none";
+
+/**
+ * Whether two adjacent word Segments belong to one fused word (#1396):
+ * explicit `fusionGroup` when present, else adjacency ONLY in `"whitespace"`
+ * scripts.
+ */
+function sameFusion(
+	left: SourceSegment | undefined,
+	right: SourceSegment | undefined,
+	wordSeparation: WordSeparation,
+): boolean {
+	if (!left || !right || !isWord(left) || !isWord(right)) return false;
+	if (left.fusionGroup !== undefined || right.fusionGroup !== undefined)
+		return (
+			left.fusionGroup !== undefined &&
+			left.fusionGroup === right.fusionGroup
+		);
+	return wordSeparation === "whitespace";
+}
 
 /**
  * Joins the kept ranges with an ellipsis at each cut. A cut drops the
@@ -37,10 +72,12 @@ export function stitch(
 	ranges: readonly SegmentRange[],
 	memberSegmentIndices: readonly number[],
 	phraseOpeners: PhraseOpeners,
+	wordSeparation: WordSeparation = "whitespace",
 ): Excerpt {
 	const members = new Set(memberSegmentIndices);
 	const out: SourceSegment[] = [];
 	const outMembers: number[] = [];
+	const spaced = wordSeparation === "whitespace";
 	const ellipsis = (text: string): SourceSegment => ({
 		kind: "Punctuation",
 		text,
@@ -51,17 +88,22 @@ export function stitch(
 			range,
 			members,
 			phraseOpeners,
+			wordSeparation,
 		);
-		if (from > 0)
-			out.push(
-				ellipsis(position === 0 ? `${ELLIPSIS} ` : ` ${ELLIPSIS} `),
-			);
+		if (from > 0) {
+			const lead = !spaced
+				? ELLIPSIS
+				: position === 0
+					? `${ELLIPSIS} `
+					: ` ${ELLIPSIS} `;
+			out.push(ellipsis(lead));
+		}
 		for (let index = from; index < to; index += 1) {
 			if (members.has(index)) outMembers.push(out.length);
 			out.push(segments[index] as SourceSegment);
 		}
 		if (to < segments.length && position === ranges.length - 1)
-			out.push(ellipsis(` ${ELLIPSIS}`));
+			out.push(ellipsis(spaced ? ` ${ELLIPSIS}` : ELLIPSIS));
 	}
 	return dropUnpairedQuotes(out, outMembers);
 }
@@ -80,13 +122,14 @@ function trimAtCuts(
 	range: SegmentRange,
 	members: ReadonlySet<number>,
 	phraseOpeners: PhraseOpeners,
+	wordSeparation: WordSeparation,
 ): SegmentRange {
 	const textAt = (index: number) =>
 		(segments[index] as SourceSegment).text.toLowerCase();
 	let { from, to } = range;
 	if (from > 0) {
 		from = skipToFirstWord(segments, from, to);
-		if (from < to) from = expandWordStart(segments, from);
+		if (from < to) from = expandWordStart(segments, from, wordSeparation);
 		for (let taken = 0; taken < MAX_OPENERS_TAKEN; taken += 1) {
 			const previous = from - 2;
 			if (
@@ -100,12 +143,12 @@ function trimAtCuts(
 				)
 			)
 				break;
-			from = expandWordStart(segments, previous);
+			from = expandWordStart(segments, previous, wordSeparation);
 		}
 	}
 	if (to < segments.length) {
 		to = settleEnd(segments, from, to);
-		to = expandWordEnd(segments, to);
+		to = expandWordEnd(segments, to, wordSeparation);
 		const droppable = (index: number, words: ReadonlySet<string>) =>
 			index > from &&
 			isWord(segments[index] as SourceSegment) &&
@@ -130,35 +173,38 @@ function trimAtCuts(
 			droppable(to - 1, phraseOpeners.prepositions)
 		)
 			to = settleEnd(segments, from, to - 1);
-		to = expandWordEnd(segments, to);
+		to = expandWordEnd(segments, to, wordSeparation);
 	}
 	return { from, to };
 }
 
-/** Keeps adjacent word Segments together (e.g. Hebrew `[ב, בית]` or fused `[i, m]`). */
+/** Keeps fused word Segments together (e.g. Hebrew `[ב, בית]`, German `[i, m]`, Japanese `[食べて, る]`). */
 function expandWordStart(
 	segments: readonly SourceSegment[],
 	from: number,
+	wordSeparation: WordSeparation,
 ): number {
 	let at = from;
 	while (
 		at > 0 &&
 		at < segments.length &&
-		isWord(segments[at] as SourceSegment) &&
-		isWord(segments[at - 1] as SourceSegment)
+		sameFusion(segments[at - 1], segments[at], wordSeparation)
 	)
 		at -= 1;
 	return at;
 }
 
-/** Keeps adjacent word Segments together at the end of a cut range. */
-function expandWordEnd(segments: readonly SourceSegment[], to: number): number {
+/** Keeps fused word Segments together at the end of a cut range. */
+function expandWordEnd(
+	segments: readonly SourceSegment[],
+	to: number,
+	wordSeparation: WordSeparation,
+): number {
 	let at = to;
 	while (
 		at > 0 &&
 		at < segments.length &&
-		isWord(segments[at - 1] as SourceSegment) &&
-		isWord(segments[at] as SourceSegment)
+		sameFusion(segments[at - 1], segments[at], wordSeparation)
 	)
 		at += 1;
 	return at;
@@ -191,10 +237,11 @@ function settleEnd(
 	return at;
 }
 
-/** Whitespace and break punctuation go at a cut, but a closing `)` stays. */
+/** Whitespace and break punctuation go at a cut, but a closing `)` / `）` stays. */
 function droppableAtCut(segment: SourceSegment): boolean {
 	if (segment.kind === "Whitespace") return true;
-	return breakOf(segment) !== null && segment.text.trim() !== ")";
+	const text = segment.text.trim();
+	return breakOf(segment) !== null && text !== ")" && text !== "）";
 }
 
 /**

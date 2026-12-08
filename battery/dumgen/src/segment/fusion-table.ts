@@ -5,165 +5,34 @@
  * reads its table to cut them, and a host reads it for the surfaces.
  */
 
-import type * as Dumling from "dumling/types";
+import {
+	type AbbreviationEntry,
+	type CliticEntry,
+	cliticPosition,
+	type FusionComponent,
+	type FusionEntry,
+	type FusionRole,
+	type FusionTable,
+	foldApostrophes,
+	isSafeForBlindCut,
+	surfaces,
+} from "./fusion-table-types.js";
+import type { WordSeparation } from "./segmented-sentence.js";
 
-/** One Segment of a fused word: the letters shown and the surface they stand for. */
-type FusionComponent = {
-	/** The letters of the source word this Segment displays; may be empty for a component with no letters of its own. */
-	readonly span: string;
-	/** The surface the letters stand for, or the candidate surfaces one intake Choice decides between. */
-	readonly surface: string | readonly [string, string, ...string[]];
-	readonly role:
-		| "Adposition"
-		| "Conjunction"
-		| "Subordinator"
-		| "Article"
-		| "Pronoun"
-		| "Verb"
-		| "Negation"
-		| "Possessive"
-		| "Host";
-};
-
-/** What a fused word's piece is: a preposition, an article, a verb, … */
-export type FusionRole = FusionComponent["role"];
-
-/** A closed fusion: one fixed spelling whose components are known. */
-type FusionEntry = {
-	readonly form: string;
-	readonly components: readonly [
-		FusionComponent,
-		FusionComponent,
-		...FusionComponent[],
-	];
-	/** Authored text for the composition card. */
-	readonly oneLiner: string;
-	readonly register: "Standard" | "Colloquial" | "Dialect";
-};
-
-/**
- * A clitic that attaches to an open host: the entry describes the clitic
- * Segment (apostrophe included) and the host keeps its own letters. Free
- * forms (`'ne Frage`) are one Segment whose surface is the full form, not a
- * fusion; the entry still lists them so the surface is authored once.
- */
-export type CliticEntry = {
-	/** The clitic as written, apostrophe included. */
-	readonly clitic: string;
-	readonly surface: string | readonly [string, string, ...string[]];
-	/** The clitic's role, or one per candidate surface when they differ. */
-	readonly role:
-		| FusionComponent["role"]
-		| readonly [
-				FusionComponent["role"],
-				FusionComponent["role"],
-				...FusionComponent["role"][],
-		  ];
-	readonly attachment: "Attached" | "Free" | "Both";
-	/** Hosts the clitic attaches to, or null for any word. */
-	readonly hosts: readonly string[] | null;
-	readonly oneLiner: string;
-	readonly register: FusionEntry["register"];
-};
-
-/** An abbreviation: one Segment whose surface is the expansion. */
-export type AbbreviationEntry = {
-	/** The abbreviation as written, dots included. */
-	readonly text: string;
-	readonly surface: string | readonly [string, string, ...string[]];
-	/** The whole-unit Kind the expansion resolves to when known; null leaves it to the Open path. */
-	readonly kind: string | null;
-	readonly oneLiner: string;
-	/**
-	 * Set when the letters are also a plain word before a full stop (`No.`
-	 * ends the reply "No."): the spelling is the abbreviation only when a
-	 * numeral follows it (`No. 5`, `No.5`).
-	 */
-	readonly followedBy?: "Numeral";
-	/**
-	 * Also written without its final dot, as British usage writes a title
-	 * (Mr Dursley). Only an entry whose undotted letters are no word of their
-	 * own may set it. Segmentation still cuts at the dotted spelling only.
-	 */
-	readonly dotOptional?: true;
-};
-
-export type FusionTable = {
-	readonly language: Dumling.Language;
-	readonly fusions: readonly FusionEntry[];
-	readonly clitics: readonly CliticEntry[];
-	readonly abbreviations: readonly AbbreviationEntry[];
-	/**
-	 * How an abbreviation may be cased when written: `Authored` as authored or
-	 * with its first letter capitalized to open a sentence (`Vgl.`), `Any` in
-	 * any case (`mr.`, `ETC.`).
-	 */
-	readonly abbreviationCase: "Authored" | "Any";
-};
-
-function surfaces(surface: string | readonly string[]): readonly string[] {
-	return typeof surface === "string" ? [surface] : surface;
-}
-
-/** Every table invariant a reviewer would otherwise check by eye. */
-// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: complexity baseline (#994): decompose to remove
-export function validateFusionTable(table: FusionTable): void {
-	const seen = new Set<string>();
-	for (const entry of table.fusions) {
-		const joined = entry.components.map((part) => part.span).join("");
-		if (joined !== entry.form)
-			throw Error(
-				`Fusion ${entry.form}: spans ${JSON.stringify(entry.components.map((part) => part.span))} do not spell the form`,
-			);
-		if (seen.has(entry.form))
-			throw Error(`Fusion ${entry.form} is listed twice`);
-		seen.add(entry.form);
-		for (const part of entry.components)
-			for (const surface of surfaces(part.surface))
-				if (!surface.trim() || surface !== surface.trim())
-					throw Error(`Fusion ${entry.form}: invalid surface`);
-		if (!entry.oneLiner.trim())
-			throw Error(`Fusion ${entry.form}: missing one-liner`);
-	}
-	for (const entry of table.clitics) {
-		if (!entry.clitic.includes("'"))
-			throw Error(`Clitic ${entry.clitic} must carry its apostrophe`);
-		if (seen.has(entry.clitic))
-			throw Error(`Clitic ${entry.clitic} is listed twice`);
-		seen.add(entry.clitic);
-		if (!entry.oneLiner.trim())
-			throw Error(`Clitic ${entry.clitic}: missing one-liner`);
-		if (entry.hosts && entry.hosts.length === 0)
-			throw Error(`Clitic ${entry.clitic}: empty host list`);
-		if (
-			typeof entry.role !== "string" &&
-			entry.role.length !== surfaces(entry.surface).length
-		)
-			throw Error(`Clitic ${entry.clitic}: one role per surface`);
-	}
-	for (const entry of table.abbreviations) {
-		if (!entry.text.endsWith("."))
-			throw Error(`Abbreviation ${entry.text} must end with a dot`);
-		if (seen.has(entry.text))
-			throw Error(`Abbreviation ${entry.text} is listed twice`);
-		seen.add(entry.text);
-		for (const surface of surfaces(entry.surface))
-			if (surface === entry.text || !surface.trim())
-				throw Error(`Abbreviation ${entry.text}: surface must expand`);
-		if (!entry.oneLiner.trim())
-			throw Error(`Abbreviation ${entry.text}: missing one-liner`);
-	}
-}
-
-const apostrophes = /[’‘´`]/g;
-
-/** The text with each typographic apostrophe (’ ‘ ´ `) written as `'`, the way the tables spell clitics. */
-export const foldApostrophes = (text: string) =>
-	text.replaceAll(apostrophes, "'");
+export {
+	type AbbreviationEntry,
+	type CliticEntry,
+	type FusionRole,
+	type FusionTable,
+	foldApostrophes,
+	isSafeForBlindCut,
+	validateFusionTable,
+} from "./fusion-table-types.js";
 
 type FusionIndex = {
 	readonly fusions: ReadonlyMap<string, FusionEntry>;
-	readonly clitics: ReadonlyMap<string, CliticEntry>;
+	readonly enclitics: ReadonlyMap<string, CliticEntry>;
+	readonly proclitics: ReadonlyMap<string, CliticEntry>;
 	readonly abbreviations: ReadonlyMap<string, AbbreviationEntry>;
 	readonly abbreviationsByFirstChar: ReadonlyMap<
 		string,
@@ -228,12 +97,17 @@ function indexOf(table: FusionTable): FusionIndex {
 	const fusions = new Map<string, FusionEntry>();
 	for (const entry of table.fusions)
 		if (!fusions.has(entry.form)) fusions.set(entry.form, entry);
-	const clitics = new Map<string, CliticEntry>();
-	for (const entry of table.clitics)
-		if (!clitics.has(entry.clitic)) clitics.set(entry.clitic, entry);
+	const enclitics = new Map<string, CliticEntry>();
+	const proclitics = new Map<string, CliticEntry>();
+	for (const entry of table.clitics) {
+		const bucket =
+			cliticPosition(entry) === "Proclitic" ? proclitics : enclitics;
+		if (!bucket.has(entry.clitic)) bucket.set(entry.clitic, entry);
+	}
 	const index: FusionIndex = {
 		fusions,
-		clitics,
+		enclitics,
+		proclitics,
 		...indexAbbreviations(table),
 	};
 	fusionIndexCache.set(table, index);
@@ -361,12 +235,17 @@ export function leadingAbbreviation(
 	return longest;
 }
 
-/** Lookup of a clitic Segment by its text; typographic apostrophes are normalized. */
+/** Lookup of a clitic Segment by its text (and optional position); typographic apostrophes are normalized. */
 export function cliticEntry(
 	table: FusionTable,
 	text: string,
+	position?: "Proclitic" | "Enclitic",
 ): CliticEntry | undefined {
-	return indexOf(table).clitics.get(foldApostrophes(text));
+	const key = foldApostrophes(text);
+	const idx = indexOf(table);
+	if (position === "Proclitic") return idx.proclitics.get(key);
+	if (position === "Enclitic") return idx.enclitics.get(key);
+	return idx.enclitics.get(key) ?? idx.proclitics.get(key);
 }
 
 /** A clitic the text starts with that stands free before the next word ('s Wetter, 'ne Frage). */
@@ -397,87 +276,192 @@ export type FusedPiece = {
 const fold = (table: FusionTable, text: string) =>
 	foldApostrophes(text.normalize("NFC")).toLocaleLowerCase(table.language);
 
-type SegmentText = { readonly kind: string; readonly text: string };
+type SegmentText = {
+	readonly kind: string;
+	readonly text: string;
+	readonly fusionGroup?: number;
+};
+
+function sameFusionSegment(
+	left: SegmentText | undefined,
+	right: SegmentText | undefined,
+	wordSeparation: WordSeparation,
+): boolean {
+	if (left?.kind !== "ResolvableText" || right?.kind !== "ResolvableText")
+		return false;
+	if (left.fusionGroup !== undefined || right.fusionGroup !== undefined)
+		return (
+			left.fusionGroup !== undefined &&
+			left.fusionGroup === right.fusionGroup
+		);
+	return wordSeparation === "whitespace";
+}
+
+type MatchedFusedRun = {
+	readonly pieces: readonly {
+		readonly span: string;
+		readonly surfaces: readonly string[];
+	}[];
+	/** Maps each visible segment offset (`0..visibleLen-1`) to its true index in `pieces`. */
+	readonly visibleToComponent: readonly number[];
+	readonly fusion: FusionEntry | undefined;
+};
 
 /**
- * The run of adjacent ResolvableText Segments, nothing between them, that
- * holds the Segment at `index`, when it spells a table fusion piece by piece
- * (`i` + `m`) or a host and its attached clitic (`geht` + `'s`).
+ * Matches a closed `FusionEntry` against visible `spans`, supporting zero-span
+ * hidden components (e.g. Hebrew `ובבית` = `[ו, ב, ""(ה), בית]` against 3
+ * visible spans `["ו", "ב", "בית"]`, mapping visible index `2` → component `3`, #1396).
+ */
+function matchFusionEntry(
+	table: FusionTable,
+	spans: readonly string[],
+): MatchedFusedRun | undefined {
+	const fusion = fusionEntry(table, spans.join(""));
+	if (!fusion) return undefined;
+	const visible: {
+		readonly part: FusionComponent;
+		readonly index: number;
+	}[] = [];
+	for (const [index, part] of fusion.components.entries()) {
+		if (part.span.length > 0) visible.push({ part, index });
+	}
+	if (visible.length !== spans.length) return undefined;
+	for (const [position, item] of visible.entries()) {
+		if (fold(table, item.part.span) !== fold(table, spans[position] ?? ""))
+			return undefined;
+	}
+	const visibleSpanByComponent = new Map<number, string>();
+	for (const [position, item] of visible.entries()) {
+		visibleSpanByComponent.set(
+			item.index,
+			spans[position] ?? item.part.span,
+		);
+	}
+	return {
+		pieces: fusion.components.map((part, componentIndex) => ({
+			span: visibleSpanByComponent.get(componentIndex) ?? part.span,
+			surfaces: surfaces(part.surface),
+		})),
+		visibleToComponent: visible.map(({ index }) => index),
+		fusion,
+	};
+}
+
+function cliticAllowsHost(
+	table: FusionTable,
+	entry: CliticEntry,
+	host: string,
+): boolean {
+	if (entry.attachment === "Free") return false;
+	if (entry.clitic === "'" && !/s$/iu.test(host)) return false;
+	if (
+		entry.hosts &&
+		!entry.hosts.includes(
+			foldApostrophes(host).toLocaleLowerCase(table.language),
+		)
+	)
+		return false;
+	return true;
+}
+
+/**
+ * Validates chained `Proclitic* + Host + Enclitic*` runs (Stage-2 validation
+ * for LLM- or morph-split words such as Hebrew `ובביתו`, Arabic `وبكتابهم`,
+ * Finnish `enkä`, Japanese `食べてる`, Russian `скажи-ка`, German `geht's`, #1396).
+ */
+function matchChainedClitics(
+	table: FusionTable,
+	spans: readonly string[],
+): MatchedFusedRun | undefined {
+	if (spans.length < 2) return undefined;
+	const idx = indexOf(table);
+	for (let hostIndex = 0; hostIndex < spans.length; hostIndex += 1) {
+		const host = spans[hostIndex];
+		if (!host || !/[\p{L}\p{M}]/u.test(host)) continue;
+		const matchedEntries: (CliticEntry | null)[] = [];
+		let valid = true;
+		for (let pos = 0; pos < spans.length; pos += 1) {
+			if (pos === hostIndex) {
+				matchedEntries.push(null);
+				continue;
+			}
+			const span = spans[pos] ?? "";
+			const bucket = pos < hostIndex ? idx.proclitics : idx.enclitics;
+			const entry =
+				bucket.get(foldApostrophes(span)) ??
+				bucket.get(fold(table, span));
+			if (!entry || !cliticAllowsHost(table, entry, host)) {
+				valid = false;
+				break;
+			}
+			matchedEntries.push(entry);
+		}
+		if (!valid) continue;
+		return {
+			pieces: spans.map((span, position) => {
+				const entry = matchedEntries[position];
+				return {
+					span,
+					surfaces: entry ? surfaces(entry.surface) : [],
+				};
+			}),
+			visibleToComponent: spans.map((_, position) => position),
+			fusion: undefined,
+		};
+	}
+	return undefined;
+}
+
+/**
+ * The run of ResolvableText Segments that holds the Segment at `index` in one
+ * fusion, when it spells a table fusion piece by piece (`i` + `m`, or Hebrew
+ * `ובבית` with a hidden zero-span component) or a chained `Proclitic* + Host +
+ * Enclitic*` stack (`ובביתו`, `geht` + `'s`, `食べてる`).
  */
 function fusedRunAt(
 	table: FusionTable,
 	segments: readonly SegmentText[],
 	index: number,
-):
-	| {
-			readonly start: number;
-			readonly spans: readonly string[];
-			readonly surfaces: readonly (readonly string[])[];
-			readonly fusion: FusionEntry | undefined;
-	  }
-	| undefined {
-	const resolvable = (position: number) =>
-		segments[position]?.kind === "ResolvableText";
-	if (!resolvable(index)) return undefined;
+	wordSeparation: WordSeparation = "whitespace",
+): (MatchedFusedRun & { readonly start: number }) | undefined {
+	if (segments[index]?.kind !== "ResolvableText") return undefined;
 	let start = index;
-	while (resolvable(start - 1)) start -= 1;
+	while (
+		sameFusionSegment(segments[start - 1], segments[start], wordSeparation)
+	)
+		start -= 1;
 	let end = index;
-	while (resolvable(end + 1)) end += 1;
+	while (sameFusionSegment(segments[end], segments[end + 1], wordSeparation))
+		end += 1;
 	if (start === end) return undefined;
 	const spans = segments.slice(start, end + 1).map(({ text }) => text);
-	const fusion = fusionEntry(table, spans.join(""));
-	if (
-		fusion &&
-		fusion.components.length === spans.length &&
-		fusion.components.every(
-			(part, position) =>
-				fold(table, part.span) === fold(table, spans[position] ?? ""),
-		)
-	)
-		return {
-			start,
-			spans,
-			surfaces: fusion.components.map((part) => surfaces(part.surface)),
-			fusion,
-		};
-	const [host, clitic] = spans;
-	if (spans.length !== 2 || host === undefined || clitic === undefined)
-		return undefined;
-	const attached = splitClitic(table, host + clitic);
-	if (
-		attached &&
-		attached.host === foldApostrophes(host) &&
-		cliticEntry(table, clitic) === attached.entry
-	)
-		return {
-			start,
-			spans,
-			surfaces: [[], surfaces(attached.entry.surface)],
-			fusion: undefined,
-		};
-	return undefined;
+	const matched =
+		matchFusionEntry(table, spans) ?? matchChainedClitics(table, spans);
+	return matched ? { ...matched, start } : undefined;
 }
 
 /**
- * The fused word a Segment is a piece of: adjacent ResolvableText Segments
- * with nothing between them that spell a table fusion piece by piece (`i` +
- * `m`), or a host and its attached clitic (`geht` + `'s`). An unsplit fused
- * word (`im`) is one Segment and no piece.
+ * The fused word a Segment is a piece of: a fusion run of ResolvableText
+ * Segments that spells a table fusion piece by piece (`i` + `m`, including
+ * hidden zero-span components) or a chained `Proclitic* + Host + Enclitic*`
+ * stack (`geht` + `'s`, `ובביתו`, `食べてる`). An unsplit fused word (`im`) is
+ * one Segment and no piece.
  */
 export function fusedPieceAt(
 	table: FusionTable,
 	segments: readonly SegmentText[],
 	index: number,
+	wordSeparation: WordSeparation = "whitespace",
 ): FusedPiece | undefined {
-	const run = fusedRunAt(table, segments, index);
+	const run = fusedRunAt(table, segments, index, wordSeparation);
 	if (!run) return undefined;
-	const role = run.fusion?.components[index - run.start]?.role;
+	const visibleOffset = index - run.start;
+	const component = run.visibleToComponent[visibleOffset];
+	if (component === undefined) return undefined;
+	const role = run.fusion?.components[component]?.role;
 	return {
-		pieces: run.spans.map((span, position) => ({
-			span,
-			surfaces: run.surfaces[position] ?? [],
-		})),
-		component: index - run.start,
+		pieces: run.pieces,
+		component,
 		...(role ? { role } : {}),
 	};
 }
@@ -499,11 +483,12 @@ export function shorthandSurfaces(
 }
 
 /**
- * The attached clitic at the end of a word, with its host, or undefined.
- * Typographic apostrophes are normalized before matching, and the host is
- * returned normalized; it has as many characters as the written host. A bare
- * apostrophe clitic (English `boys'`) attaches only after an s, so a dropped
- * letter (`goin'`) or a closing quote stays with its word.
+ * Stage-0 deterministic cutting of an attached enclitic at the end of a word,
+ * gated on `isSafeForBlindCut(entry)` (#1396). Typographic apostrophes are
+ * normalized before matching, and the host is returned normalized; it has as
+ * many characters as the written host. A bare apostrophe clitic (English
+ * `boys'`) attaches only after an s, so a dropped letter (`goin'`) or a closing
+ * quote stays with its word.
  */
 export function splitClitic(
 	table: FusionTable,
@@ -511,16 +496,42 @@ export function splitClitic(
 ): { host: string; entry: CliticEntry } | undefined {
 	const normalized = foldApostrophes(word);
 	for (const entry of table.clitics) {
-		if (entry.attachment === "Free") continue;
+		if (
+			cliticPosition(entry) !== "Enclitic" ||
+			entry.attachment === "Free" ||
+			!isSafeForBlindCut(entry)
+		)
+			continue;
 		if (!normalized.endsWith(entry.clitic)) continue;
 		const host = normalized.slice(0, -entry.clitic.length);
 		if (!host || !/[\p{L}\p{M}]$/u.test(host)) continue;
-		if (entry.clitic === "'" && !/s$/iu.test(host)) continue;
+		if (!cliticAllowsHost(table, entry, host)) continue;
+		return { host, entry };
+	}
+	return undefined;
+}
+
+/**
+ * Stage-0 deterministic cutting of an attached proclitic at the start of a
+ * word, gated strictly on `isSafeForBlindCut(entry)` (#1396) so bare Semitic
+ * proclitics (`ו`, `ב`, `מ`, ...) never false-cut ordinary words like `מכתב`.
+ */
+export function splitProclitic(
+	table: FusionTable,
+	word: string,
+): { host: string; entry: CliticEntry } | undefined {
+	const normalized = foldApostrophes(word);
+	for (const entry of table.clitics) {
 		if (
-			entry.hosts &&
-			!entry.hosts.includes(host.toLocaleLowerCase(table.language))
+			cliticPosition(entry) !== "Proclitic" ||
+			entry.attachment === "Free" ||
+			!isSafeForBlindCut(entry)
 		)
 			continue;
+		if (!normalized.startsWith(entry.clitic)) continue;
+		const host = normalized.slice(entry.clitic.length);
+		if (!host || !/^[\p{L}\p{M}]/u.test(host)) continue;
+		if (!cliticAllowsHost(table, entry, host)) continue;
 		return { host, entry };
 	}
 	return undefined;

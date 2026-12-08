@@ -2,6 +2,7 @@ import { defineSharedLanguageAdapter } from "./types";
 
 export const dutchSharedLanguageAdapter = defineSharedLanguageAdapter({
 	language: "nl",
+	wordSeparation: "whitespace",
 	foldWord: (word) => word.toLocaleLowerCase("nl").replace(/ĳ/gu, "ij"),
 	expletivePronoun: "het",
 	reflexivePronoun: "zich",

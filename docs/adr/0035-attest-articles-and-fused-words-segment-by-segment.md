@@ -25,8 +25,33 @@ and every host stores Segments at that granularity.
 index of the component it realizes. A component with no letters of its own,
 such as the hidden article in Hebrew `בבית`, is listed on the Attestation that
 owns it as the same pair, and it makes that Attestation's coverage Partial.
-Every Fusion component belongs to exactly one Attestation. From any piece, the
-learner can open the Fusion and see how the word breaks down.
+When matching visible Segments against a `Fusion` with zero-span components
+(e.g. `ובבית` = `[ו, ב, ""(ה), בית]` across 3 visible Segments), visible spans
+map to their true `Fusion.components` indices so clicking `בית` resolves to
+component `3`. Every Fusion component belongs to exactly one Attestation. From
+any piece, the learner can open the Fusion and see how the word breaks down.
+
+**Explicit `fusionGroup` and whitespace-free scripts.** Adjacent
+`ResolvableText` Segments belong to one fused word when they share a
+`fusionGroup` id; adjacency without `fusionGroup` implies fusion only in
+whitespace-separated scripts (`wordSeparation: "whitespace"`). Whitespace-free
+scripts (`wordSeparation: "none"`, e.g. Japanese and Chinese) leave distinct
+adjacent words separate while marking genuine boundary contractions
+(`食べて` + `る` in `今食べてる`) with a shared `fusionGroup`. Mora-crossing
+contractions whose boundary splits mid-mora (`食べちゃった` ← `食べてしまった`)
+stay `Shorthand` or contracted verbal Surfaces rather than forced mid-mora
+`Fusion` splits.
+
+**Two-stage `FusionTable` (blind cutting vs. validation).** Deterministic
+Stage-0 cutting (`splitClitic` / `splitProclitic`) runs only on entries with
+`safeForBlindCut: true` (closed fusions, punctuation-marked clitics such as
+`'s` or `-ка`, or explicit host allowlists such as Finnish `enkä`), so bare
+Semitic proclitics (`ו`, `ב`, `מ`, `و`, `ب`, `ل`) never false-cut ordinary
+words such as `מכתב`. Stage-2 validation (`fusedPieceAt`) validates arbitrary
+`Proclitic* + Host + Enclitic*` stacks (`ובביתו`, `وبكتابهم`, `食べてる`,
+`скажи-ка`) produced by morphological or LLM segmentation, and
+`AbbreviationEntry.marker` (`"Dot" | "Gershayim" | "Geresh" | "None"`) supports
+multi-script abbreviations (`z.B.`, `т.д.`, `צה״ל`, `וכו׳`).
 
 **The Head of its phrase owns the article.** The article is a member of the
 Attestation of its phrase's Head, so clicking it opens the Head, and any

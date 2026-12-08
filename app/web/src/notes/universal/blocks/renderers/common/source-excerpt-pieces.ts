@@ -11,8 +11,21 @@ export type Piece = SegmentRange & {
 };
 
 /** Punctuation a piece ends at; a strong one ends a clause, too. */
-const WEAK_BREAKS = new Set([","]);
-const STRONG_BREAKS = new Set([";", ":", "–", "—", "/", "(", ")"]);
+const WEAK_BREAKS = new Set([",", "、", "，", "،"]);
+const STRONG_BREAKS = new Set([
+	";",
+	":",
+	"–",
+	"—",
+	"/",
+	"(",
+	")",
+	"；",
+	"：",
+	"؛",
+	"（",
+	"）",
+]);
 
 export const isWord = (segment: SourceSegment) =>
 	segment.kind === "ResolvableText" || segment.kind === "OpaqueText";
@@ -53,7 +66,8 @@ export function clausePieces(segments: readonly SourceSegment[]): Piece[] {
 		if (isWord(segment)) words += 1;
 		const kind = breakOf(segment);
 		if (kind === null) continue;
-		if (segment.text.trim() === "(") {
+		const trimmed = segment.text.trim();
+		if (trimmed === "(" || trimmed === "（") {
 			close(index, true);
 			continue;
 		}
