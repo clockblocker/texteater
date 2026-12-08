@@ -1,9 +1,7 @@
 {
-	"extends": "../../tooling/typescript/battery.json",
-	"include": [
-		"codegen/**/*.ts",
-		"generate-readme/**/*.ts",
-		"src/**/*.ts",
-		"tests/**/*.ts"
+	"files": [],
+	"references": [
+		{ "path": "./tsconfig.src.json" },
+		{ "path": "./tsconfig.schema.json" }
 	]
 }

@@ -1,0 +1,14 @@
+{
+	"extends": "../../tooling/typescript/battery.json",
+	"include": ["src/**/*.ts", "tests/**/*.ts"],
+	"exclude": [
+		"src/generated/unit-schemas.ts",
+		"src/public-schema.ts",
+		"src/schema.ts",
+		"tests/internal/knowledge-and-migration.test.ts",
+		"tests/internal/lightweight-differential.test.ts",
+		"tests/internal/schema.test.ts",
+		"tests/types/lightweight-parsers.ts",
+		"tests/types/public-contract.ts"
+	]
+}
