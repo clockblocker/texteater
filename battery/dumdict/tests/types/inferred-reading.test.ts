@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, it } from "bun:test";
-import { closeTestingSessions, inferredType } from "typeprobe/testing";
+import { close, inferredType } from "typeprobe/testing";
 
 import type { ReadingEntry } from "../../src";
 import type { DumdictReadingDraft } from "../../src/dto/drafts";
 
-afterAll(closeTestingSessions);
+afterAll(close);
 
 type GermanVerb = {
 	lemma: { language: "de"; family: "Lexeme"; kind: "VERB" };
@@ -23,20 +23,18 @@ type _GermanVerbStoredReading = Extract<
 const germanVerbReading = `{ unitKind: "Reading"; lemma: DeLexemeVerbLemma; emojiDescription: string; }`;
 
 describe("Dumdict Reading inference", () => {
-	it("preserves the selected branch at the draft ingress", () => {
+	it("preserves the selected branch at the draft ingress", async () => {
 		expect(
-			inferredType(import.meta.url, {
+			await inferredType(import.meta.url, {
 				name: "_GermanVerbDraftReading",
-				backend: "typescript7",
 			}),
 		).toBe(`type _GermanVerbDraftReading = ${germanVerbReading}`);
 	}, 30_000);
 
-	it("preserves the selected branch in stored entries", () => {
+	it("preserves the selected branch in stored entries", async () => {
 		expect(
-			inferredType(import.meta.url, {
+			await inferredType(import.meta.url, {
 				name: "_GermanVerbStoredReading",
-				backend: "typescript7",
 			}),
 		).toBe(`type _GermanVerbStoredReading = ${germanVerbReading}`);
 	}, 30_000);

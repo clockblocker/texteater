@@ -1,88 +1,88 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
 import { fileURLToPath } from "node:url";
-import { closeTestingSessions, inferredType } from "typeprobe/testing";
+import { close, inferredType } from "typeprobe/testing";
 import { buildPublishedPackage } from "./published-build.js";
 
 // The consumers type-check against the published declarations.
 beforeAll(buildPublishedPackage, 60_000);
-afterAll(closeTestingSessions);
+afterAll(close);
 const consumer = new URL("./consumer/types.ts", import.meta.url);
 
-test("published schema composition retains the structured Knowledge types", () => {
+test("published schema composition retains the structured Knowledge types", async () => {
 	const schemas = new URL("./schema-consumer/schemas.ts", import.meta.url);
 	expect(
-		inferredType(schemas, {
+		await inferredType(schemas, {
 			name: "DefinitionModel",
 			full: true,
-			backend: "typescript7",
+			sortUnions: true,
 		}),
 	).toBe("type DefinitionModel = { definition?: string | undefined; }");
 	expect(
-		inferredType(schemas, {
+		await inferredType(schemas, {
 			name: "EndingFamily",
 			full: true,
-			backend: "typescript7",
+			sortUnions: true,
 		}),
 	).toBe('type EndingFamily = "Morpheme"');
 }, 30_000);
 
 // Lexeme and Locution share one relation space (ADR 0039).
-test("published operations infer the source's relation space without narrowing the target Kind", () => {
+test("published operations infer the source's relation space without narrowing the target Kind", async () => {
 	for (const name of ["ParsedTargetFamily", "ChangedTargetFamily"]) {
 		expect(
-			inferredType(consumer, {
+			await inferredType(consumer, {
 				name,
 				full: true,
-				backend: "typescript7",
+				sortUnions: true,
 			}),
 		).toBe(`type ${name} = "Lexeme" | "Locution"`);
 	}
 	expect(
-		inferredType(consumer, {
+		await inferredType(consumer, {
 			name: "RelatedProperNoun",
 			full: true,
-			backend: "typescript7",
+			sortUnions: true,
 		}),
 	).toBe(
-		'type RelatedProperNoun = { unitKind: "Lemma"; language: "de"; family: "Lexeme"; kind: "PROPN"; canonicalForm: string; coreFeatures: { article: "Definite" | null; gender: "Fem" | "Masc" | "Neut" | null; }; }',
+		'type RelatedProperNoun = { unitKind: "Lemma"; language: "de"; family: "Lexeme"; kind: "PROPN"; canonicalForm: string; coreFeatures: { article: "Definite" | null; gender: ("Fem" | "Masc" | "Neut") | null; }; }',
 	);
 }, 30_000);
 
-test("Breakdown link targets retain their grammatical coordinates and features", () => {
+test("Breakdown link targets retain their grammatical coordinates and features", async () => {
 	expect(
-		inferredType(consumer, {
+		await inferredType(consumer, {
 			name: "PrefixCoordinates",
 			full: true,
-			backend: "typescript7",
+			sortUnions: true,
 		}),
 	).toBe(
 		'type PrefixCoordinates = { language: "de"; family: "Morpheme"; kind: "Prefix"; }',
 	);
 	expect(
-		inferredType(consumer, {
+		await inferredType(consumer, {
 			name: "PrefixFeature",
 			full: true,
-			backend: "typescript7",
+			sortUnions: true,
 		}),
 	).toBe("type PrefixFeature = string | null");
 }, 30_000);
 
-test("Breakdown Lemma targets can be consumed as Dumling Lemmas", () => {
+test("Breakdown Lemma targets can be consumed as Dumling Lemmas", async () => {
 	expect(
-		inferredType(consumer, {
+		await inferredType(consumer, {
 			name: "LinkTargetCompatible",
 			full: true,
-			backend: "typescript7",
+			sortUnions: true,
 		}),
 	).toBe("type LinkTargetCompatible = true");
 }, 30_000);
 
-test("source-specific retractions have no inferred value branch", () => {
+test("source-specific retractions have no inferred value branch", async () => {
 	expect(
-		inferredType(consumer, {
+		await inferredType(consumer, {
 			name: "RetractionCarriesValue",
 			full: true,
-			backend: "typescript7",
+			sortUnions: true,
 		}),
 	).toBe("type RetractionCarriesValue = false");
 }, 30_000);
@@ -116,7 +116,7 @@ test("published operational and type imports exclude the authoring declaration g
 	).toEqual([]);
 }, 30_000);
 
-test("published projection preserves actual units, provenance, and typed failure", () => {
+test("published projection preserves actual units, provenance, and typed failure", async () => {
 	for (const [name, expected] of [
 		["ProjectionTargetKind", '"Lemma" | "Reading"'],
 		["ProjectionProvenance", '"direct" | "inferred"'],
@@ -125,10 +125,10 @@ test("published projection preserves actual units, provenance, and typed failure
 		["ProjectionTargetCompatible", "true"],
 	] as const) {
 		expect(
-			inferredType(consumer, {
+			await inferredType(consumer, {
 				name,
 				full: true,
-				backend: "typescript7",
+				sortUnions: true,
 			}),
 		).toBe(`type ${name} = ${expected}`);
 	}

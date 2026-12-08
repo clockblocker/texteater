@@ -67,7 +67,7 @@
 		"@vitejs/plugin-react": "^6",
 		"convex-test": "^0.0.59",
 		"oxc-parser": "^0.140.0",
-		"typeprobe": "^4.0.0",
+		"typeprobe": "github:clockblocker/typeprobe",
 		"vite": "^8"
 	}
 }

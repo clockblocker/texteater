@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, it } from "bun:test";
 import type { FunctionReference, FunctionReturnType } from "convex/server";
-import { closeTestingSessions, inferredType } from "typeprobe/testing";
+import { close, inferredType } from "typeprobe/testing";
 
 import type { api } from "../../convex/_generated/api";
 
-afterAll(closeTestingSessions);
+afterAll(close);
 
 type Returned<Query extends FunctionReference<"query">> = NonNullable<
 	FunctionReturnType<Query>
@@ -54,53 +54,53 @@ export type ConnectedSurfaceKindIsString = IsString<
 	LemmaRouteNote["connections"]["surfaces"][number]["kind"]
 >;
 
-const full = { full: true, backend: "typescript7" } as const;
+const full = { full: true } as const;
 const inferred = (name: string) =>
 	inferredType(import.meta.url, { name, ...full });
 
 describe("Convex API types the client reads", () => {
-	it("a Resolution Note carries its lifecycle as one tagged union", () => {
-		expect(inferred("ResolutionNoteLifecycle")).toMatchInlineSnapshot(
+	it("a Resolution Note carries its lifecycle as one tagged union", async () => {
+		expect(await inferred("ResolutionNoteLifecycle")).toMatchInlineSnapshot(
 			`"type ResolutionNoteLifecycle = { activity: "Running" | "Scheduled"; progress: "Committing" | "GrammarAvailable" | "ReadingAvailable" | "RouteAvailable" | "Starting"; state: "Active"; } | { attestationId: Id<"attestations">; canonical?: { attestationId: Id<"attestations">; lemmaId: Id<"lemmas">; normalizedSurface: string; readingId: Id<"readings">; steps: { attestation: boolean; lemma: boolean; surface: boolean; }; surfaceId: Id<"surfaces">; surfaceLanguage: "de" | "nl"; } | undefined; outcome: "Complete"; progress: "Committing"; readingId: Id<"readings">; state: "Terminal"; } | { outcome: "Unresolved"; progress: "Committing" | "GrammarAvailable" | "ReadingAvailable" | "RouteAvailable" | "Starting"; state: "Terminal"; } | { diagnosticId: string; failureCode: "BudgetExhausted" | "CatalogMiss" | "DictionaryConflict" | "Internal" | "InvalidOutput" | "MembershipConflict" | "Network" | "ProviderUnavailable" | "RateLimited" | "Refusal" | "RequestRejected"; message: string; outcome: "PermanentFailure"; progress: "Committing" | "GrammarAvailable" | "ReadingAvailable" | "RouteAvailable" | "Starting"; state: "Terminal"; }"`,
 		);
 	}, 30_000);
 
-	it("a Resolution Note projects its Lemma per Kind, without any", () => {
-		expect(inferred("VerbResolutionGrammar")).toMatchInlineSnapshot(
+	it("a Resolution Note projects its Lemma per Kind, without any", async () => {
+		expect(await inferred("VerbResolutionGrammar")).toMatchInlineSnapshot(
 			`"type VerbResolutionGrammar = { grundform: boolean | null; members: ResolutionMember[]; valencyMembers: number[]; realizationCoverage: "Full" | "Partial"; normalizedSurface: string; spelling: SurfaceSpelling; canonicalForm: string; family: "Lexeme"; kind: "VERB"; coreFeatures: { hasSepPrefix: string | null; }; } | { grundform: boolean | null; members: ResolutionMember[]; valencyMembers: number[]; realizationCoverage: "Full" | "Partial"; normalizedSurface: string; spelling: SurfaceSpelling; canonicalForm: string; family: "Lexeme"; kind: "VERB"; coreFeatures: { hasSepPrefix: string | null; }; }"`,
 		);
-		expect(inferred("VerbResolutionReading")).toMatchInlineSnapshot(
+		expect(await inferred("VerbResolutionReading")).toMatchInlineSnapshot(
 			`"type VerbResolutionReading = { emojiDescription: string; canonicalForm: string; family: "Lexeme"; kind: "VERB"; } | { emojiDescription: string; canonicalForm: string; family: "Lexeme"; kind: "VERB"; }"`,
 		);
 	}, 30_000);
 
-	it("a Shadow Note names its relations and types its candidates", () => {
-		expect(inferred("ShadowPendingRelation")).toMatchInlineSnapshot(
+	it("a Shadow Note names its relations and types its candidates", async () => {
+		expect(await inferred("ShadowPendingRelation")).toMatchInlineSnapshot(
 			`"type ShadowPendingRelation = { locatorKey: string; relation: SemanticRelation; }"`,
 		);
-		expect(inferred("ShadowCandidateFamily")).toMatchInlineSnapshot(
+		expect(await inferred("ShadowCandidateFamily")).toMatchInlineSnapshot(
 			`"type ShadowCandidateFamily = "Lexeme" | "Locution" | "Morpheme" | "Saying""`,
 		);
-		expect(inferred("ShadowCandidateKindIsString")).toMatchInlineSnapshot(
-			`"type ShadowCandidateKindIsString = false"`,
-		);
+		expect(
+			await inferred("ShadowCandidateKindIsString"),
+		).toMatchInlineSnapshot(`"type ShadowCandidateKindIsString = false"`);
 	}, 30_000);
 
-	it("a Reading Note names its Reading Knowledge", () => {
-		expect(inferred("ReadingNoteKnowledge")).toMatchInlineSnapshot(
+	it("a Reading Note names its Reading Knowledge", async () => {
+		expect(await inferred("ReadingNoteKnowledge")).toMatchInlineSnapshot(
 			`"type ReadingNoteKnowledge = Omit<ReadingKnowledge, "semanticRelations"> & { semanticRelations?: PresentedRelations; }"`,
 		);
 	}, 30_000);
 
-	it("a Lemma route note presents its Family and Kind as Dumling values", () => {
-		expect(inferred("PresentedLemmaFamily")).toMatchInlineSnapshot(
+	it("a Lemma route note presents its Family and Kind as Dumling values", async () => {
+		expect(await inferred("PresentedLemmaFamily")).toMatchInlineSnapshot(
 			`"type PresentedLemmaFamily = "Foreign" | "Lexeme" | "Locution" | "Morpheme" | "Saying""`,
 		);
-		expect(inferred("PresentedLemmaKindIsString")).toMatchInlineSnapshot(
-			`"type PresentedLemmaKindIsString = false"`,
-		);
-		expect(inferred("ConnectedSurfaceKindIsString")).toMatchInlineSnapshot(
-			`"type ConnectedSurfaceKindIsString = false"`,
-		);
+		expect(
+			await inferred("PresentedLemmaKindIsString"),
+		).toMatchInlineSnapshot(`"type PresentedLemmaKindIsString = false"`);
+		expect(
+			await inferred("ConnectedSurfaceKindIsString"),
+		).toMatchInlineSnapshot(`"type ConnectedSurfaceKindIsString = false"`);
 	}, 30_000);
 });

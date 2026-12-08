@@ -1,12 +1,12 @@
 import { afterAll, describe, expect, it } from "bun:test";
 import { fileURLToPath } from "node:url";
 import type { FunctionReturnType } from "convex/server";
-import { closeTestingSessions, inferredType } from "typeprobe/testing";
+import { close, inferredType } from "typeprobe/testing";
 
 import type { api } from "../../../../convex/_generated/api";
 import type { ReadingRenderContext } from "./renderer";
 
-afterAll(closeTestingSessions);
+afterAll(close);
 
 // tsconfig.app.json excludes test files, so name the project that holds this one.
 const project = fileURLToPath(
@@ -30,12 +30,11 @@ export type GermanVerbRendererReading = ReadingRenderContext<
 >["noteData"]["reading"];
 
 describe("Reading renderer inference", () => {
-	it("preserves the selected branch through the Reading Note API", () => {
+	it("preserves the selected branch through the Reading Note API", async () => {
 		expect(
-			inferredType(import.meta.url, {
+			await inferredType(import.meta.url, {
 				name: "GermanVerbReadingNoteIdentity",
 				full: true,
-				backend: "typescript7",
 				project,
 			}),
 		).toMatchInlineSnapshot(
@@ -43,29 +42,27 @@ describe("Reading renderer inference", () => {
 		);
 	}, 30_000);
 
-	it("shows direct identity primitives in the editor-style hint", () => {
+	it("shows direct identity primitives in the editor-style hint", async () => {
 		expect(
-			inferredType(import.meta.url, {
+			await inferredType(import.meta.url, {
 				name: "GermanVerbRendererReading",
 				full: false,
-				backend: "typescript7",
 				project,
 			}),
 		).toMatchInlineSnapshot(
-			`"type GermanVerbRendererReading = { lemma: { language: "de"; family: "Lexeme"; kind: "VERB"; canonicalForm: string; coreFeatures: { hasSepPrefix: string | null; }; ownerKind: "Lemma"; ownerKey: string; lemmaId: Id<"lemmas">; }; emojiDescription: string; ownerKind: "Reading"; ownerKey: string; readingId: Id<...>; }"`,
+			`"type GermanVerbRendererReading = { lemma: { language: "de"; family: "Lexeme"; kind: "VERB"; canonicalForm: string; coreFeatures: { hasSepPrefix: string | null; }; ownerKind: NoteDataFor<"Reading">["reading"]["lemma"]["ownerKind"]; ownerKey: NoteDataFor<"Reading">["reading"]["lemma"]["ownerKey"]; lemmaId: NoteDataFor<"Reading">["reading"]["lemma"]["..."`,
 		);
 	}, 30_000);
 
-	it("exposes only the selected language, Family, and Kind branch", () => {
+	it("exposes only the selected language, Family, and Kind branch", async () => {
 		expect(
-			inferredType(import.meta.url, {
+			await inferredType(import.meta.url, {
 				name: "GermanVerbRendererReading",
 				full: true,
-				backend: "typescript7",
 				project,
 			}),
 		).toMatchInlineSnapshot(
-			`"type GermanVerbRendererReading = { lemma: { language: "de"; family: "Lexeme"; kind: "VERB"; canonicalForm: string; coreFeatures: { hasSepPrefix: string | null; }; ownerKind: "Lemma"; ownerKey: string; lemmaId: Id<"lemmas">; }; emojiDescription: string; ownerKind: "Reading"; ownerKey: string; readingId: Id<"readings">; }"`,
+			`"type GermanVerbRendererReading = { lemma: { language: "de"; family: "Lexeme"; kind: "VERB"; canonicalForm: string; coreFeatures: { hasSepPrefix: string | null; }; ownerKind: NoteDataFor<"Reading">["reading"]["lemma"]["ownerKind"]; ownerKey: NoteDataFor<"Reading">["reading"]["lemma"]["ownerKey"]; lemmaId: NoteDataFor<"Reading">["reading"]["lemma"]["lemmaId"]; }; emojiDescription: string; ownerKind: NoteDataFor<"Reading">["reading"]["ownerKind"]; ownerKey: NoteDataFor<"Reading">["reading"]["ownerKey"]; readingId: NoteDataFor<"Reading">["reading"]["readingId"]; }"`,
 		);
 	}, 30_000);
 });
