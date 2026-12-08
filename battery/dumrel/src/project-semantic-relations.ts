@@ -437,6 +437,7 @@ function runProjection(
 	const directFailure = collectDirectEdges(context);
 	if (directFailure) return { success: false, error: directFailure };
 
+	applyInverses(context);
 	applyTransitiveClosures(context);
 	applyInverses(context);
 

@@ -379,5 +379,54 @@ describe("Case 3: Unified extensible RelationSpec registry (#1395)", () => {
 		]);
 		expect(edges).toContainEqual(["Pudel", "broader", "Tier", "inferred"]);
 		expect(edges).toContainEqual(["Tier", "narrower", "Pudel", "inferred"]);
+
+		// Symmetric transitive relation (`Alpha -equiv-> Beta` and `Gamma -equiv-> Beta`)
+		// closes both directions across the shared node (`Alpha <-> Gamma`).
+		const equivSpecs: RelationSpecMap = {
+			equiv: {
+				inverse: "equiv",
+				substituteThroughSynonyms: false,
+				transitive: true,
+			},
+		};
+		const alpha = nounReading("Alpha", "🅰️");
+		const beta = nounReading("Beta", "🅱️");
+		const gamma = nounReading("Gamma", "🌀");
+		const symProjected = projectSemanticRelationsWithSpecs(
+			[
+				{
+					reading: alpha,
+					knowledge: { semanticRelations: { equiv: [beta.lemma] } },
+				},
+				{ reading: beta, knowledge: {} },
+				{
+					reading: gamma,
+					knowledge: { semanticRelations: { equiv: [beta.lemma] } },
+				},
+			],
+			equivSpecs,
+		);
+		expect(symProjected.success).toBe(true);
+		if (!symProjected.success) return;
+		const symEdges = symProjected.value.map((edge) => [
+			edge.source.lemma.canonicalForm,
+			edge.relation,
+			edge.target.unitKind === "Reading"
+				? edge.target.lemma.canonicalForm
+				: edge.target.canonicalForm,
+			edge.provenance,
+		]);
+		expect(symEdges).toContainEqual([
+			"Alpha",
+			"equiv",
+			"Gamma",
+			"inferred",
+		]);
+		expect(symEdges).toContainEqual([
+			"Gamma",
+			"equiv",
+			"Alpha",
+			"inferred",
+		]);
 	});
 });
