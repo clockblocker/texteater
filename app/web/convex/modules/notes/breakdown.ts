@@ -62,11 +62,13 @@ export const breakdownViewValidator = v.object({
 			v.object({
 				letters: v.string(),
 				/**
-				 * The Morpheme's Kind, `Chunk` for a part not split yet, or
-				 * `Filler` for punctuation such as a compound's hyphen.
+				 * The Morpheme's Kind, `Merge` for a 1-level non-linear merge
+				 * atom (`Root × Transfix`), `Chunk` for a part not split yet,
+				 * or `Filler` for punctuation such as a compound's hyphen.
 				 */
 				kind: v.string(),
 				target: v.union(v.null(), breakdownTargetValidator),
+				parts: v.optional(v.array(breakdownTargetValidator)),
 			}),
 		),
 	),
@@ -178,14 +180,17 @@ async function loadPartSources(
 	return found;
 }
 
-/** A shown morpheme as the view carries it: its Kind, `Chunk` or `Filler`. */
+/** A shown morpheme as the view carries it: its Kind, `Merge`, `Chunk` or `Filler`. */
 function shownKindAndTarget(piece: Dumrel.ShownMorpheme): {
 	readonly kind: string;
 	readonly target: Dumrel.LinkTarget | undefined;
+	readonly parts?: readonly Dumrel.LinkTarget[];
 } {
 	switch (piece.kind) {
 		case "Morpheme":
 			return { kind: piece.target.kind, target: piece.target };
+		case "Merge":
+			return { kind: "Merge", target: undefined, parts: piece.parts };
 		case "Unsplit":
 			return { kind: "Chunk", target: piece.target };
 		case "Filler":
@@ -212,10 +217,13 @@ export async function loadBreakdownView(
 	const stored = knowledge.breakdown?.constituents;
 	const constituents = stored
 		? await Promise.all(
-				stored.map(async ({ letters, target }) =>
-					target
-						? { letters, target: await resolveTarget(ctx, target) }
-						: { letters },
+				stored.map(async (piece) =>
+					"target" in piece && piece.target
+						? {
+								letters: piece.letters,
+								target: await resolveTarget(ctx, piece.target),
+							}
+						: { letters: piece.letters },
 				),
 			)
 		: undefined;
@@ -237,13 +245,22 @@ export async function loadBreakdownView(
 		morphemes = shown
 			? await Promise.all(
 					shown.map(async (piece) => {
-						const { kind, target } = shownKindAndTarget(piece);
+						const { kind, target, parts } =
+							shownKindAndTarget(piece);
+						const resolvedParts = parts
+							? await Promise.all(
+									parts.map((part) =>
+										resolveTarget(ctx, part),
+									),
+								)
+							: undefined;
 						return {
 							letters: piece.letters,
 							kind,
 							target: target
 								? await resolveTarget(ctx, target)
 								: null,
+							...(resolvedParts ? { parts: resolvedParts } : {}),
 						};
 					}),
 				)

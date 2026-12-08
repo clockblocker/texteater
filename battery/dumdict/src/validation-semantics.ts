@@ -100,9 +100,13 @@ function knowledgeUsesLanguage(
 		...(knowledge.breakdown?.morphemes ?? []),
 	];
 	if (
-		pieces.some(
-			({ target }) =>
-				target !== undefined && !linkUsesLanguage(target, language),
+		pieces.some((piece) =>
+			"parts" in piece
+				? piece.parts.some(
+						(target) => !linkUsesLanguage(target, language),
+					)
+				: piece.target !== undefined &&
+					!linkUsesLanguage(piece.target, language),
 		)
 	)
 		return false;

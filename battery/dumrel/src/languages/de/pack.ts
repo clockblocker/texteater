@@ -1,3 +1,4 @@
+import { foldCase } from "dumling";
 import { issue } from "../../issue.js";
 import { adverbialRoleValues } from "../../vocabulary.js";
 import { defineDumrelLanguagePack } from "../pack.js";
@@ -34,6 +35,16 @@ export const germanLanguagePack = defineDumrelLanguagePack({
 	language: "de",
 	knowledgePolicy: germanKnowledgePolicy,
 	paradigm: germanParadigm,
+	morphology: {
+		fold: (text) =>
+			foldCase(text, "de").normalize("NFD").replace(/\p{M}/gu, ""),
+		rootMatcher: {
+			vowels: "aeiouy",
+		},
+		citationEndingsByKind: {
+			VERB: ["en", "n"],
+		},
+	},
 	valency: {
 		policy: {
 			Lexeme: {

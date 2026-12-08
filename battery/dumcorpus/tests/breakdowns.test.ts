@@ -29,8 +29,12 @@ const byId = (id: string) => {
 
 /** A record's pieces as `letters → Canonical Form`, filler as its letters. */
 const pieces = (record: BreakdownRecord, part: "constituents" | "morphemes") =>
-	record.knowledge.breakdown?.[part]?.map(({ letters, target }) =>
-		target ? `${letters} → ${target.canonicalForm}` : letters,
+	record.knowledge.breakdown?.[part]?.map((piece) =>
+		"parts" in piece
+			? `${piece.letters} → ${piece.parts.map((target) => target.canonicalForm).join(" × ")}`
+			: piece.target
+				? `${piece.letters} → ${piece.target.canonicalForm}`
+				: piece.letters,
 	);
 
 describe("Breakdown Records", () => {

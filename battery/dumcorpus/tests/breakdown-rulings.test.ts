@@ -25,11 +25,12 @@ const failures = (id: string, json: unknown) => {
 const constituents = (name: string) => {
 	const record = breakdowns.find(({ id }) => id === `breakdown/de/${name}`);
 	if (!record) throw Error(`Expected breakdown/de/${name} to load`);
-	return record.knowledge.breakdown?.constituents?.map(
-		({ letters, target }) =>
-			target
-				? `${letters} → ${target.family} ${target.kind} ${target.canonicalForm}`
-				: letters,
+	return record.knowledge.breakdown?.constituents?.map((piece) =>
+		"parts" in piece
+			? `${piece.letters} → ${piece.parts.map((part) => `${part.family} ${part.kind} ${part.canonicalForm}`).join(" × ")}`
+			: piece.target
+				? `${piece.letters} → ${piece.target.family} ${piece.target.kind} ${piece.target.canonicalForm}`
+				: piece.letters,
 	);
 };
 

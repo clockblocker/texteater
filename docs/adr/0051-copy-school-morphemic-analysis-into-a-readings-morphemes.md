@@ -17,9 +17,22 @@ links, as in the Constituents: each links to a Morpheme's Unit Shadow or
 Lemma, never a Reading.
 
 **The school label is the Morpheme's Kind.** A piece is a Prefix, Root,
-Suffix, Interfix or Ending, and the label is the Kind of the Morpheme Lemma
-it links to, so no role is stored. A confix is a Prefix or a Suffix by its
-position (`Bio · logie`); there is no Confix Kind.
+Suffix, Suffixoid, Postfix, Interfix, Ending, or Transfix, and the label is
+the Kind of the Morpheme Lemma it links to, so no role is stored. A confix is
+a Prefix or a Suffix by its position (`Bio · logie`); there is no Confix Kind.
+When non-linear morphemes merge over one continuous surface span (a Semitic
+`Root × Transfix` stem such as Hebrew `ספר` in `ספרייה`, a templatic compound
+such as `מדרחוב`, a circumfix, or an infix), a piece carries required
+`letters: string` with a 1-level `parts: [LinkTarget, LinkTarget, ...]` tuple
+instead of a single `target`, keeping the flat array and universal
+`concat(letters) === canonicalForm` invariant intact.
+
+**Per-language morphology policy and `Source` walk guard.** Script-safe
+folding, root/allomorph matchers, POS-scoped citation endings, and postfix
+ordering (`allowPostfixAfterEnding`, e.g. Russian `-ся` after `-ть`) live in
+each language's `MorphologyPolicy` rather than global Latin/NFD heuristics.
+Walking through `Source` never inherits a `Transfix` (so a Semitic participial
+adjective `כתוב` ← `כתב` never inherits the verb's `פָּעַל` pattern).
 
 **The Ending is shown.** The Morphemic Breakdown shows the Canonical Form's
 ending as an Ending piece, a zero ending included, which is a piece with no

@@ -236,6 +236,47 @@ function parseLinkTargetDescriptor(
 	});
 }
 
+function parseBreakdownPieceReferences(
+	part: "constituents" | "morphemes",
+	index: number,
+	piece: unknown,
+): ParseResult<StructuralShadowReference[]> {
+	if (!isRecord(piece)) {
+		return parseFailure(
+			`Breakdown piece ${part}.${index} must be an object.`,
+		);
+	}
+	if (Array.isArray(piece.parts)) {
+		const references: StructuralShadowReference[] = [];
+		for (const [partIndex, rawTarget] of piece.parts.entries()) {
+			const descriptor = parseLinkTargetDescriptor(
+				rawTarget,
+				`Breakdown merge target ${part}.${index}.${partIndex}`,
+			);
+			if (!descriptor.ok) return descriptor;
+			references.push({
+				descriptor: descriptor.value,
+				aspect: "breakdown",
+				path: `${part}.${index}.${partIndex}`,
+			});
+		}
+		return parsed(references);
+	}
+	if (piece.target === undefined) return parsed([]);
+	const descriptor = parseLinkTargetDescriptor(
+		piece.target,
+		`Breakdown target ${part}.${index}`,
+	);
+	if (!descriptor.ok) return descriptor;
+	return parsed([
+		{
+			descriptor: descriptor.value,
+			aspect: "breakdown",
+			path: `${part}.${index}`,
+		},
+	]);
+}
+
 /** One reference per linked piece of a stored Breakdown, at `<part>.<index>`. */
 function parseBreakdownReferences(
 	breakdown: unknown,
@@ -252,22 +293,9 @@ function parseBreakdownReferences(
 			return parseFailure(`Breakdown ${part} must be an array.`);
 		}
 		for (const [index, piece] of pieces.entries()) {
-			if (!isRecord(piece)) {
-				return parseFailure(
-					`Breakdown piece ${part}.${index} must be an object.`,
-				);
-			}
-			if (piece.target === undefined) continue;
-			const descriptor = parseLinkTargetDescriptor(
-				piece.target,
-				`Breakdown target ${part}.${index}`,
-			);
-			if (!descriptor.ok) return descriptor;
-			references.push({
-				descriptor: descriptor.value,
-				aspect: "breakdown",
-				path: `${part}.${index}`,
-			});
+			const pieceRefs = parseBreakdownPieceReferences(part, index, piece);
+			if (!pieceRefs.ok) return pieceRefs;
+			references.push(...pieceRefs.value);
 		}
 	}
 	return parsed(references);

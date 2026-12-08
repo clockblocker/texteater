@@ -675,10 +675,12 @@ export type ValencyComplement<L extends Dumling.Language = Dumling.Language> = {
 }[L];
 export type ValencyPattern<L extends Dumling.Language = Dumling.Language> =
 	Array<ValencyComplement<L>>;
-export type BreakdownPiece<L extends Dumling.Language = Dumling.Language> = {
-	letters: string;
-	target?: LinkTarget<L> | undefined;
-};
+export type BreakdownPiece<L extends Dumling.Language = Dumling.Language> =
+	| { letters: string; target?: LinkTarget<L> | undefined }
+	| {
+			letters: string;
+			parts: [LinkTarget<L>, LinkTarget<L>, ...Array<LinkTarget<L>>];
+	  };
 export type Breakdown<L extends Dumling.Language = Dumling.Language> = {
 	constituents?: Array<BreakdownPiece<L>> | undefined;
 	morphemes?: Array<BreakdownPiece<L>> | undefined;

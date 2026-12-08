@@ -30,7 +30,16 @@ const linkTargetValidator = v.union(
 	linkTargetShadowValidator,
 );
 const breakdownPiecesValidator = v.array(
-	v.object({ letters: v.string(), target: v.optional(linkTargetValidator) }),
+	v.union(
+		v.object({
+			letters: v.string(),
+			target: v.optional(linkTargetValidator),
+		}),
+		v.object({
+			letters: v.string(),
+			parts: v.array(linkTargetValidator),
+		}),
+	),
 );
 
 /** A Translation: its Translation Pieces in reading order (ADR 0055). */

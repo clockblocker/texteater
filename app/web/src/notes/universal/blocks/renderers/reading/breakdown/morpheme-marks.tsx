@@ -15,6 +15,9 @@ const markPaths: Readonly<Record<string, string>> = {
 	Root: "M1 9 Q50 -7 99 9",
 	Suffix: "M1 9 L50 1 L99 9",
 	Suffixoid: "M1 9 L50 1 L99 9",
+	Postfix: "M1 9 V1.5 H99",
+	Transfix: "M1 7 Q25 1 50 7 T99 7",
+	Merge: "M1 9 Q50 -7 99 9 M10 8 Q50 2 90 8",
 };
 
 const kindNames: Readonly<Record<string, string>> = {
@@ -22,6 +25,9 @@ const kindNames: Readonly<Record<string, string>> = {
 	Root: "root",
 	Suffix: "suffix",
 	Suffixoid: "suffixoid",
+	Postfix: "postfix",
+	Transfix: "pattern",
+	Merge: "merged morphemes",
 	Interfix: "linking element",
 	Ending: "ending",
 	Chunk: "not split yet",
@@ -31,11 +37,16 @@ function kindName(kind: string): string {
 	return kindNames[kind] ?? kind.toLowerCase();
 }
 
-/** What a screen reader hears for one morpheme: `ein, prefix`. */
+/** What a screen reader hears for one morpheme: `ein, prefix`, or `ספר, root and pattern`. */
 export function morphemeLabel(piece: Morpheme): string {
-	return piece.letters === ""
-		? "zero ending"
-		: `${piece.letters}, ${kindName(piece.kind)}`;
+	if (piece.letters === "") return "zero ending";
+	if (piece.kind === "Merge" && piece.parts && piece.parts.length > 0) {
+		const partNames = piece.parts
+			.map((part) => `${part.canonicalForm} (${kindName(part.kind)})`)
+			.join(" and ");
+		return `${piece.letters}, ${partNames}`;
+	}
+	return `${piece.letters}, ${kindName(piece.kind)}`;
 }
 
 /** Shapes drawn around the letters rather than above them. */

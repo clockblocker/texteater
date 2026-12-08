@@ -2998,6 +2998,9 @@
 									"transcription": {
 										"$ref": "#/$defs/__schema243"
 									},
+									"displayForm": {
+										"$ref": "#/$defs/__schema243"
+									},
 									"definition": {
 										"$ref": "#/$defs/__schema243"
 									},
@@ -6747,19 +6750,51 @@
 			}
 		},
 		"__schema234": {
-			"type": "object",
-			"properties": {
-				"letters": {
-					"type": "string"
+			"anyOf": [
+				{
+					"type": "object",
+					"properties": {
+						"letters": {
+							"type": "string"
+						},
+						"target": {
+							"$ref": "#/$defs/__schema235"
+						}
+					},
+					"required": [
+						"letters"
+					],
+					"additionalProperties": false
 				},
-				"target": {
-					"$ref": "#/$defs/__schema235"
+				{
+					"type": "object",
+					"properties": {
+						"letters": {
+							"type": "string",
+							"minLength": 1
+						},
+						"parts": {
+							"type": "array",
+							"prefixItems": [
+								{
+									"$ref": "#/$defs/__schema235"
+								},
+								{
+									"$ref": "#/$defs/__schema235"
+								}
+							],
+							"items": {
+								"$ref": "#/$defs/__schema235"
+							}
+						}
+					},
+					"required": [
+						"letters",
+						"parts"
+					],
+					"additionalProperties": false
 				}
-			},
-			"required": [
-				"letters"
-			],
-			"additionalProperties": false
+			]
 		},
 		"__schema235": {
 			"anyOf": [

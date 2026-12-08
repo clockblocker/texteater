@@ -76,6 +76,75 @@ function pieceTargetIssue(
  * compared case-insensitively. A reflexive is in no Canonical Form, so
  * `erinnern` 🪞🧠 spells `erinnern` (ADR 0052).
  */
+function parseMergePiece(
+	source: Dumling.Reading,
+	part: BreakdownPart,
+	piece: Extract<BreakdownPiece, { readonly parts: readonly LinkTarget[] }>,
+	piecePath: Path,
+): BreakdownPiece | ParsingError {
+	if (part !== "morphemes")
+		return issue(
+			[...piecePath, "parts"],
+			"A merge piece with parts belongs only in a Morphemic Breakdown",
+		);
+	if (piece.letters.length === 0)
+		return issue([...piecePath, "letters"], "A merge piece shows letters");
+	const parsedParts: LinkTarget[] = [];
+	for (const [partIndex, rawTarget] of piece.parts.entries()) {
+		const target = parseLinkTarget(source, rawTarget, [
+			...piecePath,
+			"parts",
+			partIndex,
+		]);
+		if (target instanceof ParsingError) return target;
+		const targetIssue = pieceTargetIssue("morphemes", target);
+		if (targetIssue)
+			return issue([...piecePath, "parts", partIndex], targetIssue);
+		if (isZeroEnding(target))
+			return issue(
+				[...piecePath, "parts", partIndex],
+				"A merge piece never contains a zero Ending",
+			);
+		parsedParts.push(target);
+	}
+	const [first, second, ...rest] = parsedParts;
+	if (first === undefined || second === undefined)
+		return issue(
+			[...piecePath, "parts"],
+			"A merge piece links at least two Morphemes",
+		);
+	return { letters: piece.letters, parts: [first, second, ...rest] };
+}
+
+function parseSinglePiece(
+	source: Dumling.Reading,
+	part: BreakdownPart,
+	piece: Exclude<BreakdownPiece, { readonly parts: readonly LinkTarget[] }>,
+	piecePath: Path,
+): BreakdownPiece | ParsingError {
+	if (piece.target === undefined) {
+		if (piece.letters.length === 0)
+			return issue(
+				[...piecePath, "letters"],
+				"A filler piece shows letters",
+			);
+		return { letters: piece.letters };
+	}
+	const target = parseLinkTarget(source, piece.target, [
+		...piecePath,
+		"target",
+	]);
+	if (target instanceof ParsingError) return target;
+	const targetIssue = pieceTargetIssue(part, target);
+	if (targetIssue) return issue([...piecePath, "target"], targetIssue);
+	if (isZeroEnding(target) !== (piece.letters.length === 0))
+		return issue(
+			[...piecePath, "letters"],
+			"Only a zero ending shows no letters, and it links to the zero Ending",
+		);
+	return { letters: piece.letters, target };
+}
+
 export function parseBreakdownPieces(
 	source: Dumling.Reading,
 	part: BreakdownPart,
@@ -88,28 +157,12 @@ export function parseBreakdownPieces(
 	const result: BreakdownPiece[] = [];
 	for (const [index, piece] of pieces.entries()) {
 		const piecePath = [...path, index];
-		if (piece.target === undefined) {
-			if (piece.letters.length === 0)
-				return issue(
-					[...piecePath, "letters"],
-					"A filler piece shows letters",
-				);
-			result.push({ letters: piece.letters });
-			continue;
-		}
-		const target = parseLinkTarget(source, piece.target, [
-			...piecePath,
-			"target",
-		]);
-		if (target instanceof ParsingError) return target;
-		const targetIssue = pieceTargetIssue(part, target);
-		if (targetIssue) return issue([...piecePath, "target"], targetIssue);
-		if (isZeroEnding(target) !== (piece.letters.length === 0))
-			return issue(
-				[...piecePath, "letters"],
-				"Only a zero ending shows no letters, and it links to the zero Ending",
-			);
-		result.push({ letters: piece.letters, target });
+		const parsed =
+			"parts" in piece
+				? parseMergePiece(source, part, piece, piecePath)
+				: parseSinglePiece(source, part, piece, piecePath);
+		if (parsed instanceof ParsingError) return parsed;
+		result.push(parsed);
 	}
 	const { language } = source.lemma;
 	const spelled = result.map(({ letters }) => letters).join("");

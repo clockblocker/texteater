@@ -274,10 +274,19 @@ export function buildScopedSchemas<
 		inputs.lemmaSchema,
 		inputs.unitShadowSchema,
 	]);
-	const scopedBreakdownPieceSchema = z.strictObject({
-		letters: z.string(),
-		target: scopedLinkTargetSchema.optional(),
-	});
+	const scopedBreakdownPieceSchema = z.union([
+		z.strictObject({
+			letters: z.string(),
+			target: scopedLinkTargetSchema.optional(),
+		}),
+		z.strictObject({
+			letters: z.string().min(1),
+			parts: z.tuple(
+				[scopedLinkTargetSchema, scopedLinkTargetSchema],
+				scopedLinkTargetSchema,
+			),
+		}),
+	]);
 	const scopedBreakdownPiecesSchema = z
 		.array(scopedBreakdownPieceSchema)
 		.min(1);

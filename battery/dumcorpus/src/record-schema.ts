@@ -67,6 +67,7 @@ const coverageStatusSchema = z
 export const knowledgeCoverageSchema = z
 	.strictObject({
 		transcription: coverageStatusSchema,
+		displayForm: coverageStatusSchema,
 		definition: coverageStatusSchema,
 		translations: z
 			.strictObject({

@@ -37,9 +37,12 @@ const keyOf = ({ language, family, kind, canonicalForm }: Dumrel.LinkTarget) =>
 /** The parts the walk descends into from one word: word parts and its Source. */
 function walkedTargets(sources: Dumrel.MorphemeSources): Dumrel.LinkTarget[] {
 	if (sources.breakdown?.morphemes) return [];
-	const parts = (sources.breakdown?.constituents ?? []).flatMap(
-		({ target }) =>
-			target && target.family !== "Morpheme" ? [target] : [],
+	const parts = (sources.breakdown?.constituents ?? []).flatMap((piece) =>
+		"target" in piece &&
+		piece.target !== undefined &&
+		piece.target.family !== "Morpheme"
+			? [piece.target]
+			: [],
 	);
 	return sources.source ? [...parts, sources.source.target] : parts;
 }
@@ -97,9 +100,14 @@ export function formationGroupOf(
 ): FormationGroup {
 	if (owner.family === "Locution" || owner.family === "Saying")
 		return "Phrases";
-	const formants = constituents.flatMap(({ target }) =>
-		target?.family === "Morpheme" ? [target.kind] : [],
-	);
+	const formants = constituents.flatMap((piece) => {
+		if ("parts" in piece) {
+			return piece.parts.flatMap((target) =>
+				target.family === "Morpheme" ? [target.kind] : [],
+			);
+		}
+		return piece.target?.family === "Morpheme" ? [piece.target.kind] : [];
+	});
 	if (formants.includes("Prefix")) return "Prefixed";
 	if (formants.includes("Suffix") || formants.includes("Suffixoid"))
 		return "Derivations";

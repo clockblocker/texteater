@@ -15,6 +15,7 @@ export const MorphemeKindSchema = z.enum([
 	"Circumfix",
 	"Interfix",
 	"Ending",
+	"Postfix",
 	"Transfix",
 	"ToneMarking",
 	"Duplifix",

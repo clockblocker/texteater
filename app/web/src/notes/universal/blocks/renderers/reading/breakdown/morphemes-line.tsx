@@ -219,6 +219,13 @@ export function MorphemesLine({
 		if (!piece) return;
 		const input = lastInput.current;
 		lastInput.current = "mouse";
+		// A Merge atom carries 2+ targets, so clicking pins its chip strip instead of picking one blindly.
+		if (piece.kind === "Merge" && piece.parts && piece.parts.length > 0) {
+			setInstant(false);
+			setArmed(null);
+			setPinned(pinned === index ? null : index);
+			return;
+		}
 		if (input === "touch" && armed !== index) {
 			setInstant(false);
 			setArmed(index);
@@ -255,15 +262,24 @@ export function MorphemesLine({
 			?.focus();
 	};
 
+	const activePiece = shownIndex !== null ? pieces[shownIndex] : undefined;
+	const activeMergeParts =
+		activePiece?.kind === "Merge" &&
+		activePiece.parts &&
+		activePiece.parts.length > 0
+			? activePiece.parts
+			: null;
+
 	return (
 		<div
+			ref={lineRef}
 			data-breakdown-line="morphemes"
 			lang={language}
 			dir={dirOf(language)}
 			className="text-[1.0625em] tracking-[0.02em]"
+			onPointerLeave={() => setHovered(null)}
 		>
 			<div
-				ref={lineRef}
 				role="toolbar"
 				aria-label="Morphemes"
 				data-reveal-instant={instant}
@@ -272,7 +288,6 @@ export function MorphemesLine({
 				onPointerDown={(event) => {
 					lastInput.current = event.pointerType;
 				}}
-				onPointerLeave={() => setHovered(null)}
 				onKeyDown={move}
 			>
 				{pieces.map((piece, index) => {
@@ -311,6 +326,49 @@ export function MorphemesLine({
 					);
 				})}
 			</div>
+			{activeMergeParts ? (
+				<div
+					data-merge-parts=""
+					className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.82em]"
+				>
+					{activeMergeParts.map((part, partIndex) => (
+						<span
+							key={`${part.family}:${part.kind}:${part.canonicalForm}:${partIndex}`}
+							className="inline-flex items-center gap-1.5"
+						>
+							{partIndex > 0 ? (
+								<span
+									aria-hidden="true"
+									className="text-ink-faint"
+								>
+									×
+								</span>
+							) : null}
+							{part.link ? (
+								<button
+									type="button"
+									data-merge-chip={part.kind}
+									className={cn(
+										"cursor-pointer rounded-sm border border-line-subtle px-1.5 py-0.5 transition-colors hover:border-line-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-link",
+										part.link.kind === "Shadow"
+											? "text-link-shadow"
+											: "text-link",
+									)}
+									onClick={() => {
+										if (part.link) follow(part.link);
+									}}
+								>
+									<bdi>{part.canonicalForm}</bdi>
+								</button>
+							) : (
+								<span className="rounded-sm border border-line-subtle px-1.5 py-0.5 text-ink-muted">
+									<bdi>{part.canonicalForm}</bdi>
+								</span>
+							)}
+						</span>
+					))}
+				</div>
+			) : null}
 		</div>
 	);
 }

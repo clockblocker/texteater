@@ -7,6 +7,9 @@ const definition = readingKnowledgeSchema
 export type DefinitionModel = typeof definition;
 const breakdown = readingKnowledgeSchema.shape.breakdown.unwrap().parse(input);
 type Target = NonNullable<
-	NonNullable<typeof breakdown.morphemes>[number]["target"]
+	Extract<
+		NonNullable<typeof breakdown.morphemes>[number],
+		{ target?: unknown }
+	>["target"]
 >;
 export type EndingFamily = Extract<Target, { kind: "Ending" }>["family"];

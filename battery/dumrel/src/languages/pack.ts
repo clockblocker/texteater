@@ -41,11 +41,50 @@ export type ValencyPack<
 	readonly checkPattern?: PatternLanguageCheck;
 };
 
+/** A language's root-matching rules for Source/morpheme propagation. */
+export type RootMatcherRule = {
+	/** Folded vowel letters (marks already folded by the language's `fold`). */
+	readonly vowels: string;
+	readonly vowelDigraphs?: readonly string[];
+	/**
+	 * Vowels that may appear or vanish across stems (e.g. Russian fleeting
+	 * `о`/`е` in `отец`→`отц`, `сон`→`сна`).
+	 */
+	readonly fleetingVowels?: string;
+	/**
+	 * Per-letter consonant alternations (`"f|v"`, `"ч|к|т|ц"`). Supports
+	 * non-partition alternations where one letter maps to multiple targets.
+	 */
+	readonly consonantAlternations?: { readonly [letter: string]: string };
+	/**
+	 * When true, a single or doubled consonant matches either length (`{1,2}`),
+	 * handling orthographic gemination/degemination such as Dutch `pak`/`pakken`.
+	 */
+	readonly collapseGeminateConsonants?: boolean;
+};
+
+/** Per-language script-safe morphology hooks (#1394). */
+type LanguageMorphology = {
+	/** Script-safe letter folding for alignment and root matching. */
+	readonly fold?: (text: string) => string;
+	readonly rootMatcher?: RootMatcherRule;
+	readonly matchRoot?: (
+		rootLetters: string,
+		shown: string,
+	) => { readonly start: number; readonly end: number } | undefined;
+	/** POS-scoped citation endings shown as filler on Constituents (default: VERB only). */
+	readonly citationEndingsByKind?: {
+		readonly [kind: string]: readonly string[] | undefined;
+	};
+	/** Whether a Postfix (e.g. Russian `-ся`) may stand after a word's Ending. */
+	readonly allowPostfixAfterEnding?: boolean;
+};
+
 /**
  * The single Zod-free runtime seam a language registers in `languages/registry.ts`
- * to plug its Knowledge Policy, Paradigm dimensions/rules, and Valency rules
- * into Dumrel. Authoring Zod schemas stay in `languages/<L>/schema.ts` so the
- * operational entrypoint never imports Zod.
+ * to plug its Knowledge Policy, Paradigm dimensions/rules, Valency rules, and
+ * Morphology hooks into Dumrel. Authoring Zod schemas stay in
+ * `languages/<L>/schema.ts` so the operational entrypoint never imports Zod.
  */
 export type DumrelLanguagePack<
 	L extends Dumling.Language,
@@ -55,6 +94,7 @@ export type DumrelLanguagePack<
 	readonly knowledgePolicy?: KnowledgePolicy<L>;
 	readonly paradigm?: LanguageParadigm<L, D>;
 	readonly valency: ValencyPack<L>;
+	readonly morphology?: LanguageMorphology;
 };
 
 export function defineDumrelLanguagePack<

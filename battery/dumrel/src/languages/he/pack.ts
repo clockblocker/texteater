@@ -1,5 +1,14 @@
+import { plainFormKey } from "dumling";
 import { issue } from "../../issue.js";
 import { defineDumrelLanguagePack } from "../pack.js";
+
+const HEBREW_FINAL_FOLDS: Readonly<Record<string, string>> = {
+	ך: "כ",
+	ם: "מ",
+	ן: "נ",
+	ף: "פ",
+	ץ: "צ",
+};
 
 const functionOrPreposition = [
 	"Subject",
@@ -9,6 +18,13 @@ const functionOrPreposition = [
 
 export const hebrewLanguagePack = defineDumrelLanguagePack({
 	language: "he",
+	morphology: {
+		fold: (text) =>
+			plainFormKey(text, "he").replace(
+				/[ךםןףץ]/gu,
+				(letter) => HEBREW_FINAL_FOLDS[letter] ?? letter,
+			),
+	},
 	valency: {
 		policy: {
 			Lexeme: {

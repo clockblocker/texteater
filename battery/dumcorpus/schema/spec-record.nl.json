@@ -3490,6 +3490,9 @@
 									"transcription": {
 										"$ref": "#/$defs/__schema387"
 									},
+									"displayForm": {
+										"$ref": "#/$defs/__schema387"
+									},
 									"definition": {
 										"$ref": "#/$defs/__schema387"
 									},
@@ -9261,19 +9264,51 @@
 			}
 		},
 		"__schema378": {
-			"type": "object",
-			"properties": {
-				"letters": {
-					"type": "string"
+			"anyOf": [
+				{
+					"type": "object",
+					"properties": {
+						"letters": {
+							"type": "string"
+						},
+						"target": {
+							"$ref": "#/$defs/__schema379"
+						}
+					},
+					"required": [
+						"letters"
+					],
+					"additionalProperties": false
 				},
-				"target": {
-					"$ref": "#/$defs/__schema379"
+				{
+					"type": "object",
+					"properties": {
+						"letters": {
+							"type": "string",
+							"minLength": 1
+						},
+						"parts": {
+							"type": "array",
+							"prefixItems": [
+								{
+									"$ref": "#/$defs/__schema379"
+								},
+								{
+									"$ref": "#/$defs/__schema379"
+								}
+							],
+							"items": {
+								"$ref": "#/$defs/__schema379"
+							}
+						}
+					},
+					"required": [
+						"letters",
+						"parts"
+					],
+					"additionalProperties": false
 				}
-			},
-			"required": [
-				"letters"
-			],
-			"additionalProperties": false
+			]
 		},
 		"__schema379": {
 			"anyOf": [

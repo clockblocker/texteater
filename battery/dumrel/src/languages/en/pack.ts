@@ -1,3 +1,4 @@
+import { foldCase } from "dumling";
 import { issue } from "../../issue.js";
 import { defineDumrelLanguagePack } from "../pack.js";
 
@@ -11,6 +12,13 @@ const englishVerbComplements = [...positionOrPreposition, "Reflexive"] as const;
 
 export const englishLanguagePack = defineDumrelLanguagePack({
 	language: "en",
+	morphology: {
+		fold: (text) =>
+			foldCase(text, "en").normalize("NFD").replace(/\p{M}/gu, ""),
+		rootMatcher: {
+			vowels: "aeiouy",
+		},
+	},
 	valency: {
 		policy: {
 			Lexeme: {

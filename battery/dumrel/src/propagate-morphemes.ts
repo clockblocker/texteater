@@ -1,16 +1,31 @@
-import { foldCase, parseUnit, zeroEndingCanonicalForm } from "dumling";
+import { parseUnit, zeroEndingCanonicalForm } from "dumling";
 import type * as Dumling from "dumling/types";
 import type {
 	BreakdownPiece,
 	LinkTarget,
 	ReadingKnowledge,
 } from "./generated/types.js";
+import type { RootMatcherRule } from "./languages/pack.js";
+import {
+	buildRootPattern,
+	type FoldFn,
+	foldWithOffsets,
+	packMorphology,
+	resolveAllowPostfixAfterEnding,
+	resolveFold,
+	resolveMatchRoot,
+	resolveRootMatcher,
+	splitsExpandedChar,
+} from "./morphology-matching.js";
+
+export type { RootMatcherRule } from "./languages/pack.js";
+export { buildRootPattern } from "./morphology-matching.js";
 
 /**
  * What a language says about its Morphemic Breakdowns beyond the mechanism
- * (ADR 0051), authored in dumcorpus: the Kinds whose citation form ends in
- * the zero ending when it shows no overt one. A language that picks no
- * Ending Kind lists none.
+ * (ADR 0051), authored in dumcorpus or supplied via a language pack: the Kinds
+ * whose citation form ends in the zero ending when it shows no overt one, its
+ * overt ending allomorphs, and optional script-safe morphology hooks (#1394).
  */
 export type MorphemePolicy = {
 	readonly zeroEndingKinds: ReadonlySet<string>;
@@ -20,6 +35,21 @@ export type MorphemePolicy = {
 	 * spelling it doesn't list links to the Lemma spelled like it.
 	 */
 	readonly endings: ReadonlyMap<string, string>;
+	/** Script-safe letter folding for alignment and root matching (overrides pack default). */
+	readonly fold?: (text: string) => string;
+	/** Per-language root-matching rule for Source/morpheme propagation. */
+	readonly rootMatcher?: RootMatcherRule;
+	/** Optional custom root matcher returning folded-text or original-text span. */
+	readonly matchRoot?: (
+		rootLetters: string,
+		shown: string,
+	) => { readonly start: number; readonly end: number } | undefined;
+	/** POS-scoped citation endings shown as filler on Constituents. */
+	readonly citationEndingsByKind?: {
+		readonly [kind: string]: readonly string[] | undefined;
+	};
+	/** Whether a Postfix (e.g. Russian `-ся`) may stand after the word's Ending without appending `∅`. */
+	readonly allowPostfixAfterEnding?: boolean;
 };
 
 /** The Knowledge of a stored Reading the walk reads: its Breakdown and Source. */
@@ -39,7 +69,10 @@ export type LookupMorphemeSources = (
 /**
  * One piece of a Morphemic Breakdown as a Note shows it:
  *
- * - `Morpheme`: shown letters linked to a Morpheme, as stored.
+ * - `Morpheme`: shown letters linked to a single Morpheme, as stored.
+ * - `Merge`: 1-level non-linear merge atom (`Root × Transfix`, `Circumfix × Root`,
+ *   `Root × Infix`) whose `letters` spell the continuous surface span while
+ *   `parts` links to the merged Morpheme targets (#1394).
  * - `Unsplit`: a part whose own morphemes aren't known yet, shown as one
  *   chunk (ADR 0051's partial walk), linked to the part it stands for; a
  *   Source's letters the walk could not place have no link.
@@ -52,6 +85,11 @@ export type ShownMorpheme =
 			readonly target: LinkTarget;
 	  }
 	| {
+			readonly kind: "Merge";
+			readonly letters: string;
+			readonly parts: readonly [LinkTarget, LinkTarget, ...LinkTarget[]];
+	  }
+	| {
 			readonly kind: "Unsplit";
 			readonly letters: string;
 			readonly target?: LinkTarget;
@@ -60,68 +98,6 @@ export type ShownMorpheme =
 
 /** Real chains are short; a longer one is a cycle or bad data. */
 const maxDepth = 8;
-
-const hebrewFinalFolds: Readonly<Record<string, string>> = {
-	ך: "כ",
-	ם: "מ",
-	ן: "נ",
-	ף: "פ",
-	ץ: "צ",
-};
-
-/** Letters as shown letters compare to a part's: case, marks and Hebrew finals aside (ADR 0050). */
-const fold = (text: string, language: Dumling.Language) =>
-	foldCase(text, language)
-		.normalize("NFD")
-		.replace(/\p{M}/gu, "")
-		.replace(/[ךםןףץ]/gu, (letter) => hebrewFinalFolds[letter] ?? letter);
-
-type FoldedText = {
-	readonly text: string;
-	readonly starts: readonly number[];
-	readonly ends: readonly number[];
-};
-
-/**
- * Folds `original` while tracking each folded code unit back to its source
- * code-unit span so multi-character expansions (such as Dutch `Ĳ`/`ĳ` → `ij`)
- * and stripped combining marks never corrupt slices of `original`.
- */
-function foldWithOffsets(
-	original: string,
-	language: Dumling.Language,
-): FoldedText {
-	let text = "";
-	const starts: number[] = [];
-	const ends: number[] = [];
-	for (let index = 0; index < original.length; ) {
-		const codePoint = original.codePointAt(index);
-		if (codePoint === undefined) break;
-		const raw = String.fromCodePoint(codePoint);
-		const next = index + raw.length;
-		const folded = fold(raw, language);
-		if (folded.length === 0) {
-			if (ends.length > 0) ends[ends.length - 1] = next;
-		} else {
-			text += folded;
-			for (let offset = 0; offset < folded.length; offset++) {
-				starts.push(index);
-				ends.push(next);
-			}
-		}
-		index = next;
-	}
-	return { text, starts, ends };
-}
-
-/** Whether `boundary` cuts inside one expanded source character (e.g. `Ĳ` → `ij`). */
-function splitsExpandedChar(folded: FoldedText, boundary: number): boolean {
-	return (
-		boundary > 0 &&
-		boundary < folded.text.length &&
-		folded.starts[boundary] === folded.starts[boundary - 1]
-	);
-}
 
 const endingKindByLanguage = new Map<Dumling.Language, boolean>();
 
@@ -149,6 +125,13 @@ const isEnding = (piece: ShownMorpheme) =>
 	piece.target.family === "Morpheme" &&
 	piece.target.kind === "Ending";
 
+const isPostfixKind = (kind: string) => kind === "Postfix";
+
+const isPostfix = (piece: ShownMorpheme) =>
+	piece.kind === "Morpheme" &&
+	piece.target.family === "Morpheme" &&
+	isPostfixKind(piece.target.kind);
+
 const isZeroEnding = (piece: ShownMorpheme) =>
 	isEnding(piece) && piece.letters.length === 0;
 
@@ -156,35 +139,43 @@ const isZeroEnding = (piece: ShownMorpheme) =>
 const keyOf = (target: LinkTarget) =>
 	`${target.family}/${target.kind}/${target.canonicalForm}`;
 
-/** The stored morphemes as shown pieces: a filler is punctuation. */
+/** The stored morphemes as shown pieces: a filler is punctuation; a parts atom is a Merge. */
 const storedPieces = (pieces: readonly BreakdownPiece[]): ShownMorpheme[] =>
-	pieces.map((piece) =>
-		piece.target === undefined
+	pieces.map((piece) => {
+		if ("parts" in piece) {
+			return {
+				kind: "Merge",
+				letters: piece.letters,
+				parts: piece.parts,
+			};
+		}
+		return piece.target === undefined
 			? { kind: "Filler", letters: piece.letters }
 			: {
 					kind: "Morpheme",
 					letters: piece.letters,
 					target: piece.target,
-				},
-	);
+				};
+	});
 
 /**
  * The part's inherited pieces kept under its shown letters, read from the
  * start: each piece keeps the shown letters it covers, so case, umlaut and
  * truncation follow the owner (`Gäst` of `gast`, `Gesell` of `gesell · e`,
- * `Lauf` of `lauf · en`). A part's zero ending is dropped, and so is a
- * piece past the shown letters. Undefined when the letters don't line up.
+ * `Lauf` of `lauf · en`, `gebirg` of `Merge("Gebirge", [Circumfix, Root])`).
+ * A part's zero ending is dropped, and so is a piece past the shown letters.
+ * Undefined when the letters don't line up.
  */
 function alignFromStart(
 	inherited: readonly ShownMorpheme[],
 	shown: string,
-	language: Dumling.Language,
+	foldFn: FoldFn,
 ): ShownMorpheme[] | undefined {
-	const shownFolded = foldWithOffsets(shown, language);
+	const shownFolded = foldWithOffsets(shown, foldFn);
 	const result: ShownMorpheme[] = [];
 	let position = 0;
 	for (const piece of inherited) {
-		const pieceFolded = fold(piece.letters, language);
+		const pieceFolded = foldFn(piece.letters);
 		if (pieceFolded.length === 0) continue;
 		if (position >= shownFolded.text.length) break;
 		const take = Math.min(
@@ -205,121 +196,55 @@ function alignFromStart(
 	return position === shownFolded.text.length ? result : undefined;
 }
 
-export type RootMatcherRule = {
-	/** Folded vowel letters (marks already stripped by `fold`). */
-	readonly vowels: string;
-	readonly vowelDigraphs?: readonly string[];
-	readonly consonantAlternations?: Readonly<Record<string, string>>;
-	/**
-	 * When true, a single or doubled consonant matches either length (`{1,2}`),
-	 * handling orthographic gemination/degemination such as Dutch `pak`/`pakken`.
-	 */
-	readonly collapseGeminateConsonants?: boolean;
-};
-
-const defaultRootMatcher: RootMatcherRule = {
-	vowels: "aeiouy",
-};
-
-const rootMatcherByLanguage: Readonly<
-	Partial<Record<Dumling.Language, RootMatcherRule>>
-> = {
-	de: defaultRootMatcher,
-	nl: {
-		vowels: "aeiouy",
-		vowelDigraphs: ["ij"],
-		consonantAlternations: {
-			f: "f|v",
-			v: "f|v",
-			s: "s|z",
-			z: "s|z",
-		},
-		collapseGeminateConsonants: true,
-	},
-};
-
-const escapeRegex = (value: string) =>
-	value.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
-
-function buildVowelAtom(rule: RootMatcherRule): string {
-	const digraphs = rule.vowelDigraphs ?? [];
-	const vowelUnits = [
-		...digraphs.map(escapeRegex),
-		...(rule.vowels.length > 0
-			? [`[${rule.vowels.replace(/[\\\]^-]/gu, "\\$&")}]`]
-			: []),
-	];
-	return vowelUnits.length > 0 ? `(?:${vowelUnits.join("|")})+` : "";
-}
-
-function consonantToken(
-	folded: string,
-	index: number,
-	letter: string,
-	rule: RootMatcherRule,
-	afterVowel: boolean,
-): { readonly part: string; readonly nextIndex: number } {
-	const alternation = rule.consonantAlternations?.[letter];
-	let nextIndex = index + letter.length;
-	const geminate = Boolean(rule.collapseGeminateConsonants && afterVowel);
-	if (geminate) {
-		// Collapse consecutive identical post-vocalic consonants (`pakk` -> `k{1,2}`).
-		while (folded.startsWith(letter, nextIndex)) nextIndex += letter.length;
-	}
-	if (alternation !== undefined) {
-		const branches = alternation.split("|").map(escapeRegex);
-		const part = geminate
-			? `(?:${branches.map((branch) => `${branch}{1,2}`).join("|")})`
-			: `(?:${branches.join("|")})`;
-		return { part, nextIndex };
-	}
-	const atom = escapeRegex(letter);
-	return { part: geminate ? `${atom}{1,2}` : atom, nextIndex };
-}
-
 /**
- * Builds a regex source matching a Root's consonant skeleton while allowing
- * consecutive vowel runs (single vowels or multi-letter digraphs such as Dutch
- * `ij`) to alternate symmetrically, and wrapping any consonant alternation
- * group in `(?:...)` so `|` never splits the surrounding pattern.
+ * Strips any `Transfix` from inherited pieces before a `Source` walk (#1394):
+ * walking through `Source` must never inherit a base word's `Transfix` (e.g.
+ * passive participle `כתוב` ← `כתב` must not inherit `פָּעַל`).
  */
-export function buildRootPattern(
-	rootLetters: string,
-	language: Dumling.Language,
-	rule: RootMatcherRule = rootMatcherByLanguage[language] ??
-		defaultRootMatcher,
-): string {
-	const digraphs = rule.vowelDigraphs ?? [];
-	const vowelAtom = buildVowelAtom(rule);
-	const folded = fold(rootLetters, language);
-	const parts: string[] = [];
-	let inVowelRun = false;
-	let seenVowel = false;
-	for (let index = 0; index < folded.length; ) {
-		const digraph = digraphs.find((unit) => folded.startsWith(unit, index));
-		if (digraph !== undefined) {
-			if (!inVowelRun && vowelAtom.length > 0) parts.push(vowelAtom);
-			inVowelRun = true;
-			seenVowel = true;
-			index += digraph.length;
+function stripTransfixesForSourceWalk(inherited: readonly ShownMorpheme[]): {
+	readonly pieces: ShownMorpheme[];
+	readonly strippedTransfix: boolean;
+} {
+	let strippedTransfix = false;
+	const pieces: ShownMorpheme[] = [];
+	for (const piece of inherited) {
+		if (
+			piece.kind === "Morpheme" &&
+			piece.target.family === "Morpheme" &&
+			piece.target.kind === "Transfix"
+		) {
+			strippedTransfix = true;
 			continue;
 		}
-		const codePoint = folded.codePointAt(index);
-		if (codePoint === undefined) break;
-		const letter = String.fromCodePoint(codePoint);
-		if (rule.vowels.includes(letter)) {
-			if (!inVowelRun && vowelAtom.length > 0) parts.push(vowelAtom);
-			inVowelRun = true;
-			seenVowel = true;
-			index += letter.length;
-		} else {
-			inVowelRun = false;
-			const step = consonantToken(folded, index, letter, rule, seenVowel);
-			parts.push(step.part);
-			index = step.nextIndex;
+		if (piece.kind === "Merge") {
+			const kept = piece.parts.filter(
+				(part) =>
+					!(part.family === "Morpheme" && part.kind === "Transfix"),
+			);
+			if (kept.length !== piece.parts.length) {
+				strippedTransfix = true;
+				if (kept.length === 1 && kept[0] !== undefined) {
+					pieces.push({
+						kind: "Morpheme",
+						letters: piece.letters,
+						target: kept[0],
+					});
+				} else if (kept.length >= 2) {
+					const [first, second, ...rest] = kept;
+					if (first !== undefined && second !== undefined) {
+						pieces.push({
+							kind: "Merge",
+							letters: piece.letters,
+							parts: [first, second, ...rest],
+						});
+					}
+				}
+				continue;
+			}
 		}
+		pieces.push(piece);
 	}
-	return parts.join("");
+	return { pieces, strippedTransfix };
 }
 
 /**
@@ -331,18 +256,42 @@ export function buildRootPattern(
 function alignByRoot(
 	inherited: readonly ShownMorpheme[],
 	shown: string,
-	language: Dumling.Language,
+	walk: Walk,
 ): ShownMorpheme[] | undefined {
 	const roots = inherited.filter(
-		(piece) =>
+		(piece): piece is Extract<ShownMorpheme, { kind: "Morpheme" }> =>
 			piece.kind === "Morpheme" &&
 			piece.target.family === "Morpheme" &&
 			piece.target.kind === "Root",
 	);
 	const [root] = roots;
 	if (roots.length !== 1 || root === undefined) return undefined;
-	const pattern = buildRootPattern(root.letters, language);
-	const shownFolded = foldWithOffsets(shown, language);
+	const around = (letters: string): ShownMorpheme[] =>
+		letters.length > 0 ? [{ kind: "Unsplit", letters }] : [];
+
+	const customMatch = resolveMatchRoot(walk.language, walk.policy.matchRoot);
+	if (customMatch) {
+		const matched = customMatch(root.letters, shown);
+		if (
+			matched === undefined ||
+			matched.start < 0 ||
+			matched.end <= matched.start ||
+			matched.end > shown.length
+		)
+			return undefined;
+		return [
+			...around(shown.slice(0, matched.start)),
+			{ ...root, letters: shown.slice(matched.start, matched.end) },
+			...around(shown.slice(matched.end)),
+		];
+	}
+
+	const rule = resolveRootMatcher(walk.language, walk.policy.rootMatcher);
+	if (rule === undefined) return undefined;
+	const foldFn = resolveFold(walk.language, walk.policy.fold);
+	const pattern = buildRootPattern(root.letters, walk.language, rule, foldFn);
+	if (pattern.length === 0) return undefined;
+	const shownFolded = foldWithOffsets(shown, foldFn);
 	const matches = [...shownFolded.text.matchAll(new RegExp(pattern, "gu"))];
 	const [match] = matches;
 	if (matches.length !== 1 || match?.index === undefined) return undefined;
@@ -356,8 +305,6 @@ function alignByRoot(
 		return undefined;
 	const origStart = shownFolded.starts[start] ?? 0;
 	const origEnd = shownFolded.ends[end - 1] ?? origStart;
-	const around = (letters: string): ShownMorpheme[] =>
-		letters.length > 0 ? [{ kind: "Unsplit", letters }] : [];
 	return [
 		...around(shown.slice(0, origStart)),
 		{ ...root, letters: shown.slice(origStart, origEnd) },
@@ -389,14 +336,25 @@ function partPieces(
 	const key = keyOf(target);
 	if (walk.seen.has(key) || walk.seen.size >= maxDepth) return chunk;
 	const inner = { ...walk, seen: new Set([...walk.seen, key]) };
+	const foldFn = resolveFold(walk.language, walk.policy.fold);
 	const placed = walk.lookup(target).map((sources) => {
-		const inherited = walked(sources, target.canonicalForm, inner);
-		return inherited === undefined
-			? undefined
-			: (alignFromStart(inherited, shown, walk.language) ??
-					(byRoot
-						? alignByRoot(inherited, shown, walk.language)
-						: undefined));
+		const inherited = walked(
+			sources,
+			target.canonicalForm,
+			target.kind,
+			inner,
+		);
+		if (inherited === undefined) return undefined;
+		if (byRoot) {
+			const { pieces, strippedTransfix } =
+				stripTransfixesForSourceWalk(inherited);
+			if (strippedTransfix) return alignByRoot(pieces, shown, walk);
+			return (
+				alignFromStart(pieces, shown, foldFn) ??
+				alignByRoot(pieces, shown, walk)
+			);
+		}
+		return alignFromStart(inherited, shown, foldFn);
 	});
 	// Readings of one Lemma whose splits differ (`Wachstube` 💂 `wach ·
 	// stub · e`, 🕯 `wachs · tub · e`) leave the part unsplit, never guessed.
@@ -408,10 +366,11 @@ function partPieces(
 }
 
 /** A shown piece's link for comparing splits; "" when it has none. */
-const linkKey = (piece: ShownMorpheme) =>
-	piece.kind === "Filler" || piece.target === undefined
-		? ""
-		: keyOf(piece.target);
+const linkKey = (piece: ShownMorpheme) => {
+	if (piece.kind === "Filler") return "";
+	if (piece.kind === "Merge") return piece.parts.map(keyOf).join("×");
+	return piece.target === undefined ? "" : keyOf(piece.target);
+};
 
 /** Whether two walked splits show the same letters linked to the same targets. */
 function sameShown(
@@ -434,6 +393,44 @@ function sameShown(
 }
 
 /**
+ * Whether an unlinked filler at `index` inside `constituents` is the word's
+ * citation ending: normally at the very end, or immediately before a trailing
+ * `Postfix` when `allowPostfixAfterEnding` is enabled (e.g. Russian `-ть + -ся`).
+ */
+function isCitationEndingFiller(
+	constituents: readonly BreakdownPiece[],
+	index: number,
+	letters: string,
+	ownerKind: string,
+	walk: Walk,
+): boolean {
+	if (!/\p{L}/u.test(letters) || !hasEndingKind(walk.language)) return false;
+	const allowPostfix = resolveAllowPostfixAfterEnding(
+		walk.language,
+		walk.policy.allowPostfixAfterEnding,
+	);
+	const lastIndex = constituents.length - 1;
+	const last = constituents[lastIndex];
+	const beforeTrailingPostfix =
+		allowPostfix &&
+		index === lastIndex - 1 &&
+		last !== undefined &&
+		"target" in last &&
+		last.target !== undefined &&
+		last.target.family === "Morpheme" &&
+		isPostfixKind(last.target.kind);
+	if (index !== lastIndex && !beforeTrailingPostfix) return false;
+	const byKind =
+		walk.policy.citationEndingsByKind ??
+		packMorphology(walk.language)?.citationEndingsByKind;
+	if (byKind !== undefined) {
+		const allowed = byKind[ownerKind];
+		if (allowed !== undefined) return allowed.includes(letters);
+	}
+	return true;
+}
+
+/**
  * A word's Morphemic Breakdown before its own Ending is settled: stored
  * morphemes as they are, else the walk up its Constituents, else through its
  * Source. Undefined when it has none of them.
@@ -441,6 +438,7 @@ function sameShown(
 function walked(
 	sources: MorphemeSources,
 	canonicalForm: string,
+	ownerKind: string,
 	walk: Walk,
 ): ShownMorpheme[] | undefined {
 	const stored = sources.breakdown?.morphemes;
@@ -448,14 +446,24 @@ function walked(
 	const constituents = sources.breakdown?.constituents;
 	if (constituents !== undefined)
 		return constituents.flatMap((piece, index): ShownMorpheme[] => {
+			if ("parts" in piece) {
+				return [
+					{
+						kind: "Merge",
+						letters: piece.letters,
+						parts: piece.parts,
+					},
+				];
+			}
 			const { letters, target } = piece;
 			if (target === undefined)
-				// Only a word's citation ending, last, is filler with letters
-				// (ADR 0050); the walk labels it the Ending it is when the
-				// language has a Morpheme/Ending route.
-				return index === constituents.length - 1 &&
-					/\p{L}/u.test(letters) &&
-					hasEndingKind(walk.language)
+				return isCitationEndingFiller(
+					constituents,
+					index,
+					letters,
+					ownerKind,
+					walk,
+				)
 					? [
 							{
 								kind: "Morpheme",
@@ -493,22 +501,7 @@ function endingOf(language: Dumling.Language, canonicalForm: string) {
 /**
  * A Reading's Morphemic Breakdown as its Note shows it (ADR 0051): its
  * stored morphemes, else the ones propagated up its Constituents or through
- * its Source. Each step keeps the morphemes it inherits under that part's
- * shown letters and adds its own formant pieces and its own Ending:
- * `spannen` = `spann · en`, `entspannen` = `ent · spann · en`, `Entspannung`
- * = `ent · spann · ung · ∅`, and `Lauf` ← `laufen` = `lauf · ∅`. A part
- * whose morphemes aren't known yet, a pending Shadow included, shows as one
- * unsplit chunk that fills in once the part is stored and broken down.
- *
- * The word's own Ending is the citation ending its Constituents show as
- * filler (`verarzten`), else the Ending its last part brings to the word's
- * end (`einkaufen`), else the zero ending when `policy` gives the word's
- * Kind one. An unsplit chunk that closes the word keeps the word's ending
- * inside it, as `ent · spannen` keeps its `-en`: `Kohle · kraftwerk` while
- * both parts are pending, and `ge · sung · en` with the letters a Source
- * left around the Root `sing` unsplit. Undefined for a phraseme or
- * Morpheme Reading, which has no Morphemic Breakdown, and for a word with
- * no Breakdown and no Source. Nothing is stored, generated or mutated.
+ * its Source.
  */
 export function propagateMorphemes(
 	owner: {
@@ -523,7 +516,7 @@ export function propagateMorphemes(
 	if (family !== "Lexeme") return undefined;
 	const stored = owner.knowledge.breakdown?.morphemes;
 	if (stored !== undefined) return storedPieces(stored);
-	const pieces = walked(owner.knowledge, lemma.canonicalForm, {
+	const pieces = walked(owner.knowledge, lemma.canonicalForm, kind, {
 		language,
 		policy,
 		lookup,
@@ -534,6 +527,19 @@ export function propagateMorphemes(
 	const shown = pieces.filter((piece) => !isZeroEnding(piece));
 	const last = shown.at(-1);
 	if (last !== undefined && (isEnding(last) || last.kind === "Unsplit"))
+		return shown;
+	const allowPostfix = resolveAllowPostfixAfterEnding(
+		language,
+		policy.allowPostfixAfterEnding,
+	);
+	const beforeLast = shown.at(-2);
+	if (
+		allowPostfix &&
+		last !== undefined &&
+		isPostfix(last) &&
+		beforeLast !== undefined &&
+		isEnding(beforeLast)
+	)
 		return shown;
 	return policy.zeroEndingKinds.has(kind) && hasEndingKind(language)
 		? [

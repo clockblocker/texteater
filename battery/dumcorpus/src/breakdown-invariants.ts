@@ -23,7 +23,16 @@ export type BreakdownIssue = {
 	readonly message: string;
 };
 
-type Piece = { readonly letters: string; readonly target?: Dumrel.LinkTarget };
+type Piece =
+	| { readonly letters: string; readonly target?: Dumrel.LinkTarget }
+	| {
+			readonly letters: string;
+			readonly parts: readonly [
+				Dumrel.LinkTarget,
+				Dumrel.LinkTarget,
+				...Dumrel.LinkTarget[],
+			];
+	  };
 /** The fields of a LinkTarget that breakdown invariants inspect, avoiding 138-way union narrowing. */
 type TargetFields = {
 	readonly family: Dumling.Family;
@@ -33,15 +42,35 @@ type TargetFields = {
 type LinkedPiece = { readonly letters: string; readonly target: TargetFields };
 type Part = "constituents" | "morphemes";
 
+/**
+ * Per-language morphology invariant hooks (#1394): script-safe folding,
+ * POS-scoped citation endings, custom constituent letter fit, and postfix
+ * placement rules.
+ */
+export type BreakdownMorphologyPolicy = {
+	readonly fold?: (text: string) => string;
+	readonly citationEndingsByKind?: {
+		readonly [kind: string]: readonly string[] | undefined;
+	};
+	readonly allowPostfixAfterEnding?: boolean;
+	readonly lettersFit?: (
+		letters: string,
+		target: TargetFields,
+	) => boolean | undefined;
+};
+
 const phrasemeFamilies: readonly Dumling.Family[] = ["Locution", "Saying"];
 
 /**
- * The citation endings a language's verbs show as unlinked filler at the end
- * of their Constituents (ADR 0050): `verarzten` = `ver- + Arzt + en`.
+ * Per-language POS-scoped citation endings shown as unlinked filler on
+ * Constituents (ADR 0050, #1394): e.g. German/Dutch `VERB: ["en", "n"]`,
+ * Russian `VERB: ["ть", "ти", "чь"]`, `NOUN: ["а", "я", "о", "е"]`.
  */
-const citationEndings: Partial<Record<Dumling.Language, readonly string[]>> = {
-	de: ["en", "n"],
-	nl: ["en", "n"],
+const citationEndingsByKind: Partial<
+	Record<Dumling.Language, Readonly<Record<string, readonly string[]>>>
+> = {
+	de: { VERB: ["en", "n"] },
+	nl: { VERB: ["en", "n"] },
 };
 
 /** Each language's closed Interfix set, where it has one (ADR 0054, nl/ADR-0006). */
@@ -88,6 +117,7 @@ const morphemeSpellings: Readonly<
 	Suffix: { pattern: /^-.*[^-]$/u, example: "-ung" },
 	Suffixoid: { pattern: /^-.*[^-]$/u, example: "-mäßig" },
 	Ending: { pattern: /^-.*[^-]$/u, example: "-en" },
+	Postfix: { pattern: /^-.*[^-]$/u, example: "-ся" },
 	Interfix: { pattern: /^-.+-$/u, example: "-e-" },
 	Root: { pattern: /^[^-](?:.*[^-])?$/u, example: "spann" },
 	Transfix: { pattern: /^[^-](?:.*[^-])?$/u, example: "התפעל" },
@@ -109,7 +139,12 @@ const letterFolds: Readonly<Record<string, string>> = {
  * Text as shown letters compare to a Canonical Form: case, umlaut, hyphens
  * and spaces aside.
  */
-function comparable(text: string, language: Dumling.Language): string {
+function comparable(
+	text: string,
+	language: Dumling.Language,
+	policy?: BreakdownMorphologyPolicy,
+): string {
+	if (policy?.fold) return policy.fold(text).replace(/[-\s]/gu, "");
 	return foldCase(text, language)
 		.replace(/[-\s]/gu, "")
 		.replace(/[äöüךםןףץ]/gu, (letter) => letterFolds[letter] ?? letter);
@@ -176,7 +211,10 @@ function lettersFit(
 	letters: string,
 	target: TargetFields,
 	language: Dumling.Language,
+	policy?: BreakdownMorphologyPolicy,
 ): boolean {
+	const custom = policy?.lettersFit?.(letters, target);
+	if (custom !== undefined) return custom;
 	if (/^\p{Nd}+$/u.test(letters)) return target.kind === "NUM";
 	const reflexive = reflexiveForms[language];
 	if (
@@ -194,8 +232,9 @@ function lettersFit(
 	const shown = comparable(
 		withoutArticle(letters, target, language),
 		language,
+		policy,
 	);
-	const form = comparable(target.canonicalForm, language);
+	const form = comparable(target.canonicalForm, language, policy);
 	return shown.length > 0 && (form.startsWith(shown) || form.endsWith(shown));
 }
 
@@ -219,17 +258,39 @@ function boundaries(pieces: readonly Piece[]): Set<number> {
  * idiom-only words, and the citation ending that closes a verb's
  * Constituents. A Morphemic Breakdown links every morpheme.
  */
+function isFillerPiece(piece: Piece | undefined): boolean {
+	return (
+		piece !== undefined && !("parts" in piece) && piece.target === undefined
+	);
+}
+
+const isPostfixKind = (kind: string) => kind === "Postfix";
+
 function fillerIssues(
 	reading: Dumling.ReadingHeader,
 	part: Part,
 	pieces: readonly Piece[],
 	at: (index: number) => string,
+	policy?: BreakdownMorphologyPolicy,
 ): BreakdownIssue[] {
 	const { language, family, kind } = reading.lemma;
 	const issues: BreakdownIssue[] = [];
+	const endingsForKind =
+		policy?.citationEndingsByKind?.[kind] ??
+		citationEndingsByKind[language]?.[kind] ??
+		[];
+	const lastIndex = pieces.length - 1;
+	const lastPiece = pieces[lastIndex];
+	const trailingPostfix =
+		policy?.allowPostfixAfterEnding === true &&
+		lastPiece !== undefined &&
+		!("parts" in lastPiece) &&
+		lastPiece.target !== undefined &&
+		lastPiece.target.family === "Morpheme" &&
+		isPostfixKind(lastPiece.target.kind);
 	for (const [index, piece] of pieces.entries()) {
-		if (piece.target !== undefined) continue;
-		if (index > 0 && pieces[index - 1]?.target === undefined)
+		if (!isFillerPiece(piece)) continue;
+		if (index > 0 && isFillerPiece(pieces[index - 1]))
 			issues.push({
 				path: at(index),
 				message: "Join adjacent filler into one piece",
@@ -242,11 +303,13 @@ function fillerIssues(
 					"A Morphemic Breakdown links every morpheme; only punctuation is filler",
 			});
 		else if (!phrasemeFamilies.includes(family)) {
+			const atEndingSlot =
+				index === lastIndex ||
+				(trailingPostfix && index === lastIndex - 1);
 			const ending =
 				family === "Lexeme" &&
-				kind === "VERB" &&
-				index === pieces.length - 1 &&
-				(citationEndings[language] ?? []).includes(piece.letters);
+				atEndingSlot &&
+				endingsForKind.includes(piece.letters);
 			if (!ending)
 				issues.push({
 					path: at(index),
@@ -264,6 +327,8 @@ function targetIssues(
 	part: Part,
 	piece: LinkedPiece,
 	path: string,
+	policy?: BreakdownMorphologyPolicy,
+	targetField = "target",
 ): BreakdownIssue[] {
 	const { language, family } = reading.lemma;
 	const { target } = piece;
@@ -271,20 +336,20 @@ function targetIssues(
 	const phraseme = phrasemeFamilies.includes(family);
 	if (part === "constituents" && phraseme && target.family !== "Lexeme")
 		issues.push({
-			path: `${path}.target`,
+			path: `${path}.${targetField}`,
 			message:
 				"A phraseme's parts are its words, each linked to its Lexeme, never a Locution",
 		});
 	if (part === "constituents" && !phraseme && target.family === "Locution")
 		issues.push({
-			path: `${path}.target`,
+			path: `${path}.${targetField}`,
 			message:
 				"A word's part is never a Locution: a phrasal compound's front phrase is its words",
 		});
 	if (
 		part === "constituents" &&
 		!phraseme &&
-		!lettersFit(piece.letters, target, language)
+		!lettersFit(piece.letters, target, language, policy)
 	)
 		issues.push({
 			path: `${path}.letters`,
@@ -298,7 +363,7 @@ function targetIssues(
 		!spelling.pattern.test(target.canonicalForm)
 	)
 		issues.push({
-			path: `${path}.target.canonicalForm`,
+			path: `${path}.${targetField}.canonicalForm`,
 			message: `A ${target.kind} Morpheme is spelled like ${spelling.example}`,
 		});
 	const closed = interfixes[language];
@@ -308,7 +373,7 @@ function targetIssues(
 		!closed.has(target.canonicalForm)
 	)
 		issues.push({
-			path: `${path}.target.canonicalForm`,
+			path: `${path}.${targetField}.canonicalForm`,
 			message: `${target.canonicalForm} is not in the closed Interfix set: ${[...closed].join(", ")}`,
 		});
 	return issues;
@@ -389,9 +454,40 @@ function firstPartIssues(
  * Morpheme if it is a true particle and to its own Lexeme if not; and with
  * both halves, every constituent ends where a morpheme does.
  */
+function pieceIssues(
+	reading: Dumling.ReadingHeader,
+	part: Part,
+	piece: Piece,
+	path: string,
+	policy?: BreakdownMorphologyPolicy,
+): BreakdownIssue[] {
+	if ("parts" in piece) {
+		return piece.parts.flatMap((partTarget, partIndex) =>
+			targetIssues(
+				reading,
+				part,
+				{ letters: piece.letters, target: partTarget },
+				path,
+				policy,
+				`parts.${partIndex}`,
+			),
+		);
+	}
+	return piece.target === undefined
+		? []
+		: targetIssues(
+				reading,
+				part,
+				{ letters: piece.letters, target: piece.target },
+				path,
+				policy,
+			);
+}
+
 export function breakdownInvariantIssues(
 	reading: Dumling.ReadingHeader,
 	knowledge: BreakdownKnowledge,
+	policy?: BreakdownMorphologyPolicy,
 ): BreakdownIssue[] {
 	const { language, family } = reading.lemma;
 	const issues: BreakdownIssue[] = [];
@@ -408,22 +504,20 @@ export function breakdownInvariantIssues(
 	] as const) {
 		if (pieces === undefined) continue;
 		const at = (index: number) => `knowledge.breakdown.${part}.${index}`;
-		issues.push(...fillerIssues(reading, part, pieces, at));
+		issues.push(...fillerIssues(reading, part, pieces, at, policy));
 		for (const [index, piece] of pieces.entries())
-			if (piece.target !== undefined)
-				issues.push(
-					...targetIssues(
-						reading,
-						part,
-						{ letters: piece.letters, target: piece.target },
-						at(index),
-					),
-				);
+			issues.push(
+				...pieceIssues(reading, part, piece, at(index), policy),
+			);
 	}
 	if (constituents !== undefined) {
 		const linked = constituents.filter(
-			(piece): piece is Piece & { target: Dumrel.LinkTarget } =>
-				piece.target !== undefined,
+			(
+				piece,
+			): piece is {
+				readonly letters: string;
+				readonly target: Dumrel.LinkTarget;
+			} => !("parts" in piece) && piece.target !== undefined,
 		);
 		if (linked.length < 2)
 			issues.push({

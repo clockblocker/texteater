@@ -1,3 +1,4 @@
+import { foldCase } from "dumling";
 import { issue } from "../../issue.js";
 import { adverbialRoleValues } from "../../vocabulary.js";
 import { defineDumrelLanguagePack } from "../pack.js";
@@ -38,6 +39,24 @@ export const dutchLanguagePack = defineDumrelLanguagePack({
 	language: "nl",
 	knowledgePolicy: dutchKnowledgePolicy,
 	paradigm: dutchParadigm,
+	morphology: {
+		fold: (text) =>
+			foldCase(text, "nl").normalize("NFD").replace(/\p{M}/gu, ""),
+		rootMatcher: {
+			vowels: "aeiouy",
+			vowelDigraphs: ["ij"],
+			consonantAlternations: {
+				f: "f|v",
+				v: "f|v",
+				s: "s|z",
+				z: "s|z",
+			},
+			collapseGeminateConsonants: true,
+		},
+		citationEndingsByKind: {
+			VERB: ["en", "n"],
+		},
+	},
 	valency: {
 		policy: {
 			Lexeme: {

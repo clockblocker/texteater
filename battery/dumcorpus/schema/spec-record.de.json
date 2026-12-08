@@ -3449,6 +3449,9 @@
 									"transcription": {
 										"$ref": "#/$defs/__schema407"
 									},
+									"displayForm": {
+										"$ref": "#/$defs/__schema407"
+									},
 									"definition": {
 										"$ref": "#/$defs/__schema407"
 									},
@@ -9528,19 +9531,51 @@
 			}
 		},
 		"__schema398": {
-			"type": "object",
-			"properties": {
-				"letters": {
-					"type": "string"
+			"anyOf": [
+				{
+					"type": "object",
+					"properties": {
+						"letters": {
+							"type": "string"
+						},
+						"target": {
+							"$ref": "#/$defs/__schema399"
+						}
+					},
+					"required": [
+						"letters"
+					],
+					"additionalProperties": false
 				},
-				"target": {
-					"$ref": "#/$defs/__schema399"
+				{
+					"type": "object",
+					"properties": {
+						"letters": {
+							"type": "string",
+							"minLength": 1
+						},
+						"parts": {
+							"type": "array",
+							"prefixItems": [
+								{
+									"$ref": "#/$defs/__schema399"
+								},
+								{
+									"$ref": "#/$defs/__schema399"
+								}
+							],
+							"items": {
+								"$ref": "#/$defs/__schema399"
+							}
+						}
+					},
+					"required": [
+						"letters",
+						"parts"
+					],
+					"additionalProperties": false
 				}
-			},
-			"required": [
-				"letters"
-			],
-			"additionalProperties": false
+			]
 		},
 		"__schema399": {
 			"anyOf": [
