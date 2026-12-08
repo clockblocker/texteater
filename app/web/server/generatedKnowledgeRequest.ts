@@ -1,6 +1,6 @@
 import { routeOf } from "dumling";
 import type * as Dumling from "dumling/types";
-import { directSemanticRelationValues, selectKnowledge } from "dumrel";
+import { directRelationsFor, selectKnowledge } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 
@@ -41,7 +41,7 @@ export function generationRequestFor(
 	const { source: _source, ...request } = applicable;
 	const allowed = new Set(qualifiedKinds);
 	const semanticRelations = Object.fromEntries(
-		directSemanticRelationValues.flatMap((relation) =>
+		directRelationsFor(reading.lemma.language).flatMap((relation) =>
 			allowed.has(relation) &&
 			applicable.semanticRelations?.[relation] === null
 				? [[relation, null]]

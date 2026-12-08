@@ -5,35 +5,15 @@ import { compare, structuralKeys } from "./fingerprint.js";
 import type { SemanticRelationProjection } from "./generated/types.js";
 import { issue, prefixIssues } from "./issue.js";
 import { parseProjectionInventory } from "./projection-inventory.js";
-import type { ReadingWithKnowledge, SemanticRelation } from "./types.js";
+import {
+	buildRelationOrder,
+	canSubstituteRelation,
+	type RelationSpecMap,
+	relationSpecsFor,
+	validateRelationSpecs,
+} from "./relations.js";
+import type { ReadingWithKnowledge } from "./types.js";
 import { parseProjectionShape } from "./validation.js";
-import { directSemanticRelationValues } from "./vocabulary.js";
-
-const algebra = {
-	synonym: "synonym",
-	nearSynonym: "nearSynonym",
-	antonym: "antonym",
-	nearAntonym: "nearAntonym",
-	hypernym: "hyponym",
-	hyponym: "hypernym",
-	meronym: "holonym",
-	holonym: "meronym",
-	endonym: "exonym",
-	exonym: "endonym",
-} as const satisfies Record<SemanticRelation, SemanticRelation>;
-
-const relationRank: Readonly<Record<SemanticRelation, number>> = {
-	synonym: 0,
-	nearSynonym: 1,
-	antonym: 2,
-	nearAntonym: 3,
-	hypernym: 4,
-	hyponym: 5,
-	meronym: 6,
-	holonym: 7,
-	endonym: 8,
-	exonym: 9,
-};
 
 type ReadingCount = {
 	readonly lemma: Dumling.Lemma;
@@ -42,13 +22,39 @@ type ReadingCount = {
 
 type StructuralKey = (value: unknown) => string;
 
+/** Structural relation projection edge (generic over custom pack relation names). */
+export type GenericRelationProjection = {
+	readonly source: Dumling.Reading;
+	readonly relation: string;
+	readonly target: Dumling.Lemma | Dumling.Reading;
+	readonly provenance: "direct" | "inferred";
+};
+
+/** Input entry for `projectSemanticRelationsWithSpecs` allowing language-pack direct relations. */
+export type GenericRelationEntry = {
+	readonly reading: Dumling.Reading;
+	readonly knowledge: {
+		readonly semanticRelations?: {
+			readonly targetKind?: "lemma" | "reading";
+			readonly [relation: string]:
+				| "lemma"
+				| "reading"
+				| readonly (Dumling.Lemma | Dumling.Reading)[]
+				| undefined;
+		};
+	};
+};
+
 type ProjectionContext = {
-	readonly inventory: ReadonlyMap<string, ReadingWithKnowledge>;
+	readonly inventory: ReadonlyMap<string, GenericRelationEntry>;
 	readonly byLemma: ReadonlyMap<string, readonly Dumling.Reading[]>;
 	readonly readingCounts: ReadonlyMap<string, number>;
+	readonly specsByLanguage: ReadonlyMap<Dumling.Language, RelationSpecMap>;
+	readonly extraSpecs: RelationSpecMap | undefined;
 	readonly key: StructuralKey;
-	readonly edges: Map<string, SemanticRelationProjection>;
-	readonly add: (edge: SemanticRelationProjection) => void;
+	readonly edges: Map<string, GenericRelationProjection>;
+	readonly specsFor: (language: Dumling.Language) => RelationSpecMap;
+	readonly add: (edge: GenericRelationProjection) => void;
 	readonly closes: (target: Dumling.Lemma | Dumling.Reading) => boolean;
 	readonly targetsFor: (
 		target: Dumling.Lemma | Dumling.Reading,
@@ -56,7 +62,7 @@ type ProjectionContext = {
 	readonly targetsReadings: (source: Dumling.Reading) => boolean;
 	readonly infer: (
 		source: Dumling.Reading,
-		relation: SemanticRelation,
+		relation: string,
 		target: Dumling.Reading,
 	) => void;
 };
@@ -95,7 +101,7 @@ function parseReadingCounts(
 /** The requested source's structural key, once it is in the inventory. */
 function parseRequestedSource(
 	source: Dumling.Reading,
-	inventory: ReadonlyMap<string, ReadingWithKnowledge>,
+	inventory: ReadonlyMap<string, GenericRelationEntry>,
 	key: StructuralKey,
 ): string | ParsingError {
 	const normalized = parseProjectionShape([
@@ -116,18 +122,19 @@ function parseRequestedSource(
 function collectEntryDirectEdges(
 	context: ProjectionContext,
 	index: number,
-	{ reading, knowledge }: ReadingWithKnowledge,
+	{ reading, knowledge }: GenericRelationEntry,
 ): ParsingError | undefined {
 	const relations = knowledge.semanticRelations;
 	if (!relations) return undefined;
-	for (const relation of directSemanticRelationValues) {
-		const targets =
-			relations.targetKind === "reading"
-				? relation === "synonym"
-					? relations.synonym
-					: undefined
-				: relations[relation];
-		for (const [targetIndex, target] of (targets ?? []).entries()) {
+	const specs = context.specsFor(reading.lemma.language);
+	for (const [relation, rawTargets] of Object.entries(relations)) {
+		if (relation === "targetKind" || !Array.isArray(rawTargets)) continue;
+		if (!Object.hasOwn(specs, relation))
+			return issue(
+				[index, "knowledge", "semanticRelations", relation],
+				`Relation "${relation}" is not a direct Semantic Relation`,
+			);
+		for (const [targetIndex, target] of rawTargets.entries()) {
 			if (
 				target.unitKind === "Reading" &&
 				!context.inventory.has(context.key(target))
@@ -165,9 +172,61 @@ function collectDirectEdges(
 	return undefined;
 }
 
+function applyInverses(context: ProjectionContext): void {
+	for (const edge of [...context.edges.values()]) {
+		const specs = context.specsFor(edge.source.lemma.language);
+		const spec = specs[edge.relation];
+		if (!spec || spec.inverse === null) continue;
+		for (const target of context.targetsFor(edge.target))
+			context.infer(target, spec.inverse, edge.source);
+	}
+}
+
+function expandTransitiveEdge(
+	context: ProjectionContext,
+	edge: GenericRelationProjection,
+	snapshot: readonly GenericRelationProjection[],
+): boolean {
+	let added = false;
+	for (const middle of context.targetsFor(edge.target)) {
+		const middleKey = context.key(middle);
+		for (const next of snapshot) {
+			if (
+				next.relation !== edge.relation ||
+				context.key(next.source) !== middleKey
+			)
+				continue;
+			for (const target of context.targetsFor(next.target)) {
+				const before = context.edges.size;
+				context.infer(edge.source, edge.relation, target);
+				if (context.edges.size > before) added = true;
+			}
+		}
+	}
+	return added;
+}
+
+function applyTransitiveClosures(context: ProjectionContext): void {
+	let changed = true;
+	while (changed) {
+		changed = false;
+		const snapshot = [...context.edges.values()];
+		for (const edge of snapshot) {
+			const spec = context.specsFor(edge.source.lemma.language)[
+				edge.relation
+			];
+			if (
+				spec?.transitive &&
+				expandTransitiveEdge(context, edge, snapshot)
+			)
+				changed = true;
+		}
+	}
+}
+
 function buildSynonymComponents(
 	context: ProjectionContext,
-	base: readonly SemanticRelationProjection[],
+	base: readonly GenericRelationProjection[],
 ): Map<string, Dumling.Reading[]> {
 	const neighbors = new Map<string, Set<string>>(
 		[...context.inventory.keys()].map((identity) => [
@@ -211,7 +270,7 @@ function buildSynonymComponents(
 
 function substituteThroughSynonyms(
 	context: ProjectionContext,
-	base: readonly SemanticRelationProjection[],
+	base: readonly GenericRelationProjection[],
 	components: ReadonlyMap<string, Dumling.Reading[]>,
 	only: string | undefined,
 ): void {
@@ -220,9 +279,9 @@ function substituteThroughSynonyms(
 	const requestedComponent =
 		only === undefined ? undefined : components.get(only);
 	for (const edge of base) {
+		const specs = context.specsFor(edge.source.lemma.language);
 		if (
-			edge.relation === "nearSynonym" ||
-			edge.relation === "nearAntonym" ||
+			!canSubstituteRelation(edge.relation, specs) ||
 			!context.closes(edge.target)
 		)
 			continue;
@@ -241,7 +300,7 @@ function substituteThroughSynonyms(
 
 function inferSubstitutedTargets(
 	context: ProjectionContext,
-	edge: SemanticRelationProjection,
+	edge: GenericRelationProjection,
 	source: Dumling.Reading,
 	targets: readonly Dumling.Reading[],
 	components: ReadonlyMap<string, Dumling.Reading[]>,
@@ -273,13 +332,22 @@ function inferSubstitutedTargets(
 }
 
 function createProjectionContext(
-	inventory: ReadonlyMap<string, ReadingWithKnowledge>,
+	inventory: ReadonlyMap<string, GenericRelationEntry>,
 	byLemma: ReadonlyMap<string, readonly Dumling.Reading[]>,
 	readingCounts: ReadonlyMap<string, number>,
 	key: StructuralKey,
+	extraSpecs?: RelationSpecMap,
 ): ProjectionContext {
-	const edges = new Map<string, SemanticRelationProjection>();
-	const add = (edge: SemanticRelationProjection) => {
+	const edges = new Map<string, GenericRelationProjection>();
+	const specsByLanguage = new Map<Dumling.Language, RelationSpecMap>();
+	const specsFor = (language: Dumling.Language): RelationSpecMap => {
+		const cached = specsByLanguage.get(language);
+		if (cached) return cached;
+		const resolved = relationSpecsFor(language, extraSpecs);
+		specsByLanguage.set(language, resolved);
+		return resolved;
+	};
+	const add = (edge: GenericRelationProjection) => {
 		const identity = JSON.stringify([
 			key(edge.source),
 			edge.relation,
@@ -303,7 +371,7 @@ function createProjectionContext(
 		"reading";
 	const infer = (
 		source: Dumling.Reading,
-		relation: SemanticRelation,
+		relation: string,
 		target: Dumling.Reading,
 	) => {
 		add({
@@ -317,8 +385,11 @@ function createProjectionContext(
 		inventory,
 		byLemma,
 		readingCounts,
+		specsByLanguage,
+		extraSpecs,
 		key,
 		edges,
+		specsFor,
 		add,
 		closes,
 		targetsFor,
@@ -328,7 +399,7 @@ function createProjectionContext(
 }
 
 function isSelfEdge(
-	edge: SemanticRelationProjection,
+	edge: GenericRelationProjection,
 	key: StructuralKey,
 ): boolean {
 	return edge.target.unitKind === "Reading"
@@ -336,39 +407,129 @@ function isSelfEdge(
 		: key(edge.source.lemma) === key(edge.target);
 }
 
+function compareRelations(
+	left: string,
+	right: string,
+	ranks: ReadonlyMap<string, number>,
+): number {
+	const leftRank = ranks.get(left) ?? Number.MAX_SAFE_INTEGER;
+	const rightRank = ranks.get(right) ?? Number.MAX_SAFE_INTEGER;
+	return leftRank - rightRank || compare(left, right);
+}
+
+function runProjection(
+	inventory: ReadonlyMap<string, GenericRelationEntry>,
+	byLemma: ReadonlyMap<string, readonly Dumling.Reading[]>,
+	readingCounts: ReadonlyMap<string, number>,
+	key: StructuralKey,
+	only: string | undefined,
+	extraSpecs?: RelationSpecMap,
+):
+	| { success: true; value: readonly GenericRelationProjection[] }
+	| { success: false; error: ParsingError } {
+	const context = createProjectionContext(
+		inventory,
+		byLemma,
+		readingCounts,
+		key,
+		extraSpecs,
+	);
+	const directFailure = collectDirectEdges(context);
+	if (directFailure) return { success: false, error: directFailure };
+
+	applyInverses(context);
+	applyTransitiveClosures(context);
+
+	const base = [...context.edges.values()];
+	const components = buildSynonymComponents(context, base);
+	substituteThroughSynonyms(context, base, components, only);
+
+	const allSpecs: Record<string, RelationSpecMap[string]> = {};
+	for (const specs of context.specsByLanguage.values())
+		Object.assign(allSpecs, specs);
+	const ranks = buildRelationOrder(allSpecs);
+
+	return {
+		success: true,
+		value: [...context.edges.values()]
+			.filter(
+				(edge) =>
+					(only === undefined || key(edge.source) === only) &&
+					(edge.provenance === "direct" || !isSelfEdge(edge, key)),
+			)
+			.sort(
+				(left, right) =>
+					compare(key(left.source), key(right.source)) ||
+					compareRelations(left.relation, right.relation, ranks) ||
+					compare(key(left.target), key(right.target)),
+			),
+	};
+}
+
 /**
- * Projects direct claims, one-level inverses, and exact-Synonym closure and
- * substitution over a finite dictionary inventory. Near relations get inverses
- * but do not substitute through synonyms. Inputs are normalized with Dumling
- * and Dumrel validation, then compared structurally (object key order is ignored).
- *
- * Duplicate source Readings, missing exact targets, and invalid Knowledge reject
- * the entire projection with ParsingError. An empty-Knowledge pair declares a
- * target Reading. Each source's Knowledge selects its inferred target mode,
- * defaulting to Lemma. Direct self claims survive; inferred self edges do not.
- * Direct claims win provenance. Output is sorted by structural source key,
- * relation order (synonym, nearSynonym, antonym, nearAntonym, hypernym, hyponym,
- * meronym, holonym, endonym, exonym), then structural target key, independently
- * of input order.
- * No inputs are mutated and no extra Readings are invented.
- *
- * With `options.source`, only that Reading's edges are projected: the same
- * edges the whole projection holds for it, without inferring every other
- * source's. The source must be supplied in the inventory.
- *
- * Closure (inverses, synonym components and substitution) follows only links
- * that reach exactly one Reading: an exact target, or a Lemma target whose
- * Lemma has exactly one Reading (ADR 0011). A Lemma target on a homonymous
- * Lemma stays a direct edge and infers nothing. A Lemma counts its supplied
- * Readings unless `options.readingCounts` gives its dictionary-wide count, so a
- * caller holding only part of a Lemma's Readings must supply that count.
- *
- * @remarks
- * Exact targets do not expand to other Readings; inverses encoded in Lemma mode
- * close only over single-Reading Lemmas. Separate LLM disambiguation will
- * resolve Lemma targets to Readings and widen closure; projection performs no
- * model calls or persistence.
- * @see {@link https://github.com/clockblocker/texteater/issues/176 | Smart Shadow Pickup}
+ * Projects Semantic Relations using explicit `extraSpecs` overlaid on each
+ * language's registered `RelationSpec` registry (#1395). Validates registry
+ * invariants (including rejecting many-to-one inverses registered as direct
+ * relations) before running projection.
+ */
+export function projectSemanticRelationsWithSpecs(
+	entries: readonly GenericRelationEntry[],
+	extraSpecs: RelationSpecMap,
+	options: {
+		readonly source?: Dumling.Reading;
+		readonly readingCounts?: readonly ReadingCount[];
+	} = {},
+):
+	| { success: true; value: readonly GenericRelationProjection[] }
+	| { success: false; error: ParsingError } {
+	validateRelationSpecs(extraSpecs);
+	const key = structuralKeys();
+	const inventory = new Map<string, GenericRelationEntry>();
+	const byLemma = new Map<string, Dumling.Reading[]>();
+	for (const [index, entry] of entries.entries()) {
+		const identity = key(entry.reading);
+		if (inventory.has(identity))
+			return {
+				success: false,
+				error: issue([index, "reading"], "Duplicate source Reading"),
+			};
+		inventory.set(identity, entry);
+		const lemmaKey = key(entry.reading.lemma);
+		const existing = byLemma.get(lemmaKey);
+		if (existing) existing.push(entry.reading);
+		else byLemma.set(lemmaKey, [entry.reading]);
+	}
+	const readingCounts = parseReadingCounts(
+		options.readingCounts ?? [],
+		(lemma) => byLemma.get(key(lemma))?.length ?? 0,
+		key,
+	);
+	if (readingCounts instanceof ParsingError)
+		return { success: false, error: readingCounts };
+	const only = options.source ? key(options.source) : undefined;
+	if (only !== undefined && !inventory.has(only))
+		return {
+			success: false,
+			error: issue(
+				["source"],
+				"Projection source must be supplied in the inventory",
+			),
+		};
+	return runProjection(
+		inventory,
+		byLemma,
+		readingCounts,
+		key,
+		only,
+		extraSpecs,
+	);
+}
+
+/**
+ * Projects direct claims, one-level inverses (when `spec.inverse !== null`),
+ * optional transitive closures, and exact-Synonym closure and substitution
+ * over a finite dictionary inventory driven by each language's `RelationSpec`
+ * registry (ADR 0011, ADR 0012, #1395).
  */
 export function projectSemanticRelations(
 	entries: readonly ReadingWithKnowledge[],
@@ -396,37 +557,18 @@ export function projectSemanticRelations(
 		: undefined;
 	if (only instanceof ParsingError) return { success: false, error: only };
 
-	const context = createProjectionContext(
+	const projected = runProjection(
 		inventory,
 		byLemma,
 		readingCounts,
 		key,
+		only,
 	);
-	const directFailure = collectDirectEdges(context);
-	if (directFailure) return { success: false, error: directFailure };
-
-	for (const edge of [...context.edges.values()])
-		for (const target of context.targetsFor(edge.target))
-			context.infer(target, algebra[edge.relation], edge.source);
-
-	const base = [...context.edges.values()];
-	const components = buildSynonymComponents(context, base);
-	substituteThroughSynonyms(context, base, components, only);
-
+	if (!projected.success) return projected;
+	// Every registered language pack's direct and projected relation names are
+	// members of `SemanticRelation`.
 	return {
 		success: true,
-		value: [...context.edges.values()]
-			.filter(
-				(edge) =>
-					(only === undefined || key(edge.source) === only) &&
-					(edge.provenance === "direct" || !isSelfEdge(edge, key)),
-			)
-			.sort(
-				(left, right) =>
-					compare(key(left.source), key(right.source)) ||
-					relationRank[left.relation] -
-						relationRank[right.relation] ||
-					compare(key(left.target), key(right.target)),
-			),
+		value: projected.value as readonly SemanticRelationProjection[],
 	};
 }

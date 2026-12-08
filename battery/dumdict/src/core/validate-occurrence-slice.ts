@@ -1,6 +1,6 @@
 import { lemmaIdentityKey, readingIdentityKey, sameLemma } from "dumling";
 import type * as Dumling from "dumling/types";
-import { directSemanticRelationValues, parseLemmaParadigm } from "dumrel";
+import { directRelationsFor, parseLemmaParadigm } from "dumrel";
 
 import type {
 	AttestationLink,
@@ -217,7 +217,7 @@ function claimsOneOf<L extends Dumling.Language>(
 		return (relations.synonym ?? []).some((target) =>
 			lemmaKeys.has(lemmaIdentityKey(target.lemma)),
 		);
-	return directSemanticRelationValues.some((relation) =>
+	return directRelationsFor(entry.reading.lemma.language).some((relation) =>
 		(relations[relation] ?? []).some((target) =>
 			lemmaKeys.has(lemmaIdentityKey(target)),
 		),

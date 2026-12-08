@@ -26,6 +26,7 @@ test("published operational entrypoint stays independent of Zod", async () => {
 		"applyKnowledgeChanges",
 		"applyParadigmChanges",
 		"dimensionIdValues",
+		"directRelationsFor",
 		"directSemanticRelationValues",
 		"formulaRoleValues",
 		"germanConjugationClass",

@@ -1,5 +1,7 @@
 import { v } from "convex/values";
-import { directSemanticRelationValues } from "dumrel";
+import type * as Dumling from "dumling/types";
+import { directRelationsFor } from "dumrel";
+import type * as Dumrel from "dumrel/types";
 
 import { isSupportedTargetLanguage } from "../shared/supported-target-language";
 import type { Id } from "./_generated/dataModel";
@@ -16,9 +18,12 @@ import {
 	warnMalformedStoredRow,
 } from "./model/shadows";
 
-function locatorFromRecord(value: unknown): {
+function locatorFromRecord(
+	value: unknown,
+	language: Dumling.Language,
+): {
 	sourceReadingKey: string;
-	relation: (typeof directSemanticRelationValues)[number];
+	relation: Dumrel.DirectSemanticRelation;
 	targetPendingId: string;
 } | null {
 	if (value === null || typeof value !== "object" || Array.isArray(value)) {
@@ -33,20 +38,18 @@ function locatorFromRecord(value: unknown): {
 		return null;
 	}
 	const fields = locator as Record<string, unknown>;
+	const allowed = directRelationsFor(language);
 	if (
 		typeof fields.sourceReadingKey !== "string" ||
 		typeof fields.relation !== "string" ||
-		!directSemanticRelationValues.includes(
-			fields.relation as (typeof directSemanticRelationValues)[number],
-		) ||
+		!allowed.includes(fields.relation as Dumrel.DirectSemanticRelation) ||
 		typeof fields.targetPendingId !== "string"
 	) {
 		return null;
 	}
 	return {
 		sourceReadingKey: fields.sourceReadingKey,
-		relation:
-			fields.relation as (typeof directSemanticRelationValues)[number],
+		relation: fields.relation as Dumrel.DirectSemanticRelation,
 		targetPendingId: fields.targetPendingId,
 	};
 }
@@ -75,9 +78,9 @@ async function loadPendingSelection(
 			.unique(),
 		ctx.db.get(args.shadowId),
 	]);
-	const locator = locatorFromRecord(pending?.record);
+	if (shadow === null) return null;
+	const locator = locatorFromRecord(pending?.record, shadow.language);
 	if (
-		shadow === null ||
 		pending === null ||
 		// A resolved record is no pending reference (system ADR 0011).
 		isResolvedPendingRecord(pending.record) ||

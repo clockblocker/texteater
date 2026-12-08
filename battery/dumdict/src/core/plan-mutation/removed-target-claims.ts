@@ -1,6 +1,6 @@
 import { lemmaIdentityKey, readingIdentityKey } from "dumling";
 import type * as Dumling from "dumling/types";
-import { directSemanticRelationValues } from "dumrel";
+import { directRelationsFor } from "dumrel";
 
 import type {
 	PendingSemanticRelationRecord,
@@ -89,7 +89,7 @@ function claimsOnLemmas<L extends Dumling.Language>(
 ): RemovedLemmaClaim<L>[] {
 	const relations = knowledge?.semanticRelations;
 	if (!relations || relations.targetKind === "reading") return [];
-	return directSemanticRelationValues.flatMap((relation) =>
+	return directRelationsFor(reading.lemma.language).flatMap((relation) =>
 		(relations[relation] ?? [])
 			.filter((lemma) => removedLemmaKeys.has(lemmaIdentityKey(lemma)))
 			.map((targetLemma) => {

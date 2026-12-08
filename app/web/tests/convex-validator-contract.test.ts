@@ -31,6 +31,7 @@ import {
 	dictionaryPlanValidator,
 	dumdictPlannedChangeValidator,
 	grundformValidator,
+	knowledgeSettingsValidator,
 	languageValidator,
 	orthographyValidator,
 	realizationCoverageValidator,
@@ -118,6 +119,11 @@ test("Convex validators describe compact storage contracts", () => {
 	expect(literalValues(semanticRelationValidator)).toEqual(
 		semanticRelationValues,
 	);
+	expect(fieldType(knowledgeSettingsValidator, "semanticRelations")).toEqual({
+		type: "record",
+		keys: { type: "string" },
+		values: { fieldType: { type: "boolean" }, optional: false },
+	});
 });
 
 test("Presented Dumling validators cover the exact stable presentation branches", () => {

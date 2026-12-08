@@ -5,7 +5,7 @@ import {
 	sameReading,
 } from "dumling";
 import type * as Dumling from "dumling/types";
-import { directSemanticRelationValues } from "dumrel";
+import { directRelationsFor } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import type {
 	LemmaRecord,
@@ -139,14 +139,15 @@ function existingEdges<L extends Dumling.Language>(
 				}),
 			);
 		}
-		return directSemanticRelationValues.flatMap((relation) =>
-			(relations[relation] ?? []).map((targetLemma) =>
-				indexEdge({
-					reading: entry.reading,
-					relation,
-					targetLemma,
-				}),
-			),
+		return directRelationsFor(entry.reading.lemma.language).flatMap(
+			(relation) =>
+				(relations[relation] ?? []).map((targetLemma) =>
+					indexEdge({
+						reading: entry.reading,
+						relation,
+						targetLemma,
+					}),
+				),
 		);
 	});
 }
@@ -491,7 +492,11 @@ export function planRelationMaintenance<L extends Dumling.Language>(input: {
 	const state = createPlanningState(input);
 
 	for (const request of input.requests) {
-		if (!directSemanticRelationValues.includes(request.relation))
+		if (
+			!directRelationsFor(request.sourceReading.lemma.language).includes(
+				request.relation,
+			)
+		)
 			return rejected(
 				"invalidDraft",
 				"Inferred relation orientations cannot be stored as direct claims.",

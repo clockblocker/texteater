@@ -14,13 +14,13 @@ export const renderDefaultReadingRelations = (({
 		({ relation }) =>
 			PresentationCapabilities.knowledgeSettings.semanticRelations[
 				relationPreference(relation)
-			],
+			] !== false,
 	);
 	const pendingRelations = noteData.pendingRelations.filter(
 		({ relation }) =>
 			PresentationCapabilities.knowledgeSettings.semanticRelations[
 				relationPreference(relation)
-			],
+			] !== false,
 	);
 	const grammaticalAlternatives = noteData.grammaticalAlternatives ?? [];
 	// A Source shows in the Breakdown Block (ADR 0050).

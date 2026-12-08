@@ -19,9 +19,14 @@ Reading target, or a Lemma target whose Lemma has exactly one Reading. The
 count covers every Reading of the Lemma, not only those one projection loads.
 On a homonymous Lemma, a Lemma target stays a direct edge with no inverse,
 synonym component or substitution, so `Burg` 🏰 synonym `Schloss` does not
-give `Burg` the hypernym of `Schloss` 🔒. Resolving Lemma targets to Readings
-(issue 176) will widen closure without a schema change. Until 2026-09-27
-(#641), all Readings of a target Lemma took part in projections.
+give `Burg` the hypernym of `Schloss` 🔒. Because a polysemous target Lemma
+ceases to close in Lemma Target Mode as soon as it acquires a second Reading,
+symmetric counterpart relations (`aspectPartner`, `motionPartner`) rely on
+direct claims on each side once generated, whereas asymmetric projection-only
+inverses (`neutral` from `honorific`/`humble`) require either exact Reading
+targets (issue 176) or paired direct storage (`transitivePair` ↔
+`intransitivePair`). Until 2026-09-27 (#641), all Readings of a target Lemma
+took part in projections.
 
 The target-mode rule was recorded apart as ADR 0016 and merged here on
 2026-09-28.

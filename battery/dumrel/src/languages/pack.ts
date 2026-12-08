@@ -81,10 +81,30 @@ type LanguageMorphology = {
 };
 
 /**
+ * Declarative specification of one direct Semantic Relation (#1395):
+ * its projected inverse (or `null` for one-way relations such as `zh`
+ * `classifier`), whether it substitutes across exact-synonym components,
+ * optional transitive closure, and optional endpoint Family/Kind guards.
+ *
+ * Invariant: any inverse targeted by two or more direct relations (many-to-one,
+ * e.g. `ja` `honorific` + `humble` → `neutral`) is strictly projection-only and
+ * may never be registered as a direct stored relation.
+ */
+export type RelationSpec = {
+	readonly inverse: string | null;
+	readonly substituteThroughSynonyms: boolean;
+	readonly transitive?: boolean;
+	readonly allowedFamilies?: readonly Dumling.Family[];
+	readonly allowedSourceKinds?: readonly Dumling.Kind[];
+	readonly allowedTargetKinds?: readonly Dumling.Kind[];
+};
+
+/**
  * The single Zod-free runtime seam a language registers in `languages/registry.ts`
- * to plug its Knowledge Policy, Paradigm dimensions/rules, Valency rules, and
- * Morphology hooks into Dumrel. Authoring Zod schemas stay in
- * `languages/<L>/schema.ts` so the operational entrypoint never imports Zod.
+ * to plug its Knowledge Policy, Paradigm dimensions/rules, Valency rules,
+ * Morphology hooks, and Language-specific Semantic Relations into Dumrel.
+ * Authoring Zod schemas stay in `languages/<L>/schema.ts` so the operational
+ * entrypoint never imports Zod.
  */
 export type DumrelLanguagePack<
 	L extends Dumling.Language,
@@ -95,6 +115,7 @@ export type DumrelLanguagePack<
 	readonly paradigm?: LanguageParadigm<L, D>;
 	readonly valency: ValencyPack<L>;
 	readonly morphology?: LanguageMorphology;
+	readonly relations?: { readonly [name: string]: RelationSpec };
 };
 
 export function defineDumrelLanguagePack<

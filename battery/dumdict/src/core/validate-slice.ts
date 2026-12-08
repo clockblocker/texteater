@@ -5,7 +5,7 @@ import {
 	sameReading,
 } from "dumling";
 import type * as Dumling from "dumling/types";
-import { directSemanticRelationValues } from "dumrel";
+import { directRelationsFor } from "dumrel";
 import type {
 	LemmaRecord,
 	PendingSemanticRelationRecord,
@@ -92,7 +92,7 @@ function assertClaimsTargetInventory<L extends Dumling.Language>(
 	const readingKeys = new Set(
 		readings.map(({ reading }) => readingIdentityKey(reading)),
 	);
-	for (const { knowledge } of readings) {
+	for (const { reading, knowledge } of readings) {
 		const relations = knowledge?.semanticRelations;
 		const held =
 			relations?.targetKind === "reading"
@@ -101,7 +101,7 @@ function assertClaimsTargetInventory<L extends Dumling.Language>(
 							readingKeys.has(readingIdentityKey(target)) ||
 							removedKeys.has(lemmaIdentityKey(target.lemma)),
 					)
-				: directSemanticRelationValues.every((relation) =>
+				: directRelationsFor(reading.lemma.language).every((relation) =>
 						(relations?.[relation] ?? []).every((target) => {
 							const key = lemmaIdentityKey(target);
 							return lemmaKeys.has(key) || removedKeys.has(key);
@@ -354,7 +354,7 @@ export function validateReadingEntryContext<L extends Dumling.Language>(
 					);
 				else if (
 					"relation" in relation &&
-					!directSemanticRelationValues.includes(relation.relation)
+					!directRelationsFor(expected).includes(relation.relation)
 				)
 					throw new Error("Invalid direct Semantic Relation.");
 			}

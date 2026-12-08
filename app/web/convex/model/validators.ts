@@ -400,15 +400,8 @@ export const knowledgeSettingsValidator = v.object({
 	transcription: v.boolean(),
 	definition: v.boolean(),
 	translations: v.object({ en: v.boolean(), ru: v.boolean() }),
-	semanticRelations: v.object({
-		synonym: v.boolean(),
-		nearSynonym: v.boolean(),
-		antonym: v.boolean(),
-		nearAntonym: v.boolean(),
-		hypernym: v.boolean(),
-		holonym: v.boolean(),
-		endonym: v.boolean(),
-	}),
+	/** Open relation map so per-language RelationSpec extensions need no schema migration (#1395). */
+	semanticRelations: v.record(v.string(), v.boolean()),
 });
 
 export const readingBlockKindValidator = literalUnion(

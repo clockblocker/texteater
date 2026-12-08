@@ -8,6 +8,12 @@ import {
 	sourceAndConstituentsIssue,
 } from "./breakdown-context.js";
 import { issue, type Path, prefixIssues } from "./issue.js";
+import type { RelationSpec } from "./languages/pack.js";
+import {
+	directRelationsFor,
+	type RelationSpecMap,
+	relationSpecsFor,
+} from "./relations.js";
 import type {
 	DirectSemanticRelation,
 	KnowledgeChange,
@@ -19,7 +25,6 @@ import {
 	parseValencyFrame,
 	parseValencyPattern,
 } from "./valency-context.js";
-import { directSemanticRelationValues } from "./vocabulary.js";
 
 export function parseSource<R extends Dumling.Reading>(
 	source: R,
@@ -168,25 +173,96 @@ function isProperNoun(lemma: Dumling.Lemma): boolean {
 	return lemma.family === "Lexeme" && lemma.kind === "PROPN";
 }
 
-/**
- * An endonym names, from a PROPN Reading, the local name of the place it
- * names (`Pressburg`: `Bratislava`), so both ends are Lexeme PROPN. The local
- * name's `exonym` is projected, never stored.
- */
-function endonymIssue(
+function relationConstraintsIssue(
 	source: Dumling.Reading,
+	relation: string,
 	targets: readonly (Dumling.Lemma | Dumling.Reading)[],
+	spec: RelationSpec,
 	paths: { source: Path; targets: Path },
 ): ParsingError | undefined {
-	if (!isProperNoun(source.lemma))
-		return issue(paths.source, "Only a PROPN Reading has an endonym");
-	for (const [index, target] of targets.entries())
-		if (target.unitKind !== "Lemma" || !isProperNoun(target))
+	if (relation === "endonym") {
+		if (!isProperNoun(source.lemma))
+			return issue(paths.source, "Only a PROPN Reading has an endonym");
+		for (const [index, target] of targets.entries())
+			if (target.unitKind !== "Lemma" || !isProperNoun(target))
+				return issue(
+					[...paths.targets, index],
+					"An endonym is a PROPN Lemma",
+				);
+		return undefined;
+	}
+	if (
+		spec.allowedFamilies &&
+		!spec.allowedFamilies.includes(source.lemma.family)
+	)
+		return issue(
+			paths.source,
+			`Relation "${relation}" requires a ${spec.allowedFamilies.join(" or ")} source`,
+		);
+	if (
+		spec.allowedSourceKinds &&
+		!spec.allowedSourceKinds.includes(source.lemma.kind)
+	)
+		return issue(
+			paths.source,
+			`Relation "${relation}" requires a ${spec.allowedSourceKinds.join(" or ")} source`,
+		);
+	for (const [index, target] of targets.entries()) {
+		const targetLemma = target.unitKind === "Lemma" ? target : target.lemma;
+		if (
+			spec.allowedFamilies &&
+			!spec.allowedFamilies.includes(targetLemma.family)
+		)
 			return issue(
 				[...paths.targets, index],
-				"An endonym is a PROPN Lemma",
+				`Relation "${relation}" requires a ${spec.allowedFamilies.join(" or ")} target`,
 			);
+		if (
+			spec.allowedTargetKinds &&
+			!spec.allowedTargetKinds.includes(targetLemma.kind)
+		)
+			return issue(
+				[...paths.targets, index],
+				`Relation "${relation}" requires a ${spec.allowedTargetKinds.join(" or ")} target`,
+			);
+	}
 	return undefined;
+}
+
+/**
+ * Validates a direct Semantic Relation's targets against a `RelationSpecMap`
+ * (relation existence, relation space, and endpoint Family/Kind constraints).
+ */
+export function checkRelationTargetsWithSpecs(
+	source: Dumling.Reading,
+	relation: string,
+	targets: readonly (Dumling.Lemma | Dumling.Reading)[],
+	specs: RelationSpecMap,
+	paths: { source: Path; targets: Path },
+): ParsingError | undefined {
+	const spec = specs[relation];
+	if (!spec)
+		return issue(
+			paths.source,
+			`Relation "${relation}" is not a direct Semantic Relation`,
+		);
+	for (const [index, target] of targets.entries()) {
+		const targetLemma = target.unitKind === "Lemma" ? target : target.lemma;
+		if (targetLemma.language !== source.lemma.language)
+			return issue(
+				[...paths.targets, index, "language"],
+				"A Semantic Relation target must use the source Language",
+			);
+		if (
+			relationSpace(targetLemma.family) !==
+			relationSpace(source.lemma.family)
+		)
+			return issue(
+				[...paths.targets, index, "family"],
+				"A Semantic Relation target must share the source's relation space: Lexeme and Locution relate to each other, a Saying only to Sayings, a Morpheme only to Morphemes",
+			);
+	}
+	return relationConstraintsIssue(source, relation, targets, spec, paths);
 }
 
 /**
@@ -200,6 +276,7 @@ function endonymIssue(
  */
 function repeatedTargetIssue(
 	relations: SemanticRelations,
+	language: Dumling.Language,
 	path: Path,
 ): ParsingError | undefined {
 	const named = new Map<string, string>();
@@ -209,7 +286,7 @@ function repeatedTargetIssue(
 			readonly (Dumling.Lemma | Dumling.Reading)[]
 		>
 	> = relations;
-	for (const relation of directSemanticRelationValues) {
+	for (const relation of directRelationsFor(language)) {
 		for (const [index, target] of (lists[relation] ?? []).entries()) {
 			const identity =
 				target.unitKind === "Lemma"
@@ -252,10 +329,11 @@ export function checkKnowledgeInvariants(
 		if (valencyFailure) return valencyFailure;
 	}
 	if (knowledge.semanticRelations) {
-		const repeated = repeatedTargetIssue(knowledge.semanticRelations, [
-			"knowledge",
-			"semanticRelations",
-		]);
+		const repeated = repeatedTargetIssue(
+			knowledge.semanticRelations,
+			language,
+			["knowledge", "semanticRelations"],
+		);
 		if (repeated) return repeated;
 	}
 	return undefined;
@@ -286,33 +364,38 @@ function contextualizeSemanticRelations<R extends Dumling.Reading>(
 	source: R,
 	relations: SemanticRelations,
 ): ParsingError | undefined {
+	const specs = relationSpecsFor(source.lemma.language);
 	const targetKind = relations.targetKind === "reading" ? "Reading" : "Lemma";
 	for (const [relation, targets] of Object.entries(relations)) {
 		if (relation === "targetKind" || !Array.isArray(targets)) continue;
+		const spec = specs[relation];
+		const relationPath: Path = ["knowledge", "semanticRelations", relation];
+		if (!spec)
+			return issue(
+				relationPath,
+				`Relation "${relation}" is not a direct Semantic Relation`,
+			);
 		for (const [index, target] of targets.entries()) {
 			const parsed = parseRelatedUnit(source, target, targetKind, [
-				"knowledge",
-				"semanticRelations",
-				relation,
+				...relationPath,
 				index,
 			]);
 			if (parsed instanceof ParsingError) return parsed;
 			targets[index] = parsed;
 		}
+		const constraintFailure = relationConstraintsIssue(
+			source,
+			relation,
+			targets as readonly (Dumling.Lemma | Dumling.Reading)[],
+			spec,
+			{ source: relationPath, targets: relationPath },
+		);
+		if (constraintFailure) return constraintFailure;
 	}
-	const repeated = repeatedTargetIssue(relations, [
+	return repeatedTargetIssue(relations, source.lemma.language, [
 		"knowledge",
 		"semanticRelations",
 	]);
-	if (repeated) return repeated;
-	if (relations.targetKind !== "reading" && relations.endonym) {
-		const path = ["knowledge", "semanticRelations", "endonym"];
-		return endonymIssue(source, relations.endonym, {
-			source: path,
-			targets: path,
-		});
-	}
-	return undefined;
 }
 
 export function contextualizeKnowledge<R extends Dumling.Reading>(
@@ -384,6 +467,13 @@ function contextualizeRelationChange<R extends Dumling.Reading>(
 	change: Extract<KnowledgeChange, { aspect: "semanticRelations" }>,
 ): KnowledgeChange | ParsingError {
 	if (change.kind === "Retract") return change;
+	const specs = relationSpecsFor(source.lemma.language);
+	const spec = specs[change.relation];
+	if (!spec)
+		return issue(
+			["change", "relation"],
+			`Relation "${change.relation}" is not a direct Semantic Relation`,
+		);
 	const path = ["change", "value"];
 	if (change.targetKind === "reading") {
 		const readings = parseRelatedUnits(
@@ -392,20 +482,26 @@ function contextualizeRelationChange<R extends Dumling.Reading>(
 			"Reading",
 			path,
 		);
-		return readings instanceof ParsingError
-			? readings
-			: { ...change, value: readings };
+		if (readings instanceof ParsingError) return readings;
+		const failure = relationConstraintsIssue(
+			source,
+			change.relation,
+			readings,
+			spec,
+			{ source: ["change", "relation"], targets: path },
+		);
+		return failure ?? { ...change, value: readings };
 	}
 	const values = parseRelatedUnits(source, change.value, "Lemma", path);
 	if (values instanceof ParsingError) return values;
-	if (change.relation === "endonym") {
-		const failure = endonymIssue(source, values, {
-			source: ["change", "relation"],
-			targets: ["change", "value"],
-		});
-		if (failure) return failure;
-	}
-	return { ...change, value: values };
+	const failure = relationConstraintsIssue(
+		source,
+		change.relation,
+		values,
+		spec,
+		{ source: ["change", "relation"], targets: path },
+	);
+	return failure ?? { ...change, value: values };
 }
 
 export function contextualizeChange<R extends Dumling.Reading>(

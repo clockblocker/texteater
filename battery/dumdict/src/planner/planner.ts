@@ -1,6 +1,6 @@
 import { sameLemma, sameReading } from "dumling";
 import type * as Dumling from "dumling/types";
-import { directSemanticRelationValues } from "dumrel";
+import { directRelationsFor } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 
 import { pendingSemanticRelationLocatorKey } from "../core/pending";
@@ -418,7 +418,7 @@ function cleanupRelations<L extends Dumling.Language>(
 				new Set(keys).size !== keys.length ||
 				request.resolutions.some(
 					({ locator }) =>
-						!directSemanticRelationValues.includes(
+						!directRelationsFor(language).includes(
 							locator.relation,
 						),
 				)

@@ -14,10 +14,12 @@ export const DEFAULT_KNOWLEDGE_SETTINGS = {
 		endonym: true,
 	},
 } satisfies Dumrel.KnowledgeSettings;
-type Booleans<T> = {
-	[K in keyof T]: T[K] extends boolean ? boolean : Booleans<T[K]>;
+export type KnowledgePreferences = {
+	transcription: boolean;
+	definition: boolean;
+	translations: { en: boolean; ru: boolean };
+	semanticRelations: { [relation: string]: boolean };
 };
-export type KnowledgePreferences = Booleans<typeof DEFAULT_KNOWLEDGE_SETTINGS>;
 /** The stored relation whose preference governs a projected inverse. */
 export function relationPreference(
 	relation: Dumrel.SemanticRelation,

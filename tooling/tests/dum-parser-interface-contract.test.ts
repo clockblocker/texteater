@@ -41,6 +41,7 @@ test("replacement public operations use the settled unit and Knowledge contracts
 		"applyKnowledgeChanges",
 		"applyParadigmChanges",
 		"dimensionIdValues",
+		"directRelationsFor",
 		"directSemanticRelationValues",
 		"formulaRoleValues",
 		"germanConjugationClass",

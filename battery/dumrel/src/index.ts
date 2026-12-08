@@ -23,6 +23,7 @@ export { parseReadingKnowledge } from "./parse-reading-knowledge.js";
 export { projectSemanticRelations } from "./project-semantic-relations.js";
 export { projectSources } from "./project-sources.js";
 export { propagateMorphemes } from "./propagate-morphemes.js";
+export { directRelationsFor } from "./relations.js";
 export { selectKnowledge } from "./select-knowledge.js";
 export { translationText } from "./translation.js";
 export { allowedComplementKinds } from "./valency-policy.js";

@@ -1,7 +1,7 @@
 import { frameAdpositionCaseIssues } from "dumcorpus/adposition-cases";
 import { readingIdentityKey, sameLemma, sameReading } from "dumling";
 import type * as Dumling from "dumling/types";
-import { directSemanticRelationValues } from "dumrel";
+import { directRelationsFor } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 
 import { shadowMatchesLemma } from "./core/identity.js";
@@ -85,7 +85,7 @@ function knowledgeUsesLanguage(
 		)
 			return false;
 	} else {
-		for (const relation of directSemanticRelationValues) {
+		for (const relation of directRelationsFor(language)) {
 			if (
 				(relations?.[relation] ?? []).some(
 					(target) => !lemmaUsesLanguage(target, language),
@@ -236,7 +236,7 @@ function readingEntryHasNoDirectSameLemma(entry: ReadingEntryLike): boolean {
 		return (relations.synonym ?? []).every(
 			(target) => !sameReading(entry.reading, target),
 		);
-	return directSemanticRelationValues.every((relation) =>
+	return directRelationsFor(entry.reading.lemma.language).every((relation) =>
 		(relations?.[relation] ?? []).every(
 			(target) => !sameLemma(entry.reading.lemma, target),
 		),
@@ -251,7 +251,7 @@ function readingEntryTargetsShareFamily(entry: ReadingEntryLike): boolean {
 		? (relations.synonym ?? []).every(
 				(target) => target.lemma.family === family,
 			)
-		: directSemanticRelationValues.every((relation) =>
+		: directRelationsFor(entry.reading.lemma.language).every((relation) =>
 				(relations[relation] ?? []).every(
 					(target) => target.family === family,
 				),
