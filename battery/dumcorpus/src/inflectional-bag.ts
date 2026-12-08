@@ -5,9 +5,7 @@ import type * as Dumling from "dumling/types";
  * inflection or leaves the bag null.
  */
 export function inflectionalBagOf(
-	surface: Dumling.Surface,
+	surface: Dumling.SurfaceHeader,
 ): Readonly<Record<string, unknown>> | null {
-	return "inflectionalFeatures" in surface
-		? surface.inflectionalFeatures
-		: null;
+	return surface.inflectionalFeatures ?? null;
 }

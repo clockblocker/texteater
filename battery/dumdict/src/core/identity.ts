@@ -13,8 +13,8 @@ export function compareCodeUnits(left: string, right: string): number {
  * identity; this order is the planner's.
  */
 export function compareLemmas(
-	left: Dumling.Lemma,
-	right: Dumling.Lemma,
+	left: Dumling.LemmaHeader,
+	right: Dumling.LemmaHeader,
 ): number {
 	return compareCodeUnits(lemmaIdentityKey(left), lemmaIdentityKey(right));
 }
@@ -26,7 +26,7 @@ export function compareLemmas(
  */
 export function shadowMatchesLemma(
 	shadow: Dumrel.UnitShadow,
-	lemma: Dumling.Lemma,
+	lemma: Dumling.LemmaHeader,
 ): boolean {
 	return (
 		shadow.language === lemma.language &&

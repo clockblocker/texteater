@@ -1,4 +1,4 @@
-import type { Language, Lemma, Reading } from "./types.js";
+import type { Language, LemmaHeader, ReadingHeader } from "./types.js";
 import { languageNormalizations } from "./validation/languages/normalizations.js";
 import { normalizeEmojiDescription } from "./validation/semantics.js";
 
@@ -41,7 +41,7 @@ export function canonicalFormKey(
  * view has the same key. An ordinary Lemma has no list, so no Syncretism
  * shares its key.
  */
-export function lemmaIdentityKey(lemma: Lemma): string {
+export function lemmaIdentityKey(lemma: LemmaHeader): string {
 	return identityKeyOf(lemma);
 }
 
@@ -93,7 +93,7 @@ export function identityKeyOf(lemma: LemmaIdentity): string {
 }
 
 /** Whether two Lemmas are one Lemma, by {@link lemmaIdentityKey}. */
-export function sameLemma(left: Lemma, right: Lemma): boolean {
+export function sameLemma(left: LemmaHeader, right: LemmaHeader): boolean {
 	return lemmaIdentityKey(left) === lemmaIdentityKey(right);
 }
 
@@ -103,9 +103,8 @@ export function sameLemma(left: Lemma, right: Lemma): boolean {
  * variation selectors or skin-tone modifiers (ADR 0031). A Foreign Reading has
  * no Emoji Description, so its Lemma alone identifies it (ADR 0045).
  */
-export function readingIdentityKey(reading: Reading): string {
-	const emojiDescription =
-		"emojiDescription" in reading ? reading.emojiDescription : undefined;
+export function readingIdentityKey(reading: ReadingHeader): string {
+	const { emojiDescription } = reading;
 	return JSON.stringify([
 		lemmaIdentityKey(reading.lemma),
 		emojiDescription === undefined
@@ -115,6 +114,9 @@ export function readingIdentityKey(reading: Reading): string {
 }
 
 /** Whether two Readings are one Reading, by {@link readingIdentityKey}. */
-export function sameReading(left: Reading, right: Reading): boolean {
+export function sameReading(
+	left: ReadingHeader,
+	right: ReadingHeader,
+): boolean {
 	return readingIdentityKey(left) === readingIdentityKey(right);
 }

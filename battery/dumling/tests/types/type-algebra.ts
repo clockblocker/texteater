@@ -25,15 +25,19 @@ import {
 import type { RouteOf } from "../../src/route-of.js";
 import type {
 	Attestation,
+	AttestationHeader,
 	AxisEntry,
 	Family,
 	FeatureBundle,
 	Kind,
 	Language,
 	Lemma,
+	LemmaHeader,
 	LemmaRoute,
 	Reading,
+	ReadingHeader,
 	Surface,
+	SurfaceHeader,
 	TablePanel,
 	Unit,
 	UnitMap,
@@ -324,3 +328,39 @@ declare const entry: AxisEntry;
 const _b1: FeatureBundle = cellBundleOf(panel, entry, entry);
 const _b2: FeatureBundle = cellBundleOf(minimalPanel, entry, entry);
 void [_b1, _b2];
+
+// 11. Shallow non-union structural read views accept every concrete and generic unit.
+type _AllLemmasFitHeader = Expect<Lemma extends LemmaHeader ? true : false>;
+type _AllSurfacesFitHeader = Expect<
+	Surface extends SurfaceHeader ? true : false
+>;
+type _AllReadingsFitHeader = Expect<
+	Reading extends ReadingHeader ? true : false
+>;
+type _AllAttestationsFitHeader = Expect<
+	Attestation extends AttestationHeader ? true : false
+>;
+type _DeLemmaFitsDeHeader = Expect<
+	Lemma<"de"> extends LemmaHeader<"de"> ? true : false
+>;
+type _NlSurfaceFitsNlHeader = Expect<
+	Surface<"nl"> extends SurfaceHeader<"nl"> ? true : false
+>;
+type _HeReadingFitsHeHeader = Expect<
+	Reading<"he"> extends ReadingHeader<"he"> ? true : false
+>;
+type _EnAttestationFitsEnHeader = Expect<
+	Attestation<"en"> extends AttestationHeader<"en"> ? true : false
+>;
+export function genericHeaders<L extends Language>(
+	lemma: Lemma<L>,
+	surface: Surface<L>,
+	reading: Reading<L>,
+	attestation: Attestation<L>,
+) {
+	const lh: LemmaHeader = lemma;
+	const sh: SurfaceHeader = surface;
+	const rh: ReadingHeader = reading;
+	const ah: AttestationHeader = attestation;
+	return { lh, sh, rh, ah };
+}

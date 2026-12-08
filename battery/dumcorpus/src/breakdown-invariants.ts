@@ -220,7 +220,7 @@ function boundaries(pieces: readonly Piece[]): Set<number> {
  * Constituents. A Morphemic Breakdown links every morpheme.
  */
 function fillerIssues(
-	reading: Dumling.Reading,
+	reading: Dumling.ReadingHeader,
 	part: Part,
 	pieces: readonly Piece[],
 	at: (index: number) => string,
@@ -260,7 +260,7 @@ function fillerIssues(
 
 /** Checks one linked piece's target against the half and the owner. */
 function targetIssues(
-	reading: Dumling.Reading,
+	reading: Dumling.ReadingHeader,
 	part: Part,
 	piece: LinkedPiece,
 	path: string,
@@ -315,9 +315,8 @@ function targetIssues(
 }
 
 /** The separable particle a VERB's hasSepPrefix names, if any. */
-function sepPrefix(reading: Dumling.Reading): string | undefined {
-	const core: Readonly<Record<string, unknown>> = reading.lemma.coreFeatures;
-	const value = core.hasSepPrefix;
+function sepPrefix(reading: Dumling.ReadingHeader): string | undefined {
+	const value = reading.lemma.coreFeatures.hasSepPrefix;
 	return reading.lemma.family === "Lexeme" && typeof value === "string"
 		? value
 		: undefined;
@@ -391,7 +390,7 @@ function firstPartIssues(
  * both halves, every constituent ends where a morpheme does.
  */
 export function breakdownInvariantIssues(
-	reading: Dumling.Reading,
+	reading: Dumling.ReadingHeader,
 	knowledge: BreakdownKnowledge,
 ): BreakdownIssue[] {
 	const { language, family } = reading.lemma;

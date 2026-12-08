@@ -26,7 +26,7 @@ import { sameValue } from "./same-value.js";
  */
 export function checkReading(
 	authored: { emojiDescription?: string } | undefined,
-	attestation: Dumling.Attestation,
+	attestation: Dumling.AttestationHeader,
 ): {
 	value?: Dumling.Reading;
 	issues: { path: string; message: string }[];

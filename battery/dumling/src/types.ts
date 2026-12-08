@@ -22,3 +22,9 @@ export type {
 	TablePanel,
 	TableSchema,
 } from "./table-schema.js";
+export type {
+	AttestationHeader,
+	LemmaHeader,
+	ReadingHeader,
+	SurfaceHeader,
+} from "./unit-views.js";
