@@ -7,14 +7,14 @@ reusable modules.
 The workspaces are:
 
 - `app/dumling-docs`: public Dumling documentation
-- `app/playground`: visual demos of layout concepts for tf-demo's redesign
+- `app/playground`: standalone visual demos of layout concepts for the web app
 - `app/spec-review`: maintainer review of German Spec Records' Segmentation
-- `app/tf-demo`: end-to-end product probe
+- `app/tf-desktop`: desktop Electron shell bundling the web app and local Convex backend
+- `app/web`: the Textfresser web application
 - `battery/codegen`: deterministic, filesystem-safe code generation recipes
 - `battery/common-utils`: shared TypeScript type helpers, `required()`,
   `canonicalJson()`, and the compiled-validation runtime and its Zod compiler
-- `battery/compass`: the workspace's pure Pane model and its resizable layout
-  components
+- `battery/compass`: the workspace's pure Pane, Sheet, Card, and Deck model and geometry
 - `battery/dumcorpus`: Spec Records, classification Rules and authored inventories
 - `battery/dumdict`: dictionary workflows
 - `battery/dumgen`: German `segment.inUnits`, rebuilt from scratch (#701)
@@ -60,8 +60,8 @@ bun run check:docs
 ```
 
 GitHub Actions runs the CI gates on every push to `main`; `bun run ci`
-runs the same gates locally. They include tf-demo's backend-free Playwright
-specs; the specs that need a seeded Convex backend run only locally.
+runs the same gates locally. Playwright specs in `app/web` need a running
+local dev server and run locally (`bun run test:e2e`).
 
 `bun run oxlint` runs Oxlint with the Effect type-aware rules and local plugin
 over the repository, or over one workspace when run inside it. CI runs it as

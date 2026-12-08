@@ -80,8 +80,19 @@
         "vite": "^8",
       },
     },
-    "app/tf-demo": {
-      "name": "@texteater/tf-demo",
+    "app/tf-desktop": {
+      "name": "@texteater/tf-desktop",
+      "version": "0.1.0",
+      "dependencies": {
+        "zod": "4.4.3",
+      },
+      "devDependencies": {
+        "electron": "44.12.0",
+        "electron-builder": "26.18.0",
+      },
+    },
+    "app/web": {
+      "name": "@texteater/web",
       "version": "0.0.1",
       "dependencies": {
         "@convex-dev/rate-limiter": "^0.4.0",
@@ -107,7 +118,6 @@
         "react": "^19.2.6",
         "react-dom": "^19.2.6",
         "scheduler": "0.27.0",
-        "tabletop": "workspace:^",
         "zod": "4.4.3",
       },
       "devDependencies": {
@@ -121,17 +131,6 @@
         "oxc-parser": "^0.140.0",
         "typeprobe": "github:clockblocker/typeprobe",
         "vite": "^8",
-      },
-    },
-    "app/tf-desktop": {
-      "name": "@texteater/tf-desktop",
-      "version": "0.1.0",
-      "dependencies": {
-        "zod": "4.4.3",
-      },
-      "devDependencies": {
-        "electron": "44.12.0",
-        "electron-builder": "26.18.0",
       },
     },
     "battery/codegen": {
@@ -169,16 +168,11 @@
       "devDependencies": {
         "@biomejs/biome": "2.5.13",
         "@types/node": "^24.13.3",
-        "@types/react": "^19.2.14",
         "bun-types": "1.4.2",
         "dependency-cruiser": "^18.1.0",
         "esbuild": "^0.28.1",
         "knip": "^6.29.0",
-        "react": "^19.2.6",
         "typescript": "^7.0.2",
-      },
-      "peerDependencies": {
-        "react": "^19.2.6",
       },
     },
     "battery/dumcorpus": {
@@ -314,7 +308,6 @@
         "@fontsource-variable/geist": "^5.3.0",
         "class-variance-authority": "^0.7.1",
         "clsx": "^2.1.1",
-        "compass": "workspace:^",
         "lucide-react": "^1.31.0",
         "shadcn": "^4.18.0",
         "tailwind-merge": "^3.6.0",
@@ -354,29 +347,6 @@
         "esbuild": "^0.28.1",
         "knip": "^6.29.0",
         "typescript": "^7.0.2",
-      },
-    },
-    "battery/tabletop": {
-      "name": "tabletop",
-      "version": "0.0.1",
-      "devDependencies": {
-        "@biomejs/biome": "2.5.13",
-        "@types/node": "^24.13.3",
-        "@types/react": "^19.2.14",
-        "@types/react-dom": "^19.2.4",
-        "bun-types": "1.4.2",
-        "dependency-cruiser": "^18.1.0",
-        "esbuild": "^0.28.1",
-        "knip": "^6.29.0",
-        "motion": "^13.1.1",
-        "react": "^19.2.6",
-        "react-dom": "^19.2.6",
-        "typescript": "^7.0.2",
-      },
-      "peerDependencies": {
-        "motion": "^13.1.1",
-        "react": "^19.2.6",
-        "react-dom": "^19.2.6",
       },
     },
   },
@@ -1007,9 +977,9 @@
 
     "@texteater/spec-review": ["@texteater/spec-review@workspace:app/spec-review"],
 
-    "@texteater/tf-demo": ["@texteater/tf-demo@workspace:app/tf-demo"],
-
     "@texteater/tf-desktop": ["@texteater/tf-desktop@workspace:app/tf-desktop"],
+
+    "@texteater/web": ["@texteater/web@workspace:app/web"],
 
     "@ts-morph/common": ["@ts-morph/common@0.27.0", "", { "dependencies": { "fast-glob": "^3.3.3", "minimatch": "^10.0.1", "path-browserify": "^1.0.1" } }, "sha512-Wf29UqxWDpc+i61k3oIOzcUfQt79PIT9y/MWfAGlrkjg6lBC1hwDECLXPVJAhWjiGbfBCxZd65F/LIZF3+jeJQ=="],
 
@@ -2172,8 +2142,6 @@
     "svgo": ["svgo@4.0.2", "", { "dependencies": { "commander": "^11.1.0", "css-select": "^5.1.0", "css-tree": "^3.0.1", "css-what": "^6.1.0", "csso": "^5.0.5", "picocolors": "^1.1.1", "sax": "^1.5.0" }, "bin": "./bin/svgo.js" }, "sha512-ekx94z1rRc5LDi6oSUaeRnYhd0UOJxdtQCL2rF8xpWxD3TPAsISWOrxezqGovqS38GRZOdpDfvQe3ts6F7nsng=="],
 
     "systeminformation": ["systeminformation@5.33.1", "", { "os": "!aix", "bin": { "systeminformation": "lib/cli.js" } }, "sha512-DEN6ICHk3Tk0Uf/hrAHh7xlt7iL5CJFBtPZinA0H62DrGG/KPKqq/Nzj6lCXPS4Ay/sf/14zNnk9LpqKzBIc+w=="],
-
-    "tabletop": ["tabletop@workspace:battery/tabletop"],
 
     "tailwind-merge": ["tailwind-merge@3.6.0", "", {}, "sha512-uxL7qAVQriqRQPAyK3pj66VqskWqoZ37PW94jwOTwNfq/z9oyu1V+eqrZqtR2+fCiXdYOZe/Modt8GtvqNzu+w=="],
 

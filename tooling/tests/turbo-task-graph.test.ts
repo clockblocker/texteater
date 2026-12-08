@@ -29,21 +29,21 @@ function plan(cwd: string, args: string[]) {
 	};
 }
 
-test("tf-demo development builds every in-house dependency before starting", () => {
+test("web development builds every in-house dependency before starting", () => {
 	const manifest = JSON.parse(
 		readFileSync(resolve(repositoryRoot, "package.json"), "utf8"),
 	) as { scripts: Record<string, string> };
 	expect(manifest.scripts.build).toContain("turbo run build:package");
-	expect(manifest.scripts.demo).toContain(
-		"turbo run dev:package --filter=@texteater/tf-demo",
+	expect(manifest.scripts.web).toContain(
+		"turbo run dev:package --filter=@texteater/web",
 	);
 
 	const graph = plan(repositoryRoot, [
 		"dev:package",
-		"--filter=@texteater/tf-demo",
+		"--filter=@texteater/web",
 	]);
 	const dev = graph.tasks.find(
-		(task) => task.taskId === "@texteater/tf-demo#dev:package",
+		(task) => task.taskId === "@texteater/web#dev:package",
 	);
 	expect(dev?.dependencies.toSorted()).toEqual([
 		"common-utils#build:package",
@@ -54,11 +54,10 @@ test("tf-demo development builds every in-house dependency before starting", () 
 		"dumling#build:package",
 		"dumrel#build:package",
 		"lego#build:package",
-		"tabletop#build:package",
 	]);
 	// promptsmith and dumtext stay in the graph only as Dumgen's dependencies.
 	expect(graph.tasks.map((task) => task.taskId).toSorted()).toEqual([
-		"@texteater/tf-demo#dev:package",
+		"@texteater/web#dev:package",
 		"codegen#build:package",
 		"common-utils#build:package",
 		"compass#build:package",
@@ -70,7 +69,6 @@ test("tf-demo development builds every in-house dependency before starting", () 
 		"dumtext#build:package",
 		"lego#build:package",
 		"promptsmith#build:package",
-		"tabletop#build:package",
 	]);
 });
 

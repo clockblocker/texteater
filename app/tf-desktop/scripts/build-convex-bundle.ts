@@ -9,7 +9,7 @@ import type { ConvexBundleManifest } from "../src/shared/config-schema.ts";
 
 const DESKTOP_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const REPO_ROOT = dirname(dirname(DESKTOP_ROOT));
-const TF_DEMO_DIR = join(REPO_ROOT, "app", "tf-demo");
+const WEB_APP_DIR = join(REPO_ROOT, "app", "web");
 
 export interface BuiltConvexBundle {
 	readonly bundlePath: string;
@@ -29,7 +29,7 @@ export function buildConvexBundle(
 
 	try {
 		process.stdout.write(
-			"[tf-desktop] Compiling Convex functions from app/tf-demo...\n",
+			"[tf-desktop] Compiling Convex functions from app/web...\n",
 		);
 		const result = spawnSync(
 			process.execPath,
@@ -49,7 +49,7 @@ export function buildConvexBundle(
 				tmpBase,
 			],
 			{
-				cwd: TF_DEMO_DIR,
+				cwd: WEB_APP_DIR,
 				stdio: "inherit",
 				env: {
 					...process.env,

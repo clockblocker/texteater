@@ -10,8 +10,8 @@
 		"**/e2e/**",
 		"**/testing/**",
 		"tooling/dum-entrypoint-rss/empty-module.ts",
-		"app/tf-demo/public/**",
-		"app/tf-demo/clipper/**"
+		"app/web/public/**",
+		"app/web/clipper/**"
 	],
 	"rules": {
 		"no-unused-vars": [
@@ -31,7 +31,7 @@
 	},
 	"overrides": [
 		{
-			"files": ["app/tf-demo/src/hooks/**", "app/tf-demo/src/lib/**"],
+			"files": ["app/web/src/hooks/**", "app/web/src/lib/**"],
 			"rules": {
 				"textfresser/no-unreasoned-state-sync": "error"
 			}
@@ -41,14 +41,12 @@
 			"files": [
 				"battery/lego/src/molecules/**",
 				"battery/compass/src/geometry*",
-				"app/tf-demo/src/notes/**",
-				"app/tf-demo/src/presentation/**",
-				"app/tf-demo/src/workspace/compass/**",
-				"app/tf-demo/src/playground/**",
-				"app/tf-demo/src/App.tsx",
-				"app/tf-demo/src/components/app-sidebar.tsx",
-				"app/tf-demo/src/views/codex-view.tsx",
-				"app/tf-demo/src/views/scroll-view.tsx"
+				"app/web/src/notes/**",
+				"app/web/src/presentation/**",
+				"app/web/src/workspace/compass/**",
+				"app/web/src/App.tsx",
+				"app/web/src/views/codex-view.tsx",
+				"app/web/src/views/scroll-view.tsx"
 			],
 			"rules": {
 				"textfresser/no-unreasoned-state-sync": "warn",
@@ -60,25 +58,25 @@
 			// Pre-existing DOM/live/convex-test suites with wall-clock fixtures or timer settles;
 			// new tests everywhere else enforce error severity.
 			"files": [
-				"app/tf-demo/src/hooks/anonymous-visitor-atoms.test.ts",
-				"app/tf-demo/src/lib/command-scheduler.test.ts",
-				"app/tf-demo/src/lib/motion-preference-atoms.dom.test.ts",
-				"app/tf-demo/src/views/pronoun-explainer-atoms.dom.test.ts",
-				"app/tf-demo/src/workspace/connect-workspace-history.dom.test.ts",
-				"app/tf-demo/src/workspace/workspace-atoms.dom.test.ts",
-				"app/tf-demo/tests/folio-processing.test.ts",
-				"app/tf-demo/tests/inspection-capture.test.ts",
-				"app/tf-demo/tests/intake-analysis.test.ts",
-				"app/tf-demo/tests/knowledge-generation-scheduling.test.ts",
-				"app/tf-demo/tests/linguistic-orchestration-judged.test.ts",
-				"app/tf-demo/tests/linguistic-orchestration.test.ts",
-				"app/tf-demo/tests/rate-limits.test.ts",
-				"app/tf-demo/tests/relation-publication.test.ts",
-				"app/tf-demo/tests/resolution-sessions-cleanup.test.ts",
-				"app/tf-demo/tests/resolution-sessions-commits.test.ts",
-				"app/tf-demo/tests/resolution-sessions-runs.test.ts",
-				"app/tf-demo/tests/resolution-sessions.test.ts",
-				"app/tf-demo/tests/segment-selection-deck.dom.test.tsx",
+				"app/web/src/hooks/anonymous-visitor-atoms.test.ts",
+				"app/web/src/lib/command-scheduler.test.ts",
+				"app/web/src/lib/motion-preference-atoms.dom.test.ts",
+				"app/web/src/views/pronoun-explainer-atoms.dom.test.ts",
+				"app/web/src/workspace/connect-workspace-history.dom.test.ts",
+				"app/web/src/workspace/workspace-atoms.dom.test.ts",
+				"app/web/tests/folio-processing.test.ts",
+				"app/web/tests/inspection-capture.test.ts",
+				"app/web/tests/intake-analysis.test.ts",
+				"app/web/tests/knowledge-generation-scheduling.test.ts",
+				"app/web/tests/linguistic-orchestration-judged.test.ts",
+				"app/web/tests/linguistic-orchestration.test.ts",
+				"app/web/tests/rate-limits.test.ts",
+				"app/web/tests/relation-publication.test.ts",
+				"app/web/tests/resolution-sessions-cleanup.test.ts",
+				"app/web/tests/resolution-sessions-commits.test.ts",
+				"app/web/tests/resolution-sessions-runs.test.ts",
+				"app/web/tests/resolution-sessions.test.ts",
+				"app/web/tests/segment-selection-deck.dom.test.tsx",
 				"battery/dumgen/tests/knowledge/produce.test.ts",
 				"battery/dumgen/tests/lab/evaluation/breakdown.test.ts",
 				"battery/dumgen/tests/lab/evaluation/lab-runtime.test.ts",

@@ -17,7 +17,7 @@ export const SHARED_RSS_IMPORTS = [
 /**
  * Stage 0 imports an empty module, so the deltas charge the Dum chain from a
  * bare runtime. Convex's 64 MB isolate loads Dum without Effect: every
- * tf-demo module that imports Effect is a `"use node"` action, and no Dum
+ * app/web module that imports Effect is a `"use node"` action, and no Dum
  * package depends on it.
  */
 export const SHARED_RSS_BASELINE =
@@ -98,7 +98,7 @@ export function summarizeSharedRss(samples: readonly SharedRssSample[]) {
 		baseline: "an empty module imported in the same process",
 		metric: "Median of paired final peak RSS minus empty-module peak RSS; sequential imports, no forced GC",
 		limitations:
-			"Local published-package import replay, not deployed tf-demo memory; excludes provider SDK, app initialization, and operations. Stage medians need not sum to the total median.",
+			"Local published-package import replay, not deployed app/web memory; excludes provider SDK, app initialization, and operations. Stage medians need not sum to the total median.",
 		budgetBytes: RSS_SHARED_BUDGET_BYTES,
 		addedPeakMedianBytes,
 		...evaluateSharedRss(addedPeakMedianBytes),
@@ -150,7 +150,7 @@ export function formatSharedRss(report: SharedRssReport): string {
 			(stage) =>
 				`  ${stage.specifier}: +${mib(stage.addedPeakMedianBytes)} MiB at this step; +${mib(stage.cumulativePeakMedianBytes)} MiB since the empty module`,
 		),
-		"  Seven-process median of paired peak deltas. Local import replay; not deployed tf-demo or operation memory.",
+		"  Seven-process median of paired peak deltas. Local import replay; not deployed app/web or operation memory.",
 	].join("\n")}\n`;
 }
 

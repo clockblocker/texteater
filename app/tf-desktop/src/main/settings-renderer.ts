@@ -57,7 +57,7 @@ function applySnapshot(snapshot: DesktopSettingsSnapshot): void {
 	byId<HTMLInputElement>("clear-openai").checked = false;
 	byId<HTMLInputElement>("knowledge-production").checked =
 		snapshot.knowledgeProduction;
-	byId<HTMLInputElement>("demo-admin").checked = snapshot.demoAdmin;
+	byId<HTMLInputElement>("local-admin").checked = snapshot.localAdmin;
 	byId<HTMLInputElement>("inspection").checked = snapshot.inspection;
 	byId<HTMLInputElement>("deadline-ms").value = snapshot.clickCallDeadlineMs;
 }
@@ -97,7 +97,7 @@ async function init(): Promise<void> {
 					knowledgeProduction: byId<HTMLInputElement>(
 						"knowledge-production",
 					).checked,
-					demoAdmin: byId<HTMLInputElement>("demo-admin").checked,
+					localAdmin: byId<HTMLInputElement>("local-admin").checked,
 					inspection: byId<HTMLInputElement>("inspection").checked,
 					clickCallDeadlineMs:
 						byId<HTMLInputElement>("deadline-ms").value,

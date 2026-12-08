@@ -12,7 +12,7 @@ import { ensureElectronRuntime } from "./ensure-electron-runtime.ts";
 
 const DESKTOP_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const REPO_ROOT = dirname(dirname(DESKTOP_ROOT));
-const TF_DEMO_DIR = join(REPO_ROOT, "app", "tf-demo");
+const WEB_APP_DIR = join(REPO_ROOT, "app", "web");
 
 const electronExe = ensureElectronRuntime();
 const convexBinary = await ensureConvexBackendBinary({
@@ -21,15 +21,13 @@ const convexBinary = await ensureConvexBackendBinary({
 });
 
 if (!process.env.TF_DESKTOP_DEV_SERVER_URL) {
-	process.stdout.write(
-		"[tf-desktop] Building @texteater/tf-demo renderer...\n",
-	);
+	process.stdout.write("[tf-desktop] Building @texteater/web renderer...\n");
 	const demoBuild = spawnSync(process.execPath, ["run", "build:package"], {
-		cwd: TF_DEMO_DIR,
+		cwd: WEB_APP_DIR,
 		stdio: "inherit",
 	});
 	if (demoBuild.status !== 0) {
-		throw new Error("@texteater/tf-demo build failed.");
+		throw new Error("@texteater/web build failed.");
 	}
 }
 
@@ -38,7 +36,7 @@ await buildElectron();
 
 const devEnv: NodeJS.ProcessEnv = {
 	...process.env,
-	TF_DESKTOP_RENDERER_DIR: join(TF_DEMO_DIR, "dist"),
+	TF_DESKTOP_RENDERER_DIR: join(WEB_APP_DIR, "dist"),
 	TF_DESKTOP_CONVEX_BINARY: convexBinary,
 	TF_DESKTOP_CONVEX_BUNDLE_DIR: join(DESKTOP_ROOT, "dist", "convex"),
 };

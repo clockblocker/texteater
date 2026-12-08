@@ -23,7 +23,7 @@ test("Bun, Node.js, and Convex runtime versions stay aligned", async () => {
 	}
 
 	const convexConfig = await Bun.file(
-		join(root, "app/tf-demo/convex.json"),
+		join(root, "app/web/convex.json"),
 	).json();
 	expect(convexConfig.node.nodeVersion).toBe(nodeMajor);
 });

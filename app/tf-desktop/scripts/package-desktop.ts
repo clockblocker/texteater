@@ -30,7 +30,7 @@ import { ensureElectronRuntime } from "./ensure-electron-runtime.ts";
 
 const DESKTOP_ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const REPO_ROOT = dirname(dirname(DESKTOP_ROOT));
-const TF_DEMO_DIR = join(REPO_ROOT, "app", "tf-demo");
+const WEB_APP_DIR = join(REPO_ROOT, "app", "web");
 
 interface PackageArgs {
 	readonly platform: TargetPlatform;
@@ -243,14 +243,14 @@ if (args.platform === detectHostPlatform()) {
 	ensureElectronRuntime();
 }
 
-// 1. Build Vite renderer from app/tf-demo
-process.stdout.write("[tf-desktop] Building @texteater/tf-demo renderer...\n");
-const demoBuild = spawnSync(process.execPath, ["run", "build:package"], {
-	cwd: TF_DEMO_DIR,
+// 1. Build Vite renderer from app/web
+process.stdout.write("[tf-desktop] Building @texteater/web renderer...\n");
+const webBuild = spawnSync(process.execPath, ["run", "build:package"], {
+	cwd: WEB_APP_DIR,
 	stdio: "inherit",
 });
-if (demoBuild.status !== 0) {
-	throw new Error("@texteater/tf-demo build failed.");
+if (webBuild.status !== 0) {
+	throw new Error("@texteater/web build failed.");
 }
 
 // 2. Build pre-compiled Convex push bundle
@@ -295,7 +295,7 @@ cpSync(join(DESKTOP_ROOT, "dist"), join(stageDir, "dist"), {
 	recursive: true,
 	filter: (src) => !src.endsWith(`${join("dist", "convex")}`),
 });
-cpSync(join(TF_DEMO_DIR, "dist"), join(stageDir, "renderer"), {
+cpSync(join(WEB_APP_DIR, "dist"), join(stageDir, "renderer"), {
 	recursive: true,
 });
 

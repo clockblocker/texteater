@@ -15,7 +15,7 @@ const SETUP_KEYS: readonly SetupKeySpec[] = [
 ];
 
 const LOCAL_CONVEX_FLAGS = [
-	"TF_DEMO_ADMIN",
+	"TF_ADMIN",
 	"TF_INSPECTION",
 	"TF_KNOWLEDGE_PRODUCTION",
 ] as const;
@@ -309,7 +309,7 @@ export interface LookupContext {
 
 /**
  * Finds the active existing value for `key`, matching the lookup order of
- * `app/tf-demo/tooling/sync-convex-env.sh`: shell, `app/tf-demo/.env.local`,
+ * `app/web/tooling/sync-convex-env.sh`: shell, `app/web/.env.local`,
  * root `.env.local`, then a zsh login shell.
  */
 export async function findExistingKey(
@@ -328,7 +328,7 @@ export async function findExistingKey(
 	if (fromApp) {
 		return {
 			value: fromApp,
-			origin: "app/tf-demo/.env.local",
+			origin: "app/web/.env.local",
 			sourceKind: "appEnvFile",
 		};
 	}
@@ -487,7 +487,7 @@ async function syncLocalConvexDeployment(options: {
 	);
 
 	options.prompter.info(
-		"Initializing local Convex deployment for tf-demo...",
+		"Initializing local Convex deployment for app/web...",
 	);
 	const initResult = await options.runCommand({
 		command: [nodeExecutable, convexEntry, "init"],
@@ -532,7 +532,7 @@ async function syncLocalConvexDeployment(options: {
  * Interactive setup workflow: resolves `TYPESAFE_API_KEY` and `OPENAI_API_KEY`
  * (reusing existing values when confirmed), writes them alongside
  * `TF_KNOWLEDGE_PRODUCTION=1` to the repository root `.env.local`, clears
- * stale overrides from `app/tf-demo/.env.local`, ensures dependencies are
+ * stale overrides from `app/web/.env.local`, ensures dependencies are
  * installed, initializes the local Convex deployment, and syncs both keys
  * plus local dev flags into Convex.
  */
@@ -545,7 +545,7 @@ export async function runSetup(
 	const runCommand = options.runCommand ?? defaultCommandRunner;
 
 	const rootEnvPath = join(repositoryRoot, ".env.local");
-	const appDir = join(repositoryRoot, "app", "tf-demo");
+	const appDir = join(repositoryRoot, "app", "web");
 	const appEnvPath = join(appDir, ".env.local");
 
 	const [rootEnvFile, appEnvFile] = await Promise.all([
@@ -591,7 +591,7 @@ export async function runSetup(
 	}
 	prompter.info("Saved keys and TF_KNOWLEDGE_PRODUCTION=1 to .env.local.");
 
-	// Clear any conflicting copies in app/tf-demo/.env.local so root .env.local
+	// Clear any conflicting copies in app/web/.env.local so root .env.local
 	// is never shadowed during `bun run env:sync`.
 	const staleAppKeys = SETUP_KEYS.map((spec) => spec.envVar).filter(
 		(name) =>
@@ -605,7 +605,7 @@ export async function runSetup(
 		);
 		await writeFile(appEnvPath, cleanedAppContent, { encoding: "utf8" });
 		prompter.info(
-			`Removed stale ${staleAppKeys.join(", ")} override(s) from app/tf-demo/.env.local.`,
+			`Removed stale ${staleAppKeys.join(", ")} override(s) from app/web/.env.local.`,
 		);
 	}
 
@@ -620,12 +620,12 @@ export async function runSetup(
 
 	if (shellOverrideWarnings.length > 0) {
 		prompter.info(
-			`Note: your current shell still exports ${shellOverrideWarnings.join(", ")}. Run \`unset ${shellOverrideWarnings.join(" ")}\` before starting \`bun run demo\` so the saved .env.local values take precedence.`,
+			`Note: your current shell still exports ${shellOverrideWarnings.join(", ")}. Run \`unset ${shellOverrideWarnings.join(" ")}\` before starting \`bun run web\` so the saved .env.local values take precedence.`,
 		);
 	}
 
 	prompter.info(
-		"Setup complete. Run `bun run demo` to start tf-demo (restart it if it is already running).",
+		"Setup complete. Run `bun run web` to start Textfresser (restart it if it is already running).",
 	);
 
 	return {

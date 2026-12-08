@@ -74,7 +74,7 @@ test("every test file that opts into a DOM is named *.dom.test.*", async () => {
 	expect(misnamed).toEqual([]);
 });
 
-test("the DOM opt-in check sees tf-demo's support import and the DOM libraries", () => {
+test("the DOM opt-in check sees app/web's support import and the DOM libraries", () => {
 	for (const source of [
 		'import "./support/dom";',
 		'import "../tests/support/dom";',

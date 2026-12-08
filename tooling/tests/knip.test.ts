@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { compareWithBaseline, findingsOf, updatedBaseline } from "../lib/knip";
 
-const workspaces = ["app/tf-demo", "battery/dumling"];
+const workspaces = ["app/web", "battery/dumling"];
 
 test("findings are grouped by the workspace that owns the file", () => {
 	const findings = findingsOf(
@@ -13,13 +13,13 @@ test("findings are grouped by the workspace that owns the file", () => {
 					types: [{ name: "Dead" }],
 					owners: [{ name: "@someone" }],
 				},
-				{ file: "app/tf-demo/src/old.ts", files: [{ name: "old.ts" }] },
+				{ file: "app/web/src/old.ts", files: [{ name: "old.ts" }] },
 				{
 					file: "package.json",
 					devDependencies: [{ name: "left-pad" }],
 				},
 				{
-					file: "app/tf-demo/src/twice.ts",
+					file: "app/web/src/twice.ts",
 					duplicates: [[{ name: "a" }, { name: "default" }]],
 				},
 			],
@@ -29,9 +29,9 @@ test("findings are grouped by the workspace that owns the file", () => {
 
 	expect(findings).toEqual({
 		".": ["package.json: devDependencies left-pad"],
-		"app/tf-demo": [
-			"app/tf-demo/src/old.ts: file",
-			"app/tf-demo/src/twice.ts: duplicates a = default",
+		"app/web": [
+			"app/web/src/old.ts: file",
+			"app/web/src/twice.ts: duplicates a = default",
 		],
 		"battery/dumling": [
 			"battery/dumling/src/types.ts: exports dead",
@@ -42,34 +42,34 @@ test("findings are grouped by the workspace that owns the file", () => {
 
 test("only findings outside the baseline fail, within the run's scope", () => {
 	const baseline = {
-		"app/tf-demo": ["a.ts: exports gone", "a.ts: exports kept"],
+		"app/web": ["a.ts: exports gone", "a.ts: exports kept"],
 		"battery/dumling": ["b.ts: exports kept"],
 	};
 	const found = {
-		"app/tf-demo": ["a.ts: exports kept", "a.ts: exports new"],
+		"app/web": ["a.ts: exports kept", "a.ts: exports new"],
 		"battery/dumling": ["b.ts: exports kept", "b.ts: exports new"],
 	};
 
-	expect(compareWithBaseline(found, baseline, "app/tf-demo")).toEqual({
-		added: { "app/tf-demo": ["a.ts: exports new"] },
-		removed: { "app/tf-demo": ["a.ts: exports gone"] },
+	expect(compareWithBaseline(found, baseline, "app/web")).toEqual({
+		added: { "app/web": ["a.ts: exports new"] },
+		removed: { "app/web": ["a.ts: exports gone"] },
 	});
 	expect(compareWithBaseline(found, baseline, undefined)).toEqual({
 		added: {
-			"app/tf-demo": ["a.ts: exports new"],
+			"app/web": ["a.ts: exports new"],
 			"battery/dumling": ["b.ts: exports new"],
 		},
-		removed: { "app/tf-demo": ["a.ts: exports gone"] },
+		removed: { "app/web": ["a.ts: exports gone"] },
 	});
 });
 
 test("updating a workspace's baseline leaves the other workspaces alone", () => {
 	const baseline = {
-		"app/tf-demo": ["a.ts: exports gone"],
+		"app/web": ["a.ts: exports gone"],
 		"battery/dumling": ["b.ts: exports kept"],
 	};
 
-	expect(updatedBaseline({}, baseline, "app/tf-demo")).toEqual({
+	expect(updatedBaseline({}, baseline, "app/web")).toEqual({
 		"battery/dumling": ["b.ts: exports kept"],
 	});
 	expect(

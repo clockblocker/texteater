@@ -2,7 +2,7 @@
 
 This battery owns workspace presentation terminology. It manages placement and
 form for opaque Subjects; an application owns what a Subject means and how it
-renders. [tf-demo ADR 0008] holds the precise rules for Panes, Grounds, Covers
+renders. [web ADR 0008] holds the precise rules for Panes, Grounds, Covers
 and Decks.
 
 ## Language
@@ -23,29 +23,15 @@ Covers.
 _Avoid_: Layer, View
 
 **Pane**:
-A resizable workspace region holding one Sheet Stack and the Decks its Sheets
-dealt. A Pane is Rooted or Floating.
+The workspace region holding one Sheet Stack and the Decks its Sheets dealt.
 _Avoid_: panel, docking region
 
-**Split**:
-The layout primitive that divides a space between Split Regions along one
-axis and lets the reader resize them.
-_Avoid_: Group, panel group
-
-**Split Region**:
-One part of a Split's space, which a Pane occupies.
-_Avoid_: panel
-
-**Split Handle**:
-The control between two Split Regions that resizes them.
-_Avoid_: separator, divider
-
 **Sheet Stack**:
-The Sheets in one Pane, from the Ground up through its Covers: the path the
+The Sheets in the Pane, from the Ground up through its Covers: the path the
 reader took.
 
 **Ground**:
-The bottom Sheet of a Pane, which the Pane keeps for as long as it exists.
+The bottom Sheet of the Pane, which the Pane keeps for as long as it exists.
 Short for Ground Sheet.
 _Avoid_: Locked Sheet, base layer
 
@@ -56,19 +42,15 @@ Any Sheet above the Ground in the same Pane. Short for Cover Sheet.
 The rungs a Ground's content walks, bottom first.
 
 **Menu**:
-The first rung of a Rooted Pane's Ground line, listing the application's Menu
+The first rung of the Rooted Pane's Ground line, listing the application's Menu
 Items.
 
 **Menu Item**:
 A rung after the Menu whose selection becomes the Ground's content.
 
 **Rooted Pane**:
-A Pane whose Ground line starts at the Menu. Its content is the Rooted
+The Pane whose Ground line starts at the Menu. Its content is the Rooted
 Ground.
-
-**Floating Pane**:
-A Pane made by an Expand on a Pane's side edge, whose Ground has no rung
-below it. Its content is the Floating Ground.
 
 **Deck**:
 The ordered Cards dealt from one Sheet, Ground or Cover. A Sheet holds at most
@@ -94,15 +76,14 @@ Deck, push it as a Cover, or lift it as a fresh Held Card.
 Begin a provisional gesture that holds a Presentation as a Held Card.
 
 **Expand**:
-Settle a Held Card as a Sheet: a Cover, or the Ground of a new Floating Pane.
+Settle a Held Card as a Cover Sheet.
 _Avoid_: Move
 
 **Collapse**:
 Return a Sheet to Card form in its slot in a live Deck.
 
 **Close**:
-Explicitly dismiss a Presentation, or a Floating Pane with its Covers and
-Deck.
+Explicitly dismiss a Presentation.
 
 **Sweep**:
 End the Deck of the top Sheet.
@@ -112,7 +93,7 @@ _Avoid_: dismiss a Card
 Where letting go of a Held Card sends it. A Card carried off its Deck has
 three: back on the Deck, the dismiss zone toward inline-start or down, whose
 drop is a Sweep, and the expand zone toward inline-end or up, whose drop is an
-Expand to a Cover. See [tf-demo ADR 0016].
+Expand to a Cover. See [web ADR 0016].
 _Avoid_: commit line, drop target
 
 **Back**:
@@ -122,5 +103,5 @@ the Ground line down.
 **Cancel gesture**:
 Restore the workspace state recorded at the start of the active Lift.
 
-[tf-demo ADR 0008]: ../../app/tf-demo/docs/adr/0008-give-every-pane-a-ground-beneath-its-covers.md
-[tf-demo ADR 0016]: ../../app/tf-demo/docs/adr/0016-give-a-deck-card-three-drop-zones.md
+[web ADR 0008]: ../../app/web/docs/adr/0008-give-every-pane-a-ground-beneath-its-covers.md
+[web ADR 0016]: ../../app/web/docs/adr/0016-give-a-deck-card-three-drop-zones.md

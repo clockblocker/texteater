@@ -8,7 +8,7 @@ export const CONVEX_ENV_KEYS = [
 	"TF_SEGMENT_PROPOSER_MODEL",
 	"TF_SEGMENT_PROPOSER_EFFORT",
 	"TF_LUNA_AHEAD",
-	"TF_DEMO_ADMIN",
+	"TF_ADMIN",
 	"TF_INSPECTION",
 ] as const;
 
@@ -48,7 +48,7 @@ export const SettingsUpdatePayloadSchema = z.object({
 	openaiApiKey: z.string().optional(),
 	clearOpenaiApiKey: z.boolean().optional(),
 	knowledgeProduction: z.boolean(),
-	demoAdmin: z.boolean(),
+	localAdmin: z.boolean(),
 	inspection: z.boolean(),
 	clickCallDeadlineMs: z.string().optional(),
 });

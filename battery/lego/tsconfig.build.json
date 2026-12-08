@@ -12,6 +12,5 @@
 		"tsBuildInfoFile": "./dist/tsconfig.build.tsbuildinfo"
 	},
 	"include": ["src/**/*.ts", "src/**/*.tsx"],
-	"exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"],
-	"references": [{ "path": "../compass/tsconfig.build.json" }]
+	"exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
 }

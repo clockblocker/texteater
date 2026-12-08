@@ -29,7 +29,7 @@ async function createScratchRepo(options?: {
 	readonly withConvexInstalled?: boolean;
 }): Promise<string> {
 	scratch = await mkdtemp(join(tmpdir(), "texteater-setup-test-"));
-	const appDir = join(scratch, "app", "tf-demo");
+	const appDir = join(scratch, "app", "web");
 	await mkdir(appDir, { recursive: true });
 	if (options?.withConvexInstalled !== false) {
 		const convexBinDir = join(scratch, "node_modules", "convex", "bin");
@@ -252,7 +252,7 @@ test("runSetup prompts for both keys on a fresh checkout, saves .env.local, and 
 		["init"],
 		["env", "set", "TYPESAFE_API_KEY"],
 		["env", "set", "OPENAI_API_KEY"],
-		["env", "set", "TF_DEMO_ADMIN", "1"],
+		["env", "set", "TF_ADMIN", "1"],
 		["env", "set", "TF_INSPECTION", "1"],
 		["env", "set", "TF_KNOWLEDGE_PRODUCTION", "1"],
 	]);
@@ -354,7 +354,7 @@ test("runSetup replaces declined keys, clears stale app env overrides, and warns
 	});
 
 	const savedApp = parseEnvFile(
-		await readFile(join(root, "app", "tf-demo", ".env.local"), "utf8"),
+		await readFile(join(root, "app", "web", ".env.local"), "utf8"),
 	);
 	expect(savedApp).toEqual({
 		CONVEX_DEPLOYMENT: "anonymous:fixture",
@@ -468,7 +468,7 @@ test("tooling/setup.ts CLI runs interactively over piped stdin and syncs to conv
 		"init|",
 		"env set TYPESAFE_API_KEY|ts-existing-cli",
 		"env set OPENAI_API_KEY|sk-cli-entered",
-		"env set TF_DEMO_ADMIN 1|",
+		"env set TF_ADMIN 1|",
 		"env set TF_INSPECTION 1|",
 		"env set TF_KNOWLEDGE_PRODUCTION 1|",
 	]);

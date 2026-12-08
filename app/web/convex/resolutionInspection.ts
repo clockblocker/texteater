@@ -1,0 +1,379 @@
+import {
+	paginationOptsValidator,
+	paginationResultValidator,
+} from "convex/server";
+import { v } from "convex/values";
+import {
+	internalMutation,
+	type MutationCtx,
+	mutation,
+	type QueryCtx,
+	query,
+} from "./_generated/server";
+import { inspectionEnabled } from "./deploymentFlags";
+import { findDefinitionText } from "./model/definitionTexts";
+import {
+	type CapturedInspectionStep,
+	inspectionPayloadChunks,
+	inspectionScopeValidator,
+	inspectionStepValidator,
+} from "./model/inspection";
+import schema from "./schema";
+
+async function findInspectionDefinitionText(
+	ctx: QueryCtx | MutationCtx,
+	requestId: string,
+	ownerReadingKey?: string,
+	readingId?: Parameters<typeof ctx.db.get<"readings">>[0],
+) {
+	if (ownerReadingKey) return findDefinitionText(ctx, ownerReadingKey);
+	const resolvedReadingId =
+		readingId ??
+		(
+			await ctx.db
+				.query("visitorEncounters")
+				.withIndex("by_request_id", (q) => q.eq("requestId", requestId))
+				.unique()
+		)?.readingId;
+	if (!resolvedReadingId) return null;
+	const reading = await ctx.db.get(resolvedReadingId);
+	return reading ? findDefinitionText(ctx, reading.readingKey) : null;
+}
+
+export async function saveInspectionStep(
+	ctx: MutationCtx,
+	requestId: string,
+	step: CapturedInspectionStep,
+) {
+	const existing = await ctx.db
+		.query("inspectionSteps")
+		.withIndex("by_request_id_and_id", (q) =>
+			q.eq("requestId", requestId).eq("id", step.id),
+		)
+		.unique();
+	if (existing) return;
+	const { payloadJson, ...summary } = step;
+	const stepId = await ctx.db.insert("inspectionSteps", {
+		requestId,
+		...summary,
+	});
+	const chunks = inspectionPayloadChunks(payloadJson);
+	for (const [part, text] of chunks.entries()) {
+		await ctx.db.insert("inspectionPayloads", { stepId, part, text });
+	}
+}
+
+export const beginAnalysis = internalMutation({
+	args: {
+		requestId: v.string(),
+		visitorId: v.string(),
+		sourceText: v.string(),
+	},
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		await ctx.db.insert("inspectionClicks", {
+			requestId: args.requestId,
+			visitorId: args.visitorId,
+			selectedSegment: "Sentence analysis",
+			sentence: args.sourceText,
+			selectionKind: "Analysis",
+			startedAt: Date.now(),
+			resolutionState: "Running",
+		});
+		return null;
+	},
+});
+
+export const finishAnalysis = internalMutation({
+	args: {
+		requestId: v.string(),
+		state: v.union(v.literal("Complete"), v.literal("PermanentFailure")),
+	},
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		const record = await ctx.db
+			.query("inspectionClicks")
+			.withIndex("by_request_id", (q) =>
+				q.eq("requestId", args.requestId),
+			)
+			.unique();
+		if (record?.selectionKind === "Analysis") {
+			await ctx.db.patch(record._id, {
+				resolutionState: args.state,
+				finishedAt: Date.now(),
+			});
+		}
+		return null;
+	},
+});
+
+export const recordSteps = internalMutation({
+	args: {
+		requestId: v.string(),
+		scope: v.optional(inspectionScopeValidator),
+		steps: v.array(
+			inspectionStepValidator.extend({ payloadJson: v.string() }),
+		),
+	},
+	returns: v.null(),
+	handler: async (ctx, { requestId, steps, scope = "Resolution" }) => {
+		const click = await ctx.db
+			.query("inspectionClicks")
+			.withIndex("by_request_id", (q) => q.eq("requestId", requestId))
+			.unique();
+		if (!click) return null;
+		let rootFailed = false;
+		if (steps.some((step) => !step.parentId)) {
+			const [session, knowledge] = await Promise.all([
+				ctx.db
+					.query("resolutionSessions")
+					.withIndex("by_request_id", (q) =>
+						q.eq("requestId", requestId),
+					)
+					.unique(),
+				ctx.db
+					.query("knowledgeGenerationAttempts")
+					.withIndex("by_attempt_key", (q) =>
+						q.eq("attemptKey", requestId),
+					)
+					.unique(),
+			]);
+			const definitionText = await findInspectionDefinitionText(
+				ctx,
+				requestId,
+				knowledge?.ownerReadingKey,
+				session?.readingId,
+			);
+			rootFailed =
+				(scope === "Knowledge" && knowledge?.state === "Failed") ||
+				(scope === "DefinitionText" &&
+					definitionText?.state === "Failed") ||
+				(scope === "Resolution" &&
+					session?.lifecycle.state === "Terminal" &&
+					session.lifecycle.outcome === "PermanentFailure");
+			await ctx.db.patch(click._id, {
+				...(session?.lifecycle.state === "Terminal"
+					? {
+							resolutionState: session.lifecycle.outcome,
+							finishedAt: session.updatedAt,
+						}
+					: {}),
+				...(knowledge ? { knowledgeState: knowledge.state } : {}),
+				...(definitionText
+					? { definitionTextState: definitionText.state }
+					: {}),
+			});
+		}
+		for (const step of steps) {
+			await saveInspectionStep(
+				ctx,
+				requestId,
+				!step.parentId && rootFailed
+					? { ...step, status: "Failure" }
+					: step,
+			);
+		}
+		return null;
+	},
+});
+export const list = query({
+	args: {
+		visitorId: v.string(),
+		/** Hide selections that reused a stored result and generated nothing. */
+		generatingOnly: v.optional(v.boolean()),
+		paginationOpts: paginationOptsValidator,
+	},
+	returns: paginationResultValidator(schema.doc("inspectionClicks")),
+	handler: async (ctx, args) => {
+		if (!inspectionEnabled()) {
+			return { page: [], isDone: true, continueCursor: "" };
+		}
+		const clicks = ctx.db
+			.query("inspectionClicks")
+			.withIndex("by_visitor_id_and_started_at", (q) =>
+				q.eq("visitorId", args.visitorId),
+			)
+			.order("desc");
+		return (
+			args.generatingOnly
+				? clicks.filter((q) =>
+						q.neq(q.field("selectionKind"), "Available"),
+					)
+				: clicks
+		).paginate(args.paginationOpts);
+	},
+});
+export const detail = query({
+	args: { visitorId: v.string(), requestId: v.string() },
+	returns: v.union(
+		v.null(),
+		v.object({
+			click: schema.doc("inspectionClicks"),
+			state: v.string(),
+			finishedAt: v.union(v.number(), v.null()),
+			knowledgeState: v.union(v.string(), v.null()),
+			definitionTextState: v.union(v.string(), v.null()),
+		}),
+	),
+	handler: async (ctx, args) => {
+		if (!inspectionEnabled()) return null;
+		const click = await ctx.db
+			.query("inspectionClicks")
+			.withIndex("by_request_id", (q) =>
+				q.eq("requestId", args.requestId),
+			)
+			.unique();
+		if (!click || click.visitorId !== args.visitorId) return null;
+		const [session, knowledge] = await Promise.all([
+			ctx.db
+				.query("resolutionSessions")
+				.withIndex("by_request_id", (q) =>
+					q.eq("requestId", args.requestId),
+				)
+				.unique(),
+			ctx.db
+				.query("knowledgeGenerationAttempts")
+				.withIndex("by_attempt_key", (q) =>
+					q.eq("attemptKey", args.requestId),
+				)
+				.unique(),
+		]);
+		const definitionText = await findInspectionDefinitionText(
+			ctx,
+			args.requestId,
+			knowledge?.ownerReadingKey,
+			session?.readingId,
+		);
+		return {
+			click,
+			state:
+				click.selectionKind === "Available"
+					? "Reused"
+					: session?.lifecycle.state === "Terminal"
+						? session.lifecycle.outcome
+						: session
+							? session.lifecycle.activity
+							: (click.resolutionState ?? "Session removed"),
+			finishedAt:
+				session?.lifecycle.state === "Terminal"
+					? session.updatedAt
+					: (click.finishedAt ?? null),
+			knowledgeState: knowledge?.state ?? click.knowledgeState ?? null,
+			definitionTextState:
+				definitionText?.state ?? click.definitionTextState ?? null,
+		};
+	},
+});
+export const steps = query({
+	args: {
+		visitorId: v.string(),
+		requestId: v.string(),
+		paginationOpts: paginationOptsValidator,
+	},
+	returns: paginationResultValidator(schema.doc("inspectionSteps")),
+	handler: async (ctx, args) => {
+		if (!inspectionEnabled()) {
+			return { page: [], isDone: true, continueCursor: "" };
+		}
+		const click = await ctx.db
+			.query("inspectionClicks")
+			.withIndex("by_request_id", (q) =>
+				q.eq("requestId", args.requestId),
+			)
+			.unique();
+		if (!click || click.visitorId !== args.visitorId)
+			throw new Error("Inspection not found.");
+		return ctx.db
+			.query("inspectionSteps")
+			.withIndex("by_request_id_and_started_at", (q) =>
+				q.eq("requestId", args.requestId),
+			)
+			.paginate(args.paginationOpts);
+	},
+});
+export const payload = query({
+	args: {
+		visitorId: v.string(),
+		stepId: v.id("inspectionSteps"),
+		paginationOpts: paginationOptsValidator,
+	},
+	returns: paginationResultValidator(schema.doc("inspectionPayloads")),
+	handler: async (ctx, args) => {
+		if (!inspectionEnabled()) {
+			return { page: [], isDone: true, continueCursor: "" };
+		}
+		const step = await ctx.db.get(args.stepId);
+		if (!step) throw new Error("Step not found.");
+		const click = await ctx.db
+			.query("inspectionClicks")
+			.withIndex("by_request_id", (q) =>
+				q.eq("requestId", step.requestId),
+			)
+			.unique();
+		if (!click || click.visitorId !== args.visitorId)
+			throw new Error("Inspection not found.");
+		return ctx.db
+			.query("inspectionPayloads")
+			.withIndex("by_step_id_and_part", (q) =>
+				q.eq("stepId", args.stepId),
+			)
+			.paginate(args.paginationOpts);
+	},
+});
+
+/** Browser round-trip timing replaces the transaction-frozen selection clock. */
+export const recordSelectionTiming = mutation({
+	args: {
+		visitorId: v.string(),
+		requestId: v.string(),
+		startedAt: v.number(),
+		durationMs: v.number(),
+	},
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		if (!inspectionEnabled()) return null;
+		if (
+			!Number.isFinite(args.startedAt) ||
+			!Number.isFinite(args.durationMs) ||
+			args.durationMs < 0 ||
+			args.durationMs > 3_600_000
+		)
+			throw new Error("Invalid selection timing.");
+		const click = await ctx.db
+			.query("inspectionClicks")
+			.withIndex("by_request_id", (q) =>
+				q.eq("requestId", args.requestId),
+			)
+			.unique();
+		if (
+			!click ||
+			click.visitorId !== args.visitorId ||
+			Math.abs(args.startedAt - click.startedAt) > 3_600_000
+		)
+			return null;
+		const step = await ctx.db
+			.query("inspectionSteps")
+			.withIndex("by_request_id_and_id", (q) =>
+				q
+					.eq("requestId", args.requestId)
+					.eq("id", `${args.requestId}:selection`),
+			)
+			.unique();
+		if (step?.timing === "Unmeasured") {
+			await ctx.db.patch(step._id, {
+				name:
+					click.selectionKind === "Available"
+						? "Select segment · reuse stored result"
+						: click.selectionKind === "PronounExplanation"
+							? "Explain pronoun · schedule run"
+							: "Select segment · schedule resolution",
+				owner: "app/web · browser → Convex (round trip)",
+				startedAt: args.startedAt,
+				durationMs: args.durationMs,
+				timing: undefined,
+			});
+			await ctx.db.patch(click._id, { startedAt: args.startedAt });
+		}
+		return null;
+	},
+});

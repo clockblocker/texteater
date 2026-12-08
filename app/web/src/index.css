@@ -1,0 +1,480 @@
+@import "lego/styles.css";
+
+/* Under reduce, CSS transitions and animations end at once. Transitions get
+   a duration of 0s, never a tiny one: every element has transition-property
+   `all` by default, so a 0.01ms duration would turn each style write a script
+   makes (Motion) into a transition, and the browser would
+   paint its old value for a frame. Nothing here listens for transitionend. */
+@media (prefers-reduced-motion: reduce) {
+	:root:not([data-motion-preference="ignore"]) *,
+	:root:not([data-motion-preference="ignore"]) *::before,
+	:root:not([data-motion-preference="ignore"]) *::after {
+		animation-delay: 0s;
+		animation-duration: 0.01ms;
+		animation-iteration-count: 1;
+		scroll-behavior: auto;
+		transition-delay: 0s;
+		transition-duration: 0s;
+	}
+
+	/* Lego's local reduced-motion guards predate the app-level preference.
+	   Restore their ordinary motion when tf-demo explicitly ignores the system. */
+	:root[data-motion-preference="ignore"] .bone-sheen,
+	:root[data-motion-preference="ignore"] .word-sheen {
+		animation: var(--animate-bone);
+	}
+
+	:root[data-motion-preference="ignore"] [data-slot="reader-segment"],
+	:root[data-motion-preference="ignore"] [data-slot="quote"],
+	:root[data-motion-preference="ignore"] [data-slot="quote-surface"] {
+		transition-duration: 150ms;
+		transition-property:
+			color, background-color, border-color, outline-color,
+			text-decoration-color, fill, stroke, transform;
+	}
+
+	:root[data-motion-preference="ignore"] [data-slot="quote"]::before {
+		transition: background-color 150ms ease-out;
+	}
+
+	:root[data-motion-preference="ignore"] [data-slot="transcript-cue-prose"] {
+		transition:
+			background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+			box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1),
+			transform 150ms cubic-bezier(0.23, 1, 0.32, 1),
+			opacity 150ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+
+	:root[data-motion-preference="ignore"]
+		[data-slot="sentence-seek-button"]
+		[data-seek-layer] {
+		transition:
+			opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
+			color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+			background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
+			transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+
+	:root[data-motion-preference="ignore"]
+		[data-slot="note-section"][data-visibility="sheet"],
+	:root[data-motion-preference="ignore"] [data-slot="note-morph-reveal"] {
+		transition: grid-template-rows 220ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+
+	@supports (height: calc-size(auto, size)) {
+		:root[data-motion-preference="ignore"]
+			[data-slot="note-section"][data-visibility="sheet"],
+		:root[data-motion-preference="ignore"] [data-slot="note-morph-reveal"] {
+			transition: none;
+		}
+	}
+
+	:root[data-motion-preference="ignore"]
+		[data-title-bar][data-title-fold-transition]
+		[data-slot="note-title-row"] {
+		transition:
+			font-size 200ms cubic-bezier(0.23, 1, 0.32, 1),
+			line-height 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+
+	:root[data-motion-preference="ignore"]
+		[data-title-bar][data-title-fold-transition]
+		[data-slot="note-title"] {
+		transition:
+			font-weight 200ms cubic-bezier(0.23, 1, 0.32, 1),
+			letter-spacing 200ms cubic-bezier(0.23, 1, 0.32, 1);
+	}
+}
+
+/* A word that arrives into a Note that was already showing its bone for it. */
+@keyframes note-arrive {
+	from {
+		opacity: 0;
+		transform: translateY(0.12em);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+.note-arrival {
+	display: inline-block;
+	animation: note-arrive 180ms ease-out both;
+}
+
+/* Staggered, restrained arrival for Encyclopedia context beats (subject -> body -> aside). */
+@keyframes encyclopedia-settle {
+	from {
+		opacity: 0;
+		transform: translateY(3px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+.encyclopedia-beat {
+	animation: encyclopedia-settle 170ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.encyclopedia-beat-2 {
+	animation-delay: 35ms;
+}
+.encyclopedia-beat-3 {
+	animation-delay: 70ms;
+}
+
+/* The pronoun explainer's pen: thin green hand-drawn strokes over the page
+   (src/views/pen-marks.tsx). They stand drawn at once; where motion is
+   allowed they draw in, loop first, then arrow, then its head. */
+@theme {
+	--color-pen: oklch(0.55 0.14 152);
+}
+
+.pen-mark {
+	fill: none;
+	stroke: var(--color-pen);
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+@keyframes pen-draw {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.pen-stroke {
+		stroke-dasharray: 1;
+		animation: pen-draw 300ms ease-out both;
+	}
+	.pen-stroke-arrow {
+		animation-delay: 180ms;
+	}
+	.pen-stroke-head {
+		animation-delay: 440ms;
+		animation-duration: 120ms;
+	}
+}
+
+:root[data-motion-preference="ignore"] .pen-stroke {
+	stroke-dasharray: 1;
+	animation: pen-draw 300ms ease-out both;
+}
+:root[data-motion-preference="ignore"] .pen-stroke-arrow {
+	animation-delay: 180ms;
+}
+:root[data-motion-preference="ignore"] .pen-stroke-head {
+	animation-delay: 440ms;
+	animation-duration: 120ms;
+}
+
+/* Logical safe-area insets for notch, Dynamic Island, home indicator, and
+   landscape cutouts across both LTR and RTL (Hebrew) layouts. */
+:root {
+	--safe-area-top: env(safe-area-inset-top, 0px);
+	--safe-area-bottom: env(safe-area-inset-bottom, 0px);
+	--safe-area-inline-start: env(safe-area-inset-left, 0px);
+	--safe-area-inline-end: env(safe-area-inset-right, 0px);
+	--pane-gutter: 1rem;
+}
+
+@media (min-width: 40rem) {
+	:root {
+		--pane-gutter: 2.5rem;
+	}
+}
+
+:is([dir="rtl"], :dir(rtl)) {
+	--safe-area-inline-start: env(safe-area-inset-right, 0px);
+	--safe-area-inline-end: env(safe-area-inset-left, 0px);
+}
+
+/* Inner sheet/pane scroll containers keep their own bounce without chaining
+   overscroll to the root viewport, and keep focused elements clear of the
+   home indicator. */
+[data-scroller] {
+	overscroll-behavior: contain;
+	scroll-padding-bottom: calc(1rem + var(--safe-area-bottom, 0px));
+}
+
+/* Reading prose must always stay selectable for copy and selection glosses. */
+[data-slot="text-reader"] [data-sentence],
+[data-slot="reader-segment"] {
+	user-select: text;
+	-webkit-user-select: text;
+}
+
+/* Contextual selection translation gloss: tight shadow calibrated so nearby
+   reading prose stays bright, and a quiet pinned highlight mirroring
+   `--selection` while the gloss is open. */
+:root {
+	--shadow-gloss:
+		inset 0 1px 0 oklch(1 0 0 / 0.07), 0 8px 20px -4px oklch(0 0 0 / 0.44),
+		0 2px 6px oklch(0 0 0 / 0.28);
+
+	/* Encyclopedia context card: Disco Elysium Intellect cerulean + rare archival gold (dark). */
+	--encyclopedia-accent: oklch(0.73 0.115 224);
+	--encyclopedia-failure: oklch(0.68 0.12 24);
+	--encyclopedia-rare: oklch(0.81 0.13 80);
+	--encyclopedia-surface: color-mix(
+		in oklab,
+		var(--encyclopedia-accent) 13%,
+		transparent
+	);
+	--encyclopedia-border: color-mix(
+		in oklab,
+		var(--encyclopedia-accent) 28%,
+		var(--border-card-rest)
+	);
+	--encyclopedia-rare-surface: color-mix(
+		in oklab,
+		var(--encyclopedia-rare) 14%,
+		transparent
+	);
+	--encyclopedia-rare-border: color-mix(
+		in oklab,
+		var(--encyclopedia-rare) 32%,
+		var(--border-card-rest)
+	);
+	--shadow-gloss-rare:
+		inset 0 1px 0
+		color-mix(in oklab, var(--encyclopedia-rare) 28%, transparent),
+		0 8px 20px -4px oklch(0 0 0 / 0.44), 0 2px 6px oklch(0 0 0 / 0.28);
+
+	/* Timed transcript cue surfaces & active-playback hierarchy (dark). */
+	--cue-playing-bg: color-mix(in oklab, var(--primary) 13%, var(--paper));
+	--cue-playing-selection: color-mix(
+		in oklab,
+		var(--primary) 34%,
+		var(--paper)
+	);
+	--cue-hover-bg: color-mix(in oklab, var(--ink) 3.5%, transparent);
+	--cue-charge-bg: color-mix(in oklab, var(--ink) 6%, transparent);
+	--cue-seek-hover-bg: color-mix(in oklab, var(--ink) 8%, transparent);
+	--cue-seek-active-hover-bg: color-mix(
+		in oklab,
+		var(--primary) 16%,
+		transparent
+	);
+
+	/* Quiet in-place lifted sentence & compact action capsule (dark — zero scrim). */
+	--cue-lifted-bg: oklch(28.2% 0.017 256.8);
+	--cue-lifted-playing-bg: color-mix(
+		in oklab,
+		var(--primary) 16%,
+		oklch(28.2% 0.017 256.8)
+	);
+	--shadow-lift-inline:
+		inset 0 1px 0 oklch(1 0 0 / 0.09), 0 0 0 1px oklch(1 0 0 / 0.11),
+		0 4px 14px -4px oklch(0 0 0 / 0.34), 0 1px 3px oklch(0 0 0 / 0.22);
+}
+
+.light {
+	--shadow-gloss:
+		0 6px 18px -4px oklch(20% 0.02 257 / 0.14),
+		0 2px 6px oklch(20% 0.02 257 / 0.08);
+
+	/* Encyclopedia context card: Disco Elysium Intellect cerulean + rare archival gold (light). */
+	--encyclopedia-accent: oklch(0.47 0.13 230);
+	--encyclopedia-failure: oklch(0.5 0.15 24);
+	--encyclopedia-rare: oklch(0.51 0.145 72);
+	--encyclopedia-surface: color-mix(
+		in oklab,
+		var(--encyclopedia-accent) 10%,
+		transparent
+	);
+	--encyclopedia-border: color-mix(
+		in oklab,
+		var(--encyclopedia-accent) 24%,
+		var(--border-card-rest)
+	);
+	--encyclopedia-rare-surface: color-mix(
+		in oklab,
+		var(--encyclopedia-rare) 11%,
+		transparent
+	);
+	--encyclopedia-rare-border: color-mix(
+		in oklab,
+		var(--encyclopedia-rare) 28%,
+		var(--border-card-rest)
+	);
+	--shadow-gloss-rare:
+		inset 0 1px 0
+		color-mix(in oklab, var(--encyclopedia-rare) 22%, transparent),
+		0 6px 18px -4px oklch(20% 0.02 257 / 0.14),
+		0 2px 6px oklch(20% 0.02 257 / 0.08);
+
+	/* Timed transcript cue surfaces & active-playback hierarchy (light). */
+	--cue-playing-bg: color-mix(in oklab, var(--primary) 9.5%, var(--paper));
+	--cue-playing-selection: color-mix(
+		in oklab,
+		var(--primary) 24%,
+		var(--paper)
+	);
+	--cue-hover-bg: color-mix(in oklab, var(--ink) 3.5%, transparent);
+	--cue-charge-bg: color-mix(in oklab, var(--ink) 5.5%, transparent);
+	--cue-seek-hover-bg: color-mix(in oklab, var(--ink) 7.5%, transparent);
+	--cue-seek-active-hover-bg: color-mix(
+		in oklab,
+		var(--primary) 13%,
+		transparent
+	);
+
+	/* Quiet in-place lifted sentence & compact action capsule (light — zero scrim). */
+	--cue-lifted-bg: oklch(100% 0 0);
+	--cue-lifted-playing-bg: color-mix(
+		in oklab,
+		var(--primary) 11%,
+		oklch(100% 0 0)
+	);
+	--shadow-lift-inline:
+		inset 0 1px 0 oklch(1 0 0 / 0.9), 0 0 0 1px oklch(0 0 0 / 0.08),
+		0 4px 14px -4px oklch(20% 0.02 256.8 / 0.11),
+		0 1px 3px oklch(20% 0.02 256.8 / 0.06);
+}
+
+@media (prefers-contrast: more) {
+	:root {
+		--shadow-lift-inline: 0 0 0 1px oklch(1 0 0 / 0.34);
+	}
+	.light {
+		--shadow-lift-inline: 0 0 0 1px oklch(0 0 0 / 0.32);
+	}
+}
+
+/* During a whole-sentence long-press gather, relax individual word press chrome
+   so visual focus shifts smoothly from the word to the sentence band. */
+[data-slot="transcript-cue"][data-lift-charging] [data-slot="reader-segment"] {
+	text-decoration: none;
+	transform: none;
+}
+
+/* Fade the subtle vertical tick inside the sentence action capsule whenever an
+   adjacent item is focused, scrubbed, or fine-pointer hovered. */
+[data-slot="sentence-lift-menu"]:has(
+	[role="menuitem"]:is(:focus-visible, [data-scrubbed="true"])
+) [data-slot="capsule-sep"] {
+	opacity: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	[data-slot="sentence-lift-menu"]:has([role="menuitem"]:hover)
+		[data-slot="capsule-sep"] {
+		opacity: 0;
+	}
+}
+
+/* Keep native text selection crisp over the tinted active-playback sentence. */
+[data-slot="transcript-cue"][data-playback-active] ::selection {
+	background-color: var(--cue-playing-selection);
+	color: var(--selection-foreground);
+}
+
+/* Living 3-bar playback equalizer in the active cue gutter: GPU scaleY pulse
+   when motion is allowed, calm static unequal bars under reduced motion. */
+@keyframes tf-eq-bar {
+	0%,
+	100% {
+		transform: scaleY(0.32);
+	}
+	50% {
+		transform: scaleY(1);
+	}
+}
+
+.tf-eq-bar {
+	transform-origin: bottom;
+}
+
+.tf-eq-bar-1 {
+	transform: scaleY(0.55);
+}
+
+.tf-eq-bar-2 {
+	transform: scaleY(1);
+}
+
+.tf-eq-bar-3 {
+	transform: scaleY(0.72);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.tf-eq-bar-1 {
+		animation: tf-eq-bar 780ms cubic-bezier(0.4, 0, 0.2, 1) -120ms infinite;
+	}
+	.tf-eq-bar-2 {
+		animation: tf-eq-bar 620ms cubic-bezier(0.4, 0, 0.2, 1) -380ms infinite;
+	}
+	.tf-eq-bar-3 {
+		animation: tf-eq-bar 910ms cubic-bezier(0.4, 0, 0.2, 1) -240ms infinite;
+	}
+}
+
+:root[data-motion-preference="ignore"] .tf-eq-bar-1 {
+	animation: tf-eq-bar 780ms cubic-bezier(0.4, 0, 0.2, 1) -120ms infinite;
+}
+
+:root[data-motion-preference="ignore"] .tf-eq-bar-2 {
+	animation: tf-eq-bar 620ms cubic-bezier(0.4, 0, 0.2, 1) -380ms infinite;
+}
+
+:root[data-motion-preference="ignore"] .tf-eq-bar-3 {
+	animation: tf-eq-bar 910ms cubic-bezier(0.4, 0, 0.2, 1) -240ms infinite;
+}
+
+::highlight(tf-selection-gloss) {
+	background-color: var(--selection);
+	color: var(--selection-foreground);
+	text-decoration: underline;
+	text-decoration-color: color-mix(in oklch, var(--primary) 55%, transparent);
+	text-decoration-thickness: 1.5px;
+	text-underline-offset: 0.22em;
+}
+
+/* Exposed-Tail Clip Guard: while a multi-Card Deck fades on enter, quiet
+   retract, or throw, clip occluded tail bodies to the exposed 3rem Heading
+   strip + 14px corner-radius backing so rear Cards never bleed through the
+   Card in front (preserves ADR 0006 single-element continuity). */
+[data-presentation="tail-above"][data-tail-fade] {
+	clip-path: inset(0 0 calc(100% - 3rem - var(--radius-xl)) 0);
+}
+
+[data-presentation="tail-below"][data-tail-fade] {
+	clip-path: inset(calc(100% - 3rem - var(--radius-xl)) 0 0 0);
+}
+
+:is(
+		[data-presentation="tail-above"],
+		[data-presentation="tail-below"]
+	)[data-tail-fade]
+	[data-scroller] {
+	visibility: hidden;
+}
+
+/* Quiet delayed pending breath on clicked words ONLY if selection lookup takes
+   longer than 150ms, keeping warm cached clicks 100% flash-free. */
+@keyframes tf-word-pending {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.62;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-slot="reader-segment"][data-pending="true"] {
+		animation: tf-word-pending 900ms ease-in-out 150ms infinite;
+	}
+}
+
+:root[data-motion-preference="ignore"]
+	[data-slot="reader-segment"][data-pending="true"] {
+	animation: tf-word-pending 900ms ease-in-out 150ms infinite;
+}

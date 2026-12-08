@@ -2,7 +2,7 @@ import { readdirSync } from "node:fs";
 import { isAbsolute, join, relative } from "node:path";
 
 /**
- * A DOM test file opts into a DOM (tf-demo's `import "./support/dom";`),
+ * A DOM test file opts into a DOM (app/web's `import "./support/dom";`),
  * whose globals would outlive the file in Bun's shared run. Its name says so,
  * and the shared runner runs such files in their own `bun test` process
  * (#1135).

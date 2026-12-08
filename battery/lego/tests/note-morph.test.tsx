@@ -4,13 +4,8 @@ import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
 	clampMorph,
-	DEFAULT_NOTE_SECTION_CHROME,
 	Ipa,
-	interpolateMorph,
 	LinkButton,
-	morphForMode,
-	NOTE_MORPH_TOKENS,
-	NOTE_SECTION_CHROMES,
 	NoteAnnotationField,
 	NoteAside,
 	NoteBone,
@@ -19,7 +14,6 @@ import {
 	NoteLoadMore,
 	NoteProse,
 	NoteSection,
-	NoteSurface,
 	NoteTags,
 	NoteTitle,
 	NoteTitleLink,
@@ -29,6 +23,14 @@ import {
 	noteMorphStyle,
 	Quote,
 } from "../src";
+import {
+	DEFAULT_NOTE_SECTION_CHROME,
+	interpolateMorph,
+	morphForMode,
+	NOTE_MORPH_TOKENS,
+	NOTE_SECTION_CHROMES,
+} from "../src/molecules/note-morph";
+import { NoteSurface } from "../src/molecules/note-surface";
 
 const STYLES_CSS = [
 	readFileSync(resolve(import.meta.dir, "../src/styles.css"), "utf8"),

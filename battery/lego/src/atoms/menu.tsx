@@ -65,26 +65,6 @@ function NavMenuItem({ className, ...props }: MenuPrimitive.Item.Props) {
 	);
 }
 
-function NavMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
-	return <MenuPrimitive.Group data-slot="nav-menu-group" {...props} />;
-}
-
-function NavMenuGroupLabel({
-	className,
-	...props
-}: MenuPrimitive.GroupLabel.Props) {
-	return (
-		<MenuPrimitive.GroupLabel
-			data-slot="nav-menu-group-label"
-			className={cn(
-				"px-2.5 pt-1.5 pb-1 font-mono text-[0.625rem] font-semibold tracking-[0.1em] text-ink-faint uppercase select-none",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
 function NavMenuSeparator({
 	className,
 	...props
@@ -101,8 +81,6 @@ function NavMenuSeparator({
 export {
 	NavMenu,
 	NavMenuContent,
-	NavMenuGroup,
-	NavMenuGroupLabel,
 	NavMenuItem,
 	NavMenuSeparator,
 	NavMenuTrigger,

@@ -73,13 +73,6 @@ export function NoteSection({
 	);
 }
 
-/**
- * The Note's micro-label: 12px uppercase medium label in muted ink.
- * Write the words in natural case.
- */
-export const noteLabelClassName =
-	"text-xs leading-4 font-medium tracking-[0.07em] text-ink-muted uppercase";
-
 /* Font size is owned in `@layer components` on `[data-slot="note-section-label"]`
    so `compact-label` morph sizing is never overridden by `@layer utilities`. */
 const noteSectionLabelClassName =

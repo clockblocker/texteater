@@ -33,90 +33,89 @@ export const moduleBoundaries = new Map<string, readonly ModuleBoundary[]>([
 		],
 	],
 	[
-		"app/tf-demo",
+		"app/web",
 		[
 			{
-				name: "tf-demo-server-does-not-import-convex",
+				name: "web-server-does-not-import-convex",
 				comment:
 					"Application logic must not depend on the Convex adapter layer at runtime. Type-only imports erase, so server code may name a type the Convex schema owns.",
-				from: /^app\/tf-demo\/server\//,
-				to: /^app\/tf-demo\/convex\//,
+				from: /^app\/web\/server\//,
+				to: /^app\/web\/convex\//,
 				allowTypeOnly: true,
 			},
 			{
-				name: "tf-demo-convex-does-not-import-ui",
+				name: "web-convex-does-not-import-ui",
 				comment:
 					"Convex modules must not depend on browser implementation code.",
-				from: /^app\/tf-demo\/convex\//,
-				to: /^app\/tf-demo\/src\//,
+				from: /^app\/web\/convex\//,
+				to: /^app\/web\/src\//,
 			},
 			{
-				name: "tf-demo-ui-reads-the-api",
+				name: "web-ui-reads-the-api",
 				comment:
-					"The browser reaches the backend through `convex/_generated` (the `api` object and `Id`/`Doc` types) and `shared/`; backend modules are not its contract (tf-demo ADR 0010).",
-				from: /^app\/tf-demo\/src\//,
-				to: /^app\/tf-demo\/(?:server\/|convex\/(?!_generated\/))/,
+					"The browser reaches the backend through `convex/_generated` (the `api` object and `Id`/`Doc` types) and `shared/`; backend modules are not its contract (web ADR 0010).",
+				from: /^app\/web\/src\//,
+				to: /^app\/web\/(?:server\/|convex\/(?!_generated\/))/,
 			},
 			{
-				name: "tf-demo-ui-names-tooling-types-only",
+				name: "web-ui-names-tooling-types-only",
 				comment:
-					"`tooling/` and `tests/` are development-only, so the browser may name their types but loads none of their code (tf-demo ADR 0010).",
-				from: /^app\/tf-demo\/src\//,
-				to: /^app\/tf-demo\/(?:tooling|tests)\//,
+					"`tooling/` and `tests/` are development-only, so the browser may name their types but loads none of their code (web ADR 0010).",
+				from: /^app\/web\/src\//,
+				to: /^app\/web\/(?:tooling|tests)\//,
 				allowTypeOnly: true,
 			},
 			{
-				name: "tf-demo-shared-imports-no-tier",
+				name: "web-shared-imports-no-tier",
 				comment:
-					"`shared/` is the browser-backend contract and depends on no other tier (tf-demo ADR 0010).",
-				from: /^app\/tf-demo\/shared\//,
-				to: /^app\/tf-demo\/(?:(?:server|src|tooling|tests)\/|convex\/(?!_generated\/))/,
+					"`shared/` is the browser-backend contract and depends on no other tier (web ADR 0010).",
+				from: /^app\/web\/shared\//,
+				to: /^app\/web\/(?:(?:server|src|tooling|tests)\/|convex\/(?!_generated\/))/,
 			},
 			{
-				name: "tf-demo-shared-names-generated-types-only",
+				name: "web-shared-names-generated-types-only",
 				comment:
-					"`shared/` may name a generated Convex type such as `Id`, but loads no Convex code (tf-demo ADR 0010).",
-				from: /^app\/tf-demo\/shared\//,
-				to: /^app\/tf-demo\/convex\/_generated\//,
+					"`shared/` may name a generated Convex type such as `Id`, but loads no Convex code (web ADR 0010).",
+				from: /^app\/web\/shared\//,
+				to: /^app\/web\/convex\/_generated\//,
 				allowTypeOnly: true,
 			},
 			{
-				name: "tf-demo-dumdict-storage-implementation-is-private",
+				name: "web-dumdict-storage-implementation-is-private",
 				comment:
 					"Callers must choose the action-level or transaction-local Dumdict interface; its implementation folder is private.",
 				fromNot:
-					/^app\/tf-demo\/convex\/(?:dumdictStorage\/|model\/dumdictTransaction\.ts)/,
-				to: /^app\/tf-demo\/convex\/dumdictStorage\//,
+					/^app\/web\/convex\/(?:dumdictStorage\/|model\/dumdictTransaction\.ts)/,
+				to: /^app\/web\/convex\/dumdictStorage\//,
 			},
 			{
-				name: "tf-demo-notes-hide-their-internals",
+				name: "web-notes-hide-their-internals",
 				comment:
 					"Outside code, including tests, may use only the Notes root interface.",
-				fromNot: /^app\/tf-demo\/src\/notes\//,
-				to: /^app\/tf-demo\/src\/notes\/(?!index\.ts$)/,
+				fromNot: /^app\/web\/src\/notes\//,
+				to: /^app\/web\/src\/notes\/(?!index\.ts$)/,
 			},
 			{
-				name: "tf-demo-notes-universal-does-not-import-languages",
+				name: "web-notes-universal-does-not-import-languages",
 				comment:
 					"Universal Note rendering must not depend on a language module.",
-				from: /^app\/tf-demo\/src\/notes\/universal\//,
-				to: /^app\/tf-demo\/src\/notes\/(?!universal\/)[^/]+\//,
+				from: /^app\/web\/src\/notes\/universal\//,
+				to: /^app\/web\/src\/notes\/(?!universal\/)[^/]+\//,
 			},
 			{
-				name: "tf-demo-language-renderer-overrides-are-private",
+				name: "web-language-renderer-overrides-are-private",
 				comment:
 					"Private language renderer leaves may only be imported by their own language's registry.",
-				to: /^app\/tf-demo\/src\/notes\/([^/]+)\/block-renderer-overrides\//,
+				to: /^app\/web\/src\/notes\/([^/]+)\/block-renderer-overrides\//,
 				allow: (importer, target) => {
 					const language =
-						/^app\/tf-demo\/src\/notes\/([^/]+)\/block-renderer-overrides\//.exec(
+						/^app\/web\/src\/notes\/([^/]+)\/block-renderer-overrides\//.exec(
 							target,
 						)?.[1];
 					return (
 						language !== undefined &&
 						language !== "universal" &&
-						importer ===
-							`app/tf-demo/src/notes/${language}/registry.ts`
+						importer === `app/web/src/notes/${language}/registry.ts`
 					);
 				},
 			},
@@ -205,8 +204,8 @@ export const runtimeCorpusEntries = new Set([
 ]);
 const runtimeCorpusConsumers = [
 	/^battery\/dumdict\/src\//,
-	/^app\/tf-demo\/(?:convex|server)\//,
-	/^app\/tf-demo\/src\/(?!.*\.test\.tsx?$)/,
+	/^app\/web\/(?:convex|server)\//,
+	/^app\/web\/src\/(?!.*\.test\.tsx?$)/,
 	/^battery\/dumgen\/src\//,
 ];
 

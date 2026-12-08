@@ -48,10 +48,4 @@ export const ciGates = [
 		name: "dum-runtime",
 		args: ["bun", "tooling/dum-runtime-verification/verify.ts"],
 	},
-	{
-		// tf-demo's backend-free Playwright specs (its `playground` project).
-		// The Convex-backed specs stay local. Slow, so `validate` skips it.
-		name: "e2e",
-		args: ["bun", "run", "--cwd", "app/tf-demo", "test:e2e:playground"],
-	},
 ] as const;

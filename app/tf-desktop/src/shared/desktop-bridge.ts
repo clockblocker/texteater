@@ -19,7 +19,7 @@ export interface DesktopSettingsSnapshot {
 	readonly hasOpenaiApiKey: boolean;
 	readonly openaiKeySource: "stored" | "env" | "missing";
 	readonly knowledgeProduction: boolean;
-	readonly demoAdmin: boolean;
+	readonly localAdmin: boolean;
 	readonly inspection: boolean;
 	readonly clickCallDeadlineMs: string;
 }

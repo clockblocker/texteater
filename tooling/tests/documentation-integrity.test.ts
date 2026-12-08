@@ -51,7 +51,7 @@ function git(root: string, ...args: string[]): void {
 
 test("excludes package READMEs and produced artifacts from developer documentation", () => {
 	expect(isDeveloperDocumentationPath("README.md")).toBeTrue();
-	expect(isDeveloperDocumentationPath("app/tf-demo/README.md")).toBeTrue();
+	expect(isDeveloperDocumentationPath("app/web/README.md")).toBeTrue();
 	expect(
 		isDeveloperDocumentationPath(
 			"battery/dumgen/docs/research/evidence.md",
@@ -103,13 +103,13 @@ test("enforces canonical developer-documentation paths", () => {
 	expect(
 		auditAllowedPaths([
 			"README.md",
-			"app/tf-demo/README.md",
+			"app/web/README.md",
 			"battery/dumgen/GLOSSARY.md",
 			"docs/adr/0001-use-a-contract.md",
 			"docs/adr/de/0001-german-decision.md",
 			"battery/dumgen/docs/reference/prompt-contract.md",
 			"docs/runbooks/release.md",
-			"app/tf-demo/.agents/skills/convex-reviewer/SKILL.md",
+			"app/web/.agents/skills/convex-reviewer/SKILL.md",
 		]),
 	).toEqual([]);
 	expect(
@@ -158,7 +158,7 @@ test("reports misplaced Vision and protected reference files", () => {
 	expect(
 		auditProtectedPlacement([
 			"VISION.md",
-			"app/tf-demo/VISION.md",
+			"app/web/VISION.md",
 			"battery/dumgen/docs/persistent/VISION.md",
 			"battery/dumgen/docs/human-owned/policy.md",
 		]),
@@ -190,7 +190,7 @@ test("rejects coordination files but exempts functional agent instructions", () 
 	expect(
 		auditCoordinationFiles([
 			".agents/skills/code-review/SKILL.md",
-			"app/tf-demo/.agents/skills/convex-reviewer/SKILL.md",
+			"app/web/.agents/skills/convex-reviewer/SKILL.md",
 			"docs/reference/code-review-rubric.md",
 		]),
 	).toEqual([]);
@@ -374,7 +374,7 @@ test("scans code, tests and records under app, battery and tooling, skipping the
 	expect(
 		isAdrCitationScanPath("battery/dumcorpus/records/de/x.json"),
 	).toBeTrue();
-	expect(isAdrCitationScanPath("app/tf-demo/convex/schema.ts")).toBeTrue();
+	expect(isAdrCitationScanPath("app/web/convex/schema.ts")).toBeTrue();
 	expect(isAdrCitationScanPath("tooling/knip.ts")).toBeTrue();
 	expect(
 		isAdrCitationScanPath("battery/dumgen/docs/adr/0004-x.md"),

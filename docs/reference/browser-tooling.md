@@ -39,14 +39,14 @@ sleeping; and the runner keeps traces and can run in CI. When a poke finds
 behaviour worth keeping, turn it into a Playwright test.
 
 An app without a Playwright setup starts from
-`app/tf-demo/playwright.config.ts`.
+`app/web/playwright.config.ts`.
 
 Playwright is the repository's only browser-automation library. Puppeteer
 would duplicate it while driving only Chrome and offering no test runner.
 
-## Component tests in tf-demo
+## Component tests in `app/web`
 
-tf-demo tests a component one of three ways, cheapest first:
+`app/web` tests a component one of three ways, cheapest first:
 
 - **Static markup**: `renderToStaticMarkup` from `react-dom/server`, when the
   test only asserts what one render shows for some props or data.

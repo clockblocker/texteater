@@ -290,10 +290,10 @@ test("runtime code may load only dumcorpus/inventories, dumcorpus/inflection or 
 		kind: "battery",
 		name: "dumgen",
 	});
-	const tfDemo = await addWorkspace(root, {
+	const webApp = await addWorkspace(root, {
 		dependencies,
 		kind: "app",
-		name: "@texteater/tf-demo",
+		name: "@texteater/web",
 	});
 	const inventories =
 		'import { authoredFor } from "dumcorpus/inventories";\n';
@@ -306,7 +306,7 @@ test("runtime code may load only dumcorpus/inventories, dumcorpus/inflection or 
 	for (const [workspace, path] of [
 		[dumdict, "src/validation-semantics.ts"],
 		[dumgen, "src/resolve/grammar.ts"],
-		[tfDemo, "convex/persistence.ts"],
+		[webApp, "convex/persistence.ts"],
 	] as const)
 		await writeSource(
 			workspace,
@@ -319,15 +319,15 @@ test("runtime code may load only dumcorpus/inventories, dumcorpus/inflection or 
 		[dumgen, "lab/segmentation/harness/round.ts"],
 		[dumgen, "cli/evaluate.ts"],
 		[dumgen, "tests/resolve/prompts.test.ts"],
-		[tfDemo, "src/notes/render.test.ts"],
+		[webApp, "src/notes/render.test.ts"],
 	] as const)
 		await writeSource(workspace, path, gold);
 	for (const [workspace, path] of [
 		[dumdict, "src/index.ts"],
 		[dumgen, "src/knowledge/produce.ts"],
-		[tfDemo, "convex/schema.ts"],
-		[tfDemo, "server/session.ts"],
-		[tfDemo, "src/notes/render.ts"],
+		[webApp, "convex/schema.ts"],
+		[webApp, "server/session.ts"],
+		[webApp, "src/notes/render.ts"],
 	] as const)
 		await writeSource(workspace, path, gold);
 	await writeSource(
@@ -341,9 +341,9 @@ test("runtime code may load only dumcorpus/inventories, dumcorpus/inflection or 
 	expect(
 		issues.map(({ file, specifier }) => `${file} ${specifier}`).toSorted(),
 	).toEqual([
-		"app/tf-demo/convex/schema.ts dumcorpus",
-		"app/tf-demo/server/session.ts dumcorpus",
-		"app/tf-demo/src/notes/render.ts dumcorpus",
+		"app/web/convex/schema.ts dumcorpus",
+		"app/web/server/session.ts dumcorpus",
+		"app/web/src/notes/render.ts dumcorpus",
 		"battery/dumdict/src/index.ts dumcorpus",
 		"battery/dumgen/src/index.ts dumcorpus",
 		"battery/dumgen/src/index.ts dumcorpus/types",

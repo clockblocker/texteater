@@ -30,7 +30,7 @@ export interface ConvexEnvChange {
 const SETTINGS_FILENAME = "settings.json";
 
 const DEFAULT_LOCAL_FLAGS: Partial<Record<ConvexEnvKey, string>> = {
-	TF_DEMO_ADMIN: "1",
+	TF_ADMIN: "1",
 };
 
 export function readDotEnvFile(filePath: string): Record<string, string> {
@@ -85,7 +85,9 @@ export class DesktopSecretStore {
 			const { encrypted, entries } = parsed.data;
 			const decoded: Partial<Record<ConvexEnvKey, string>> = {};
 			for (const key of CONVEX_ENV_KEYS) {
-				const rawValue = entries[key];
+				const rawValue =
+					entries[key] ??
+					(key === "TF_ADMIN" ? entries.TF_DEMO_ADMIN : undefined);
 				if (rawValue === undefined) continue;
 				if (encrypted && SECRET_ENV_KEYS.has(key)) {
 					if (!this.#safeStorage.isEncryptionAvailable()) continue;
@@ -145,7 +147,14 @@ export class DesktopSecretStore {
 		const resolved: Partial<Record<ConvexEnvKey, string>> = {};
 		for (const key of CONVEX_ENV_KEYS) {
 			const candidate =
-				this.#processEnv[key] ?? userDotEnv[key] ?? bundledEnv[key];
+				this.#processEnv[key] ??
+				userDotEnv[key] ??
+				bundledEnv[key] ??
+				(key === "TF_ADMIN"
+					? (this.#processEnv.TF_DEMO_ADMIN ??
+						userDotEnv.TF_DEMO_ADMIN ??
+						bundledEnv.TF_DEMO_ADMIN)
+					: undefined);
 			if (candidate !== undefined && candidate.trim() !== "") {
 				resolved[key] = candidate.trim();
 			}
@@ -208,7 +217,7 @@ export class DesktopSecretStore {
 		}
 
 		next.TF_KNOWLEDGE_PRODUCTION = payload.knowledgeProduction ? "1" : "";
-		next.TF_DEMO_ADMIN = payload.demoAdmin ? "1" : "";
+		next.TF_ADMIN = payload.localAdmin ? "1" : "";
 		next.TF_INSPECTION = payload.inspection ? "1" : "";
 
 		const deadline = payload.clickCallDeadlineMs?.trim() ?? "";
@@ -243,7 +252,7 @@ export class DesktopSecretStore {
 			hasOpenaiApiKey: openaiKeySource !== "missing",
 			openaiKeySource,
 			knowledgeProduction: effective.TF_KNOWLEDGE_PRODUCTION === "1",
-			demoAdmin: effective.TF_DEMO_ADMIN === "1",
+			localAdmin: effective.TF_ADMIN === "1",
 			inspection: effective.TF_INSPECTION === "1",
 			clickCallDeadlineMs: effective.CLICK_CALL_DEADLINE_MS ?? "",
 		};

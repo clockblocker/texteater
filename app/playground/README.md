@@ -1,13 +1,13 @@
 # Playground
 
-Small visual demos of layout concepts for the tf-demo layout redesign
+Small visual demos of layout concepts for the Textfresser web app
 (#1166). Each demo shows one idea on shared fake data, so concepts can be
 judged by looking at them. Static fixtures only: no Convex, no backend.
 The playground shows only directions still alive: when #1166 rejects a
 direction, its demo or variant is deleted, and git keeps it.
 
-This app is separate from tf-demo's internal dev Playground sidebar and its
-`test:e2e:playground` suite. Turbo filters name it `@texteater/playground`.
+This app is a standalone sandbox separate from `@texteater/web`. Turbo filters
+name it `@texteater/playground`.
 
 ## Run
 
@@ -118,7 +118,7 @@ together.
   one Card. When collapsed, only its tail is shown: emoji and caption.
 - `<CardStack cards frontIndex? onFront? onLinkClick? className? />` shows
   the front Card in full and the Cards behind it as tails above it, like
-  tf-demo's Deck. Cards after `frontIndex` are hidden. Clicking a tail calls
+  Textfresser's Deck. Cards after `frontIndex` are hidden. Clicking a tail calls
   `onFront(index)`. Cards enter and move with Motion layout animations.
 - `<CardSkeleton kind collapsed? />` is a Card that hasn't arrived yet.
 - `useFakeResolution(word | string | null, delaysMs?)` reveals the Cards one

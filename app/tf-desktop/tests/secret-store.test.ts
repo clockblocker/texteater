@@ -34,7 +34,7 @@ describe("DesktopSecretStore", () => {
 				typesafeApiKey: "ts_live_123",
 				openaiApiKey: "sk_live_456",
 				knowledgeProduction: true,
-				demoAdmin: true,
+				localAdmin: true,
 				inspection: false,
 				clickCallDeadlineMs: "20000",
 			});
@@ -55,7 +55,7 @@ describe("DesktopSecretStore", () => {
 				{ name: "TF_SEGMENT_PROPOSER_MODEL", value: null },
 				{ name: "TF_SEGMENT_PROPOSER_EFFORT", value: null },
 				{ name: "TF_LUNA_AHEAD", value: null },
-				{ name: "TF_DEMO_ADMIN", value: "1" },
+				{ name: "TF_ADMIN", value: "1" },
 				{ name: "TF_INSPECTION", value: null },
 			]);
 
@@ -88,12 +88,12 @@ describe("DesktopSecretStore", () => {
 			const initial = store.buildSnapshot("http://127.0.0.1:41234");
 			expect(initial.typesafeKeySource).toBe("env");
 			expect(initial.openaiKeySource).toBe("env");
-			expect(initial.demoAdmin).toBe(true);
+			expect(initial.localAdmin).toBe(true);
 
 			store.applySettingsUpdate({
 				clearTypesafeApiKey: true,
 				knowledgeProduction: false,
-				demoAdmin: false,
+				localAdmin: false,
 				inspection: false,
 			});
 
@@ -153,14 +153,14 @@ describe("DesktopSecretStore", () => {
 				{ name: "TF_SEGMENT_PROPOSER_MODEL", value: "gpt-6-sol" },
 				{ name: "TF_SEGMENT_PROPOSER_EFFORT", value: "low" },
 				{ name: "TF_LUNA_AHEAD", value: null },
-				{ name: "TF_DEMO_ADMIN", value: "1" },
+				{ name: "TF_ADMIN", value: "1" },
 				{ name: "TF_INSPECTION", value: null },
 			]);
 
 			store.applySettingsUpdate({
 				clearTypesafeApiKey: true,
 				knowledgeProduction: false,
-				demoAdmin: true,
+				localAdmin: true,
 				inspection: false,
 			});
 			const cleared = store.buildSnapshot("http://127.0.0.1:41234");

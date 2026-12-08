@@ -66,7 +66,7 @@ function isRegularFile(filePath: string): boolean {
 
 /**
  * Resolves a `texteater://app/...` URL to a static file inside `rendererRoot`,
- * falling back to `index.html` for path-based SPA routes (tf-demo ADR 0015).
+ * falling back to `index.html` for path-based SPA routes (web ADR 0015).
  */
 export function resolveStaticAssetPath(
 	rendererRoot: string,

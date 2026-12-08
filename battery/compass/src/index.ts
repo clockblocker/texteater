@@ -35,15 +35,12 @@ export {
 	returnBandIn,
 	sameBoxes,
 	sheetZ,
-	sideOf,
-	spawnSize,
 	Z,
 } from "./geometry";
 export type {
 	Cover,
 	DealtCard,
 	Deck,
-	Edge,
 	HeldHome,
 	LayoutNode,
 	PaneNode,
@@ -65,7 +62,6 @@ export {
 	panesOf,
 	restingCards,
 	sheetsOf,
-	splitBeside,
 	updatePane,
 	workspaceReducer,
 } from "./model";

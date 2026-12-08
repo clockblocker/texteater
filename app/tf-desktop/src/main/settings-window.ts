@@ -187,8 +187,8 @@ export function buildSettingsHtml(): string {
         Enable knowledge production (TF_KNOWLEDGE_PRODUCTION=1)
       </label>
       <label class="toggle-row">
-        <input id="demo-admin" type="checkbox" />
-        Enable local wipe / reset controls (TF_DEMO_ADMIN=1)
+        <input id="local-admin" type="checkbox" />
+        Enable local data reset controls (TF_ADMIN=1)
       </label>
       <label class="toggle-row">
         <input id="inspection" type="checkbox" />
