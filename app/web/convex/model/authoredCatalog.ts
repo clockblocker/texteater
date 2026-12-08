@@ -3,7 +3,14 @@ import {
 	lemmaIdentityKey,
 	readingIdentityKey,
 } from "../../server/linguisticIdentity";
+import {
+	definiteArticleComponentKey,
+	SUBJECT_EXPLETIVE_ES_COMPONENT_KEY,
+} from "../../shared/languages/de";
+import { sharedLanguageAdapter } from "../../shared/languages/registry";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+
+export { definiteArticleComponentKey, SUBJECT_EXPLETIVE_ES_COMPONENT_KEY };
 
 export type AuthoredCatalogReading = {
 	readonly readingKey: string;
@@ -75,8 +82,10 @@ export function normalizeFusionForm(
 	language: string,
 	spelling: string,
 ): string {
-	const lowered = spelling.toLocaleLowerCase(language);
-	return language === "nl" ? lowered.replace(/[’‘´`]/gu, "'") : lowered;
+	const adapter = sharedLanguageAdapter(language);
+	return adapter
+		? adapter.normalizeFusionForm(spelling)
+		: spelling.toLocaleLowerCase(language);
 }
 
 /** Language-dispatched fallback one-liner when a fusion is not a closed reviewed entry. */
@@ -84,69 +93,24 @@ export function formatFusionFallback(
 	language: string,
 	fusion: AuthoredFusionInput,
 ): string | null {
+	const adapter = sharedLanguageAdapter(language);
+	if (!adapter) return null;
 	const joined = fusion.components.map(({ surface }) => surface).join(" ");
-	switch (language) {
-		case "de":
-			return `„${fusion.spelling}“ ist „${joined}“.`;
-		case "nl":
-			return `‘${fusion.spelling}’ is ‘${joined}’.`;
-		default:
-			return null;
-	}
-}
-
-export function definiteArticleComponentKey(cell: {
-	readonly case: string;
-	readonly number: string;
-	readonly gender: string | null;
-}): string {
-	return `de:det:${cell.case}|${cell.number}|${cell.gender ?? ""}`;
-}
-
-export const SUBJECT_EXPLETIVE_ES_COMPONENT_KEY =
-	"de:pron:subject-expletive-es";
-
-function inflectionalBagOf(
-	surface: Dumling.Surface,
-): Readonly<Record<string, unknown>> | null {
-	if (!("inflectionalFeatures" in surface) || !surface.inflectionalFeatures)
-		return null;
-	return surface.inflectionalFeatures as Readonly<Record<string, unknown>>;
+	return adapter.formatFusionFallback(fusion.spelling, joined);
 }
 
 /**
- * Pure key derivation for `deriveGrammaticalComponent`: identifies whether a
- * German Surface implies a reviewed definite article cell (`die Schweiz`) or
- * the subject expletive `es`, without importing any inventory data.
+ * Pure key derivation for `deriveGrammaticalComponent`: delegates to the
+ * language's `SharedLanguageAdapter` without importing any inventory data.
  */
 export function grammaticalComponentKey(
 	surface: Dumling.Surface,
 ): string | null {
-	if (surface.language !== "de" || surface.lemma.family !== "Lexeme")
-		return null;
-	const bag = inflectionalBagOf(surface);
-	if (surface.lemma.kind === "PROPN") {
-		const core: Readonly<Record<string, unknown>> =
-			surface.lemma.coreFeatures;
-		if (core.article !== "Definite" || !bag?.case) return null;
-		if (typeof bag.case !== "string")
-			throw new Error("An article needs its name's one case.");
-		if (typeof bag.number !== "string")
-			throw new Error("An article needs its name's number.");
-		return definiteArticleComponentKey({
-			case: bag.case,
-			number: bag.number,
-			gender:
-				bag.number === "Plur"
-					? null
-					: typeof core.gender === "string"
-						? core.gender
-						: null,
-		});
-	}
-	return bag?.expletive === "Subject"
-		? SUBJECT_EXPLETIVE_ES_COMPONENT_KEY
-		: null;
+	return (
+		sharedLanguageAdapter(surface.language)?.grammaticalComponentKey?.(
+			surface,
+		) ?? null
+	);
 }
 
 function tryReadingKey(reading: unknown): string | null {

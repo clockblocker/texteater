@@ -1,33 +1,37 @@
-import { DE_RENDERER_REGISTRY } from "./de/registry";
-import { RENDERER_REGISTRY } from "./renderer-registry";
+import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
+import { DE_RENDERER_OVERRIDES } from "./de/overrides";
+import { NL_RENDERER_OVERRIDES } from "./nl/overrides";
+import { LANGUAGE_RENDERER_OVERRIDES } from "./renderer-registry";
 import type {
 	NoteBlockRenderer,
 	ReadingRenderContext,
 } from "./universal/blocks/renderer";
-import type { RendererRegistry } from "./universal/blocks/renderer-registry";
+import type {
+	LanguageRendererOverrides,
+	RendererRegistry,
+} from "./universal/blocks/renderer-registry";
 import { DefaultReadingHeadingRenderer } from "./universal/blocks/renderers/reading/heading/default";
 
-DE_RENDERER_REGISTRY satisfies RendererRegistry<"de">;
-RENDERER_REGISTRY satisfies RendererRegistry;
+DE_RENDERER_OVERRIDES satisfies LanguageRendererOverrides<"de">;
+NL_RENDERER_OVERRIDES satisfies LanguageRendererOverrides<"nl">;
+LANGUAGE_RENDERER_OVERRIDES satisfies {
+	readonly [L in SupportedTargetLanguage]: LanguageRendererOverrides<L>;
+};
 
-type RegistryWithoutGerman = Omit<typeof RENDERER_REGISTRY, "de">;
-declare const registryWithoutGerman: RegistryWithoutGerman;
-// @ts-expect-error Every supported language must own a registry.
-const missingLanguage: RendererRegistry = registryWithoutGerman;
+type OverridesWithoutGerman = Omit<typeof LANGUAGE_RENDERER_OVERRIDES, "de">;
+declare const overridesWithoutGerman: OverridesWithoutGerman;
+// @ts-expect-error Every supported language must own an overrides entry.
+const missingLanguage: {
+	readonly [L in SupportedTargetLanguage]: LanguageRendererOverrides<L>;
+} = overridesWithoutGerman;
 void missingLanguage;
 
-type GermanRegistryWithoutShadow = Omit<typeof DE_RENDERER_REGISTRY, "Shadow">;
-declare const germanRegistryWithoutShadow: GermanRegistryWithoutShadow;
-// @ts-expect-error Every Note kind must be deliberately registered.
-const missingNoteKind: RendererRegistry<"de"> = germanRegistryWithoutShadow;
-void missingNoteKind;
-
-DE_RENDERER_REGISTRY.Reading.Lexeme satisfies RendererRegistry<
+DE_RENDERER_OVERRIDES.Reading.Lexeme satisfies RendererRegistry<
 	"de",
 	"Reading",
 	"Lexeme"
 >;
-DE_RENDERER_REGISTRY.Reading.Lexeme.VERB satisfies RendererRegistry<
+DE_RENDERER_OVERRIDES.Reading.Lexeme.VERB satisfies RendererRegistry<
 	"de",
 	"Reading",
 	"Lexeme",
@@ -40,7 +44,7 @@ DefaultReadingHeadingRenderer satisfies NoteBlockRenderer<
 	"Lexeme",
 	"NOUN"
 >;
-DE_RENDERER_REGISTRY.Reading.Lexeme.VERB.Heading satisfies NoteBlockRenderer<
+DE_RENDERER_OVERRIDES.Reading.Lexeme.VERB.Heading satisfies NoteBlockRenderer<
 	"de",
 	"Reading",
 	"Lexeme",

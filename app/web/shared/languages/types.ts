@@ -1,0 +1,62 @@
+import type * as Dumling from "dumling/types";
+import type { GrammaticalGender } from "../grammatical-gender";
+import type { SupportedTargetLanguage } from "../supported-target-language";
+
+/**
+ * Single isolate-safe language seam for `app/tf-demo` (#1386). Every
+ * supported target language registers one adapter in
+ * `shared/languages/registry.ts` (`satisfies { [L in SupportedTargetLanguage]: SharedLanguageAdapter<L> }`),
+ * replacing scattered `"de"` / `"nl"` branches across `shared/`, `server/`,
+ * and `convex/`.
+ *
+ * Must stay free of `dumcorpus/inventories` and Node/DOM imports so Convex V8
+ * isolates, server helpers, and browser UI can all import it safely.
+ */
+export type SharedLanguageAdapter<
+	L extends SupportedTargetLanguage = SupportedTargetLanguage,
+> = {
+	readonly language: L;
+	/** Case-folds a word according to the language's orthography (e.g. Dutch `ĳ` → `ij`). */
+	readonly foldWord: (word: string) => string;
+	/** Overt subject expletive pronoun held inside a finite verb's Surface (`es`, `het`), or null. */
+	readonly expletivePronoun: string | null;
+	/** Lexical reflexive pronoun cited on reflexive verbs (`sich`, `zich`), or null. */
+	readonly reflexivePronoun: string | null;
+	/** Whether plural inflection neutralizes grammatical gender (German/Dutch: true). */
+	readonly neutralizesGenderInPlural: boolean;
+	/** Definite article prepended to single-gender Lexeme/NOUN citations for spoken TTS. */
+	readonly nounArticleByGender: {
+		readonly [G in GrammaticalGender]?: string;
+	};
+	/** Regex matching a leading definite article already printed on a citation. */
+	readonly leadingArticlePattern: RegExp;
+	/** YouGlish language path segment (`german`, `dutch`, ...). */
+	readonly youglishLanguageName: string;
+	/** Leading article / reflexive prefixes stripped when constructing a YouGlish search term. */
+	readonly youglishLeadingPrefix: RegExp;
+	/** Normalizes a fused spelling for `authoredCatalogFusions` lookup. */
+	readonly normalizeFusionForm: (spelling: string) => string;
+	/** Builds the fallback Fusion Block one-liner when a fusion is not a closed catalog entry. */
+	readonly formatFusionFallback: (
+		spelling: string,
+		componentsJoined: string,
+	) => string;
+	/** `Accept-Language` header sent when fetching YouTube watch pages for this language. */
+	readonly youtubeAcceptLanguage: string;
+	/** Two-letter YouTube Innertube `gl` country code (`DE`, `NL`, ...). */
+	readonly youtubeCountryCode: string;
+	/**
+	 * Optional pure key derivation for `AuthoredCatalogPort.deriveGrammaticalComponent`:
+	 * maps a Surface that implies a reviewed grammatical component (e.g. German
+	 * definite-article proper nouns or subject expletive `es`) to its catalog key.
+	 */
+	readonly grammaticalComponentKey?: (
+		surface: Dumling.Surface,
+	) => string | null;
+};
+
+export function defineSharedLanguageAdapter<
+	const L extends SupportedTargetLanguage,
+>(adapter: SharedLanguageAdapter<L>): SharedLanguageAdapter<L> {
+	return adapter;
+}

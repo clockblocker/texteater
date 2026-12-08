@@ -1,25 +1,33 @@
-import type { ReactElement } from "react";
-
 import {
 	isSupportedTargetLanguage,
 	type SupportedTargetLanguage,
 } from "../../shared/supported-target-language";
 import { germanCitation } from "./de/citation";
-import { DE_RENDERER_REGISTRY } from "./de/registry";
+import { DE_RENDERER_OVERRIDES } from "./de/overrides";
 import { dutchCitation } from "./nl/citation";
-import { NL_RENDERER_REGISTRY } from "./nl/registry";
+import { NL_RENDERER_OVERRIDES } from "./nl/overrides";
 import {
 	bareCitation,
 	type CitationPresenter,
 } from "./universal/blocks/citation";
-import type { NoteBlockKind } from "./universal/blocks/kind";
-import type { RendererRegistry } from "./universal/blocks/renderer-registry";
+import {
+	type AnyBlockMap,
+	type LanguageRendererOverrides,
+	resolveLanguageBlockMap,
+} from "./universal/blocks/renderer-registry";
 import type { NoteCoordinates } from "./universal/note/data";
 
-export const RENDERER_REGISTRY = {
-	de: DE_RENDERER_REGISTRY,
-	nl: NL_RENDERER_REGISTRY,
-} satisfies RendererRegistry;
+/**
+ * Exhaustive registry of sparse per-language Note renderer overrides.
+ * Universal defaults per NoteKind and Dumrel route capability are derived in
+ * `resolveLanguageBlockMap` (#1386).
+ */
+export const LANGUAGE_RENDERER_OVERRIDES = {
+	de: DE_RENDERER_OVERRIDES,
+	nl: NL_RENDERER_OVERRIDES,
+} satisfies {
+	readonly [L in SupportedTargetLanguage]: LanguageRendererOverrides<L>;
+};
 
 /** How each language prints a Reading's Citation (ADR 0052). */
 const CITATION_PRESENTERS = {
@@ -33,24 +41,17 @@ export function citationFor(language: string): CitationPresenter {
 		: bareCitation;
 }
 
-export type RegisteredBlockMap = Partial<
-	Record<NoteBlockKind, (context: never) => ReactElement | null>
->;
+export type RegisteredBlockMap = AnyBlockMap;
 
 export function registeredBlockMap(
 	coordinates: NoteCoordinates,
 ): RegisteredBlockMap | null {
-	const { language, noteKind, family, kind } = coordinates;
+	const { language } = coordinates;
 	if (!isSupportedTargetLanguage(language)) return null;
-	const noteRegistry = RENDERER_REGISTRY[language][noteKind];
-	if (noteKind === "Surface") return noteRegistry as RegisteredBlockMap;
-	if (!family || !kind) return null;
-	return (
-		(
-			noteRegistry as Record<
-				string,
-				Record<string, RegisteredBlockMap> | undefined
-			>
-		)[family]?.[kind] ?? null
+	return resolveLanguageBlockMap(
+		{ ...coordinates, language },
+		LANGUAGE_RENDERER_OVERRIDES[language] as LanguageRendererOverrides<
+			typeof language
+		>,
 	);
 }

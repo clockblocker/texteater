@@ -1,69 +1,17 @@
 import {
-	authoredRealizations,
-	dutchCorePrepositions,
-	dutchInventory,
-	germanGovernablePrepositions,
-} from "dumcorpus/inventories";
+	isSupportedTargetLanguage,
+	type SupportedTargetLanguage,
+} from "../../../../../../shared/supported-target-language";
+import { GERMAN_PHRASE_OPENERS } from "../../../../de/phrase-openers";
+import { DUTCH_PHRASE_OPENERS } from "../../../../nl/phrase-openers";
+import type { PhraseOpeners } from "./phrase-openers-types";
 
-/** Determiners that open a noun phrase and never stand for one alone. */
-const OPENING_DETERMINER_TYPES = new Set(["Art", "Dem", "Prs", "Neg"]);
+export type { PhraseOpeners };
 
-/** The words that open a phrase in one language, lowercase. */
-export type PhraseOpeners = {
-	readonly determiners: ReadonlySet<string>;
-	readonly prepositions: ReadonlySet<string>;
-};
-
-const GERMAN_PHRASE_OPENERS: PhraseOpeners = {
-	determiners: new Set(
-		authoredRealizations.flatMap(({ member, spelled }) => {
-			const { lemma } = member;
-			if (
-				lemma.language !== "de" ||
-				lemma.kind !== "DET" ||
-				!("pronType" in lemma.coreFeatures)
-			) {
-				return [];
-			}
-			const { pronType } = lemma.coreFeatures;
-			return typeof pronType === "string" &&
-				OPENING_DETERMINER_TYPES.has(pronType)
-				? [spelled.toLowerCase()]
-				: [];
-		}),
-	),
-	prepositions: new Set(germanGovernablePrepositions),
-};
-
-const DUTCH_PHRASE_OPENERS: PhraseOpeners = {
-	determiners: new Set([
-		...dutchInventory.members.flatMap(({ lemma }) => {
-			if (lemma.kind !== "DET" || !("pronType" in lemma.coreFeatures)) {
-				return [];
-			}
-			const { pronType } = lemma.coreFeatures;
-			return typeof pronType === "string" &&
-				OPENING_DETERMINER_TYPES.has(pronType)
-				? [lemma.canonicalForm.toLocaleLowerCase("nl")]
-				: [];
-		}),
-		"onze",
-		"je",
-		"zo'n",
-		"zo’n",
-		"'t",
-		"’t",
-		"'n",
-		"’n",
-		"m'n",
-		"m’n",
-		"z'n",
-		"z’n",
-		"d'r",
-		"d’r",
-	]),
-	prepositions: new Set(dutchCorePrepositions),
-};
+const PHRASE_OPENERS = {
+	de: GERMAN_PHRASE_OPENERS,
+	nl: DUTCH_PHRASE_OPENERS,
+} satisfies Record<SupportedTargetLanguage, PhraseOpeners>;
 
 const NONE: PhraseOpeners = {
 	determiners: new Set(),
@@ -77,7 +25,7 @@ const NONE: PhraseOpeners = {
  * cuts right after a determiner. A language without an inventory has none.
  */
 export function phraseOpenersFor(language: string): PhraseOpeners {
-	if (language === "de") return GERMAN_PHRASE_OPENERS;
-	if (language === "nl") return DUTCH_PHRASE_OPENERS;
-	return NONE;
+	return isSupportedTargetLanguage(language)
+		? PHRASE_OPENERS[language]
+		: NONE;
 }

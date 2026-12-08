@@ -18,7 +18,10 @@ import {
 	planYoutubeTranscript,
 } from "../server/youtubeTranscript";
 import { submittedLink } from "../shared/submitted-link";
-import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
+import {
+	isSupportedTargetLanguage,
+	SCROLL_TARGET_LANGUAGE,
+} from "../shared/supported-target-language";
 import { extractYoutubeVideoId } from "../shared/youtube";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
@@ -297,8 +300,11 @@ export const submitLink = action({
 	handler: async (ctx, args): Promise<SubmitLinkActionResult> => {
 		const language = args.language ?? SCROLL_TARGET_LANGUAGE;
 		const unsupported = unsupportedLanguageMessage(language);
-		if (unsupported !== undefined)
-			return { status: "Rejected", message: unsupported };
+		if (unsupported !== undefined || !isSupportedTargetLanguage(language))
+			return {
+				status: "Rejected",
+				message: unsupported ?? "Unsupported language.",
+			};
 		const link = submittedLink(args.link);
 		if (link === undefined)
 			return { status: "Rejected", message: LINK_REJECTED_MESSAGE };
@@ -307,7 +313,7 @@ export const submitLink = action({
 			return importYoutubeLink(ctx, {
 				videoId,
 				visitorId: args.visitorId,
-				language: language === "nl" ? "nl" : "de",
+				language,
 			});
 		}
 		const submission = {

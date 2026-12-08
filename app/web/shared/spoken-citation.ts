@@ -1,6 +1,12 @@
-import { coreGender, type GrammaticalGender } from "./grammatical-gender";
+import { coreGender } from "./grammatical-gender";
+import {
+	SHARED_LANGUAGE_ADAPTERS,
+	sharedLanguageAdapter,
+} from "./languages/registry";
+import { SUPPORTED_TARGET_LANGUAGE_VALUES } from "./supported-target-language";
 
-const TTS_LANGUAGES = ["de", "nl", "he"] as const;
+const TTS_LANGUAGES = [...SUPPORTED_TARGET_LANGUAGE_VALUES, "he"] as const;
+const TTS_LANGUAGE_SET: ReadonlySet<string> = new Set(TTS_LANGUAGES);
 
 export type TtsLanguage = (typeof TTS_LANGUAGES)[number];
 
@@ -8,7 +14,7 @@ export type TtsScope = "citation" | "sentence";
 
 /** Whether `language` supports shared TTS audio synthesis and YouGlish lookup. */
 export function isTtsLanguage(language: string): language is TtsLanguage {
-	return language === "de" || language === "nl" || language === "he";
+	return TTS_LANGUAGE_SET.has(language);
 }
 
 /** Trims and collapses whitespace so equivalent spoken strings share one cache key. */
@@ -33,40 +39,26 @@ export type SpokenCitationLemma = {
 	readonly coreFeatures: unknown;
 };
 
-const GERMAN_ARTICLES: Readonly<Partial<Record<GrammaticalGender, string>>> = {
-	Masc: "der",
-	Fem: "die",
-	Neut: "das",
-};
+const REFLEXIVE_PRONOUNS = Object.values(SHARED_LANGUAGE_ADAPTERS).flatMap(
+	(adapter) => (adapter.reflexivePronoun ? [adapter.reflexivePronoun] : []),
+);
 
-const DUTCH_ARTICLES: Readonly<Partial<Record<GrammaticalGender, string>>> = {
-	Com: "de",
-	Neut: "het",
-};
+const OPTIONAL_REFLEXIVE_PARENS = new RegExp(
+	`\\(\\s*(${REFLEXIVE_PRONOUNS.join("|")})\\s*\\)`,
+	"gi",
+);
 
-const GERMAN_LEADING_ARTICLE = /^(?:der|die|das)(?:\/(?:der|die|das))?\s+/i;
-const DUTCH_LEADING_ARTICLE = /^(?:de|het)(?:\/(?:de|het))?\s+/i;
-const OPTIONAL_REFLEXIVE_PARENS = /\(\s*(sich|zich)\s*\)/gi;
-
-const YOUGLISH_LANGUAGE_NAMES: Readonly<Record<TtsLanguage, string>> = {
-	de: "german",
-	nl: "dutch",
+const EXTRA_YOUGLISH_LANGUAGE_NAMES: Readonly<Record<string, string>> = {
 	he: "hebrew",
-};
-
-const YOUGLISH_LEADING_PREFIXES: Readonly<
-	Partial<Record<TtsLanguage, RegExp>>
-> = {
-	de: /^(?:(?:der|die|das)(?:\/(?:der|die|das))?|\(sich\)|sich)\s+/i,
-	nl: /^(?:(?:de|het)(?:\/(?:de|het))?|\(zich\)|zich)\s+/i,
 };
 
 /**
  * Turns a printed Note Citation into natural spoken text for TTS:
  * - strips separable-prefix bars (`auf|passen` -> `aufpassen`)
  * - unwraps optional reflexive parentheses (`(sich) erinnern` -> `sich erinnern`)
- * - prepends the definite article for single-gender German/Dutch `Lexeme/NOUN`
- *   readings without double-prepending when already present.
+ * - prepends the definite article for single-gender `Lexeme/NOUN` readings
+ *   according to the language's adapter, without double-prepending when
+ *   already present.
  */
 export function spokenCitationFor(
 	lemma: SpokenCitationLemma,
@@ -83,16 +75,10 @@ export function spokenCitationFor(
 	const gender = coreGender(lemma);
 	if (!gender) return cleaned;
 
-	if (lemma.language === "de") {
-		const article = GERMAN_ARTICLES[gender];
-		if (article && !GERMAN_LEADING_ARTICLE.test(cleaned)) {
-			return `${article} ${cleaned}`;
-		}
-	} else if (lemma.language === "nl") {
-		const article = DUTCH_ARTICLES[gender];
-		if (article && !DUTCH_LEADING_ARTICLE.test(cleaned)) {
-			return `${article} ${cleaned}`;
-		}
+	const adapter = sharedLanguageAdapter(lemma.language);
+	const article = adapter?.nounArticleByGender[gender];
+	if (article && adapter && !adapter.leadingArticlePattern.test(cleaned)) {
+		return `${article} ${cleaned}`;
 	}
 
 	return cleaned;
@@ -104,7 +90,8 @@ export function spokenCitationFor(
  */
 function youglishQuery(citationText: string, language: TtsLanguage): string {
 	let query = normalizeTtsText(citationText.replaceAll("|", ""));
-	const leadingPrefix = YOUGLISH_LEADING_PREFIXES[language];
+	const leadingPrefix =
+		sharedLanguageAdapter(language)?.youglishLeadingPrefix;
 	if (leadingPrefix) {
 		for (;;) {
 			const next = query.replace(leadingPrefix, "").trim();
@@ -121,7 +108,11 @@ export function youglishHref(
 	language: TtsLanguage,
 ): string {
 	const query = youglishQuery(citationText, language);
-	return `https://youglish.com/pronounce/${encodeURIComponent(query)}/${YOUGLISH_LANGUAGE_NAMES[language]}`;
+	const languageName =
+		sharedLanguageAdapter(language)?.youglishLanguageName ??
+		EXTRA_YOUGLISH_LANGUAGE_NAMES[language] ??
+		language;
+	return `https://youglish.com/pronounce/${encodeURIComponent(query)}/${languageName}`;
 }
 
 /** Accessible name for the YouGlish pronunciation link (`Hear Komma on YouGlish`). */

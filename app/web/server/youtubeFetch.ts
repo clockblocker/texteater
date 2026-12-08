@@ -1,3 +1,4 @@
+import { requireSharedLanguageAdapter } from "../shared/languages/registry";
 import {
 	isSupportedTargetLanguage,
 	type SupportedTargetLanguage,
@@ -394,9 +395,8 @@ async function fetchWatchPage(
 				headers: {
 					"User-Agent": WEB_USER_AGENT,
 					"Accept-Language":
-						requestedLanguage === "nl"
-							? "nl-NL,nl;q=0.9,en;q=0.8"
-							: "de-DE,de;q=0.9,en;q=0.8",
+						requireSharedLanguageAdapter(requestedLanguage)
+							.youtubeAcceptLanguage,
 				},
 				signal,
 			},
@@ -452,7 +452,9 @@ async function tryInnertubeClient(params: {
 							clientName: params.client.name,
 							clientVersion: params.client.version,
 							hl: params.requestedLanguage,
-							gl: params.requestedLanguage === "nl" ? "NL" : "DE",
+							gl: requireSharedLanguageAdapter(
+								params.requestedLanguage,
+							).youtubeCountryCode,
 							...(params.visitorData
 								? { visitorData: params.visitorData }
 								: {}),

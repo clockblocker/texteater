@@ -3,6 +3,7 @@ import {
 	GRAMMATICAL_GENDERS,
 	type GrammaticalGender,
 } from "./grammatical-gender";
+import { sharedLanguageAdapter } from "./languages/registry";
 import { SCROLL_TARGET_LANGUAGE } from "./supported-target-language";
 
 /**
@@ -119,8 +120,10 @@ const WORD = /[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu;
 /** A form's words, case-folded for `language`, without punctuation or `…` gaps. */
 function wordsOf(form: string, language: string): string[] {
 	const locale = language || SCROLL_TARGET_LANGUAGE;
-	const lowered = form.toLocaleLowerCase(locale);
-	const folded = locale === "nl" ? lowered.replace(/ĳ/gu, "ij") : lowered;
+	const adapter = sharedLanguageAdapter(locale);
+	const folded = adapter
+		? adapter.foldWord(form)
+		: form.toLocaleLowerCase(locale);
 	return folded.match(WORD) ?? [];
 }
 
@@ -225,11 +228,10 @@ export function formFeatures(surface: {
  * (de/ADR-0003, nl/ADR-0001, #1293).
  */
 function holdsExpletive(normalizedSurface: string, language: string): boolean {
-	if (language === "de")
-		return wordsOf(normalizedSurface, language).includes("es");
-	if (language === "nl")
-		return wordsOf(normalizedSurface, language).includes("het");
-	return false;
+	const expletive = sharedLanguageAdapter(language)?.expletivePronoun;
+	return expletive !== null && expletive !== undefined
+		? wordsOf(normalizedSurface, language).includes(expletive)
+		: false;
 }
 
 function inflectionOf(
@@ -240,9 +242,10 @@ function inflectionOf(
 ): FormFeatures {
 	const plural = features.number === "Plur";
 	const cases = valuesOf(features.case, ["Nom", "Acc", "Dat", "Gen", "Par"]);
-	// German and Dutch neutralize gender in the plural; languages like Hebrew keep gender on plurals.
+	const neutralizesPluralGender =
+		sharedLanguageAdapter(language)?.neutralizesGenderInPlural ?? false;
 	const genders =
-		(language === "de" || language === "nl") && plural
+		neutralizesPluralGender && plural
 			? []
 			: valuesOf(features.gender, GRAMMATICAL_GENDERS);
 	const declension = ({
