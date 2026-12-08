@@ -15,23 +15,46 @@ import { operations } from "../../src/operations.js";
 import type { JevAsk, JevRequest } from "../../src/segment/jev.js";
 import { liveOver } from "../live-over.js";
 
+type FakeGateAnswer = {
+	readonly needsContext: number;
+	readonly depth?: number;
+	readonly irony?: number;
+};
+
 function fakeJev(
-	probability: number | Error | ((request: JevRequest) => number | Error),
+	decision:
+		| FakeGateAnswer
+		| Error
+		| ((request: JevRequest) => FakeGateAnswer | Error),
 ) {
 	const sent: JevRequest[] = [];
 	const ask: JevAsk = async (request) => {
 		sent.push(request);
 		const value =
-			typeof probability === "function"
-				? probability(request)
-				: probability;
+			typeof decision === "function" ? decision(request) : decision;
 		if (value instanceof Error) throw value;
+		const depth = value.depth ?? 2.0;
+		const irony = value.irony ?? 0.2;
 		return {
 			model: request.model,
 			answers: {
-				needs_context: { type: "noul", noul: value },
+				needs_context: { type: "noul", noul: value.needsContext },
+				depth: {
+					type: "score",
+					score: depth,
+					confidence: 0.85,
+					probabilities: {
+						"0": 0,
+						"1": 0,
+						"2": 1,
+						"3": 0,
+						"4": 0,
+						"5": 0,
+					},
+				},
+				has_humor_or_irony: { type: "noul", noul: irony },
 			},
-			usage: { input_tokens: 40, output_tokens: 4 },
+			usage: { input_tokens: 60, output_tokens: 6 },
 		};
 	};
 	return { ask, sent };
@@ -47,9 +70,14 @@ function fakeLuna(
 	} = {},
 ) {
 	const sent: LunaRequest[] = [];
+	const maxTokens: (number | undefined)[] = [];
 	const aborted: string[] = [];
-	const ask: LunaAsk = async (request, { stage, signal }) => {
+	const ask: LunaAsk = async (
+		request,
+		{ stage, signal, maxOutputTokens },
+	) => {
 		sent.push(request);
+		maxTokens.push(maxOutputTokens);
 		if (options.wait) await options.wait(request, signal);
 		if (signal.aborted) {
 			aborted.push(stage);
@@ -66,12 +94,16 @@ function fakeLuna(
 		};
 		return response;
 	};
-	return { ask, sent, aborted };
+	return { ask, sent, maxTokens, aborted };
 }
 
 function explainer(
 	luna: ReturnType<typeof fakeLuna>,
-	jev: ReturnType<typeof fakeJev> = fakeJev(0.92),
+	jev: ReturnType<typeof fakeJev> = fakeJev({
+		needsContext: 0.92,
+		depth: 2.0,
+		irony: 0.85,
+	}),
 ) {
 	const traces: OperationTrace[] = [];
 	const live = liveOver({
@@ -94,7 +126,7 @@ testEffect(
 			const luna = fakeLuna(() => {
 				throw Error("Luna must not be called when jev rejects");
 			});
-			const jev = fakeJev(0.04);
+			const jev = fakeJev({ needsContext: 0.04, depth: 0.3, irony: 0.1 });
 			const { explain, traces } = explainer(luna, jev);
 			const result = yield* explain({
 				language: "de",
@@ -107,27 +139,35 @@ testEffect(
 			expect(luna.sent).toEqual([]);
 			expect(traces[0]?.events).toContainEqual({
 				name: "ContextGate",
-				data: { probability: 0.04, passed: false },
+				data: {
+					probability: 0.04,
+					depth: 0.3,
+					irony: 0.1,
+					passed: false,
+				},
 			});
 		}),
 );
 
 testEffect(
-	"gates with jev then explains a marked span with title and neighbours in one traced Luna call",
+	"classifies difficulty and irony in jev, passes them to Terra, and keeps easy/medium checks at reasoning effort none",
 	() =>
 		Effect.gen(function* () {
 			const luna = fakeLuna(() => ({
 				outcome: "Context",
-				difficulty: "Medium",
 				subject: " Battle of the Teutoburg Forest ",
 				paragraphs: [
 					" In 9 AD, three Roman legions walked into an ambush. ",
+					"   ",
 					" Tea was not involved. ",
 				],
 				aside: " Emperor Augustus never let it go. ",
 				note: "",
 			}));
-			const { explain, traces, jev } = explainer(luna);
+			const { explain, traces, jev } = explainer(
+				luna,
+				fakeJev({ needsContext: 0.92, depth: 2.0, irony: 0.96 }),
+			);
 			const result = yield* explain({
 				language: "de",
 				markedPassage,
@@ -149,13 +189,34 @@ testEffect(
 			expect(luna.sent).toHaveLength(1);
 			expect(luna.sent[0]).toMatchObject({
 				systemPrompt: germanPrompt,
+				configuration: {
+					model: "gpt-6.1-terra",
+					settings: {
+						reasoning: { effort: "none" },
+						service_tier: "fast",
+					},
+				},
 				input: {
 					passage: markedPassage,
 					language: "en",
 					title: "Deutsche Geschichte",
 					before: "Vorher.",
+					difficulty: "Medium",
+					irony: true,
 				},
 				outputFormat: "json",
+			});
+			expect(luna.maxTokens[0]).toBe(500);
+			expect(traces[0]?.events).toContainEqual({
+				name: "ContextGate",
+				data: {
+					probability: 0.92,
+					depth: 2.0,
+					irony: 0.96,
+					passed: true,
+					difficulty: "Medium",
+					escalated: "terra-none",
+				},
 			});
 			expect(traces.map(({ operation }) => operation)).toEqual([
 				"explain.context",
@@ -163,17 +224,124 @@ testEffect(
 		}),
 );
 
+testEffect(
+	"maps all six difficulty tiers from jev depth and escalates reasoning effort on Terra (none -> low -> medium)",
+	() =>
+		Effect.gen(function* () {
+			const tiers = [
+				{
+					depth: 0.15,
+					difficulty: "Trivial",
+					model: "gpt-6.1-terra",
+					effort: "none",
+					maxTokens: 500,
+					escalated: "terra-none",
+				},
+				{
+					depth: 1.2,
+					difficulty: "Easy",
+					model: "gpt-6.1-terra",
+					effort: "none",
+					maxTokens: 500,
+					escalated: "terra-none",
+				},
+				{
+					depth: 2.2,
+					difficulty: "Medium",
+					model: "gpt-6.1-terra",
+					effort: "none",
+					maxTokens: 500,
+					escalated: "terra-none",
+				},
+				{
+					depth: 3.0,
+					difficulty: "Challenging",
+					model: "gpt-6.1-terra",
+					effort: "low",
+					maxTokens: 1_800,
+					escalated: "terra-low",
+				},
+				{
+					depth: 3.6,
+					difficulty: "Formidable",
+					model: "gpt-6.1-terra",
+					effort: "low",
+					maxTokens: 1_800,
+					escalated: "terra-low",
+				},
+				{
+					depth: 4.5,
+					difficulty: "Legendary",
+					model: "gpt-6.1-terra",
+					effort: "medium",
+					maxTokens: 3_000,
+					escalated: "terra-medium",
+				},
+			] as const;
+
+			for (const tier of tiers) {
+				const luna = fakeLuna(() => ({
+					outcome: "Context",
+					subject: `${tier.difficulty} Entry`,
+					paragraphs: ["Sharp fact."],
+					aside: "",
+					note: "",
+				}));
+				const { explain, traces } = explainer(
+					luna,
+					fakeJev({
+						needsContext: 0.9,
+						depth: tier.depth,
+						irony: 0.1,
+					}),
+				);
+				const result = yield* explain({
+					language: "de",
+					markedPassage,
+					into: "en",
+				});
+				expect(result).toEqual({
+					kind: "Context",
+					difficulty: tier.difficulty,
+					subject: `${tier.difficulty} Entry`,
+					body: "Sharp fact.",
+				});
+				expect(luna.sent[0]?.configuration).toEqual({
+					model: tier.model,
+					settings: {
+						reasoning: { effort: tier.effort },
+						service_tier: "fast",
+					},
+				});
+				expect(luna.maxTokens[0]).toBe(tier.maxTokens);
+				expect(traces[0]?.events).toContainEqual({
+					name: "ContextGate",
+					data: {
+						probability: 0.9,
+						depth: tier.depth,
+						irony: 0.1,
+						passed: true,
+						difficulty: tier.difficulty,
+						escalated: tier.escalated,
+					},
+				});
+			}
+		}),
+);
+
 testEffect("supports Luna Nothing fallback with its dry note", () =>
 	Effect.gen(function* () {
 		const luna = fakeLuna(() => ({
 			outcome: "Nothing",
-			difficulty: "Trivial",
 			subject: "",
 			paragraphs: [],
 			aside: "",
 			note: " The catalogue comes up empty. ",
 		}));
-		const { explain } = explainer(luna, fakeJev(0.35));
+		const { explain } = explainer(
+			luna,
+			fakeJev({ needsContext: 0.35, depth: 1.2, irony: 0.1 }),
+		);
 		const result = yield* explain({
 			language: "de",
 			markedPassage: "<target>Ja, das stimmt.</target>",
@@ -190,13 +358,15 @@ testEffect("uses Dutch context prompt for nl and omits blank aside", () =>
 	Effect.gen(function* () {
 		const luna = fakeLuna(() => ({
 			outcome: "Context",
-			difficulty: "Challenging",
 			subject: "The 1672 Disaster Year",
 			paragraphs: ["In 1672, Johan de Witt was lynched in The Hague."],
 			aside: "   ",
 			note: "",
 		}));
-		const { explain } = explainer(luna);
+		const { explain } = explainer(
+			luna,
+			fakeJev({ needsContext: 0.94, depth: 3.7, irony: 0.12 }),
+		);
 		const result = yield* explain({
 			language: "nl",
 			markedPassage:
@@ -205,7 +375,7 @@ testEffect("uses Dutch context prompt for nl and omits blank aside", () =>
 		});
 		expect(result).toEqual({
 			kind: "Context",
-			difficulty: "Challenging",
+			difficulty: "Formidable",
 			subject: "The 1672 Disaster Year",
 			body: "In 1672, Johan de Witt was lynched in The Hague.",
 		});
@@ -214,6 +384,8 @@ testEffect("uses Dutch context prompt for nl and omits blank aside", () =>
 		expect(luna.sent[0]?.input).toEqual({
 			passage: "In <target>1672</target> gebeurde er iets opmerkelijks.",
 			language: "ru",
+			difficulty: "Formidable",
+			irony: false,
 		});
 	}),
 );
@@ -224,7 +396,6 @@ testEffect("interrupting explain.context aborts the Luna call", () =>
 		const luna = fakeLuna(
 			() => ({
 				outcome: "Context",
-				difficulty: "Easy",
 				subject: "Test",
 				paragraphs: ["Context."],
 				aside: "",
@@ -284,7 +455,6 @@ testEffect("maps provider errors and invalid payloads to typed errors", () =>
 			"plain string",
 			{
 				outcome: "Maybe",
-				difficulty: "Easy",
 				subject: "X",
 				paragraphs: ["Y"],
 				aside: "",
@@ -292,7 +462,6 @@ testEffect("maps provider errors and invalid payloads to typed errors", () =>
 			},
 			{
 				outcome: "Nothing",
-				difficulty: "Trivial",
 				subject: "",
 				paragraphs: [],
 				aside: "",
@@ -300,15 +469,6 @@ testEffect("maps provider errors and invalid payloads to typed errors", () =>
 			},
 			{
 				outcome: "Context",
-				difficulty: "Unknown",
-				subject: "X",
-				paragraphs: ["Y"],
-				aside: "",
-				note: "",
-			},
-			{
-				outcome: "Context",
-				difficulty: "Easy",
 				subject: "  ",
 				paragraphs: ["Y"],
 				aside: "",
@@ -316,7 +476,6 @@ testEffect("maps provider errors and invalid payloads to typed errors", () =>
 			},
 			{
 				outcome: "Context",
-				difficulty: "Easy",
 				subject: "X",
 				paragraphs: [],
 				aside: "",
@@ -324,7 +483,6 @@ testEffect("maps provider errors and invalid payloads to typed errors", () =>
 			},
 			{
 				outcome: "Context",
-				difficulty: "Easy",
 				subject: "X",
 				paragraphs: ["  "],
 				aside: "",
@@ -332,7 +490,13 @@ testEffect("maps provider errors and invalid payloads to typed errors", () =>
 			},
 			{
 				outcome: "Context",
-				difficulty: "Easy",
+				subject: "X",
+				paragraphs: [42],
+				aside: "",
+				note: "",
+			},
+			{
+				outcome: "Context",
 				subject: "X",
 				paragraphs: ["Y"],
 				aside: 42,
@@ -356,13 +520,12 @@ testEffect("invalid inputs die before calling jev or Luna", () =>
 	Effect.gen(function* () {
 		const luna = fakeLuna(() => ({
 			outcome: "Context",
-			difficulty: "Easy",
 			subject: "Ok",
 			paragraphs: ["Ok."],
 			aside: "",
 			note: "",
 		}));
-		const jev = fakeJev(0.95);
+		const jev = fakeJev({ needsContext: 0.95, depth: 1.5, irony: 0.2 });
 		const { explain } = explainer(luna, jev);
 		const base: ExplainContextInput = {
 			language: "de",

@@ -21,12 +21,18 @@ afterEach(() => {
 
 function fakeLuna(
 	answer: (input: Record<string, unknown>) => unknown,
-	jevGateProbability?: number,
+	jevGate?: {
+		readonly needsContext: number;
+		readonly depth?: number;
+		readonly irony?: number;
+	},
 ) {
 	const sent: Record<string, unknown>[] = [];
+	const models: string[] = [];
 	const ask: LunaAsk = async (request) => {
 		const input = request.input as Record<string, unknown>;
 		sent.push(input);
+		models.push(request.configuration.model);
 		const output = answer(input);
 		if (output instanceof Error) throw output;
 		return { output, metadata: { usage: {} } };
@@ -34,7 +40,7 @@ function fakeLuna(
 	restore = replaceModelTransports({
 		jev: () =>
 			JevTransport.fromAsk(async (request) => {
-				if (jevGateProbability === undefined) {
+				if (jevGate === undefined) {
 					throw Error("No jev call is expected.");
 				}
 				return {
@@ -42,15 +48,32 @@ function fakeLuna(
 					answers: {
 						needs_context: {
 							type: "noul",
-							noul: jevGateProbability,
+							noul: jevGate.needsContext,
+						},
+						depth: {
+							type: "score",
+							score: jevGate.depth ?? 2.0,
+							confidence: 0.9,
+							probabilities: {
+								"0": 0,
+								"1": 0,
+								"2": 1,
+								"3": 0,
+								"4": 0,
+								"5": 0,
+							},
+						},
+						has_humor_or_irony: {
+							type: "noul",
+							noul: jevGate.irony ?? 0.2,
 						},
 					},
-					usage: { input_tokens: 20, output_tokens: 4 },
+					usage: { input_tokens: 40, output_tokens: 6 },
 				};
 			}),
 		luna: () => LunaTransport.fromAsk(ask),
 	});
-	return sent;
+	return { sent, models };
 }
 
 test("markSelectionInPassage marks the exact repeated occurrence via offsets and trims surrounding whitespace", () => {
@@ -119,7 +142,7 @@ test("selectionTranslationActions.translate sends surrounding context and respec
 	const targetSentenceId = sentenceIds[1];
 	if (!targetSentenceId) throw Error("Expected target sentence.");
 
-	const sent = fakeLuna((input) => {
+	const { sent } = fakeLuna((input) => {
 		const langs = input.languages as string[];
 		return Object.fromEntries(
 			langs.map((lang) => [
@@ -191,7 +214,7 @@ test("selectionTranslationActions.translate rejects oversized selections and mis
 	const sentenceId = sentenceIds[0];
 	if (!sentenceId) throw Error("Expected sentence.");
 
-	const sent = fakeLuna(() => ({ en: "the dog" }));
+	const { sent } = fakeLuna(() => ({ en: "the dog" }));
 	const tooLong = await t.action(api.selectionTranslationActions.translate, {
 		visitorId: VISITOR,
 		startSentenceId: sentenceId,
@@ -248,10 +271,9 @@ test("selectionTranslationActions.provideContext sends surrounding context, resp
 	const targetSentenceId = sentenceIds[1];
 	if (!targetSentenceId) throw Error("Expected target sentence.");
 
-	const sent = fakeLuna(
+	const { sent, models } = fakeLuna(
 		(input) => ({
 			outcome: "Context",
-			difficulty: "Medium",
 			subject:
 				input.language === "ru"
 					? "Битва в Тевтобургском лесу"
@@ -269,7 +291,7 @@ test("selectionTranslationActions.provideContext sends surrounding context, resp
 					: "Augustus reportedly wanted his legions back.",
 			note: "",
 		}),
-		0.95,
+		{ needsContext: 0.95, depth: 3.1, irony: 0.96 },
 	);
 
 	const enResult = await t.action(
@@ -286,7 +308,7 @@ test("selectionTranslationActions.provideContext sends surrounding context, resp
 	expect(enResult).toEqual({
 		kind: "Provided",
 		language: "en",
-		difficulty: "Medium",
+		difficulty: "Challenging",
 		subject: "Battle of the Teutoburg Forest",
 		body: "Three Roman legions walked into a *rain-soaked* ambush.\n\nTea was not involved.",
 		aside: "Augustus reportedly wanted his legions back.",
@@ -294,9 +316,12 @@ test("selectionTranslationActions.provideContext sends surrounding context, resp
 	expect(sent[0]).toMatchObject({
 		passage: "<target>Im Jahre 9 im Teutoburger Wald.</target>",
 		language: "en",
+		difficulty: "Challenging",
+		irony: true,
 		before: "Es war einmal.",
 		after: "Alle tranken Tee.",
 	});
+	expect(models[0]).toBe("gpt-6.1-terra");
 
 	const ruResult = await t.action(
 		api.selectionTranslationActions.provideContext,
@@ -313,7 +338,7 @@ test("selectionTranslationActions.provideContext sends surrounding context, resp
 	expect(ruResult).toEqual({
 		kind: "Provided",
 		language: "ru",
-		difficulty: "Medium",
+		difficulty: "Challenging",
 		subject: "Битва в Тевтобургском лесу",
 		body: "Три римских легиона попали в засаду.",
 	});
@@ -321,9 +346,12 @@ test("selectionTranslationActions.provideContext sends surrounding context, resp
 
 	// When fast jev judges no hidden context, provideContext returns Nothing without calling Luna.
 	restore?.();
-	const emptySent = fakeLuna(() => {
-		throw Error("Luna must not be called when jev says Nothing.");
-	}, 0.04);
+	const { sent: emptySent } = fakeLuna(
+		() => {
+			throw Error("Luna must not be called when jev says Nothing.");
+		},
+		{ needsContext: 0.04, depth: 0.2, irony: 0.05 },
+	);
 	const nothingResult = await t.action(
 		api.selectionTranslationActions.provideContext,
 		{

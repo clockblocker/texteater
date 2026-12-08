@@ -44,13 +44,18 @@ export type LunaRequest = (
 /**
  * A Luna request before its configuration. `Omit` on the union itself
  * would merge the text and JSON shapes, so each is omitted from apart.
+ * An optional per-request `configuration` lets a stage escalate (e.g. a
+ * hard `explain.context` check to a reasoning model) without changing the
+ * layer's default for other calls.
  */
 export type LunaDraft = (LunaRequest extends infer R
 	? R extends unknown
 		? Omit<R, "configuration">
 		: never
 	: never) &
-	OutputLimit;
+	OutputLimit & {
+		readonly configuration?: LunaConfiguration;
+	};
 
 /** A draft and the stage that sends it, as the call's trace names it. */
 export type StagedLunaDraft = {
@@ -102,9 +107,16 @@ export function lunaRequestOf(
 	draft: LunaDraft,
 	configuration: LunaConfiguration,
 ): { readonly request: LunaRequest } & OutputLimit {
-	const { maxOutputTokens, ...asked } = draft;
+	const {
+		maxOutputTokens,
+		configuration: draftConfiguration,
+		...asked
+	} = draft;
 	return {
-		request: { ...asked, configuration },
+		request: {
+			...asked,
+			configuration: draftConfiguration ?? configuration,
+		},
 		...(maxOutputTokens === undefined ? {} : { maxOutputTokens }),
 	};
 }

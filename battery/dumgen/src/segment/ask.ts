@@ -76,6 +76,11 @@ export const choice = (
 	criteria: Record<string, EntryType>,
 ): Question => ({ type: "choice", instructions, criteria });
 
+export const score = (
+	instructions: EntryType,
+	criteria: readonly [EntryType, EntryType, ...EntryType[]],
+): Question => ({ type: "score", instructions, criteria });
+
 /**
  * The Noul answer to `id`. Dumgen's call adapter checks every answer
  * against its question, so a missing one here means a stage read a
@@ -94,5 +99,15 @@ export function choiceOf(
 ): Extract<Answer, { type: "choice" }> {
 	const answer = answers[id];
 	if (answer?.type !== "choice") throw Error(`No Choice answer ${id}`);
+	return answer;
+}
+
+/** The Score answer to `id`; like `noulOf`, a missing one is a bug. */
+export function scoreOf(
+	answers: Answers,
+	id: string,
+): Extract<Answer, { type: "score" }> {
+	const answer = answers[id];
+	if (answer?.type !== "score") throw Error(`No Score answer ${id}`);
 	return answer;
 }

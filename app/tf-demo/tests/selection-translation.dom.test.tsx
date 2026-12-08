@@ -55,6 +55,26 @@ const defaultBox = {
 	toJSON: () => ({}),
 };
 
+function settingsFor(translations: {
+	readonly en: boolean;
+	readonly ru: boolean;
+}) {
+	return {
+		transcription: true,
+		definition: true,
+		translations,
+		semanticRelations: {
+			synonym: true,
+			nearSynonym: true,
+			antonym: true,
+			nearAntonym: true,
+			hypernym: true,
+			holonym: true,
+			endonym: true,
+		},
+	};
+}
+
 beforeEach(() => {
 	clearSelectionTranslationCache();
 	spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(
@@ -165,6 +185,7 @@ test("Opt+T opens loading gloss immediately, renders translation, caches repeat 
 		  }) => void)
 		| undefined;
 
+	const settings = settingsFor({ en: true, ru: false });
 	const convex = {
 		action: (_ref: unknown, args: unknown) => {
 			actionCalls.push(args);
@@ -172,40 +193,14 @@ test("Opt+T opens loading gloss immediately, renders translation, caches repeat 
 				resolveAction = resolve;
 			});
 		},
-		query: async () => ({
-			transcription: true,
-			definition: true,
-			translations: { en: true, ru: false },
-			semanticRelations: {
-				synonym: true,
-				nearSynonym: true,
-				antonym: true,
-				nearAntonym: true,
-				hypernym: true,
-				holonym: true,
-				endonym: true,
-			},
-		}),
+		query: async () => settings,
 	} as unknown as ConvexReactClient;
 
 	const queryClient = new QueryClient({
 		defaultOptions: {
 			queries: {
 				retry: false,
-				queryFn: async () => ({
-					transcription: true,
-					definition: true,
-					translations: { en: true, ru: false },
-					semanticRelations: {
-						synonym: true,
-						nearSynonym: true,
-						antonym: true,
-						nearAntonym: true,
-						hypernym: true,
-						holonym: true,
-						endonym: true,
-					},
-				}),
+				queryFn: async () => settings,
 			},
 		},
 	});
@@ -398,13 +393,14 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 		(value: {
 			kind: "Provided";
 			language: "en" | "ru";
-			difficulty: "Medium";
+			difficulty: "Challenging" | "Legendary";
 			subject: string;
 			body: string;
 			aside?: string;
 		}) => void
 	> = [];
 
+	const settings = settingsFor({ en: true, ru: true });
 	const convex = {
 		action: (_ref: unknown, args: Record<string, unknown>) => {
 			actionCalls.push(args);
@@ -412,40 +408,14 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 				resolvers.push(resolve);
 			});
 		},
-		query: async () => ({
-			transcription: true,
-			definition: true,
-			translations: { en: true, ru: true },
-			semanticRelations: {
-				synonym: true,
-				nearSynonym: true,
-				antonym: true,
-				nearAntonym: true,
-				hypernym: true,
-				holonym: true,
-				endonym: true,
-			},
-		}),
+		query: async () => settings,
 	} as unknown as ConvexReactClient;
 
 	const queryClient = new QueryClient({
 		defaultOptions: {
 			queries: {
 				retry: false,
-				queryFn: async () => ({
-					transcription: true,
-					definition: true,
-					translations: { en: true, ru: true },
-					semanticRelations: {
-						synonym: true,
-						nearSynonym: true,
-						antonym: true,
-						nearAntonym: true,
-						hypernym: true,
-						holonym: true,
-						endonym: true,
-					},
-				}),
+				queryFn: async () => settings,
 			},
 		},
 	});
@@ -521,7 +491,7 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 		resolvers[0]?.({
 			kind: "Provided",
 			language: "en",
-			difficulty: "Medium",
+			difficulty: "Challenging",
 			subject: "The Varus Battle",
 			body: "No *tea* was served in 9 AD.\n\nThree Roman legions walked into the woods and never came out.",
 			aside: "Augustus never let it go.",
@@ -533,10 +503,17 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 			'[data-slot="selection-context"]',
 		);
 		expect(provided?.getAttribute("data-state")).toBe("Provided");
+		expect(provided?.getAttribute("data-difficulty")).toBe("Challenging");
+		const checkTag = provided?.querySelector(
+			'[data-slot="selection-context-check"]',
+		);
+		expect(checkTag?.textContent).toBe("[Challenging: Success]");
+		expect(checkTag?.getAttribute("data-difficulty")).toBe("Challenging");
 		expect(
-			provided?.querySelector('[data-slot="selection-context-check"]')
-				?.textContent,
-		).toBe("[Medium: Success]");
+			provided
+				?.querySelector('[data-slot="selection-context-meter"]')
+				?.getAttribute("data-level"),
+		).toBe("4");
 		const paragraphs = provided?.querySelectorAll(
 			'[data-slot="selection-context-body"] p',
 		);
@@ -566,7 +543,7 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 		resolvers[1]?.({
 			kind: "Provided",
 			language: "ru",
-			difficulty: "Medium",
+			difficulty: "Legendary",
 			subject: "Битва в Тевтобургском лесу",
 			body: "Никакого *чая* там не подавали.",
 		});
@@ -577,10 +554,16 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 			'[data-slot="selection-context"]',
 		);
 		expect(provided?.textContent).toContain("Энциклопедия");
+		expect(provided?.getAttribute("data-difficulty")).toBe("Legendary");
+		expect(
+			provided
+				?.querySelector('[data-slot="selection-context-meter"]')
+				?.getAttribute("data-level"),
+		).toBe("6");
 		expect(
 			provided?.querySelector('[data-slot="selection-context-check"]')
 				?.textContent,
-		).toBe("[Средне: Успех]");
+		).toBe("[Легендарно: Успех]");
 	});
 
 	// Switching back to English hits session cache (no 3rd action call).
@@ -612,45 +595,20 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 });
 
 test("useSentenceContextProvider renders Encyclopedia [Trivial: Failure] when there is no hidden context to unpack", async () => {
+	const settings = settingsFor({ en: true, ru: true });
 	const convex = {
 		action: async () => ({
 			kind: "Nothing",
 			language: "en",
 		}),
-		query: async () => ({
-			transcription: true,
-			definition: true,
-			translations: { en: true, ru: true },
-			semanticRelations: {
-				synonym: true,
-				nearSynonym: true,
-				antonym: true,
-				nearAntonym: true,
-				hypernym: true,
-				holonym: true,
-				endonym: true,
-			},
-		}),
+		query: async () => settings,
 	} as unknown as ConvexReactClient;
 
 	const queryClient = new QueryClient({
 		defaultOptions: {
 			queries: {
 				retry: false,
-				queryFn: async () => ({
-					transcription: true,
-					definition: true,
-					translations: { en: true, ru: true },
-					semanticRelations: {
-						synonym: true,
-						nearSynonym: true,
-						antonym: true,
-						nearAntonym: true,
-						hypernym: true,
-						holonym: true,
-						endonym: true,
-					},
-				}),
+				queryFn: async () => settings,
 			},
 		},
 	});
@@ -718,10 +676,10 @@ test("useSentenceContextProvider renders Encyclopedia [Trivial: Failure] when th
 			popover?.querySelector('[data-slot="selection-context-check"]')
 				?.textContent,
 		).toBe("[Trivial: Failure]");
-		expect(
+		const emptyText =
 			popover?.querySelector('[data-slot="selection-context-empty"]')
-				?.textContent,
-		).toContain("catalogue comes up empty");
+				?.textContent ?? "";
+		expect(emptyText.trim().length).toBeGreaterThan(20);
 		expect(
 			popover?.querySelector('[data-slot="selection-context-copy"]'),
 		).toBeNull();

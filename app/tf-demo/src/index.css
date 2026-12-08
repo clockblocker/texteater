@@ -102,6 +102,27 @@
 	animation: note-arrive 180ms ease-out both;
 }
 
+/* Staggered, restrained arrival for Encyclopedia context beats (subject -> body -> aside). */
+@keyframes encyclopedia-settle {
+	from {
+		opacity: 0;
+		transform: translateY(3px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+.encyclopedia-beat {
+	animation: encyclopedia-settle 170ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+.encyclopedia-beat-2 {
+	animation-delay: 35ms;
+}
+.encyclopedia-beat-3 {
+	animation-delay: 70ms;
+}
+
 /* The pronoun explainer's pen: thin green hand-drawn strokes over the page
    (src/views/pen-marks.tsx). They stand drawn at once; where motion is
    allowed they draw in, loop first, then arrow, then its head. */
@@ -196,9 +217,10 @@
 		inset 0 1px 0 oklch(1 0 0 / 0.07), 0 8px 20px -4px oklch(0 0 0 / 0.44),
 		0 2px 6px oklch(0 0 0 / 0.28);
 
-	/* Encyclopedia context card: Disco Elysium Intellect cerulean accent (dark). */
+	/* Encyclopedia context card: Disco Elysium Intellect cerulean + rare archival gold (dark). */
 	--encyclopedia-accent: oklch(0.73 0.115 224);
 	--encyclopedia-failure: oklch(0.68 0.12 24);
+	--encyclopedia-rare: oklch(0.81 0.13 80);
 	--encyclopedia-surface: color-mix(
 		in oklab,
 		var(--encyclopedia-accent) 13%,
@@ -209,6 +231,20 @@
 		var(--encyclopedia-accent) 28%,
 		var(--border-card-rest)
 	);
+	--encyclopedia-rare-surface: color-mix(
+		in oklab,
+		var(--encyclopedia-rare) 14%,
+		transparent
+	);
+	--encyclopedia-rare-border: color-mix(
+		in oklab,
+		var(--encyclopedia-rare) 32%,
+		var(--border-card-rest)
+	);
+	--shadow-gloss-rare:
+		inset 0 1px 0
+		color-mix(in oklab, var(--encyclopedia-rare) 28%, transparent),
+		0 8px 20px -4px oklch(0 0 0 / 0.44), 0 2px 6px oklch(0 0 0 / 0.28);
 
 	/* Timed transcript cue surfaces & active-playback hierarchy (dark). */
 	--cue-playing-bg: color-mix(in oklab, var(--primary) 13%, var(--paper));
@@ -243,9 +279,10 @@
 		0 6px 18px -4px oklch(20% 0.02 257 / 0.14),
 		0 2px 6px oklch(20% 0.02 257 / 0.08);
 
-	/* Encyclopedia context card: Disco Elysium Intellect cerulean accent (light). */
+	/* Encyclopedia context card: Disco Elysium Intellect cerulean + rare archival gold (light). */
 	--encyclopedia-accent: oklch(0.47 0.13 230);
 	--encyclopedia-failure: oklch(0.5 0.15 24);
+	--encyclopedia-rare: oklch(0.51 0.145 72);
 	--encyclopedia-surface: color-mix(
 		in oklab,
 		var(--encyclopedia-accent) 10%,
@@ -256,6 +293,21 @@
 		var(--encyclopedia-accent) 24%,
 		var(--border-card-rest)
 	);
+	--encyclopedia-rare-surface: color-mix(
+		in oklab,
+		var(--encyclopedia-rare) 11%,
+		transparent
+	);
+	--encyclopedia-rare-border: color-mix(
+		in oklab,
+		var(--encyclopedia-rare) 28%,
+		var(--border-card-rest)
+	);
+	--shadow-gloss-rare:
+		inset 0 1px 0
+		color-mix(in oklab, var(--encyclopedia-rare) 22%, transparent),
+		0 6px 18px -4px oklch(20% 0.02 257 / 0.14),
+		0 2px 6px oklch(20% 0.02 257 / 0.08);
 
 	/* Timed transcript cue surfaces & active-playback hierarchy (light). */
 	--cue-playing-bg: color-mix(in oklab, var(--primary) 9.5%, var(--paper));

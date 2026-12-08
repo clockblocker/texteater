@@ -62,7 +62,7 @@ export type ExplainContextInput = {
 };
 
 /** How niche or deep the cultural/historical knowledge behind a context entry is. */
-export const contextDifficultyValues = [
+const contextDifficultyValues = [
 	"Trivial",
 	"Easy",
 	"Medium",
