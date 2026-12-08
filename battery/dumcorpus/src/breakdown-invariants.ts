@@ -24,6 +24,13 @@ export type BreakdownIssue = {
 };
 
 type Piece = { readonly letters: string; readonly target?: Dumrel.LinkTarget };
+/** The fields of a LinkTarget that breakdown invariants inspect, avoiding 138-way union narrowing. */
+type TargetFields = {
+	readonly family: Dumling.Family;
+	readonly kind: Dumling.Kind;
+	readonly canonicalForm: string;
+};
+type LinkedPiece = { readonly letters: string; readonly target: TargetFields };
 type Part = "constituents" | "morphemes";
 
 const phrasemeFamilies: readonly Dumling.Family[] = ["Locution", "Saying"];
@@ -132,7 +139,7 @@ const articleForms: Partial<Record<Dumling.Language, ReadonlySet<string>>> = {
 /** A noun's shown letters without the article joined to them by a hyphen. */
 function withoutArticle(
 	letters: string,
-	target: Dumrel.LinkTarget,
+	target: TargetFields,
 	language: Dumling.Language,
 ): string {
 	const [article, ...rest] = letters.split("-");
@@ -167,7 +174,7 @@ const attributiveForms: Partial<
  */
 function lettersFit(
 	letters: string,
-	target: Dumrel.LinkTarget,
+	target: TargetFields,
 	language: Dumling.Language,
 ): boolean {
 	if (/^\p{Nd}+$/u.test(letters)) return target.kind === "NUM";
@@ -255,7 +262,7 @@ function fillerIssues(
 function targetIssues(
 	reading: Dumling.Reading,
 	part: Part,
-	piece: Piece & { target: Dumrel.LinkTarget },
+	piece: LinkedPiece,
 	path: string,
 ): BreakdownIssue[] {
 	const { language, family } = reading.lemma;
@@ -327,7 +334,7 @@ function sepPrefix(reading: Dumling.Reading): string | undefined {
 function firstPartIssues(
 	language: Dumling.Language,
 	particle: string,
-	first: Piece & { target: Dumrel.LinkTarget },
+	first: LinkedPiece,
 	path: string,
 ): BreakdownIssue[] {
 	if (foldCase(first.letters, language) !== foldCase(particle, language))
