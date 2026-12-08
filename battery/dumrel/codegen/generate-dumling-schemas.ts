@@ -30,9 +30,37 @@ const adpositionLemmas = () =>
 	dumlingRoutes
 		.map((route, index) => ({ ...route, index }))
 		.filter(({ family, kind }) => family === "Lexeme" && kind === "ADP")
-		.map(({ language, index }) => `${language}:Route${index}.lemmaSchema`)
+		.map(
+			({ language, index }) =>
+				`${language}:Route${index}.lemmaSchema as unknown as ZodType<Dumling.Lemma<${JSON.stringify(language)},"Lexeme","ADP">>`,
+		)
 		.join(",");
-const source = `// Generated from Dumling concrete schema exports. Run bun run generate.\nimport {z} from "zod";\nimport {normalizeForm} from "dumling";\n${imports.join("\n")}\nconst normalizedTextSchema=z.string().overwrite(normalizeForm).min(1);\nexport const lemmaSchema=z.union([${schemas("lemmaSchema")}]);\nexport const readingSchema=z.union([${schemas("readingSchema")}]);\nexport const adpositionLemmaSchemas={${adpositionLemmas()}};\nexport const unitShadowSchema=z.union([${shadows()}]);\nexport const knowledgeRouteSchema=z.union([${knowledgeRoutes()}]);\n`;
+const source = `// Generated from Dumling concrete schema exports. Run bun run generate.
+import { normalizeForm } from "dumling";
+import type * as Dumling from "dumling/types";
+import { type ZodType, z } from "zod";
+${imports.join("\n")}
+import type { UnitShadow } from "./types.js";
+const normalizedTextSchema = z.string().overwrite(normalizeForm).min(1);
+type UnitShadowOption = z.ZodObject<{
+	language: ZodType;
+	canonicalForm: ZodType;
+	family: ZodType;
+	kind: ZodType;
+}>;
+interface UnitShadowSchema extends ZodType<UnitShadow> {
+	readonly options: readonly UnitShadowOption[];
+}
+// Generated from Dumling's route catalog, so each route's schema belongs to T without evaluating 137-branch ZodObject/ZodUnion assignability.
+function unionOf<T>(schemas: readonly unknown[]): ZodType<T> {
+	return z.union(schemas as readonly [z.core.$ZodType, ...z.core.$ZodType[]]) as unknown as ZodType<T>;
+}
+export const lemmaSchema: ZodType<Dumling.Lemma> = unionOf<Dumling.Lemma>([${schemas("lemmaSchema")}]);
+export const readingSchema: ZodType<Dumling.Reading> = unionOf<Dumling.Reading>([${schemas("readingSchema")}]);
+export const adpositionLemmaSchemas = {${adpositionLemmas()}};
+export const unitShadowSchema: UnitShadowSchema = unionOf<UnitShadow>([${shadows()}]) as UnitShadowSchema;
+export const knowledgeRouteSchema: ZodType<Dumling.LemmaRoute> = unionOf<Dumling.LemmaRoute>([${knowledgeRoutes()}]);
+`;
 const generated = new URL("../src/generated/", import.meta.url);
 const recipe = defineCodegen({
 	inputs: {},

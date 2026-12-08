@@ -146,10 +146,15 @@ type UnitSchemas<L extends Dumling.Language> = {
 	surface: ZodType<Dumling.Surface<L>>;
 	attestation: ZodType<Dumling.Attestation<L>>;
 };
-// Annotated so declaration emit need not serialize every route's schema type.
+// Generated from Dumling's route catalog, so each route's schema belongs to T without evaluating 38-branch ZodObject/ZodUnion assignability.
+function unionOf<T>(schemas: readonly unknown[]): ZodType<T> {
+	return z.union(
+		schemas as readonly [z.core.$ZodType, ...z.core.$ZodType[]],
+	) as unknown as ZodType<T>;
+}
 export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 	de: {
-		lemma: z.union([
+		lemma: unionOf<Dumling.Lemma<"de">>([
 			R0.lemmaSchema,
 			R1.lemmaSchema,
 			R2.lemmaSchema,
@@ -189,7 +194,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R36.lemmaSchema,
 			R37.lemmaSchema,
 		]),
-		reading: z.union([
+		reading: unionOf<Dumling.Reading<"de">>([
 			R0.readingSchema,
 			R1.readingSchema,
 			R2.readingSchema,
@@ -229,7 +234,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R36.readingSchema,
 			R37.readingSchema,
 		]),
-		surface: z.union([
+		surface: unionOf<Dumling.Surface<"de">>([
 			R0.surfaceSchema,
 			R1.surfaceSchema,
 			R2.surfaceSchema,
@@ -269,7 +274,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R36.surfaceSchema,
 			R37.surfaceSchema,
 		]),
-		attestation: z.union([
+		attestation: unionOf<Dumling.Attestation<"de">>([
 			R0.attestationSchema,
 			R1.attestationSchema,
 			R2.attestationSchema,
@@ -311,7 +316,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 		]),
 	},
 	en: {
-		lemma: z.union([
+		lemma: unionOf<Dumling.Lemma<"en">>([
 			R38.lemmaSchema,
 			R39.lemmaSchema,
 			R40.lemmaSchema,
@@ -345,7 +350,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R68.lemmaSchema,
 			R69.lemmaSchema,
 		]),
-		reading: z.union([
+		reading: unionOf<Dumling.Reading<"en">>([
 			R38.readingSchema,
 			R39.readingSchema,
 			R40.readingSchema,
@@ -379,7 +384,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R68.readingSchema,
 			R69.readingSchema,
 		]),
-		surface: z.union([
+		surface: unionOf<Dumling.Surface<"en">>([
 			R38.surfaceSchema,
 			R39.surfaceSchema,
 			R40.surfaceSchema,
@@ -413,7 +418,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R68.surfaceSchema,
 			R69.surfaceSchema,
 		]),
-		attestation: z.union([
+		attestation: unionOf<Dumling.Attestation<"en">>([
 			R38.attestationSchema,
 			R39.attestationSchema,
 			R40.attestationSchema,
@@ -449,7 +454,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 		]),
 	},
 	he: {
-		lemma: z.union([
+		lemma: unionOf<Dumling.Lemma<"he">>([
 			R70.lemmaSchema,
 			R71.lemmaSchema,
 			R72.lemmaSchema,
@@ -480,7 +485,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R97.lemmaSchema,
 			R98.lemmaSchema,
 		]),
-		reading: z.union([
+		reading: unionOf<Dumling.Reading<"he">>([
 			R70.readingSchema,
 			R71.readingSchema,
 			R72.readingSchema,
@@ -511,7 +516,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R97.readingSchema,
 			R98.readingSchema,
 		]),
-		surface: z.union([
+		surface: unionOf<Dumling.Surface<"he">>([
 			R70.surfaceSchema,
 			R71.surfaceSchema,
 			R72.surfaceSchema,
@@ -542,7 +547,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R97.surfaceSchema,
 			R98.surfaceSchema,
 		]),
-		attestation: z.union([
+		attestation: unionOf<Dumling.Attestation<"he">>([
 			R70.attestationSchema,
 			R71.attestationSchema,
 			R72.attestationSchema,
@@ -575,7 +580,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 		]),
 	},
 	nl: {
-		lemma: z.union([
+		lemma: unionOf<Dumling.Lemma<"nl">>([
 			R99.lemmaSchema,
 			R100.lemmaSchema,
 			R101.lemmaSchema,
@@ -615,7 +620,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R135.lemmaSchema,
 			R136.lemmaSchema,
 		]),
-		reading: z.union([
+		reading: unionOf<Dumling.Reading<"nl">>([
 			R99.readingSchema,
 			R100.readingSchema,
 			R101.readingSchema,
@@ -655,7 +660,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R135.readingSchema,
 			R136.readingSchema,
 		]),
-		surface: z.union([
+		surface: unionOf<Dumling.Surface<"nl">>([
 			R99.surfaceSchema,
 			R100.surfaceSchema,
 			R101.surfaceSchema,
@@ -695,7 +700,7 @@ export const unitSchemas: { [L in Dumling.Language]: UnitSchemas<L> } = {
 			R135.surfaceSchema,
 			R136.surfaceSchema,
 		]),
-		attestation: z.union([
+		attestation: unionOf<Dumling.Attestation<"nl">>([
 			R99.attestationSchema,
 			R100.attestationSchema,
 			R101.attestationSchema,
