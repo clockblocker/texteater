@@ -2,12 +2,16 @@ import { foldCase } from "dumling";
 import { issue } from "../../issue.js";
 import { adverbialRoleValues } from "../../vocabulary.js";
 import { defineDumrelLanguagePack } from "../pack.js";
+import { duplicateComplementIssue } from "../valency-helpers.js";
 import { germanParadigm } from "./paradigm.js";
 import { germanKnowledgePolicy } from "./selection-policy.js";
 import {
 	germanClauseFormValues,
+	germanGovernedCaseValues,
 	germanPredicativeMarkerValues,
 } from "./vocabulary.js";
+
+const germanOnceInPattern = new Set(["Preposition"] as const);
 
 const adverbialRoles: ReadonlySet<string> = new Set(adverbialRoleValues);
 const germanPredicativeMarkers: ReadonlySet<string> = new Set(
@@ -46,6 +50,7 @@ export const germanLanguagePack = defineDumrelLanguagePack({
 		},
 	},
 	valency: {
+		governedCases: germanGovernedCaseValues,
 		policy: {
 			Lexeme: {
 				VERB: germanVerbComplements,
@@ -105,6 +110,12 @@ export const germanLanguagePack = defineDumrelLanguagePack({
 			}
 		},
 		checkPattern(pattern, path) {
+			const duplicate = duplicateComplementIssue(
+				pattern,
+				path,
+				germanOnceInPattern,
+			);
+			if (duplicate) return duplicate;
 			for (const [index, complement] of pattern.entries()) {
 				if (
 					index > 0 &&

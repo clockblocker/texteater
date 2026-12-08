@@ -55,6 +55,18 @@ export type SharedLanguageAdapter<
 	readonly grammaticalComponentKey?: (
 		surface: Dumling.Surface,
 	) => string | null;
+	/**
+	 * Optional language-specific verbal form/voice extractor for Click Story
+	 * captions (#1397), handling non-Germanic voices (e.g. Japanese `Cau`/`CauPass`,
+	 * Turkish/Hebrew/Russian verbal inflection) without changing universal logic.
+	 */
+	readonly describeVerbForm?: (
+		features: Readonly<Record<string, unknown>>,
+	) => {
+		readonly form: string;
+		readonly passive: boolean;
+		readonly voice?: string;
+	} | null;
 };
 
 export function defineSharedLanguageAdapter<

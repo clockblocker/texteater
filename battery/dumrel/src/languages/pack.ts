@@ -31,12 +31,15 @@ type PatternLanguageCheck = (
 	path: Path,
 ) => ParsingError | undefined;
 
-/** A language's valency route policy and runtime shape/pattern validators. */
+/** A language's valency route policy, governed case inventory, and runtime validators. */
 export type ValencyPack<
 	L extends Dumling.Language,
 	Kind extends ValencyComplement<L>["kind"] = ValencyComplement<L>["kind"],
+	GCase extends string = string,
 > = {
 	readonly policy: RoutePolicy<L, readonly Kind[]>;
+	/** Cases this language's adpositions may govern (omitted for caseless languages, #1397). */
+	readonly governedCases?: readonly GCase[];
 	readonly checkComplement: ComplementLanguageCheck;
 	readonly checkPattern?: PatternLanguageCheck;
 };
@@ -109,11 +112,12 @@ export type RelationSpec = {
 export type DumrelLanguagePack<
 	L extends Dumling.Language,
 	D extends string = string,
+	GCase extends string = string,
 > = {
 	readonly language: L;
 	readonly knowledgePolicy?: KnowledgePolicy<L>;
 	readonly paradigm?: LanguageParadigm<L, D>;
-	readonly valency: ValencyPack<L>;
+	readonly valency: ValencyPack<L, ValencyComplement<L>["kind"], GCase>;
 	readonly morphology?: LanguageMorphology;
 	readonly relations?: { readonly [name: string]: RelationSpec };
 };
@@ -121,6 +125,7 @@ export type DumrelLanguagePack<
 export function defineDumrelLanguagePack<
 	const L extends Dumling.Language,
 	const D extends string = never,
->(pack: DumrelLanguagePack<L, D>): DumrelLanguagePack<L, D> {
+	const GCase extends string = never,
+>(pack: DumrelLanguagePack<L, D, GCase>): DumrelLanguagePack<L, D, GCase> {
 	return pack;
 }

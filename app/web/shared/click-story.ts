@@ -177,7 +177,12 @@ type Gender = GrammaticalGender;
 export type FormFeatures = {
 	/** The Surface quotes only some of its Lemma's words. */
 	readonly part?: true;
-	readonly verb?: { readonly form: VerbFormKey; readonly passive: boolean };
+	readonly verb?: {
+		readonly form: VerbFormKey;
+		readonly passive: boolean;
+		/** Non-active voice label when present (`"Pass"`, `"Cau"`, `"CauPass"`, etc., #1397). */
+		readonly voice?: string;
+	};
 	readonly person?:
 		| { readonly kind: "Expletive" }
 		| {
@@ -234,6 +239,54 @@ function holdsExpletive(normalizedSurface: string, language: string): boolean {
 		: false;
 }
 
+function verbVoiceOf(features: FormFeatureBag): string | undefined {
+	const rawVoice =
+		typeof features.voice === "string" ? features.voice : undefined;
+	const causative = features.causative === "Yes";
+	if (causative) {
+		return rawVoice === "Pass" ? "CauPass" : "Cau";
+	}
+	if (rawVoice !== undefined && rawVoice !== "Act") return rawVoice;
+	return undefined;
+}
+
+function verbFeaturesOf(
+	features: FormFeatureBag,
+	expletiveHeld: boolean,
+	language: string,
+): FormFeatures {
+	const adapterVerb =
+		sharedLanguageAdapter(language)?.describeVerbForm?.(features);
+	const person = personOf(features, expletiveHeld);
+	if (adapterVerb) {
+		return {
+			verb: {
+				form: adapterVerb.form as VerbFormKey,
+				passive: adapterVerb.passive,
+				...(adapterVerb.voice !== undefined
+					? { voice: adapterVerb.voice }
+					: {}),
+			},
+			...(person ? { person } : {}),
+		};
+	}
+	const form = verbFormKey(features);
+	const voice = verbVoiceOf(features);
+	const passive = voice === "Pass" || voice === "CauPass";
+	return {
+		...(form
+			? {
+					verb: {
+						form,
+						passive,
+						...(voice !== undefined ? { voice } : {}),
+					},
+				}
+			: {}),
+		...(person ? { person } : {}),
+	};
+}
+
 function inflectionOf(
 	lemma: FormLemma,
 	features: FormFeatureBag,
@@ -270,16 +323,8 @@ function inflectionOf(
 		named === "Cmp" || named === "Sup" ? { degree: named } : {};
 	switch (lemma.kind) {
 		case "VERB":
-		case "AUX": {
-			const form = verbFormKey(features);
-			const person = personOf(features, expletiveHeld);
-			return {
-				...(form
-					? { verb: { form, passive: features.voice === "Pass" } }
-					: {}),
-				...(person ? { person } : {}),
-			};
-		}
+		case "AUX":
+			return verbFeaturesOf(features, expletiveHeld, language);
 		case "NOUN":
 		case "PROPN": {
 			const form = declension({ nominative: false, masculine: true });

@@ -33,9 +33,6 @@ export const translationPieceKindValues = [
 	"Slot",
 ] as const;
 
-/** Cases a lexically governed preposition can assign to its complement. */
-export const governedCaseValues = ["Acc", "Dat", "Gen"] as const;
-
 /**
  * Whether a Participial Adjective's Reading means a sense of its source verb
  * (`gekocht`: `kochen`) or has drifted from all of them (`gelassen` 😌:

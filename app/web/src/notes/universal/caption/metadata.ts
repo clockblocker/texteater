@@ -13,7 +13,7 @@ import {
 
 const LEXEME_KIND_LABELS: Readonly<Record<string, string>> = {
 	ADJ: "Adjective",
-	ADP: "Preposition",
+	ADP: "Adposition",
 	ADV: "Adverb",
 	AUX: "Auxiliary verb",
 	CCONJ: "Conjunction",
@@ -36,6 +36,7 @@ const MORPHEME_KIND_LABELS: Readonly<Record<string, string>> = {
 	Ending: "Ending",
 	Infix: "Infix",
 	Interfix: "Linking element",
+	Postfix: "Postfix",
 	Prefix: "Prefix",
 	Root: "Root",
 	Suffix: "Suffix",

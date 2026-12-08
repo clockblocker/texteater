@@ -1,6 +1,13 @@
 import { foldCase } from "dumling";
 import { issue } from "../../issue.js";
 import { defineDumrelLanguagePack } from "../pack.js";
+import { duplicateComplementIssue } from "../valency-helpers.js";
+
+const englishOnceInPattern = new Set([
+	"Preposition",
+	"DirectObject",
+	"IndirectObject",
+] as const);
 
 const positionOrPreposition = [
 	"Subject",
@@ -57,6 +64,13 @@ export const englishLanguagePack = defineDumrelLanguagePack({
 						`English Readings take no ${complement.kind} complement`,
 					);
 			}
+		},
+		checkPattern(pattern, path) {
+			return duplicateComplementIssue(
+				pattern,
+				path,
+				englishOnceInPattern,
+			);
 		},
 	},
 });

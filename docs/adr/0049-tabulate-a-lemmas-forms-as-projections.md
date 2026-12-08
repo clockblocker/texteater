@@ -79,6 +79,28 @@ key feature, and a null is literal, never a wildcard
 - One spelling that derivation gives in several cells (`Mütter` in the
   Nom, Acc and Gen Plural) stays in each cell.
 
+**`InflectionalFeatures` arrays are strictly `OR` (disjunction) and follow a
+3-tier boundary rule.** A multi-value feature array always means syncretic
+alternatives (never conjunctive `AND`), and features split cleanly across three
+tiers:
+
+1. **Tier 1 — `InflectionalFeatures` (+ Unplaced met-Surfaces list):** same-POS,
+   disjoint, non-recursive feature slots. Use atomic enum values for tiny closed
+   cross-products taught as one axis (e.g. Japanese `voice: "Act" | "Pass" |
+   "Cau" | "CauPass"`, avoiding nullable orthogonal keys that disrupt
+   `syncretic` views); use orthogonal keys for larger independent cross-products
+   (e.g. German TAM/passive, Turkish `potential × mood × tense`, Finnish
+   `case × possessor`).
+2. **Tier 2 — `Fusion` ([ADR 0035](./0035-attest-articles-and-fused-words-segment-by-segment.md)):**
+   mandatory whenever one written word stacks two POS layers or recursive /
+   repeated feature slots (e.g. Turkish productive `-ki` such as
+   `evlerimdekilerden` → `evlerimde` + `kilerden`, Turkish enclitic copula
+   `imek`, Finnish stacked clitics `tuleekohan` → `tulee` + `ko` + `han`, and
+   Hebrew/Arabic proclitics and pronominal suffixes).
+3. **Tier 3 — Derived Lemma (+ Morpheme Breakdown):** affixes that change
+   lexical meaning, POS, or valency (e.g. lexicalized `dünkü`/`önceki`,
+   derived causative/reciprocal verbs).
+
 **Labels are the pack's.** Core DTOs carry no labels: schemas, bundles, Cell
 Keys, the Paradigm and the views are pure Dumling and Dumrel data. Each pack
 supplies its language's labels for panels, axes and bundles (German `N`,

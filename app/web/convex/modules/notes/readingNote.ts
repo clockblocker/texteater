@@ -634,7 +634,7 @@ async function projectSourceContext(
  */
 function occurrenceRealizedCase(
 	valencyEvidence: unknown,
-): Infer<typeof governedCaseValidator> | undefined {
+): Dumrel.GovernedCase | undefined {
 	if (!Array.isArray(valencyEvidence)) return undefined;
 	for (const slot of valencyEvidence as {
 		member?: unknown;

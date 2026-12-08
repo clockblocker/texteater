@@ -15,14 +15,25 @@ function exactPrepositionMatch(word: string, preposition: string): boolean {
 	return word === preposition;
 }
 
+type MarkerMember = {
+	readonly attested: string;
+	readonly orthography: string;
+	readonly fusion?: {
+		readonly components: readonly { readonly surface: string }[];
+	};
+	readonly component?: number;
+};
+
 /**
  * Each slot names a distinct owned member, or none. A Preposition slot's
  * member spells its preposition, compared through the language's normalization
- * hook and optional matcher, unless it is a Typo.
+ * hook and optional matcher, unless it is a Typo. For a `Fused` member (e.g.
+ * German `am` → `an`, Hebrew `עליו` → `על`), the underlying Fusion component's
+ * `surface` is compared rather than its raw orthographic span (#1397).
  */
 export function namesMarkerMembers(
 	evidence: readonly ValencySlot[],
-	members: readonly { attested: string; orthography: string }[],
+	members: readonly MarkerMember[],
 	language: Language,
 	matchesPreposition: (
 		word: string,
@@ -37,15 +48,20 @@ export function namesMarkerMembers(
 	return evidence.every(({ member: index, complement }) => {
 		if (index === null || complement.kind !== "Preposition") return true;
 		const member = members[index];
+		if (member === undefined) return false;
+		if (member.orthography === "Typo") return true;
+		const spelled =
+			member.orthography === "Fused"
+				? member.fusion?.components[member.component ?? -1]?.surface
+				: member.attested;
 		return (
-			member !== undefined &&
-			(member.orthography === "Typo" ||
-				matchesPreposition(
-					normalization.canonicalFormKey(member.attested),
-					normalization.canonicalFormKey(
-						complement.preposition.canonicalForm,
-					),
-				))
+			spelled !== undefined &&
+			matchesPreposition(
+				normalization.canonicalFormKey(spelled),
+				normalization.canonicalFormKey(
+					complement.preposition.canonicalForm,
+				),
+			)
 		);
 	});
 }
@@ -53,7 +69,7 @@ export function namesMarkerMembers(
 type CaselessValencyInput = {
 	surface: { language: Language };
 	valencyEvidence?: readonly ValencySlot[];
-	members: readonly { attested: string; orthography: string }[];
+	members: readonly MarkerMember[];
 };
 
 /**

@@ -1,3 +1,4 @@
+import { hasAdpositionCaseTable } from "dumcorpus/adposition-cases";
 import type * as Dumling from "dumling/types";
 import {
 	directSemanticRelationSchema,
@@ -133,18 +134,17 @@ function createSchemasFor<const L extends Dumling.Language>(
 		),
 		namedValidationError(`dumdict.reading-knowledge.language.${language}`),
 	);
-	// German ADP Case Table check applies only to German Readings (ADR 0034, 0053).
-	const languageReadingKnowledgeSchema =
-		language === "de"
-			? baseLanguageReadingKnowledgeSchema.refine(
-					namedValidationPredicate<
-						Dumrel.LanguageReadingKnowledge<L>
-					>("dumdict.reading-knowledge.preposition-case"),
-					namedValidationError(
-						"dumdict.reading-knowledge.preposition-case",
-					),
-				)
-			: baseLanguageReadingKnowledgeSchema;
+	// ADP Case Table check applies to any language that registers one (ADR 0034, 0053, #1397).
+	const languageReadingKnowledgeSchema = hasAdpositionCaseTable(language)
+		? baseLanguageReadingKnowledgeSchema.refine(
+				namedValidationPredicate<Dumrel.LanguageReadingKnowledge<L>>(
+					"dumdict.reading-knowledge.preposition-case",
+				),
+				namedValidationError(
+					"dumdict.reading-knowledge.preposition-case",
+				),
+			)
+		: baseLanguageReadingKnowledgeSchema;
 	const languagePendingSemanticRelationSchema = (
 		pendingSemanticRelationSchema as unknown as ZodType<{
 			relation: z.output<typeof directSemanticRelationSchema>;
@@ -305,7 +305,9 @@ function createSchemasFor<const L extends Dumling.Language>(
 		),
 		namedValidationError(`dumdict.knowledge-change.language.${language}`),
 	);
-	const languageReadingKnowledgeChangeValueSchema = (language === "de"
+	const languageReadingKnowledgeChangeValueSchema = (hasAdpositionCaseTable(
+		language,
+	)
 		? baseKnowledgeChangeValueSchema.refine(
 				namedValidationPredicate<Dumrel.KnowledgeChange>(
 					"dumdict.knowledge-change.preposition-case",

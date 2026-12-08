@@ -20,11 +20,23 @@ ahead of time.
 
 Within a single concrete pattern:
 
-- Each `Preposition` (by preposition + any case), `Subject`, `DirectObject`,
-  `IndirectObject` and `Reflexive` appears at most once per pattern. Each
-  language defines any pattern-level ordering or recurrence rules of its own
-  (for German `Nom`-first and double-`Case`, see
+- `Subject` and `Reflexive` appear at most once per pattern globally.
+  Recurrence caps on `DirectObject`, `IndirectObject`, and identical
+  `Preposition` complements live in each language pack's `valency.checkPattern`
+  (so two distinct prepositions such as `sprechen mit + über` pass everywhere,
+  while languages with double direct objects such as Hebrew allow
+  `[Subject, DirectObject, DirectObject]`). Each language also defines any
+  pattern-level ordering rules (such as German `Nom`-first in
   [de/ADR-0009](./de/0009-define-german-valency-complements-adp-case-table-and-reflexive-rules.md)).
+- Each language pack declares its own `governedCases` (`LanguageGovernedCase<L>`
+  for exhaustive language-local presentation maps; universal `GovernedCase` for
+  cross-language projections), and cased languages register a language-keyed
+  ADP Case Table validation core (`allowed: readonly string[]`) in
+  `dumcorpus/adposition-cases` while keeping presentation flags (`twoWay`,
+  `preferred`, semantic glosses) language-local.
+- Pattern notation and Valency Line rendering support prepositions,
+  postpositions (`D göre`, `N を`), and circumpositions (`um G willen`) with
+  configurable `{ before?, token, after?, joiner? }` formatting.
 - Every pattern in the frame is unique (set semantics). `Contribute` takes the
   set union in arrival order; `Correct` replaces the set; `Retract` removes a
   named pattern (or clears `valency` when omitted).

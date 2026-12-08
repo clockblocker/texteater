@@ -1,6 +1,10 @@
 import { plainFormKey } from "dumling";
 import { issue } from "../../issue.js";
 import { defineDumrelLanguagePack } from "../pack.js";
+import { duplicateComplementIssue } from "../valency-helpers.js";
+
+/** Hebrew permits double DirectObject (e.g. `לימד את התלמידים עברית`), capping only identical Prepositions (#1397). */
+const hebrewOnceInPattern = new Set(["Preposition"] as const);
 
 const HEBREW_FINAL_FOLDS: Readonly<Record<string, string>> = {
 	ך: "כ",
@@ -51,6 +55,9 @@ export const hebrewLanguagePack = defineDumrelLanguagePack({
 						`Hebrew Readings take no ${complement.kind} complement`,
 					);
 			}
+		},
+		checkPattern(pattern, path) {
+			return duplicateComplementIssue(pattern, path, hebrewOnceInPattern);
 		},
 	},
 });

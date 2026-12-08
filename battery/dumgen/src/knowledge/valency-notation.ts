@@ -12,10 +12,11 @@
  * The skeleton only finds the structure, and prints it back.
  */
 
-/** One complement as written: its head and the prefix before it, if any. */
+/** One complement as written: its head and optional prefix/suffix adposition or marker (#1397). */
 export type RawComplement = {
 	readonly head: string;
 	readonly prefix?: string;
+	readonly suffix?: string;
 };
 
 export type RawPattern = {
@@ -26,6 +27,10 @@ export type RawPattern = {
 /** A language's words, as the skeleton needs to tell them apart. */
 export type PatternWords = {
 	readonly isPrefix: (word: string) => boolean;
+	/** Optional postposition / trailing particle recognizer (e.g. Turkish `göre`, Japanese `を`, #1397). */
+	readonly isSuffix?: (word: string) => boolean;
+	/** Optional circumposition closer recognizer given its opening `prefix` (e.g. German `um` + `willen`, #1397). */
+	readonly isCircumCloser?: (prefix: string, word: string) => boolean;
 	/** How many words, from `index` on, make one head; 0 when none starts there. */
 	readonly headLength: (words: readonly string[], index: number) => number;
 	readonly isOpener: (word: string) => boolean;
@@ -73,6 +78,21 @@ export function parsePattern(text: string, words: PatternWords): ParseResult {
 			};
 }
 
+function suffixAt(
+	tokens: readonly string[],
+	index: number,
+	prefix: string | undefined,
+	words: PatternWords,
+): string | undefined {
+	const next = tokens[index];
+	if (next === undefined) return undefined;
+	if (prefix !== undefined)
+		return words.isCircumCloser?.(prefix, next) === true ? next : undefined;
+	const dualPrefix =
+		words.isPrefix(next) && words.headLength(tokens, index + 1) > 0;
+	return words.isSuffix?.(next) === true && !dualPrefix ? next : undefined;
+}
+
 function structureOf(text: string, words: PatternWords): ParseResult {
 	const lexed = tokensOf(text);
 	if ("error" in lexed) return { ok: false, error: lexed.error };
@@ -108,9 +128,12 @@ function structureOf(text: string, words: PatternWords): ParseResult {
 			);
 		const head = tokens.slice(index, index + length).join(" ");
 		index += length;
+		const suffix = suffixAt(tokens, index, prefix, words);
+		if (suffix !== undefined) index += 1;
 		complements.push({
 			head,
 			...(prefix === undefined ? {} : { prefix }),
+			...(suffix === undefined ? {} : { suffix }),
 		});
 	}
 	return {
@@ -119,8 +142,10 @@ function structureOf(text: string, words: PatternWords): ParseResult {
 	};
 }
 
-const printedComplement = ({ head, prefix }: RawComplement) =>
-	prefix === undefined ? head : `${prefix} ${head}`;
+const printedComplement = ({ head, prefix, suffix }: RawComplement) =>
+	[prefix, head, suffix]
+		.filter((part): part is string => part !== undefined)
+		.join(" ");
 
 /** A pattern's structure as text. */
 export function printPattern(

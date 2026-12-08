@@ -33,6 +33,13 @@ export type {
 	ValencyComplement,
 	ValencyPattern,
 } from "./generated/types.js";
+export type { LanguageGovernedCase } from "./languages/registry.js";
+
+import type { LanguageGovernedCase } from "./languages/registry.js";
+
+/** Cases German adpositions govern; stays narrow when other languages add governed cases (#1397). */
+export type GermanGovernedCase = LanguageGovernedCase<"de">;
+
 export type {
 	LookupMorphemeSources,
 	MorphemePolicy,

@@ -163,14 +163,16 @@ function inflectionPhrases(
 	if (features.part) phrases.push([{ kind: "Word", text: ui.part }]);
 	if (features.verb) {
 		const tense = ui.verb[features.verb.form];
-		phrases.push([
-			{
-				kind: "Word",
-				text: features.verb.passive
-					? fillText(ui.passive, { verb: tense })
-					: tense,
-			},
-		]);
+		const voice = features.verb.voice;
+		const text =
+			voice === "CauPass"
+				? `causative passive ${tense}`
+				: voice === "Cau"
+					? `causative ${tense}`
+					: features.verb.passive
+						? fillText(ui.passive, { verb: tense })
+						: tense;
+		phrases.push([{ kind: "Word", text }]);
 	}
 	const pronoun = features.person && pronounOf(features.person, target);
 	if (pronoun) phrases.push([{ kind: "Target", text: pronoun }]);

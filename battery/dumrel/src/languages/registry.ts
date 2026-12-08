@@ -52,3 +52,40 @@ function collectDimensionIds(): readonly [
  * registration order (ADR 0048).
  */
 export const dimensionIdValues = collectDimensionIds();
+
+type GovernedCasesByLanguage = {
+	[L in keyof typeof dumrelLanguagePacks]: NonNullable<
+		(typeof dumrelLanguagePacks)[L]["valency"]["governedCases"]
+	>[number];
+};
+
+/** Preposition-governed cases for language `L` (`never` for caseless languages, #1397). */
+export type LanguageGovernedCase<L extends Dumling.Language> =
+	GovernedCasesByLanguage[L];
+
+type RegisteredGovernedCase =
+	GovernedCasesByLanguage[keyof typeof dumrelLanguagePacks];
+
+function collectGovernedCases(): readonly [
+	RegisteredGovernedCase,
+	...RegisteredGovernedCase[],
+] {
+	const seen = new Set<string>();
+	const result: RegisteredGovernedCase[] = [];
+	for (const pack of Object.values(dumrelLanguagePacks)) {
+		if (!("governedCases" in pack.valency) || !pack.valency.governedCases)
+			continue;
+		for (const governedCase of pack.valency.governedCases) {
+			if (seen.has(governedCase)) continue;
+			seen.add(governedCase);
+			result.push(governedCase as RegisteredGovernedCase);
+		}
+	}
+	return result as unknown as readonly [
+		RegisteredGovernedCase,
+		...RegisteredGovernedCase[],
+	];
+}
+
+/** Every preposition-governed case registered across all language packs (#1397). */
+export const governedCaseValues = collectGovernedCases();

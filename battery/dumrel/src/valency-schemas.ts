@@ -3,8 +3,8 @@ import { germanValencyComplementSchema } from "./languages/de/schema.js";
 import { englishValencyComplementSchema } from "./languages/en/schema.js";
 import { hebrewValencyComplementSchema } from "./languages/he/schema.js";
 import { dutchValencyComplementSchema } from "./languages/nl/schema.js";
+import { governedCaseValues } from "./languages/registry.js";
 import { valencyComplementSchemasByLanguage } from "./languages/schema-registry.js";
-import { governedCaseValues } from "./vocabulary.js";
 
 export {
 	dutchValencyComplementSchema,

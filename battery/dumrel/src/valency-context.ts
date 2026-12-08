@@ -85,12 +85,14 @@ function parsePreposition<R extends Dumling.Reading>(
 	return chain.value;
 }
 
-/** The complements a single pattern names at most once (ADRs 0034, 0052, 0057). */
+/**
+ * Globally once-per-pattern complements (#1397): Subject and Reflexive appear
+ * at most once in any language's Valency Pattern. Recurrence caps for
+ * DirectObject, IndirectObject, and Preposition live in each language pack's
+ * `valency.checkPattern`.
+ */
 const onceInPattern: ReadonlySet<ValencyComplement["kind"]> = new Set([
-	"Preposition",
 	"Subject",
-	"DirectObject",
-	"IndirectObject",
 ]);
 
 /**

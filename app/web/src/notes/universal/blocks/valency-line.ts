@@ -21,21 +21,33 @@ export type PatternComplementView =
 	| {
 			readonly kind: "Case";
 			/**
-			 * The preposition printed before the token. It is `null` for a bare
-			 * case object, and for a complement whose preposition is the Fixed
-			 * word right before it (`mit jM zu tun haben`).
+			 * The preposition printed before the token (legacy shorthand for `before`).
+			 * It is `null` for a bare case object, and for a complement whose preposition
+			 * is the Fixed word right before it (`mit jM zu tun haben`).
 			 */
 			readonly preposition: string | null;
-			readonly case: "Acc" | "Dat" | "Gen";
-			/** The person form of the case: `jN`, `jM` or `jS`. */
+			readonly case: string;
+			/** The person/thing stand-in for the case: `jN`, `jM`, `jS`, `bir şeye`, etc. */
 			readonly token: string;
+			/** Optional leading adposition/marker (overrides `preposition` when given, #1397). */
+			readonly before?: string | null;
+			/** Optional trailing postposition/circumposition closer (`göre`, `willen`, `を`, #1397). */
+			readonly after?: string | null;
+			/** String joining `before`/`token`/`after` (defaults to `" "`; `""` for Japanese particles). */
+			readonly joiner?: string;
 	  }
 	| {
 			readonly kind: "Placeholder";
 			/** A Predicative marker (`als`, `für`, `voor`), governed preposition (`op`), or correlate (`darauf,`, `erop,`). */
 			readonly marker: string | null;
-			/** The dictionary stand-in (`irgendwo`, `iemand`, `iets`, `dat …`, `…`). */
+			/** The dictionary stand-in (`irgendwo`, `iemand`, `iets`, `dat …`, `もの`, `…`). */
 			readonly text: string;
+			/** Optional leading adposition/marker (overrides `marker` when given, #1397). */
+			readonly before?: string | null;
+			/** Optional trailing postposition/particle/circumposition closer (`を`, `göre`, `willen`, #1397). */
+			readonly after?: string | null;
+			/** String joining `before`/`text`/`after` (defaults to `" "`; `""` for Japanese particles). */
+			readonly joiner?: string;
 	  };
 
 /** One piece of a Valency Pattern line or Surface line, in reading order. */
@@ -50,7 +62,7 @@ export type ValencyLinePart =
 			readonly part: "Reflexive";
 			readonly text: string;
 			/** The case the line names beside the reflexive, if the language and style name one. */
-			readonly case: "Acc" | "Dat" | null;
+			readonly case: string | null;
 	  }
 	| { readonly part: "Fixed"; readonly text: string }
 	/** A Fixed word a complement or the reflexive follows: `mit` in `mit jM zu tun haben`. */
@@ -95,16 +107,19 @@ export function valencyLineText(parts: readonly ValencyLinePart[]): string {
 }
 
 function complementText(complement: PatternComplementView): string {
-	switch (complement.kind) {
-		case "Case":
-			return complement.preposition
-				? `${complement.preposition} ${complement.token}`
-				: complement.token;
-		case "Placeholder":
-			return complement.marker
-				? `${complement.marker} ${complement.text}`
-				: complement.text;
-	}
+	const joiner = complement.joiner ?? " ";
+	const before =
+		complement.before !== undefined
+			? complement.before
+			: complement.kind === "Case"
+				? complement.preposition
+				: complement.marker;
+	const core =
+		complement.kind === "Case" ? complement.token : complement.text;
+	const after = complement.after ?? null;
+	return [before, core, after]
+		.filter((part): part is string => part !== null && part.length > 0)
+		.join(joiner);
 }
 
 function partText(part: ValencyLinePart): string {
@@ -160,21 +175,29 @@ const DEFAULT_INFINITIVE_PATTERN = /^\p{Ll}+n$/u;
 /**
  * A verbal Locution's head is its final infinitive (`auf den Keks gehen`,
  * `een einde maken`, `op iemand beïnvloeden`), and its other words are Fixed.
- * Any other Canonical Form is its own head.
+ * Any other Canonical Form is its own head. Non-Germanic languages may pass a
+ * custom `headSplitter` instead of relying on `-n` infinitives (#1397).
  */
 export function splitCanonicalForm(
 	lemma: ValencyLemma,
-	infinitivePattern: RegExp = DEFAULT_INFINITIVE_PATTERN,
+	infinitivePatternOrSplitter:
+		| RegExp
+		| ((lemma: ValencyLemma) => {
+				readonly head: string;
+				readonly fixed: readonly string[];
+		  }) = DEFAULT_INFINITIVE_PATTERN,
 ): {
 	readonly head: string;
 	readonly fixed: readonly string[];
 } {
+	if (typeof infinitivePatternOrSplitter === "function")
+		return infinitivePatternOrSplitter(lemma);
 	const words = lemma.canonicalForm.trim().split(/\s+/u);
 	const last = words.at(-1) ?? "";
 	if (
 		lemma.kind !== "VERB" ||
 		words.length < 2 ||
-		!infinitivePattern.test(last)
+		!infinitivePatternOrSplitter.test(last)
 	) {
 		return { head: lemma.canonicalForm, fixed: [] };
 	}

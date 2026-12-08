@@ -2,12 +2,19 @@ import { foldCase } from "dumling";
 import { issue } from "../../issue.js";
 import { adverbialRoleValues } from "../../vocabulary.js";
 import { defineDumrelLanguagePack } from "../pack.js";
+import { duplicateComplementIssue } from "../valency-helpers.js";
 import { dutchParadigm } from "./paradigm.js";
 import { dutchKnowledgePolicy } from "./selection-policy.js";
 import {
 	dutchClauseFormValues,
 	dutchPredicativeMarkerValues,
 } from "./vocabulary.js";
+
+const dutchOnceInPattern = new Set([
+	"Preposition",
+	"DirectObject",
+	"IndirectObject",
+] as const);
 
 const adverbialRoles: ReadonlySet<string> = new Set(adverbialRoleValues);
 const dutchPredicativeMarkers: ReadonlySet<string> = new Set(
@@ -117,6 +124,9 @@ export const dutchLanguagePack = defineDumrelLanguagePack({
 						`Dutch Readings take no ${complement.kind} complement`,
 					);
 			}
+		},
+		checkPattern(pattern, path) {
+			return duplicateComplementIssue(pattern, path, dutchOnceInPattern);
 		},
 	},
 });

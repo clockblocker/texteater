@@ -55,36 +55,37 @@ function renderPart(part: ValencyLinePart): ReactNode {
 }
 
 function renderComplement(complement: PatternComplementView): ReactNode {
-	switch (complement.kind) {
-		case "Case":
-			return (
+	const joiner = complement.joiner ?? " ";
+	const before =
+		complement.before !== undefined
+			? complement.before
+			: complement.kind === "Case"
+				? complement.preposition
+				: complement.marker;
+	const after = complement.after ?? null;
+	const slot =
+		complement.kind === "Case" ? (
+			<ValencySlot>{complement.token}</ValencySlot>
+		) : (
+			<ValencySlot variant="placeholder">{complement.text}</ValencySlot>
+		);
+	return (
+		<>
+			{before ? (
 				<>
-					{complement.preposition ? (
-						<>
-							<ValencyPreposition>
-								{complement.preposition}
-							</ValencyPreposition>{" "}
-						</>
-					) : null}
-					<ValencySlot>{complement.token}</ValencySlot>
+					<ValencyPreposition>{before}</ValencyPreposition>
+					{joiner}
 				</>
-			);
-		case "Placeholder":
-			return (
+			) : null}
+			{slot}
+			{after ? (
 				<>
-					{complement.marker ? (
-						<>
-							<ValencyPreposition>
-								{complement.marker}
-							</ValencyPreposition>{" "}
-						</>
-					) : null}
-					<ValencySlot variant="placeholder">
-						{complement.text}
-					</ValencySlot>
+					{joiner}
+					<ValencyPreposition>{after}</ValencyPreposition>
 				</>
-			);
-	}
+			) : null}
+		</>
+	);
 }
 
 /** A separable prefix on its verb, split off by a muted bar: `auf|passen`, `op|bellen`. */

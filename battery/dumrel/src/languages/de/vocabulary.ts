@@ -1,6 +1,9 @@
 /** Cases a German bare case complement takes, the subject's Nom included. */
 export const germanComplementCaseValues = ["Nom", "Acc", "Dat", "Gen"] as const;
 
+/** Cases a lexically governed German preposition assigns to its complement (#1397). */
+export const germanGovernedCaseValues = ["Acc", "Dat", "Gen"] as const;
+
 /**
  * Cases a German lexical reflexive takes, fixed per Reading: `erinnern` 🪞🧠
  * Acc (*ich erinnere mich*), `vorstellen` 'imagine' Dat (*ich stelle mir

@@ -15,13 +15,13 @@ const CASE_LABEL = {
 	Acc: "Akk",
 	Dat: "Dat",
 	Gen: "Gen",
-} as const satisfies Record<Dumrel.GovernedCase, string>;
+} as const satisfies Record<Dumrel.LanguageGovernedCase<"de">, string>;
 
 /** Acc answers wohin?, Dat answers wo? */
 const TWO_WAY_QUESTION = {
 	Acc: "wohin?",
 	Dat: "wo?",
-} as const satisfies Partial<Record<Dumrel.GovernedCase, string>>;
+} as const satisfies Partial<Record<Dumrel.LanguageGovernedCase<"de">, string>>;
 
 const COLLOQUIAL = "umgangssprachlich";
 const THING_TOKEN = "etw";
@@ -85,7 +85,7 @@ export function germanAdpositionLines(
  */
 export function germanRealizedCaseMark(
 	lemma: AdpositionLemma,
-	realizedCase: Dumrel.GovernedCase,
+	realizedCase: Dumrel.GermanGovernedCase,
 ): string {
 	const entry = germanAdpositionEntry(lemma);
 	const caseSets = !entry

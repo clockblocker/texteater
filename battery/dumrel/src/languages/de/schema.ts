@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { adpositionLemmaSchemas } from "../../generated/dumling-schemas.js";
-import { adverbialRoleValues, governedCaseValues } from "../../vocabulary.js";
+import { adverbialRoleValues } from "../../vocabulary.js";
 import {
 	germanClauseFormValues,
 	germanComplementCaseValues,
+	germanGovernedCaseValues,
 	germanPredicativeMarkerValues,
 	germanReflexiveCaseValues,
 } from "./vocabulary.js";
@@ -28,7 +29,7 @@ export const germanValencyComplementSchema = z.union([
 	z.strictObject({
 		kind: z.literal("Preposition"),
 		preposition: adpositionLemmaSchemas.de,
-		governedCase: z.enum(governedCaseValues),
+		governedCase: z.enum(germanGovernedCaseValues),
 	}),
 	z.strictObject({
 		kind: z.literal("Adverbial"),
