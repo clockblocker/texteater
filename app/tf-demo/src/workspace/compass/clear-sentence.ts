@@ -305,6 +305,40 @@ function animateScrollTo(
 }
 
 /**
+ * Smoothly glides `scroller` by `delta` px on the critically damped
+ * `SCROLL_CLEAR` spring (inheriting any in-flight velocity cleanly and
+ * cancelling immediately on user scroll, touch, pointer-down, or nav key).
+ */
+export function scrollByDelta(
+	scroller: HTMLElement,
+	delta: number,
+	smooth: boolean,
+): void {
+	if (Math.abs(delta) <= DEADZONE_PX) return;
+	const previous = activeScrolls.get(scroller);
+	const previousVelocity = previous?.velocity ?? 0;
+	previous?.stop();
+
+	const maxScrollTop = Math.max(
+		0,
+		scroller.scrollHeight - scroller.clientHeight,
+	);
+	const targetTop = clamp(scroller.scrollTop + delta, 0, maxScrollTop);
+	if (Math.abs(targetTop - scroller.scrollTop) <= DEADZONE_PX) return;
+
+	if (
+		!smooth ||
+		typeof window === "undefined" ||
+		typeof window.requestAnimationFrame !== "function"
+	) {
+		scroller.scrollTop = targetTop;
+		return;
+	}
+
+	animateScrollTo(scroller, targetTop, previousVelocity);
+}
+
+/**
  * The Deck sits at one place in its Pane; the Scroll moves instead. The
  * Sheet's body scrolls just far enough to keep the clicked Segment — and its
  * Sentence when the whole Sentence fits above the Deck — cleanly visible

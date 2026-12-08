@@ -30,7 +30,7 @@
 		transition-duration: 150ms;
 		transition-property:
 			color, background-color, border-color, outline-color,
-			text-decoration-color, fill, stroke;
+			text-decoration-color, fill, stroke, transform;
 	}
 
 	:root[data-motion-preference="ignore"] [data-slot="quote"]::before {
@@ -196,6 +196,20 @@
 		inset 0 1px 0 oklch(1 0 0 / 0.07), 0 8px 20px -4px oklch(0 0 0 / 0.44),
 		0 2px 6px oklch(0 0 0 / 0.28);
 
+	/* Encyclopedia context card: Disco Elysium Intellect cerulean accent (dark). */
+	--encyclopedia-accent: oklch(0.73 0.115 224);
+	--encyclopedia-failure: oklch(0.68 0.12 24);
+	--encyclopedia-surface: color-mix(
+		in oklab,
+		var(--encyclopedia-accent) 13%,
+		transparent
+	);
+	--encyclopedia-border: color-mix(
+		in oklab,
+		var(--encyclopedia-accent) 28%,
+		var(--border-card-rest)
+	);
+
 	/* Timed transcript cue surfaces & active-playback hierarchy (dark). */
 	--cue-playing-bg: color-mix(in oklab, var(--primary) 13%, var(--paper));
 	--cue-playing-selection: color-mix(
@@ -212,25 +226,36 @@
 		transparent
 	);
 
-	/* Apple-style lifted sentence card & frosted contextual menu (dark). */
-	--lift-scrim-bg: color-mix(in oklab, var(--scrim) 44%, transparent);
-	--lift-scrim-bg-opaque: color-mix(in oklab, var(--scrim) 78%, transparent);
-	--surface-lift-card: oklch(28.5% 0.016 256.8 / 0.98);
-	--surface-lift-menu: oklch(25.5% 0.017 256.8 / 0.72);
-	--shadow-lift-card:
-		inset 0 0.5px 0 oklch(1 0 0 / 0.1), 0 0 0 1px oklch(1 0 0 / 0.08),
-		0 6px 16px -4px oklch(0 0 0 / 0.36),
-		0 24px 56px -12px oklch(0 0 0 / 0.58);
-	--shadow-lift-menu:
-		inset 0 0.5px 0 oklch(1 0 0 / 0.1), 0 0 0 1px oklch(1 0 0 / 0.09),
-		0 4px 12px -2px oklch(0 0 0 / 0.32),
-		0 20px 48px -10px oklch(0 0 0 / 0.56);
+	/* Quiet in-place lifted sentence & compact action capsule (dark — zero scrim). */
+	--cue-lifted-bg: oklch(28.2% 0.017 256.8);
+	--cue-lifted-playing-bg: color-mix(
+		in oklab,
+		var(--primary) 16%,
+		oklch(28.2% 0.017 256.8)
+	);
+	--shadow-lift-inline:
+		inset 0 1px 0 oklch(1 0 0 / 0.09), 0 0 0 1px oklch(1 0 0 / 0.11),
+		0 4px 14px -4px oklch(0 0 0 / 0.34), 0 1px 3px oklch(0 0 0 / 0.22);
 }
 
 .light {
 	--shadow-gloss:
 		0 6px 18px -4px oklch(20% 0.02 257 / 0.14),
 		0 2px 6px oklch(20% 0.02 257 / 0.08);
+
+	/* Encyclopedia context card: Disco Elysium Intellect cerulean accent (light). */
+	--encyclopedia-accent: oklch(0.47 0.13 230);
+	--encyclopedia-failure: oklch(0.5 0.15 24);
+	--encyclopedia-surface: color-mix(
+		in oklab,
+		var(--encyclopedia-accent) 10%,
+		transparent
+	);
+	--encyclopedia-border: color-mix(
+		in oklab,
+		var(--encyclopedia-accent) 24%,
+		var(--border-card-rest)
+	);
 
 	/* Timed transcript cue surfaces & active-playback hierarchy (light). */
 	--cue-playing-bg: color-mix(in oklab, var(--primary) 9.5%, var(--paper));
@@ -248,19 +273,48 @@
 		transparent
 	);
 
-	/* Apple-style lifted sentence card & frosted contextual menu (light). */
-	--lift-scrim-bg: color-mix(in oklab, var(--scrim) 16%, transparent);
-	--lift-scrim-bg-opaque: color-mix(in oklab, var(--scrim) 34%, transparent);
-	--surface-lift-card: oklch(100% 0 0 / 0.99);
-	--surface-lift-menu: oklch(99% 0.003 256.8 / 0.78);
-	--shadow-lift-card:
-		inset 0 1px 0 oklch(1 0 0 / 0.85), 0 0 0 1px oklch(0 0 0 / 0.07),
-		0 6px 16px -4px oklch(20% 0.02 257 / 0.12),
-		0 22px 48px -12px oklch(20% 0.02 257 / 0.18);
-	--shadow-lift-menu:
+	/* Quiet in-place lifted sentence & compact action capsule (light — zero scrim). */
+	--cue-lifted-bg: oklch(100% 0 0);
+	--cue-lifted-playing-bg: color-mix(
+		in oklab,
+		var(--primary) 11%,
+		oklch(100% 0 0)
+	);
+	--shadow-lift-inline:
 		inset 0 1px 0 oklch(1 0 0 / 0.9), 0 0 0 1px oklch(0 0 0 / 0.08),
-		0 4px 12px -2px oklch(20% 0.02 257 / 0.1),
-		0 18px 42px -10px oklch(20% 0.02 257 / 0.16);
+		0 4px 14px -4px oklch(20% 0.02 256.8 / 0.11),
+		0 1px 3px oklch(20% 0.02 256.8 / 0.06);
+}
+
+@media (prefers-contrast: more) {
+	:root {
+		--shadow-lift-inline: 0 0 0 1px oklch(1 0 0 / 0.34);
+	}
+	.light {
+		--shadow-lift-inline: 0 0 0 1px oklch(0 0 0 / 0.32);
+	}
+}
+
+/* During a whole-sentence long-press gather, relax individual word press chrome
+   so visual focus shifts smoothly from the word to the sentence band. */
+[data-slot="transcript-cue"][data-lift-charging] [data-slot="reader-segment"] {
+	text-decoration: none;
+	transform: none;
+}
+
+/* Fade the subtle vertical tick inside the sentence action capsule whenever an
+   adjacent item is focused, scrubbed, or fine-pointer hovered. */
+[data-slot="sentence-lift-menu"]:has(
+	[role="menuitem"]:is(:focus-visible, [data-scrubbed="true"])
+) [data-slot="capsule-sep"] {
+	opacity: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	[data-slot="sentence-lift-menu"]:has([role="menuitem"]:hover)
+		[data-slot="capsule-sep"] {
+		opacity: 0;
+	}
 }
 
 /* Keep native text selection crisp over the tinted active-playback sentence. */
@@ -328,4 +382,47 @@
 	text-decoration-color: color-mix(in oklch, var(--primary) 55%, transparent);
 	text-decoration-thickness: 1.5px;
 	text-underline-offset: 0.22em;
+}
+
+/* Exposed-Tail Clip Guard: while a multi-Card Deck fades on enter, quiet
+   retract, or throw, clip occluded tail bodies to the exposed 3rem Heading
+   strip + 14px corner-radius backing so rear Cards never bleed through the
+   Card in front (preserves ADR 0006 single-element continuity). */
+[data-presentation="tail-above"][data-tail-fade] {
+	clip-path: inset(0 0 calc(100% - 3rem - var(--radius-xl)) 0);
+}
+
+[data-presentation="tail-below"][data-tail-fade] {
+	clip-path: inset(calc(100% - 3rem - var(--radius-xl)) 0 0 0);
+}
+
+:is(
+		[data-presentation="tail-above"],
+		[data-presentation="tail-below"]
+	)[data-tail-fade]
+	[data-scroller] {
+	visibility: hidden;
+}
+
+/* Quiet delayed pending breath on clicked words ONLY if selection lookup takes
+   longer than 150ms, keeping warm cached clicks 100% flash-free. */
+@keyframes tf-word-pending {
+	0%,
+	100% {
+		opacity: 1;
+	}
+	50% {
+		opacity: 0.62;
+	}
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	[data-slot="reader-segment"][data-pending="true"] {
+		animation: tf-word-pending 900ms ease-in-out 150ms infinite;
+	}
+}
+
+:root[data-motion-preference="ignore"]
+	[data-slot="reader-segment"][data-pending="true"] {
+	animation: tf-word-pending 900ms ease-in-out 150ms infinite;
 }

@@ -19,7 +19,10 @@ afterEach(() => {
 	restore = undefined;
 });
 
-function fakeLuna(answer: (input: Record<string, unknown>) => unknown) {
+function fakeLuna(
+	answer: (input: Record<string, unknown>) => unknown,
+	jevGateProbability?: number,
+) {
 	const sent: Record<string, unknown>[] = [];
 	const ask: LunaAsk = async (request) => {
 		const input = request.input as Record<string, unknown>;
@@ -30,8 +33,20 @@ function fakeLuna(answer: (input: Record<string, unknown>) => unknown) {
 	};
 	restore = replaceModelTransports({
 		jev: () =>
-			JevTransport.fromAsk(async () => {
-				throw Error("No jev call is expected.");
+			JevTransport.fromAsk(async (request) => {
+				if (jevGateProbability === undefined) {
+					throw Error("No jev call is expected.");
+				}
+				return {
+					model: request.model,
+					answers: {
+						needs_context: {
+							type: "noul",
+							noul: jevGateProbability,
+						},
+					},
+					usage: { input_tokens: 20, output_tokens: 4 },
+				};
 			}),
 		luna: () => LunaTransport.fromAsk(ask),
 	});
@@ -202,6 +217,141 @@ test("selectionTranslationActions.translate rejects oversized selections and mis
 			startOffset: 0,
 			endOffset: 8,
 			selectedText: "Der Hund",
+		},
+	);
+	expect(unconfigured).toEqual({
+		kind: "Rejected",
+		message: expect.stringContaining("OpenAI API key"),
+	});
+});
+
+test("selectionTranslationActions.provideContext sends surrounding context, respects requested language, and handles missing API key", async () => {
+	const t = createTestConvex();
+	const { sentenceIds } = await submitText(t, [
+		["Es", " ", "war", " ", "einmal", "."],
+		[
+			"Im",
+			" ",
+			"Jahre",
+			" ",
+			"9",
+			" ",
+			"im",
+			" ",
+			"Teutoburger",
+			" ",
+			"Wald",
+			".",
+		],
+		["Alle", " ", "tranken", " ", "Tee", "."],
+	]);
+	const targetSentenceId = sentenceIds[1];
+	if (!targetSentenceId) throw Error("Expected target sentence.");
+
+	const sent = fakeLuna(
+		(input) => ({
+			outcome: "Context",
+			difficulty: "Medium",
+			subject:
+				input.language === "ru"
+					? "Битва в Тевтобургском лесу"
+					: "Battle of the Teutoburg Forest",
+			paragraphs:
+				input.language === "ru"
+					? ["Три римских легиона попали в засаду."]
+					: [
+							"Three Roman legions walked into a *rain-soaked* ambush.",
+							"Tea was not involved.",
+						],
+			aside:
+				input.language === "ru"
+					? ""
+					: "Augustus reportedly wanted his legions back.",
+			note: "",
+		}),
+		0.95,
+	);
+
+	const enResult = await t.action(
+		api.selectionTranslationActions.provideContext,
+		{
+			visitorId: VISITOR,
+			startSentenceId: targetSentenceId,
+			endSentenceId: targetSentenceId,
+			startOffset: 0,
+			endOffset: 31,
+			selectedText: "Im Jahre 9 im Teutoburger Wald.",
+		},
+	);
+	expect(enResult).toEqual({
+		kind: "Provided",
+		language: "en",
+		difficulty: "Medium",
+		subject: "Battle of the Teutoburg Forest",
+		body: "Three Roman legions walked into a *rain-soaked* ambush.\n\nTea was not involved.",
+		aside: "Augustus reportedly wanted his legions back.",
+	});
+	expect(sent[0]).toMatchObject({
+		passage: "<target>Im Jahre 9 im Teutoburger Wald.</target>",
+		language: "en",
+		before: "Es war einmal.",
+		after: "Alle tranken Tee.",
+	});
+
+	const ruResult = await t.action(
+		api.selectionTranslationActions.provideContext,
+		{
+			visitorId: VISITOR,
+			startSentenceId: targetSentenceId,
+			endSentenceId: targetSentenceId,
+			startOffset: 0,
+			endOffset: 31,
+			selectedText: "Im Jahre 9 im Teutoburger Wald.",
+			language: "ru",
+		},
+	);
+	expect(ruResult).toEqual({
+		kind: "Provided",
+		language: "ru",
+		difficulty: "Medium",
+		subject: "Битва в Тевтобургском лесу",
+		body: "Три римских легиона попали в засаду.",
+	});
+	expect(sent[1]?.language).toBe("ru");
+
+	// When fast jev judges no hidden context, provideContext returns Nothing without calling Luna.
+	restore?.();
+	const emptySent = fakeLuna(() => {
+		throw Error("Luna must not be called when jev says Nothing.");
+	}, 0.04);
+	const nothingResult = await t.action(
+		api.selectionTranslationActions.provideContext,
+		{
+			visitorId: VISITOR,
+			startSentenceId: targetSentenceId,
+			endSentenceId: targetSentenceId,
+			startOffset: 0,
+			endOffset: 31,
+			selectedText: "Im Jahre 9 im Teutoburger Wald.",
+		},
+	);
+	expect(nothingResult).toEqual({
+		kind: "Nothing",
+		language: "en",
+	});
+	expect(emptySent).toEqual([]);
+
+	restore?.();
+	restore = replaceModelTransports({});
+	const unconfigured = await t.action(
+		api.selectionTranslationActions.provideContext,
+		{
+			visitorId: VISITOR,
+			startSentenceId: targetSentenceId,
+			endSentenceId: targetSentenceId,
+			startOffset: 0,
+			endOffset: 31,
+			selectedText: "Im Jahre 9 im Teutoburger Wald.",
 		},
 	);
 	expect(unconfigured).toEqual({

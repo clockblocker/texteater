@@ -1,6 +1,7 @@
+import type { ContextDifficulty } from "dumgen";
 import type * as Dumrel from "dumrel/types";
 import { NoteTranslationList, NoteTranslationRow } from "lego";
-import { CheckIcon, CopyIcon, LanguagesIcon } from "lucide-react";
+import { BookOpenIcon, CheckIcon, CopyIcon, LanguagesIcon } from "lucide-react";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -15,24 +16,61 @@ export type TranslationEntry = {
 	readonly translation: string;
 };
 
+export type ContextEntry =
+	| {
+			readonly kind: "Context";
+			readonly language: Dumrel.TranslationLanguage;
+			readonly difficulty: ContextDifficulty;
+			readonly subject: string;
+			readonly body: string;
+			readonly aside?: string;
+	  }
+	| {
+			readonly kind: "Nothing";
+			readonly language: Dumrel.TranslationLanguage;
+			readonly note?: string;
+	  };
+
 export type GlossState =
 	| {
+			readonly kind: "Translation";
 			readonly status: "Loading";
 			readonly selection: CapturedSelection;
 			readonly languages: readonly Dumrel.TranslationLanguage[];
 	  }
 	| {
+			readonly kind: "Translation";
 			readonly status: "Translated";
 			readonly selection: CapturedSelection;
 			readonly translations: readonly TranslationEntry[];
 	  }
 	| {
+			readonly kind: "Translation";
 			readonly status: "Error";
 			readonly selection: CapturedSelection;
 			readonly message: string;
+	  }
+	| {
+			readonly kind: "Context";
+			readonly status: "Loading";
+			readonly selection: CapturedSelection;
+			readonly language: Dumrel.TranslationLanguage;
+	  }
+	| {
+			readonly kind: "Context";
+			readonly status: "Provided";
+			readonly selection: CapturedSelection;
+			readonly entry: ContextEntry;
+	  }
+	| {
+			readonly kind: "Context";
+			readonly status: "Error";
+			readonly selection: CapturedSelection;
+			readonly language: Dumrel.TranslationLanguage;
+			readonly message: string;
 	  };
 
-function useRangePlacement({
+export function useRangePlacement({
 	range,
 	ranges,
 	dir,
@@ -105,7 +143,7 @@ function useRangePlacement({
 	return placement;
 }
 
-const ACTION_PILL_FALLBACK_SIZE = { width: 108, height: 34 } as const;
+const ACTION_PILL_FALLBACK_SIZE = { width: 196, height: 34 } as const;
 const GLOSS_FALLBACK_SIZE = { width: 260, height: 48 } as const;
 
 export function SelectionActionPill({
@@ -113,13 +151,15 @@ export function SelectionActionPill({
 	actionRef,
 	reader,
 	onTranslate,
+	onContext,
 }: {
 	readonly selection: CapturedSelection;
 	readonly actionRef: RefObject<HTMLDivElement | null>;
 	readonly reader: RefObject<HTMLElement | null>;
 	readonly onTranslate: (selection: CapturedSelection) => void;
+	readonly onContext?: (selection: CapturedSelection) => void;
 }) {
-	const triggeredByPointerRef = useRef(false);
+	const triggeredActionRef = useRef<"translate" | "context" | null>(null);
 	const placement = useRangePlacement({
 		range: selection.range,
 		ranges: selection.highlightRanges,
@@ -130,6 +170,9 @@ export function SelectionActionPill({
 		gapPx: SELECTION_ACTION_GAP_PX,
 		measureKey: selection,
 	});
+
+	const pillButtonClass =
+		"relative inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs leading-none font-medium text-ink transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised";
 
 	return createPortal(
 		<div
@@ -150,31 +193,66 @@ export function SelectionActionPill({
 			}
 			className="fixed z-50 select-none"
 		>
-			<button
-				type="button"
-				data-slot="selection-translate-button"
-				onPointerDown={(event) => {
-					event.preventDefault();
-					event.stopPropagation();
-					triggeredByPointerRef.current = true;
-					onTranslate(selection);
-				}}
-				onClick={(event) => {
-					event.stopPropagation();
-					if (triggeredByPointerRef.current) {
-						triggeredByPointerRef.current = false;
-						return;
-					}
-					onTranslate(selection);
-				}}
-				className="relative inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-popover px-3 py-1.5 text-xs leading-none font-medium text-ink shadow-[var(--shadow-gloss)] transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised"
-			>
-				<LanguagesIcon
-					aria-hidden="true"
-					className="size-3.5 shrink-0 stroke-[1.75] text-link"
-				/>
-				<span>Translate</span>
-			</button>
+			<div className="inline-flex items-center rounded-full border border-[var(--border-card-rest)] bg-popover p-0.5 shadow-[var(--shadow-gloss)]">
+				<button
+					type="button"
+					data-slot="selection-translate-button"
+					onPointerDown={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						triggeredActionRef.current = "translate";
+						onTranslate(selection);
+					}}
+					onClick={(event) => {
+						event.stopPropagation();
+						if (triggeredActionRef.current === "translate") {
+							triggeredActionRef.current = null;
+							return;
+						}
+						onTranslate(selection);
+					}}
+					className={pillButtonClass}
+				>
+					<LanguagesIcon
+						aria-hidden="true"
+						className="size-3.5 shrink-0 stroke-[1.75] text-link"
+					/>
+					<span>Translate</span>
+				</button>
+				{onContext ? (
+					<>
+						<span
+							aria-hidden="true"
+							className="mx-0.5 h-3.5 w-px bg-hairline"
+						/>
+						<button
+							type="button"
+							data-slot="selection-context-button"
+							onPointerDown={(event) => {
+								event.preventDefault();
+								event.stopPropagation();
+								triggeredActionRef.current = "context";
+								onContext(selection);
+							}}
+							onClick={(event) => {
+								event.stopPropagation();
+								if (triggeredActionRef.current === "context") {
+									triggeredActionRef.current = null;
+									return;
+								}
+								onContext(selection);
+							}}
+							className={pillButtonClass}
+						>
+							<BookOpenIcon
+								aria-hidden="true"
+								className="size-3.5 shrink-0 stroke-[1.75] text-[var(--encyclopedia-accent)]"
+							/>
+							<span>Context</span>
+						</button>
+					</>
+				) : null}
+			</div>
 		</div>,
 		document.body,
 	);
@@ -187,7 +265,7 @@ export function AnchoredGlossPopover({
 	copied,
 	onCopy,
 }: {
-	readonly gloss: GlossState;
+	readonly gloss: Extract<GlossState, { readonly kind: "Translation" }>;
 	readonly glossRef: RefObject<HTMLDivElement | null>;
 	readonly reader: RefObject<HTMLElement | null>;
 	readonly copied: boolean;

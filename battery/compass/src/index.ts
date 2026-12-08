@@ -1,4 +1,12 @@
 export type {
+	DeckPlacementOptions,
+	DeckSide,
+	InlineCorridor,
+	ResolvedDeckAnchor,
+	VerticalBand,
+} from "./deck-anchor";
+export { solveDeckAnchor, tailScaleForDepth } from "./deck-anchor";
+export type {
 	Box,
 	DropRegions,
 	Place,
@@ -70,6 +78,7 @@ export { planNavigation } from "./navigation";
 export type { Placement, PlacementStyle } from "./placement";
 export {
 	boxStyle,
+	deckVarNames,
 	paneAnchor,
 	placementBox,
 	placementStyle,

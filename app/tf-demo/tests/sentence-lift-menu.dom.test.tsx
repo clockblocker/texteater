@@ -18,16 +18,38 @@ afterEach(() => {
 function LiftHarness({
 	onSeek,
 	onTranslate,
+	onContext,
+	onLiftOpenChange,
 	onWordClick,
 	withOpenCard = false,
+	isPlaybackActive = false,
+	isPlaybackPlaying = false,
 }: {
 	readonly onSeek: (ms: number) => void;
 	readonly onTranslate: (el: HTMLElement) => void;
+	readonly onContext?: (el: HTMLElement) => void;
+	readonly onLiftOpenChange?: (open: boolean) => void;
 	readonly onWordClick?: () => void;
 	readonly withOpenCard?: boolean;
+	readonly isPlaybackActive?: boolean;
+	readonly isPlaybackPlaying?: boolean;
 }) {
 	const sentenceElements = useRef(new Map<string, HTMLParagraphElement>());
-	const lift = useSentenceLiftGesture({ onSeek, sentenceElements });
+	const liftMeta = {
+		sentenceId: "s1",
+		text: "Schaltet ab!",
+		startMs: 8_000,
+		isPlaybackActive,
+		isPlaybackPlaying,
+		lang: "de",
+		dir: "ltr",
+	} as const;
+	const lift = useSentenceLiftGesture({
+		onSeek,
+		onLiftOpenChange,
+		sentenceElements,
+		resolveRowMeta: (id) => (id === "s1" ? liftMeta : null),
+	});
 
 	return (
 		<div>
@@ -37,19 +59,14 @@ function LiftHarness({
 				data-lift-charging={
 					lift.chargingSentenceId === "s1" || undefined
 				}
+				data-lift-open={lift.lifted?.sentenceId === "s1" || undefined}
 				onPointerDown={(event) =>
-					lift.onRowPointerDown(event, {
-						sentenceId: "s1",
-						text: "Schaltet ab!",
-						startMs: 8_000,
-						lang: "de",
-						dir: "ltr",
-					})
+					lift.onRowPointerDown(event, liftMeta)
 				}
 				onPointerMove={lift.onRowPointerMove}
 				onPointerUp={lift.onRowPointerUp}
 				onPointerCancel={lift.onRowPointerCancel}
-				onClickCapture={(event) => lift.onRowClickCapture(event, "s1")}
+				onClickCapture={lift.onRowClickCapture}
 			>
 				<button
 					type="button"
@@ -58,43 +75,53 @@ function LiftHarness({
 				>
 					0:08
 				</button>
-				<p
-					data-sentence="s1"
-					ref={(el) => {
-						if (el) sentenceElements.current.set("s1", el);
-					}}
-				>
-					<button
-						type="button"
-						data-slot="reader-segment"
-						onClick={onWordClick}
+				<div data-slot="transcript-cue-prose">
+					<p
+						data-sentence="s1"
+						ref={(el) => {
+							if (el) sentenceElements.current.set("s1", el);
+						}}
 					>
-						Schaltet
-					</button>{" "}
-					<span>ab!</span>
-				</p>
+						<button
+							type="button"
+							data-slot="reader-segment"
+							onClick={onWordClick}
+						>
+							Schaltet
+						</button>{" "}
+						<span>ab!</span>
+					</p>
+				</div>
 			</div>
 			<SentenceLiftOverlay
 				lifted={lift.lifted}
-				proseClassName="text-lg"
+				scrubbedAction={lift.scrubbedAction}
 				onClose={lift.dismissLift}
 				onPlay={onSeek}
 				onTranslate={onTranslate}
+				onContext={onContext}
 			/>
 		</div>
 	);
 }
 
-describe("Apple long-press sentence lift & background seek", () => {
-	test("long-press on sentence background lifts the sentence and exposes Play and Translate actions", async () => {
-		const seeks: number[] = [];
+describe("Quiet zero-scrim in-place sentence lift & background seek", () => {
+	test("long-press lifts sentence in place with zero blur scrim, notifies playback hold, and exposes Play / Translate / Context", async () => {
+		const events: string[] = [];
 		const translated: string[] = [];
+		const contexts: string[] = [];
 		const view = render(
 			<LiftHarness
-				onSeek={(ms) => seeks.push(ms)}
-				onTranslate={(el) =>
-					translated.push(el.dataset.sentence ?? "unknown")
-				}
+				onSeek={(ms) => events.push(`seek:${ms}`)}
+				onLiftOpenChange={(open) => events.push(`lift:${open}`)}
+				onTranslate={(el) => {
+					events.push("translate");
+					translated.push(el.dataset.sentence ?? "unknown");
+				}}
+				onContext={(el) => {
+					events.push("context");
+					contexts.push(el.dataset.sentence ?? "unknown");
+				}}
 			/>,
 		);
 		const row = view.container.querySelector<HTMLElement>(
@@ -112,64 +139,141 @@ describe("Apple long-press sentence lift & background seek", () => {
 			});
 		});
 
-		// Wait past anticipation charge (130ms) and lift commit (380ms).
 		await act(async () => {
-			await new Promise((r) => setTimeout(r, 430));
+			await new Promise((r) => setTimeout(r, 420));
 		});
 
-		const liftCard = document.body.querySelector<HTMLElement>(
-			'[data-slot="sentence-lift-card"]',
+		// Zero full-screen scrim and zero cloned modal card — real row stays live in place!
+		expect(
+			document.body.querySelector('[data-slot="sentence-lift-scrim"]'),
+		).toBeNull();
+		expect(
+			document.body.querySelector('[data-slot="sentence-lift-card"]'),
+		).toBeNull();
+		expect(row.getAttribute("data-lift-open")).toBe("true");
+		expect(events).toEqual(["lift:true"]);
+
+		const menu = document.body.querySelector<HTMLElement>(
+			'[data-slot="sentence-lift-menu"]',
 		);
-		expect(liftCard).not.toBeNull();
-		// Timestamp lives in the Play menu item — never duplicated inside the lifted prose card.
-		expect(liftCard?.textContent).toBe("Schaltet ab!");
+		expect(menu?.getAttribute("aria-orientation")).toBe("horizontal");
 		const playItem = document.body.querySelector<HTMLButtonElement>(
 			'[data-slot="sentence-lift-play"]',
 		);
 		const translateItem = document.body.querySelector<HTMLButtonElement>(
 			'[data-slot="sentence-lift-translate"]',
 		);
-		expect(playItem).not.toBeNull();
+		const contextItem = document.body.querySelector<HTMLButtonElement>(
+			'[data-slot="sentence-lift-context"]',
+		);
+		expect(playItem?.textContent).toContain("Play");
 		expect(playItem?.textContent).toContain("0:08");
-		expect(translateItem).not.toBeNull();
+		expect(translateItem?.textContent).toContain("Translate");
+		expect(contextItem?.textContent).toContain("Context");
 
-		// Release pointer and fire trailing click — swallowed, does not double-seek!
+		// Release pointer and fire trailing click — swallowed cleanly, does not double-seek!
 		act(() => {
-			fireEvent.pointerUp(row, {
+			fireEvent.pointerUp(window, {
 				pointerId: 1,
 				clientX: 120,
 				clientY: 80,
 			});
 			fireEvent.click(row);
 		});
-		expect(seeks).toEqual([]);
+		expect(events).toEqual(["lift:true"]);
 
-		// Click Play action -> invokes onSeek(8000) and dismisses overlay.
-		act(() => {
-			if (playItem) fireEvent.click(playItem);
-		});
-		expect(seeks).toEqual([8_000]);
-
-		// Long-press again and trigger Translate -> calls onTranslate with the sentence element.
-		act(() => {
-			fireEvent.pointerDown(row, {
-				pointerId: 2,
-				pointerType: "mouse",
-				button: 0,
-				clientX: 120,
-				clientY: 80,
-			});
-		});
+		// Clicking Play seeks FIRST (clearing auto-pause before lift:false fires!).
 		await act(async () => {
-			await new Promise((r) => setTimeout(r, 430));
+			if (playItem) fireEvent.click(playItem);
+			await Promise.resolve();
+		});
+		expect(events).toEqual(["lift:true", "seek:8000", "lift:false"]);
+
+		// Right-click opens immediately (0ms) and Translate triggers before lift:false!
+		act(() => {
+			fireEvent.contextMenu(row, { clientX: 180, clientY: 80 });
 		});
 		const translateBtn = document.body.querySelector<HTMLButtonElement>(
 			'[data-slot="sentence-lift-translate"]',
 		);
-		act(() => {
+		await act(async () => {
 			if (translateBtn) fireEvent.click(translateBtn);
+			await Promise.resolve();
 		});
 		expect(translated).toEqual(["s1"]);
+		expect(events.slice(-3)).toEqual([
+			"lift:true",
+			"translate",
+			"lift:false",
+		]);
+
+		// Context action triggers before lift:false too!
+		act(() => {
+			fireEvent.contextMenu(row, { clientX: 180, clientY: 80 });
+		});
+		const contextBtn = document.body.querySelector<HTMLButtonElement>(
+			'[data-slot="sentence-lift-context"]',
+		);
+		await act(async () => {
+			if (contextBtn) fireEvent.click(contextBtn);
+			await Promise.resolve();
+		});
+		expect(contexts).toEqual(["s1"]);
+		expect(events.slice(-3)).toEqual([
+			"lift:true",
+			"context",
+			"lift:false",
+		]);
+	});
+
+	test("shows Replay when the lifted sentence is actively playing and never leaks click suppression after Escape", async () => {
+		const seeks: number[] = [];
+		let wordClicks = 0;
+		const view = render(
+			<LiftHarness
+				isPlaybackActive
+				isPlaybackPlaying
+				onSeek={(ms) => seeks.push(ms)}
+				onTranslate={() => {}}
+				onWordClick={() => {
+					wordClicks += 1;
+				}}
+			/>,
+		);
+		const row = view.container.querySelector<HTMLElement>(
+			'[data-slot="transcript-cue"]',
+		);
+		const word = view.container.querySelector<HTMLButtonElement>(
+			'[data-slot="reader-segment"]',
+		);
+		if (!row || !word) throw new Error("Missing row or word");
+
+		act(() => {
+			fireEvent.contextMenu(row, { clientX: 160, clientY: 80 });
+		});
+		expect(
+			document.body.querySelector('[data-slot="sentence-lift-play"]')
+				?.textContent,
+		).toContain("Replay");
+
+		// Escape dismisses cleanly and leaves zero stuck click suppression.
+		await act(async () => {
+			fireEvent.keyDown(window, { key: "Escape" });
+			await Promise.resolve();
+		});
+		expect(row.getAttribute("data-lift-open")).toBeNull();
+		expect(
+			Boolean(
+				document.body.querySelector('[data-slot="sentence-lift-menu"]'),
+			),
+		).toBe(false);
+
+		// Immediate word click after Escape succeeds on first try!
+		act(() => {
+			fireEvent.click(word);
+		});
+		expect(wordClicks).toBe(1);
+		expect(seeks).toEqual([]);
 	});
 
 	test("dragging > 8px cancels long-press cleanly (no collision with drag-to-translate)", async () => {
@@ -201,11 +305,11 @@ describe("Apple long-press sentence lift & background seek", () => {
 		});
 
 		expect(
-			document.body.querySelector('[data-slot="sentence-lift-overlay"]'),
+			document.body.querySelector('[data-slot="sentence-lift-menu"]'),
 		).toBeNull();
 	});
 
-	test("quick click on empty row background seeks when no Card Deck is open, and never steals word clicks or Deck sweeps", () => {
+	test("quick click on empty row background seeks when no Card Deck or capsule is open, and never steals word clicks or dismiss taps", async () => {
 		const seeks: number[] = [];
 		let wordClicks = 0;
 		const view = render(
@@ -261,7 +365,39 @@ describe("Apple long-press sentence lift & background seek", () => {
 		});
 		expect(seeks).toEqual([8_000]);
 
-		// 3. When a Card Deck is open, empty background click does NOT seek (lets Compass sweep).
+		// 3. Clicking empty background to dismiss an open capsule does NOT seek!
+		act(() => {
+			fireEvent.contextMenu(row, { clientX: 160, clientY: 80 });
+		});
+		expect(
+			Boolean(
+				document.body.querySelector('[data-slot="sentence-lift-menu"]'),
+			),
+		).toBe(true);
+		await act(async () => {
+			fireEvent.pointerDown(row, {
+				pointerId: 7,
+				pointerType: "mouse",
+				button: 0,
+				clientX: 300,
+				clientY: 50,
+			});
+			fireEvent.pointerUp(row, {
+				pointerId: 7,
+				clientX: 300,
+				clientY: 50,
+			});
+			await Promise.resolve();
+		});
+		expect(row.getAttribute("data-lift-open")).toBeNull();
+		expect(
+			Boolean(
+				document.body.querySelector('[data-slot="sentence-lift-menu"]'),
+			),
+		).toBe(false);
+		expect(seeks).toEqual([8_000]);
+
+		// 4. When a Card Deck is open, empty background click does NOT seek (lets Compass sweep).
 		view.rerender(
 			<LiftHarness
 				onSeek={(ms) => seeks.push(ms)}

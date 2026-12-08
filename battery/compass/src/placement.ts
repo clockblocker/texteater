@@ -24,6 +24,12 @@ export type Length =
 			readonly width: number;
 			readonly height: number;
 	  }
+	| { readonly kind: "px"; readonly value: number }
+	| {
+			readonly kind: "var";
+			readonly name: string;
+			readonly fallback: Length;
+	  }
 	| { readonly kind: "sum"; readonly of: readonly Length[] }
 	| { readonly kind: "times"; readonly by: number; readonly of: Length }
 	| { readonly kind: "min" | "max"; readonly of: readonly Length[] };
@@ -31,6 +37,10 @@ export type Length =
 /** `n` root sizes. */
 export function inRem(n: number): Length {
 	return { kind: "linear", rem: n, width: 0, height: 0 };
+}
+/** A CSS custom property in px, falling back to `fallback` when unset. */
+export function cssVar(name: string, fallback: Length): Length {
+	return { kind: "var", name, fallback };
 }
 /** The Pane's width. */
 export const paneWidth: Length = {
@@ -78,6 +88,7 @@ export function lengthPx(
 	length: Length,
 	pane: { readonly width: number; readonly height: number },
 	rootPx: number,
+	vars?: Readonly<Record<string, number>>,
 ): number {
 	switch (length.kind) {
 		case "linear":
@@ -86,20 +97,28 @@ export function lengthPx(
 				length.width * pane.width +
 				length.height * pane.height
 			);
+		case "px":
+			return length.value;
+		case "var": {
+			const value = vars?.[length.name];
+			return typeof value === "number" && Number.isFinite(value)
+				? value
+				: lengthPx(length.fallback, pane, rootPx, vars);
+		}
 		case "sum":
 			return length.of.reduce(
-				(total, term) => total + lengthPx(term, pane, rootPx),
+				(total, term) => total + lengthPx(term, pane, rootPx, vars),
 				0,
 			);
 		case "times":
-			return length.by * lengthPx(length.of, pane, rootPx);
+			return length.by * lengthPx(length.of, pane, rootPx, vars);
 		case "min":
 			return Math.min(
-				...length.of.map((term) => lengthPx(term, pane, rootPx)),
+				...length.of.map((term) => lengthPx(term, pane, rootPx, vars)),
 			);
 		case "max":
 			return Math.max(
-				...length.of.map((term) => lengthPx(term, pane, rootPx)),
+				...length.of.map((term) => lengthPx(term, pane, rootPx, vars)),
 			);
 	}
 }
@@ -113,17 +132,18 @@ export function placementBox(
 	pane: Box,
 	rootPx: number,
 	direction: WritingDirection = "ltr",
+	vars?: Readonly<Record<string, number>>,
 ): Box {
-	const start = lengthPx(placement.inlineStart, pane, rootPx);
-	const width = lengthPx(placement.width, pane, rootPx);
+	const start = lengthPx(placement.inlineStart, pane, rootPx, vars);
+	const width = lengthPx(placement.width, pane, rootPx, vars);
 	return {
 		left:
 			direction === "rtl"
 				? pane.left + pane.width - start - width
 				: pane.left + start,
-		top: pane.top + lengthPx(placement.top, pane, rootPx),
+		top: pane.top + lengthPx(placement.top, pane, rootPx, vars),
 		width,
-		height: lengthPx(placement.height, pane, rootPx),
+		height: lengthPx(placement.height, pane, rootPx, vars),
 	};
 }
 
@@ -148,6 +168,24 @@ export function paneAnchor(paneId: string): string {
 }
 
 /**
+ * Deterministic CSS custom property names for a contextual Deck's resting
+ * position and pile height, scoped by `deckId` so a hidden Ground Deck and
+ * an open Cover Deck never collide.
+ */
+export function deckVarNames(deckId: string): {
+	readonly inlineStart: string;
+	readonly top: string;
+	readonly pile: string;
+} {
+	const safe = deckId.replace(/[^A-Za-z0-9_-]/g, "_");
+	return {
+		inlineStart: `--deck-inline-${safe}`,
+		top: `--deck-top-${safe}`,
+		pile: `--deck-pile-${safe}`,
+	};
+}
+
+/**
  * Which property a length is printed for. An inset may read only the
  * anchor's edges on its own axis; a size reads the anchor's size.
  */
@@ -157,6 +195,10 @@ function cssOf(length: Length, anchor: string, context: Context): string {
 	switch (length.kind) {
 		case "linear":
 			return linearCss(length, anchor, context);
+		case "px":
+			return `${length.value.toString()}px`;
+		case "var":
+			return `var(${length.name}, ${cssOf(length.fallback, anchor, context)})`;
 		case "sum":
 			return `(${length.of.map((term) => cssOf(term, anchor, context)).join(" + ")})`;
 		case "times":

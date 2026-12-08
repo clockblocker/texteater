@@ -1,4 +1,8 @@
-import type { PlacementStyle, Presentation } from "compass";
+import {
+	type PlacementStyle,
+	type Presentation,
+	tailScaleForDepth,
+} from "compass";
 import { motion } from "motion/react";
 import {
 	type PointerEvent as ReactPointerEvent,
@@ -19,6 +23,8 @@ import { useDeckMotion } from "@/workspace/motion/runtime-config";
 import { useContentMotion } from "./content-motion";
 import type { Fate, NoteHandle } from "./gesture";
 import type { Form, Place, SubjectRenderer, SubjectView } from "./subject";
+import type { DeckAnchorMeta } from "./use-deck-anchors";
+import { useDeckEnter } from "./use-deck-enter";
 import { useNoteBox } from "./use-note-box";
 
 /**
@@ -63,6 +69,27 @@ function gestureData({
 		"data-swiping": swiping || undefined,
 		"data-preview": preview || undefined,
 	};
+}
+
+function cardOriginY(
+	form: Form,
+	place: Place,
+	growsFromTop: boolean,
+): 0 | 0.5 | 1 {
+	if (form === "card" && place === "above") return 0;
+	if (form === "card" && place === "below") return 1;
+	return growsFromTop ? 0 : 0.5;
+}
+
+function cardRestScale(
+	form: Form,
+	place: Place,
+	depth: number,
+	lifted: boolean,
+	openScale: number,
+): number {
+	if (form !== "card" || lifted) return 1;
+	return tailScaleForDepth(place === "open" ? 0 : depth, openScale);
 }
 
 /** The foundation's form for a Presentation the Compass holds this way. */
@@ -131,7 +158,10 @@ export function PresentationView<S>({
 	card,
 	form,
 	place,
+	depth = 0,
 	growsFromTop = false,
+	enterMeta = null,
+	onEntered,
 	placement,
 	z,
 	held,
@@ -156,12 +186,17 @@ export function PresentationView<S>({
 	card: Presentation<S>;
 	form: Form;
 	place: Place;
+	/** Distance in slots from the open Card (`0` = open, `1..3+` = receding Tails). */
+	depth?: number;
 	/**
 	 * The open Card rests scaled from its top edge rather than its centre,
 	 * when no Card lies below it, so it leaves the Card Tail above it its
 	 * whole Heading row.
 	 */
 	growsFromTop?: boolean;
+	/** Anchor metadata for initial rigid-body emergence on a newly dealt Deck. */
+	enterMeta?: DeckAnchorMeta | null;
+	onEntered?: () => void;
 	/**
 	 * Where the Note sits: its Pane's placement for it at rest, or a
 	 * measured box while a gesture holds it.
@@ -205,25 +240,23 @@ export function PresentationView<S>({
 	const reduce = useDeckReducedMotion();
 	const design = useHeadingDesign();
 	const section = useRef<HTMLElement>(null);
-	/**
-	 * The open Card rests larger than the ones behind it (`OPEN_SCALE`). It
-	 * is a state, not a move: which Card is in front changes at once, with
-	 * no pulse. A Card picked off its Deck keeps its resting scale so pickup
-	 * never jumps, while a lifted Sheet stays unscaled in the hand.
-	 */
-	const restScale =
-		form === "card" && place === "open" && !lifted ? OPEN_SCALE : 1;
+	const restScale = cardRestScale(form, place, depth, lifted, OPEN_SCALE);
+	const originY = cardOriginY(form, place, growsFromTop);
 	const {
 		handle,
 		insetInlineStart,
 		top,
 		width,
 		height,
+		x,
+		y,
 		shownX,
 		shownY,
 		rotate,
 		scale,
 		opacity,
+		setTailFade,
+		setCancelEnter,
 	} = useNoteBox({
 		element: section,
 		place: placement,
@@ -231,8 +264,25 @@ export function PresentationView<S>({
 		reduce,
 		MORPH,
 		restScale,
-		growsFromTop,
+		originY,
 	});
+
+	const cancelEnter = useDeckEnter({
+		element: section,
+		enterMeta: form === "card" ? enterMeta : null,
+		preview,
+		held,
+		reduce,
+		restScale,
+		originY,
+		x,
+		y,
+		scale,
+		opacity,
+		setTailFade,
+		onEntered,
+	});
+	setCancelEnter(cancelEnter);
 
 	useEffect(() => {
 		if (preview) return;
@@ -335,7 +385,7 @@ export function PresentationView<S>({
 		? "var(--destructive)"
 		: opens
 			? "var(--link)"
-			: restingBorder(shape);
+			: restingBorder(shape, depth);
 	const subject = card.subject;
 	const view = (as: Form): SubjectView<S> => ({
 		form: as,
@@ -351,6 +401,7 @@ export function PresentationView<S>({
 			as={motion.article}
 			form={shape}
 			lift={held ? 1 : 0}
+			depth={depth}
 			ref={section}
 			tabIndex={activeCover ? -1 : undefined}
 			inert={covered || undefined}
@@ -376,7 +427,7 @@ export function PresentationView<S>({
 				y: shownY,
 				rotate,
 				scale,
-				originY: growsFromTop ? 0 : 0.5,
+				originY,
 				opacity,
 				zIndex: z,
 				...(preview ? { borderStyle: "dashed" } : {}),

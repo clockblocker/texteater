@@ -231,6 +231,7 @@ export function useSegmentSelection(visitorId: string) {
 	return {
 		select,
 		selectedSegmentKey: pendingSegmentKey ?? dealtSelection,
+		pendingSegmentKey,
 		error,
 	} as const;
 }

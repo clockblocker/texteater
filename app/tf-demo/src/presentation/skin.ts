@@ -28,17 +28,39 @@ const CARD = "select-none";
 /** A Card a hand can pick up says so, and keeps a touch from scrolling the page under it. */
 const CARD_HANDLE = "cursor-grab touch-none active:cursor-grabbing";
 
+function tailTier(depth: number): 1 | 2 | 3 {
+	if (depth >= 3) return 3;
+	if (depth === 2) return 2;
+	return 1;
+}
+
+function tailSurfaceClass(depth: number): string {
+	const tier = tailTier(depth);
+	const base =
+		tier === 3
+			? "border-[var(--border-card-tail-far)] bg-paper-tail-far [--note-bg:var(--paper-tail-far)] shadow-card-tail-far"
+			: tier === 2
+				? "border-[var(--border-card-tail-mid)] bg-paper-tail-mid [--note-bg:var(--paper-tail-mid)] shadow-card-tail-mid"
+				: "border-[var(--border-card-tail)] bg-paper-tail [--note-bg:var(--paper-tail)] shadow-card-tail";
+	return `${CARD_CORNERS} ${base} [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--border-card-rest)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[color-mix(in_oklab,var(--note-bg)_65%,var(--paper-elevated))]`;
+}
+
 /**
  * The classes of a Presentation's box in `form`. `liftable` is off where
- * nothing picks a Card up, as in a gallery.
+ * nothing picks a Card up, as in a gallery. `depth` (`1..3+`) steps stacked
+ * Card Tails gently down into shaded stationery planes behind the open Card.
  */
-export function boxClass(form: PresentationForm, liftable = true): string {
+export function boxClass(
+	form: PresentationForm,
+	liftable = true,
+	depth = 1,
+): string {
 	const { sheet } = formLayout(form);
 	const surface =
 		form === "card"
 			? `${CARD_CORNERS} border-[var(--border-card-rest)] bg-paper-elevated [--note-bg:var(--paper-elevated)] shadow-card-rest`
 			: form === "tail-above" || form === "tail-below"
-				? `${CARD_CORNERS} border-[var(--border-card-tail)] bg-paper shadow-card-tail [&_[data-heading-title]]:opacity-80`
+				? tailSurfaceClass(depth)
 				: form === "ground"
 					? "border-transparent bg-paper shadow-none"
 					: `${COVER_CORNERS} border-[var(--border-cover)] bg-paper shadow-cover`;
@@ -58,40 +80,40 @@ export function boxClass(form: PresentationForm, liftable = true): string {
  * the subtle resting rim and armed states (`--link` / `--destructive`), so
  * the box never stacks a second outer shadow ring around a transparent border.
  */
-export function restingBorder(form: PresentationForm): string {
+export function restingBorder(form: PresentationForm, depth = 1): string {
 	if (form === "ground") return "transparent";
 	if (form === "card") return "var(--border-card-rest)";
-	if (form === "tail-above" || form === "tail-below")
+	if (form === "tail-above" || form === "tail-below") {
+		const tier = tailTier(depth);
+		if (tier === 3) return "var(--border-card-tail-far)";
+		if (tier === 2) return "var(--border-card-tail-mid)";
 		return "var(--border-card-tail)";
+	}
 	return "var(--border-cover)";
-}
-
-function lerp(a: number, b: number, t: number): string {
-	return (a + (b - a) * t).toFixed(2);
 }
 
 /**
  * The shadow a Presentation casts for a lift of 0, at rest, to 1, in the
  * hand: active Cards rest on `--shadow-card-rest` and rise to
- * `--shadow-card-lift`, inactive deck tails recede to `--shadow-card-tail`,
- * Covers cast `--shadow-cover`, and Grounds cast none.
+ * `--shadow-card-lift`, inactive deck tails recede by depth to
+ * `--shadow-card-tail*`, Covers cast `--shadow-cover`, and Grounds cast none.
+ * Resolved purely through CSS custom properties so Light & Dark stay synced.
  */
-export function paperShadow(form: PresentationForm, lift = 0): string {
+export function paperShadow(
+	form: PresentationForm,
+	lift = 0,
+	depth = 1,
+): string {
 	if (form === "ground") return "none";
 	if (form === "cover" || form === "sheet") return "var(--shadow-cover)";
 	if (form === "tail-above" || form === "tail-below") {
-		return lift > 0.5
-			? "var(--shadow-card-lift)"
-			: "var(--shadow-card-tail)";
+		if (lift > 0.5) return "var(--shadow-card-lift)";
+		const tier = tailTier(depth);
+		if (tier === 3) return "var(--shadow-card-tail-far)";
+		if (tier === 2) return "var(--shadow-card-tail-mid)";
+		return "var(--shadow-card-tail)";
 	}
-	if (lift <= 0) return "var(--shadow-card-rest)";
-	if (lift >= 1) return "var(--shadow-card-lift)";
-	const t = Math.max(0, Math.min(1, lift));
-	return [
-		`inset 0 1px 0 oklch(1 0 0 / ${lerp(0.06, 0.09, t)})`,
-		`0 ${lerp(10, 16, t)}px ${lerp(28, 38, t)}px ${lerp(-6, -8, t)}px oklch(0 0 0 / ${lerp(0.55, 0.62, t)})`,
-		`0 ${lerp(24, 32, t)}px ${lerp(52, 68, t)}px ${lerp(-14, -16, t)}px oklch(0 0 0 / ${lerp(0.45, 0.52, t)})`,
-	].join(", ");
+	return lift > 0.5 ? "var(--shadow-card-lift)" : "var(--shadow-card-rest)";
 }
 
 /** The Notes page's gutter; a Sheet's ← and × hang inside it. */

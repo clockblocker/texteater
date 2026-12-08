@@ -113,6 +113,7 @@ const STILL_LINKS =
 export function PresentationHeading({
 	maxWidth,
 	atFoot,
+	tail = false,
 	folded,
 	foldTransition = false,
 	resting,
@@ -123,6 +124,7 @@ export function PresentationHeading({
 }: {
 	readonly maxWidth: string;
 	readonly atFoot: boolean;
+	readonly tail?: boolean;
 	readonly folded: boolean;
 	/**
 	 * Enables CSS transitions on title font-size/weight/tracking ONLY when a
@@ -182,7 +184,7 @@ export function PresentationHeading({
 								foldTransition || undefined
 							}
 							data-links={linksDrag ? "drag" : "still"}
-							style={headingTitleStyle(folded)}
+							style={headingTitleStyle(folded, tail)}
 							className={`col-start-2 row-start-1 min-w-0 ${linksDrag ? "" : STILL_LINKS}`}
 						>
 							<RestingControls

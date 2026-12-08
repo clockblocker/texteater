@@ -126,7 +126,7 @@ export function AddTextDialogContent({
 												key={option}
 												className={`cursor-pointer touch-manipulation rounded-[6px] px-3 py-1 text-xs font-medium transition-[background-color,color,box-shadow] duration-150 select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-link/50 has-[:disabled]:opacity-50 ${
 													selected
-														? "bg-paper-elevated text-ink shadow-xs ring-1 ring-hairline"
+														? "bg-popover text-ink shadow-xs ring-1 ring-hairline"
 														: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 												}`}
 											>

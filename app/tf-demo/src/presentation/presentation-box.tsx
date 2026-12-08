@@ -14,6 +14,7 @@ export function PresentationBox<T extends ElementType = "article">({
 	as,
 	form,
 	lift = 0,
+	depth = 1,
 	liftable = true,
 	className = "",
 	style,
@@ -28,19 +29,28 @@ export function PresentationBox<T extends ElementType = "article">({
 	 * from `paperShadow` instead.
 	 */
 	readonly lift?: number;
+	/** Distance behind the open front Card for folded Tails (`1..3+`). */
+	readonly depth?: number;
 	/** A hand can pick the Card up; off where nothing does, as in a gallery. */
 	readonly liftable?: boolean;
-} & Omit<ComponentPropsWithRef<T>, "as" | "form" | "lift" | "liftable">) {
+} & Omit<
+	ComponentPropsWithRef<T>,
+	"as" | "form" | "lift" | "depth" | "liftable"
+>) {
 	const Element: ElementType = as ?? "article";
 	const shadow = (style as { boxShadow?: unknown } | undefined)?.boxShadow;
+	const isTail = form === "tail-above" || form === "tail-below";
 	return (
 		<Element
 			data-presentation={form}
+			data-tail-depth={
+				isTail ? Math.min(3, Math.max(1, depth)) : undefined
+			}
 			{...rest}
-			className={`${boxClass(form, liftable)} ${className as string}`}
+			className={`${boxClass(form, liftable, depth)} ${className as string}`}
 			style={
 				shadow === undefined
-					? { boxShadow: paperShadow(form, lift), ...style }
+					? { boxShadow: paperShadow(form, lift, depth), ...style }
 					: style
 			}
 		/>

@@ -218,6 +218,7 @@ export function PresentationContent({
 			<PresentationHeading
 				maxWidth={headingMaxWidthCss(columnRem)}
 				atFoot={layout.headingAtFoot}
+				tail={form === "tail-above" || form === "tail-below"}
 				folded={face === "cover" && folded}
 				foldTransition={foldTransition}
 				resting={layout.resting}

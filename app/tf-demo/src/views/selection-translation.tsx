@@ -16,6 +16,7 @@ import {
 } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { visitorErrorMessage } from "@/lib/visitor-error";
+import { AnchoredContextPopover } from "@/views/selection-context-popover";
 import {
 	type CapturedSelection,
 	captureReaderSelection,
@@ -24,6 +25,7 @@ import {
 } from "@/views/selection-gloss-geometry";
 import {
 	AnchoredGlossPopover,
+	type ContextEntry,
 	type GlossState,
 	SelectionActionPill,
 	type TranslationEntry,
@@ -37,25 +39,35 @@ const COPY_FEEDBACK_MS = 1200;
 
 /** Session-scoped cache so re-translating the same span in the same reading session is instant. */
 const sessionTranslationCache = new Map<string, readonly TranslationEntry[]>();
+/** Session-scoped cache so re-opening Encyclopedia context for the same span & language is instant. */
+const sessionContextCache = new Map<string, ContextEntry>();
 
-function cacheKeyOf(
+function translationCacheKeyOf(
 	selection: CapturedSelection,
 	languages: readonly Dumrel.TranslationLanguage[],
 ): string {
 	return `${selectionSpanKey(selection)}:${languages.join(",")}`;
 }
 
-function writeCache(key: string, entries: readonly TranslationEntry[]): void {
-	if (sessionTranslationCache.size >= MAX_CACHE_ENTRIES) {
-		const oldest = sessionTranslationCache.keys().next().value;
-		if (oldest !== undefined) sessionTranslationCache.delete(oldest);
-	}
-	sessionTranslationCache.set(key, entries);
+function contextCacheKeyOf(
+	selection: CapturedSelection,
+	language: Dumrel.TranslationLanguage,
+): string {
+	return `${selectionSpanKey(selection)}:${language}`;
 }
 
-/** Clears the in-memory session translation cache (used in tests). */
+function writeCache<V>(cache: Map<string, V>, key: string, value: V): void {
+	if (cache.size >= MAX_CACHE_ENTRIES) {
+		const oldest = cache.keys().next().value;
+		if (oldest !== undefined) cache.delete(oldest);
+	}
+	cache.set(key, value);
+}
+
+/** Clears the in-memory session translation and context caches (used in tests). */
 export function clearSelectionTranslationCache(): void {
 	sessionTranslationCache.clear();
+	sessionContextCache.clear();
 }
 
 function syncPinnedHighlight(ranges: readonly Range[] | null): void {
@@ -76,61 +88,118 @@ function syncPinnedHighlight(ranges: readonly Range[] | null): void {
 	}
 }
 
-const SentenceTranslateContext = createContext<
-	((sentenceEl: HTMLElement) => void) | null
->(null);
+function captureSentenceElement(
+	sentenceEl: HTMLElement,
+): CapturedSelection | null {
+	const sentenceId = sentenceEl.dataset.sentence;
+	const selectedText = (sentenceEl.textContent ?? "").trim();
+	if (!sentenceId || selectedText.length === 0) return null;
+	const range = document.createRange();
+	range.selectNodeContents(sentenceEl);
+	const dir =
+		getComputedStyle(sentenceEl).direction === "rtl" ? "rtl" : "ltr";
+	return {
+		range,
+		highlightRanges: [range],
+		startSentenceId: sentenceId,
+		endSentenceId: sentenceId,
+		startOffset: 0,
+		endOffset: selectedText.length,
+		selectedText,
+		dir,
+	};
+}
+
+type SentenceGlossActions = {
+	readonly translate: (sentenceEl: HTMLElement) => void;
+	readonly provideContext: (sentenceEl: HTMLElement) => void;
+};
+
+const SentenceGlossActionsContext = createContext<SentenceGlossActions | null>(
+	null,
+);
 
 /** Imperatively translates a full `[data-sentence]` element using the live SelectionTranslation host. */
 export function useSentenceTranslator():
 	| ((sentenceEl: HTMLElement) => void)
 	| null {
-	return useContext(SentenceTranslateContext);
+	return useContext(SentenceGlossActionsContext)?.translate ?? null;
+}
+
+/** Imperatively opens Encyclopedia context for a full `[data-sentence]` element using the live SelectionTranslation host. */
+export function useSentenceContextProvider():
+	| ((sentenceEl: HTMLElement) => void)
+	| null {
+	return useContext(SentenceGlossActionsContext)?.provideContext ?? null;
 }
 
 /**
- * Contextual selection translation for a Scroll's reader: selecting any span
- * offers a floating "Translate" pill (or pressing Opt+T / Alt+T) that mounts
- * an anchored gloss card at 0 ms with bone lines while Luna translates.
+ * Contextual selection translation & Encyclopedia context for a Scroll's reader:
+ * selecting any span offers a floating "Translate | Context" pill (or pressing
+ * Opt+T / Alt+T for translation) that mounts an anchored card at 0 ms with bone
+ * lines while Luna responds.
  */
 export function SelectionTranslation({
 	scrollId,
 	reader,
+	onGlossOpenChange,
 	children,
 }: {
 	readonly scrollId: string;
 	readonly reader: RefObject<HTMLElement | null>;
+	readonly onGlossOpenChange?: (open: boolean) => void;
 	readonly children: ReactNode;
 }) {
 	const translateSentenceRef = useRef<
 		((sentenceEl: HTMLElement) => void) | null
 	>(null);
-	const translateSentence = useCallback((sentenceEl: HTMLElement) => {
-		translateSentenceRef.current?.(sentenceEl);
-	}, []);
+	const contextSentenceRef = useRef<
+		((sentenceEl: HTMLElement) => void) | null
+	>(null);
+	const actions = useMemo<SentenceGlossActions>(
+		() => ({
+			translate: (sentenceEl) =>
+				translateSentenceRef.current?.(sentenceEl),
+			provideContext: (sentenceEl) =>
+				contextSentenceRef.current?.(sentenceEl),
+		}),
+		[],
+	);
 	return (
-		<SentenceTranslateContext.Provider value={translateSentence}>
+		<SentenceGlossActionsContext.Provider value={actions}>
 			{children}
 			<SelectionGlossHost
 				key={scrollId}
 				reader={reader}
+				onGlossOpenChange={onGlossOpenChange}
 				translateSentenceRef={translateSentenceRef}
+				contextSentenceRef={contextSentenceRef}
 			/>
-		</SentenceTranslateContext.Provider>
+		</SentenceGlossActionsContext.Provider>
 	);
 }
 
 function SelectionGlossHost({
 	reader,
+	onGlossOpenChange,
 	translateSentenceRef,
+	contextSentenceRef,
 }: {
 	readonly reader: RefObject<HTMLElement | null>;
+	readonly onGlossOpenChange?: (open: boolean) => void;
 	readonly translateSentenceRef: RefObject<
+		((sentenceEl: HTMLElement) => void) | null
+	>;
+	readonly contextSentenceRef: RefObject<
 		((sentenceEl: HTMLElement) => void) | null
 	>;
 }) {
 	const visitorId = useAnonymousVisitorId();
 	const translateAction = useAction(
 		api.selectionTranslationActions.translate,
+	);
+	const contextAction = useAction(
+		api.selectionTranslationActions.provideContext,
 	);
 	const settingsQuery = useQuery(
 		convexQuery(api.knowledgeSettings.get, { visitorId }),
@@ -156,16 +225,26 @@ function SelectionGlossHost({
 	const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 	const glossSpanKeyRef = useRef<string | null>(null);
 	glossSpanKeyRef.current = gloss ? selectionSpanKey(gloss.selection) : null;
+	const glossOpenRef = useRef(false);
+	const onGlossOpenChangeRef = useRef(onGlossOpenChange);
+	onGlossOpenChangeRef.current = onGlossOpenChange;
+
+	const notifyGlossOpen = useCallback((open: boolean) => {
+		if (glossOpenRef.current === open) return;
+		glossOpenRef.current = open;
+		onGlossOpenChangeRef.current?.(open);
+	}, []);
 
 	const dismiss = useCallback(() => {
 		requestSeqRef.current += 1;
 		setGloss(null);
 		setCopied(false);
+		notifyGlossOpen(false);
 		if (copyTimerRef.current !== null) {
 			clearTimeout(copyTimerRef.current);
 			copyTimerRef.current = null;
 		}
-	}, []);
+	}, [notifyGlossOpen]);
 
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs the CSS Custom Highlight registry with the active gloss DOM Range
 	useEffect(() => {
@@ -180,6 +259,10 @@ function SelectionGlossHost({
 				clearTimeout(copyTimerRef.current);
 				copyTimerRef.current = null;
 			}
+			if (glossOpenRef.current) {
+				glossOpenRef.current = false;
+				onGlossOpenChangeRef.current?.(false);
+			}
 		},
 		[],
 	);
@@ -187,12 +270,14 @@ function SelectionGlossHost({
 	const triggerTranslation = useCallback(
 		(selection: CapturedSelection) => {
 			setPendingSelection(null);
+			notifyGlossOpen(true);
 			const requestId = ++requestSeqRef.current;
 			setCopied(false);
-			const key = cacheKeyOf(selection, enabledLanguages);
+			const key = translationCacheKeyOf(selection, enabledLanguages);
 			const cached = sessionTranslationCache.get(key);
 			if (cached) {
 				setGloss({
+					kind: "Translation",
 					status: "Translated",
 					selection,
 					translations: cached,
@@ -201,6 +286,7 @@ function SelectionGlossHost({
 			}
 
 			setGloss({
+				kind: "Translation",
 				status: "Loading",
 				selection,
 				languages: enabledLanguages,
@@ -218,6 +304,7 @@ function SelectionGlossHost({
 					if (requestSeqRef.current !== requestId) return;
 					if (result.kind === "Rejected") {
 						setGloss({
+							kind: "Translation",
 							status: "Error",
 							selection,
 							message: result.message,
@@ -228,10 +315,12 @@ function SelectionGlossHost({
 						(entry) => entry.language,
 					);
 					writeCache(
-						cacheKeyOf(selection, actualLanguages),
+						sessionTranslationCache,
+						translationCacheKeyOf(selection, actualLanguages),
 						result.translations,
 					);
 					setGloss({
+						kind: "Translation",
 						status: "Translated",
 						selection,
 						translations: result.translations,
@@ -240,6 +329,7 @@ function SelectionGlossHost({
 				.catch((cause: unknown) => {
 					if (requestSeqRef.current !== requestId) return;
 					setGloss({
+						kind: "Translation",
 						status: "Error",
 						selection,
 						message: visitorErrorMessage(
@@ -249,32 +339,124 @@ function SelectionGlossHost({
 					});
 				});
 		},
-		[enabledLanguages, translateAction, visitorId],
+		[enabledLanguages, notifyGlossOpen, translateAction, visitorId],
+	);
+
+	const triggerContext = useCallback(
+		(
+			selection: CapturedSelection,
+			requestedLanguage?: Dumrel.TranslationLanguage,
+		) => {
+			setPendingSelection(null);
+			notifyGlossOpen(true);
+			const requestId = ++requestSeqRef.current;
+			setCopied(false);
+			const language = requestedLanguage ?? enabledLanguages[0] ?? "en";
+			const key = contextCacheKeyOf(selection, language);
+			const cached = sessionContextCache.get(key);
+			if (cached) {
+				setGloss({
+					kind: "Context",
+					status: "Provided",
+					selection,
+					entry: cached,
+				});
+				return;
+			}
+
+			setGloss({
+				kind: "Context",
+				status: "Loading",
+				selection,
+				language,
+			});
+
+			void contextAction({
+				visitorId,
+				startSentenceId: selection.startSentenceId,
+				endSentenceId: selection.endSentenceId,
+				startOffset: selection.startOffset,
+				endOffset: selection.endOffset,
+				selectedText: selection.selectedText,
+				language,
+			})
+				.then((result) => {
+					if (requestSeqRef.current !== requestId) return;
+					if (result.kind === "Rejected") {
+						setGloss({
+							kind: "Context",
+							status: "Error",
+							selection,
+							language,
+							message: result.message,
+						});
+						return;
+					}
+					const entry: ContextEntry =
+						result.kind === "Nothing"
+							? {
+									kind: "Nothing",
+									language: result.language,
+									...(result.note === undefined
+										? {}
+										: { note: result.note }),
+								}
+							: {
+									kind: "Context",
+									language: result.language,
+									difficulty: result.difficulty,
+									subject: result.subject,
+									body: result.body,
+									...(result.aside === undefined
+										? {}
+										: { aside: result.aside }),
+								};
+					writeCache(
+						sessionContextCache,
+						contextCacheKeyOf(selection, result.language),
+						entry,
+					);
+					setGloss({
+						kind: "Context",
+						status: "Provided",
+						selection,
+						entry,
+					});
+				})
+				.catch((cause: unknown) => {
+					if (requestSeqRef.current !== requestId) return;
+					setGloss({
+						kind: "Context",
+						status: "Error",
+						selection,
+						language,
+						message: visitorErrorMessage(
+							cause,
+							"Context could not be retrieved right now.",
+						),
+					});
+				});
+		},
+		[contextAction, enabledLanguages, notifyGlossOpen, visitorId],
 	);
 
 	translateSentenceRef.current = (sentenceEl: HTMLElement) => {
-		const sentenceId = sentenceEl.dataset.sentence;
-		const selectedText = (sentenceEl.textContent ?? "").trim();
-		if (!sentenceId || selectedText.length === 0) return;
-		const range = document.createRange();
-		range.selectNodeContents(sentenceEl);
-		const dir =
-			getComputedStyle(sentenceEl).direction === "rtl" ? "rtl" : "ltr";
-		triggerTranslation({
-			range,
-			highlightRanges: [range],
-			startSentenceId: sentenceId,
-			endSentenceId: sentenceId,
-			startOffset: 0,
-			endOffset: selectedText.length,
-			selectedText,
-			dir,
-		});
+		const captured = captureSentenceElement(sentenceEl);
+		if (captured) triggerTranslation(captured);
 	};
 
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- tracks non-collapsed text selections inside the reader to offer the floating Translate pill
+	contextSentenceRef.current = (sentenceEl: HTMLElement) => {
+		const captured = captureSentenceElement(sentenceEl);
+		if (captured) triggerContext(captured);
+	};
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- tracks non-collapsed text selections inside the reader to offer the floating action pill
 	useEffect(() => {
 		const syncSelection = () => {
+			if (document.body.dataset.sentenceLiftOpen === "true") {
+				setPendingSelection(null);
+				return;
+			}
 			const root = reader.current;
 			if (!root) {
 				setPendingSelection(null);
@@ -374,11 +556,7 @@ function SelectionGlossHost({
 			});
 	}, [dismiss, gloss, pendingSelection]);
 
-	const handleCopy = useCallback(() => {
-		if (gloss?.status !== "Translated") return;
-		const text = gloss.translations
-			.map((entry) => entry.translation)
-			.join("\n");
+	const copyTextWithFeedback = useCallback((text: string) => {
 		void navigator.clipboard?.writeText(text).catch(() => undefined);
 		setCopied(true);
 		if (copyTimerRef.current !== null) clearTimeout(copyTimerRef.current);
@@ -386,7 +564,33 @@ function SelectionGlossHost({
 			setCopied(false);
 			copyTimerRef.current = null;
 		}, COPY_FEEDBACK_MS);
-	}, [gloss]);
+	}, []);
+
+	const handleCopy = useCallback(() => {
+		if (!gloss) return;
+		if (gloss.kind === "Translation" && gloss.status === "Translated") {
+			copyTextWithFeedback(
+				gloss.translations.map((entry) => entry.translation).join("\n"),
+			);
+			return;
+		}
+		if (
+			gloss.kind === "Context" &&
+			gloss.status === "Provided" &&
+			gloss.entry.kind === "Context"
+		) {
+			const { subject, body, aside } = gloss.entry;
+			const plain = (value: string) =>
+				value.replace(/\*([^*\n]+)\*/g, "$1");
+			copyTextWithFeedback(
+				[
+					plain(subject),
+					plain(body),
+					...(aside ? [plain(aside)] : []),
+				].join("\n\n"),
+			);
+		}
+	}, [copyTextWithFeedback, gloss]);
 
 	const handleTranslatePill = useCallback(
 		(fallbackSelection: CapturedSelection) => {
@@ -397,7 +601,43 @@ function SelectionGlossHost({
 		[reader, triggerTranslation],
 	);
 
+	const handleContextPill = useCallback(
+		(fallbackSelection: CapturedSelection) => {
+			const root = reader.current;
+			const fresh = root ? captureReaderSelection(root) : null;
+			triggerContext(fresh ?? fallbackSelection);
+		},
+		[reader, triggerContext],
+	);
+
+	const handleSelectContextLanguage = useCallback(
+		(language: Dumrel.TranslationLanguage) => {
+			if (gloss?.kind !== "Context") return;
+			const currentLanguage =
+				gloss.status === "Provided"
+					? gloss.entry.language
+					: gloss.language;
+			if (currentLanguage === language && gloss.status !== "Error")
+				return;
+			triggerContext(gloss.selection, language);
+		},
+		[gloss, triggerContext],
+	);
+
 	if (gloss) {
+		if (gloss.kind === "Context") {
+			return (
+				<AnchoredContextPopover
+					context={gloss}
+					popoverRef={glossRef}
+					reader={reader}
+					availableLanguages={enabledLanguages}
+					copied={copied}
+					onCopy={handleCopy}
+					onSelectLanguage={handleSelectContextLanguage}
+				/>
+			);
+		}
 		return (
 			<AnchoredGlossPopover
 				gloss={gloss}
@@ -417,6 +657,7 @@ function SelectionGlossHost({
 			actionRef={actionRef}
 			reader={reader}
 			onTranslate={handleTranslatePill}
+			onContext={handleContextPill}
 		/>
 	);
 }

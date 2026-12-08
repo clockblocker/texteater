@@ -41,6 +41,7 @@ export { TracePayloads, TraceSink } from "./call.js";
 export { DumgenLive } from "./dumgen-live.js";
 export { InvalidModelOutput, ProviderFailure } from "./errors.js";
 export type {
+	ContextDifficulty,
 	ExplainPronounInput,
 	PassageSentence,
 } from "./explain/types.js";

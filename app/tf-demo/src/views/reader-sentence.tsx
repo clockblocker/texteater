@@ -6,7 +6,7 @@ import {
 	type ReaderSegmentInteraction,
 	type ReaderSegmentTone,
 } from "lego";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { segmentKey } from "@/hooks/use-segment-selection";
 import {
@@ -112,6 +112,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	scrollTargetLanguage,
 	focusMemberIndices = [],
 	selectedSegmentKey,
+	pendingSegmentKey = null,
 	onSegmentClick,
 	onSentenceElement,
 	className = "text-reader__sentence",
@@ -122,6 +123,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	readonly scrollTargetLanguage?: ScrollLanguage;
 	readonly focusMemberIndices?: readonly number[];
 	readonly selectedSegmentKey: string | null;
+	readonly pendingSegmentKey?: string | null;
 	readonly onSegmentClick: (
 		sentence: S,
 		clickedSegmentIndex: number,
@@ -135,6 +137,12 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 }) {
 	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 	const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
+	const [pressedIndex, setPressedIndex] = useState<number | null>(null);
+	const pressOriginRef = useRef<{
+		readonly pointerId: number;
+		readonly x: number;
+		readonly y: number;
+	} | null>(null);
 	const explainer = useScrollExplainer();
 	const explaining = useAtomValue(explainerHeldAtom) && explainer !== null;
 	const hoveredPronoun = useAtomValue(
@@ -156,6 +164,10 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		notSegmented || explaining ? null : (hoveredIndex ?? focusedIndex);
 	const previewGroup =
 		previewIndex === null ? undefined : groups.get(previewIndex);
+	const pressedGroup =
+		pressedIndex === null || notSegmented || explaining
+			? undefined
+			: groups.get(pressedIndex);
 	const selectedSegment = sentence.segments.find(
 		(segment) =>
 			segmentKey(sentence.sentenceId, segment.index) ===
@@ -163,6 +175,16 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	);
 	const selectedGroup = selectedSegment
 		? groups.get(selectedSegment.index)
+		: undefined;
+	const pendingSegment = pendingSegmentKey
+		? sentence.segments.find(
+				(segment) =>
+					segmentKey(sentence.sentenceId, segment.index) ===
+					pendingSegmentKey,
+			)
+		: undefined;
+	const pendingGroup = pendingSegment
+		? groups.get(pendingSegment.index)
 		: undefined;
 
 	const sentenceLang =
@@ -302,6 +324,8 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			);
 		}
 		const isPreviewed = previewGroup?.includes(segment.index) ?? false;
+		const isPressed = pressedGroup?.includes(segment.index) ?? false;
+		const isPending = pendingGroup?.includes(segment.index) ?? false;
 		/* The group of a word the reader picked, or the occurrence the
 		   focused Note points at: both wear the selected rule. */
 		const isSelected =
@@ -341,10 +365,11 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			<ReaderSegment
 				key={segment.index}
 				data-state={displayState}
+				data-pending={isPending ? "true" : undefined}
 				tone={segmentTone(displayState, segment)}
 				gender={visibleGender}
 				familiar={isFamiliar}
-				interaction={segmentInteraction(displayState)}
+				interaction={segmentInteraction(displayState, isPressed)}
 				data-segment={segment.index}
 				data-pronoun-explainer={longPressTrigger ? "true" : undefined}
 				data-segment-group={segmentGroupAttr(
@@ -358,24 +383,60 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 				aria-label={segmentAccessibleLabel(segment, notSegmented)}
 				onBlur={() => setFocusedIndex(null)}
 				onFocus={() => setFocusedIndex(segment.index)}
-				onMouseEnter={() => {
+				onPointerEnter={(event) => {
+					if (event.pointerType === "touch") return;
 					setHoveredIndex(segment.index);
 					if (target) setHoveredPronoun(target);
 				}}
-				onMouseLeave={() => {
+				onPointerLeave={(event) => {
+					if (event.pointerType === "touch") return;
 					setHoveredIndex(null);
 					if (target) setHoveredPronoun(null);
 				}}
-				onPointerDown={(event) =>
+				onPointerDown={(event) => {
+					if (event.button === 0 && !isDisabled) {
+						pressOriginRef.current = {
+							pointerId: event.pointerId,
+							x: event.clientX,
+							y: event.clientY,
+						};
+						setPressedIndex(segment.index);
+					}
 					longPress.onPointerDown(
 						event,
 						segment.index,
 						longPressTrigger,
-					)
-				}
-				onPointerMove={longPress.onPointerMove}
-				onPointerUp={longPress.onPointerEnd}
-				onPointerCancel={longPress.onPointerEnd}
+					);
+				}}
+				onPointerMove={(event) => {
+					const origin = pressOriginRef.current;
+					if (
+						origin &&
+						origin.pointerId === event.pointerId &&
+						Math.hypot(
+							event.clientX - origin.x,
+							event.clientY - origin.y,
+						) > 4
+					) {
+						pressOriginRef.current = null;
+						setPressedIndex(null);
+					}
+					longPress.onPointerMove(event);
+				}}
+				onPointerUp={(event) => {
+					if (pressOriginRef.current?.pointerId === event.pointerId) {
+						pressOriginRef.current = null;
+						setPressedIndex(null);
+					}
+					longPress.onPointerEnd(event);
+				}}
+				onPointerCancel={(event) => {
+					if (pressOriginRef.current?.pointerId === event.pointerId) {
+						pressOriginRef.current = null;
+						setPressedIndex(null);
+					}
+					longPress.onPointerEnd(event);
+				}}
 				onContextMenu={(event) =>
 					longPress.onContextMenu(event, segment.index)
 				}
@@ -541,15 +602,18 @@ function segmentTone(
 
 function segmentInteraction(
 	state: SegmentDisplayState | undefined,
+	pressed = false,
 ): ReaderSegmentInteraction {
+	if (state === "selected") return "selected";
+	if (pressed && state !== "failed" && state !== "failed-preview") {
+		return "pressed";
+	}
 	switch (state) {
 		case "unknown-preview":
 		case "unresolved-preview":
 		case "failed-preview":
 		case "known-preview":
 			return "previewed";
-		case "selected":
-			return "selected";
 		default:
 			return "idle";
 	}

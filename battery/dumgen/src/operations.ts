@@ -10,8 +10,14 @@
 import type * as Effect from "effect/Effect";
 import { runOperation } from "./call.js";
 import type { InvalidModelOutput, ProviderFailure } from "./errors.js";
+import { explainContext } from "./explain/context.js";
 import { explainPronoun } from "./explain/pronoun.js";
-import type { Antecedent, ExplainPronounInput } from "./explain/types.js";
+import type {
+	Antecedent,
+	ExplainContextInput,
+	ExplainPronounInput,
+	PassageContext,
+} from "./explain/types.js";
 import type { Jev } from "./jev-call.js";
 import { accumulateTranslations } from "./knowledge/accumulate.js";
 import { accumulateValency } from "./knowledge/accumulate-valency.js";
@@ -172,6 +178,18 @@ export const operations = {
 			input: ExplainPronounInput,
 		): Effect.Effect<readonly Antecedent[], ModelFailure, Luna> =>
 			runOperation("explain.pronoun", explainPronoun(input)),
+		/**
+		 * Encyclopedia-style cultural, historical, ironic, or pragmatic context
+		 * for one marked `<target>…</target>` span: fast `jev` judges whether
+		 * hidden context exists first, returning `Nothing` without calling Luna
+		 * for plain face-value text; otherwise Luna writes a multi-beat entry
+		 * using its containing sentence(s), title, and neighbours as context.
+		 * Interrupting it aborts the call. Bad input is a Defect.
+		 */
+		context: (
+			input: ExplainContextInput,
+		): Effect.Effect<PassageContext, ModelFailure, Jev | Luna> =>
+			runOperation("explain.context", explainContext(input)),
 	},
 	knowledge: {
 		/**

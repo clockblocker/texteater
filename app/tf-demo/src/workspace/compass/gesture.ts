@@ -40,7 +40,14 @@ export type NoteHandle = {
 	readonly x: MotionValue<number>;
 	readonly y: MotionValue<number>;
 	readonly rotate: MotionValue<number>;
+	readonly scale?: MotionValue<number>;
 	readonly opacity: MotionValue<number>;
+	/** Enables the Exposed-Tail Clip Guard while a stacked Card fades. */
+	readonly setTailFade?: (active: boolean) => void;
+	/** Releases pointer capture on a quietly dismissing Card so prose clicks pass straight through. */
+	readonly setPointerBlocked?: (blocked: boolean) => void;
+	/** Cancels any in-flight deal entrance immediately when a gesture picks the Card up. */
+	readonly cancelEnter?: () => void;
 };
 
 /** Where letting go of the Held Card now would send it. */

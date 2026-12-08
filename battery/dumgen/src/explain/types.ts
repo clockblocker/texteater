@@ -1,9 +1,8 @@
 /**
- * What `explain.pronoun` takes and gives: a passage of Sentences that ends
- * with the pronoun's, the pronoun's Segments, and the noun units the
- * answer may name; out come the candidates the pronoun refers to.
+ * What `explain.pronoun` and `explain.context` take and give.
  */
 
+import type * as Dumrel from "dumrel/types";
 import type { SegmentLanguage } from "../segment/segmented-sentence.js";
 
 /** One Segment of a passage Sentence, numbered as the host numbers it. */
@@ -42,3 +41,54 @@ export type Antecedent = {
 	/** The candidate's Segments, as the host gave them. */
 	readonly segments: readonly number[];
 };
+
+export type ExplainContextInput = {
+	/** The passage's language (any registered `SegmentLanguage`). */
+	readonly language: SegmentLanguage;
+	/**
+	 * The containing Sentence(s) with the target span wrapped in
+	 * `<target>…</target>`. Surrounding text is context only.
+	 */
+	readonly markedPassage: string;
+	/** The language the Encyclopedia-style context entry is written in (`en` or `ru`). */
+	readonly into: Dumrel.TranslationLanguage;
+	/** Optional title of the text or video for topical and cultural grounding. */
+	readonly title?: string;
+	/** Optional surrounding Sentences for context only. */
+	readonly neighbours?: {
+		readonly before?: string;
+		readonly after?: string;
+	};
+};
+
+/** How niche or deep the cultural/historical knowledge behind a context entry is. */
+export const contextDifficultyValues = [
+	"Trivial",
+	"Easy",
+	"Medium",
+	"Challenging",
+	"Formidable",
+	"Legendary",
+] as const;
+
+export type ContextDifficulty = (typeof contextDifficultyValues)[number];
+
+/**
+ * An Encyclopedia-style contextual entry for a marked span: either a rich
+ * context entry (`Context`) with difficulty, heading, multi-beat prose, and
+ * optional aside, or an honest `Nothing` shrug when the span carries no hidden
+ * cultural, historical, ironic, or idiomatic context to unpack.
+ */
+export type PassageContext =
+	| {
+			readonly kind: "Context";
+			readonly difficulty: ContextDifficulty;
+			readonly subject: string;
+			readonly body: string;
+			readonly aside?: string;
+	  }
+	| {
+			readonly kind: "Nothing";
+			/** Optional dry Encyclopedia shrug from Luna; absent when Jev short-circuited before Luna. */
+			readonly note?: string;
+	  };

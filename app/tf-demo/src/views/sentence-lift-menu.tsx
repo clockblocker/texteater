@@ -1,274 +1,272 @@
-import { LanguagesIcon, PlayIcon } from "lucide-react";
+import {
+	BookOpenIcon,
+	LanguagesIcon,
+	PlayIcon,
+	RotateCcwIcon,
+} from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type RefObject, useEffect, useMemo, useRef } from "react";
+import {
+	Fragment,
+	type ReactNode,
+	type RefObject,
+	useEffect,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { createPortal } from "react-dom";
-import type { LiftedSentenceTarget } from "@/views/use-sentence-lift-gesture";
+import type {
+	LiftedSentenceTarget,
+	SentenceLiftActionKey,
+} from "@/views/use-sentence-lift-gesture";
 import {
 	motionOf,
-	SENTENCE_LIFT,
-	SENTENCE_LIFT_EXIT,
 	SENTENCE_MENU,
 	SENTENCE_MENU_EXIT,
 	SENTENCE_REDUCED,
-	SENTENCE_SCRIM,
-	SENTENCE_SCRIM_EXIT,
 } from "@/workspace/motion/motion-spec";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { formatTimestampMs } from "../../shared/youtube";
 
-const CARD_PAD_X_PX = 16;
-const CARD_PAD_Y_PX = 12;
-const MENU_WIDTH_PX = 208;
-const MENU_ESTIMATED_HEIGHT_PX = 96;
-const MENU_GAP_PX = 8;
-const VIEWPORT_MARGIN_PX = 16;
+const CAPSULE_GAP_PX = 8;
+const VIEWPORT_MARGIN_PX = 12;
+const FALLBACK_CAPSULE_WIDTH_PX = 256;
+const FALLBACK_CAPSULE_HEIGHT_PX = 38;
 
-function SentenceLiftPreviewCard({
-	lifted,
-	proseClassName,
-	cardShiftY,
-	reduce,
-	enterTransition,
-	exitTransition,
-}: {
-	readonly lifted: LiftedSentenceTarget;
-	readonly proseClassName: string;
-	readonly cardShiftY: number;
-	readonly reduce: boolean;
-	readonly enterTransition: ReturnType<typeof motionOf>;
-	readonly exitTransition: ReturnType<typeof motionOf>;
-}) {
-	const initial = reduce
-		? { opacity: 0 }
-		: { opacity: 0.96, scale: 0.985, y: 0 };
-	const animate = reduce
-		? { opacity: 1, transition: enterTransition }
-		: {
-				opacity: 1,
-				scale: 1.012,
-				y: cardShiftY,
-				transition: enterTransition,
-			};
-	const exit = reduce
-		? { opacity: 0, transition: exitTransition }
-		: { opacity: 0, scale: 0.99, y: 0, transition: exitTransition };
+type CapsulePlacement = {
+	readonly left: number;
+	readonly top: number;
+	readonly placement: "below" | "above";
+	readonly originX: number;
+};
 
-	const proseStyle =
-		lifted.fontSize ||
-		lifted.lineHeight ||
-		lifted.fontWeight ||
-		lifted.letterSpacing
-			? {
-					...(lifted.fontSize ? { fontSize: lifted.fontSize } : {}),
-					...(lifted.lineHeight
-						? { lineHeight: lifted.lineHeight }
-						: {}),
-					...(lifted.fontWeight
-						? { fontWeight: lifted.fontWeight }
-						: {}),
-					...(lifted.letterSpacing
-						? { letterSpacing: lifted.letterSpacing }
-						: {}),
-				}
-			: undefined;
-
-	return (
-		<motion.div
-			data-slot="sentence-lift-card"
-			lang={lifted.lang}
-			dir={lifted.dir}
-			initial={initial}
-			animate={animate}
-			exit={exit}
-			style={{
-				transformOrigin:
-					lifted.dir === "rtl" ? "right center" : "left center",
-			}}
-			className="w-fit min-w-[7rem] max-w-full overflow-hidden rounded-2xl bg-[var(--surface-lift-card)] px-4 py-3 text-ink shadow-[var(--shadow-lift-card)] [@media(prefers-contrast:more)]:ring-1 [@media(prefers-contrast:more)]:ring-line-strong"
-		>
-			<p
-				style={proseStyle}
-				className={`${proseClassName} text-start text-ink`}
-			>
-				{lifted.text}
-			</p>
-		</motion.div>
-	);
+function clamp(value: number, low: number, high: number): number {
+	return Math.min(Math.max(value, low), Math.max(low, high));
 }
 
-function menuTransformOrigin(
-	placement: "below" | "above",
-	dir: "ltr" | "rtl",
-): string {
-	const vertical = placement === "above" ? "bottom" : "top";
-	const horizontal = dir === "rtl" ? "right" : "left";
-	return `${vertical} ${horizontal}`;
+function readSafeInset(name: string): number {
+	if (typeof getComputedStyle !== "function") return 0;
+	const raw = getComputedStyle(document.documentElement)
+		.getPropertyValue(name)
+		.trim();
+	const parsed = Number.parseFloat(raw);
+	return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
-function SentenceLiftActionMenu({
-	menuRef,
-	lifted,
-	timeLabel,
-	menuPlacement,
-	reduce,
-	enterTransition,
-	exitTransition,
-	onClose,
-	onPlay,
-	onTranslate,
-}: {
-	readonly menuRef: RefObject<HTMLDivElement | null>;
-	readonly lifted: LiftedSentenceTarget;
-	readonly timeLabel: string | null;
-	readonly menuPlacement: "below" | "above";
-	readonly reduce: boolean;
-	readonly enterTransition: ReturnType<typeof motionOf>;
-	readonly exitTransition: ReturnType<typeof motionOf>;
-	readonly onClose: () => void;
-	readonly onPlay?: (startMs: number) => void;
-	readonly onTranslate?: (sentenceElement: HTMLElement) => void;
-}) {
-	const canPlay = Boolean(onPlay && lifted.startMs !== undefined);
-	const canTranslate = Boolean(onTranslate && lifted.sentenceElement);
-	const enterOffset = menuPlacement === "above" ? 4 : -4;
-	const exitOffset = menuPlacement === "above" ? 2 : -2;
-	const initial = reduce
-		? { opacity: 0 }
-		: { opacity: 0, scale: 0.94, y: enterOffset };
-	const animate = reduce
-		? { opacity: 1, transition: enterTransition }
-		: { opacity: 1, scale: 1, y: 0, transition: enterTransition };
-	const exit = reduce
-		? { opacity: 0, transition: exitTransition }
-		: {
-				opacity: 0,
-				scale: 0.96,
-				y: exitOffset,
-				transition: exitTransition,
-			};
-
-	const menuItemClass =
-		"flex h-10 w-full cursor-pointer touch-manipulation select-none items-center gap-2.5 rounded-[calc(var(--radius-2xl)-0.375rem)] ps-2.5 pe-3 text-start text-[0.9375rem] font-[450] tracking-[-0.01em] text-ink transition-[background-color] duration-100 ease-out active:bg-ink/[0.13] focus-visible:bg-ink/[0.09] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/50 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-ink/[0.08] [@media(pointer:coarse)]:h-11";
-
-	return (
-		<motion.div
-			ref={menuRef}
-			role="menu"
-			aria-label="Sentence actions"
-			data-slot="sentence-lift-menu"
-			initial={initial}
-			animate={animate}
-			exit={exit}
-			style={{
-				transformOrigin: menuTransformOrigin(menuPlacement, lifted.dir),
-			}}
-			className="pointer-events-auto flex w-52 flex-col self-start overflow-hidden rounded-2xl bg-[var(--surface-lift-menu)] p-1.5 text-ink shadow-[var(--shadow-lift-menu)] backdrop-blur-2xl backdrop-saturate-[1.8] [@media(prefers-reduced-transparency:reduce)]:bg-paper-elevated [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none [@media(prefers-contrast:more)]:ring-1 [@media(prefers-contrast:more)]:ring-line-strong"
-		>
-			{canPlay && lifted.startMs !== undefined ? (
-				<button
-					type="button"
-					role="menuitem"
-					data-slot="sentence-lift-play"
-					onClick={() => {
-						const ms = lifted.startMs;
-						onClose();
-						if (ms !== undefined) onPlay?.(ms);
-					}}
-					className={menuItemClass}
-				>
-					<PlayIcon
-						aria-hidden="true"
-						className="size-4 shrink-0 translate-x-[0.04em] fill-none stroke-[1.65] text-ink-soft"
-					/>
-					<span>Play</span>
-					{timeLabel ? (
-						<span
-							dir="ltr"
-							className="ms-auto font-mono text-xs tabular-nums text-ink-muted"
-						>
-							{timeLabel}
-						</span>
-					) : null}
-				</button>
-			) : null}
-
-			{canPlay && canTranslate ? (
-				<div
-					aria-hidden="true"
-					className="mx-2.5 my-0.5 h-px bg-hairline"
-				/>
-			) : null}
-
-			{canTranslate && lifted.sentenceElement ? (
-				<button
-					type="button"
-					role="menuitem"
-					data-slot="sentence-lift-translate"
-					onClick={() => {
-						const el = lifted.sentenceElement;
-						onClose();
-						if (el) onTranslate?.(el);
-					}}
-					className={menuItemClass}
-				>
-					<LanguagesIcon
-						aria-hidden="true"
-						className="size-4 shrink-0 stroke-[1.65] text-ink-soft"
-					/>
-					<span>Translate</span>
-				</button>
-			) : null}
-		</motion.div>
-	);
+function measureSentenceInkBounds(
+	sentenceElement: HTMLElement | null,
+	fallbackRect: DOMRect,
+): { readonly left: number; readonly right: number } {
+	if (!sentenceElement || typeof document.createRange !== "function") {
+		return { left: fallbackRect.left, right: fallbackRect.right };
+	}
+	try {
+		const range = document.createRange();
+		range.selectNodeContents(sentenceElement);
+		const rects = Array.from(range.getClientRects()).filter(
+			(r) => r.width > 0.5 && r.height > 0.5,
+		);
+		if (rects.length === 0) {
+			return { left: fallbackRect.left, right: fallbackRect.right };
+		}
+		return {
+			left: Math.min(...rects.map((r) => r.left)),
+			right: Math.max(...rects.map((r) => r.right)),
+		};
+	} catch {
+		return { left: fallbackRect.left, right: fallbackRect.right };
+	}
 }
 
-/**
- * Portaled Apple-style lifted sentence preview and frosted contextual action menu
- * (`Play` + `Translate`), animated exclusively through declared `motion-spec.ts` springs.
- */
-export function SentenceLiftOverlay({
-	lifted,
-	proseClassName,
-	onClose,
-	onPlay,
-	onTranslate,
-}: {
-	readonly lifted: LiftedSentenceTarget | null;
-	readonly proseClassName: string;
-	readonly onClose: () => void;
-	readonly onPlay?: (startMs: number) => void;
-	readonly onTranslate?: (sentenceElement: HTMLElement) => void;
-}) {
-	const reduce = useDeckReducedMotion();
-	const menuRef = useRef<HTMLDivElement>(null);
+function openDeckTopLimit(): number {
+	const cards = document.querySelectorAll<HTMLElement>('[data-form="card"]');
+	let minTop = Number.POSITIVE_INFINITY;
+	for (const card of cards) {
+		const rect = card.getBoundingClientRect();
+		if (rect.height > 0 && rect.top < minTop) minTop = rect.top;
+	}
+	return minTop;
+}
 
-	const liftEnter = useMemo(
-		() => motionOf(reduce ? SENTENCE_REDUCED : SENTENCE_LIFT),
-		[reduce],
+function computeCapsulePlacement(
+	lifted: LiftedSentenceTarget,
+	menuEl: HTMLElement | null,
+): CapsulePlacement | null {
+	const anchorEl = lifted.proseElement ?? lifted.sentenceElement;
+	if (!anchorEl?.isConnected) return null;
+
+	const rect = anchorEl.getBoundingClientRect();
+	const scroller = anchorEl.closest<HTMLElement>("[data-scroller]");
+	if (scroller) {
+		const sr = scroller.getBoundingClientRect();
+		if (sr.height > 0 && (rect.bottom < sr.top || rect.top > sr.bottom)) {
+			return null;
+		}
+	}
+
+	const vv = window.visualViewport;
+	const vw = vv?.width ?? window.innerWidth;
+	const vh = vv?.height ?? window.innerHeight;
+	const safeTop = Math.max(
+		VIEWPORT_MARGIN_PX,
+		readSafeInset("--safe-area-top") + 8,
 	);
-	const liftExit = useMemo(
-		() => motionOf(reduce ? SENTENCE_REDUCED : SENTENCE_LIFT_EXIT),
-		[reduce],
+	const safeBottom = Math.max(
+		VIEWPORT_MARGIN_PX,
+		readSafeInset("--safe-area-bottom") + 8,
 	);
-	const menuEnter = useMemo(
-		() => motionOf(reduce ? SENTENCE_REDUCED : SENTENCE_MENU),
-		[reduce],
+	const availableBottom = Math.min(vh - safeBottom, openDeckTopLimit() - 8);
+
+	const menuW =
+		menuEl && menuEl.offsetWidth > 0
+			? menuEl.offsetWidth
+			: FALLBACK_CAPSULE_WIDTH_PX;
+	const menuH =
+		menuEl && menuEl.offsetHeight > 0
+			? menuEl.offsetHeight
+			: FALLBACK_CAPSULE_HEIGHT_PX;
+
+	const ink = measureSentenceInkBounds(lifted.sentenceElement, rect);
+	const inkWidth = Math.max(0, ink.right - ink.left);
+	const inkCenter = (ink.left + ink.right) / 2;
+	const anchorX =
+		inkWidth <= menuW + 32 || lifted.pressX <= 0
+			? inkCenter
+			: clamp(lifted.pressX, ink.left + menuW / 2, ink.right - menuW / 2);
+
+	const left = Math.round(
+		clamp(
+			anchorX - menuW / 2,
+			VIEWPORT_MARGIN_PX,
+			vw - menuW - VIEWPORT_MARGIN_PX,
+		),
 	);
-	const menuExit = useMemo(
-		() => motionOf(reduce ? SENTENCE_REDUCED : SENTENCE_MENU_EXIT),
-		[reduce],
-	);
-	const scrimEnter = useMemo(
-		() => motionOf(reduce ? SENTENCE_REDUCED : SENTENCE_SCRIM),
-		[reduce],
-	);
-	const scrimExit = useMemo(
-		() => motionOf(reduce ? SENTENCE_REDUCED : SENTENCE_SCRIM_EXIT),
-		[reduce],
+	const originX = Math.round(
+		clamp(anchorX - left, 18, Math.max(18, menuW - 18)),
 	);
 
-	// Capture Escape and Arrow navigation while the lifted menu is open.
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- manages global Escape & menu arrow-key accessibility while overlay is open
+	const belowTop = rect.bottom + CAPSULE_GAP_PX;
+	const aboveTop = rect.top - CAPSULE_GAP_PX - menuH;
+	const fitsBelow = belowTop + menuH <= availableBottom;
+	const fitsAbove = aboveTop >= safeTop;
+
+	if (fitsBelow) {
+		return {
+			left,
+			top: Math.round(belowTop),
+			placement: "below",
+			originX,
+		};
+	}
+	if (fitsAbove) {
+		return {
+			left,
+			top: Math.round(aboveTop),
+			placement: "above",
+			originX,
+		};
+	}
+	return {
+		left,
+		top: Math.round(
+			clamp(
+				lifted.pressY > 0 ? lifted.pressY + CAPSULE_GAP_PX : belowTop,
+				safeTop,
+				Math.max(safeTop, availableBottom - menuH),
+			),
+		),
+		placement: "below",
+		originX,
+	};
+}
+
+function useCapsuleTracking(
+	lifted: LiftedSentenceTarget | null,
+	menuRef: RefObject<HTMLDivElement | null>,
+	onDismiss: () => void,
+): CapsulePlacement | null {
+	const [placement, setPlacement] = useState<CapsulePlacement | null>(null);
+	const onDismissRef = useRef(onDismiss);
+	onDismissRef.current = onDismiss;
+
+	// Track live sentence geometry across micro-scrolls/resizes and dismiss if scrolled away.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- measures live DOM sentence bounds to keep zero-scrim action capsule anchored 1:1
+	useLayoutEffect(() => {
+		if (!lifted) {
+			setPlacement(null);
+			return;
+		}
+		const measure = (dismissIfOffscreen: boolean) => {
+			const next = computeCapsulePlacement(lifted, menuRef.current);
+			if (!next) {
+				if (dismissIfOffscreen) onDismissRef.current();
+				return;
+			}
+			setPlacement(next);
+		};
+		measure(false);
+
+		let frame = 0;
+		const schedule = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(() => measure(true));
+		};
+		window.addEventListener("scroll", schedule, {
+			capture: true,
+			passive: true,
+		});
+		window.addEventListener("resize", schedule);
+		return () => {
+			cancelAnimationFrame(frame);
+			window.removeEventListener("scroll", schedule, { capture: true });
+			window.removeEventListener("resize", schedule);
+		};
+	}, [lifted, menuRef]);
+
+	return placement;
+}
+
+function moveCapsuleFocus(key: string, menuEl: HTMLDivElement | null): boolean {
+	const items =
+		menuEl?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
+	if (!items || items.length === 0) return false;
+	const list = Array.from(items);
+	if (key === "Home") {
+		list[0]?.focus();
+		return true;
+	}
+	if (key === "End") {
+		list[list.length - 1]?.focus();
+		return true;
+	}
+	if (
+		key !== "ArrowRight" &&
+		key !== "ArrowLeft" &&
+		key !== "ArrowDown" &&
+		key !== "ArrowUp"
+	) {
+		return false;
+	}
+	const activeIdx = list.indexOf(document.activeElement as HTMLButtonElement);
+	const forward = key === "ArrowRight" || key === "ArrowDown";
+	const next =
+		activeIdx === -1
+			? forward
+				? 0
+				: list.length - 1
+			: (activeIdx + (forward ? 1 : -1) + list.length) % list.length;
+	list[next]?.focus();
+	return true;
+}
+
+function useCapsuleDismissAndKeys(
+	lifted: LiftedSentenceTarget | null,
+	menuRef: RefObject<HTMLDivElement | null>,
+	onClose: () => void,
+): void {
+	// Keyboard navigation (Escape + ArrowLeft/Right/Up/Down + Home/End), outside pointerdown, and iframe blur.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- manages global dismissal & horizontal roving keyboard focus while capsule is open
 	useEffect(() => {
 		if (!lifted) return;
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -278,172 +276,279 @@ export function SentenceLiftOverlay({
 				onClose();
 				return;
 			}
-			if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-			const items =
-				menuRef.current?.querySelectorAll<HTMLButtonElement>(
-					'[role="menuitem"]',
-				);
-			if (!items || items.length === 0) return;
-			event.preventDefault();
-			const activeIdx = Array.from(items).indexOf(
-				document.activeElement as HTMLButtonElement,
-			);
-			const delta = event.key === "ArrowDown" ? 1 : -1;
-			const next =
-				activeIdx === -1
-					? delta > 0
-						? 0
-						: items.length - 1
-					: (activeIdx + delta + items.length) % items.length;
-			items[next]?.focus();
+			if (moveCapsuleFocus(event.key, menuRef.current)) {
+				event.preventDefault();
+			}
 		};
+		const onPointerDown = (event: PointerEvent) => {
+			if (
+				event.target instanceof Node &&
+				menuRef.current?.contains(event.target)
+			) {
+				return;
+			}
+			onClose();
+		};
+		const onWindowBlur = () => {
+			onClose();
+		};
+
 		window.addEventListener("keydown", onKeyDown, { capture: true });
-		return () =>
+		window.addEventListener("pointerdown", onPointerDown, {
+			capture: true,
+		});
+		window.addEventListener("blur", onWindowBlur);
+		return () => {
 			window.removeEventListener("keydown", onKeyDown, { capture: true });
-	}, [lifted, onClose]);
+			window.removeEventListener("pointerdown", onPointerDown, {
+				capture: true,
+			});
+			window.removeEventListener("blur", onWindowBlur);
+		};
+	}, [lifted, menuRef, onClose]);
+}
+
+function buildCapsuleItems({
+	lifted,
+	timeLabel,
+	scrubbedAction,
+	onClose,
+	onPlay,
+	onTranslate,
+	onContext,
+}: {
+	readonly lifted: LiftedSentenceTarget;
+	readonly timeLabel: string | null;
+	readonly scrubbedAction: SentenceLiftActionKey | null;
+	readonly onClose: () => void;
+	readonly onPlay?: (startMs: number) => void;
+	readonly onTranslate?: (sentenceElement: HTMLElement) => void;
+	readonly onContext?: (sentenceElement: HTMLElement) => void;
+}): readonly {
+	readonly key: SentenceLiftActionKey;
+	readonly node: ReactNode;
+}[] {
+	const itemClass = (scrubbed: boolean) =>
+		`group/item relative inline-flex h-7 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[0.8125rem] leading-none font-medium tracking-[-0.01em] whitespace-nowrap text-ink transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:ps-3 [@media(pointer:coarse)]:pe-3.5 [@media(pointer:coarse)]:text-sm [@media(pointer:coarse)]:after:-inset-y-1 ${
+			scrubbed ? "bg-raised" : ""
+		}`;
+
+	const items: {
+		readonly key: SentenceLiftActionKey;
+		readonly node: ReactNode;
+	}[] = [];
+
+	if (onPlay && lifted.startMs !== undefined) {
+		const ms = lifted.startMs;
+		const isReplaying = Boolean(
+			lifted.isPlaybackActive && lifted.isPlaybackPlaying,
+		);
+		items.push({
+			key: "play",
+			node: (
+				<button
+					type="button"
+					role="menuitem"
+					data-slot="sentence-lift-play"
+					data-lift-action="play"
+					data-scrubbed={scrubbedAction === "play" || undefined}
+					onClick={() => {
+						// Seek first so auto-pause clears before closing the lift hold.
+						onPlay(ms);
+						onClose();
+					}}
+					className={itemClass(scrubbedAction === "play")}
+				>
+					{isReplaying ? (
+						<RotateCcwIcon
+							aria-hidden="true"
+							className="size-3.5 shrink-0 stroke-[1.75] text-ink-soft transition-colors duration-150 group-hover/item:text-ink"
+						/>
+					) : (
+						<PlayIcon
+							aria-hidden="true"
+							className="size-3 shrink-0 translate-x-[1px] fill-current stroke-[1.5] [stroke-linejoin:round] text-ink-soft transition-colors duration-150 group-hover/item:text-ink [@media(pointer:coarse)]:size-3.5"
+						/>
+					)}
+					<span>{isReplaying ? "Replay" : "Play"}</span>
+					{timeLabel ? (
+						<bdi
+							dir="ltr"
+							className="font-mono text-[0.75rem] leading-none font-normal tabular-nums text-ink-muted"
+						>
+							{timeLabel}
+						</bdi>
+					) : null}
+				</button>
+			),
+		});
+	}
+
+	if (onTranslate && lifted.sentenceElement) {
+		const el = lifted.sentenceElement;
+		items.push({
+			key: "translate",
+			node: (
+				<button
+					type="button"
+					role="menuitem"
+					data-slot="sentence-lift-translate"
+					data-lift-action="translate"
+					data-scrubbed={scrubbedAction === "translate" || undefined}
+					onClick={() => {
+						// Mount translation gloss first so video stays seamlessly paused across handoff.
+						onTranslate(el);
+						onClose();
+					}}
+					className={itemClass(scrubbedAction === "translate")}
+				>
+					<LanguagesIcon
+						aria-hidden="true"
+						className="size-3.5 shrink-0 stroke-[1.75] text-link [@media(pointer:coarse)]:size-4"
+					/>
+					<span>Translate</span>
+				</button>
+			),
+		});
+	}
+
+	if (onContext && lifted.sentenceElement) {
+		const el = lifted.sentenceElement;
+		items.push({
+			key: "context",
+			node: (
+				<button
+					type="button"
+					role="menuitem"
+					data-slot="sentence-lift-context"
+					data-lift-action="context"
+					data-scrubbed={scrubbedAction === "context" || undefined}
+					onClick={() => {
+						// Mount Encyclopedia context first so video stays seamlessly paused across handoff.
+						onContext(el);
+						onClose();
+					}}
+					className={itemClass(scrubbedAction === "context")}
+				>
+					<BookOpenIcon
+						aria-hidden="true"
+						className="size-3.5 shrink-0 stroke-[1.75] text-[var(--encyclopedia-accent)] [@media(pointer:coarse)]:size-4"
+					/>
+					<span>Context</span>
+				</button>
+			),
+		});
+	}
+
+	return items;
+}
+
+/**
+ * Quiet, zero-scrim floating horizontal action capsule anchored to an in-place
+ * lifted sentence (`Play` / `Replay` + `Translate` + `Context`). Matches
+ * `SelectionActionPill`'s stationery surface and animates strictly through
+ * declared `motion-spec.ts` specs.
+ */
+export function SentenceLiftOverlay({
+	lifted,
+	scrubbedAction = null,
+	onClose,
+	onPlay,
+	onTranslate,
+	onContext,
+}: {
+	readonly lifted: LiftedSentenceTarget | null;
+	readonly scrubbedAction?: SentenceLiftActionKey | null;
+	readonly onClose: () => void;
+	readonly onPlay?: (startMs: number) => void;
+	readonly onTranslate?: (sentenceElement: HTMLElement) => void;
+	readonly onContext?: (sentenceElement: HTMLElement) => void;
+}) {
+	const reduce = useDeckReducedMotion();
+	const menuRef = useRef<HTMLDivElement>(null);
+
+	const menuEnter = useMemo(
+		() => motionOf(reduce ? SENTENCE_REDUCED : SENTENCE_MENU),
+		[reduce],
+	);
+	const menuExit = useMemo(
+		() => motionOf(reduce ? SENTENCE_REDUCED : SENTENCE_MENU_EXIT),
+		[reduce],
+	);
+
+	const placement = useCapsuleTracking(lifted, menuRef, onClose);
+	useCapsuleDismissAndKeys(lifted, menuRef, onClose);
 
 	if (typeof document === "undefined") return null;
 
-	const vh = typeof window !== "undefined" ? window.innerHeight : 844;
-	const vw = typeof window !== "undefined" ? window.innerWidth : 390;
-	const layout = lifted ? computeLiftGeometry(lifted, vw, vh) : null;
 	const timeLabel =
 		lifted?.startMs !== undefined
 			? formatTimestampMs(lifted.startMs)
 			: null;
+	const items = lifted
+		? buildCapsuleItems({
+				lifted,
+				timeLabel,
+				scrubbedAction,
+				onClose,
+				onPlay,
+				onTranslate,
+				onContext,
+			})
+		: [];
+
+	const side = placement?.placement ?? "below";
+	const enterOffset = side === "above" ? 4 : -4;
+	const exitOffset = side === "above" ? 2 : -2;
+	const initial = reduce
+		? { opacity: 0 }
+		: { opacity: 0, scale: 0.94, y: enterOffset };
+	const animate = reduce
+		? { opacity: 1, transition: menuEnter }
+		: { opacity: 1, scale: 1, y: 0, transition: menuEnter };
+	const exit = reduce
+		? { opacity: 0, transition: menuExit }
+		: { opacity: 0, scale: 0.96, y: exitOffset, transition: menuExit };
 
 	return createPortal(
 		<AnimatePresence>
-			{lifted && layout ? (
-				<div
+			{lifted && items.length > 0 ? (
+				<motion.div
 					key={lifted.sentenceId}
-					data-slot="sentence-lift-overlay"
-					className="fixed inset-0 z-50"
+					ref={menuRef}
+					role="menu"
+					aria-orientation="horizontal"
+					aria-label="Sentence actions"
+					dir="ltr"
+					lang="en"
+					data-slot="sentence-lift-menu"
+					data-placement={side}
+					initial={initial}
+					animate={animate}
+					exit={exit}
+					style={{
+						left: placement ? `${placement.left}px` : "-9999px",
+						top: placement ? `${placement.top}px` : "-9999px",
+						visibility: placement ? "visible" : "hidden",
+						transformOrigin: `${placement?.originX ?? 100}px ${side === "above" ? "100%" : "0%"}`,
+					}}
+					className="fixed z-50 inline-flex w-max max-w-[calc(100vw-1.5rem)] items-center rounded-full border border-[var(--border-card-rest)] bg-popover p-1 text-ink shadow-[var(--shadow-gloss)] [@media(prefers-contrast:more)]:ring-1 [@media(prefers-contrast:more)]:ring-line-strong"
 				>
-					<motion.button
-						type="button"
-						tabIndex={-1}
-						aria-label="Dismiss sentence actions"
-						data-slot="sentence-lift-scrim"
-						initial={{ opacity: 0 }}
-						animate={{ opacity: 1, transition: scrimEnter }}
-						exit={{ opacity: 0, transition: scrimExit }}
-						onClick={onClose}
-						className="fixed inset-0 cursor-default border-0 bg-[var(--lift-scrim-bg)] p-0 backdrop-blur-md [@media(prefers-reduced-transparency:reduce)]:bg-[var(--lift-scrim-bg-opaque)] [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
-					/>
-
-					<div
-						dir={lifted.dir}
-						style={{
-							left: `${layout.cardLeft}px`,
-							width: `${layout.wrapperWidth}px`,
-							...(layout.menuPlacement === "above"
-								? { bottom: `${layout.anchorBottom}px` }
-								: { top: `${layout.cardTop}px` }),
-						}}
-						className={`pointer-events-none fixed z-10 flex items-start gap-2 ${
-							layout.menuPlacement === "above"
-								? "flex-col-reverse"
-								: "flex-col"
-						}`}
-					>
-						<SentenceLiftPreviewCard
-							lifted={lifted}
-							proseClassName={proseClassName}
-							cardShiftY={layout.cardShiftY}
-							reduce={reduce}
-							enterTransition={liftEnter}
-							exitTransition={liftExit}
-						/>
-						<SentenceLiftActionMenu
-							menuRef={menuRef}
-							lifted={lifted}
-							timeLabel={timeLabel}
-							menuPlacement={layout.menuPlacement}
-							reduce={reduce}
-							enterTransition={menuEnter}
-							exitTransition={menuExit}
-							onClose={onClose}
-							onPlay={onPlay}
-							onTranslate={onTranslate}
-						/>
-					</div>
-				</div>
+					{items.map((item, index) => (
+						<Fragment key={item.key}>
+							{index > 0 ? (
+								<span
+									data-slot="capsule-sep"
+									aria-hidden="true"
+									className="mx-0.5 h-3.5 w-px shrink-0 bg-hairline transition-opacity duration-150 ease-out [@media(pointer:coarse)]:h-4"
+								/>
+							) : null}
+							{item.node}
+						</Fragment>
+					))}
+				</motion.div>
 			) : null}
 		</AnimatePresence>,
 		document.body,
 	);
-}
-
-function computeLiftGeometry(
-	lifted: LiftedSentenceTarget,
-	vw: number,
-	vh: number,
-) {
-	const { rect, inkWidth, dir } = lifted;
-	const viewportMaxWidth = Math.max(
-		MENU_WIDTH_PX,
-		vw - VIEWPORT_MARGIN_PX * 2,
-	);
-	// Preserve exact line breaks for multi-line prose while letting `w-fit` cards
-	// hug short single-line phrases tightly (without stretching to menu width).
-	const contentCapWidth =
-		Math.ceil(Math.min(rect.width + 2, inkWidth + 12)) + CARD_PAD_X_PX * 2;
-	const wrapperWidth = Math.min(
-		viewportMaxWidth,
-		Math.max(Math.min(MENU_WIDTH_PX, viewportMaxWidth), contentCapWidth),
-	);
-	const rawLeft =
-		dir === "rtl"
-			? rect.right + CARD_PAD_X_PX - wrapperWidth
-			: rect.left - CARD_PAD_X_PX;
-	const cardLeft = Math.max(
-		VIEWPORT_MARGIN_PX,
-		Math.min(rawLeft, vw - wrapperWidth - VIEWPORT_MARGIN_PX),
-	);
-
-	const rawTop = rect.top - CARD_PAD_Y_PX;
-	const estimatedCardHeight = Math.max(52, rect.height + CARD_PAD_Y_PX * 2);
-	const fitsBelow =
-		rawTop + estimatedCardHeight + MENU_GAP_PX + MENU_ESTIMATED_HEIGHT_PX <=
-		vh - VIEWPORT_MARGIN_PX;
-	const fitsAbove =
-		rawTop - MENU_GAP_PX - MENU_ESTIMATED_HEIGHT_PX >= VIEWPORT_MARGIN_PX;
-
-	let menuPlacement: "below" | "above" = "below";
-	let cardTop = Math.max(VIEWPORT_MARGIN_PX, rawTop);
-	let cardShiftY = -2;
-
-	if (fitsBelow) {
-		menuPlacement = "below";
-		cardShiftY = -2;
-	} else if (fitsAbove) {
-		menuPlacement = "above";
-		cardShiftY = 2;
-	} else {
-		menuPlacement = "below";
-		cardTop = Math.max(
-			VIEWPORT_MARGIN_PX,
-			vh -
-				estimatedCardHeight -
-				MENU_GAP_PX -
-				MENU_ESTIMATED_HEIGHT_PX -
-				VIEWPORT_MARGIN_PX,
-		);
-		cardShiftY = 0;
-	}
-
-	const anchorBottom = Math.max(
-		VIEWPORT_MARGIN_PX,
-		vh - (rawTop + estimatedCardHeight),
-	);
-
-	return {
-		cardLeft,
-		cardTop,
-		wrapperWidth,
-		cardShiftY,
-		menuPlacement,
-		anchorBottom,
-	};
 }

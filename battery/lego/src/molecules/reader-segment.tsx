@@ -16,16 +16,16 @@ import { linkToneClasses } from "./link-tone";
  * text: unknown ink, no rule, no pointer, whatever the interaction says.
  *
  * `interaction` is what the reader is doing with it. Previewed (hover or
- * focus) draws the tone's rule; selected firms it up to a solid weight and
- * also marks every member of the occurrence a focused Note points at.
+ * focus) draws the tone's hairline rule; pressed locks the rule immediately on
+ * pointer-down so split units acknowledge a tap on frame 0; selected firms it
+ * into an unbroken rule plus a whisper `currentColor` ink halo
+ * (`--word-selected-bg`) that keeps discontinuous split units visually united
+ * against bright undimmed prose without mimicking browser selection (`--selection`).
  * `hover` lets CSS `:hover` and `:focus-visible` draw the previewed rule
  * where no React state tracks it, such as the members of a Quote.
- *
- * A word never has a background of its own; the only wash in running text
- * is the browser's selection.
  */
 const readerSegmentVariants = cva(
-	"relative cursor-pointer appearance-none rounded-[3px] border-0 bg-transparent p-0 font-[inherit] tracking-[inherit] text-[inherit] leading-[inherit] underline-offset-[0.18em] transition-colors duration-150 before:absolute before:inset-x-0 before:-inset-y-[0.2em] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-link disabled:cursor-wait motion-reduce:transition-none",
+	"relative cursor-pointer appearance-none rounded-[3px] border-0 bg-transparent p-0 font-[inherit] tracking-[inherit] text-[inherit] leading-[inherit] underline-offset-[0.18em] transition-[color,background-color,border-color,outline-color,text-decoration-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] before:absolute before:inset-x-0 before:-inset-y-[0.2em] active:scale-[0.975] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-link disabled:cursor-wait motion-reduce:transition-none motion-reduce:active:scale-100",
 	{
 		variants: {
 			tone: {
@@ -36,7 +36,7 @@ const readerSegmentVariants = cva(
 					"word-sheen bg-ink bg-clip-text text-transparent decoration-dashed decoration-[0.09em] motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-word-resolving",
 				known: "text-link decoration-current/40 decoration-[0.06em]",
 				shadow: "text-word-shadow decoration-current/40 decoration-[0.06em]",
-				failed: "text-word-unknown cursor-default disabled:cursor-default",
+				failed: "text-word-unknown cursor-default active:scale-100 disabled:cursor-default",
 			},
 			gender: {
 				Fem: "",
@@ -47,7 +47,10 @@ const readerSegmentVariants = cva(
 			interaction: {
 				idle: "",
 				previewed: "underline",
-				selected: "underline decoration-current decoration-[0.11em]",
+				pressed:
+					"underline decoration-current decoration-[0.11em] underline-offset-[0.22em] [text-decoration-skip-ink:none]",
+				selected:
+					"bg-[var(--word-selected-bg)] -mx-[0.14em] px-[0.14em] py-[0.03em] rounded-[4px] underline decoration-current decoration-[0.12em] underline-offset-[0.22em] [text-decoration-skip-ink:none]",
 				hover: "hover:underline focus-visible:underline",
 			},
 		},

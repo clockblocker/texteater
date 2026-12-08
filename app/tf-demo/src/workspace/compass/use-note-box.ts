@@ -103,14 +103,14 @@ function readLiveVelocity(
 	return vx !== 0 || vy !== 0 ? { vx, vy } : undefined;
 }
 
-/** Visual bounding box of `box` when scaled by `scale` about `(0.5, growsFromTop ? 0 : 0.5)`. */
-function scaledBox(box: Box, scale: number, growsFromTop: boolean): Box {
+/** Visual bounding box of `box` when scaled by `scale` about `(0.5, originY)`. */
+function scaledBox(box: Box, scale: number, originY: 0 | 0.5 | 1): Box {
 	if (Math.abs(scale - 1) < 1e-4) return box;
 	const width = box.width * scale;
 	const height = box.height * scale;
 	return {
 		left: box.left - (width - box.width) / 2,
-		top: growsFromTop ? box.top : box.top - (height - box.height) / 2,
+		top: box.top - (height - box.height) * originY,
 		width,
 		height,
 	};
@@ -142,7 +142,7 @@ export function useNoteBox({
 	reduce,
 	MORPH,
 	restScale = 1,
-	growsFromTop = false,
+	originY = 0.5,
 }: {
 	/** The Note's element, which the box is drawn on. */
 	element: RefObject<HTMLElement | null>;
@@ -150,21 +150,25 @@ export function useNoteBox({
 	preview: boolean;
 	reduce: boolean;
 	MORPH: Transition;
-	/** The Card's resting scale (`OPEN_SCALE` when front of Deck, `1` otherwise). */
+	/** The Card's resting scale (`OPEN_SCALE` when front of Deck, progressive tail scale behind). */
 	restScale?: number;
-	/** Whether `restScale` anchors to the top edge (`originY: 0`) rather than centre. */
-	growsFromTop?: boolean;
+	/** Vertical transform-origin (`0` = top edge, `0.5` = center, `1` = bottom edge). */
+	originY?: 0 | 0.5 | 1;
 }): {
 	handle: RefObject<NoteHandle>;
 	insetInlineStart: MotionValue<string>;
 	top: MotionValue<string>;
 	width: MotionValue<string>;
 	height: MotionValue<string>;
+	x: MotionValue<number>;
+	y: MotionValue<number>;
 	shownX: MotionValue<number>;
 	shownY: MotionValue<number>;
 	rotate: MotionValue<number>;
 	scale: MotionValue<number>;
 	opacity: MotionValue<number>;
+	setTailFade: (active: boolean) => void;
+	setCancelEnter: (cancel: () => void) => void;
 } {
 	const insetInlineStart = useMotionValue(place.insetInlineStart);
 	const top = useMotionValue(place.top);
@@ -328,14 +332,14 @@ export function useNoteBox({
 	function morphWithScale(
 		rawFrom: Box,
 		prevScale: number,
-		prevGrowsFromTop: boolean,
+		prevOriginY: 0 | 0.5 | 1,
 		liveVelocity: MorphVelocity | undefined,
 	) {
 		const activeScale = scale.get();
 		const foldScaleIntoBox =
 			Math.abs(restScale - 1) < 1e-4 && Math.abs(activeScale - 1) >= 1e-4;
 		const from = foldScaleIntoBox
-			? scaledBox(rawFrom, activeScale, prevGrowsFromTop)
+			? scaledBox(rawFrom, activeScale, prevOriginY)
 			: rawFrom;
 		if (foldScaleIntoBox || reduce) scale.jump(restScale);
 		morphFrom(from, liveVelocity);
@@ -349,6 +353,23 @@ export function useNoteBox({
 		running.current.push(animate(scale, restScale, MORPH));
 	}
 
+	const setTailFade = (active: boolean) => {
+		const target = element.current;
+		if (!target) return;
+		if (active) target.dataset.tailFade = "true";
+		else delete target.dataset.tailFade;
+	};
+	const setPointerBlocked = (blocked: boolean) => {
+		const target = element.current;
+		if (!target) return;
+		if (blocked) target.style.pointerEvents = "none";
+		else target.style.removeProperty("pointer-events");
+	};
+	const cancelEnterRef = useRef<() => void>(() => {});
+	const setCancelEnter = (fn: () => void) => {
+		cancelEnterRef.current = fn;
+	};
+
 	/* the handle outlives renders; a morph must run on this one's motion */
 	const latestMorph = useRef(morphFrom);
 	latestMorph.current = morphFrom;
@@ -356,7 +377,11 @@ export function useNoteBox({
 		x,
 		y,
 		rotate,
+		scale,
 		opacity,
+		setTailFade,
+		setPointerBlocked,
+		cancelEnter: () => cancelEnterRef.current(),
 		box: () => {
 			const target = element.current;
 			return (
@@ -375,13 +400,13 @@ export function useNoteBox({
 	/* a new place: from wherever the Note shows now, morph there */
 	const placed = useRef(place);
 	const previousScale = useRef(restScale);
-	const previousGrowsFromTop = useRef(growsFromTop);
+	const previousOriginY = useRef<0 | 0.5 | 1>(originY);
 	useLayoutEffect(() => {
 		const placeChanged = !samePlace(placed.current, place);
 		const prevScale = previousScale.current;
-		const prevGrowsFromTop = previousGrowsFromTop.current;
+		const prevOriginY = previousOriginY.current;
 		previousScale.current = restScale;
-		previousGrowsFromTop.current = growsFromTop;
+		previousOriginY.current = originY;
 
 		if (!placeChanged) {
 			if (
@@ -406,7 +431,7 @@ export function useNoteBox({
 		placeWidth.jump(place.width);
 		placeHeight.jump(place.height);
 		if (rawFrom) {
-			morphWithScale(rawFrom, prevScale, prevGrowsFromTop, liveVelocity);
+			morphWithScale(rawFrom, prevScale, prevOriginY, liveVelocity);
 			return;
 		}
 		scale.jump(restScale);
@@ -447,11 +472,15 @@ export function useNoteBox({
 		top,
 		width,
 		height,
+		x,
+		y,
 		shownX,
 		shownY,
 		rotate,
 		scale,
 		opacity,
+		setTailFade,
+		setCancelEnter,
 	};
 }
 

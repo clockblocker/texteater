@@ -130,14 +130,14 @@ export const MORPH = spring(380, 39);
 export const DRAG_SPRING = spring(620, 50, true);
 
 /**
- * The reading-scroll glide that clears a clicked Segment above the Deck.
+ * The reading-scroll glide used only when a last-resort minimal nudge is
+ * needed to keep a clicked Segment clear of a contextual Deck.
  *
- * Critically damped (`stiffness: 484, damping: 44`, so ω = 22 and ζ = 1.0):
- * starts moving on the first frame without a frame-1 strobe, settles cleanly
- * in ~280–300 ms beside the Deck scrim's fade, and never overshoots past the
- * target line.
+ * Critically damped (`stiffness: 576, damping: 48`, so ω = 24 and ζ = 1.0):
+ * starts moving on Frame 0, reaches 95% by ~195 ms in lockstep with
+ * `DECK_ENTER_SCROLL`, and never overshoots past the target line.
  */
-export const SCROLL_CLEAR = spring(484, 44);
+export const SCROLL_CLEAR = spring(576, 48);
 
 /**
  * How long the prototype waits for a settling animation before it treats
@@ -155,12 +155,37 @@ export const SETTLE_TIMEOUT_MS = 450;
 
 /* --------------------------------------------------------- note tweens */
 
-/*
- * A Note does not fade in when it is dealt, and does not fade out when it
- * is swept: a tap on a word puts four Cards on the page at once, and the
- * ones they replace are gone in the same frame. There is no spec for it
- * because there is no animation in it.
+/**
+ * Contextual Deck emergence & quiet dismissal:
+ * - Cold pointer tap: whisper-fast rigid-body arrival from the clicked unit
+ *   (`scale 0.965 → 1`, `±8px` along anchor vector in `160ms EASE_OUT`, with
+ *   opacity solidifying early at `110ms` under the Exposed-Tail Clip Guard).
+ * - Warm switch (word A → word B while a Deck is already open): tighter budget
+ *   (`110ms`, `scale 0.98`, `±4px`, `80ms` opacity) so rapid scanning never drags.
+ * - Rare edge scroll nudge: Deck glides `18px` in the same direction as the
+ *   prose scroll over `200ms` so word and Deck never collide.
+ * - Quiet click-away dismiss: asymmetric `120ms` retract toward the anchor
+ *   (`scale 0.975`, `±4px`, `0°` tilt), while swipe/flick throws keep `FLY_*`
+ *   and `Escape` stays 0ms instant.
  */
+export const DECK_ENTER = tween(160);
+export const DECK_ENTER_FADE = tween(110);
+export const DECK_ENTER_SCALE = 0.965;
+export const DECK_ENTER_OFFSET_PX = 8;
+
+export const DECK_SWITCH = tween(110);
+export const DECK_SWITCH_FADE = tween(80);
+export const DECK_SWITCH_SCALE = 0.98;
+export const DECK_SWITCH_OFFSET_PX = 4;
+
+export const DECK_ENTER_SCROLL = tween(200);
+export const DECK_ENTER_SCROLL_OFFSET_PX = 18;
+
+export const DECK_DISMISS = tween(120);
+export const DECK_DISMISS_SCALE = 0.975;
+export const DECK_DISMISS_OFFSET_PX = 4;
+
+export const DECK_REDUCED = tween(100);
 
 /** The Note's border colour following its arm state: a colour, so `ease`. */
 export const NOTE_BORDER = tween(160, EASE_COLOUR);
@@ -382,14 +407,12 @@ export const TEAR_CATCH_UP = spring(900, 55);
 /* -------------------------------------------------------- sentence lift */
 
 /**
- * Apple-style long-press sentence lift: a taut tactile lift (ζ ≈ 0.87) off
- * the page, a critically damped contextual menu (ζ ≈ 1.01, zero overshoot),
- * and brisk asymmetric ease-out exits so dismissal never fights the next tap.
+ * Quiet in-place sentence lift & compact action capsule:
+ * - Critically damped capsule arrival (`SENTENCE_MENU`, ζ ≈ 1.01, zero wobble
+ *   under a sliding thumb) and brisk asymmetric ease-out retract (`110ms`) so
+ *   Translate / Context handoffs stay crisp and never block the next tap.
+ * - Pure opacity cross-fade under prefers-reduced-motion.
  */
-export const SENTENCE_LIFT = spring(500, 39);
-export const SENTENCE_LIFT_EXIT = tween(140);
-export const SENTENCE_MENU = spring(540, 47);
-export const SENTENCE_MENU_EXIT = tween(120);
-export const SENTENCE_SCRIM = tween(180);
-export const SENTENCE_SCRIM_EXIT = tween(150);
-export const SENTENCE_REDUCED = tween(140);
+export const SENTENCE_MENU = spring(560, 48);
+export const SENTENCE_MENU_EXIT = tween(110);
+export const SENTENCE_REDUCED = tween(110);

@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import type { YoutubeBookPartLink } from "../shared/youtube";
 import { TranscriptCueTimeButton } from "../src/views/timed-transcript-list";
 import {
+	reconcileYoutubeBridgeTime,
 	resetYoutubeIframeApiLoaderForTests,
 	type YoutubeIframePlayer,
 } from "../src/views/youtube-iframe-helpers";
@@ -32,6 +33,7 @@ type FakeYoutubeHarness = {
 	readonly plays: number[];
 	readonly pauses: number[];
 	readonly setTime: (sec: number) => void;
+	readonly setAsyncSeekLag: (lagged: boolean) => void;
 	readonly triggerReady: () => void;
 	readonly triggerState: (state: number) => void;
 	readonly triggerError: (code: number) => void;
@@ -40,6 +42,7 @@ type FakeYoutubeHarness = {
 function installMockYoutubeApi(): FakeYoutubeHarness {
 	let currentTime = 0;
 	let playerState = -1;
+	let asyncSeekLag = false;
 	let latestOptions: MockPlayerOptions | null = null;
 	let latestPlayer: YoutubeIframePlayer | null = null;
 	const seeks: number[] = [];
@@ -70,7 +73,9 @@ function installMockYoutubeApi(): FakeYoutubeHarness {
 			},
 			seekTo(seconds: number) {
 				seeks.push(seconds);
-				currentTime = seconds;
+				if (!asyncSeekLag) {
+					currentTime = seconds;
+				}
 			},
 			getCurrentTime() {
 				return currentTime;
@@ -100,6 +105,9 @@ function installMockYoutubeApi(): FakeYoutubeHarness {
 		pauses,
 		setTime: (sec) => {
 			currentTime = sec;
+		},
+		setAsyncSeekLag: (lagged) => {
+			asyncSeekLag = lagged;
 		},
 		triggerReady: () => {
 			if (latestPlayer) {
@@ -477,5 +485,137 @@ describe("YoutubePlayerDock sync & chapter continuity", () => {
 			expect(inputSpace.defaultPrevented).toBe(false);
 		});
 		expect(yt.pauses.length).toBe(pausesBeforeInput);
+	});
+
+	test("never flickers active sentence back to pre-seek cue while YouTube iframe getCurrentTime lags or undershoots keyframe", async () => {
+		const yt = installMockYoutubeApi();
+		const view = render(<SyncHarness />);
+		await act(async () => {
+			await Promise.resolve();
+			yt.triggerReady();
+		});
+
+		// Start playing at s1 (10:04.5 = 604.5s).
+		const s1Btn = view.getByLabelText("Play video from 10:04");
+		const s2Btn = view.getByLabelText("Play video from 10:12");
+		await act(async () => {
+			fireEvent.click(s1Btn);
+		});
+		expect(
+			view.container
+				.querySelector('[data-sentence="s1"]')
+				?.getAttribute("data-active"),
+		).toBe("true");
+
+		// Simulate real YouTube iframe postMessage lag: seekTo(612) does not immediately update getCurrentTime().
+		yt.setAsyncSeekLag(true);
+		await act(async () => {
+			fireEvent.click(s2Btn);
+		});
+
+		// Immediately optimistic on s2, AND stays locked on s2 even though playVideo() fired onStateChange(1)
+		// with stale pre-seek time 604.5s and a 120ms poll fires while still stale!
+		expect(
+			view.container
+				.querySelector('[data-sentence="s2"]')
+				?.getAttribute("data-active"),
+		).toBe("true");
+		expect(
+			view.container
+				.querySelector('[data-sentence="s1"]')
+				?.getAttribute("data-active"),
+		).toBe("false");
+
+		await act(async () => {
+			await new Promise((r) => setTimeout(r, 180));
+		});
+		expect(
+			view.container
+				.querySelector('[data-sentence="s2"]')
+				?.getAttribute("data-active"),
+		).toBe("true");
+
+		// Simulate keyframe lead-in undershoot (611.6s = 400ms before s2 startMs 612s): still holds s2 cleanly!
+		yt.setTime(611.6);
+		await act(async () => {
+			await new Promise((r) => setTimeout(r, 160));
+		});
+		expect(
+			view.container
+				.querySelector('[data-sentence="s2"]')
+				?.getAttribute("data-active"),
+		).toBe("true");
+
+		// Once YouTube crosses into s2 (612.2s), fence releases and normal playback tracking continues.
+		yt.setTime(612.2);
+		await act(async () => {
+			await new Promise((r) => setTimeout(r, 160));
+		});
+		expect(
+			view.container
+				.querySelector('[data-sentence="s2"]')
+				?.getAttribute("data-active"),
+		).toBe("true");
+	});
+
+	test("reconcileYoutubeBridgeTime handles rapid double-seeks, zero-reset noise, manual iframe scrub, and timeout ceiling", () => {
+		const fence = {
+			targetMs: 102_000,
+			preSeekMs: 83_000,
+			issuedAtMs: 1_000,
+		};
+		// Stale pre-seek echo ignored
+		expect(
+			reconcileYoutubeBridgeTime({
+				fence,
+				reportedMs: 83_400,
+				nowMs: 1_200,
+			}).accept,
+		).toBe(false);
+		// Buffering 0ms noise ignored
+		expect(
+			reconcileYoutubeBridgeTime({ fence, reportedMs: 0, nowMs: 1_250 })
+				.accept,
+		).toBe(false);
+		// Rapid double-seek third stale position within 600ms ignored
+		expect(
+			reconcileYoutubeBridgeTime({
+				fence,
+				reportedMs: 92_400,
+				nowMs: 1_300,
+			}).accept,
+		).toBe(false);
+		// Keyframe undershoot just before targetMs held briefly
+		expect(
+			reconcileYoutubeBridgeTime({
+				fence,
+				reportedMs: 101_400,
+				nowMs: 1_400,
+			}).accept,
+		).toBe(false);
+		// Arrival at targetMs clears fence and accepts
+		expect(
+			reconcileYoutubeBridgeTime({
+				fence,
+				reportedMs: 102_150,
+				nowMs: 1_450,
+			}),
+		).toEqual({ accept: true, nextFence: null });
+		// Manual scrub inside YouTube iframe after 600ms releases immediately
+		expect(
+			reconcileYoutubeBridgeTime({
+				fence,
+				reportedMs: 180_000,
+				nowMs: 1_750,
+			}),
+		).toEqual({ accept: true, nextFence: null });
+		// Hard safety ceiling after 2.5s always releases
+		expect(
+			reconcileYoutubeBridgeTime({
+				fence,
+				reportedMs: 99_000,
+				nowMs: 3_600,
+			}),
+		).toEqual({ accept: true, nextFence: null });
 	});
 });

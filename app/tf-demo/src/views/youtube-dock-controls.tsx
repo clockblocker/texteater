@@ -55,7 +55,7 @@ function SiblingPartPill({
 		<button
 			type="button"
 			onClick={onSelect}
-			className="group flex w-full cursor-pointer touch-manipulation select-none items-center justify-between gap-2 rounded-xl border border-[var(--border-card-rest)] bg-paper-elevated/95 px-3 py-2 text-start text-xs shadow-card-tail backdrop-blur-md transition-[transform,background-color] duration-150 active:scale-[0.98] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-paper-elevated [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
+			className="group flex w-full cursor-pointer touch-manipulation select-none items-center justify-between gap-2 rounded-xl border border-[var(--border-card-rest)] bg-popover/95 px-3 py-2 text-start text-xs shadow-[var(--shadow-gloss)] backdrop-blur-md transition-[transform,background-color] duration-150 active:scale-[0.98] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
 		>
 			<span className="min-w-0 truncate tabular-nums">
 				<span className="text-ink-muted">
@@ -85,7 +85,7 @@ function SyncJumpPill({
 			type="button"
 			onClick={onClick}
 			aria-label={`Jump to playing sentence at ${formatTimestampMs(currentTimeMs)}`}
-			className="pointer-events-auto relative inline-flex h-8 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-paper-elevated/92 px-3 font-mono text-[11px] font-medium tabular-nums text-primary shadow-card-tail backdrop-blur-md transition-[transform,background-color] duration-150 after:absolute after:-inset-1.5 after:content-[''] active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-paper-elevated [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
+			className="pointer-events-auto relative inline-flex h-8 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-popover/92 px-3 font-mono text-[11px] font-medium tabular-nums text-primary shadow-[var(--shadow-gloss)] backdrop-blur-md transition-[transform,background-color] duration-150 after:absolute after:-inset-1.5 after:content-[''] active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
 		>
 			{direction === "above" ? (
 				<ArrowUpIcon className="size-3" aria-hidden="true" />
@@ -112,7 +112,7 @@ function RestoreVideoPill({
 			data-slot="restore-video-pill"
 			onClick={onRestore}
 			aria-label="Show video"
-			className="pointer-events-auto relative inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-paper-elevated/92 px-3 text-xs font-medium text-ink shadow-card-tail backdrop-blur-md transition-[transform,background-color] duration-150 after:absolute after:-inset-1.5 after:content-[''] active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-paper-elevated [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
+			className="pointer-events-auto relative inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-popover/92 px-3 text-xs font-medium text-ink shadow-[var(--shadow-gloss)] backdrop-blur-md transition-[transform,background-color] duration-150 after:absolute after:-inset-1.5 after:content-[''] active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
 		>
 			{playing ? (
 				<>
@@ -284,6 +284,7 @@ export function YoutubePlayerSheet({
 			ref={dockSlotRef}
 			aria-label="Synced video player"
 			data-slot="youtube-player-dock"
+			data-deck-avoid={!stacked ? "true" : undefined}
 			lang="en"
 			dir="ltr"
 			className="pointer-events-none sticky top-0 z-20 @min-[58rem]:pointer-events-auto @min-[58rem]:order-2 @min-[58rem]:top-6 @min-[58rem]:self-start"
@@ -296,6 +297,7 @@ export function YoutubePlayerSheet({
 					data-sticky-header={
 						stacked && !videoHidden ? "true" : undefined
 					}
+					data-tucks-on-deck={stacked ? "true" : undefined}
 					inert={videoHidden || undefined}
 					aria-hidden={videoHidden || undefined}
 					style={
@@ -314,7 +316,7 @@ export function YoutubePlayerSheet({
 					}`}
 				>
 					<div className="bg-paper/94 backdrop-blur-md @min-[30rem]:pt-2 @min-[58rem]:bg-transparent @min-[58rem]:pt-0 @min-[58rem]:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-paper [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none">
-						<div className="mx-auto aspect-video max-h-[min(32svh,220px)] w-full overflow-hidden bg-black @min-[30rem]:max-w-[24rem] @min-[30rem]:rounded-xl @min-[30rem]:shadow-card-tail @min-[30rem]:ring-1 @min-[30rem]:ring-black/10 dark:@min-[30rem]:ring-white/10 @min-[58rem]:max-h-none @min-[58rem]:max-w-none">
+						<div className="mx-auto aspect-video max-h-[min(32svh,220px)] w-full overflow-hidden bg-black @min-[30rem]:max-w-[24rem] @min-[30rem]:rounded-xl @min-[30rem]:shadow-sm @min-[30rem]:ring-1 @min-[30rem]:ring-black/10 dark:@min-[30rem]:ring-white/10 @min-[58rem]:max-h-none @min-[58rem]:max-w-none">
 							<div ref={playerHostRef} className="size-full" />
 						</div>
 

@@ -27,6 +27,7 @@ const selectionContextResultValidator = v.union(
 		language: supportedTargetLanguageValidator,
 		markedPassage: v.string(),
 		into: v.array(translationLanguageValidator),
+		scrollTitle: v.optional(v.string()),
 		before: v.optional(v.string()),
 		after: v.optional(v.string()),
 	}),
@@ -184,11 +185,13 @@ export const loadContext = internalQuery({
 		});
 
 		const into = [...enabledTranslationLanguages(settings.translations)];
+		const scrollTitle = scroll.title?.trim() || undefined;
 		return {
 			kind: "Ready" as const,
 			language,
 			markedPassage,
 			into,
+			...(scrollTitle === undefined ? {} : { scrollTitle }),
 			...(neighbours?.before === undefined
 				? {}
 				: { before: neighbours.before }),

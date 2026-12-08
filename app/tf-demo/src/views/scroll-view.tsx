@@ -9,6 +9,7 @@ import {
 	type ReactNode,
 	type Ref,
 	type RefObject,
+	useCallback,
 	useEffect,
 	useMemo,
 	useRef,
@@ -87,7 +88,17 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 		string | null
 	>(null);
 	const [isPlaybackPlaying, setIsPlaybackPlaying] = useState(false);
+	const [sentenceLiftOpen, setSentenceLiftOpen] = useState(false);
+	const [selectionGlossOpen, setSelectionGlossOpen] = useState(false);
 	const youtubeControllerRef = useRef<YoutubePlaybackHandle | null>(null);
+	const handleSentenceLiftOpenChange = useCallback((open: boolean) => {
+		setSentenceLiftOpen(open);
+		if (open) youtubeControllerRef.current?.pauseForWordLookup();
+	}, []);
+	const handleGlossOpenChange = useCallback((open: boolean) => {
+		setSelectionGlossOpen(open);
+		if (open) youtubeControllerRef.current?.pauseForWordLookup();
+	}, []);
 	const sentenceElementsRef = useRef(new Map<string, HTMLParagraphElement>());
 	const selection = useSegmentSelection(visitorId);
 	const setChapterMenu = useAtomSet(paneChapterMenuAtom);
@@ -266,6 +277,7 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 			<SelectionTranslation
 				scrollId={scrollDetail.scrollId}
 				reader={reader}
+				onGlossOpenChange={handleGlossOpenChange}
 			>
 				<ScrollPresentation
 					error={error}
@@ -273,6 +285,7 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 					onSegmentClick={handleSegmentSelection}
 					focus={focus.occurrence}
 					selectedSegmentKey={selection.selectedSegmentKey}
+					pendingSegmentKey={selection.pendingSegmentKey}
 					language={scrollDetail.language}
 					sentences={sentences}
 					sceneBreaks={scrollDetail.sceneBreaks}
@@ -291,6 +304,11 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 									)
 							: undefined
 					}
+					onSentenceLiftOpenChange={
+						scrollDetail.media?.kind === "youtube"
+							? handleSentenceLiftOpenChange
+							: undefined
+					}
 					companionMedia={
 						scrollDetail.media?.kind === "youtube" ? (
 							<YoutubePlayerDock
@@ -303,6 +321,12 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 								deckOpen={
 									selection.selectedSegmentKey !== null ||
 									place.covered
+								}
+								playbackHeld={
+									selection.selectedSegmentKey !== null ||
+									place.covered ||
+									sentenceLiftOpen ||
+									selectionGlossOpen
 								}
 								onActiveSentenceChange={
 									setActivePlaybackSentenceId
@@ -338,6 +362,7 @@ export function ScrollPresentation({
 	sentences,
 	sceneBreaks,
 	selectedSegmentKey,
+	pendingSegmentKey = null,
 	onSegmentClick,
 	focus = null,
 	notice = null,
@@ -350,6 +375,7 @@ export function ScrollPresentation({
 	activePlaybackSentenceId = null,
 	isPlaybackPlaying = false,
 	onSeekSentence,
+	onSentenceLiftOpenChange,
 	companionMedia = null,
 	leadIn,
 	end = null,
@@ -359,6 +385,7 @@ export function ScrollPresentation({
 	/** The paragraphs a Scene Break stands before. */
 	readonly sceneBreaks?: readonly number[];
 	readonly selectedSegmentKey: string | null;
+	readonly pendingSegmentKey?: string | null;
 	readonly onSegmentClick: (
 		sentence: SentenceView,
 		clickedSegmentIndex: number,
@@ -375,6 +402,7 @@ export function ScrollPresentation({
 	readonly activePlaybackSentenceId?: string | null;
 	readonly isPlaybackPlaying?: boolean;
 	readonly onSeekSentence?: (startMs: number) => void;
+	readonly onSentenceLiftOpenChange?: (open: boolean) => void;
 	/** Synced media companion (sticky side column on wide panes, stacked top dock on narrow). */
 	readonly companionMedia?: ReactNode;
 	/** What opens the paragraph a Sentence starts, such as a book passage's control. */
@@ -389,12 +417,14 @@ export function ScrollPresentation({
 				sentences={sentences}
 				sceneBreaks={sceneBreaks}
 				selectedSegmentKey={selectedSegmentKey}
+				pendingSegmentKey={pendingSegmentKey}
 				onSegmentClick={onSegmentClick}
 				focus={focus}
 				sentenceElementsRef={sentenceElementsRef}
 				activePlaybackSentenceId={activePlaybackSentenceId}
 				isPlaybackPlaying={isPlaybackPlaying}
 				onSeekSentence={onSeekSentence}
+				onSentenceLiftOpenChange={onSentenceLiftOpenChange}
 				leadIn={leadIn}
 			/>
 			{showSegmentAction ? (
@@ -461,12 +491,14 @@ export function SentenceList({
 	sentences,
 	sceneBreaks = [],
 	selectedSegmentKey,
+	pendingSegmentKey = null,
 	onSegmentClick,
 	focus = null,
 	sentenceElementsRef,
 	activePlaybackSentenceId = null,
 	isPlaybackPlaying = false,
 	onSeekSentence,
+	onSentenceLiftOpenChange,
 	leadIn,
 }: {
 	language?: ScrollLanguage;
@@ -476,6 +508,7 @@ export function SentenceList({
 	/** What opens the paragraph a Sentence starts, after any Scene Break. */
 	leadIn?: (sentence: SentenceView) => ReactNode;
 	selectedSegmentKey: string | null;
+	pendingSegmentKey?: string | null;
 	onSegmentClick: (
 		sentence: SentenceView,
 		clickedSegmentIndex: number,
@@ -487,6 +520,7 @@ export function SentenceList({
 	activePlaybackSentenceId?: string | null;
 	isPlaybackPlaying?: boolean;
 	onSeekSentence?: (startMs: number) => void;
+	onSentenceLiftOpenChange?: (open: boolean) => void;
 }) {
 	const localSentenceElements = useRef(
 		new Map<string, HTMLParagraphElement>(),
@@ -539,6 +573,7 @@ export function SentenceList({
 				scrollLanguage={scrollLanguage}
 				scrollTargetLanguage={scrollTargetLanguage}
 				selectedSegmentKey={selectedSegmentKey}
+				pendingSegmentKey={pendingSegmentKey}
 				focus={focus}
 				focusSentenceId={focusSentenceId}
 				activePlaybackSentenceId={activePlaybackSentenceId}
@@ -546,6 +581,7 @@ export function SentenceList({
 				sentenceElements={sentenceElements}
 				onSegmentClick={onSegmentClick}
 				onSeekSentence={onSeekSentence}
+				onSentenceLiftOpenChange={onSentenceLiftOpenChange}
 				leadIn={leadIn}
 			/>
 		);
@@ -559,6 +595,7 @@ export function SentenceList({
 			scrollLanguage={scrollLanguage}
 			scrollTargetLanguage={scrollTargetLanguage}
 			selectedSegmentKey={selectedSegmentKey}
+			pendingSegmentKey={pendingSegmentKey}
 			focus={focus}
 			focusSentenceId={focusSentenceId}
 			sentenceElements={sentenceElements}

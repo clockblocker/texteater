@@ -112,21 +112,18 @@ function TestCompassHost() {
 }
 
 describe("Compass scrims, modal A11y, and focus craft", () => {
-	test("renders pane-scoped Deck and Cover scrims, isolates covered Ground, and manages Cover focus", async () => {
+	test("keeps inline Decks scrim-free, dims Covers with CoverScrim, isolates covered Ground, and manages Cover focus", async () => {
 		const view = render(<TestCompassHost />);
 		const frame =
 			view.container.querySelector<HTMLElement>("[data-deck-frame]");
 		const ground = view.container.querySelector<HTMLElement>(
 			'[data-presentation="ground"]',
 		);
-		const deckScrim = view.container.querySelector<HTMLElement>(
-			'[data-scrim="deck"]',
-		);
 		const coverScrim = view.container.querySelector<HTMLElement>(
 			'[data-scrim="cover"]',
 		);
-		if (!frame || !ground || !deckScrim || !coverScrim) {
-			throw new Error("Expected frame, ground, and both pane scrims.");
+		if (!frame || !ground || !coverScrim) {
+			throw new Error("Expected frame, ground, and Cover scrim.");
 		}
 
 		// At rest: frame & pane use overflow-clip (never overflow-hidden) so scrollTop stays locked at 0.
@@ -137,22 +134,51 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		expect(pane?.className).toContain("overflow-clip");
 		expect(pane?.className).not.toContain("overflow-hidden");
 
-		// At rest: both scrims stay invisible and Ground is live.
-		expect(deckScrim.className).toContain("bg-scrim/45");
-		expect(deckScrim.className).toContain("opacity-0");
-		expect(coverScrim.className).toContain("bg-scrim/60");
+		// Inline Decks never render a dimming backdrop scrim; CoverScrim stays invisible at rest.
+		expect(view.container.querySelector('[data-scrim="deck"]')).toBeNull();
+		expect(coverScrim.className).toContain("bg-[var(--scrim-cover)]");
 		expect(coverScrim.className).toContain("opacity-0");
 		expect(ground.hasAttribute("inert")).toBe(false);
 		expect(ground.getAttribute("aria-hidden")).toBeNull();
 
-		// Deal a Deck: Deck scrim dims Ground while keeping pointer-events-none.
+		// Deal a Deck: Ground stays un-dimmed and Escape dismisses immediately (0ms).
 		const dealButton = view.container.querySelector<HTMLButtonElement>(
 			'[data-trigger-deck="ground-1"]',
 		);
 		if (!dealButton) throw new Error("Missing deal button.");
 		fireEvent.click(dealButton);
-		expect(deckScrim.className).toContain("opacity-100");
-		expect(deckScrim.className).toContain("pointer-events-none");
+		expect(view.container.querySelector('[data-scrim="deck"]')).toBeNull();
+		expect(
+			view.container.querySelector('[data-form="card"]'),
+		).not.toBeNull();
+		expect(coverScrim.className).toContain("opacity-0");
+
+		// Escape dismisses a live Deck instantaneously even after pointer-click blur moves focus to document.body.
+		dealButton.blur();
+		fireEvent.keyDown(window, { key: "Escape" });
+		expect(view.container.querySelector('[data-form="card"]')).toBeNull();
+
+		// External focused controls outside Compass still own Escape.
+		fireEvent.click(dealButton);
+		const externalInput = document.createElement("input");
+		document.body.appendChild(externalInput);
+		externalInput.focus();
+		fireEvent.keyDown(window, { key: "Escape" });
+		expect(
+			view.container.querySelector('[data-form="card"]'),
+		).not.toBeNull();
+		externalInput.remove();
+
+		// Escape with focus inside Compass dismisses cleanly too.
+		dealButton.focus();
+		fireEvent.keyDown(window, { key: "Escape" });
+		expect(view.container.querySelector('[data-form="card"]')).toBeNull();
+
+		// Re-deal Deck before opening Cover so Cover collapse tests continue identically.
+		fireEvent.click(dealButton);
+		expect(
+			view.container.querySelector('[data-form="card"]'),
+		).not.toBeNull();
 
 		// Open a Cover from a focused trigger on Ground.
 		const openCoverButton = view.container.querySelector<HTMLButtonElement>(

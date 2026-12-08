@@ -5,7 +5,6 @@ import {
 	DECK_TOP_REM,
 	deckColumnIn,
 	deckHolding,
-	deckSlots,
 	findPane,
 	groundPlacement,
 	isRooted,
@@ -35,7 +34,7 @@ import {
 } from "@/presentation/heading";
 import { VELOCITY_SAMPLE_MS } from "@/workspace/motion/motion-spec";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
-import { CoverScrim, DeckScrim, renderDropZones } from "./compass-scrims";
+import { CoverScrim, renderDeckCards, renderDropZones } from "./compass-scrims";
 import type { DropReading } from "./destination";
 import { ReturnZone } from "./drop-zones";
 import {
@@ -45,7 +44,7 @@ import {
 	type NoteHandle,
 	type ThrowTuning,
 } from "./gesture";
-import { useNoteMoves } from "./note-moves";
+import { useNoteMoves, useSweepRunner } from "./note-moves";
 import { type PaneScope, renderLayout } from "./pane-layer";
 import {
 	inertActions,
@@ -62,6 +61,7 @@ import {
 import { splitsAt } from "./splits";
 import type { MenuItem, MenuItemView, SubjectRenderer } from "./subject";
 import type { CompassWorkspace } from "./use-compass-workspace";
+import { useDeckAnchors } from "./use-deck-anchors";
 import { useDismiss } from "./use-dismiss";
 import { type PagePress, useDrag } from "./use-drag";
 import { useGestureState } from "./use-gesture-state";
@@ -165,13 +165,30 @@ function CompassRuntime<S>({
 		activePaneId,
 	);
 	const fold = useGroundFold();
+	const anchors = useDeckAnchors({
+		root,
+		layout,
+		rem,
+		openScale: OPEN_SCALE,
+		direction,
+		barRemOf: fold.barRemOf,
+	});
 	const splits = splitsAt(narrow);
 	const shown = shownPanes(layout, activePaneId, splits);
 	const open = useMemo(() => openIds(layout), [layout]);
 
 	function deckColumnOf(paneId: string): Box | null {
 		const box = paneBoxes[paneId];
-		return box ? deckColumnIn(box, rem, OPEN_SCALE, DECK_TOP_REM) : null;
+		if (!box) return null;
+		const top = findPane(layout, paneId);
+		const deck = top ? topSheetOf(top).deck : null;
+		const options = deck
+			? anchors.optionsFor(
+					deck.id,
+					Math.max(1, restingCards(layout, deck).length),
+				)
+			: undefined;
+		return deckColumnIn(box, rem, OPEN_SCALE, options ?? DECK_TOP_REM);
 	}
 	function reading(card: Presentation<S>): DropReading<S> {
 		return {
@@ -193,8 +210,17 @@ function CompassRuntime<S>({
 			tuning,
 			commit: COMMIT,
 			openScale: OPEN_SCALE,
+			deckOptionsOf: anchors.optionsFor,
 		};
 	}
+
+	const { cancelQuietSweep, sweepAway } = useSweepRunner<S>({
+		handles,
+		moves,
+		direction,
+		metaFor: anchors.metaFor,
+		settle: gesture.settle,
+	});
 
 	const commands = useWorkspaceCommands({
 		workspace,
@@ -204,17 +230,9 @@ function CompassRuntime<S>({
 			const column = deckColumnOf(paneId);
 			return frameBox && column ? frameBox.top + column.top : null;
 		},
-		sweepAway: (cards, end, run) => {
-			if (run) {
-				gesture.settle(run, end);
-				return;
-			}
-			const fly = cards.flatMap((card) => {
-				const h = handles.current.get(card.id);
-				return h ? [moves.flight(h, direction)] : [];
-			});
-			gesture.settle(() => Promise.all(fly), end);
-		},
+		prepareDeal: anchors.prepareDeal,
+		cancelQuietSweep,
+		sweepAway,
 	});
 	const drags = useDrag({
 		root,
@@ -319,79 +337,26 @@ function CompassRuntime<S>({
 	 * place it has on the Deck it will show again.
 	 */
 	function renderDeck(sheet: SheetView<S>, heldOnly: boolean): ReactNode[] {
-		const deck = sheet.deck;
-		if (!deck) return [];
-		const anchor = paneAnchor(sheet.paneId);
-		const slots = deckSlots(
-			deck.cards.filter((card) => !open.has(card.id)),
-			deck.frontId,
-			OPEN_SCALE,
-			DECK_TOP_REM,
-		);
-		/* a swiped Deck moves as a stack: every Card keeps its z, and every
-		   Card wears the commit line */
-		const swiping =
-			drag?.phase === "swiping" && drag.deckSheet === sheet.sheetId;
-		/* the whole Deck turns red when a release would sweep it: swiped
-		   past the line, or its Card carried into the dismiss zone */
-		const sweeps =
-			drag?.deckSheet === sheet.sheetId &&
-			(swiping ? pastCommit : destination?.kind === "sweep");
-		/* with no Card below it, the open Card grows from its top edge, so
-		   it never rises over the Card Tail above it */
-		const openIsLast = slots.at(-1)?.place === "open";
-		return slots.flatMap(({ card, place, placement, z: restingZ }) => {
-			const held =
-				drag !== null &&
-				drag.phase !== "pressed" &&
-				drag.card.id === card.id;
-			if (heldOnly && !held) return [];
-			/* a Held Card is over its Deck until it is let go */
-			const z = held && !returning && !swiping ? Z.held : restingZ;
-			const name = label(card.subject);
-			return (
-				<PresentationView
-					key={card.id}
-					renderer={renderer}
-					card={card}
-					form="card"
-					place={place}
-					growsFromTop={place === "open" && openIsLast}
-					placement={
-						held && !returning
-							? boxStyle(drag.origin, direction)
-							: placementStyle(placement, anchor)
-					}
-					z={z}
-					held={held}
-					lifted={held && !returning && drag.lifted}
-					fate={held ? fate : null}
-					swiping={swiping}
-					pastCommit={sweeps}
-					paneId={sheet.paneId}
-					sheetId={null}
-					ground={false}
-					lit={null}
-					register={register}
-					keys={[
-						{
-							text: "Open",
-							label: `Open ${name} as a Cover`,
-							enabled: drag === null,
-							onPress: () =>
-								commands.expandCard(sheet.sheetId, card),
-						},
-						{
-							text: "Lift",
-							label: `Lift ${name}`,
-							enabled: drag === null,
-							onPress: () => keyboard.liftCard(card, sheet),
-						},
-					]}
-					actions={cardActionsOf(card.id)}
-					onDown={(event) => drags.cardDown(event, card, sheet)}
-				/>
-			);
+		return renderDeckCards({
+			sheet,
+			heldOnly,
+			openIds: open,
+			openScale: OPEN_SCALE,
+			direction,
+			drag,
+			returning,
+			pastCommit,
+			destination,
+			fate,
+			renderer,
+			optionsFor: anchors.optionsFor,
+			enterMetaFor: anchors.enterMetaFor,
+			markCardEntered: anchors.markCardEntered,
+			register,
+			cardActionsOf,
+			onExpandCard: commands.expandCard,
+			onLiftCard: keyboard.liftCard,
+			onCardDown: drags.cardDown,
 		});
 	}
 
@@ -542,21 +507,14 @@ function CompassRuntime<S>({
 				if (index === 0) pushCoverScrim();
 			});
 			/* the Deck is the real top Sheet's; a ghost Cover hides it, and
-			   the Card in hand is the one thing still drawn from it */
+			   the Card in hand is the one thing still drawn from it. No
+			   full-pane dimming scrim beneath an inline Deck so the clicked
+			   sentence and companion media stay bright and unobstructed. */
 			const hidden = top.preview && !top.ground;
 			const deckCards =
 				realTop?.deck && !hidden
 					? restingCards(layout, realTop.deck)
 					: [];
-			const hasDeck = deckCards.length > 0;
-			notes.push(
-				<DeckScrim
-					key={`deck-scrim-${pane.id}`}
-					paneId={pane.id}
-					placement={paneCoverStyle}
-					visible={hasDeck}
-				/>,
-			);
 			if (!realTop?.deck) continue;
 			if (!hidden) for (const card of deckCards) rendered.add(card.id);
 			else if (drag) rendered.add(drag.card.id);
@@ -571,7 +529,14 @@ function CompassRuntime<S>({
 							renderer.columnRem(drag.card.subject),
 							rem,
 							OPEN_SCALE,
-							{ topRem: DECK_TOP_REM, narrow },
+							{
+								topRem: DECK_TOP_REM,
+								...anchors.optionsFor(
+									realTop.deck.id,
+									Math.max(1, deckCards.length),
+								),
+								narrow,
+							},
 						)}
 						active={destination?.kind === "return"}
 						shown={zonesShown}

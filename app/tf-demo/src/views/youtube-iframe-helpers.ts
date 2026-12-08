@@ -38,6 +38,70 @@ export const YT_PAUSED = 2;
 export const YT_BUFFERING = 3;
 const YT_IFRAME_API_URL = "https://www.youtube.com/iframe_api";
 const PENDING_HANDOFF_TTL_MS = 12_000;
+const SEEK_FENCE_TIMEOUT_MS = 2_500;
+const SEEK_FORWARD_ARRIVAL_MS = 2_500;
+const SEEK_KEYFRAME_LEAD_IN_MS = 1_500;
+const SEEK_STALE_PRE_WINDOW_MS = 2_500;
+const SEEK_RAPID_RETARGET_GUARD_MS = 600;
+
+/**
+ * Authoritative seek fence held briefly after a user-initiated `seekTo` while
+ * YouTube's cross-origin IFrame `postMessage` bridge catches up.
+ */
+export type YoutubeSeekFence = {
+	readonly targetMs: number;
+	readonly preSeekMs: number;
+	readonly issuedAtMs: number;
+};
+
+/**
+ * Reconciles an incoming YouTube IFrame `getCurrentTime()` sample against an
+ * active seek fence so stale pre-seek echoes, keyframe lead-in undershoots,
+ * rapid double-seeks, or buffering `0` blips never flicker the active sentence
+ * back to the previous cue.
+ */
+export function reconcileYoutubeBridgeTime({
+	fence,
+	reportedMs,
+	nowMs,
+}: {
+	readonly fence: YoutubeSeekFence | null;
+	readonly reportedMs: number;
+	readonly nowMs: number;
+}): {
+	readonly accept: boolean;
+	readonly nextFence: YoutubeSeekFence | null;
+} {
+	if (!fence) return { accept: true, nextFence: null };
+	const elapsed = nowMs - fence.issuedAtMs;
+	if (elapsed >= SEEK_FENCE_TIMEOUT_MS) {
+		return { accept: true, nextFence: null };
+	}
+	if (
+		reportedMs >= fence.targetMs &&
+		reportedMs <= fence.targetMs + SEEK_FORWARD_ARRIVAL_MS
+	) {
+		return { accept: true, nextFence: null };
+	}
+	if (
+		reportedMs >= fence.targetMs - SEEK_KEYFRAME_LEAD_IN_MS &&
+		reportedMs < fence.targetMs
+	) {
+		return { accept: false, nextFence: fence };
+	}
+	const nearPreSeek =
+		reportedMs >= fence.preSeekMs - 500 &&
+		reportedMs <= fence.preSeekMs + SEEK_STALE_PRE_WINDOW_MS;
+	const zeroResetNoise = reportedMs === 0 && fence.targetMs > 1_500;
+	if (
+		nearPreSeek ||
+		zeroResetNoise ||
+		elapsed < SEEK_RAPID_RETARGET_GUARD_MS
+	) {
+		return { accept: false, nextFence: fence };
+	}
+	return { accept: true, nextFence: null };
+}
 
 let iframeApiPromise: Promise<YoutubeIframePlayerConstructor> | null = null;
 

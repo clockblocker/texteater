@@ -22,6 +22,7 @@ import {
 import {
 	clearSelectionTranslationCache,
 	SelectionTranslation,
+	useSentenceContextProvider,
 } from "../src/views/selection-translation";
 
 const sentence: ReaderSentenceData = {
@@ -389,4 +390,343 @@ test("cross-row selection across timed transcript cue rows excludes gutter times
 		window.getSelection()?.removeAllRanges();
 		root.remove();
 	}
+});
+
+test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders italics and aside, switches and caches languages, and dismisses on Escape", async () => {
+	const actionCalls: Record<string, unknown>[] = [];
+	const resolvers: Array<
+		(value: {
+			kind: "Provided";
+			language: "en" | "ru";
+			difficulty: "Medium";
+			subject: string;
+			body: string;
+			aside?: string;
+		}) => void
+	> = [];
+
+	const convex = {
+		action: (_ref: unknown, args: Record<string, unknown>) => {
+			actionCalls.push(args);
+			return new Promise((resolve) => {
+				resolvers.push(resolve);
+			});
+		},
+		query: async () => ({
+			transcription: true,
+			definition: true,
+			translations: { en: true, ru: true },
+			semanticRelations: {
+				synonym: true,
+				nearSynonym: true,
+				antonym: true,
+				nearAntonym: true,
+				hypernym: true,
+				holonym: true,
+				endonym: true,
+			},
+		}),
+	} as unknown as ConvexReactClient;
+
+	const queryClient = new QueryClient({
+		defaultOptions: {
+			queries: {
+				retry: false,
+				queryFn: async () => ({
+					transcription: true,
+					definition: true,
+					translations: { en: true, ru: true },
+					semanticRelations: {
+						synonym: true,
+						nearSynonym: true,
+						antonym: true,
+						nearAntonym: true,
+						hypernym: true,
+						holonym: true,
+						endonym: true,
+					},
+				}),
+			},
+		},
+	});
+
+	function TriggerButton() {
+		const provideContext = useSentenceContextProvider();
+		return (
+			<button
+				type="button"
+				data-slot="test-trigger-context"
+				onClick={() => {
+					const el = document.querySelector<HTMLElement>(
+						'[data-sentence="s1"]',
+					);
+					if (el) provideContext?.(el);
+				}}
+			>
+				Trigger
+			</button>
+		);
+	}
+
+	function Harness() {
+		const reader = useRef<HTMLDivElement>(null);
+		return (
+			<ConvexProvider client={convex}>
+				<QueryClientProvider client={queryClient}>
+					<SelectionTranslation scrollId="scroll-1" reader={reader}>
+						<TriggerButton />
+						<div ref={reader} data-slot="text-reader">
+							<article>
+								<ReaderSentence
+									sentence={sentence}
+									selectedSegmentKey={null}
+									onSegmentClick={() => {}}
+								/>
+							</article>
+						</div>
+					</SelectionTranslation>
+				</QueryClientProvider>
+			</ConvexProvider>
+		);
+	}
+
+	const { container } = render(<Harness />);
+	const trigger = container.querySelector<HTMLButtonElement>(
+		'[data-slot="test-trigger-context"]',
+	);
+	if (!trigger) throw Error("Missing trigger button.");
+
+	// Wait for settings query to settle so both en & ru are active.
+	await waitFor(() => {
+		expect(queryClient.isFetching()).toBe(0);
+	});
+
+	act(() => {
+		fireEvent.click(trigger);
+	});
+
+	const loading = document.body.querySelector(
+		'[data-slot="selection-context"]',
+	);
+	expect(loading?.getAttribute("data-state")).toBe("Loading");
+	expect(loading?.textContent).toContain("Encyclopedia");
+	expect(actionCalls).toHaveLength(1);
+	expect(actionCalls[0]).toMatchObject({
+		startSentenceId: "s1",
+		endSentenceId: "s1",
+		language: "en",
+	});
+
+	await act(async () => {
+		resolvers[0]?.({
+			kind: "Provided",
+			language: "en",
+			difficulty: "Medium",
+			subject: "The Varus Battle",
+			body: "No *tea* was served in 9 AD.\n\nThree Roman legions walked into the woods and never came out.",
+			aside: "Augustus never let it go.",
+		});
+	});
+
+	await waitFor(() => {
+		const provided = document.body.querySelector(
+			'[data-slot="selection-context"]',
+		);
+		expect(provided?.getAttribute("data-state")).toBe("Provided");
+		expect(
+			provided?.querySelector('[data-slot="selection-context-check"]')
+				?.textContent,
+		).toBe("[Medium: Success]");
+		const paragraphs = provided?.querySelectorAll(
+			'[data-slot="selection-context-body"] p',
+		);
+		expect(paragraphs).toHaveLength(2);
+		expect(
+			provided?.querySelector('[data-slot="selection-context-body"] em')
+				?.textContent,
+		).toBe("tea");
+		expect(
+			provided?.querySelector('[data-slot="selection-context-aside"]')
+				?.textContent,
+		).toContain("Augustus never let it go.");
+	});
+
+	// Switching to Russian fetches once and switches header to Russian Encyclopedia.
+	const ruBtn = document.body.querySelector<HTMLButtonElement>(
+		'[data-slot="selection-context-lang"][data-language="ru"]',
+	);
+	expect(ruBtn).not.toBeNull();
+	act(() => {
+		if (ruBtn) fireEvent.click(ruBtn);
+	});
+	expect(actionCalls).toHaveLength(2);
+	expect(actionCalls[1]?.language).toBe("ru");
+
+	await act(async () => {
+		resolvers[1]?.({
+			kind: "Provided",
+			language: "ru",
+			difficulty: "Medium",
+			subject: "Битва в Тевтобургском лесу",
+			body: "Никакого *чая* там не подавали.",
+		});
+	});
+
+	await waitFor(() => {
+		const provided = document.body.querySelector(
+			'[data-slot="selection-context"]',
+		);
+		expect(provided?.textContent).toContain("Энциклопедия");
+		expect(
+			provided?.querySelector('[data-slot="selection-context-check"]')
+				?.textContent,
+		).toBe("[Средне: Успех]");
+	});
+
+	// Switching back to English hits session cache (no 3rd action call).
+	const enBtn = document.body.querySelector<HTMLButtonElement>(
+		'[data-slot="selection-context-lang"][data-language="en"]',
+	);
+	act(() => {
+		if (enBtn) fireEvent.click(enBtn);
+	});
+	expect(actionCalls).toHaveLength(2);
+	expect(
+		document.body.querySelector('[data-slot="selection-context-subject"]')
+			?.textContent,
+	).toBe("The Varus Battle");
+
+	// Escape closes the Encyclopedia popover.
+	act(() => {
+		window.dispatchEvent(
+			new KeyboardEvent("keydown", {
+				key: "Escape",
+				bubbles: true,
+				cancelable: true,
+			}),
+		);
+	});
+	expect(
+		document.body.querySelector('[data-slot="selection-context"]'),
+	).toBeNull();
+});
+
+test("useSentenceContextProvider renders Encyclopedia [Trivial: Failure] when there is no hidden context to unpack", async () => {
+	const convex = {
+		action: async () => ({
+			kind: "Nothing",
+			language: "en",
+		}),
+		query: async () => ({
+			transcription: true,
+			definition: true,
+			translations: { en: true, ru: true },
+			semanticRelations: {
+				synonym: true,
+				nearSynonym: true,
+				antonym: true,
+				nearAntonym: true,
+				hypernym: true,
+				holonym: true,
+				endonym: true,
+			},
+		}),
+	} as unknown as ConvexReactClient;
+
+	const queryClient = new QueryClient({
+		defaultOptions: {
+			queries: {
+				retry: false,
+				queryFn: async () => ({
+					transcription: true,
+					definition: true,
+					translations: { en: true, ru: true },
+					semanticRelations: {
+						synonym: true,
+						nearSynonym: true,
+						antonym: true,
+						nearAntonym: true,
+						hypernym: true,
+						holonym: true,
+						endonym: true,
+					},
+				}),
+			},
+		},
+	});
+
+	function TriggerButton() {
+		const provideContext = useSentenceContextProvider();
+		return (
+			<button
+				type="button"
+				data-slot="test-trigger-empty-context"
+				onClick={() => {
+					const el = document.querySelector<HTMLElement>(
+						'[data-sentence="s1"]',
+					);
+					if (el) provideContext?.(el);
+				}}
+			>
+				Trigger
+			</button>
+		);
+	}
+
+	function Harness() {
+		const reader = useRef<HTMLDivElement>(null);
+		return (
+			<ConvexProvider client={convex}>
+				<QueryClientProvider client={queryClient}>
+					<SelectionTranslation scrollId="scroll-2" reader={reader}>
+						<TriggerButton />
+						<div ref={reader} data-slot="text-reader">
+							<article>
+								<ReaderSentence
+									sentence={sentence}
+									selectedSegmentKey={null}
+									onSegmentClick={() => {}}
+								/>
+							</article>
+						</div>
+					</SelectionTranslation>
+				</QueryClientProvider>
+			</ConvexProvider>
+		);
+	}
+
+	const { container } = render(<Harness />);
+	await waitFor(() => {
+		expect(queryClient.isFetching()).toBe(0);
+	});
+
+	const trigger = container.querySelector<HTMLButtonElement>(
+		'[data-slot="test-trigger-empty-context"]',
+	);
+	if (!trigger) throw Error("Missing trigger button.");
+
+	await act(async () => {
+		fireEvent.click(trigger);
+	});
+
+	await waitFor(() => {
+		const popover = document.body.querySelector(
+			'[data-slot="selection-context"]',
+		);
+		expect(popover?.getAttribute("data-outcome")).toBe("Nothing");
+		expect(
+			popover?.querySelector('[data-slot="selection-context-check"]')
+				?.textContent,
+		).toBe("[Trivial: Failure]");
+		expect(
+			popover?.querySelector('[data-slot="selection-context-empty"]')
+				?.textContent,
+		).toContain("catalogue comes up empty");
+		expect(
+			popover?.querySelector('[data-slot="selection-context-copy"]'),
+		).toBeNull();
+		expect(
+			popover?.querySelector('[data-slot="selection-context-lang"]'),
+		).toBeNull();
+	});
 });

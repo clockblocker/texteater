@@ -71,4 +71,33 @@ export const demos: readonly Demo[] = [
 		inspiration: ["Wiktionary", "DWDS"],
 		Component: lazy(() => import("./surface-heading")),
 	},
+	{
+		slug: "surface-bridge",
+		title: "Surface bridge",
+		description:
+			"Adaptive hairline collar vs. Deterministic tails side-by-side: Morph Lathe, Encounter Stages, Wardrobe Swap, and 5-Axis Cover Sheet when selecting cards below the Reading.",
+		inspiration: [
+			"Graspable Math",
+			"Bret Victor",
+			"Andy Matuschak",
+			"JPDB",
+		],
+		Component: lazy(() => import("./surface-bridge")),
+	},
+	{
+		slug: "grammar-portal",
+		title: "Grammar portal",
+		description:
+			"Deductive Bloom Cell (2×2 Confusion Square, Syncretism X-Ray, Sighting Dots) vs. Inductive Echo Loom (spine-aligned reading constellations) when selecting cards below the Reading.",
+		inspiration: ["Edward Tufte", "Netzverb", "Lute", "Sefaria"],
+		Component: lazy(() => import("./grammar-portal")),
+	},
+	{
+		slug: "elastic-sentence",
+		title: "Elastic sentence",
+		description:
+			"SVG governor arcs, inline fusion cracks, and magnetic Satzklammer telescoping driven by the cards below Reading, comparing Reflow Mode vs. Page Mode.",
+		inspiration: ["Bret Victor", "Leipzig Glossing Rules", "Mirinae"],
+		Component: lazy(() => import("./elastic-sentence")),
+	},
 ];

@@ -152,6 +152,8 @@ export type LanguageModule<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly translateSelectionPrompt: string;
 	/** System prompt for `explain.pronoun`. */
 	readonly explainPronounPrompt: string;
+	/** System prompt for `explain.context`. */
+	readonly explainContextPrompt: string;
 	/** The body of `knowledge.produce` for a Reading of the language. */
 	readonly produceKnowledge: <E>(
 		input: ProduceKnowledgeInput<E, L>,

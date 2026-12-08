@@ -10,10 +10,23 @@ import {
 	restingCards,
 	type WorkspaceCommand,
 } from "compass";
-import { clearSentence } from "./clear-sentence";
+import { clearSentence, scrollByDelta } from "./clear-sentence";
 import { findSheet, type SheetView, topSheetOf } from "./sheets";
 import type { KeyedCard } from "./subject";
 import type { CompassWorkspace } from "./use-compass-workspace";
+
+/** How a Deck leaves: physical swipe throw, quiet click-away retract, or 0ms Escape. */
+export type SweepMode = "throw" | "quiet" | "instant";
+
+type PreparedDeal = {
+	readonly onDealt: (
+		deckId: string,
+		cardIds: readonly string[],
+		warm: boolean,
+	) => void;
+	readonly scroller: HTMLElement | null;
+	readonly scrollDeltaPx: number;
+};
 
 /**
  * The workspace commands a reader's actions send. Gestures decide when;
@@ -23,16 +36,30 @@ export function useWorkspaceCommands<S>({
 	workspace,
 	smooth,
 	deckTopOf,
+	prepareDeal,
+	cancelQuietSweep,
 	sweepAway,
 }: {
 	workspace: CompassWorkspace<S>;
 	/** Scrolls may glide: motion is not reduced. */
 	smooth: boolean;
-	/** Where a Pane's Deck starts, in viewport px. */
+	/** Fallback Deck top in viewport px when contextual layout cannot measure. */
 	deckTopOf: (paneId: string) => number | null;
+	/** Solves contextual Deck placement before `Deal` dispatches. */
+	prepareDeal?: (
+		paneId: string,
+		sheetId: string,
+		selection: string,
+		count: number,
+		from: HTMLElement,
+	) => PreparedDeal | null;
+	/** Cancels any in-flight quiet click-away dismiss before dealing a new Deck. */
+	cancelQuietSweep?: () => void;
 	/** The Cards of a Deck leave for good; it ends once they have. */
 	sweepAway: (
+		deckId: string,
 		cards: readonly Presentation<S>[],
+		mode: SweepMode,
 		end: () => void,
 		run?: () => Promise<unknown>,
 	) => void;
@@ -67,13 +94,41 @@ export function useWorkspaceCommands<S>({
 		if (!pane || isRooted(pane)) return;
 		dispatch({ type: "ClosePane", paneId });
 	}
-	/** The Deck ends: every Card still on it flies off, then it is gone. */
-	function sweep(sheetId: string, run?: () => Promise<unknown>) {
+	/**
+	 * The Deck ends: Escape dispatches immediately (0ms), click-away retracts
+	 * quietly without locking input, and a swipe/flick carries throw momentum.
+	 * Deferred dispatches are guarded by `deckId` so a rapid new Deal can never
+	 * be clobbered by a previous dismiss.
+	 */
+	function sweep(
+		sheetId: string,
+		modeOrRun?: SweepMode | (() => Promise<unknown>),
+	) {
 		const layout = current().layout;
 		const sheet = findSheet(layout, sheetId);
 		if (!sheet?.deck) return;
+		const deckId = sheet.deck.id;
+		const mode: SweepMode =
+			typeof modeOrRun === "string" ? modeOrRun : "throw";
+		const run = typeof modeOrRun === "function" ? modeOrRun : undefined;
+		if (mode === "instant") {
+			cancelQuietSweep?.();
+			dispatch({ type: "Sweep", sheetId });
+			return;
+		}
 		const cards = restingCards(layout, sheet.deck);
-		sweepAway(cards, () => dispatch({ type: "Sweep", sheetId }), run);
+		sweepAway(
+			deckId,
+			cards,
+			mode,
+			() => {
+				const live = findSheet(current().layout, sheetId);
+				if (live?.deck?.id === deckId) {
+					dispatch({ type: "Sweep", sheetId });
+				}
+			},
+			run,
+		);
 	}
 
 	return {
@@ -137,10 +192,44 @@ export function useWorkspaceCommands<S>({
 		) => {
 			const layout = current().layout;
 			const pane = findPane(layout, paneId);
-			if (!pane || topSheetOf(pane).sheetId !== sheetId) return;
-			const deckTop = deckTopOf(paneId);
-			if (deckTop !== null) clearSentence(from, deckTop, smooth);
-			dispatch({ type: "Deal", sheetId, selection, cards });
+			const top = pane ? topSheetOf(pane) : null;
+			if (!pane || !top || top.sheetId !== sheetId) return;
+			cancelQuietSweep?.();
+			const warm = Boolean(
+				top.deck && restingCards(layout, top.deck).length > 0,
+			);
+			const prepared = prepareDeal?.(
+				paneId,
+				sheetId,
+				selection,
+				cards.length,
+				from,
+			);
+			if (!prepared) {
+				const deckTop = deckTopOf(paneId);
+				if (deckTop !== null) clearSentence(from, deckTop, smooth);
+			}
+			const nextState = dispatch({
+				type: "Deal",
+				sheetId,
+				selection,
+				cards,
+			});
+			const newDeck = findSheet(nextState.layout, sheetId)?.deck;
+			if (prepared && newDeck) {
+				prepared.onDealt(
+					newDeck.id,
+					newDeck.cards.map((card) => card.id),
+					warm,
+				);
+				if (prepared.scrollDeltaPx !== 0 && prepared.scroller) {
+					scrollByDelta(
+						prepared.scroller,
+						prepared.scrollDeltaPx,
+						smooth,
+					);
+				}
+			}
 		},
 		/**
 		 * A Presentation's Deck catches up with what it presents, such as

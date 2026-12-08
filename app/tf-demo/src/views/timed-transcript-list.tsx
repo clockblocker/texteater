@@ -7,7 +7,10 @@ import {
 	type RefObject,
 } from "react";
 import { ReaderSentence } from "@/views/reader-sentence";
-import { useSentenceTranslator } from "@/views/selection-translation";
+import {
+	useSentenceContextProvider,
+	useSentenceTranslator,
+} from "@/views/selection-translation";
 import { SentenceLiftOverlay } from "@/views/sentence-lift-menu";
 import type { OccurrenceFocus } from "@/views/use-occurrence-focus";
 import { useSentenceLiftGesture } from "@/views/use-sentence-lift-gesture";
@@ -86,6 +89,7 @@ function TimedTranscriptCueRow({
 	dir,
 	scrollTargetLanguage,
 	selectedSegmentKey,
+	pendingSegmentKey,
 	focusMemberIndices,
 	proseOffsetClass,
 	sentenceLeadIn,
@@ -105,6 +109,7 @@ function TimedTranscriptCueRow({
 	readonly dir: "ltr" | "rtl";
 	readonly scrollTargetLanguage: ScrollLanguage | undefined;
 	readonly selectedSegmentKey: string | null;
+	readonly pendingSegmentKey: string | null;
 	readonly focusMemberIndices: readonly number[] | undefined;
 	readonly proseOffsetClass: string;
 	readonly sentenceLeadIn: ReactNode;
@@ -124,14 +129,28 @@ function TimedTranscriptCueRow({
 		: "idle";
 
 	const proseMotionClass = isCharging
-		? "duration-[250ms] ease-[cubic-bezier(0.2,0,0,1)]"
+		? "duration-[265ms] ease-[cubic-bezier(0.45,0.05,0.55,0.95)]"
 		: "duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]";
 
-	const proseSurfaceClass = isCharging
-		? "scale-[0.985] bg-[var(--cue-charge-bg)]"
-		: isPlaybackActive
-			? "bg-[var(--cue-playing-bg)] [--word-unknown:var(--ink)]"
-			: "[@media(hover:hover)_and_(pointer:fine)]:group-hover/cue:bg-[var(--cue-hover-bg)]";
+	const proseSurfaceClass = isLifted
+		? isPlaybackActive
+			? "-translate-y-px bg-[var(--cue-lifted-playing-bg)] shadow-[var(--shadow-lift-inline)] [--word-unknown:var(--ink)]"
+			: "-translate-y-px bg-[var(--cue-lifted-bg)] shadow-[var(--shadow-lift-inline)]"
+		: isCharging
+			? "scale-[0.988] bg-[var(--cue-charge-bg)]"
+			: isPlaybackActive
+				? "bg-[var(--cue-playing-bg)] [--word-unknown:var(--ink)]"
+				: "[@media(hover:hover)_and_(pointer:fine)]:group-hover/cue:bg-[var(--cue-hover-bg)]";
+
+	const liftMeta = {
+		sentenceId: sentence.sentenceId,
+		text: sentence.stitchedText,
+		startMs: sentence.timeSpan?.startMs,
+		isPlaybackActive,
+		isPlaybackPlaying,
+		lang,
+		dir,
+	} as const;
 
 	return (
 		<>
@@ -143,23 +162,16 @@ function TimedTranscriptCueRow({
 				data-playback-active={isPlaybackActive || undefined}
 				data-playback-state={playbackState}
 				data-lift-charging={isCharging || undefined}
+				data-lift-open={isLifted || undefined}
 				onPointerDown={(event) =>
-					lift.onRowPointerDown(event, {
-						sentenceId: sentence.sentenceId,
-						text: sentence.stitchedText,
-						startMs: sentence.timeSpan?.startMs,
-						lang,
-						dir,
-					})
+					lift.onRowPointerDown(event, liftMeta)
 				}
 				onPointerMove={lift.onRowPointerMove}
 				onPointerUp={lift.onRowPointerUp}
 				onPointerCancel={lift.onRowPointerCancel}
-				onClickCapture={(event) =>
-					lift.onRowClickCapture(event, sentence.sentenceId)
-				}
-				className={`group/cue relative grid grid-cols-[var(--ts-col)_minmax(0,1fr)] gap-x-[var(--ts-gap)] transition-opacity duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${
-					isLifted ? "opacity-0" : ""
+				onClickCapture={lift.onRowClickCapture}
+				className={`group/cue relative grid grid-cols-[var(--ts-col)_minmax(0,1fr)] gap-x-[var(--ts-gap)] ${
+					isLifted ? "z-10" : ""
 				}`}
 			>
 				{sentence.timeSpan ? (
@@ -182,6 +194,7 @@ function TimedTranscriptCueRow({
 						sentence={sentence}
 						scrollTargetLanguage={scrollTargetLanguage}
 						selectedSegmentKey={selectedSegmentKey}
+						pendingSegmentKey={pendingSegmentKey}
 						focusMemberIndices={focusMemberIndices}
 						onSegmentClick={onSegmentClick}
 						trailing={null}
@@ -217,6 +230,7 @@ export function TimedTranscriptList({
 	scrollLanguage,
 	scrollTargetLanguage,
 	selectedSegmentKey,
+	pendingSegmentKey = null,
 	focus,
 	focusSentenceId,
 	activePlaybackSentenceId,
@@ -224,6 +238,7 @@ export function TimedTranscriptList({
 	sentenceElements,
 	onSegmentClick,
 	onSeekSentence,
+	onSentenceLiftOpenChange,
 	leadIn,
 }: {
 	readonly sentences: readonly SentenceView[];
@@ -232,6 +247,7 @@ export function TimedTranscriptList({
 	readonly scrollLanguage: string | undefined;
 	readonly scrollTargetLanguage: ScrollLanguage | undefined;
 	readonly selectedSegmentKey: string | null;
+	readonly pendingSegmentKey?: string | null;
 	readonly focus: OccurrenceFocus | null;
 	readonly focusSentenceId: string | null;
 	readonly activePlaybackSentenceId: string | null;
@@ -243,12 +259,35 @@ export function TimedTranscriptList({
 		anchorElement: HTMLElement,
 	) => Promise<void>;
 	readonly onSeekSentence: (startMs: number) => void;
+	readonly onSentenceLiftOpenChange?: (open: boolean) => void;
 	readonly leadIn?: (sentence: SentenceView) => ReactNode;
 }) {
 	const translateSentence = useSentenceTranslator();
+	const provideSentenceContext = useSentenceContextProvider();
+	const resolveRowMeta = (sentenceId: string) => {
+		const target = sentences.find((s) => s.sentenceId === sentenceId);
+		if (!target) return null;
+		const lang =
+			target.language && target.language !== "other"
+				? target.language
+				: scrollLanguage;
+		return {
+			sentenceId: target.sentenceId,
+			text: target.stitchedText,
+			startMs: target.timeSpan?.startMs,
+			isPlaybackActive:
+				activePlaybackSentenceId !== null &&
+				target.sentenceId === activePlaybackSentenceId,
+			isPlaybackPlaying,
+			lang,
+			dir: lang ? dirOf(lang) : ("ltr" as const),
+		};
+	};
 	const lift = useSentenceLiftGesture({
 		onSeek: onSeekSentence,
+		onLiftOpenChange: onSentenceLiftOpenChange,
 		sentenceElements,
+		resolveRowMeta,
 	});
 	const drawn = new Set<number>();
 	const hasHours = sentences.some(
@@ -355,6 +394,9 @@ export function TimedTranscriptList({
 											selectedSegmentKey={
 												selectedSegmentKey
 											}
+											pendingSegmentKey={
+												pendingSegmentKey
+											}
 											focusMemberIndices={
 												sentence.sentenceId ===
 												focusSentenceId
@@ -378,10 +420,11 @@ export function TimedTranscriptList({
 
 			<SentenceLiftOverlay
 				lifted={lift.lifted}
-				proseClassName={proseClassName}
+				scrubbedAction={lift.scrubbedAction}
 				onClose={lift.dismissLift}
 				onPlay={onSeekSentence}
 				onTranslate={translateSentence ?? undefined}
+				onContext={provideSentenceContext ?? undefined}
 			/>
 		</>
 	);

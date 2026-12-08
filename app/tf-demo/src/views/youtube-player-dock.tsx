@@ -23,11 +23,13 @@ import {
 	measureStackedOverProse,
 	type PageTimeSpan,
 	type PendingStartHandoff,
+	reconcileYoutubeBridgeTime,
 	scrollSentenceIntoFollowBand,
 	setPendingYoutubeStart,
 	shouldIgnoreSpaceToggle,
 	type TimedSentenceRef,
 	type YoutubeIframePlayer,
+	type YoutubeSeekFence,
 	YT_BUFFERING,
 	YT_PAUSED,
 	YT_PLAYING,
@@ -68,6 +70,7 @@ export function YoutubePlayerDock({
 	siblingParts,
 	activeSentenceId,
 	deckOpen = false,
+	playbackHeld = deckOpen,
 	onActiveSentenceChange,
 	onPlayingChange,
 	onEnsurePositionLoaded,
@@ -82,6 +85,8 @@ export function YoutubePlayerDock({
 	readonly siblingParts?: readonly YoutubeBookPartLink[];
 	readonly activeSentenceId: string | null;
 	readonly deckOpen?: boolean;
+	/** Any active lookup/inspection overlay (Deck, Cover, Sentence Pill, Gloss) holding playback pause & auto-follow. */
+	readonly playbackHeld?: boolean;
 	readonly onActiveSentenceChange: (sentenceId: string | null) => void;
 	readonly onPlayingChange?: (playing: boolean) => void;
 	readonly onEnsurePositionLoaded?: (position: number) => void;
@@ -108,8 +113,9 @@ export function YoutubePlayerDock({
 	const playerRef = useRef<YoutubeIframePlayer | null>(null);
 	const readyRef = useRef(false);
 	const pendingSeekMsRef = useRef<number | null>(null);
+	const seekFenceRef = useRef<YoutubeSeekFence | null>(null);
 	const pausedForLookupRef = useRef(false);
-	const prevDeckOpenRef = useRef(deckOpen);
+	const prevPlaybackHeldRef = useRef(playbackHeld);
 	const sentencesRef = useRef(sentences);
 	sentencesRef.current = sentences;
 	const pageTimeSpansRef = useRef(pageTimeSpans);
@@ -187,6 +193,21 @@ export function YoutubePlayerDock({
 		}
 	}, []);
 
+	const syncFromPlayerTime = useCallback(
+		(ms: number) => {
+			const result = reconcileYoutubeBridgeTime({
+				fence: seekFenceRef.current,
+				reportedMs: ms,
+				nowMs: performance.now(),
+			});
+			seekFenceRef.current = result.nextFence;
+			if (result.accept) {
+				syncTimeNow(ms);
+			}
+		},
+		[syncTimeNow],
+	);
+
 	// Re-sync active sentence when lazily loaded page sentences mount after a scrub.
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- re-evaluates active sentence once lazily loaded page sentences mount
 	useEffect(() => {
@@ -201,6 +222,7 @@ export function YoutubePlayerDock({
 	useEffect(() => {
 		let cancelled = false;
 		readyRef.current = false;
+		seekFenceRef.current = null;
 		updatePlaying(false);
 		setEmbedError(null);
 		setDetachedByScroll(false);
@@ -238,9 +260,19 @@ export function YoutubePlayerDock({
 							const queued = pendingSeekMsRef.current;
 							pendingSeekMsRef.current = null;
 							if (queued !== null) {
+								seekFenceRef.current = {
+									targetMs: queued,
+									preSeekMs: currentTimeMsRef.current,
+									issuedAtMs: performance.now(),
+								};
 								target.seekTo(queued / 1000, true);
 								target.playVideo();
 							} else if (handoffAutoPlay) {
+								seekFenceRef.current = {
+									targetMs: bootStartMs,
+									preSeekMs: currentTimeMsRef.current,
+									issuedAtMs: performance.now(),
+								};
 								target.seekTo(bootStartMs / 1000, true);
 								target.playVideo();
 							}
@@ -256,7 +288,7 @@ export function YoutubePlayerDock({
 							if (data === YT_PLAYING || data === YT_PAUSED) {
 								const sec = target.getCurrentTime();
 								if (Number.isFinite(sec)) {
-									syncTimeNow(
+									syncFromPlayerTime(
 										Math.max(0, Math.round(sec * 1000)),
 									);
 								}
@@ -283,6 +315,7 @@ export function YoutubePlayerDock({
 		return () => {
 			cancelled = true;
 			readyRef.current = false;
+			seekFenceRef.current = null;
 			pausedForLookupRef.current = false;
 			onPlayingChangeRef.current?.(false);
 			const current = playerRef.current;
@@ -294,7 +327,7 @@ export function YoutubePlayerDock({
 			}
 			playerHostRef.current?.replaceChildren();
 		};
-	}, [media.videoId, syncTimeNow, updatePlaying]);
+	}, [media.videoId, syncFromPlayerTime, updatePlaying]);
 
 	// Poll external YouTube iframe currentTime while playing.
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- polls external YouTube iframe currentTime while playing
@@ -309,7 +342,7 @@ export function YoutubePlayerDock({
 			try {
 				const seconds = player.getCurrentTime();
 				if (Number.isFinite(seconds)) {
-					syncTimeNow(Math.max(0, Math.round(seconds * 1000)));
+					syncFromPlayerTime(Math.max(0, Math.round(seconds * 1000)));
 				}
 			} catch {
 				// Ignore transient iframe bridge reads during unload.
@@ -323,7 +356,7 @@ export function YoutubePlayerDock({
 			);
 		}, PLAYBACK_POLL_MS);
 		return () => window.clearInterval(timer);
-	}, [activeStickyHeader, playing, sentenceElementsRef, syncTimeNow]);
+	}, [activeStickyHeader, playing, sentenceElementsRef, syncFromPlayerTime]);
 
 	// Yield gentle auto-follow if the reader manually scrolls the transcript.
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- listens for manual wheel/touch scrolls on host scroller while playing
@@ -349,7 +382,7 @@ export function YoutubePlayerDock({
 	// Gently scroll to follow the active spoken sentence unless the reader scrolled away.
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- scrolls the host scroller gently to follow the active spoken sentence
 	useEffect(() => {
-		if (detachedByScroll || !playing || !activeSentenceId || deckOpen) {
+		if (detachedByScroll || !playing || !activeSentenceId || playbackHeld) {
 			return;
 		}
 		const element = sentenceElementsRef?.current.get(activeSentenceId);
@@ -363,8 +396,8 @@ export function YoutubePlayerDock({
 	}, [
 		activeSentenceId,
 		activeStickyHeader,
-		deckOpen,
 		detachedByScroll,
+		playbackHeld,
 		playing,
 		reduceMotion,
 		sentenceElementsRef,
@@ -373,6 +406,12 @@ export function YoutubePlayerDock({
 	const seekToMs = useCallback(
 		(ms: number) => {
 			const clamped = Math.max(0, Math.round(ms));
+			const preSeekMs = currentTimeMsRef.current;
+			seekFenceRef.current = {
+				targetMs: clamped,
+				preSeekMs,
+				issuedAtMs: performance.now(),
+			};
 			pausedForLookupRef.current = false;
 			syncTimeNow(clamped);
 			setDetachedByScroll(false);
@@ -443,12 +482,12 @@ export function YoutubePlayerDock({
 			window.removeEventListener("keydown", onKeyDown, { capture: true });
 	}, [togglePlayback]);
 
-	// Automatically resume video when all Deck/Cover panes close after an auto-pause.
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- resumes external YouTube IFrame Player playback once lookup panes close
+	// Automatically resume video when all Deck/Cover/Lift/Gloss overlays close after an auto-pause.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- resumes external YouTube IFrame Player playback once lookup overlays close
 	useEffect(() => {
-		const wasOpen = prevDeckOpenRef.current;
-		prevDeckOpenRef.current = deckOpen;
-		if (!wasOpen || deckOpen || !pausedForLookupRef.current) return;
+		const wasHeld = prevPlaybackHeldRef.current;
+		prevPlaybackHeldRef.current = playbackHeld;
+		if (!wasHeld || playbackHeld || !pausedForLookupRef.current) return;
 		pausedForLookupRef.current = false;
 		const player = playerRef.current;
 		if (!player || !readyRef.current || embedError) return;
@@ -457,7 +496,7 @@ export function YoutubePlayerDock({
 		} catch {
 			// Ignore transient resume errors.
 		}
-	}, [deckOpen, embedError]);
+	}, [embedError, playbackHeld]);
 
 	useImperativeHandle(
 		controllerRef,

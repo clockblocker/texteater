@@ -8,123 +8,39 @@ import {
 	useState,
 } from "react";
 
-const PRESS_CHARGE_DELAY_MS = 130;
-const LIFT_COMMIT_DELAY_MS = 380;
+const PRESS_CHARGE_DELAY_MS = 85;
+const LIFT_COMMIT_TOUCH_MS = 350;
+const LIFT_COMMIT_MOUSE_MS = 380;
 const LONG_PRESS_MOVE_PX = 8;
 const BG_CLICK_MOVE_PX = 6;
+const CLICK_SWALLOW_TTL_MS = 400;
 
-export type LiftedSentenceTarget = {
+export type SentenceLiftActionKey = "play" | "translate" | "context";
+
+export type SentenceLiftRowMeta = {
 	readonly sentenceId: string;
 	readonly text: string;
 	readonly startMs?: number;
+	readonly isPlaybackActive?: boolean;
+	readonly isPlaybackPlaying?: boolean;
 	readonly lang?: string;
 	readonly dir: "ltr" | "rtl";
-	readonly rect: {
-		readonly left: number;
-		readonly right: number;
-		readonly top: number;
-		readonly width: number;
-		readonly height: number;
-	};
-	readonly inkWidth: number;
-	readonly fontSize?: string;
-	readonly lineHeight?: string;
-	readonly fontWeight?: string;
-	readonly letterSpacing?: string;
-	readonly sentenceElement: HTMLElement | null;
 };
 
-function measureTextInkWidth(
-	sentenceElement: HTMLElement | null,
-	maxWidth: number,
-): number {
-	if (!sentenceElement || typeof document.createRange !== "function") {
-		return maxWidth;
-	}
-	try {
-		const range = document.createRange();
-		range.selectNodeContents(sentenceElement);
-		const rects = Array.from(range.getClientRects()).filter(
-			(r) => r.width > 0.5 && r.height > 0.5,
-		);
-		if (rects.length === 0) return maxWidth;
-		const minLeft = Math.min(...rects.map((r) => r.left));
-		const maxRight = Math.max(...rects.map((r) => r.right));
-		const measured = maxRight - minLeft;
-		return measured > 0
-			? Math.min(maxWidth, Math.ceil(measured))
-			: maxWidth;
-	} catch {
-		return maxWidth;
-	}
-}
+export type LiftedSentenceTarget = SentenceLiftRowMeta & {
+	readonly source: "longpress" | "contextmenu";
+	readonly pressX: number;
+	readonly pressY: number;
+	readonly sentenceElement: HTMLElement | null;
+	readonly proseElement: HTMLElement | null;
+};
 
-function readSentenceTypography(sentenceElement: HTMLElement | null) {
-	if (!sentenceElement || typeof window === "undefined") {
-		return {};
-	}
-	try {
-		const sample =
-			sentenceElement.querySelector<HTMLElement>(
-				'[data-slot="reader-segment"]',
-			) ?? sentenceElement;
-		const computed = window.getComputedStyle(sample);
-		return {
-			fontSize: computed.fontSize || undefined,
-			lineHeight: computed.lineHeight || undefined,
-			fontWeight: computed.fontWeight || undefined,
-			letterSpacing: computed.letterSpacing || undefined,
-		};
-	} catch {
-		return {};
-	}
-}
-
-function measureSentenceAnchor(
-	sentenceElement: HTMLElement | null,
-	fallbackElement: HTMLElement,
-) {
-	const anchor = sentenceElement ?? fallbackElement;
-	const box = anchor.getBoundingClientRect();
-	// Press-in anticipation applies CSS `scale-[0.985]` to the prose wrapper;
-	// recover unscaled layout bounds so lifted cards never orphan-wrap or reflow.
-	const unscaledWidth =
-		anchor.offsetWidth > 0 ? anchor.offsetWidth : box.width;
-	const unscaledHeight =
-		anchor.offsetHeight > 0 ? anchor.offsetHeight : box.height;
-	const scaleX =
-		unscaledWidth > 0 && box.width > 0 ? box.width / unscaledWidth : 1;
-	const dx = (unscaledWidth - box.width) / 2;
-	const dy = (unscaledHeight - box.height) / 2;
-	const measuredInk = measureTextInkWidth(sentenceElement, box.width);
-	const inkWidth = Math.min(
-		unscaledWidth,
-		Math.ceil(measuredInk / (scaleX || 1)),
-	);
-
-	return {
-		rect: {
-			left: box.left - dx,
-			right: box.right + dx,
-			top: box.top - dy,
-			width: unscaledWidth,
-			height: unscaledHeight,
-		},
-		inkWidth,
-		...readSentenceTypography(sentenceElement),
-	};
-}
-
-type PressSession = {
+type PressSession = SentenceLiftRowMeta & {
 	readonly pointerId: number;
 	readonly pointerType: string;
-	readonly sentenceId: string;
-	readonly text: string;
-	readonly startMs?: number;
-	readonly lang?: string;
-	readonly dir: "ltr" | "rtl";
 	readonly rowElement: HTMLElement;
 	readonly sentenceElement: HTMLElement | null;
+	readonly proseElement: HTMLElement | null;
 	readonly startedOnBackground: boolean;
 	readonly startX: number;
 	readonly startY: number;
@@ -134,26 +50,86 @@ type PressSession = {
 	commitTimer: ReturnType<typeof setTimeout> | null;
 };
 
+function hasExpandedSelection(): boolean {
+	const sel = window.getSelection();
+	return Boolean(sel && !sel.isCollapsed);
+}
+
+function isLiftExemptTarget(target: Element): boolean {
+	return Boolean(
+		target.closest(
+			'[data-slot="sentence-seek-button"], [data-slot="explainer-badge"]',
+		),
+	);
+}
+
+function triggerHaptic(ms: number): void {
+	if (
+		typeof navigator !== "undefined" &&
+		typeof navigator.vibrate === "function"
+	) {
+		try {
+			navigator.vibrate(ms);
+		} catch {
+			// Ignore browser vibration restrictions.
+		}
+	}
+}
+
+function hitTestLiftAction(x: number, y: number): SentenceLiftActionKey | null {
+	if (typeof document.elementFromPoint !== "function") return null;
+	const hit = document.elementFromPoint(x, y);
+	const key =
+		hit?.closest<HTMLElement>("[data-lift-action]")?.dataset.liftAction;
+	if (key === "play" || key === "translate" || key === "context") return key;
+	return null;
+}
+
 /**
- * Recognizes Apple-style long-press lifts on timed transcript rows plus
- * safe quick-clicks on empty row background (without interfering with word
- * lookups, drag-to-translate, pronoun touch long-presses, or Deck sweeps).
+ * Recognizes quiet in-place sentence lifts (long-press + desktop right-click +
+ * iOS hold-slide-release) and safe quick-clicks on empty cue row background,
+ * without colliding with word lookups, drag-to-translate, Deck sweeps, or
+ * native text selection.
  */
 export function useSentenceLiftGesture({
 	onSeek,
+	onLiftOpenChange,
 	sentenceElements,
+	resolveRowMeta,
 }: {
 	readonly onSeek?: (startMs: number) => void;
+	readonly onLiftOpenChange?: (open: boolean) => void;
 	readonly sentenceElements: RefObject<Map<string, HTMLParagraphElement>>;
+	/** Resolves row metadata by `sentenceId` so desktop right-click works cleanly via native `contextmenu`. */
+	readonly resolveRowMeta?: (
+		sentenceId: string,
+	) => SentenceLiftRowMeta | null;
 }) {
 	const [chargingSentenceId, setChargingSentenceId] = useState<string | null>(
 		null,
 	);
 	const [lifted, setLifted] = useState<LiftedSentenceTarget | null>(null);
+	const [scrubbedAction, setScrubbedAction] =
+		useState<SentenceLiftActionKey | null>(null);
+
 	const sessionRef = useRef<PressSession | null>(null);
-	const swallowClickSentenceIdRef = useRef<string | null>(null);
+	const holdingPointerIdRef = useRef<number | null>(null);
+	const scrubbedActionRef = useRef<SentenceLiftActionKey | null>(null);
+	const swallowClickUntilRef = useRef(0);
+	const dismissedAtRef = useRef(0);
+	const liftOpenRef = useRef(false);
 	const onSeekRef = useRef(onSeek);
 	onSeekRef.current = onSeek;
+	const onLiftOpenChangeRef = useRef(onLiftOpenChange);
+	onLiftOpenChangeRef.current = onLiftOpenChange;
+	const resolveRowMetaRef = useRef(resolveRowMeta);
+	resolveRowMetaRef.current = resolveRowMeta;
+
+	const notifyLiftOpen = useCallback((open: boolean) => {
+		if (liftOpenRef.current === open) return;
+		liftOpenRef.current = open;
+		onLiftOpenChangeRef.current?.(open);
+	}, []);
 
 	const clearSessionTimers = useCallback((session: PressSession | null) => {
 		if (!session) return;
@@ -173,9 +149,51 @@ export function useSentenceLiftGesture({
 		setChargingSentenceId(null);
 	}, [clearSessionTimers]);
 
-	// Cancel pending press charge on scroll, suppress native contextmenu during a
-	// charging/committed long-press (e.g. iOS Safari), and clear timers on unmount.
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- cleans up active long-press timers and guards OS contextmenu during long-press
+	const dismissLift = useCallback(() => {
+		if (liftOpenRef.current) {
+			dismissedAtRef.current = performance.now();
+		}
+		clearSessionTimers(sessionRef.current);
+		sessionRef.current = null;
+		holdingPointerIdRef.current = null;
+		scrubbedActionRef.current = null;
+		swallowClickUntilRef.current = 0;
+		setScrubbedAction(null);
+		setLifted(null);
+		setChargingSentenceId(null);
+		notifyLiftOpen(false);
+	}, [clearSessionTimers, notifyLiftOpen]);
+
+	const openLiftedTarget = useCallback(
+		(target: LiftedSentenceTarget) => {
+			setChargingSentenceId(null);
+			window.getSelection()?.removeAllRanges();
+			if (document.activeElement instanceof HTMLElement) {
+				document.activeElement.blur();
+			}
+			setLifted(target);
+			notifyLiftOpen(true);
+		},
+		[notifyLiftOpen],
+	);
+
+	// Signal SelectionTranslation to stay quiet while a sentence lift is charging or open.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- coordinates global body attribute with SelectionTranslation while lift is active
+	useEffect(() => {
+		const active = chargingSentenceId !== null || lifted !== null;
+		if (active) {
+			document.body.dataset.sentenceLiftOpen = "true";
+		} else {
+			delete document.body.dataset.sentenceLiftOpen;
+		}
+		return () => {
+			delete document.body.dataset.sentenceLiftOpen;
+		};
+	}, [chargingSentenceId, lifted]);
+
+	// Manage scroll cancellation, OS contextmenu guard during hold, one-shot
+	// capture-phase click suppression (never leaks!), and hold-slide-release.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- manages global pointer/scroll/click listeners during active long-press and hold-slide-release
 	useEffect(() => {
 		const onScroll = () => {
 			if (sessionRef.current && !sessionRef.current.committed) {
@@ -184,14 +202,87 @@ export function useSentenceLiftGesture({
 		};
 		const onContextMenu = (event: MouseEvent) => {
 			const session = sessionRef.current;
+			const holding = holdingPointerIdRef.current !== null;
 			if (
-				(session &&
-					(session.committed || session.chargeTimer === null)) ||
-				swallowClickSentenceIdRef.current !== null
+				holding ||
+				(session && (session.committed || session.chargeTimer === null))
 			) {
 				event.preventDefault();
+				return;
+			}
+			const target = event.target;
+			if (!(target instanceof Element)) return;
+			if (isLiftExemptTarget(target) || hasExpandedSelection()) return;
+			const row = target.closest<HTMLElement>(
+				'[data-slot="transcript-cue"]',
+			);
+			const sentenceEl =
+				row?.querySelector<HTMLElement>("[data-sentence]") ?? null;
+			const sentenceId = sentenceEl?.dataset.sentence;
+			if (!row || !sentenceId) return;
+			const meta = resolveRowMetaRef.current?.(sentenceId);
+			if (!meta) return;
+			event.preventDefault();
+			cancelSession();
+			const proseElement =
+				row.querySelector<HTMLElement>(
+					'[data-slot="transcript-cue-prose"]',
+				) ?? sentenceEl;
+			openLiftedTarget({
+				...meta,
+				source: "contextmenu",
+				pressX: event.clientX,
+				pressY: event.clientY,
+				sentenceElement:
+					sentenceElements.current.get(sentenceId) ?? sentenceEl,
+				proseElement,
+			});
+		};
+		const onWindowClickCapture = (event: MouseEvent) => {
+			if (performance.now() <= swallowClickUntilRef.current) {
+				swallowClickUntilRef.current = 0;
+				event.preventDefault();
+				event.stopPropagation();
 			}
 		};
+		const onWindowPointerMove = (event: PointerEvent) => {
+			if (holdingPointerIdRef.current !== event.pointerId) return;
+			const next = hitTestLiftAction(event.clientX, event.clientY);
+			if (next !== scrubbedActionRef.current) {
+				scrubbedActionRef.current = next;
+				setScrubbedAction(next);
+				if (next !== null) triggerHaptic(5);
+			}
+		};
+		const onWindowPointerUp = (event: PointerEvent) => {
+			if (holdingPointerIdRef.current !== event.pointerId) return;
+			holdingPointerIdRef.current = null;
+			clearSessionTimers(sessionRef.current);
+			sessionRef.current = null;
+			swallowClickUntilRef.current =
+				performance.now() + CLICK_SWALLOW_TTL_MS;
+			const chosen = scrubbedActionRef.current;
+			scrubbedActionRef.current = null;
+			setScrubbedAction(null);
+			if (chosen) {
+				// Release directly onto an action item executes it in one continuous gesture.
+				swallowClickUntilRef.current = 0;
+				const btn = document.querySelector<HTMLButtonElement>(
+					`[data-lift-action="${chosen}"]`,
+				);
+				btn?.click();
+			}
+		};
+		const onWindowPointerCancel = (event: PointerEvent) => {
+			if (holdingPointerIdRef.current !== event.pointerId) return;
+			// Keep capsule open on iOS Safari mid-hold pointercancel.
+			holdingPointerIdRef.current = null;
+			clearSessionTimers(sessionRef.current);
+			sessionRef.current = null;
+			scrubbedActionRef.current = null;
+			setScrubbedAction(null);
+		};
+
 		window.addEventListener("scroll", onScroll, {
 			capture: true,
 			passive: true,
@@ -199,76 +290,79 @@ export function useSentenceLiftGesture({
 		window.addEventListener("contextmenu", onContextMenu, {
 			capture: true,
 		});
+		window.addEventListener("click", onWindowClickCapture, {
+			capture: true,
+		});
+		window.addEventListener("pointermove", onWindowPointerMove, {
+			capture: true,
+			passive: true,
+		});
+		window.addEventListener("pointerup", onWindowPointerUp, {
+			capture: true,
+		});
+		window.addEventListener("pointercancel", onWindowPointerCancel, {
+			capture: true,
+		});
 		return () => {
 			window.removeEventListener("scroll", onScroll, { capture: true });
 			window.removeEventListener("contextmenu", onContextMenu, {
 				capture: true,
 			});
+			window.removeEventListener("click", onWindowClickCapture, {
+				capture: true,
+			});
+			window.removeEventListener("pointermove", onWindowPointerMove, {
+				capture: true,
+			});
+			window.removeEventListener("pointerup", onWindowPointerUp, {
+				capture: true,
+			});
+			window.removeEventListener("pointercancel", onWindowPointerCancel, {
+				capture: true,
+			});
 			clearSessionTimers(sessionRef.current);
 			sessionRef.current = null;
-		};
-	}, [cancelSession, clearSessionTimers]);
-
-	const commitLift = useCallback((session: PressSession) => {
-		session.committed = true;
-		swallowClickSentenceIdRef.current = session.sentenceId;
-		setChargingSentenceId(null);
-		window.getSelection()?.removeAllRanges();
-		if (document.activeElement instanceof HTMLElement) {
-			document.activeElement.blur();
-		}
-		if (
-			typeof navigator !== "undefined" &&
-			typeof navigator.vibrate === "function"
-		) {
-			try {
-				navigator.vibrate(10);
-			} catch {
-				// Ignore vibration restrictions.
+			holdingPointerIdRef.current = null;
+			if (liftOpenRef.current) {
+				liftOpenRef.current = false;
+				onLiftOpenChangeRef.current?.(false);
 			}
-		}
-		const anchor = measureSentenceAnchor(
-			session.sentenceElement,
-			session.rowElement,
-		);
-		setLifted({
-			sentenceId: session.sentenceId,
-			text: session.text,
-			startMs: session.startMs,
-			lang: session.lang,
-			dir: session.dir,
-			rect: anchor.rect,
-			inkWidth: anchor.inkWidth,
-			fontSize: anchor.fontSize,
-			lineHeight: anchor.lineHeight,
-			fontWeight: anchor.fontWeight,
-			letterSpacing: anchor.letterSpacing,
-			sentenceElement: session.sentenceElement,
-		});
-	}, []);
+		};
+	}, [cancelSession, clearSessionTimers, openLiftedTarget, sentenceElements]);
+
+	const commitLift = useCallback(
+		(session: PressSession) => {
+			session.committed = true;
+			holdingPointerIdRef.current = session.pointerId;
+			swallowClickUntilRef.current =
+				performance.now() + CLICK_SWALLOW_TTL_MS;
+			triggerHaptic(10);
+			openLiftedTarget({
+				sentenceId: session.sentenceId,
+				text: session.text,
+				startMs: session.startMs,
+				isPlaybackActive: session.isPlaybackActive,
+				isPlaybackPlaying: session.isPlaybackPlaying,
+				lang: session.lang,
+				dir: session.dir,
+				source: "longpress",
+				pressX: session.startX,
+				pressY: session.startY,
+				sentenceElement: session.sentenceElement,
+				proseElement: session.proseElement,
+			});
+		},
+		[openLiftedTarget],
+	);
 
 	const onRowPointerDown = useCallback(
-		(
-			event: ReactPointerEvent<HTMLElement>,
-			meta: {
-				readonly sentenceId: string;
-				readonly text: string;
-				readonly startMs?: number;
-				readonly lang?: string;
-				readonly dir: "ltr" | "rtl";
-			},
-		) => {
+		(event: ReactPointerEvent<HTMLElement>, meta: SentenceLiftRowMeta) => {
+			swallowClickUntilRef.current = 0;
 			if (event.button !== 0 && event.pointerType === "mouse") return;
 			const target = event.target;
 			if (!(target instanceof Element)) return;
-			// Let the dedicated Play gutter button and pronoun badges own their clicks.
-			if (
-				target.closest(
-					'[data-slot="sentence-seek-button"], [data-slot="explainer-badge"]',
-				)
-			) {
-				return;
-			}
+			if (isLiftExemptTarget(target)) return;
+			if (hasExpandedSelection()) return;
 			// Preserve PronounExplainer touch long-press on pronoun segments.
 			if (
 				event.pointerType === "touch" &&
@@ -278,24 +372,29 @@ export function useSentenceLiftGesture({
 			}
 
 			cancelSession();
-			const startedOnBackground = !target.closest(
-				'[data-slot="reader-segment"], button, a, input, textarea',
-			);
+			const justDismissed =
+				performance.now() - dismissedAtRef.current < 80;
+			const startedOnBackground =
+				!justDismissed &&
+				!target.closest(
+					'[data-slot="reader-segment"], button, a, input, textarea',
+				);
 			const rowElement = event.currentTarget;
 			const sentenceElement =
 				sentenceElements.current.get(meta.sentenceId) ??
 				rowElement.querySelector<HTMLElement>("[data-sentence]");
+			const proseElement =
+				rowElement.querySelector<HTMLElement>(
+					'[data-slot="transcript-cue-prose"]',
+				) ?? sentenceElement;
 
 			const session: PressSession = {
+				...meta,
 				pointerId: event.pointerId,
 				pointerType: event.pointerType,
-				sentenceId: meta.sentenceId,
-				text: meta.text,
-				startMs: meta.startMs,
-				lang: meta.lang,
-				dir: meta.dir,
 				rowElement,
 				sentenceElement,
+				proseElement,
 				startedOnBackground,
 				startX: event.clientX,
 				startY: event.clientY,
@@ -305,18 +404,31 @@ export function useSentenceLiftGesture({
 				commitTimer: null,
 			};
 
+			const commitDelay =
+				event.pointerType === "touch"
+					? LIFT_COMMIT_TOUCH_MS
+					: LIFT_COMMIT_MOUSE_MS;
+
 			session.chargeTimer = setTimeout(() => {
 				session.chargeTimer = null;
-				if (sessionRef.current === session && !session.committed) {
+				if (
+					sessionRef.current === session &&
+					!session.committed &&
+					!hasExpandedSelection()
+				) {
 					setChargingSentenceId(session.sentenceId);
 				}
 			}, PRESS_CHARGE_DELAY_MS);
 
 			session.commitTimer = setTimeout(() => {
-				if (sessionRef.current === session && !session.committed) {
+				if (
+					sessionRef.current === session &&
+					!session.committed &&
+					!hasExpandedSelection()
+				) {
 					commitLift(session);
 				}
-			}, LIFT_COMMIT_DELAY_MS);
+			}, commitDelay);
 
 			sessionRef.current = session;
 		},
@@ -356,11 +468,10 @@ export function useSentenceLiftGesture({
 			cancelSession();
 
 			if (!shouldBgSeek || startMs === undefined) return;
-			// Never hijack a dismissive click meant to sweep an open Card Deck.
+			// Never hijack a dismissive click meant to sweep an open Card Deck or lifted capsule.
 			if (document.querySelector('[data-form="card"]')) return;
-			// Never fight an active browser text selection.
-			const sel = window.getSelection();
-			if (sel && !sel.isCollapsed) return;
+			if (liftOpenRef.current) return;
+			if (hasExpandedSelection()) return;
 			onSeekRef.current?.(startMs);
 		},
 		[cancelSession],
@@ -376,9 +487,9 @@ export function useSentenceLiftGesture({
 	);
 
 	const onRowClickCapture = useCallback(
-		(event: ReactMouseEvent<HTMLElement>, sentenceId: string) => {
-			if (swallowClickSentenceIdRef.current === sentenceId) {
-				swallowClickSentenceIdRef.current = null;
+		(event: ReactMouseEvent<HTMLElement>) => {
+			if (performance.now() <= swallowClickUntilRef.current) {
+				swallowClickUntilRef.current = 0;
 				event.preventDefault();
 				event.stopPropagation();
 			}
@@ -386,14 +497,10 @@ export function useSentenceLiftGesture({
 		[],
 	);
 
-	const dismissLift = useCallback(() => {
-		setLifted(null);
-		setChargingSentenceId(null);
-	}, []);
-
 	return {
 		chargingSentenceId,
 		lifted,
+		scrubbedAction,
 		dismissLift,
 		onRowPointerDown,
 		onRowPointerMove,

@@ -6,7 +6,10 @@
  * `resolve.grammar`, German's `translate.sentence` and `explain.pronoun`
  * prompts, and German's Knowledge production and accumulation engines.
  */
-import { pronounExplanationPrompt } from "../explain/de/prompt.js";
+import {
+	contextExplanationPrompt,
+	pronounExplanationPrompt,
+} from "../explain/de/prompt.js";
 import { accumulateGermanTranslations } from "../knowledge/de/accumulate.js";
 import { accumulateGermanValency } from "../knowledge/de/accumulate-valency.js";
 import { produceGermanKnowledge } from "../knowledge/de/produce.js";
@@ -59,6 +62,7 @@ export function germanLanguage(options: LanguageOptions): LanguageModule<"de"> {
 		translateSentencePrompt: sentenceTranslationPrompt,
 		translateSelectionPrompt: selectionTranslationPrompt,
 		explainPronounPrompt: pronounExplanationPrompt,
+		explainContextPrompt: contextExplanationPrompt,
 		produceKnowledge: produceGermanKnowledge,
 		accumulateTranslations: accumulateGermanTranslations,
 		accumulateValency: accumulateGermanValency,

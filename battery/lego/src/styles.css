@@ -75,6 +75,9 @@
 	   the elevated paper plane for active floating Cards, and raised hover/popups. */
 	--color-canvas: var(--canvas);
 	--color-paper: var(--paper);
+	--color-paper-tail: var(--paper-tail);
+	--color-paper-tail-mid: var(--paper-tail-mid);
+	--color-paper-tail-far: var(--paper-tail-far);
 	--color-paper-elevated: var(--paper-elevated);
 	--color-raised: var(--raised);
 	--color-scrim: var(--scrim);
@@ -89,6 +92,8 @@
 	--shadow-card-rest: var(--shadow-card-rest);
 	--shadow-card-lift: var(--shadow-card-lift);
 	--shadow-card-tail: var(--shadow-card-tail);
+	--shadow-card-tail-mid: var(--shadow-card-tail-mid);
+	--shadow-card-tail-far: var(--shadow-card-tail-far);
 	--shadow-cover: var(--shadow-cover);
 
 	/* Linguistic tones: grammatical gender of a headword. Each sits at the
@@ -180,9 +185,14 @@
 :root {
 	--canvas: oklch(21.2% 0.016 256.8);
 	--paper: oklch(24.6% 0.015 256.8);
-	--paper-elevated: oklch(27.2% 0.016 256.8);
-	--raised: oklch(31.8% 0.031 256.3);
+	--paper-tail-far: oklch(25.8% 0.015 256.8);
+	--paper-tail-mid: oklch(26.6% 0.015 256.8);
+	--paper-tail: oklch(27.5% 0.016 256.8);
+	--paper-elevated: oklch(29.6% 0.017 256.8);
+	--raised: oklch(33% 0.028 256.8);
 	--scrim: oklch(13.4% 0.01 260.6);
+	--scrim-cover: oklch(13.4% 0.01 260.6 / 0.56);
+	--word-selected-bg: color-mix(in oklab, currentColor 11%, transparent);
 	--ink: oklch(93.5% 0.006 255.5);
 	--ink-soft: oklch(85% 0.012 257);
 	--ink-muted: oklch(77% 0.016 256);
@@ -193,19 +203,35 @@
 	--hairline: oklch(1 0 0 / 0.06);
 	--skeleton: oklch(32% 0.016 257);
 
-	--border-card-rest: oklch(1 0 0 / 0.09);
-	--border-card-tail: oklch(1 0 0 / 0.06);
-	--border-cover: oklch(1 0 0 / 0.08);
+	--border-card-rest: oklch(1 0 0 / 0.14);
+	--border-card-tail: oklch(1 0 0 / 0.1);
+	--border-card-tail-mid: oklch(1 0 0 / 0.085);
+	--border-card-tail-far: oklch(1 0 0 / 0.075);
+	--border-cover: oklch(1 0 0 / 0.1);
 
+	/* 3-tier elevation shadows + top specular catch-light + gentle upward seam so
+	   opaque floating Cards separate cleanly over bright undimmed prose. */
 	--shadow-card-rest:
-		inset 0 1px 0 oklch(1 0 0 / 0.06), 0 10px 28px -6px oklch(0 0 0 / 0.55),
-		0 24px 52px -14px oklch(0 0 0 / 0.45);
+		inset 0 1px 0 oklch(1 0 0 / 0.11), 0 -1px 5px 0 oklch(0 0 0 / 0.28),
+		0 2px 6px -1px oklch(0 0 0 / 0.52), 0 12px 28px -6px oklch(0 0 0 / 0.58),
+		0 28px 60px -12px oklch(0 0 0 / 0.5);
 	--shadow-card-lift:
-		inset 0 1px 0 oklch(1 0 0 / 0.09), 0 16px 38px -8px oklch(0 0 0 / 0.62),
-		0 32px 68px -16px oklch(0 0 0 / 0.52);
-	--shadow-card-tail: 0 2px 8px -2px oklch(0 0 0 / 0.22);
+		inset 0 1px 0 oklch(1 0 0 / 0.15), 0 4px 12px -2px oklch(0 0 0 / 0.5),
+		0 20px 44px -8px oklch(0 0 0 / 0.64),
+		0 40px 80px -16px oklch(0 0 0 / 0.54);
+	--shadow-card-tail:
+		inset 0 1px 0 oklch(1 0 0 / 0.07), 0 2px 6px -1px oklch(0 0 0 / 0.36),
+		0 8px 20px -4px oklch(0 0 0 / 0.42),
+		0 16px 34px -10px oklch(0 0 0 / 0.3);
+	--shadow-card-tail-mid:
+		inset 0 1px 0 oklch(1 0 0 / 0.055), 0 2px 5px -1px oklch(0 0 0 / 0.3),
+		0 6px 16px -4px oklch(0 0 0 / 0.34),
+		0 12px 26px -10px oklch(0 0 0 / 0.24);
+	--shadow-card-tail-far:
+		inset 0 1px 0 oklch(1 0 0 / 0.045), 0 1px 4px -1px oklch(0 0 0 / 0.26),
+		0 4px 12px -3px oklch(0 0 0 / 0.28);
 	--shadow-cover:
-		inset 0 1px 0 oklch(1 0 0 / 0.06), 0 -10px 36px -8px oklch(0 0 0 / 0.55);
+		inset 0 1px 0 oklch(1 0 0 / 0.08), 0 -10px 36px -8px oklch(0 0 0 / 0.55);
 
 	/* Primitives. One accent ramp on hue 257, plus one step per status hue.
 	   The link and the four gender hues share one lightness (82%) and
@@ -279,9 +305,14 @@
 	color-scheme: light;
 	--canvas: oklch(95.5% 0.006 256.8);
 	--paper: oklch(99% 0.003 256.8);
+	--paper-tail-far: oklch(95.2% 0.008 256.8);
+	--paper-tail-mid: oklch(96.4% 0.006 256.8);
+	--paper-tail: oklch(97.7% 0.005 256.8);
 	--paper-elevated: oklch(100% 0 0);
 	--raised: oklch(92.5% 0.012 256.8);
 	--scrim: oklch(18% 0.015 260);
+	--scrim-cover: oklch(18% 0.015 260 / 0.24);
+	--word-selected-bg: color-mix(in oklab, currentColor 9%, transparent);
 	--ink: oklch(20% 0.015 256.8);
 	--ink-soft: oklch(34% 0.018 257);
 	--ink-muted: oklch(44% 0.02 256);
@@ -292,17 +323,36 @@
 	--hairline: oklch(0 0 0 / 0.08);
 	--skeleton: oklch(90% 0.009 257);
 
-	--border-card-rest: oklch(0 0 0 / 0.08);
-	--border-card-tail: oklch(0 0 0 / 0.06);
-	--border-cover: oklch(0 0 0 / 0.08);
+	--border-card-rest: oklch(0 0 0 / 0.11);
+	--border-card-tail: oklch(0 0 0 / 0.09);
+	--border-card-tail-mid: oklch(0 0 0 / 0.08);
+	--border-card-tail-far: oklch(0 0 0 / 0.075);
+	--border-cover: oklch(0 0 0 / 0.1);
 
 	--shadow-card-rest:
-		0 8px 24px -6px oklch(20% 0.02 257 / 0.12),
-		0 20px 44px -14px oklch(20% 0.02 257 / 0.1);
+		inset 0 1px 0 oklch(1 0 0 / 0.9),
+		0 -1px 4px 0 oklch(20% 0.02 257 / 0.06),
+		0 1px 3px 0 oklch(20% 0.02 257 / 0.09),
+		0 10px 26px -6px oklch(20% 0.02 257 / 0.16),
+		0 26px 56px -14px oklch(20% 0.02 257 / 0.14);
 	--shadow-card-lift:
-		0 14px 34px -8px oklch(20% 0.02 257 / 0.18),
-		0 28px 60px -16px oklch(20% 0.02 257 / 0.14);
-	--shadow-card-tail: 0 1px 4px -1px oklch(20% 0.02 257 / 0.06);
+		inset 0 1px 0 oklch(1 0 0 / 0.95),
+		0 2px 6px 0 oklch(20% 0.02 257 / 0.1),
+		0 18px 40px -8px oklch(20% 0.02 257 / 0.22),
+		0 36px 72px -16px oklch(20% 0.02 257 / 0.18);
+	--shadow-card-tail:
+		inset 0 1px 0 oklch(1 0 0 / 0.7),
+		0 1px 3px 0 oklch(20% 0.02 257 / 0.06),
+		0 6px 16px -4px oklch(20% 0.02 257 / 0.09),
+		0 14px 28px -10px oklch(20% 0.02 257 / 0.07);
+	--shadow-card-tail-mid:
+		inset 0 1px 0 oklch(1 0 0 / 0.55),
+		0 1px 2px 0 oklch(20% 0.02 257 / 0.05),
+		0 4px 12px -4px oklch(20% 0.02 257 / 0.07);
+	--shadow-card-tail-far:
+		inset 0 1px 0 oklch(1 0 0 / 0.45),
+		0 1px 2px 0 oklch(20% 0.02 257 / 0.04),
+		0 3px 8px -3px oklch(20% 0.02 257 / 0.05);
 	--shadow-cover: 0 -8px 32px -8px oklch(20% 0.02 257 / 0.14);
 
 	--blue-600: oklch(48% 0.11 257);
@@ -325,6 +375,35 @@
 	--accent-foreground: var(--ink);
 	--sidebar: oklch(93.5% 0.008 258);
 	--sidebar-accent-foreground: var(--ink);
+}
+
+@media (prefers-contrast: more) {
+	:root {
+		--paper-elevated: oklch(31.5% 0.015 256.8);
+		--border-card-rest: oklch(1 0 0 / 0.36);
+		--border-card-tail: oklch(1 0 0 / 0.24);
+		--border-card-tail-mid: oklch(1 0 0 / 0.2);
+		--border-card-tail-far: oklch(1 0 0 / 0.18);
+		--border-cover: oklch(1 0 0 / 0.32);
+		--word-selected-bg: color-mix(in oklab, currentColor 20%, transparent);
+	}
+	.light {
+		--border-card-rest: oklch(0 0 0 / 0.34);
+		--border-card-tail: oklch(0 0 0 / 0.24);
+		--border-card-tail-mid: oklch(0 0 0 / 0.2);
+		--border-card-tail-far: oklch(0 0 0 / 0.18);
+		--border-cover: oklch(0 0 0 / 0.3);
+		--word-selected-bg: color-mix(in oklab, currentColor 16%, transparent);
+	}
+}
+
+@media (prefers-reduced-transparency: reduce) {
+	:root {
+		--scrim-cover: oklch(13.4% 0.01 260.6 / 0.86);
+	}
+	.light {
+		--scrim-cover: oklch(18% 0.015 260 / 0.45);
+	}
 }
 
 @layer base {

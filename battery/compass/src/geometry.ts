@@ -14,6 +14,11 @@
  * the renderer draws it as CSS, and a gesture reads it in px.
  */
 
+import {
+	contextualDeckColumn,
+	type DeckPlacementOptions,
+	normalizeDeckPlacement,
+} from "./deck-anchor";
 import type { Edge, Presentation } from "./model";
 import {
 	greatest,
@@ -197,15 +202,37 @@ export function cardHeightPx(
 }
 
 /**
- * The Deck's column in its Pane: where its Cards sit. It is centred, and
- * it fits its Pane. A Pane too short for the whole pile below `topRem`
- * shrinks it, down to `MIN_PILE_REM`; one too short for that moves the
- * Deck up, though never above the Pane bar, and shrinks it to what is
- * left. `topRem` moves it for a renderer that has nothing above the Deck.
+ * The Deck's column in its Pane: where its Cards sit. Centered by default;
+ * when `deckId` is given, tracks the Deck's contextual CSS custom properties
+ * clamped inside the Pane's anchor box so zoom/resize/split-drag stay pure CSS.
  */
-function deckColumn(openScale: number, topRem: number): Placement {
+function deckColumn(
+	openScale: number,
+	topOrOptions: number | DeckPlacementOptions = DECK_TOP_REM,
+): Placement {
+	const {
+		topRem = DECK_TOP_REM,
+		deckId,
+		count = 1,
+		barRem = BAR_REM,
+	} = normalizeDeckPlacement(topOrOptions);
 	const width = cardWidth(openScale);
 	const room = greatest(inRem(0), minus(paneHeight, inRem(DECK_FOOT_REM)));
+	const centeredInline = times(0.5, minus(paneWidth, width));
+
+	if (deckId) {
+		return contextualDeckColumn({
+			deckId,
+			width,
+			room,
+			centeredInline,
+			openScale,
+			topRem,
+			count,
+			barRem,
+		});
+	}
+
 	const highest = Math.min(topRem, BAR_REM);
 	const height = greatest(
 		inRem(0),
@@ -216,7 +243,7 @@ function deckColumn(openScale: number, topRem: number): Placement {
 		),
 	);
 	return {
-		inlineStart: times(0.5, minus(paneWidth, width)),
+		inlineStart: centeredInline,
 		top: greatest(
 			inRem(highest),
 			least(inRem(topRem), minus(room, height)),
@@ -231,9 +258,16 @@ export function deckColumnIn(
 	pane: Box,
 	rem: number,
 	openScale: number,
-	topRem = DECK_TOP_REM,
+	topOrOptions: number | DeckPlacementOptions = DECK_TOP_REM,
 ): Box {
-	return placementBox(deckColumn(openScale, topRem), pane, rem);
+	const options = normalizeDeckPlacement(topOrOptions);
+	return placementBox(
+		deckColumn(openScale, options),
+		pane,
+		rem,
+		options.direction ?? "ltr",
+		options.vars,
+	);
 }
 
 /**
@@ -242,10 +276,12 @@ export function deckColumnIn(
  */
 export type Place = "above" | "open" | "below";
 
-/** A resting Card's slot in its Deck: its place, where it sits, and its z. */
+/** A resting Card's slot in its Deck: its place, depth from open Card, placement, and z. */
 export type DeckSlot<S> = {
 	readonly card: Presentation<S>;
 	readonly place: Place;
+	/** Distance in slots from the open front Card (`0` = open, `1..3` = receding Tails). */
+	readonly depth: number;
 	readonly placement: Placement;
 	readonly z: number;
 };
@@ -262,9 +298,10 @@ const OPEN_RISE = 9;
 export function deckPlacements(
 	count: number,
 	openScale: number,
-	topRem = DECK_TOP_REM,
+	topOrOptions: number | DeckPlacementOptions = DECK_TOP_REM,
 ): readonly Placement[] {
-	const column = deckColumn(openScale, topRem);
+	const options = normalizeDeckPlacement(topOrOptions);
+	const column = deckColumn(openScale, { ...options, count });
 	const height = cardHeight(count, column.height);
 	return Array.from({ length: count }, (_, index) => ({
 		inlineStart: column.inlineStart,
@@ -289,10 +326,10 @@ export function deckSlots<S>(
 	cards: readonly Presentation<S>[],
 	frontId: string | null,
 	openScale: number,
-	topRem = DECK_TOP_REM,
+	topOrOptions: number | DeckPlacementOptions = DECK_TOP_REM,
 ): readonly DeckSlot<S>[] {
 	const count = cards.length;
-	const placements = deckPlacements(count, openScale, topRem);
+	const placements = deckPlacements(count, openScale, topOrOptions);
 	const order = [...cards].reverse();
 	const frontAt = order.findIndex((card) => card.id === frontId);
 	const openAt = frontAt === -1 ? count - 1 : frontAt;
@@ -301,43 +338,48 @@ export function deckSlots<S>(
 		if (!placement) return [];
 		const place: Place =
 			index < openAt ? "above" : index > openAt ? "below" : "open";
+		const depth = Math.abs(index - openAt);
 		return [
 			{
 				card,
 				place,
+				depth,
 				placement,
-				z: Z.deck + Math.max(0, OPEN_RISE - Math.abs(index - openAt)),
+				z: Z.deck + Math.max(0, OPEN_RISE - depth),
 			},
 		];
 	});
 }
 
 /** Where a Deck is drawn: how far below its Pane's top, and on what screen. */
-export type DeckOptions = {
-	/** Moves the Deck for a renderer that has nothing above it; see `deckColumn`. */
-	readonly topRem?: number;
+export type DeckOptions = DeckPlacementOptions & {
 	/** A narrow screen: its Panes have no side edges. */
 	readonly narrow?: boolean;
 };
 
 /**
- * The return band over a Deck: the Pane's width between its two edge
- * regions, from the Deck's top to `RETURN_PAD_REM` below its column.
- * `columnRem` is the held Card's content column, as for `edgeWidth`.
+ * The return band over a Deck: covers both the Pane's middle band between its
+ * side edges AND the Deck's own contextual horizontal column, from the Deck's
+ * top to `RETURN_PAD_REM` below its column.
  */
 export function returnBandIn(
 	pane: Box,
 	columnRem: number,
 	rem: number,
 	openScale: number,
-	{ topRem = DECK_TOP_REM, narrow = false }: DeckOptions = {},
+	{ narrow = false, ...placement }: DeckOptions = {},
 ): Box {
-	const column = deckColumnIn(pane, rem, openScale, topRem);
+	const column = deckColumnIn(pane, rem, openScale, placement);
 	const side = narrow ? 0 : edgeWidth(columnRem, pane.width, rem);
+	const left = Math.min(pane.left + side, column.left);
+	const right = Math.max(
+		pane.left + pane.width - side,
+		column.left + column.width,
+	);
 	return {
-		left: pane.left + side,
+		left,
 		top: column.top,
-		width: pane.width - 2 * side,
+		width: Math.max(0, right - left),
 		height: column.height + RETURN_PAD_REM * rem,
 	};
 }

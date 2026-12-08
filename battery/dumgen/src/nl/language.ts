@@ -4,7 +4,10 @@
  * resolution, sentence translation & pronoun explanation prompts, and
  * Dutch Knowledge production & accumulation engines.
  */
-import { pronounExplanationPrompt as dutchPronounExplanationPrompt } from "../explain/nl/prompt.js";
+import {
+	contextExplanationPrompt as dutchContextExplanationPrompt,
+	pronounExplanationPrompt as dutchPronounExplanationPrompt,
+} from "../explain/nl/prompt.js";
 import { accumulateDutchTranslations } from "../knowledge/nl/accumulate.js";
 import { accumulateDutchValency } from "../knowledge/nl/accumulate-valency.js";
 import { produceDutchKnowledge } from "../knowledge/nl/produce.js";
@@ -43,6 +46,7 @@ export function dutchLanguage(): LanguageModule<"nl"> {
 		translateSentencePrompt: dutchSentenceTranslationPrompt,
 		translateSelectionPrompt: dutchSelectionTranslationPrompt,
 		explainPronounPrompt: dutchPronounExplanationPrompt,
+		explainContextPrompt: dutchContextExplanationPrompt,
 		produceKnowledge: produceDutchKnowledge,
 		accumulateTranslations: accumulateDutchTranslations,
 		accumulateValency: accumulateDutchValency,

@@ -36,6 +36,7 @@ export function ProseSentenceList({
 	scrollLanguage,
 	scrollTargetLanguage,
 	selectedSegmentKey,
+	pendingSegmentKey = null,
 	focus,
 	focusSentenceId,
 	sentenceElements,
@@ -48,6 +49,7 @@ export function ProseSentenceList({
 	readonly scrollLanguage: string | undefined;
 	readonly scrollTargetLanguage: ScrollLanguage | undefined;
 	readonly selectedSegmentKey: string | null;
+	readonly pendingSegmentKey?: string | null;
 	readonly focus: OccurrenceFocus | null;
 	readonly focusSentenceId: string | null;
 	readonly sentenceElements: RefObject<Map<string, HTMLParagraphElement>>;
@@ -87,6 +89,7 @@ export function ProseSentenceList({
 					sentence={sentence}
 					scrollTargetLanguage={scrollTargetLanguage}
 					selectedSegmentKey={selectedSegmentKey}
+					pendingSegmentKey={pendingSegmentKey}
 					focusMemberIndices={
 						sentence.sentenceId === focusSentenceId
 							? focus?.memberSegmentIndices

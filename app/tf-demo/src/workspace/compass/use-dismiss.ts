@@ -10,6 +10,7 @@ import { useDeckMotion } from "@/workspace/motion/runtime-config";
 import { findSheet, PREVIEW_PANE, topSheetOf } from "./sheets";
 import type { CompassWorkspace } from "./use-compass-workspace";
 import type { PagePress } from "./use-drag";
+import type { SweepMode } from "./use-workspace-commands";
 
 /** A click on one of these is never a dismissive click. */
 const DISMISS_EXEMPT_SELECTOR = [
@@ -57,7 +58,7 @@ export function useDismiss<S>({
 	dragging: () => boolean;
 	/** A Lift started under this click: the click is not a click. */
 	swallowClick: RefObject<boolean>;
-	sweep: (sheetId: string) => void;
+	sweep: (sheetId: string, mode?: SweepMode) => void;
 	coverBack: (paneId: string, sheetId: string) => void;
 	clearCovers: (paneId: string) => void;
 	cancelDrag: () => void;
@@ -75,9 +76,17 @@ export function useDismiss<S>({
 
 	useEffect(() => {
 		const onKey = (event: KeyboardEvent) => {
-			if (event.key !== "Escape") return;
-			if (!root.current?.contains(document.activeElement) && !dragging())
-				return;
+			if (event.key !== "Escape" || event.defaultPrevented) return;
+			const active = document.activeElement;
+			// Word clicks blur their button to `document.body` so pointer clicks
+			// don't leave a focus ring; treat body/root focus as inside Compass,
+			// while still yielding Escape to any focused control outside Compass.
+			const focusInCompass =
+				root.current?.contains(active) ||
+				active === null ||
+				active === document.body ||
+				active === document.documentElement;
+			if (!focusInCompass && !dragging()) return;
 			if (dragging()) {
 				cancelDrag();
 				return;
@@ -86,7 +95,7 @@ export function useDismiss<S>({
 			const pane = findPane(layout, activePaneId);
 			const top = pane ? topSheetOf(pane) : null;
 			if (top?.deck && hasCards(top.sheetId)) {
-				sweep(top.sheetId);
+				sweep(top.sheetId, "instant");
 				return;
 			}
 			if (pane && top && !top.ground) {
@@ -185,7 +194,7 @@ export function useDismiss<S>({
 			if (!sheet?.deck || !hasCards(sheet.sheetId)) return;
 			const its = findPane(layout, sheet.paneId);
 			if (!its || topSheetOf(its).sheetId !== sheet.sheetId) return;
-			sweep(sheet.sheetId);
+			sweep(sheet.sheetId, "quiet");
 		},
 	};
 }

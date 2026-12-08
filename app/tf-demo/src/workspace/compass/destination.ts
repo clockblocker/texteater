@@ -1,6 +1,7 @@
 import {
 	type Box,
 	DECK_TOP_REM,
+	type DeckPlacementOptions,
 	dropRegions,
 	findPane,
 	HYSTERESIS_PX,
@@ -9,6 +10,7 @@ import {
 	type PaneNode,
 	type Region,
 	regionAt,
+	restingCards,
 	returnBandIn,
 	spawnSize,
 	type WritingDirection,
@@ -44,6 +46,11 @@ export type DropReading<S> = {
 	/** How far a Card off its Deck is carried, or thrown, to reach a zone. */
 	readonly commit: number;
 	readonly openScale: number;
+	/** Contextual placement options for a live Deck, if anchored. */
+	readonly deckOptionsOf?: (
+		deckId: string,
+		count: number,
+	) => DeckPlacementOptions | undefined;
 };
 
 /**
@@ -94,6 +101,10 @@ export function destinationAt<S>(
 		inside(
 			returnBandIn(holderBox, columnRem, rem, reading.openScale, {
 				topRem: DECK_TOP_REM,
+				...reading.deckOptionsOf?.(
+					holder.deck.id,
+					Math.max(1, restingCards(layout, holder.deck).length),
+				),
 				narrow,
 			}),
 			x,

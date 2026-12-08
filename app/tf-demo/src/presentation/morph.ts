@@ -59,11 +59,15 @@ export function headingMaxWidthCss(columnRem: number): string {
 
 /**
  * Declarative typography variables for `NoteTitle` inside a Presentation
- * heading bar. Folded stays at bar size (`1rem`); unfolded glides from
- * Card (`1.125rem`, `580`, `-0.02em`, `1.25`) to Sheet
- * (`clamp(1.5rem, 5.5cqi, 1.875rem)`, `600`, `-0.028em`, `1.15`).
+ * heading bar. Folded stays at bar size (`1rem`); Card Tails sit slightly
+ * calmer (`0.9375rem`, weight `520`) without washing out contrast via opacity,
+ * and open Cards glide from (`1.125rem`, `590`) to Cover
+ * (`clamp(1.5rem, 5.5cqi, 1.875rem)`, `600`).
  */
-export function headingTitleStyle(folded: boolean): CSSProperties {
+export function headingTitleStyle(
+	folded: boolean,
+	tail = false,
+): CSSProperties {
 	if (folded) {
 		return {
 			"--note-title-size": "1rem",
@@ -72,10 +76,20 @@ export function headingTitleStyle(folded: boolean): CSSProperties {
 			"--note-title-tracking": "-0.02em",
 		} as CSSProperties;
 	}
+	if (tail) {
+		return {
+			"--note-title-size":
+				"calc(0.9375rem + (clamp(1.5rem, 5.5cqi, 1.875rem) - 0.9375rem) * var(--note-morph))",
+			"--note-title-weight": "calc(520 + 80 * var(--note-morph))",
+			"--note-title-leading": "calc(1.25 - 0.1 * var(--note-morph))",
+			"--note-title-tracking":
+				"calc(-0.015em - 0.013em * var(--note-morph))",
+		} as CSSProperties;
+	}
 	return {
 		"--note-title-size":
 			"calc(1.125rem + (clamp(1.5rem, 5.5cqi, 1.875rem) - 1.125rem) * var(--note-morph))",
-		"--note-title-weight": "calc(580 + 20 * var(--note-morph))",
+		"--note-title-weight": "calc(590 + 10 * var(--note-morph))",
 		"--note-title-leading": "calc(1.25 - 0.1 * var(--note-morph))",
 		"--note-title-tracking": "calc(-0.02em - 0.008em * var(--note-morph))",
 	} as CSSProperties;

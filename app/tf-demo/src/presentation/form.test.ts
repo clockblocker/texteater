@@ -123,9 +123,13 @@ describe("the paper skin", () => {
 				"border-[var(--border-card-tail)]",
 			);
 			expect(restingBorder(tail)).toBe("var(--border-card-tail)");
-			expect(boxClass(tail)).toContain("bg-paper");
-			expect(boxClass(tail)).not.toContain("bg-paper-elevated");
+			expect(boxClass(tail)).toContain("bg-paper-tail");
+			expect(boxClass(tail)).toContain("[--note-bg:var(--paper-tail)]");
 			expect(boxClass(tail)).toContain("shadow-card-tail");
+			expect(boxClass(tail, true, 2)).toContain("bg-paper-tail-mid");
+			expect(restingBorder(tail, 2)).toBe("var(--border-card-tail-mid)");
+			expect(boxClass(tail, true, 3)).toContain("bg-paper-tail-far");
+			expect(restingBorder(tail, 3)).toBe("var(--border-card-tail-far)");
 		}
 		expect(boxClass("cover")).toContain("rounded-t-2xl");
 		expect(boxClass("cover")).toContain("rounded-b-none");
@@ -153,9 +157,14 @@ describe("the paper skin", () => {
 	test("the shadow follows the elevation tokens and lift, and a Ground casts none", () => {
 		expect(paperShadow("card", 0)).toBe("var(--shadow-card-rest)");
 		expect(paperShadow("card", 1)).toBe("var(--shadow-card-lift)");
-		expect(paperShadow("card", 0.5)).toContain("oklch(");
-		expect(paperShadow("tail-above", 0)).toBe("var(--shadow-card-tail)");
-		expect(paperShadow("tail-below", 0)).toBe("var(--shadow-card-tail)");
+		expect(paperShadow("card", 0.6)).toBe("var(--shadow-card-lift)");
+		expect(paperShadow("tail-above", 0, 1)).toBe("var(--shadow-card-tail)");
+		expect(paperShadow("tail-above", 0, 2)).toBe(
+			"var(--shadow-card-tail-mid)",
+		);
+		expect(paperShadow("tail-below", 0, 3)).toBe(
+			"var(--shadow-card-tail-far)",
+		);
 		expect(paperShadow("cover")).toBe("var(--shadow-cover)");
 		expect(paperShadow("ground", 1)).toBe("none");
 	});

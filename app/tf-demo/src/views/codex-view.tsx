@@ -50,7 +50,7 @@ function placeTargets(place: ScrollPlace): WorkspaceTarget[] {
 function VideoBookCover({ videoId }: { readonly videoId: string }) {
 	const [failed, setFailed] = useState(false);
 	return (
-		<div className="relative aspect-video w-full overflow-hidden rounded-lg bg-raised/65 shadow-card-tail @min-[32rem]:rounded-xl">
+		<div className="relative aspect-video w-full overflow-hidden rounded-lg bg-raised/65 shadow-sm @min-[32rem]:rounded-xl">
 			{failed ? (
 				<div className="flex size-full items-center justify-center text-ink-faint">
 					<PlayIcon

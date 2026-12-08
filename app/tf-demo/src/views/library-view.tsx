@@ -504,7 +504,7 @@ export function LibraryView() {
 					aria-hidden="true"
 					className="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-paper/80 backdrop-blur-xs"
 				>
-					<div className="rounded-xl border border-dashed border-link/50 bg-paper-elevated px-6 py-5 text-center shadow-card-tail">
+					<div className="rounded-xl border border-dashed border-link/50 bg-popover px-6 py-5 text-center shadow-[var(--shadow-gloss)]">
 						<p className="text-sm font-medium text-ink">
 							Drop .txt or .epub to add
 						</p>
