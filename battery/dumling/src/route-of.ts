@@ -1,8 +1,12 @@
 import type { LemmaRoute } from "./types.js";
 
 /** A Lemma's language, family and kind, still correlated per route. */
-export type RouteOf<L> = L extends unknown
-	? Pick<L, Extract<keyof L, "language" | "family" | "kind">>
+export type RouteOf<L> = L extends {
+	language: infer Lang;
+	family: infer Fam;
+	kind: infer K;
+}
+	? { language: Lang; family: Fam; kind: K }
 	: never;
 
 /**

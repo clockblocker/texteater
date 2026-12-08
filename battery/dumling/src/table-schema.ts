@@ -75,7 +75,7 @@ export function cellKeyOf(
  * The parts of a schema that {@link parseTableSchemaFor} accepted are disjoint.
  */
 export function cellBundleOf(
-	panel: Pick<TablePanel, "fixed">,
+	panel: { readonly fixed: FeatureBundle },
 	row: AxisEntry,
 	column: AxisEntry,
 ): FeatureBundle {

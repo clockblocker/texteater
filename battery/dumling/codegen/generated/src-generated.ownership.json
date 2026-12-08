@@ -156,6 +156,7 @@
     "schemas/nl/morpheme/suffix.ts",
     "schemas/nl/morpheme/suffixoid.ts",
     "schemas/nl/saying/saying.ts",
+    "unit-parts.ts",
     "units.ts",
     "validation.ts"
   ]
