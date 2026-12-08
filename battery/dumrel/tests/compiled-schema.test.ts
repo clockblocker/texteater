@@ -20,9 +20,10 @@ test("every generated root agrees with its public canonical schema, including no
 	expect(Object.keys(samples).sort()).toEqual(
 		Object.keys(registry.roots).sort(),
 	);
+	type PublicSchemaKey = Exclude<keyof typeof schemas, "schemasFor">;
 	for (const [root, examples] of Object.entries(samples)) {
 		// biome-ignore lint/performance/noDynamicNamespaceImportAccess: generated root names intentionally select their matching public schemas
-		const schema = schemas[`${root}Schema` as keyof typeof schemas];
+		const schema = schemas[`${root}Schema` as PublicSchemaKey];
 		for (const input of [
 			...examples,
 			undefined,

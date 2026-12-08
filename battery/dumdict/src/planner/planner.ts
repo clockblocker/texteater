@@ -1,6 +1,7 @@
 import { sameLemma, sameReading } from "dumling";
 import type * as Dumling from "dumling/types";
 import { directSemanticRelationValues } from "dumrel";
+import type * as Dumrel from "dumrel/types";
 
 import { pendingSemanticRelationLocatorKey } from "../core/pending";
 import {
@@ -290,7 +291,7 @@ export function checkApplyGeneratedKnowledgeRequest<L extends Dumling.Language>(
 		),
 	);
 	if (
-		!changes.every((change) =>
+		!changes.every((change): change is Dumrel.LanguageKnowledgeChange<L> =>
 			knowledgeChangeUsesLanguage(change, language),
 		)
 	)

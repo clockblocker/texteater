@@ -66,127 +66,7 @@ export type TranslationLanguage = "en" | "ru";
 export type TranslationPieceKind = "Text" | "Preposition" | "Slot";
 export type TranslationPiece = { kind: TranslationPieceKind; text: string };
 export type Translation = Array<TranslationPiece>;
-export type LinkTarget = Dumling.Lemma | UnitShadow;
-export type Breakdown = {
-	constituents?: Array<BreakdownPiece> | undefined;
-	morphemes?: Array<BreakdownPiece> | undefined;
-};
 export type BreakdownPart = "constituents" | "morphemes";
-export type BreakdownPiece = {
-	letters: string;
-	target?: LinkTarget | undefined;
-};
-export type PendingSemanticRelation = {
-	relation: DirectSemanticRelation;
-	target: UnitShadow;
-};
-export type SemanticRelations =
-	| { targetKind: "reading"; synonym?: Array<Dumling.Reading> | undefined }
-	| {
-			targetKind?: "lemma" | undefined;
-			synonym?: Array<Dumling.Lemma> | undefined;
-			nearSynonym?: Array<Dumling.Lemma> | undefined;
-			antonym?: Array<Dumling.Lemma> | undefined;
-			nearAntonym?: Array<Dumling.Lemma> | undefined;
-			hypernym?: Array<Dumling.Lemma> | undefined;
-			holonym?: Array<Dumling.Lemma> | undefined;
-			endonym?: Array<Dumling.Lemma> | undefined;
-	  };
-export type ReadingKnowledge = {
-	transcription?: string | undefined;
-	definition?: string | undefined;
-	translations?:
-		| {
-				en?: Array<Translation> | undefined;
-				ru?: Array<Translation> | undefined;
-		  }
-		| undefined;
-	breakdown?: Breakdown | undefined;
-	semanticRelations?: SemanticRelations | undefined;
-	valency?: Array<ValencyPattern> | undefined;
-	source?: Source | undefined;
-	locutionType?: LocutionType | undefined;
-	sayingType?: SayingType | undefined;
-	formulaRole?: FormulaRole | undefined;
-};
-export type KnowledgeChange =
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "transcription" | "definition";
-			value: string;
-	  }
-	| { kind: "Retract"; aspect: "transcription" | "definition" }
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "translations";
-			language: TranslationLanguage;
-			value: Array<Translation>;
-	  }
-	| { kind: "Retract"; aspect: "translations"; language: TranslationLanguage }
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "semanticRelations";
-			relation: "synonym";
-			targetKind: "reading";
-			value: Array<Dumling.Reading>;
-	  }
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "semanticRelations";
-			relation: DirectSemanticRelation;
-			targetKind?: "lemma" | undefined;
-			value: Array<Dumling.Lemma>;
-	  }
-	| {
-			kind: "Retract";
-			aspect: "semanticRelations";
-			relation: "synonym";
-			targetKind: "reading";
-	  }
-	| {
-			kind: "Retract";
-			aspect: "semanticRelations";
-			relation: DirectSemanticRelation;
-			targetKind?: "lemma" | undefined;
-	  }
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "valency";
-			value: Array<ValencyPattern>;
-	  }
-	| {
-			kind: "Retract";
-			aspect: "valency";
-			pattern?: ValencyPattern | undefined;
-	  }
-	| { kind: "Contribute" | "Correct"; aspect: "source"; value: Source }
-	| { kind: "Retract"; aspect: "source" }
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "breakdown";
-			part: BreakdownPart;
-			value: Array<BreakdownPiece>;
-	  }
-	| { kind: "Retract"; aspect: "breakdown"; part: BreakdownPart }
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "locutionType";
-			value: LocutionType;
-	  }
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "sayingType";
-			value: SayingType;
-	  }
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "formulaRole";
-			value: FormulaRole;
-	  }
-	| {
-			kind: "Retract";
-			aspect: "locutionType" | "sayingType" | "formulaRole";
-	  };
 export type SemanticRelation =
 	| "synonym"
 	| "nearSynonym"
@@ -272,68 +152,6 @@ export type DutchValencyComplement =
 			kind: "Reflexive";
 			preposition?: Dumling.Lemma<"nl", "Lexeme", "ADP"> | undefined;
 	  };
-export type ValencyComplement =
-	| { kind: "Case"; governedCase: "Nom" | "Acc" | "Dat" | "Gen" }
-	| {
-			kind: "Preposition";
-			preposition: Dumling.Lemma<"de", "Lexeme", "ADP">;
-			governedCase: GovernedCase;
-	  }
-	| {
-			kind: "Adverbial";
-			standIn:
-				| "Irgendwo"
-				| "Irgendwohin"
-				| "Irgendwie"
-				| "IrgendwieLange"
-				| "IrgendwieViel";
-	  }
-	| { kind: "Predicative"; marker: "None" | "Als" | "Für" }
-	| {
-			kind: "Clause";
-			form: "ZuInfinitive" | "BareInfinitive" | "Dass" | "Ob" | "W";
-			preposition?: Dumling.Lemma<"de", "Lexeme", "ADP"> | undefined;
-	  }
-	| {
-			kind: "Reflexive";
-			governedCase: "Acc" | "Dat";
-			preposition?: Dumling.Lemma<"de", "Lexeme", "ADP"> | undefined;
-	  }
-	| { kind: "Subject" }
-	| { kind: "DirectObject" }
-	| { kind: "Preposition"; preposition: Dumling.Lemma<"he", "Lexeme", "ADP"> }
-	| { kind: "Subject" }
-	| { kind: "DirectObject" }
-	| { kind: "IndirectObject" }
-	| { kind: "Preposition"; preposition: Dumling.Lemma<"en", "Lexeme", "ADP"> }
-	| {
-			kind: "Reflexive";
-			preposition?: Dumling.Lemma<"en", "Lexeme", "ADP"> | undefined;
-	  }
-	| { kind: "Subject" }
-	| { kind: "DirectObject" }
-	| { kind: "IndirectObject" }
-	| { kind: "Preposition"; preposition: Dumling.Lemma<"nl", "Lexeme", "ADP"> }
-	| {
-			kind: "Adverbial";
-			standIn:
-				| "Ergens"
-				| "ErgensNaartoe"
-				| "OpEenManier"
-				| "Zolang"
-				| "Zoveel";
-	  }
-	| { kind: "Predicative"; marker: "None" | "Als" | "Voor" }
-	| {
-			kind: "Clause";
-			form: "TeInfinitive" | "BareInfinitive" | "Dat" | "Of" | "W";
-			preposition?: Dumling.Lemma<"nl", "Lexeme", "ADP"> | undefined;
-	  }
-	| {
-			kind: "Reflexive";
-			preposition?: Dumling.Lemma<"nl", "Lexeme", "ADP"> | undefined;
-	  };
-export type ValencyPattern = Array<ValencyComplement>;
 type GovernmentRelation = "governs" | "governedBy";
 export type GovernmentProjection = {
 	source: Dumling.Reading;
@@ -343,10 +161,6 @@ export type GovernmentProjection = {
 	provenance: "direct" | "inferred";
 };
 type ParticipleMeaning = "Verbal" | "Drifted";
-export type Source = {
-	target: LinkTarget;
-	meaning?: ParticipleMeaning | undefined;
-};
 export type SourceProjection =
 	| {
 			source: Dumling.Reading;
@@ -382,26 +196,6 @@ export type DimensionId =
 	| "pastParticiple"
 	| "subjunctivePast";
 export type ParadigmProvenance = "Produced" | "Authored" | "Attested";
-export type ParadigmChange =
-	| {
-			kind: "Contribute";
-			dimension: DimensionId;
-			value: string;
-			provenance: ParadigmProvenance;
-	  }
-	| {
-			kind: "Correct";
-			dimension: DimensionId;
-			variant: string;
-			value: string;
-	  }
-	| {
-			kind: "License" | "Unlicense";
-			dimension: DimensionId;
-			reading: Dumling.Reading;
-			variants: Array<string>;
-	  }
-	| { kind: "Retract"; dimension: DimensionId; variant: string };
 export type LocutionType = "Idiom" | "Collocation";
 type SayingType = {
 	type: "Proverb" | "WingedWord";
@@ -869,3 +663,165 @@ type UnitShadowMap = {
 export type UnitShadow<L extends Dumling.Language = Dumling.Language> = {
 	[P in L]: UnitShadowMap[P];
 }[L];
+type LinkTargetMap = {
+	de: Dumling.Lemma<"de"> | UnitShadow<"de">;
+	en: Dumling.Lemma<"en"> | UnitShadow<"en">;
+	he: Dumling.Lemma<"he"> | UnitShadow<"he">;
+	nl: Dumling.Lemma<"nl"> | UnitShadow<"nl">;
+};
+export type LinkTarget<L extends Dumling.Language = Dumling.Language> = {
+	[P in L]: LinkTargetMap[P];
+}[L];
+type ValencyComplementMap = {
+	de: GermanValencyComplement;
+	en: EnglishValencyComplement;
+	he: HebrewValencyComplement;
+	nl: DutchValencyComplement;
+};
+export type ValencyComplement<L extends Dumling.Language = Dumling.Language> = {
+	[P in L]: ValencyComplementMap[P];
+}[L];
+export type ValencyPattern<L extends Dumling.Language = Dumling.Language> =
+	Array<ValencyComplement<L>>;
+export type BreakdownPiece<L extends Dumling.Language = Dumling.Language> = {
+	letters: string;
+	target?: LinkTarget<L> | undefined;
+};
+export type Breakdown<L extends Dumling.Language = Dumling.Language> = {
+	constituents?: Array<BreakdownPiece<L>> | undefined;
+	morphemes?: Array<BreakdownPiece<L>> | undefined;
+};
+export type PendingSemanticRelation<
+	L extends Dumling.Language = Dumling.Language,
+> = { relation: DirectSemanticRelation; target: UnitShadow<L> };
+export type Source<L extends Dumling.Language = Dumling.Language> = {
+	target: LinkTarget<L>;
+	meaning?: ParticipleMeaning | undefined;
+};
+export type SemanticRelations<L extends Dumling.Language = Dumling.Language> =
+	| { targetKind: "reading"; synonym?: Array<Dumling.Reading<L>> | undefined }
+	| {
+			targetKind?: "lemma" | undefined;
+			synonym?: Array<Dumling.Lemma<L>> | undefined;
+			nearSynonym?: Array<Dumling.Lemma<L>> | undefined;
+			antonym?: Array<Dumling.Lemma<L>> | undefined;
+			nearAntonym?: Array<Dumling.Lemma<L>> | undefined;
+			hypernym?: Array<Dumling.Lemma<L>> | undefined;
+			holonym?: Array<Dumling.Lemma<L>> | undefined;
+			endonym?: Array<Dumling.Lemma<L>> | undefined;
+	  };
+export type ReadingKnowledge<L extends Dumling.Language = Dumling.Language> = {
+	transcription?: string | undefined;
+	definition?: string | undefined;
+	translations?:
+		| {
+				en?: Array<Translation> | undefined;
+				ru?: Array<Translation> | undefined;
+		  }
+		| undefined;
+	breakdown?: Breakdown<L> | undefined;
+	semanticRelations?: SemanticRelations<L> | undefined;
+	valency?: Array<ValencyPattern<L>> | undefined;
+	source?: Source<L> | undefined;
+	locutionType?: LocutionType | undefined;
+	sayingType?: SayingType | undefined;
+	formulaRole?: FormulaRole | undefined;
+};
+export type KnowledgeChange<L extends Dumling.Language = Dumling.Language> =
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "transcription" | "definition";
+			value: string;
+	  }
+	| { kind: "Retract"; aspect: "transcription" | "definition" }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "translations";
+			language: TranslationLanguage;
+			value: Array<Translation>;
+	  }
+	| { kind: "Retract"; aspect: "translations"; language: TranslationLanguage }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "semanticRelations";
+			relation: "synonym";
+			targetKind: "reading";
+			value: Array<Dumling.Reading<L>>;
+	  }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "semanticRelations";
+			relation: DirectSemanticRelation;
+			targetKind?: "lemma" | undefined;
+			value: Array<Dumling.Lemma<L>>;
+	  }
+	| {
+			kind: "Retract";
+			aspect: "semanticRelations";
+			relation: "synonym";
+			targetKind: "reading";
+	  }
+	| {
+			kind: "Retract";
+			aspect: "semanticRelations";
+			relation: DirectSemanticRelation;
+			targetKind?: "lemma" | undefined;
+	  }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "valency";
+			value: Array<ValencyPattern<L>>;
+	  }
+	| {
+			kind: "Retract";
+			aspect: "valency";
+			pattern?: ValencyPattern<L> | undefined;
+	  }
+	| { kind: "Contribute" | "Correct"; aspect: "source"; value: Source<L> }
+	| { kind: "Retract"; aspect: "source" }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "breakdown";
+			part: BreakdownPart;
+			value: Array<BreakdownPiece<L>>;
+	  }
+	| { kind: "Retract"; aspect: "breakdown"; part: BreakdownPart }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "locutionType";
+			value: LocutionType;
+	  }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "sayingType";
+			value: SayingType;
+	  }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "formulaRole";
+			value: FormulaRole;
+	  }
+	| {
+			kind: "Retract";
+			aspect: "locutionType" | "sayingType" | "formulaRole";
+	  };
+export type ParadigmChange<L extends Dumling.Language = Dumling.Language> =
+	| {
+			kind: "Contribute";
+			dimension: DimensionId;
+			value: string;
+			provenance: ParadigmProvenance;
+	  }
+	| {
+			kind: "Correct";
+			dimension: DimensionId;
+			variant: string;
+			value: string;
+	  }
+	| {
+			kind: "License" | "Unlicense";
+			dimension: DimensionId;
+			reading: Dumling.Reading<L>;
+			variants: Array<string>;
+	  }
+	| { kind: "Retract"; dimension: DimensionId; variant: string };

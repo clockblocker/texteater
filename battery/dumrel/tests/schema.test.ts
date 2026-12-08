@@ -3,6 +3,7 @@ import {
 	knowledgeChangeSchema,
 	pendingSemanticRelationSchema,
 	readingKnowledgeSchema,
+	schemasFor,
 } from "../src/schemas.js";
 
 test("canonical schemas retain concrete Zod composition surfaces", () => {
@@ -46,6 +47,51 @@ test("Knowledge change schemas correlate structured aspects with their values", 
 					canonicalForm: "Haus",
 				},
 			],
+		}).success,
+	).toBe(false);
+});
+
+test("schemasFor(language) restricts lemmas, unit shadows, and valency complements to one language", () => {
+	const de = schemasFor("de");
+	const nl = schemasFor("nl");
+	const deShadow = {
+		language: "de",
+		family: "Lexeme",
+		kind: "NOUN",
+		canonicalForm: "Haus",
+	};
+	const nlShadow = {
+		language: "nl",
+		family: "Lexeme",
+		kind: "NOUN",
+		canonicalForm: "huis",
+	};
+	expect(de.linkTargetSchema.safeParse(deShadow).success).toBe(true);
+	expect(de.linkTargetSchema.safeParse(nlShadow).success).toBe(false);
+	expect(nl.linkTargetSchema.safeParse(nlShadow).success).toBe(true);
+	expect(nl.linkTargetSchema.safeParse(deShadow).success).toBe(false);
+	expect(
+		de.valencyComplementSchema.safeParse({
+			kind: "Adverbial",
+			standIn: "Irgendwo",
+		}).success,
+	).toBe(true);
+	expect(
+		de.valencyComplementSchema.safeParse({
+			kind: "Adverbial",
+			standIn: "Ergens",
+		}).success,
+	).toBe(false);
+	expect(
+		nl.valencyComplementSchema.safeParse({
+			kind: "Adverbial",
+			standIn: "Ergens",
+		}).success,
+	).toBe(true);
+	expect(
+		nl.valencyComplementSchema.safeParse({
+			kind: "Case",
+			governedCase: "Acc",
 		}).success,
 	).toBe(false);
 });

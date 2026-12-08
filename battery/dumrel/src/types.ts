@@ -7,6 +7,7 @@ import type {
 	DimensionId,
 	DirectSemanticRelation,
 	ParadigmProvenance,
+	ValencyPattern,
 } from "./generated/types.js";
 
 export type {
@@ -40,7 +41,9 @@ export type {
 } from "./propagate-morphemes.js";
 
 /** A Reading's governed complements in order; never empty. */
-export type ValencyFrame = NonNullable<CanonicalReadingKnowledge["valency"]>;
+export type ValencyFrame<L extends Dumling.Language = Dumling.Language> = Array<
+	ValencyPattern<L>
+>;
 /**
  * The Families a Semantic Relation from this Family may reach: Lexeme and
  * Locution share one relation space, and every other Family relates only
@@ -108,10 +111,18 @@ export type SemanticRelations<R extends Dumling.Reading = Dumling.Reading> = [
 	? CanonicalSemanticRelations
 	: SourceSemanticRelations<R>;
 
+/** Reading Knowledge whose targets, breakdown, source, and valency belong to language `L`. */
+export type LanguageReadingKnowledge<L extends Dumling.Language> =
+	CanonicalReadingKnowledge<L>;
+
+/** A Knowledge Change whose targets, breakdown, source, and valency belong to language `L`. */
+export type LanguageKnowledgeChange<L extends Dumling.Language> =
+	CanonicalKnowledgeChange<L>;
+
 type SourceReadingKnowledge<R extends Dumling.Reading> = {
 	[Key in keyof CanonicalReadingKnowledge]: Key extends "semanticRelations"
 		? SourceSemanticRelations<R> | undefined
-		: CanonicalReadingKnowledge[Key];
+		: CanonicalReadingKnowledge<R["lemma"]["language"]>[Key];
 };
 
 export type ReadingKnowledge<R extends Dumling.Reading = Dumling.Reading> = [
@@ -130,7 +141,7 @@ export type KnowledgeParse<R extends Dumling.Reading = Dumling.Reading> =
 
 type SourceKnowledgeChange<
 	R extends Dumling.Reading,
-	Change = CanonicalKnowledgeChange,
+	Change = CanonicalKnowledgeChange<R["lemma"]["language"]>,
 > = Change extends { aspect: "semanticRelations"; value: unknown }
 	? {
 			[Key in keyof Change]: Key extends "value"
@@ -144,49 +155,6 @@ export type KnowledgeChange<R extends Dumling.Reading = Dumling.Reading> = [
 ] extends [R]
 	? CanonicalKnowledgeChange
 	: SourceKnowledgeChange<R>;
-
-type LanguageSemanticRelations<L extends Dumling.Language> =
-	| { targetKind: "reading"; synonym?: Dumling.Reading<L>[] | undefined }
-	| {
-			targetKind?: "lemma" | undefined;
-			synonym?: Dumling.Lemma<L>[] | undefined;
-			nearSynonym?: Dumling.Lemma<L>[] | undefined;
-			antonym?: Dumling.Lemma<L>[] | undefined;
-			nearAntonym?: Dumling.Lemma<L>[] | undefined;
-			hypernym?: Dumling.Lemma<L>[] | undefined;
-			holonym?: Dumling.Lemma<L>[] | undefined;
-			endonym?: Dumling.Lemma<L>[] | undefined;
-	  };
-
-/** Reading Knowledge whose Semantic Relation targets belong to language `L`. */
-export type LanguageReadingKnowledge<L extends Dumling.Language> = {
-	[Key in keyof CanonicalReadingKnowledge]: Key extends "semanticRelations"
-		? LanguageSemanticRelations<L> | undefined
-		: CanonicalReadingKnowledge[Key];
-};
-
-type NonTargetKnowledgeChange = Exclude<
-	CanonicalKnowledgeChange,
-	{ aspect: "semanticRelations"; value: unknown }
->;
-
-/** A Knowledge Change whose Semantic Relation targets belong to language `L`. */
-export type LanguageKnowledgeChange<L extends Dumling.Language> =
-	| NonTargetKnowledgeChange
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "semanticRelations";
-			relation: "synonym";
-			targetKind: "reading";
-			value: Dumling.Reading<L>[];
-	  }
-	| {
-			kind: "Contribute" | "Correct";
-			aspect: "semanticRelations";
-			relation: DirectSemanticRelation;
-			targetKind?: "lemma" | undefined;
-			value: Dumling.Lemma<L>[];
-	  };
 
 export type {
 	KnowledgeRequestMask,

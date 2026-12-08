@@ -1,11 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { type ArtifactDraft, defineCodegen, runCodegenCommand } from "codegen";
 import { dumlingRoutes } from "dumling/codegen";
-import {
-	breakdownSchema,
-	readingKnowledgeSchema,
-	sourceSchema,
-} from "dumrel/schema";
+import type * as Dumling from "dumling/types";
+import { schemasFor } from "dumrel/schema";
 import { z } from "zod";
 import {
 	breakdownRecordFileSchema,
@@ -71,6 +68,7 @@ for (const language of languages) {
 		.toSorted((a, b) =>
 			`${a.family}/${a.kind}` < `${b.family}/${b.kind}` ? -1 : 1,
 		);
+	const dumrel = schemasFor(language as Dumling.Language);
 	const { $schema, ...body } = z.toJSONSchema(
 		recordFileSchema({
 			route: union(routeSchemas(schemas), "routes"),
@@ -78,7 +76,7 @@ for (const language of languages) {
 				schemas.map((schema) => schema.attestationSchema),
 				"routes",
 			),
-			knowledge: readingKnowledgeSchema,
+			knowledge: dumrel.readingKnowledgeSchema,
 		}),
 		{ io: "input", unrepresentable: "any", reused: "ref" },
 	);
@@ -96,8 +94,8 @@ for (const language of languages) {
 					.map((schema) => schema.readingSchema),
 				"routes",
 			),
-			breakdown: breakdownSchema,
-			source: sourceSchema,
+			breakdown: dumrel.breakdownSchema,
+			source: dumrel.sourceSchema,
 		}),
 		{ io: "input", unrepresentable: "any", reused: "ref" },
 	);

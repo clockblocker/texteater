@@ -8,7 +8,13 @@ const shadow = (
 	family: Dumling.Family<"de">,
 	kind: string,
 	canonicalForm: string,
-) => ({ language: "de", canonicalForm, family, kind }) as Dumrel.UnitShadow;
+) =>
+	({
+		language: "de",
+		canonicalForm,
+		family,
+		kind,
+	}) as Dumrel.UnitShadow<"de">;
 
 const entspannungReading = {
 	unitKind: "Reading",

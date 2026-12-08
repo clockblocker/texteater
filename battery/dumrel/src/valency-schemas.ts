@@ -1,3 +1,4 @@
+import type * as Dumling from "dumling/types";
 import { z } from "zod";
 import { adpositionLemmaSchemas } from "./generated/dumling-schemas.js";
 import {
@@ -126,12 +127,21 @@ export const dutchValencyComplementSchema = z.union([
 	}),
 ]);
 
+/** Per-language Valency Complement schemas keyed by target language. */
+export const valencyComplementSchemasByLanguage = {
+	de: germanValencyComplementSchema,
+	en: englishValencyComplementSchema,
+	he: hebrewValencyComplementSchema,
+	nl: dutchValencyComplementSchema,
+} as const satisfies { readonly [L in Dumling.Language]: z.ZodType };
+
 /**
  * The Slot skeleton is shared; each language brings its own complement
- * vocabulary, and another language joins by spreading its options here and
- * keying its routes in `valency-policy.ts`. The source-aware check keeps each
- * Reading to its route's kinds, its own language's payload values, and
- * prepositions of its own language.
+ * vocabulary, and another language joins by registering its schema in
+ * `valencyComplementSchemasByLanguage` and keying its routes in
+ * `valency-policy.ts`. The source-aware check keeps each Reading to its
+ * route's kinds, its own language's payload values, and prepositions of its
+ * own language.
  */
 export const valencyComplementSchema = z.union([
 	...germanValencyComplementSchema.options,

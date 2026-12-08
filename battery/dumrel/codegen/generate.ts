@@ -13,6 +13,7 @@ import {
 } from "dumling/codegen";
 import { encodedValidation as dumlingValidation } from "dumling/validation-artifact";
 import {
+	dumrelLanguages,
 	knowledgeRouteSchema,
 	lemmaSchema,
 	readingSchema,
@@ -78,14 +79,7 @@ const outputTypeExports = {
 	TranslationPieceKind: "translationPieceKind",
 	TranslationPiece: "translationPiece",
 	Translation: "translation",
-	LinkTarget: "linkTarget",
-	Breakdown: "breakdown",
 	BreakdownPart: "breakdownPart",
-	BreakdownPiece: "breakdownPiece",
-	PendingSemanticRelation: "pendingSemanticRelation",
-	SemanticRelations: "semanticRelations",
-	ReadingKnowledge: "readingKnowledge",
-	KnowledgeChange: "knowledgeChange",
 	SemanticRelation: "semanticRelation",
 	SemanticRelationProjection: "semanticRelationProjection",
 	GovernedCase: "governedCase",
@@ -93,18 +87,14 @@ const outputTypeExports = {
 	HebrewValencyComplement: "hebrewValencyComplement",
 	EnglishValencyComplement: "englishValencyComplement",
 	DutchValencyComplement: "dutchValencyComplement",
-	ValencyComplement: "valencyComplement",
-	ValencyPattern: "valencyPattern",
 	GovernmentRelation: "governmentRelation",
 	GovernmentProjection: "governmentProjection",
 	ParticipleMeaning: "participleMeaning",
-	Source: "source",
 	SourceProjection: "sourceProjection",
 	PluralPattern: "pluralPattern",
 	ConjugationClass: "conjugationClass",
 	DimensionId: "dimensionId",
 	ParadigmProvenance: "paradigmProvenance",
-	ParadigmChange: "paradigmChange",
 	LocutionType: "locutionType",
 	SayingType: "sayingType",
 	FormulaRole: "formulaRole",
@@ -115,8 +105,20 @@ const unexportedOutputTypes = [
 	"SayingType",
 	"FormulaRole",
 ];
+const languageScopedTypeExports = {
+	BreakdownPiece: "breakdownPiece",
+	Breakdown: "breakdown",
+	PendingSemanticRelation: "pendingSemanticRelation",
+	Source: "source",
+	SemanticRelations: "semanticRelations",
+	ReadingKnowledge: "readingKnowledge",
+	KnowledgeChange: "knowledgeChange",
+	ParadigmChange: "paradigmChange",
+};
 
 const operations = dumlingOperations;
+const pascal = (language: string) =>
+	`${language[0]?.toUpperCase()}${language.slice(1)}`;
 const dumlingAggregates = compileZodValidationArtifacts({
 	schemas: {
 		lemma: lemmaSchema,
@@ -130,8 +132,7 @@ function emitUnitShadowTypes(): string {
 	const languages = [
 		...new Set(dumlingRoutes.map((route) => route.language)),
 	].toSorted();
-	const typeName = (language: string) =>
-		`${language[0]?.toUpperCase()}${language.slice(1)}UnitShadow`;
+	const typeName = (language: string) => `${pascal(language)}UnitShadow`;
 	const perLanguage = languages.map((language) => {
 		const members = dumlingRoutes
 			.filter((route) => route.language === language)
@@ -199,6 +200,98 @@ const compiled = compileZodValidationArtifacts({
 	},
 	operations,
 });
+function emitLanguageScopedTypes(): string {
+	const valencyComplementByLanguage: Record<string, string> = {
+		de: "GermanValencyComplement",
+		en: "EnglishValencyComplement",
+		he: "HebrewValencyComplement",
+		nl: "DutchValencyComplement",
+	};
+	const linkTargetEntries = dumrelLanguages
+		.map(
+			(language) =>
+				`${language}: Dumling.Lemma<${JSON.stringify(language)}> | UnitShadow<${JSON.stringify(language)}>;`,
+		)
+		.join(" ");
+	const valencyEntries = dumrelLanguages
+		.map((language) => {
+			const name = valencyComplementByLanguage[language];
+			if (!name)
+				throw Error(`Missing valency complement type for ${language}`);
+			return `${language}: ${name};`;
+		})
+		.join(" ");
+	const scopedRaw = emitValidationOutputTypes({
+		artifact: compiled,
+		exports: languageScopedTypeExports,
+		typePreservingOperations: dumlingTypePreservingOperations,
+		external: [
+			{
+				import: "",
+				artifact: dumlingAggregates,
+				types: {
+					lemma: "Dumling.Lemma<L>",
+					reading: "Dumling.Reading<L>",
+					lemmaRoute: "Dumling.LemmaRoute",
+					unitShadow: "UnitShadow<L>",
+				},
+				typePreservingOperations: dumlingTypePreservingOperations,
+			},
+			{
+				import: "",
+				artifact: compiled,
+				types: {
+					directSemanticRelation: "DirectSemanticRelation",
+					translationLanguage: "TranslationLanguage",
+					translationPieceKind: "TranslationPieceKind",
+					translationPiece: "TranslationPiece",
+					translation: "Translation",
+					breakdownPart: "BreakdownPart",
+					linkTarget: "LinkTarget<L>",
+					breakdownPiece: "BreakdownPiece<L>",
+					breakdown: "Breakdown<L>",
+					source: "Source<L>",
+					semanticRelations: "SemanticRelations<L>",
+					valencyComplement: "ValencyComplement<L>",
+					valencyPattern: "ValencyPattern<L>",
+					participleMeaning: "ParticipleMeaning",
+					dimensionId: "DimensionId",
+					paradigmProvenance: "ParadigmProvenance",
+					locutionType: "LocutionType",
+					sayingType: "SayingType",
+					formulaRole: "FormulaRole",
+				},
+				typePreservingOperations: dumlingTypePreservingOperations,
+			},
+		],
+	});
+	const scopedNames = new Set(Object.keys(languageScopedTypeExports));
+	const scopedRefPattern = new RegExp(
+		`\\b(${[...scopedNames].join("|")})\\b(?!<)`,
+		"g",
+	);
+	const scopedParameterized = scopedRaw
+		.split("\n")
+		.map((line) => {
+			const match = /^export type ([A-Z][A-Za-z0-9_]*) = (.*)$/.exec(
+				line,
+			);
+			if (!match) return line;
+			const [, name, body] = match;
+			if (!name || body === undefined) return line;
+			const parameterizedBody = body.replace(scopedRefPattern, "$1<L>");
+			return `export type ${name}<L extends Dumling.Language = Dumling.Language> = ${parameterizedBody}`;
+		})
+		.join("\n");
+	return [
+		`type LinkTargetMap = { ${linkTargetEntries} };`,
+		"export type LinkTarget<L extends Dumling.Language = Dumling.Language> = { [P in L]: LinkTargetMap[P]; }[L];",
+		`type ValencyComplementMap = { ${valencyEntries} };`,
+		"export type ValencyComplement<L extends Dumling.Language = Dumling.Language> = { [P in L]: ValencyComplementMap[P]; }[L];",
+		"export type ValencyPattern<L extends Dumling.Language = Dumling.Language> = Array<ValencyComplement<L>>;",
+		scopedParameterized,
+	].join("\n");
+}
 const outputs = {
 	"linked-validation.ts": emitLinkedValidationRegistry([
 		{ owner: "dumling", registry: JSON.parse(dumlingValidation) },
@@ -222,10 +315,24 @@ const outputs = {
 					},
 					typePreservingOperations: dumlingTypePreservingOperations,
 				},
+				{
+					import: "",
+					artifact: compiled,
+					types: {
+						linkTarget: "LinkTarget",
+						breakdownPiece: "BreakdownPiece",
+						breakdown: "Breakdown",
+						source: "Source",
+						pendingSemanticRelation: "PendingSemanticRelation",
+						valencyComplement: "ValencyComplement",
+						valencyPattern: "ValencyPattern",
+					},
+					typePreservingOperations: dumlingTypePreservingOperations,
+				},
 				dumlingOutputTypes(),
 			],
 		},
-	)}\n${emitUnitShadowTypes()}\n`,
+	)}\n${emitUnitShadowTypes()}\n${emitLanguageScopedTypes()}\n`,
 	"validation.ts": `// Generated from canonical Dumrel Zod schemas. Run bun run generate.\nexport const encodedValidation: string = ${JSON.stringify(JSON.stringify(compiled))};\n`,
 };
 const generated = new URL("../src/generated/", import.meta.url);

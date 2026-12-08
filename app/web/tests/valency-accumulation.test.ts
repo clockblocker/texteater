@@ -61,8 +61,8 @@ const NACH_DAT: Dumrel.GermanValencyComplement = {
 	governedCase: "Dat",
 };
 
-const PATTERN_NACH: Dumrel.ValencyPattern = [NOM, NACH_DAT];
-const PATTERN_ACC: Dumrel.ValencyPattern = [NOM, ACC];
+const PATTERN_NACH: Dumrel.ValencyPattern<"de"> = [NOM, NACH_DAT];
+const PATTERN_ACC: Dumrel.ValencyPattern<"de"> = [NOM, ACC];
 
 async function seedFragenOccurrences(
 	t: TestConvexDb,

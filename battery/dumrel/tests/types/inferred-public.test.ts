@@ -15,6 +15,9 @@ export type KnowledgeRequestMask = Dumrel.KnowledgeRequestMask;
 export type Breakdown = NonNullable<Dumrel.ReadingKnowledge["breakdown"]>;
 export type ValencyPattern = Dumrel.ValencyPattern;
 export type ValencyComplement = Dumrel.ValencyComplement;
+export type GermanValencyComplement = Dumrel.ValencyComplement<"de">;
+export type GermanLinkTarget = Dumrel.LinkTarget<"de">;
+export type GermanParadigmChange = Dumrel.ParadigmChange<"de">;
 export type KnowledgeChange = Dumrel.KnowledgeChange;
 export type ScalarKnowledgeChange = Exclude<
 	Dumrel.KnowledgeChange,
@@ -41,7 +44,7 @@ const inferred = (name: string, options: typeof full | typeof hover = full) =>
 describe("public Dumrel types read as their Domain names", () => {
 	test("a Pending Semantic Relation names its relation and Unit Shadow", async () => {
 		expect(await inferred("PendingSemanticRelation")).toMatchInlineSnapshot(
-			`"type PendingSemanticRelation = { relation: Dumrel.DirectSemanticRelation; target: Dumrel.UnitShadow; }"`,
+			`"type PendingSemanticRelation = { relation: Dumrel.DirectSemanticRelation; target: Dumrel.UnitShadow<Dumling.Language>; }"`,
 		);
 		expect(await inferred("DirectSemanticRelation")).toMatchInlineSnapshot(
 			`"type DirectSemanticRelation = "antonym" | "endonym" | "holonym" | "hypernym" | "nearAntonym" | "nearSynonym" | "synonym""`,
@@ -50,16 +53,36 @@ describe("public Dumrel types read as their Domain names", () => {
 
 	test("Reading Knowledge lists its aspects by their public types", async () => {
 		expect(await inferred("ReadingKnowledge")).toMatchInlineSnapshot(
-			`"type ReadingKnowledge = { transcription?: string | undefined; definition?: string | undefined; translations?: { en?: Array<Dumrel.Translation> | undefined; ru?: Array<Dumrel.Translation> | undefined; } | undefined; breakdown?: Breakdown | undefined; semanticRelations?: SemanticRelations | undefined; valency?: Array<Dumrel.ValencyPattern> | undefined; source?: Dumrel.Source | undefined; locutionType?: Dumrel.LocutionType | undefined; sayingType?: SayingType | undefined; formulaRole?: FormulaRole | undefined; }"`,
+			`"type ReadingKnowledge = { transcription?: string | undefined; definition?: string | undefined; translations?: { en?: Array<Dumrel.Translation> | undefined; ru?: Array<Dumrel.Translation> | undefined; } | undefined; breakdown?: Breakdown<Dumling.Language> | undefined; semanticRelations?: SemanticRelations<Dumling.Language> | undefined; valency?: Dumrel.ValencyPattern<Dumling.Language>[] | undefined; source?: Dumrel.Source<Dumling.Language> | undefined; locutionType?: Dumrel.LocutionType | undefined; sayingType?: SayingType | undefined; formulaRole?: FormulaRole | undefined; }"`,
 		);
 		expect(await inferred("Breakdown")).toMatchInlineSnapshot(
-			`"type Breakdown = { constituents?: Array<BreakdownPiece> | undefined; morphemes?: Array<BreakdownPiece> | undefined; }"`,
+			`"type Breakdown = { constituents?: BreakdownPiece<Dumling.Language>[] | undefined; morphemes?: BreakdownPiece<Dumling.Language>[] | undefined; }"`,
 		);
 		expect(await inferred("ValencyPattern")).toMatchInlineSnapshot(
-			`"type ValencyPattern = Dumrel.ValencyComplement[]"`,
+			`"type ValencyPattern = Dumrel.ValencyComplement<Dumling.Language>[]"`,
 		);
 		expect(await inferred("ValencyComplement")).toMatchInlineSnapshot(
-			`"type ValencyComplement = { kind: "Case"; governedCase: "Nom" | "Acc" | "Dat" | "Gen"; } | { kind: "Preposition"; preposition: Dumling.Lemma<"de", "Lexeme", "ADP">; governedCase: Dumrel.GovernedCase; } | { kind: "Adverbial"; standIn: "Irgendwo" | "Irgendwohin" | "Irgendwie" | "IrgendwieLange" | "IrgendwieViel"; } | { kind: "Predicative"; marker: "None" | "Als" | "Für"; } | { kind: "Clause"; form: "ZuInfinitive" | "BareInfinitive" | "Dass" | "Ob" | "W"; preposition?: Dumling.Lemma<"de", "Lexeme", "ADP"> | undefined; } | { kind: "Reflexive"; governedCase: "Acc" | "Dat"; preposition?: Dumling.Lemma<"de", "Lexeme", "ADP"> | undefined; } | { kind: "Subject"; } | { kind: "DirectObject"; } | { kind: "Preposition"; preposition: Dumling.Lemma<"he", "Lexeme", "ADP">; } | { kind: "Subject"; } | { kind: "DirectObject"; } | { kind: "IndirectObject"; } | { kind: "Preposition"; preposition: Dumling.Lemma<"en", "Lexeme", "ADP">; } | { kind: "Reflexive"; preposition?: Dumling.Lemma<"en", "Lexeme", "ADP"> | undefined; } | { kind: "Subject"; } | { kind: "DirectObject"; } | { kind: "IndirectObject"; } | { kind: "Preposition"; preposition: Dumling.Lemma<"nl", "Lexeme", "ADP">; } | { kind: "Adverbial"; standIn: "Ergens" | "ErgensNaartoe" | "OpEenManier" | "Zolang" | "Zoveel"; } | { kind: "Predicative"; marker: "None" | "Als" | "Voor"; } | { kind: "Clause"; form: "TeInfinitive" | "BareInfinitive" | "Dat" | "Of" | "W"; preposition?: Dumling.Lemma<"nl", "Lexeme", "ADP"> | undefined; } | { kind: "Reflexive"; preposition?: Dumling.Lemma<"nl", "Lexeme", "ADP"> | undefined; }"`,
+			`"type ValencyComplement = Dumrel.DutchValencyComplement | EnglishValencyComplement | Dumrel.GermanValencyComplement | HebrewValencyComplement"`,
+		);
+		expect(await inferred("GermanValencyComplement")).toContain(
+			'Dumling.Lemma<"de", "Lexeme", "ADP">',
+		);
+		expect(await inferred("GermanValencyComplement")).not.toContain('"nl"');
+		expect(await inferred("GermanLinkTarget")).toContain(
+			"DeLexemeNounLemma",
+		);
+		expect(await inferred("GermanLinkTarget")).toContain("DeUnitShadow");
+		expect(await inferred("GermanLinkTarget")).not.toContain("NlLexeme");
+		expect(await inferred("GermanLinkTarget")).not.toContain("EnLexeme");
+		expect(await inferred("GermanLinkTarget")).not.toContain("HeLexeme");
+		expect(await inferred("GermanLinkTarget")).not.toContain(
+			"NlUnitShadow",
+		);
+		expect(await inferred("GermanParadigmChange")).toContain(
+			"DeLexemeNounReading",
+		);
+		expect(await inferred("GermanParadigmChange")).not.toContain(
+			"NlLexeme",
 		);
 	}, 30_000);
 
@@ -77,7 +100,7 @@ describe("public Dumrel types read as their Domain names", () => {
 			`"type KnowledgeChange = { kind: "Contribute" | "Correct"; aspect: "transcription" | "definition"; value: string; } | { kind: "Retract"; aspect: "transcription" | "definition"; } | { kind: "Contribute" | "Correct"; aspect: "translations"; language: Dumrel.TranslationLanguage; value: Array<Dumrel.Translation>; } | ... 14 more ... | { ...; }"`,
 		);
 		expect(await inferred("ScalarKnowledgeChange")).toMatchInlineSnapshot(
-			`"type ScalarKnowledgeChange = { kind: "Contribute" | "Correct"; aspect: "transcription" | "definition"; value: string; } | { kind: "Retract"; aspect: "transcription" | "definition"; } | { kind: "Contribute" | "Correct"; aspect: "translations"; language: Dumrel.TranslationLanguage; value: Array<Dumrel.Translation>; } | { kind: "Retract"; aspect: "translations"; language: Dumrel.TranslationLanguage; } | { kind: "Contribute" | "Correct"; aspect: "valency"; value: Array<Dumrel.ValencyPattern>; } | { kind: "Retract"; aspect: "valency"; pattern?: Dumrel.ValencyPattern | undefined; } | { kind: "Contribute" | "Correct"; aspect: "source"; value: Dumrel.Source; } | { kind: "Retract"; aspect: "source"; } | { kind: "Contribute" | "Correct"; aspect: "breakdown"; part: BreakdownPart; value: Array<BreakdownPiece>; } | { kind: "Retract"; aspect: "breakdown"; part: BreakdownPart; } | { kind: "Contribute" | "Correct"; aspect: "locutionType"; value: Dumrel.LocutionType; } | { kind: "Contribute" | "Correct"; aspect: "sayingType"; value: SayingType; } | { kind: "Contribute" | "Correct"; aspect: "formulaRole"; value: FormulaRole; } | { kind: "Retract"; aspect: "locutionType" | "sayingType" | "formulaRole"; }"`,
+			`"type ScalarKnowledgeChange = { kind: "Contribute" | "Correct"; aspect: "transcription" | "definition"; value: string; } | { kind: "Retract"; aspect: "transcription" | "definition"; } | { kind: "Contribute" | "Correct"; aspect: "translations"; language: Dumrel.TranslationLanguage; value: Array<Dumrel.Translation>; } | { kind: "Retract"; aspect: "translations"; language: Dumrel.TranslationLanguage; } | { kind: "Contribute" | "Correct"; aspect: "valency"; value: Dumrel.ValencyPattern<Dumling.Language>[]; } | { kind: "Retract"; aspect: "valency"; pattern?: Dumrel.ValencyPattern<Dumling.Language> | undefined; } | { kind: "Contribute" | "Correct"; aspect: "source"; value: Dumrel.Source<Dumling.Language>; } | { kind: "Retract"; aspect: "source"; } | { kind: "Contribute" | "Correct"; aspect: "breakdown"; part: BreakdownPart; value: BreakdownPiece<Dumling.Language>[]; } | { kind: "Retract"; aspect: "breakdown"; part: BreakdownPart; } | { kind: "Contribute" | "Correct"; aspect: "locutionType"; value: Dumrel.LocutionType; } | { kind: "Contribute" | "Correct"; aspect: "sayingType"; value: SayingType; } | { kind: "Contribute" | "Correct"; aspect: "formulaRole"; value: FormulaRole; } | { kind: "Retract"; aspect: "locutionType" | "sayingType" | "formulaRole"; }"`,
 		);
 		expect(
 			await inferred("NounSynonymTargetCoordinates"),

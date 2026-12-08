@@ -55,8 +55,8 @@ const shadow = (
 	family: string,
 	kind: string,
 	canonicalForm: string,
-): Dumrel.UnitShadow =>
-	({ language: "de", family, kind, canonicalForm }) as Dumrel.UnitShadow;
+): Dumrel.UnitShadow<"de"> =>
+	({ language: "de", family, kind, canonicalForm }) as Dumrel.UnitShadow<"de">;
 const ENTSPANNEN_SHADOW = shadow("Lexeme", "VERB", "entspannen");
 const morpheme = (kind: string, canonicalForm: string) =>
 	shadow("Morpheme", kind, canonicalForm);

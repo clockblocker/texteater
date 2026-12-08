@@ -122,10 +122,10 @@ function linkUsesLanguage(
 }
 
 /** Whether every Lemma, Reading and Unit Shadow a Knowledge Change names uses the language. */
-export function knowledgeChangeUsesLanguage(
+export function knowledgeChangeUsesLanguage<L extends Dumling.Language>(
 	change: Dumrel.KnowledgeChange,
-	language: Dumling.Language,
-): boolean {
+	language: L,
+): change is Dumrel.LanguageKnowledgeChange<L> {
 	if (change.aspect === "semanticRelations" && "value" in change)
 		return change.targetKind === "reading"
 			? change.value.every((reading) =>
