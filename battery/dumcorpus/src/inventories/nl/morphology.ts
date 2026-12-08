@@ -1,5 +1,4 @@
 import { foldCase } from "dumling";
-import type * as Dumrel from "dumrel/types";
 
 /**
  * Closed Dutch true separable verbal particles (nl/ADR-0006): a separable
@@ -57,14 +56,7 @@ export const dutchInterfixes: ReadonlySet<string> = new Set([
 	"-er-",
 ]);
 
-/** Dutch Morphemic Breakdown policy (nl/ADR-0006, ADR 0051). */
-export const dutchMorphemePolicy: Dumrel.MorphemePolicy = {
-	zeroEndingKinds: new Set(["NOUN", "PROPN", "ADJ", "DET", "PRON"]),
-	endings: new Map([
-		["en", "-en"],
-		["n", "-en"],
-	]),
-};
+export { dutchMorphemePolicy } from "../../morpheme-policies.js";
 
 type DutchFusionEntry = {
 	readonly components: readonly {

@@ -18,6 +18,7 @@ import {
 	VISITOR_CLEANUP_PHASES,
 } from "../convex/model/ownedRowCleanup";
 import { stripScrollAnalysisGraph } from "../convex/model/scrollAnalysisStripping";
+import { authoredCatalogTableNames } from "../convex/model/tables/authoredCatalog";
 import tfDemoSchema from "../convex/schema";
 import {
 	actionContext,
@@ -226,7 +227,10 @@ describe("Textfresser post-reset contract", () => {
 	test("the bounded reset inventory stays complete as the schema changes", async () => {
 		const schemaTableNames = Object.keys(tfDemoSchema.tables).sort();
 		const tableNames: readonly string[] = resetTableNames;
-		expect([...tableNames].sort()).toEqual(schemaTableNames);
+		const catalogTableNames: readonly string[] = authoredCatalogTableNames;
+		expect([...tableNames, ...catalogTableNames].sort()).toEqual(
+			schemaTableNames,
+		);
 
 		const t = createTestConvex();
 		const { sentenceIds } = await submitText(t, [["Banken"]]);

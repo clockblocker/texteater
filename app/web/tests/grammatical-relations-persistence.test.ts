@@ -8,16 +8,15 @@ import {
 	completeAuthoredComponentKnowledge,
 	materializeGrammaticalComponent,
 } from "../convex/model/dumdictTransaction";
-import {
-	loadGrammaticalAlternatives,
-	reviewedAlternatives,
-} from "../convex/modules/notes/relations";
+import { loadGrammaticalAlternatives } from "../convex/modules/notes/relations";
 import schema from "../convex/schema";
+import { inMemoryAuthoredCatalogPort } from "../server/inMemoryAuthoredCatalog";
 import {
 	foldedCanonicalForm,
 	lemmaIdentityKey,
 	readingIdentityKey,
 } from "../server/linguisticIdentity";
+import { seedAuthoredCatalog } from "./support/authored-catalog";
 import { createTestConvex, type TestConvexDb } from "./support/convex";
 
 beforeEach(() => {
@@ -68,6 +67,7 @@ async function insertLemma(
 /** A database holding the `mich` source Reading. */
 async function database() {
 	const t = createTestConvex();
+	await seedAuthoredCatalog(t);
 	const sourceLemmaId = await insertLemma(t, lemma);
 	const sourceReadingId = await t.run((ctx) =>
 		ctx.db.insert("readings", {
@@ -170,11 +170,14 @@ test("unreviewed destinations cannot create arbitrary Readings", async () => {
 	});
 	expect(await snapshot(t)).toEqual(before);
 	expect(
-		reviewedAlternatives({ ...lemma, canonicalForm: "unreviewed" }),
+		await inMemoryAuthoredCatalogPort().reviewedAlternatives({
+			...lemma,
+			canonicalForm: "unreviewed",
+		}),
 	).toEqual([]);
 });
 
-test("a stem determiner's forms stay inside its Lemma: diesem never reaches jenem", () => {
+test("a stem determiner's forms stay inside its Lemma: diesem never reaches jenem", async () => {
 	const dieser: Dumling.Lemma<"de", "Lexeme", "DET"> = {
 		unitKind: "Lemma",
 		language: "de",
@@ -193,7 +196,9 @@ test("a stem determiner's forms stay inside its Lemma: diesem never reaches jene
 	};
 	// Every form of dieser belongs to this one Reading Note; no alternative
 	// opens another Lemma's note.
-	expect(reviewedAlternatives(dieser)).toEqual([]);
+	expect(
+		await inMemoryAuthoredCatalogPort().reviewedAlternatives(dieser),
+	).toEqual([]);
 });
 
 /** The authored article cell `spelled` names for its Head's agreement (system ADR 0040). */
@@ -217,6 +222,7 @@ for (const [article, gender, spelled, canonical] of [
 ] as const) {
 	test(`noun composition immediately stores authored Knowledge for ${canonical}`, async () => {
 		const t = createTestConvex();
+		await seedAuthoredCatalog(t);
 		const reference = articleComponent(spelled, {
 			case: "Nom",
 			number: "Sing",
@@ -244,6 +250,7 @@ for (const [article, gender, spelled, canonical] of [
 
 test("authored article completion repairs empty entries and preserves existing Knowledge", async () => {
 	const t = createTestConvex();
+	await seedAuthoredCatalog(t);
 	const reference = articleComponent("der", {
 		case: "Dat",
 		number: "Sing",

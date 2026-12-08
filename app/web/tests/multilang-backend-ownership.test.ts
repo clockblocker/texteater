@@ -19,6 +19,7 @@ import {
 } from "../convex/modules/scroll/submission";
 import { withoutCitedReflexive } from "../server/citedReflexive";
 import { processFolio } from "../server/folioIntake";
+import { inMemoryAuthoredCatalogPort } from "../server/inMemoryAuthoredCatalog";
 import { analyzeParagraphs, type IntakeDumgen } from "../server/intakeAnalysis";
 import {
 	parseSupportedLemma,
@@ -431,7 +432,7 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 		expect(nlOutcome.status).toBe("committed");
 	});
 
-	test("language-dispatched helpers scope German-only behavior, support non-German presentation, and respect per-language layout order", () => {
+	test("language-dispatched helpers scope German-only behavior, support non-German presentation, and respect per-language layout order", async () => {
 		expect(withoutCitedReflexive("sich erinnern", "de")).toBe("erinnern");
 		expect(withoutCitedReflexive("sich erinnern", "he")).toBe(
 			"sich erinnern",
@@ -443,43 +444,47 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 		expect(withoutCitedReflexive("het zich gemakkelijk maken", "nl")).toBe(
 			"het gemakkelijk maken",
 		);
-		const nlFusionAttestation = presentAttestation({
-			unitKind: "Attestation",
-			surface: {
-				unitKind: "Surface",
-				language: "nl",
-				lemma: {
-					unitKind: "Lemma",
+		const catalog = inMemoryAuthoredCatalogPort();
+		const nlFusionAttestation = await presentAttestation(
+			{
+				unitKind: "Attestation",
+				surface: {
+					unitKind: "Surface",
 					language: "nl",
-					family: "Lexeme",
-					kind: "NOUN",
-					canonicalForm: "hondje",
-					coreFeatures: { gender: "Neut" },
-				},
-				normalizedSurface: "hondje",
-				spelling: { kind: "Canonical" },
-				surfaceFeatures: null,
-				inflectionalFeatures: { number: "Sing" },
-			},
-			members: [
-				{
-					attested: "'n",
-					orthography: "Fused",
-					fusion: {
-						spelling: "zo'n",
-						components: [
-							{ span: "zo", surface: "zo" },
-							{ span: "'n", surface: "een" },
-						],
+					lemma: {
+						unitKind: "Lemma",
+						language: "nl",
+						family: "Lexeme",
+						kind: "NOUN",
+						canonicalForm: "hondje",
+						coreFeatures: { gender: "Neut" },
 					},
-					component: 1,
+					normalizedSurface: "hondje",
+					spelling: { kind: "Canonical" },
+					surfaceFeatures: null,
+					inflectionalFeatures: { number: "Sing" },
 				},
-				{ attested: "hondje", orthography: "Standard" },
-			],
-			realizationCoverage: "Full",
-			articleEvidence: { kind: "Owned", member: 0 },
-			valencyEvidence: [],
-		});
+				members: [
+					{
+						attested: "'n",
+						orthography: "Fused",
+						fusion: {
+							spelling: "zo'n",
+							components: [
+								{ span: "zo", surface: "zo" },
+								{ span: "'n", surface: "een" },
+							],
+						},
+						component: 1,
+					},
+					{ attested: "hondje", orthography: "Standard" },
+				],
+				realizationCoverage: "Full",
+				articleEvidence: { kind: "Owned", member: 0 },
+				valencyEvidence: [],
+			},
+			catalog,
+		);
 		expect(nlFusionAttestation.fusions[0]?.oneLiner).toContain("zo + een");
 
 		expect(supportsLexicalReflexive("de")).toBe(true);
@@ -530,38 +535,41 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 				{ span: "בית", surface: "בית" },
 			],
 		};
-		const heAttestation = presentAttestation({
-			unitKind: "Attestation",
-			surface: {
-				unitKind: "Surface",
-				language: "he",
-				lemma: {
-					unitKind: "Lemma",
+		const heAttestation = await presentAttestation(
+			{
+				unitKind: "Attestation",
+				surface: {
+					unitKind: "Surface",
 					language: "he",
-					family: "Lexeme",
-					kind: "NOUN",
-					canonicalForm: "בית",
-					coreFeatures: { abbr: null, gender: "Masc" },
+					lemma: {
+						unitKind: "Lemma",
+						language: "he",
+						family: "Lexeme",
+						kind: "NOUN",
+						canonicalForm: "בית",
+						coreFeatures: { abbr: null, gender: "Masc" },
+					},
+					normalizedSurface: "בית",
+					spelling: { kind: "Canonical" },
+					surfaceFeatures: null,
+					inflectionalFeatures: {
+						number: "Sing",
+						definite: "Ind",
+					},
 				},
-				normalizedSurface: "בית",
-				spelling: { kind: "Canonical" },
-				surfaceFeatures: null,
-				inflectionalFeatures: {
-					number: "Sing",
-					definite: "Ind",
-				},
+				members: [
+					{
+						attested: "בית",
+						orthography: "Fused",
+						fusion: hebrewFusion,
+						component: 1,
+					},
+				],
+				realizationCoverage: "Full",
+				articleEvidence: null,
 			},
-			members: [
-				{
-					attested: "בית",
-					orthography: "Fused",
-					fusion: hebrewFusion,
-					component: 1,
-				},
-			],
-			realizationCoverage: "Full",
-			articleEvidence: null,
-		});
+			catalog,
+		);
 		expect(heAttestation.fusions[0]?.oneLiner).toBeNull();
 
 		expect(

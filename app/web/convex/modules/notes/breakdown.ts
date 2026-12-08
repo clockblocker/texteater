@@ -1,9 +1,6 @@
 import { isRecord } from "common-utils";
 import { type Infer, v } from "convex/values";
-import {
-	dutchMorphemePolicy,
-	germanMorphemePolicy,
-} from "dumcorpus/inventories";
+import { dutchMorphemePolicy, germanMorphemePolicy } from "dumcorpus/runtime";
 import type * as Dumling from "dumling/types";
 import { propagateMorphemes } from "dumrel";
 import type * as Dumrel from "dumrel/types";

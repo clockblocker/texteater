@@ -1,0 +1,176 @@
+import { describe, expect, test } from "bun:test";
+import {
+	authoredComponent,
+	germanArticleCell,
+	germanFusions,
+} from "dumcorpus/inventories";
+import type * as Dumling from "dumling/types";
+import { internal } from "../convex/_generated/api";
+import { convexAuthoredCatalogPort } from "../convex/model/authoredCatalog";
+import { inMemoryAuthoredCatalogPort } from "../server/inMemoryAuthoredCatalog";
+import { createTestConvex } from "./support/convex";
+
+const deErLemma: Dumling.Lemma<"de", "Lexeme", "PRON"> = {
+	unitKind: "Lemma",
+	language: "de",
+	family: "Lexeme",
+	kind: "PRON",
+	canonicalForm: "er",
+	coreFeatures: {
+		case: "Nom",
+		gender: "Masc",
+		number: "Sing",
+		person: "3",
+		polite: null,
+		poss: null,
+		pronType: "Prs",
+	},
+};
+
+const schweizSurface: Dumling.Surface<"de", "Lexeme", "PROPN"> = {
+	unitKind: "Surface",
+	language: "de",
+	lemma: {
+		unitKind: "Lemma",
+		language: "de",
+		family: "Lexeme",
+		kind: "PROPN",
+		canonicalForm: "Schweiz",
+		coreFeatures: {
+			article: "Definite",
+			gender: "Fem",
+		},
+	},
+	normalizedSurface: "Schweiz",
+	spelling: { kind: "Canonical" },
+	surfaceFeatures: null,
+	inflectionalFeatures: { case: "Dat", gender: "Fem", number: "Sing" },
+};
+
+describe("AuthoredCatalogPort & idempotent Convex sync (#1385)", () => {
+	test("syncAuthoredCatalog is idempotent by content hash and supports force re-sync", async () => {
+		const t = createTestConvex();
+		const first = await t.action(
+			internal.authoredCatalogSync.syncAuthoredCatalog,
+			{},
+		);
+		expect(first.synced).toBe(true);
+		expect(first.counts.readings).toBeGreaterThan(500);
+		expect(first.counts.fusions).toBeGreaterThan(30);
+		expect(first.counts.components).toBeGreaterThan(10);
+		expect(first.counts.alternatives).toBeGreaterThan(30);
+
+		const second = await t.action(
+			internal.authoredCatalogSync.syncAuthoredCatalog,
+			{},
+		);
+		expect(second.synced).toBe(false);
+		expect(second.contentHash).toBe(first.contentHash);
+
+		const forced = await t.action(
+			internal.authoredCatalogSync.syncAuthoredCatalog,
+			{ force: true },
+		);
+		expect(forced.synced).toBe(true);
+		expect(forced.contentHash).toBe(first.contentHash);
+	});
+
+	test("convexAuthoredCatalogPort matches inMemoryAuthoredCatalogPort across all port methods", async () => {
+		const t = createTestConvex();
+		await t.action(internal.authoredCatalogSync.syncAuthoredCatalog, {});
+		const mem = inMemoryAuthoredCatalogPort();
+
+		const derCell = germanArticleCell(
+			{ attested: "der", orthography: "Standard" },
+			{ case: "Nom", number: "Sing", gender: "Masc" },
+		);
+		if (!derCell) throw new Error("Expected reviewed der cell");
+		const derComponent = authoredComponent(derCell);
+
+		const imFusion = {
+			spelling: "im",
+			components: [
+				{ span: "i", surface: "in" },
+				{ span: "m", surface: "dem" },
+			],
+		};
+		const nlFusion = {
+			spelling: "zo'n",
+			components: [
+				{ span: "zo", surface: "zo" },
+				{ span: "'n", surface: "een" },
+			],
+		};
+
+		const [
+			dbReading,
+			memReading,
+			dbArticle,
+			memArticle,
+			dbDeFusion,
+			memDeFusion,
+			dbNlFusion,
+			memNlFusion,
+			dbClosedDet,
+			memClosedDet,
+			dbOpenNoun,
+			memOpenNoun,
+			dbComponent,
+			memComponent,
+			dbAlts,
+			memAlts,
+		] = await t.run(async (ctx) => {
+			const db = convexAuthoredCatalogPort(ctx);
+			return Promise.all([
+				db.authoredReading(derComponent.reading),
+				mem.authoredReading(derComponent.reading),
+				db.selectAuthoredArticle(derComponent.reading),
+				mem.selectAuthoredArticle(derComponent.reading),
+				db.fusionOneLiner("de", imFusion),
+				mem.fusionOneLiner("de", imFusion),
+				db.fusionOneLiner("nl", nlFusion),
+				mem.fusionOneLiner("nl", nlFusion),
+				db.closedRoute({
+					language: "de",
+					family: "Lexeme",
+					kind: "DET",
+				}),
+				mem.closedRoute({
+					language: "de",
+					family: "Lexeme",
+					kind: "DET",
+				}),
+				db.closedRoute({
+					language: "de",
+					family: "Lexeme",
+					kind: "NOUN",
+				}),
+				mem.closedRoute({
+					language: "de",
+					family: "Lexeme",
+					kind: "NOUN",
+				}),
+				db.deriveGrammaticalComponent(schweizSurface),
+				mem.deriveGrammaticalComponent(schweizSurface),
+				db.reviewedAlternatives(deErLemma),
+				mem.reviewedAlternatives(deErLemma),
+			]);
+		});
+
+		expect(dbReading).toEqual(memReading);
+		expect(dbArticle).toEqual(memArticle);
+		expect(dbDeFusion).toBe(memDeFusion);
+		expect(dbDeFusion).toBe(
+			germanFusions.find((f) => f.form === "im")?.oneLiner ?? "",
+		);
+		expect(dbNlFusion).toBe(memNlFusion);
+		expect(dbNlFusion).toContain("zo + een");
+		expect(dbClosedDet).toBe(memClosedDet);
+		expect(dbClosedDet).toBe(true);
+		expect(dbOpenNoun).toBe(memOpenNoun);
+		expect(dbOpenNoun).toBe(false);
+		expect(dbComponent).toEqual(memComponent);
+		expect(dbAlts).toEqual(memAlts);
+		expect(dbAlts.length).toBeGreaterThan(0);
+	});
+});

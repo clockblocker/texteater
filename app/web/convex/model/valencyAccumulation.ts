@@ -1,10 +1,10 @@
-import { authoredReading } from "dumcorpus/inventories";
 import { routeOf } from "dumling";
 import { allowedComplementKinds, selectKnowledge } from "dumrel";
 import { parseSupportedReading } from "../../server/operationalParsing";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { convexAuthoredCatalogPort } from "./authoredCatalog";
 import { readingValue } from "./occurrenceAttestations";
 
 /**
@@ -44,7 +44,10 @@ export async function scheduleValencyAccumulation(
 			q.eq("readingId", attestation.readingId),
 		)
 		.first();
-	if (first?._id === input.attestationId && !authoredReading(readingVal))
+	if (
+		first?._id === input.attestationId &&
+		!(await convexAuthoredCatalogPort(ctx).authoredReading(readingVal))
+	)
 		return;
 	await ctx.scheduler.runAfter(
 		0,

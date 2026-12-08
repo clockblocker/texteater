@@ -6,6 +6,7 @@ import {
 } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
+import { convexAuthoredCatalogPort } from "../../model/authoredCatalog";
 import {
 	lemmaValue,
 	loadOccurrenceAttestation,
@@ -231,7 +232,10 @@ async function loadAttestationRouteNote(
 			attestationId: occurrence.attestation._id,
 		},
 		source,
-		presented: presentAttestation(occurrence.publicAttestation),
+		presented: await presentAttestation(
+			occurrence.publicAttestation,
+			convexAuthoredCatalogPort(ctx),
+		),
 		surfaceTarget: {
 			kind: "Surface" as const,
 			language,

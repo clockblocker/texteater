@@ -1,6 +1,15 @@
 import { expect, test } from "bun:test";
 import { germanFusions } from "dumcorpus/inventories";
-import { germanFusionOneLiner } from "../convex/model/presentedDumling";
+import { inMemoryAuthoredCatalogPort } from "../server/inMemoryAuthoredCatalog";
+
+const catalog = inMemoryAuthoredCatalogPort();
+const germanFusionOneLiner = (fusion: {
+	readonly spelling: string;
+	readonly components: readonly {
+		readonly span: string;
+		readonly surface: string;
+	}[];
+}) => catalog.fusionOneLiner("de", fusion);
 
 const im = {
 	spelling: "im",
@@ -12,14 +21,14 @@ const im = {
 
 const reviewedIm = germanFusions.find(({ form }) => form === "im")?.oneLiner;
 
-test("a closed fusion shows dumcorpus's reviewed one-liner", () => {
+test("a closed fusion shows dumcorpus's reviewed one-liner", async () => {
 	expect(reviewedIm).toContain("Dativ");
-	expect(germanFusionOneLiner(im)).toBe(reviewedIm ?? "");
+	expect(await germanFusionOneLiner(im)).toBe(reviewedIm ?? "");
 });
 
-test("a sentence-initial closed fusion finds its entry case-folded", () => {
+test("a sentence-initial closed fusion finds its entry case-folded", async () => {
 	expect(
-		germanFusionOneLiner({
+		await germanFusionOneLiner({
 			spelling: "Im",
 			components: [
 				{ span: "I", surface: "in" },
@@ -29,9 +38,9 @@ test("a sentence-initial closed fusion finds its entry case-folded", () => {
 	).toBe(reviewedIm ?? "");
 });
 
-test("a clitic fusion keeps the line naming this Sentence's reading", () => {
+test("a clitic fusion keeps the line naming this Sentence's reading", async () => {
 	expect(
-		germanFusionOneLiner({
+		await germanFusionOneLiner({
 			spelling: "geht's",
 			components: [
 				{ span: "geht", surface: "geht" },
@@ -41,9 +50,9 @@ test("a clitic fusion keeps the line naming this Sentence's reading", () => {
 	).toBe("„geht's“ ist „geht es“.");
 });
 
-test("a fusion whose components differ from the entry keeps the built line", () => {
+test("a fusion whose components differ from the entry keeps the built line", async () => {
 	expect(
-		germanFusionOneLiner({
+		await germanFusionOneLiner({
 			spelling: "im",
 			components: [
 				{ span: "i", surface: "in" },
@@ -53,10 +62,10 @@ test("a fusion whose components differ from the entry keeps the built line", () 
 	).toBe("„im“ ist „in einem“.");
 });
 
-test("every closed fusion entry is found by its own form and components", () => {
+test("every closed fusion entry is found by its own form and components", async () => {
 	for (const entry of germanFusions)
 		expect(
-			germanFusionOneLiner({
+			await germanFusionOneLiner({
 				spelling: entry.form,
 				components: entry.components.map(({ span, surface }) => ({
 					span,

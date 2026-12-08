@@ -1,11 +1,10 @@
 import { v } from "convex/values";
-import { readingIdentityKey } from "../server/linguisticIdentity";
 import { parseSupportedReading } from "../server/operationalParsing";
 import { type MutationCtx, mutation } from "./_generated/server";
+import { convexAuthoredCatalogPort } from "./model/authoredCatalog";
 import { createDumdictTransaction } from "./model/dumdictTransaction";
 import { readingValue } from "./model/occurrenceAttestations";
 import { visitorError } from "./model/validators";
-import { reviewedAlternatives } from "./modules/notes/relations";
 
 async function destination(ctx: MutationCtx, readingKey: string) {
 	return (
@@ -29,9 +28,11 @@ export const followGrammaticalAlternative = mutation({
 		const lemma = reading ? await ctx.db.get(reading.lemmaId) : null;
 		if (!reading || !lemma) throw new Error("Reading not found.");
 		const source = parseSupportedReading(readingValue(reading, lemma));
-		const selected = reviewedAlternatives(source.lemma).find(
-			(alternative) =>
-				readingIdentityKey(alternative.reading) === readingKey,
+		const alternatives = await convexAuthoredCatalogPort(
+			ctx,
+		).reviewedAlternatives(source.lemma);
+		const selected = alternatives.find(
+			(alternative) => alternative.readingKey === readingKey,
 		);
 		if (!selected)
 			throw visitorError(

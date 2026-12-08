@@ -16,7 +16,6 @@
  * need, not every German affix, except the verb-forming suffixes, which
  * are the closed set the grammars give.
  */
-import type * as Dumrel from "dumrel/types";
 
 /** One affix: the letters it shows and its Morpheme Lemma's Canonical Form. */
 export type GermanAffix = {
@@ -225,22 +224,4 @@ export const germanCitationEndings: Readonly<
 	ADJ: [suffix("e")],
 };
 
-/**
- * German's Morphemic Breakdown policy for `dumrel`'s `propagateMorphemes`
- * (ADR 0051): the Kinds whose citation form, with no overt ending, ends in
- * the zero ending, because their paradigm has a slot for one (`Haus` =
- * `haus · ∅`). An indeclinable word gets no Ending, and a verb's citation
- * form always shows one, its letters linked to their Ending Lemma (`n` to
- * `-en`).
- */
-export const germanMorphemePolicy: Dumrel.MorphemePolicy = {
-	zeroEndingKinds: new Set(["NOUN", "PROPN", "ADJ", "DET", "PRON"]),
-	endings: new Map(
-		Object.values(germanCitationEndings).flatMap((endings) =>
-			(endings ?? []).map(({ spelled, canonicalForm }) => [
-				spelled,
-				canonicalForm,
-			]),
-		),
-	),
-};
+export { germanMorphemePolicy } from "../../morpheme-policies.js";

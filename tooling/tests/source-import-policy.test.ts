@@ -274,6 +274,7 @@ test("runtime code may load only dumcorpus/inventories, dumcorpus/inflection or 
 			"./adposition-cases": "./dist/adposition-cases.js",
 			"./inflection": "./dist/inflection.js",
 			"./inventories": "./dist/inventories.js",
+			"./runtime": "./dist/runtime.js",
 			"./types": "./dist/types.js",
 		},
 		kind: "battery",
@@ -301,6 +302,7 @@ test("runtime code may load only dumcorpus/inventories, dumcorpus/inflection or 
 		'import { inflectionPackFor } from "dumcorpus/inflection";\n';
 	const adpositionCases =
 		'import { frameAdpositionCaseIssues } from "dumcorpus/adposition-cases";\n';
+	const runtime = 'import { checkIfGrundform } from "dumcorpus/runtime";\n';
 	const types = 'import type { CitingPrompt } from "dumcorpus/types";\n';
 	const gold = 'import { loadSpecRecords } from "dumcorpus";\n';
 	for (const [workspace, path] of [
@@ -311,7 +313,7 @@ test("runtime code may load only dumcorpus/inventories, dumcorpus/inflection or 
 		await writeSource(
 			workspace,
 			path,
-			inventories + inflection + adpositionCases + types,
+			inventories + inflection + adpositionCases + runtime + types,
 		);
 	// Development and evaluation code may read the gold.
 	for (const [workspace, path] of [

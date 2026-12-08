@@ -3,7 +3,10 @@
 		"battery/dumcorpus/src/inflection.ts: exports germanAuthoredParadigm",
 		"battery/dumcorpus/src/inflection.ts: exports germanSelectionIssues",
 		"battery/dumcorpus/src/inflection.ts: types GermanVerbForm",
-		"battery/dumcorpus/src/inflection.ts: types GermanWordForm"
+		"battery/dumcorpus/src/inflection.ts: types GermanWordForm",
+		"battery/dumcorpus/src/inventories.ts: exports checkIfGrundform",
+		"battery/dumcorpus/src/inventories.ts: exports selectAuthoredArticle",
+		"battery/dumcorpus/src/inventories.ts: types GrammaticalComponent"
 	],
 	"battery/dumdict": [
 		"battery/dumdict/src/index.ts: exports ParsingError",

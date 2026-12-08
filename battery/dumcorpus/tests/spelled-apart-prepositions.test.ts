@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
+import { germanAdpositionEntry } from "../src/de/adposition-cases.js";
 import { loadSpecRecords } from "../src/index.js";
-import { germanAdpositionEntry } from "../src/inventories/de/adposition-cases.js";
 import { germanSpelledApartPrepositions } from "../src/inventories/de/spelled-apart-prepositions.js";
 
 const pairs = Object.entries(germanSpelledApartPrepositions);

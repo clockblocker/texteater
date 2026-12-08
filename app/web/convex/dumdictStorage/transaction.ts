@@ -1,8 +1,4 @@
 import {
-	deriveGrammaticalComponent,
-	type GrammaticalComponent,
-} from "dumcorpus/inventories";
-import {
 	impliedChangePreconditions,
 	makeSurfaceId,
 	ParsingError,
@@ -20,6 +16,10 @@ import {
 	type SupportedTargetLanguage,
 } from "../../shared/supported-target-language";
 import type { MutationCtx } from "../_generated/server";
+import {
+	type AuthoredGrammaticalComponent,
+	convexAuthoredCatalogPort,
+} from "../model/authoredCatalog";
 import { moveLinksToStoredLemma } from "../model/pendingLinks";
 import type { AnyRecord } from "../model/readingKnowledge";
 import {
@@ -134,7 +134,7 @@ async function applyCreateReading<L extends SupportedTargetLanguage>(
 	language: L,
 	options?: ApplyPlanOptions<L>,
 ): Promise<void> {
-	const entry = withAuthoredArticleKnowledge(change.entry);
+	const entry = await withAuthoredArticleKnowledge(ctx, change.entry);
 	// Stored and compared as Dumling parses it (ADR 0031).
 	const reading = parseUnitAs(entry.reading, "Reading", language);
 	const emojiDescription = emojiDescriptionOf(reading);
@@ -220,7 +220,10 @@ async function applyCreateOwnedSurface<L extends SupportedTargetLanguage>(
 	const surface = parseUnitAs(entry.surface, "Surface", language);
 	if (entry.id !== makeSurfaceId(surface.language, surface))
 		throw new Error("Surface Entry key does not match its current value");
-	const reference = deriveGrammaticalComponent(surface);
+	const reference =
+		await convexAuthoredCatalogPort(ctx).deriveGrammaticalComponent(
+			surface,
+		);
 	if (reference)
 		await materializeGrammaticalComponent(ctx, reference, options);
 	if (canonical && canonical.lemmaId !== storedLemma.canonical._id) {
@@ -454,7 +457,7 @@ export function applyDumdictPlanInTransaction(
 /** Materializes the grammatical component without creating another occurrence. */
 export async function materializeGrammaticalComponent(
 	ctx: MutationCtx,
-	reference: GrammaticalComponent,
+	reference: AuthoredGrammaticalComponent,
 	options?: ApplyPlanOptions,
 ) {
 	const { reading, surface } = reference;

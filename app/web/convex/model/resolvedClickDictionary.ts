@@ -1,5 +1,4 @@
 import type { Infer } from "convex/values";
-import { authoredReading } from "dumcorpus/inventories";
 import { makeSurfaceId } from "dumdict/planning";
 import {
 	emojiDescriptionOf,
@@ -10,6 +9,7 @@ import {
 	parseSupportedReading,
 } from "../../server/operationalParsing";
 import type { MutationCtx } from "../_generated/server";
+import { convexAuthoredCatalogPort } from "./authoredCatalog";
 import {
 	createDumdictTransaction,
 	type DumdictTransactionOutcome,
@@ -109,7 +109,8 @@ export async function staleNewReading(
 ): Promise<readonly string[] | undefined> {
 	const seen = args.readingCandidates;
 	if (args.readingDecision !== "New" || seen === undefined) return undefined;
-	if (authoredReading(args.reading)) return undefined;
+	if (await convexAuthoredCatalogPort(ctx).authoredReading(args.reading))
+		return undefined;
 	if (await findReadingByKey(ctx, args.readingKey)) return undefined;
 	const { lemma } = parseSupportedReading(args.reading);
 	const keyOf = (emojiDescription: string) =>

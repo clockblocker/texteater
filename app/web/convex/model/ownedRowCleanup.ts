@@ -154,6 +154,8 @@ export const READING_CLEANUP_EXEMPTIONS: Readonly<
 	resolutionSessions: "removed with their Sentence",
 	visitorEncounters:
 		"an Encounter's Reading is its Attestation's, so never pruned",
+	authoredCatalogReadings:
+		"static reference catalog synced from dumcorpus/inventories",
 };
 
 /**

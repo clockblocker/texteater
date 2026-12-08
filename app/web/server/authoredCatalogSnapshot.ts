@@ -1,0 +1,288 @@
+import { createHash } from "node:crypto";
+import { canonicalJson } from "common-utils";
+import {
+	authoredComponent,
+	authoredMembers,
+	closedRoute,
+	deriveGrammaticalComponent,
+	dutchFusions,
+	germanFusions,
+	selectGrammaticalAlternatives,
+} from "dumcorpus/inventories";
+import type * as Dumling from "dumling/types";
+import {
+	type AuthoredGrammaticalAlternative,
+	closedRouteKey,
+	definiteArticleComponentKey,
+	normalizeFusionForm,
+	SUBJECT_EXPLETIVE_ES_COMPONENT_KEY,
+} from "../convex/model/authoredCatalog";
+import { lemmaIdentityKey, readingIdentityKey } from "./linguisticIdentity";
+
+export type AuthoredCatalogReadingRow = {
+	readonly readingKey: string;
+	readonly lemmaKey: string;
+	readonly language: string;
+	readonly isArticle: boolean;
+	readonly reading: unknown;
+	readonly lemma: unknown;
+	readonly knowledge: unknown;
+};
+
+export type AuthoredCatalogFusionRow = {
+	readonly language: string;
+	readonly form: string;
+	readonly components: readonly string[];
+	readonly oneLiner: string;
+};
+
+export type AuthoredCatalogComponentRow = {
+	readonly componentKey: string;
+	readonly language: string;
+	readonly reading: unknown;
+	readonly surface: unknown;
+};
+
+export type AuthoredCatalogAlternativeRow = {
+	readonly lemmaKey: string;
+	readonly language: string;
+	readonly alternatives: readonly AuthoredGrammaticalAlternative[];
+};
+
+export type AuthoredCatalogSnapshot = {
+	readonly contentHash: string;
+	readonly closedRoutes: readonly string[];
+	readonly readings: readonly AuthoredCatalogReadingRow[];
+	readonly fusions: readonly AuthoredCatalogFusionRow[];
+	readonly components: readonly AuthoredCatalogComponentRow[];
+	readonly alternatives: readonly AuthoredCatalogAlternativeRow[];
+};
+
+const DEFINITE_ARTICLE_FORMS = new Set([
+	"der",
+	"die",
+	"das",
+	"dem",
+	"den",
+	"des",
+]);
+
+function readingNumber(reading: Dumling.Reading): string | null | undefined {
+	return (reading.lemma.coreFeatures as { number?: string | null }).number;
+}
+
+function buildAlternativesForLemma(
+	lemma: Dumling.Lemma<"de">,
+): readonly AuthoredGrammaticalAlternative[] {
+	if (lemma.family !== "Lexeme") return [];
+	if (lemma.kind === "PRON") {
+		return (["case", "person", "number"] as const).flatMap((feature) =>
+			selectGrammaticalAlternatives({
+				source: lemma,
+				vary: [feature],
+			}).map((reading) => ({
+				feature,
+				readingKey: readingIdentityKey(reading),
+				canonicalForm: reading.lemma.canonicalForm,
+				reading,
+			})),
+		);
+	}
+	if (lemma.kind === "DET") {
+		return (["case", "gender", "number"] as const).flatMap((feature) =>
+			selectGrammaticalAlternatives({
+				source: lemma,
+				vary: feature === "number" ? ["number", "gender"] : [feature],
+			})
+				.filter(
+					(reading) =>
+						feature !== "number" ||
+						readingNumber(reading) !== lemma.coreFeatures.number,
+				)
+				.map((reading) => ({
+					feature,
+					readingKey: readingIdentityKey(reading),
+					canonicalForm: reading.lemma.canonicalForm,
+					reading,
+				})),
+		);
+	}
+	return [];
+}
+
+function recordGermanMemberExtras(
+	deMember: Extract<
+		(typeof authoredMembers)[number],
+		{ readonly lemma: Dumling.Lemma<"de"> }
+	>,
+	lemmaKey: string,
+	isArticle: boolean,
+	componentByKey: Map<string, AuthoredCatalogComponentRow>,
+	seenAlternativeLemmas: Set<string>,
+	alternatives: AuthoredCatalogAlternativeRow[],
+): void {
+	if (isArticle && DEFINITE_ARTICLE_FORMS.has(deMember.lemma.canonicalForm)) {
+		const core: Readonly<Record<string, unknown>> =
+			deMember.lemma.coreFeatures;
+		const componentKey = definiteArticleComponentKey({
+			case: String(core.case),
+			number: String(core.number),
+			gender: typeof core.gender === "string" ? core.gender : null,
+		});
+		if (!componentByKey.has(componentKey)) {
+			const component = authoredComponent(deMember);
+			componentByKey.set(componentKey, {
+				componentKey,
+				language: "de",
+				reading: component.reading,
+				surface: component.surface,
+			});
+		}
+	}
+
+	if (
+		seenAlternativeLemmas.has(lemmaKey) ||
+		deMember.lemma.family !== "Lexeme" ||
+		(deMember.lemma.kind !== "PRON" && deMember.lemma.kind !== "DET")
+	) {
+		return;
+	}
+	seenAlternativeLemmas.add(lemmaKey);
+	const lemmaAlts = buildAlternativesForLemma(deMember.lemma);
+	if (lemmaAlts.length > 0) {
+		alternatives.push({
+			lemmaKey,
+			language: "de",
+			alternatives: lemmaAlts,
+		});
+	}
+}
+
+function buildSubjectExpletiveComponent(): AuthoredCatalogComponentRow | null {
+	const subjectExpletive = deriveGrammaticalComponent({
+		unitKind: "Surface",
+		language: "de",
+		lemma: {
+			unitKind: "Lemma",
+			language: "de",
+			family: "Lexeme",
+			kind: "VERB",
+			canonicalForm: "regnen",
+			coreFeatures: { hasSepPrefix: null },
+		},
+		normalizedSurface: "regnet",
+		spelling: { kind: "Canonical" },
+		surfaceFeatures: null,
+		inflectionalFeatures: {
+			finite: true,
+			expletive: "Subject",
+			mood: "Ind",
+			tense: "Pres",
+			person: "3",
+			number: "Sing",
+		},
+	} as unknown as Dumling.Surface);
+	if (!subjectExpletive) return null;
+	return {
+		componentKey: SUBJECT_EXPLETIVE_ES_COMPONENT_KEY,
+		language: "de",
+		reading: subjectExpletive.reading,
+		surface: subjectExpletive.surface,
+	};
+}
+
+let cachedSnapshot: AuthoredCatalogSnapshot | undefined;
+
+/**
+ * Builds the deterministic, hash-stamped snapshot of `dumcorpus/inventories`
+ * used to seed the Convex `authoredCatalog*` tables and back the in-memory
+ * `AuthoredCatalogPort` adapter. Node/test-only: never import from a V8
+ * Convex isolate.
+ */
+export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
+	if (cachedSnapshot) return cachedSnapshot;
+
+	const readings: AuthoredCatalogReadingRow[] = [];
+	const closedRouteSet = new Set<string>();
+	const componentByKey = new Map<string, AuthoredCatalogComponentRow>();
+	const seenAlternativeLemmas = new Set<string>();
+	const alternatives: AuthoredCatalogAlternativeRow[] = [];
+
+	for (const member of authoredMembers) {
+		const readingKey = readingIdentityKey(member.reading);
+		const lemmaKey = lemmaIdentityKey(member.lemma);
+		const isArticle =
+			member.lemma.kind === "DET" &&
+			"pronType" in member.lemma.coreFeatures &&
+			member.lemma.coreFeatures.pronType === "Art";
+
+		readings.push({
+			readingKey,
+			lemmaKey,
+			language: member.lemma.language,
+			isArticle,
+			reading: member.reading,
+			lemma: member.lemma,
+			knowledge: member.knowledge,
+		});
+
+		const route = {
+			language: member.lemma.language,
+			family: member.lemma.family,
+			kind: member.lemma.kind,
+		};
+		if (closedRoute(route)) closedRouteSet.add(closedRouteKey(route));
+
+		if (member.lemma.language === "de") {
+			recordGermanMemberExtras(
+				member as Extract<
+					typeof member,
+					{ readonly lemma: Dumling.Lemma<"de"> }
+				>,
+				lemmaKey,
+				isArticle,
+				componentByKey,
+				seenAlternativeLemmas,
+				alternatives,
+			);
+		}
+	}
+
+	const subjectExpletive = buildSubjectExpletiveComponent();
+	if (subjectExpletive) {
+		componentByKey.set(subjectExpletive.componentKey, subjectExpletive);
+	}
+
+	const fusions: AuthoredCatalogFusionRow[] = [
+		...germanFusions.map((entry) => ({
+			language: "de",
+			form: normalizeFusionForm("de", entry.form),
+			components: entry.components.map(({ surface }) => surface),
+			oneLiner: entry.oneLiner,
+		})),
+		...Object.entries(dutchFusions).map(([form, entry]) => ({
+			language: "nl",
+			form: normalizeFusionForm("nl", form),
+			components: entry.components.map(({ surface }) => surface),
+			oneLiner: entry.explanation,
+		})),
+	];
+
+	const closedRoutes = [...closedRouteSet].sort();
+	const components = [...componentByKey.values()].sort((a, b) =>
+		a.componentKey.localeCompare(b.componentKey),
+	);
+	const payload = {
+		closedRoutes,
+		readings,
+		fusions,
+		components,
+		alternatives,
+	};
+	const contentHash = createHash("sha256")
+		.update(canonicalJson(payload))
+		.digest("hex");
+
+	cachedSnapshot = { contentHash, ...payload };
+	return cachedSnapshot;
+}

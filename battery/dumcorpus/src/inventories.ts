@@ -33,12 +33,6 @@
  * ones its callers read.
  */
 
-export { checkIfGrundform } from "./grundform/check-if-grundform.js";
-export {
-	germanAttributiveEndings,
-	germanStemCitations,
-	isGermanAttributiveForm,
-} from "./inventories/de/adjective-declension.js";
 export {
 	type GermanAdpositionCases,
 	type GermanAdpositionPosition,
@@ -46,7 +40,13 @@ export {
 	germanAdpositionEntry,
 	germanCircumpositions,
 	germanGovernablePrepositions,
-} from "./inventories/de/adposition-cases.js";
+} from "./de/adposition-cases.js";
+export { checkIfGrundform } from "./grundform/check-if-grundform.js";
+export {
+	germanAttributiveEndings,
+	germanStemCitations,
+	isGermanAttributiveForm,
+} from "./inventories/de/adjective-declension.js";
 export {
 	type GermanAdverbShorthandSeries,
 	germanAdverbShorthands,

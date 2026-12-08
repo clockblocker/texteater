@@ -1,8 +1,8 @@
 import { canonicalJson, isRecord } from "common-utils";
-import { authoredReading, selectAuthoredArticle } from "dumcorpus/inventories";
 import type { ReadingEntry } from "dumdict/planning";
 import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
 import type { MutationCtx } from "../_generated/server";
+import { convexAuthoredCatalogPort } from "../model/authoredCatalog";
 import { type AnyRecord, requireRecord } from "../model/readingKnowledge";
 import { replaceAccumulatedKnowledge } from "../model/shadows";
 import { findReading, withoutSemanticRelationTargets } from "./storage";
@@ -16,7 +16,8 @@ export async function completeAuthoredComponentKnowledge(
 	reading: unknown,
 	options: { readonly inspectRequestId?: string } = {},
 ) {
-	const authored = authoredReading(reading);
+	const authored =
+		await convexAuthoredCatalogPort(ctx).authoredReading(reading);
 	if (!authored) return false;
 	const stored = await findReading(ctx, authored.reading);
 	if (!stored) return false;
@@ -58,10 +59,12 @@ function optionalRecord(value: unknown): AnyRecord | null {
 }
 
 /** A reviewed article's Reading Entry starts with its authored Knowledge. */
-export function withAuthoredArticleKnowledge<
+export async function withAuthoredArticleKnowledge<
 	L extends SupportedTargetLanguage = SupportedTargetLanguage,
->(entry: ReadingEntry<L>): ReadingEntry<L> {
-	const authored = selectAuthoredArticle(entry.reading);
+>(ctx: MutationCtx, entry: ReadingEntry<L>): Promise<ReadingEntry<L>> {
+	const authored = await convexAuthoredCatalogPort(ctx).selectAuthoredArticle(
+		entry.reading,
+	);
 	if (!authored) return entry;
 	return {
 		...entry,

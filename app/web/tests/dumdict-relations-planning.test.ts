@@ -14,6 +14,7 @@ import {
 	lemmaIdentityKey,
 	readingIdentityKey,
 } from "../server/linguisticIdentity";
+import { seedAuthoredCatalog } from "./support/authored-catalog";
 import {
 	commitInTransaction,
 	gehenLemma,
@@ -291,6 +292,7 @@ describe("tf-demo Dumdict relation planning", () => {
 
 	test("applies a Reading patch again when an earlier change rewrote the entry the preflight patched", async () => {
 		const { t } = await seededDictionary();
+		await seedAuthoredCatalog(t);
 		const gebenLemma = { ...gehenLemma, canonicalForm: "geben" } as const;
 		const gibt = {
 			...surface("es gibt"),

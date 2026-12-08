@@ -8,6 +8,7 @@ import {
 	lemmaIdentityKey,
 	readingIdentityKey,
 } from "../server/linguisticIdentity";
+import { seedAuthoredCatalog } from "./support/authored-catalog";
 import { createTestConvex, type TestConvexDb } from "./support/convex";
 import {
 	bankOccurrenceCommit,
@@ -107,6 +108,7 @@ test("subject es materializes its exact Reading and Knowledge while retaining on
 		},
 	} as const;
 	const t = createTestConvex();
+	await seedAuthoredCatalog(t);
 	const { selection, guard, segmentIds } = await selectIn(t, [
 		"Es",
 		" ",
@@ -165,6 +167,7 @@ test("subject es materializes its exact Reading and Knowledge while retaining on
 
 test("an exact authored Reading publishes its authored Knowledge at commit and asks for no Knowledge run", async () => {
 	const t = createTestConvex();
+	await seedAuthoredCatalog(t);
 	const { selection, guard } = await selectIn(t, ["ich"]);
 	const [authored] = authoredFor({
 		unitKind: "Lemma",

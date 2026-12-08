@@ -10,6 +10,7 @@
 	"scripts": {
 		"build": "turbo run build:package",
 		"build:package": "bun ../../tooling/manifest-policy.ts package && vite build",
+		"catalog:sync": "CONVEX_AGENT_MODE=anonymous convex run authoredCatalogSync:syncAuthoredCatalog",
 		"check": "bun ../../tooling/check-package-types.ts",
 		"env:sync": "sh tooling/sync-convex-env.sh",
 		"dev": "turbo run dev:package",

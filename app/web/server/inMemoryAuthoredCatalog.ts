@@ -1,0 +1,98 @@
+import {
+	type AuthoredCatalogPort,
+	type AuthoredGrammaticalComponent,
+	closedRouteKey,
+	formatFusionFallback,
+	grammaticalComponentKey,
+	normalizeFusionForm,
+} from "../convex/model/authoredCatalog";
+import { buildAuthoredCatalogSnapshot } from "./authoredCatalogSnapshot";
+import { lemmaIdentityKey, readingIdentityKey } from "./linguisticIdentity";
+
+/**
+ * In-memory `AuthoredCatalogPort` backed directly by `dumcorpus/inventories`.
+ * Intended for offline tools, `"use node"` actions, and unit tests. Never
+ * import from a V8 Convex isolate.
+ */
+export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
+	const snapshot = buildAuthoredCatalogSnapshot();
+	const byReadingKey = new Map(
+		snapshot.readings.map((row) => [row.readingKey, row] as const),
+	);
+	const fusionsByKey = new Map<string, (typeof snapshot.fusions)[number][]>();
+	for (const row of snapshot.fusions) {
+		const key = `${row.language}:${row.form}`;
+		const bucket = fusionsByKey.get(key);
+		if (bucket) bucket.push(row);
+		else fusionsByKey.set(key, [row]);
+	}
+	const componentsByKey = new Map(
+		snapshot.components.map((row) => [row.componentKey, row] as const),
+	);
+	const alternativesByLemmaKey = new Map(
+		snapshot.alternatives.map(
+			(row) => [row.lemmaKey, row.alternatives] as const,
+		),
+	);
+	const closedRoutes = new Set(snapshot.closedRoutes);
+
+	return {
+		async authoredReading(reading) {
+			try {
+				return byReadingKey.get(readingIdentityKey(reading)) ?? null;
+			} catch {
+				return null;
+			}
+		},
+		async selectAuthoredArticle(reading) {
+			const found = await this.authoredReading(reading);
+			return found?.isArticle ? found : null;
+		},
+		async fusionOneLiner(language, fusion) {
+			const form = normalizeFusionForm(language, fusion.spelling);
+			const rows = fusionsByKey.get(`${language}:${form}`) ?? [];
+			const match = rows.find(
+				(row) =>
+					row.components.length === fusion.components.length &&
+					row.components.every(
+						(surface, index) =>
+							fusion.components[index]?.surface === surface,
+					),
+			);
+			return match
+				? match.oneLiner
+				: formatFusionFallback(language, fusion);
+		},
+		async closedRoute(route) {
+			return closedRoutes.has(closedRouteKey(route));
+		},
+		async deriveGrammaticalComponent(surface) {
+			const key = grammaticalComponentKey(surface);
+			if (!key) return null;
+			const row = componentsByKey.get(key);
+			if (!row) {
+				if (key.startsWith("de:det:"))
+					throw new Error("Missing reviewed definite article cell.");
+				return null;
+			}
+			return {
+				surface: structuredClone(
+					row.surface,
+				) as AuthoredGrammaticalComponent["surface"],
+				reading: structuredClone(
+					row.reading,
+				) as AuthoredGrammaticalComponent["reading"],
+			};
+		},
+		async reviewedAlternatives(lemma) {
+			if (lemma.family !== "Lexeme") return [];
+			try {
+				return (
+					alternativesByLemmaKey.get(lemmaIdentityKey(lemma)) ?? []
+				);
+			} catch {
+				return [];
+			}
+		},
+	};
+}

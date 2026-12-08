@@ -1,9 +1,9 @@
-import { authoredReading } from "dumcorpus/inventories";
 import { translationLanguageValues } from "dumrel";
 import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { loadKnowledgeSettings } from "../knowledgeSettings";
+import { convexAuthoredCatalogPort } from "./authoredCatalog";
 import { readingValue } from "./occurrenceAttestations";
 
 /**
@@ -35,7 +35,9 @@ export async function scheduleTranslationAccumulation(
 		if (
 			!reading ||
 			!lemma ||
-			!authoredReading(readingValue(reading, lemma))
+			!(await convexAuthoredCatalogPort(ctx).authoredReading(
+				readingValue(reading, lemma),
+			))
 		)
 			return;
 	}

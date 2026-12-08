@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { presentAttestation } from "../convex/model/presentedDumling";
+import { presentSurface } from "../convex/model/presentedDumling";
+import { parseUnitAs } from "../server/operationalParsing";
 import {
 	attestationCaption,
 	type Caption,
@@ -65,7 +66,12 @@ function gold(id: string, attested: string) {
 	);
 	if (!target?.attestation)
 		throw new Error(`${id} has no target attesting ${attested}.`);
-	const presented = presentAttestation(target.attestation);
+	const parsed = parseUnitAs(target.attestation, "Attestation");
+	const surface = presentSurface(parsed.surface);
+	const presented = {
+		members: parsed.members,
+		surface,
+	};
 	return {
 		presented,
 		attestation: {

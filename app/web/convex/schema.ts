@@ -1,4 +1,5 @@
 import { defineSchema } from "convex/server";
+import { authoredCatalogTables } from "./model/tables/authoredCatalog";
 import { dictionaryTables } from "./model/tables/dictionary";
 import { explanationTables } from "./model/tables/explanations";
 import { inspectionTables } from "./model/tables/inspection";
@@ -12,6 +13,7 @@ import { visitorTables } from "./model/tables/visitors";
 
 /** Each domain's tables live in `model/tables/`; this composes them. */
 export default defineSchema({
+	...authoredCatalogTables,
 	...inspectionTables,
 	...scrollTables,
 	...dictionaryTables,

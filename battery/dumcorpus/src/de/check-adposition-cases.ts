@@ -3,7 +3,7 @@ import type * as Dumrel from "dumrel/types";
 import {
 	germanAdpositionAllowedCases,
 	germanAdpositionEntry,
-} from "../inventories/de/adposition-cases.js";
+} from "./adposition-cases.js";
 
 /**
  * An adposition the ADP Case Table does not list, or a case it does not

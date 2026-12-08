@@ -1,6 +1,5 @@
 import { isRecord } from "common-utils";
 import { type Infer, v } from "convex/values";
-import { selectGrammaticalAlternatives } from "dumcorpus/inventories";
 import type * as Dumling from "dumling/types";
 import { parseReadingKnowledge, projectSources } from "dumrel";
 import type * as Dumrel from "dumrel/types";
@@ -9,12 +8,10 @@ import {
 	readingIdentityKey,
 } from "../../../server/linguisticIdentity";
 import type { ReflexiveSlot } from "../../../shared/reflexive-slot";
-import {
-	isSupportedTargetLanguage,
-	type SupportedTargetLanguage,
-} from "../../../shared/supported-target-language";
+import { isSupportedTargetLanguage } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
+import { convexAuthoredCatalogPort } from "../../model/authoredCatalog";
 import {
 	MAX_STRUCTURAL_REFERENCES_PER_READING,
 	shadowIsCompatible,
@@ -424,55 +421,14 @@ export async function loadGrammaticalAlternatives(
 		lemmaDoc = await ctx.db.get(source.lemmaId);
 	}
 	if (!lemmaDoc || !isSupportedTargetLanguage(lemmaDoc.language)) return [];
-	return reviewedAlternatives(parseStoredLemma(lemmaDoc)).map(
-		({ feature, reading }) => ({
-			feature,
-			readingKey: readingIdentityKey(reading),
-			canonicalForm: reading.lemma.canonicalForm,
-		}),
-	);
-}
-/**
- * The Paradigm Cells a learner can step to from a reviewed pillar pronoun or
- * article. A stem Lemma (dieser, mein) has none: all its forms are Surfaces
- * of this one Reading, so navigation never leaves it.
- */
-export function reviewedAlternatives(
-	lemma: Dumling.Lemma<SupportedTargetLanguage>,
-) {
-	if (lemma.family !== "Lexeme") return [];
-	if (lemma.language === "de") return germanReviewedAlternatives(lemma);
-	return [];
-}
-
-function germanReviewedAlternatives(lemma: Dumling.Lemma<"de">) {
-	if (lemma.family !== "Lexeme") return [];
-	if (lemma.kind === "PRON")
-		return (["case", "person", "number"] as const).flatMap((feature) =>
-			selectGrammaticalAlternatives({
-				source: lemma,
-				vary: [feature],
-			}).map((reading) => ({ feature, reading })),
-		);
-	if (lemma.kind === "DET")
-		// German plural cells have no gender, so a number step also frees gender;
-		// only the cells that change number belong to that step.
-		return (["case", "gender", "number"] as const).flatMap((feature) =>
-			selectGrammaticalAlternatives({
-				source: lemma,
-				vary: feature === "number" ? ["number", "gender"] : [feature],
-			})
-				.filter(
-					(reading) =>
-						feature !== "number" ||
-						readingNumber(reading) !== lemma.coreFeatures.number,
-				)
-				.map((reading) => ({ feature, reading })),
-		);
-	return [];
-}
-function readingNumber(reading: Dumling.Reading<SupportedTargetLanguage>) {
-	return (reading.lemma.coreFeatures as { number?: string | null }).number;
+	const alternatives = await convexAuthoredCatalogPort(
+		ctx,
+	).reviewedAlternatives(parseStoredLemma(lemmaDoc));
+	return alternatives.map(({ feature, readingKey, canonicalForm }) => ({
+		feature,
+		readingKey,
+		canonicalForm,
+	}));
 }
 
 export type PresentedRelations =

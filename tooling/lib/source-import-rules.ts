@@ -201,6 +201,7 @@ export const runtimeCorpusEntries = new Set([
 	"dumcorpus/inventories",
 	"dumcorpus/inflection",
 	"dumcorpus/adposition-cases",
+	"dumcorpus/runtime",
 ]);
 const runtimeCorpusConsumers = [
 	/^battery\/dumdict\/src\//,

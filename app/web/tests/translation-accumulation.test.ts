@@ -11,6 +11,7 @@ import {
 	readingIdentityKey,
 } from "../server/linguisticIdentity";
 import type { TranslationAccumulator } from "../server/translationAccumulation";
+import { seedAuthoredCatalog } from "./support/authored-catalog";
 import {
 	actionContext,
 	createTestConvex,
@@ -195,6 +196,7 @@ test("a later occurrence asks for accumulation in the Visitor's languages; a gen
 
 test("an authored Reading's first occurrence asks for accumulation too (ADR 0047)", async () => {
 	const t = createTestConvex();
+	await seedAuthoredCatalog(t);
 	expect(authoredReading(DURCH)).toBeDefined();
 	const { attestationIds } = await seedReading(t, DURCH, {}, 1);
 	const [first] = attestationIds;

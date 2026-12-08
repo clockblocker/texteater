@@ -233,7 +233,7 @@ export async function advancePreflightState<L extends SupportedTargetLanguage>(
 			throw hostGraphOwnsRemovals();
 		case "createReading": {
 			assertNoAttestations(change.entry.attestationLinks);
-			const entry = withAuthoredArticleKnowledge(change.entry);
+			const entry = await withAuthoredArticleKnowledge(ctx, change.entry);
 			const key = readingIdentityKey(entry.reading);
 			shadow.readings.set(key, true);
 			shadow.readingEntries.set(key, structuredClone(entry));

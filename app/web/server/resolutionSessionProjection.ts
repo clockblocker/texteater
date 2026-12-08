@@ -1,4 +1,4 @@
-import { checkIfGrundform } from "dumcorpus/inventories";
+import { checkIfGrundform } from "dumcorpus/runtime";
 import type { JudgedGrammar } from "dumgen";
 import type * as Dumling from "dumling/types";
 import type { SupportedTargetLanguage } from "../shared/supported-target-language";

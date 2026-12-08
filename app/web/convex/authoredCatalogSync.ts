@@ -1,0 +1,155 @@
+"use node";
+
+import { v } from "convex/values";
+import { buildAuthoredCatalogSnapshot } from "../server/authoredCatalogSnapshot";
+import { internal } from "./_generated/api";
+import { internalAction } from "./_generated/server";
+
+const INSERT_BATCH_SIZE = 100;
+
+function chunks<T>(items: readonly T[], size: number): T[][] {
+	const result: T[][] = [];
+	for (let index = 0; index < items.length; index += size) {
+		result.push(items.slice(index, index + size));
+	}
+	return result;
+}
+
+type SyncAuthoredCatalogResult = {
+	readonly synced: boolean;
+	readonly contentHash: string;
+	readonly counts: {
+		readonly readings: number;
+		readonly fusions: number;
+		readonly components: number;
+		readonly alternatives: number;
+	};
+};
+
+/**
+ * Idempotent `"use node"` action that syncs the reviewed Authored Catalog
+ * from `dumcorpus/inventories` into Convex's indexed `authoredCatalog*`
+ * tables (#1385). Stamped with a SHA-256 content hash so repeated runs are a
+ * single indexed metadata read and a no-op when already current.
+ */
+export const syncAuthoredCatalog = internalAction({
+	args: { force: v.optional(v.boolean()) },
+	returns: v.object({
+		synced: v.boolean(),
+		contentHash: v.string(),
+		counts: v.object({
+			readings: v.number(),
+			fusions: v.number(),
+			components: v.number(),
+			alternatives: v.number(),
+		}),
+	}),
+	handler: async (ctx, { force }): Promise<SyncAuthoredCatalogResult> => {
+		const snapshot = buildAuthoredCatalogSnapshot();
+		const counts = {
+			readings: snapshot.readings.length,
+			fusions: snapshot.fusions.length,
+			components: snapshot.components.length,
+			alternatives: snapshot.alternatives.length,
+		};
+		const existing: { contentHash: string; syncedAt: number } | null =
+			await ctx.runQuery(
+				internal.authoredCatalogMutations.getCatalogMeta,
+				{},
+			);
+		if (!force && existing?.contentHash === snapshot.contentHash) {
+			return {
+				synced: false,
+				contentHash: snapshot.contentHash,
+				counts,
+			};
+		}
+
+		for (const table of [
+			"authoredCatalogReadings",
+			"authoredCatalogFusions",
+			"authoredCatalogComponents",
+			"authoredCatalogAlternatives",
+		] as const) {
+			for (;;) {
+				const { hasMore } = await ctx.runMutation(
+					internal.authoredCatalogMutations.clearCatalogTableBatch,
+					{ table },
+				);
+				if (!hasMore) break;
+			}
+		}
+
+		for (const batch of chunks(snapshot.readings, INSERT_BATCH_SIZE)) {
+			await ctx.runMutation(
+				internal.authoredCatalogMutations.insertReadingsBatch,
+				{
+					rows: batch.map((row) => ({
+						readingKey: row.readingKey,
+						lemmaKey: row.lemmaKey,
+						language: row.language,
+						isArticle: row.isArticle,
+						readingJson: JSON.stringify(row.reading),
+						lemmaJson: JSON.stringify(row.lemma),
+						knowledgeJson: JSON.stringify(row.knowledge),
+					})),
+				},
+			);
+		}
+		for (const batch of chunks(snapshot.fusions, INSERT_BATCH_SIZE)) {
+			await ctx.runMutation(
+				internal.authoredCatalogMutations.insertFusionsBatch,
+				{
+					rows: batch.map((row) => ({
+						...row,
+						components: [...row.components],
+					})),
+				},
+			);
+		}
+		for (const batch of chunks(snapshot.components, INSERT_BATCH_SIZE)) {
+			await ctx.runMutation(
+				internal.authoredCatalogMutations.insertComponentsBatch,
+				{
+					rows: batch.map((row) => ({
+						componentKey: row.componentKey,
+						language: row.language,
+						readingJson: JSON.stringify(row.reading),
+						surfaceJson: JSON.stringify(row.surface),
+					})),
+				},
+			);
+		}
+		for (const batch of chunks(snapshot.alternatives, INSERT_BATCH_SIZE)) {
+			await ctx.runMutation(
+				internal.authoredCatalogMutations.insertAlternativesBatch,
+				{
+					rows: batch.map((row) => ({
+						lemmaKey: row.lemmaKey,
+						language: row.language,
+						alternatives: row.alternatives.map((alt) => ({
+							feature: alt.feature,
+							readingKey: alt.readingKey,
+							canonicalForm: alt.canonicalForm,
+							readingJson: JSON.stringify(alt.reading),
+						})),
+					})),
+				},
+			);
+		}
+
+		await ctx.runMutation(
+			internal.authoredCatalogMutations.commitCatalogMeta,
+			{
+				contentHash: snapshot.contentHash,
+				closedRoutes: [...snapshot.closedRoutes],
+			},
+		);
+
+		return {
+			synced: true,
+			contentHash: snapshot.contentHash,
+			counts,
+		};
+	},
+});

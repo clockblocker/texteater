@@ -1,7 +1,7 @@
 import {
 	dutchCorePrepositions,
 	germanAdpositionEntry,
-} from "dumcorpus/inventories";
+} from "dumcorpus/runtime";
 import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 
 /**

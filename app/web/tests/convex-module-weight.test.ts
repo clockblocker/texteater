@@ -9,19 +9,21 @@ import { build } from "esbuild";
  * weight structural rather than accidental:
  *
  * - No isolate module may reach the generation runtime (Effect, promptsmith or
- *   Dumgen's segmenter). Only "use node" actions load those.
- * - Bytes from the Dum packages are budgeted separately from the rest, because
- *   the reviewed authored catalog behind `dumcorpus/inventories` is data the
- *   dictionary transaction needs and dominates that share on its own.
+ *   Dumgen's segmenter) or the authored inventory catalog (`dumcorpus/inventories`).
+ *   Only "use node" actions load those; isolates read authored catalog data
+ *   from indexed Convex tables via `AuthoredCatalogPort` (#1385).
+ * - Bytes from the Dum packages are budgeted separately from the rest and stay
+ *   O(1) with respect to authored inventories.
  */
-// Budgeted for 4 language packs (de, en, he, nl) in Dum validation + authored inventories.
-const MAX_DUM_PACKAGE_BYTES = 1168 * 1024;
+// Budgeted for 4 language packs (de, en, he, nl) in Dum validation + pure runtime helpers (no inventories).
+const MAX_DUM_PACKAGE_BYTES = 800 * 1024;
 const MAX_OTHER_BYTES = 640 * 1024;
 const FORBIDDEN_INPUTS = [
 	/node_modules\/effect\//,
 	/node_modules\/promptsmith\//,
 	/battery\/promptsmith\//,
 	/\/dumgen\/(?:dist|src)\//,
+	/\/dumcorpus\/(?:dist|src)\/inventories\b/,
 	/\/zod\//,
 ];
 const DUM_PACKAGE_INPUT =

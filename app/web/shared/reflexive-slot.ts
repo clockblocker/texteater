@@ -1,4 +1,4 @@
-import { reflexiveMarker } from "dumcorpus/inventories";
+import { reflexiveMarker } from "dumcorpus/runtime";
 
 /**
  * A Reading's lexical reflexive, read from its accumulated Valency Patterns
