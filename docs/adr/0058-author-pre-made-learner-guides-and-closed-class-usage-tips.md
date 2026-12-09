@@ -37,8 +37,10 @@ Japanese).
   tables so V8 isolates never import `dumcorpus/guides` or
   `dumcorpus/inventories`
   ([ADR 0025](./0025-publish-transaction-side-entry-points-for-dum-packages.md)).
-  Each language targets the top ~15–20 recurring non-obvious traps in v1
-  (~35–55 at maturity) plus Linkable Concept Guides referenced by Layer 3.
+  Each language targets the top ~15–20 recurring non-obvious proactive traps in
+  v1 (~35–55 at maturity) plus `anchors: []` Linkable Concept Guides and
+  Category Hubs organized into the interlinked Grammar Reference Graph
+  ([ADR 0060](./0060-build-interlinked-grammar-reference-graph.md)).
 - **Layer 3 (On-Demand LLM):** `explain.usage` acts as the Sentence Tutor for
   governed-dependent clicks, zero-copulas, and long-tail syntax. It deep-links
   curated Guide IDs, resurfaces previously dismissed Guides at $0, logs
@@ -128,12 +130,15 @@ Each example preserves orthographic fidelity across scripts:
   [web ADR 0011](../../app/web/docs/adr/0011-tell-a-clicks-story-in-its-deck.md)),
   the Tail candidate falls back to the front Card's single cue slot.
 - **Split Mastery Decay:** Exposure increments at most once per distinct
-  Scroll. An unopened guide (`timesOpened === 0`) is never silently hidden.
-  Complete Card-level hiding (leaving the guide reachable only in Sheet form)
-  applies solely to A1 `Orthography` guides; dismissed `LexicalUsage` and
-  `Grammar` guides collapse to a zero-height muted info icon in Card chrome so
-  the learner can always reopen them directly or via $0 `explain.usage`
-  resurfacing.
+  Scroll and applies only to anchored proactive guides (`anchors.length > 0`).
+  An unopened guide (`timesOpened === 0`) is never silently hidden. Complete
+  Card-level hiding (leaving the guide reachable only in Sheet form) applies
+  solely to A1 `Orthography` guides; dismissed `LexicalUsage` and `Grammar`
+  guides collapse to a zero-height muted info icon in Card chrome so the
+  learner can always reopen them directly or via $0 `explain.usage`
+  resurfacing. Proactive dismissal, `Suppress`, and `supersedes` never hide or
+  disable passive Grammar Reference navigation
+  ([ADR 0060](./0060-build-interlinked-grammar-reference-graph.md)).
 
 ## Considered Options
 
