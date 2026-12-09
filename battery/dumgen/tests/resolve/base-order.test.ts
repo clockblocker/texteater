@@ -104,3 +104,84 @@ test("an imperative, and a Canonical Form whose last word is no verb, keep their
 		}),
 	).toBe("fror wie ein Schneider");
 });
+
+test("periphrastic würde, haben zu, sein zu and sein am keep subordinate order in main and subordinate clauses", () => {
+	expect(
+		form("kommen", "würde kommen", {
+			features: { mood: "Sub", tense: "Past" },
+			aux: ["würde"],
+		}),
+	).toBe("kommen würde");
+	expect(
+		form("kommen", "kommen würde", {
+			features: { mood: "Sub", tense: "Past" },
+			aux: ["würde"],
+		}),
+	).toBe("kommen würde");
+	expect(
+		form("mit zu tun haben", "würde damit zu tun haben", {
+			locution: true,
+			features: { mood: "Sub", tense: "Past" },
+			aux: ["würde"],
+		}),
+	).toBe("mit zu tun haben würde");
+	expect(
+		form("mit zu tun haben", "damit zu tun haben würde", {
+			locution: true,
+			features: { mood: "Sub", tense: "Past" },
+			aux: ["würde"],
+		}),
+	).toBe("mit zu tun haben würde");
+	expect(
+		form("reparieren", "würde repariert werden", {
+			features: {
+				mood: "Sub",
+				tense: "Past",
+				voice: "Pass",
+				passive: "Process",
+			},
+			aux: ["würde", "werden"],
+		}),
+	).toBe("repariert werden würde");
+	expect(
+		form("reparieren", "repariert werden würde", {
+			features: {
+				mood: "Sub",
+				tense: "Past",
+				voice: "Pass",
+				passive: "Process",
+			},
+			aux: ["würde", "werden"],
+		}),
+	).toBe("repariert werden würde");
+	expect(form("arbeiten", "hat zu arbeiten", { aux: ["hat"] })).toBe(
+		"zu arbeiten hat",
+	);
+	expect(form("arbeiten", "zu arbeiten hat", { aux: ["hat"] })).toBe(
+		"zu arbeiten hat",
+	);
+	expect(form("arbeiten", "haben zu arbeiten", { aux: ["haben"] })).toBe(
+		"zu arbeiten haben",
+	);
+	expect(form("arbeiten", "zu arbeiten haben", { aux: ["haben"] })).toBe(
+		"zu arbeiten haben",
+	);
+	expect(form("erledigen", "ist zu erledigen", { aux: ["ist"] })).toBe(
+		"zu erledigen ist",
+	);
+	expect(form("erledigen", "zu erledigen ist", { aux: ["ist"] })).toBe(
+		"zu erledigen ist",
+	);
+	expect(form("arbeiten", "bin am Arbeiten", { aux: ["bin"] })).toBe(
+		"am Arbeiten bin",
+	);
+	expect(form("arbeiten", "am Arbeiten bin", { aux: ["bin"] })).toBe(
+		"am Arbeiten bin",
+	);
+	expect(
+		form("reparieren", "haben reparieren lassen", {
+			features: { perfect: "Yes", voice: "Cau" },
+			aux: ["haben", "lassen"],
+		}),
+	).toBe("haben reparieren lassen");
+});

@@ -45,7 +45,10 @@ import {
 } from "@/views/youtube-player-dock";
 import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { paneChapterMenuAtom } from "@/workspace/compass/pane-header-meta";
-import { useGroundPlace } from "@/workspace/workspace-controller";
+import {
+	useGroundPlace,
+	useWorkspaceInteraction,
+} from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
 import {
@@ -80,6 +83,7 @@ const MISSING_SOURCE_CONTEXT_NOTICE =
 
 export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 	const visitorId = useAnonymousVisitorId();
+	const { follow } = useWorkspaceInteraction();
 	const [notice, setNotice] = useState<string | null>(null);
 	const [segmentationError, setSegmentationError] = useState<string | null>(
 		null,
@@ -273,11 +277,16 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 	}
 
 	return (
-		<PronounExplainer scrollId={scrollDetail.scrollId} reader={reader}>
+		<PronounExplainer
+			scrollId={scrollDetail.scrollId}
+			reader={reader}
+			onOpenGuide={(guideId) => follow({ kind: "Guide", guideId })}
+		>
 			<SelectionTranslation
 				scrollId={scrollDetail.scrollId}
 				reader={reader}
 				onGlossOpenChange={handleGlossOpenChange}
+				onOpenGuide={(guideId) => follow({ kind: "Guide", guideId })}
 			>
 				<ScrollPresentation
 					error={error}

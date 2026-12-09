@@ -1,9 +1,17 @@
-import {
-	type GermanAdpositionCases,
-	type GermanAdpositionPosition,
-	germanAdpositionEntry,
-} from "dumcorpus/inventories";
+import { germanAdpositionEntry } from "dumcorpus/runtime";
 import type * as Dumrel from "dumrel/types";
+
+type GermanAdpositionEntry = NonNullable<
+	ReturnType<typeof germanAdpositionEntry>
+>;
+type GermanAdpositionCases = Extract<
+	GermanAdpositionEntry,
+	{ readonly family: "Locution" }
+>["cases"];
+type GermanAdpositionPosition = keyof Extract<
+	GermanAdpositionEntry,
+	{ readonly family: "Lexeme" }
+>["positions"];
 
 type AdpositionLemma = {
 	readonly family: string;

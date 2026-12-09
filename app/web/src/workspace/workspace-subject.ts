@@ -10,6 +10,7 @@ import type { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type {
 	AttestationNoteTarget,
+	GuideTarget,
 	LemmaNoteTarget,
 	ReadingNoteTarget,
 	ScrollTarget,
@@ -42,6 +43,7 @@ type WorkspaceNoteTarget =
 export type WorkspaceTarget =
 	| SectionTarget
 	| ScrollTarget
+	| GuideTarget
 	| WorkspaceNoteTarget;
 
 type SurfaceNotePresentationContext = {
@@ -70,7 +72,13 @@ export type ReadingNotePresentationContext = {
 	 * Note loads, its Presentation keeps showing the resolving Note instead of
 	 * a skeleton.
 	 */
-	readonly resolutionRequestId: string;
+	readonly resolutionRequestId?: string;
+	/** Active Deck Surface for Click-1 Authored Guide evaluation (ADR 0058). */
+	readonly activeSurfaceId?: Id<"surfaces">;
+	/** Active Deck Attestation for Click-1 Authored Guide evaluation (ADR 0058). */
+	readonly activeAttestationId?: Id<"attestations">;
+	/** Whether the current click's Deck dealt a Surface or Attestation Tail Card. */
+	readonly hasDeckTail?: boolean;
 };
 
 type SegmentSelectionResult = FunctionReturnType<
@@ -152,6 +160,7 @@ export type ScrollSubjectTarget = ScrollTarget;
 export type WorkspaceSubject =
 	| { readonly kind: "Section"; readonly target: SectionTarget }
 	| { readonly kind: "Scroll"; readonly target: ScrollSubjectTarget }
+	| { readonly kind: "Guide"; readonly target: GuideTarget }
 	| ContextualSurfaceNoteSubject
 	| ContextualAttestationNoteSubject
 	| ContextualLemmaNoteSubject
@@ -206,6 +215,7 @@ export function workspaceSubjectFor(
 ): WorkspaceSubject {
 	if (target.kind === "Section") return { kind: "Section", target };
 	if (target.kind === "Scroll") return { kind: "Scroll", target };
+	if (target.kind === "Guide") return { kind: "Guide", target };
 	if (
 		target.kind === "Surface" &&
 		presentationContext &&
@@ -228,7 +238,10 @@ export function workspaceSubjectFor(
 	if (
 		target.kind === "Reading" &&
 		presentationContext &&
-		"resolutionRequestId" in presentationContext
+		("resolutionRequestId" in presentationContext ||
+			"activeSurfaceId" in presentationContext ||
+			"activeAttestationId" in presentationContext ||
+			"hasDeckTail" in presentationContext)
 	)
 		return { kind: "Note", target, presentationContext };
 	if (
@@ -247,6 +260,8 @@ export function workspaceSubjectKey(subject: WorkspaceSubject): string {
 			return `Section:${target.sectionId}`;
 		case "Scroll":
 			return `Scroll:${target.scrollId}`;
+		case "Guide":
+			return `Guide:${target.guideId}`;
 		case "Reading":
 			return `Reading:${target.readingId}`;
 		case "Lemma":
@@ -277,6 +292,13 @@ export function isWorkspaceSubject(value: unknown): value is WorkspaceSubject {
 			typeof target.scrollId === "string" &&
 			isOptionalString(target.focusAttestationId) &&
 			isOptionalString(target.title) &&
+			value.presentationContext === undefined
+		);
+	}
+	if (value.kind === "Guide" && target.kind === "Guide") {
+		return (
+			typeof target.guideId === "string" &&
+			target.guideId.length > 0 &&
 			value.presentationContext === undefined
 		);
 	}
@@ -324,7 +346,12 @@ function isReadingNotePresentationContext(
 ): value is ReadingNotePresentationContext | undefined {
 	return (
 		value === undefined ||
-		(isRecord(value) && typeof value.resolutionRequestId === "string")
+		(isRecord(value) &&
+			isOptionalString(value.resolutionRequestId) &&
+			isOptionalString(value.activeSurfaceId) &&
+			isOptionalString(value.activeAttestationId) &&
+			(value.hasDeckTail === undefined ||
+				typeof value.hasDeckTail === "boolean"))
 	);
 }
 

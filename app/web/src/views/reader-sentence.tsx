@@ -276,9 +276,11 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		// A pointer click leaves no focus ring behind; keyboard activation keeps its ring.
 		if (event.detail > 0) event.currentTarget.blur();
 		if (explainer && (explaining || holdsExplainerModifier(event))) {
-			// An explainer click explains a pronoun and opens nothing.
+			// An explainer click explains a pronoun or opens a curated Guide and opens no Deck.
 			event.preventDefault();
 			if (target) explainer.explain(target);
+			else
+				explainer.explainUnitGuide?.(sentence.sentenceId, segmentIndex);
 			return;
 		}
 		void onSegmentClick(sentence, segmentIndex, event.currentTarget);

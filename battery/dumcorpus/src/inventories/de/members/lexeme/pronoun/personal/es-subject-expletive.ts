@@ -38,4 +38,9 @@ export const member: AuthoredMember<"de"> = {
 		},
 	},
 	coverage: referential.coverage,
+	usageTip: {
+		en: "Non-referential 'es': stays put in impersonals ('Heute regnet es'), drops on inversion as a Position-1 filler.",
+		ru: "Безличное es без предметного смысла: остаётся в «Heute regnet es», но исчезает при инверсии, если это заглушка.",
+	},
+	seeGuideId: "de/subject-expletive-es",
 };

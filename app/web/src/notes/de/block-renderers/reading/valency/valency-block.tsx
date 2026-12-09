@@ -1,6 +1,7 @@
-import { NoteList, NoteSection } from "lego";
+import { LinkButton, NoteList, NoteSection } from "lego";
 import { useState } from "react";
 import type { ReadingDefaultRenderer } from "../../../../universal/blocks/renderer";
+import { RouteMark } from "../../../../universal/blocks/renderers/common/route-mark";
 import {
 	type ValencyLinePart,
 	valencyLineText,
@@ -28,7 +29,7 @@ export const renderDeReadingValency = ((context) => (
 type ReadingContext = Parameters<ReadingDefaultRenderer>[0];
 
 function ReadingValencyBlock({
-	context: { noteData },
+	context: { noteData, PresentationCapabilities },
 }: {
 	readonly context: ReadingContext;
 }) {
@@ -83,6 +84,28 @@ function ReadingValencyBlock({
 				>
 					{open ? "Show less" : `Show ${folded} more`}
 				</button>
+			) : null}
+			{noteData.reflexiveDrillDown ? (
+				<p className="mt-1.5" data-slot="reflexive-drill-down">
+					<LinkButton
+						onClick={() => {
+							if (noteData.reflexiveDrillDown) {
+								PresentationCapabilities.follow(
+									noteData.reflexiveDrillDown.target,
+								);
+							}
+						}}
+					>
+						<RouteMark hop="leadsTo" />
+						<span
+							aria-hidden="true"
+							className="me-[0.35em] text-ink"
+						>
+							{noteData.reflexiveDrillDown.emojiDescription}
+						</span>
+						<bdi>{noteData.reflexiveDrillDown.canonicalForm}</bdi>
+					</LinkButton>
+				</p>
 			) : null}
 		</NoteSection>
 	);

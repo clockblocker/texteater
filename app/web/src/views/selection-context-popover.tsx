@@ -374,9 +374,13 @@ function ContextCheckTag({
 function ContextPopoverBody({
 	context,
 	activeLanguage,
+	onOpenGuide,
+	onAskCulturalContext,
 }: {
 	readonly context: Extract<GlossState, { readonly kind: "Context" }>;
 	readonly activeLanguage: Dumrel.TranslationLanguage;
+	readonly onOpenGuide?: (guideId: string) => void;
+	readonly onAskCulturalContext?: () => void;
 }) {
 	if (context.status === "Loading") {
 		return (
@@ -455,6 +459,40 @@ function ContextPopoverBody({
 					<span>{renderEncyclopediaText(context.entry.aside)}</span>
 				</p>
 			) : null}
+			{context.entry.guideId
+				? (() => {
+						const guideId = context.entry.guideId;
+						return (
+							<div
+								data-slot="selection-context-guide-actions"
+								className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2.5"
+							>
+								{onOpenGuide ? (
+									<button
+										type="button"
+										onClick={() => onOpenGuide(guideId)}
+										className="cursor-pointer text-xs font-medium text-ink underline decoration-border underline-offset-2 hover:decoration-ink"
+									>
+										{activeLanguage === "ru"
+											? "Открыть полный гайд →"
+											: "Open full guide →"}
+									</button>
+								) : null}
+								{onAskCulturalContext ? (
+									<button
+										type="button"
+										onClick={onAskCulturalContext}
+										className="cursor-pointer text-xs text-ink-faint transition-colors hover:text-ink"
+									>
+										{activeLanguage === "ru"
+											? "Спросить культурный контекст"
+											: "Check cultural context instead"}
+									</button>
+								) : null}
+							</div>
+						);
+					})()
+				: null}
 		</div>
 	);
 }
@@ -476,6 +514,8 @@ export function AnchoredContextPopover({
 	copied,
 	onCopy,
 	onSelectLanguage,
+	onOpenGuide,
+	onAskCulturalContext,
 }: {
 	readonly context: Extract<GlossState, { readonly kind: "Context" }>;
 	readonly popoverRef: RefObject<HTMLDivElement | null>;
@@ -484,6 +524,8 @@ export function AnchoredContextPopover({
 	readonly copied: boolean;
 	readonly onCopy: () => void;
 	readonly onSelectLanguage: (language: Dumrel.TranslationLanguage) => void;
+	readonly onOpenGuide?: (guideId: string) => void;
+	readonly onAskCulturalContext?: () => void;
 }) {
 	const activeLanguage =
 		context.status === "Provided"
@@ -588,6 +630,8 @@ export function AnchoredContextPopover({
 				<ContextPopoverBody
 					context={context}
 					activeLanguage={activeLanguage}
+					onOpenGuide={onOpenGuide}
+					onAskCulturalContext={onAskCulturalContext}
 				/>
 			</div>
 		</div>,

@@ -12,6 +12,7 @@ import {
 	kindValidator,
 	supportedTargetLanguageValidator,
 } from "../../model/coreValidators";
+import { findAccumulatedKnowledge } from "../../model/knowledgeCoverage";
 import {
 	lemmaValue,
 	loadOccurrenceAttestation,
@@ -27,17 +28,36 @@ import {
 } from "../../model/presentedDumling";
 import { formationsValidator, loadFormations } from "./breakdown";
 import {
+	loadVisitorExplanationLanguage,
+	projectedGuideCueValidator,
+} from "./guideProjection";
+import {
 	collatorFor,
 	createReadingOwnerLoader,
 	encodePhasedCursor,
 	parsePhasedCursor,
 } from "./noteHelpers";
+import {
+	expletiveSlotValidator,
+	loadExpletiveSlot,
+	storedValencyPatterns,
+} from "./readingExpletive";
 import { loadReadingFrame, readingFrameValidator } from "./readingFrame";
-import { loadReflexiveSlot, reflexiveSlotValidator } from "./readingReflexive";
+import {
+	reflexiveSlotValidator,
+	storedReflexiveSlot,
+} from "./readingReflexive";
 import {
 	loadParticipialAdjectives,
 	participialAdjectiveValidator,
 } from "./relations";
+import {
+	loadAttestationGuideField,
+	loadAuxiliaryDrillDowns,
+	loadExpletiveDrillDown,
+	loadLemmaGuideField,
+	loadSurfaceGuideField,
+} from "./routeNoteGuides";
 import {
 	occurrenceSourceFields,
 	projectOccurrenceSource,
@@ -68,17 +88,28 @@ const readingTargetValidator = v.object({
 	readingId: v.id("readings"),
 });
 
+const grammaticalDrillDownValidator = v.object({
+	canonicalForm: v.string(),
+	emojiDescription: v.string(),
+	target: readingTargetValidator,
+});
+
 const attestationRouteNoteValidator = v.object({
 	kind: v.literal("Attestation"),
 	target: attestationTargetValidator,
 	source: v.object(occurrenceSourceFields),
 	presented: presentedAttestationValidator,
 	surfaceTarget: surfaceTargetValidator,
+	expletiveDrillDown: v.optional(grammaticalDrillDownValidator),
+	auxiliaryDrillDowns: v.optional(v.array(grammaticalDrillDownValidator)),
+	guides: v.optional(v.array(projectedGuideCueValidator)),
 	reading: v.object({
 		/** A Foreign Reading has none (ADR 0045). */
 		emojiDescription: v.optional(v.string()),
 		/** The Reading's Reflexive Slot, for its Citation (ADR 0052). */
 		reflexive: reflexiveSlotValidator,
+		/** The Reading's Expletive Slot, for its Citation (`es geben`, `(es) fehlen`). */
+		expletive: v.optional(expletiveSlotValidator),
 		/** The Reading's Valency Frame, for its Surface's slotted line (#1293). */
 		valency: readingFrameValidator,
 		target: readingTargetValidator,
@@ -122,6 +153,7 @@ const surfaceRouteNoteValidator = v.object({
 	),
 	continueCursor: v.string(),
 	isDone: v.boolean(),
+	guides: v.optional(v.array(projectedGuideCueValidator)),
 });
 
 const lemmaRouteConnectionValidator = v.object({
@@ -140,6 +172,7 @@ const lemmaRouteNoteValidator = v.object({
 	participialAdjectives: v.array(participialAdjectiveValidator),
 	/** The stored words built on this Lemma (ADR 0050); only the first page loads them. */
 	formations: formationsValidator,
+	guides: v.optional(v.array(projectedGuideCueValidator)),
 	connections: v.object({
 		surfaces: v.array(surfaceRouteConnectionValidator),
 		readings: v.array(
@@ -149,6 +182,8 @@ const lemmaRouteNoteValidator = v.object({
 				emojiDescription: v.optional(v.string()),
 				/** The Reading's Reflexive Slot, for its Citation (ADR 0052). */
 				reflexive: reflexiveSlotValidator,
+				/** The Reading's Expletive Slot, for its Citation (`es geben`, `(es) fehlen`). */
+				expletive: v.optional(expletiveSlotValidator),
 				target: readingTargetValidator,
 			}),
 		),
@@ -195,9 +230,10 @@ export async function loadRouteNote(
 			contextCursor,
 			target.activeAnalysisKey,
 			target.activeReadingId,
+			visitorId,
 		);
 	}
-	return loadLemmaRouteNote(ctx, target.lemmaId, contextCursor);
+	return loadLemmaRouteNote(ctx, target.lemmaId, contextCursor, visitorId);
 }
 
 async function loadAttestationRouteNote(
@@ -220,7 +256,15 @@ async function loadAttestationRouteNote(
 		loadReadingFrame(ctx, occurrence.reading.readingKey),
 	]);
 	if (!scroll) return null;
-	const [source, presented] = await Promise.all([
+	const catalog = convexAuthoredCatalogPort(ctx);
+	const [
+		source,
+		presented,
+		expletive,
+		expletiveDrillDown,
+		auxiliaryDrillDowns,
+		explanationLanguage,
+	] = await Promise.all([
 		projectOccurrenceSource(
 			ctx,
 			{
@@ -231,12 +275,32 @@ async function loadAttestationRouteNote(
 			},
 			visitorId,
 		),
-		presentParsedAttestation(
-			occurrence.publicAttestation,
-			convexAuthoredCatalogPort(ctx),
+		presentParsedAttestation(occurrence.publicAttestation, catalog),
+		loadExpletiveSlot(ctx, {
+			readingId: occurrence.reading._id,
+			lemmaId: occurrence.lemma._id,
+			language,
+			kind: occurrence.lemma.kind,
+			canonicalForm: occurrence.lemma.canonicalForm,
+			valency,
+		}),
+		loadExpletiveDrillDown(
+			ctx,
+			occurrence.publicAttestation.surface,
+			catalog,
 		),
+		loadAuxiliaryDrillDowns(ctx, occurrence.publicAttestation),
+		loadVisitorExplanationLanguage(ctx, visitorId),
 	]);
 	if (!source) return null;
+	const guideField = await loadAttestationGuideField(ctx, {
+		language,
+		explanationLanguage,
+		readingEmojiDescription: occurrence.reading.emojiDescription,
+		presented,
+		valency,
+		visitorId,
+	});
 	return {
 		kind: "Attestation" as const,
 		target: {
@@ -250,6 +314,9 @@ async function loadAttestationRouteNote(
 			language,
 			normalizedSurface: occurrence.surface.normalizedSurface,
 		},
+		...(expletiveDrillDown ? { expletiveDrillDown } : {}),
+		...(auxiliaryDrillDowns.length > 0 ? { auxiliaryDrillDowns } : {}),
+		...guideField,
 		reading: {
 			emojiDescription: occurrence.reading.emojiDescription,
 			reflexive: reflexiveSlotOf(
@@ -257,6 +324,7 @@ async function loadAttestationRouteNote(
 				occurrence.reading.emojiDescription,
 				language,
 			),
+			expletive,
 			valency,
 			target: {
 				kind: "Reading" as const,
@@ -273,6 +341,7 @@ async function loadSurfaceRouteNote(
 	contextCursor?: string,
 	activeAnalysisKey?: Id<"surfaces">,
 	activeReadingId?: Id<"readings">,
+	visitorId?: string,
 ) {
 	const [page, activeSurface, activeReadingDoc] = await Promise.all([
 		ctx.db
@@ -367,6 +436,18 @@ async function loadSurfaceRouteNote(
 					valency: activeValency,
 				}
 			: null;
+	const primaryAnalysis =
+		(activeAnalysisKey !== undefined
+			? sortedAnalyses.find(
+					(item) => item.analysisKey === activeAnalysisKey,
+				)
+			: undefined) ?? sortedAnalyses[0];
+	const guideField = await loadSurfaceGuideField(ctx, {
+		language,
+		primaryPresented: primaryAnalysis?.presented,
+		activeReading,
+		visitorId,
+	});
 	return {
 		kind: "Surface" as const,
 		target: { kind: "Surface" as const, language, normalizedSurface },
@@ -374,6 +455,7 @@ async function loadSurfaceRouteNote(
 		activeReading,
 		continueCursor: page.continueCursor,
 		isDone: page.isDone,
+		...guideField,
 	};
 }
 
@@ -381,6 +463,7 @@ async function loadLemmaRouteNote(
 	ctx: QueryCtx,
 	lemmaId: Id<"lemmas">,
 	contextCursor?: string,
+	visitorId?: string,
 ) {
 	const lemma = await ctx.db.get(lemmaId);
 	if (!lemma || !isUnitReadingFamily(lemma.family)) return null;
@@ -502,22 +585,49 @@ async function loadLemmaRouteNote(
 			participialAdjectivesPromise,
 			formationsPromise,
 			Promise.all(
-				readings.map(async (reading) => ({
-					readingId: reading._id,
-					emojiDescription: reading.emojiDescription,
-					reflexive: await loadReflexiveSlot(
+				readings.map(async (reading) => {
+					const accumulated = await findAccumulatedKnowledge(
 						ctx,
 						reading.readingKey,
-						lemma.language,
-						reading.emojiDescription,
-					),
-					target: {
-						kind: "Reading" as const,
+					);
+					const [reflexive, expletive] = [
+						storedReflexiveSlot(
+							accumulated?.knowledge,
+							lemma.language,
+							reading.emojiDescription,
+						),
+						await loadExpletiveSlot(ctx, {
+							readingId: reading._id,
+							lemmaId: lemma._id,
+							language: lemma.language,
+							kind: lemma.kind,
+							canonicalForm: lemma.canonicalForm,
+							valency: storedValencyPatterns(
+								accumulated?.knowledge,
+							),
+						}),
+					];
+					return {
 						readingId: reading._id,
-					},
-				})),
+						emojiDescription: reading.emojiDescription,
+						reflexive,
+						expletive,
+						target: {
+							kind: "Reading" as const,
+							readingId: reading._id,
+						},
+					};
+				}),
 			),
 		]);
+
+	const presentedLemma = presentLemma(lemmaValue(lemma));
+	const guideField = await loadLemmaGuideField(
+		ctx,
+		lemma.language,
+		presentedLemma,
+		visitorId,
+	);
 
 	return {
 		kind: "Lemma" as const,
@@ -525,9 +635,10 @@ async function loadLemmaRouteNote(
 			kind: "Lemma" as const,
 			lemmaId: lemma._id,
 		},
-		presented: presentLemma(lemmaValue(lemma)),
+		presented: presentedLemma,
 		participialAdjectives,
 		formations,
+		...guideField,
 		connections: {
 			surfaces: surfaces.flatMap((surface) =>
 				isSupportedTargetLanguage(surface.language) &&

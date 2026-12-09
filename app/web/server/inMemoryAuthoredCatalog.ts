@@ -3,8 +3,10 @@ import {
 	type AuthoredGrammaticalComponent,
 	closedRouteKey,
 	formatFusionFallback,
+	formatShorthandFormula,
 	grammaticalComponentKey,
 	normalizeFusionForm,
+	normalizeShorthandForm,
 } from "../shared/authored-catalog";
 import { buildAuthoredCatalogSnapshot } from "./authoredCatalogSnapshot";
 import { lemmaIdentityKey, readingIdentityKey } from "./linguisticIdentity";
@@ -26,6 +28,11 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 		if (bucket) bucket.push(row);
 		else fusionsByKey.set(key, [row]);
 	}
+	const shorthandsByKey = new Map(
+		snapshot.shorthands.map(
+			(row) => [`${row.language}:${row.normalizedForm}`, row] as const,
+		),
+	);
 	const componentsByKey = new Map(
 		snapshot.components.map((row) => [row.componentKey, row] as const),
 	);
@@ -34,6 +41,27 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 			(row) => [row.lemmaKey, row.alternatives] as const,
 		),
 	);
+	const guidesById = new Map(
+		snapshot.guides.map((guide) => [guide.id, guide] as const),
+	);
+	const guidesByLanguage = new Map<
+		string,
+		(typeof snapshot.guides)[number][]
+	>();
+	for (const guide of snapshot.guides) {
+		const bucket = guidesByLanguage.get(guide.language);
+		if (bucket) bucket.push(guide);
+		else guidesByLanguage.set(guide.language, [guide]);
+	}
+	const guideTriggersByKeyMap = new Map<
+		string,
+		(typeof snapshot.guideTriggers)[number][]
+	>();
+	for (const trigger of snapshot.guideTriggers) {
+		const bucket = guideTriggersByKeyMap.get(trigger.triggerKey);
+		if (bucket) bucket.push(trigger);
+		else guideTriggersByKeyMap.set(trigger.triggerKey, [trigger]);
+	}
 	const closedRoutes = new Set(snapshot.closedRoutes);
 
 	return {
@@ -51,9 +79,21 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 				return null;
 			}
 		},
+		async authoredReadingByKey(readingKey) {
+			return byReadingKey.get(readingKey) ?? null;
+		},
 		async selectAuthoredArticle(reading) {
 			const found = await this.authoredReading(reading);
 			return found?.isArticle ? found : null;
+		},
+		async guideById(guideId) {
+			return guidesById.get(guideId) ?? null;
+		},
+		async guideTriggersByKey(triggerKey) {
+			return guideTriggersByKeyMap.get(triggerKey) ?? [];
+		},
+		async guidesForLanguage(language) {
+			return guidesByLanguage.get(language) ?? [];
 		},
 		async fusionOneLiner(language, fusion) {
 			const form = normalizeFusionForm(language, fusion.spelling);
@@ -69,6 +109,18 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 			return match
 				? match.oneLiner
 				: formatFusionFallback(language, fusion);
+		},
+		async shorthandExpansion(language, text) {
+			const normalized = normalizeShorthandForm(language, text);
+			if (normalized.length === 0) return null;
+			const row = shorthandsByKey.get(`${language}:${normalized}`);
+			if (!row) return null;
+			return {
+				kind: row.kind,
+				form: row.form,
+				expansions: row.expansions,
+				formula: formatShorthandFormula(row.form, row.expansions),
+			};
 		},
 		async closedRoute(route) {
 			return closedRoutes.has(closedRouteKey(route));

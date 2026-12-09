@@ -11,7 +11,10 @@ import {
 import { useState } from "react";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { api } from "../../convex/_generated/api";
-import type { KnowledgePreferences } from "../../shared/knowledge-preferences";
+import {
+	type KnowledgePreferences,
+	resolveExplanationLanguage,
+} from "../../shared/knowledge-preferences";
 
 export function KnowledgeSettingsForm({
 	visitorId,
@@ -102,6 +105,14 @@ function translationSetting(
 	};
 }
 
+const EXPLANATION_LANGUAGE_OPTIONS: readonly {
+	readonly value: Dumrel.TranslationLanguage;
+	readonly label: string;
+}[] = [
+	{ value: "en", label: "English" },
+	{ value: "ru", label: "Русский" },
+];
+
 export function KnowledgeSettingsChecklist({
 	settings,
 	disabled = false,
@@ -111,25 +122,66 @@ export function KnowledgeSettingsChecklist({
 	disabled?: boolean;
 	onChange?: (settings: KnowledgePreferences) => void;
 }) {
+	const explanationLanguage = resolveExplanationLanguage(settings);
 	return (
-		<FieldSet disabled={disabled}>
-			<FieldLegend className="sr-only">Visible Knowledge</FieldLegend>
-			<FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-				{KNOWLEDGE_SETTING_LABELS.map(({ id, label, read, write }) => (
-					<Field key={id} orientation="horizontal">
-						<Checkbox
-							id={`knowledge-setting-${id}`}
-							checked={read(settings)}
-							onCheckedChange={(checked) =>
-								onChange?.(write(settings, checked))
-							}
-						/>
-						<FieldLabel htmlFor={`knowledge-setting-${id}`}>
-							{label}
-						</FieldLabel>
-					</Field>
-				))}
-			</FieldGroup>
-		</FieldSet>
+		<div className="flex flex-col gap-4">
+			<FieldSet disabled={disabled}>
+				<FieldLegend className="sr-only">Visible Knowledge</FieldLegend>
+				<FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+					{KNOWLEDGE_SETTING_LABELS.map(
+						({ id, label, read, write }) => (
+							<Field key={id} orientation="horizontal">
+								<Checkbox
+									id={`knowledge-setting-${id}`}
+									checked={read(settings)}
+									onCheckedChange={(checked) =>
+										onChange?.(write(settings, checked))
+									}
+								/>
+								<FieldLabel htmlFor={`knowledge-setting-${id}`}>
+									{label}
+								</FieldLabel>
+							</Field>
+						),
+					)}
+				</FieldGroup>
+			</FieldSet>
+			<FieldSet disabled={disabled}>
+				<FieldLegend className="text-xs font-medium text-ink-soft">
+					Explanation language
+				</FieldLegend>
+				<div className="mt-1.5 inline-flex gap-1.5">
+					{EXPLANATION_LANGUAGE_OPTIONS.map(({ value, label }) => {
+						const selected = explanationLanguage === value;
+						return (
+							<label
+								key={value}
+								className={
+									selected
+										? "cursor-pointer rounded-md border border-ink bg-ink px-2.5 py-1 text-xs font-medium text-background"
+										: "cursor-pointer rounded-md border border-border px-2.5 py-1 text-xs font-medium text-ink-soft transition-colors hover:bg-muted hover:text-ink"
+								}
+							>
+								<input
+									type="radio"
+									name="explanation-language"
+									value={value}
+									checked={selected}
+									disabled={disabled}
+									onChange={() =>
+										onChange?.({
+											...settings,
+											explanationLanguage: value,
+										})
+									}
+									className="sr-only"
+								/>
+								{label}
+							</label>
+						);
+					})}
+				</div>
+			</FieldSet>
+		</div>
 	);
 }

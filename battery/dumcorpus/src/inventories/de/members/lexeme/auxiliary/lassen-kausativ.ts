@@ -53,4 +53,8 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Causative 'have someone do X' (not passive 'sich lassen'). In Perfekt, stays infinitive: 'hat reparieren lassen'.",
+		ru: "Каузатив «велеть / дать кому-то сделать» (не пассив sich lassen). В Perfekt сохраняет инфинитив: reparieren lassen.",
+	},
 };

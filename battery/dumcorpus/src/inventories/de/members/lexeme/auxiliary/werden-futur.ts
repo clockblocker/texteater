@@ -41,4 +41,8 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "With an infinitive, forms future tense — and just as often expresses a present guess: 'er wird zu Hause sein'.",
+		ru: "С инфинитивом образует будущее время, но не реже выражает догадку о настоящем: er wird schon da sein.",
+	},
 };

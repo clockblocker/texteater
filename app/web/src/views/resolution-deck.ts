@@ -133,7 +133,11 @@ function completedCards(
 				requestId,
 				"Reading",
 				{ kind: "Reading", readingId: completion.readingId },
-				{ resolutionRequestId: requestId },
+				{
+					resolutionRequestId: requestId,
+					activeAttestationId: completion.attestationId,
+					hasDeckTail: attestationDealt,
+				},
 			),
 			...(attestationDealt
 				? [
@@ -189,7 +193,12 @@ function canonicalResolutionDeckCards(
 			kind: "Reading",
 			readingId: canonical.readingId,
 		},
-		readingContext,
+		{
+			...readingContext,
+			activeSurfaceId: canonical.surfaceId,
+			activeAttestationId: canonical.attestationId,
+			hasDeckTail: steps.surface || steps.attestation,
+		},
 	);
 	const lemma = canonicalCard(
 		requestId,

@@ -8,11 +8,15 @@ import {
 	breakdownConstituentsOf,
 	isPhrasemeFamily,
 } from "../../../server/breakdownSentence";
+import type { ExpletiveSlot } from "../../../shared/expletive-slot";
 import type { SupportedTargetLanguage } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { findBreakdownText } from "../../model/breakdownTexts";
-import { structuralShadowAspectValidator } from "../../model/coreValidators";
+import {
+	explanationLanguageValidator,
+	structuralShadowAspectValidator,
+} from "../../model/coreValidators";
 import { findDefinitionText } from "../../model/definitionTexts";
 import {
 	parseStoredShadowDescriptor,
@@ -27,6 +31,10 @@ import {
 	sentenceViewValidator,
 } from "../scroll/sentenceView";
 import { breakdownViewValidator, loadBreakdownView } from "./breakdown";
+import {
+	projectedGuideCueValidator,
+	projectedUsageTipValidator,
+} from "./guideProjection";
 import { memoized } from "./noteHelpers";
 import {
 	pendingRelationProjectionValidator,
@@ -37,7 +45,13 @@ import {
 	projectReadingKnowledge,
 	projectReadingValue,
 } from "./projections";
+import { expletiveSlotValidator, loadExpletiveSlot } from "./readingExpletive";
 import { readingKnowledgeValidator } from "./readingKnowledgeValidator";
+import {
+	formatGuideProjectionFields,
+	loadReadingGuidesAndTip,
+	loadReflexiveDrillDown,
+} from "./readingNoteGuides";
 import {
 	encounterSummaryValidator,
 	finalizeSourceContextPage,
@@ -120,6 +134,19 @@ export const readingNoteValidator = v.object({
 	relations: v.array(relationProjectionValidator),
 	/** The relation neighbourhood passed a cap; more relations exist. */
 	relationsTruncated: v.boolean(),
+	/** The Reading's Expletive Slot, for its Citation (`es geben`, `(es) fehlen`, `es regnen`). */
+	expletive: v.optional(expletiveSlotValidator),
+	/** Stored Reading for the language's reflexive grammar unit (`🪞 sich`), when materialized. */
+	reflexiveDrillDown: v.optional(
+		v.object({
+			canonicalForm: v.string(),
+			emojiDescription: v.string(),
+			target: v.object({
+				kind: v.literal("Reading"),
+				readingId: v.id("readings"),
+			}),
+		}),
+	),
 	grammaticalAlternatives: v.array(grammaticalAlternativeValidator),
 	/** Source links: stored on the Reading; a participle's is projected on its verb. */
 	sourceLinks: v.optional(v.array(sourceLinkValidator)),
@@ -148,6 +175,12 @@ export const readingNoteValidator = v.object({
 	sourceContexts: sourceContextPageValidator,
 	/** How many times and across how many Scrolls this Visitor met this Reading. */
 	encounterSummary: v.optional(encounterSummaryValidator),
+	/** Visitor's resolved Explanation Language for Guide and Usage Tip copy (ADR 0058). */
+	explanationLanguage: v.optional(explanationLanguageValidator),
+	/** Layer-2a closed-class Usage Tip on reviewed AuthoredMembers (ADR 0058). */
+	usageTip: v.optional(projectedUsageTipValidator),
+	/** Layer-2b matched Authored Guides for this Reading & active Deck context (ADR 0058). */
+	guides: v.optional(v.array(projectedGuideCueValidator)),
 });
 
 async function loadUnitReading(ctx: QueryCtx, readingIdValue: string) {
@@ -165,6 +198,10 @@ export async function loadUnitReadingNote(
 	ctx: QueryCtx,
 	readingIdValue: string,
 	visitorId: string,
+	activeContext?: {
+		readonly activeSurfaceId?: Id<"surfaces">;
+		readonly activeAttestationId?: Id<"attestations">;
+	},
 ) {
 	const unit = await loadUnitReading(ctx, readingIdValue);
 	if (!unit) return null;
@@ -281,33 +318,62 @@ export async function loadUnitReadingNote(
 			}) - 1
 		: -1;
 
-	const [sourceLinks, breakdown, sentenceViews, attempts] = await Promise.all(
-		[
-			loadSourceLinks(
-				ctx,
-				reading,
-				lemma,
-				knowledge.source,
-				structuralReferencesResult.raw,
-				readingValue,
-			),
-			loadBreakdownView(ctx, readingValue, knowledge),
-			projectSentenceViewBatch(ctx, sentenceBatch, visitorId, {
-				getAttestation,
-				readings: new Map([[reading._id, reading]]),
-				lemmas: new Map([[lemma._id, lemma]]),
-			}),
-			readingKnowledge?.status === "Full"
-				? Promise.resolve([])
-				: ctx.db
-						.query("knowledgeGenerationAttempts")
-						.withIndex("by_owner_reading_key_and_updated_at", (q) =>
-							q.eq("ownerReadingKey", reading.readingKey),
-						)
-						.order("desc")
-						.take(20),
-		],
-	);
+	const [
+		sourceLinks,
+		breakdown,
+		sentenceViews,
+		attempts,
+		expletive,
+		reflexiveDrillDown,
+		guideProjection,
+	] = await Promise.all([
+		loadSourceLinks(
+			ctx,
+			reading,
+			lemma,
+			knowledge.source,
+			structuralReferencesResult.raw,
+			readingValue,
+		),
+		loadBreakdownView(ctx, readingValue, knowledge),
+		projectSentenceViewBatch(ctx, sentenceBatch, visitorId, {
+			getAttestation,
+			readings: new Map([[reading._id, reading]]),
+			lemmas: new Map([[lemma._id, lemma]]),
+		}),
+		readingKnowledge?.status === "Full"
+			? Promise.resolve([])
+			: ctx.db
+					.query("knowledgeGenerationAttempts")
+					.withIndex("by_owner_reading_key_and_updated_at", (q) =>
+						q.eq("ownerReadingKey", reading.readingKey),
+					)
+					.order("desc")
+					.take(20),
+		loadExpletiveSlot(ctx, {
+			readingId: reading._id,
+			lemmaId: lemma._id,
+			language: readingValue.lemma.language,
+			kind: readingValue.lemma.kind,
+			canonicalForm: readingValue.lemma.canonicalForm,
+			valency: knowledge.valency,
+		}),
+		loadReflexiveDrillDown(
+			ctx,
+			reading.readingKey,
+			readingValue.lemma.language,
+			knowledge.valency,
+			reading.emojiDescription,
+		),
+		loadReadingGuidesAndTip(ctx, {
+			reading,
+			lemma,
+			readingValue,
+			valency: knowledge.valency,
+			visitorId,
+			activeContext,
+		}),
+	]);
 	const sourceContexts = finalizeSourceContextPage(
 		preparedSourceContexts,
 		sentenceViews.slice(0, preparedSourceContexts.entries.length),
@@ -371,7 +437,16 @@ export async function loadUnitReadingNote(
 		structuralReferences: structuralReferencesResult.projected,
 		sourceContexts,
 		...optionalEncounterSummary(visitorHistory.encounterSummary),
+		...optionalExpletiveSlot(expletive),
+		...(reflexiveDrillDown ? { reflexiveDrillDown } : {}),
+		...formatGuideProjectionFields(guideProjection),
 	};
+}
+
+function optionalExpletiveSlot(slot: ExpletiveSlot | null): {
+	expletive?: ExpletiveSlot | null;
+} {
+	return { expletive: slot };
 }
 
 /** Keeps `encounterSummary` optional in inferred types while always populating it. */

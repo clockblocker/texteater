@@ -61,6 +61,13 @@
 			"import": "./dist/runtime.js",
 			"default": "./dist/runtime.js"
 		},
+		"./guides": {
+			"bun": "./src/guides.ts",
+			"convex": "./src/guides.ts",
+			"types": "./dist/guides.d.ts",
+			"import": "./dist/guides.js",
+			"default": "./dist/guides.js"
+		},
 		"./schema/*": "./schema/*",
 		"./package.json": "./package.json"
 	},
@@ -80,7 +87,7 @@
 	"scripts": {
 		"build": "turbo run build:package",
 		"build:package": "bun ../../tooling/manifest-policy.ts package && bun run generate:check && bun run build:js && bun run build:types",
-		"build:js": "rm -rf dist && ../../node_modules/.bin/esbuild src/index.ts src/types.ts src/inventories.ts src/inflection.ts --bundle --external:dumling --external:dumrel --splitting --outdir=dist --platform=node --format=esm --packages=external --tsconfig=tsconfig.build.json && ../../node_modules/.bin/esbuild src/adposition-cases.ts --bundle --external:dumling --external:dumrel --outfile=dist/adposition-cases.js --platform=node --format=esm --packages=external --tsconfig=tsconfig.build.json && ../../node_modules/.bin/esbuild src/runtime.ts --bundle --external:dumling --external:dumrel --outfile=dist/runtime.js --platform=node --format=esm --packages=external --tsconfig=tsconfig.build.json",
+		"build:js": "rm -rf dist && ../../node_modules/.bin/esbuild src/index.ts src/types.ts src/inventories.ts src/inflection.ts src/guides.ts --bundle --external:dumling --external:dumrel --splitting --outdir=dist --platform=node --format=esm --packages=external --tsconfig=tsconfig.build.json && ../../node_modules/.bin/esbuild src/adposition-cases.ts --bundle --external:dumling --external:dumrel --outfile=dist/adposition-cases.js --platform=node --format=esm --packages=external --tsconfig=tsconfig.build.json && ../../node_modules/.bin/esbuild src/runtime.ts --bundle --external:dumling --external:dumrel --outfile=dist/runtime.js --platform=node --format=esm --packages=external --tsconfig=tsconfig.build.json",
 		"build:types": "bun ../../node_modules/typescript/bin/tsc -p tsconfig.build.json",
 		"check": "bun ../../tooling/check-package-types.ts",
 		"demote-broken-reviewed": "bun scripts/demote-broken-reviewed.ts",

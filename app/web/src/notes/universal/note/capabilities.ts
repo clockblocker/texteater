@@ -16,6 +16,14 @@ export type PronounExplainTarget = {
 	readonly segmentIndex: number;
 };
 
+/** Mastery & Deck-awareness hooks for Authored Guide cues (ADR 0058). */
+export type GuideCueCapabilities = {
+	/** Whether the current click's Deck also dealt a Surface or Attestation Tail Card. */
+	readonly hasDeckTail?: boolean;
+	readonly dismiss?: (guideId: string) => void;
+	readonly reopen?: (guideId: string) => void;
+};
+
 export type ReadingPresentationCapabilities = {
 	readonly grammaticalAlternatives?: {
 		readonly follow: (readingKey: string) => Promise<void>;
@@ -49,6 +57,8 @@ export type ReadingPresentationCapabilities = {
 	readonly breakdown?: DefinitionCapabilities;
 	/** Triggers sticky pronoun pen marks in the open reader for one quoted occurrence. */
 	readonly explainPronoun?: (target: PronounExplainTarget) => void;
+	/** Mastery & front-Card fallback cues for Authored Guides (ADR 0058). */
+	readonly guides?: GuideCueCapabilities;
 	readonly follow: (
 		target: WorkspaceTarget,
 		presentationContext?: NotePresentationContext,
@@ -80,6 +90,8 @@ export type RoutePresentationCapabilities = {
 	};
 	/** Triggers sticky pronoun pen marks in the open reader for one quoted occurrence. */
 	readonly explainPronoun?: (target: PronounExplainTarget) => void;
+	/** Mastery & front-Card fallback cues for Authored Guides (ADR 0058). */
+	readonly guides?: GuideCueCapabilities;
 	readonly follow: (
 		target: WorkspaceTarget,
 		presentationContext?: NotePresentationContext,
@@ -90,6 +102,8 @@ export type SurfacePresentationCapabilities = {
 	readonly presentation?: "Card" | "Sheet";
 	readonly activeAnalysisKey?: Id<"surfaces">;
 	readonly pagination?: RoutePresentationCapabilities["pagination"];
+	/** Mastery controls for Authored Guides on Surface Notes (ADR 0058). */
+	readonly guides?: GuideCueCapabilities;
 	readonly follow: (
 		target: WorkspaceTarget,
 		presentationContext?: NotePresentationContext,

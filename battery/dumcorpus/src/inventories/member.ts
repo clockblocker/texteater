@@ -24,6 +24,16 @@ export type AuthoredMember<L extends InventoryLanguage = InventoryLanguage> =
 				readonly lemma: Dumling.Lemma<L, AuthoredFamily<L>>;
 				readonly reading: Dumling.Reading<L, AuthoredFamily<L>>;
 				readonly knowledge: Dumrel.ReadingKnowledge;
+				/**
+				 * Optional one-line L1 pragmatic hint (<= 140 chars, complete across
+				 * supported L1s when present; ADR 0058). Excluded from Dumrel's
+				 * Knowledge Policy and superseded when an Authored Guide matches.
+				 */
+				readonly usageTip?: Readonly<
+					Record<Dumrel.TranslationLanguage, string>
+				>;
+				/** Optional Authored Guide slug linked alongside `usageTip` (ADR 0058). */
+				readonly seeGuideId?: string;
 				readonly coverage: {
 					readonly transcription: string;
 					readonly definition: string;

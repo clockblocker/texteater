@@ -22,6 +22,15 @@ function attestation(
 	normalizedSurface: string,
 	features: Record<string, string | null> = {},
 	realizationCoverage: "Full" | "Partial" = "Full",
+	auxiliaryEvidence?: readonly {
+		readonly canonicalForm:
+			| "haben"
+			| "sein"
+			| "werden"
+			| "bekommen"
+			| "lassen";
+		readonly emojiDescription: string;
+	}[],
 ): Dumling.Attestation<"de"> {
 	return {
 		unitKind: "Attestation",
@@ -43,6 +52,7 @@ function attestation(
 		},
 		members: [],
 		realizationCoverage,
+		...(auxiliaryEvidence === undefined ? {} : { auxiliaryEvidence }),
 	} as unknown as Dumling.Attestation<"de">;
 }
 
@@ -158,4 +168,56 @@ test("an imperative and a Partial realization are not read", () => {
 			),
 		),
 	).toBe(true);
+});
+
+test("periphrastic auxiliaryEvidence uses keep subordinate order even without Surface composition features", () => {
+	const cases = [
+		[
+			"kommen",
+			"kommen würde",
+			"würde kommen",
+			{ mood: "Sub", tense: "Past" },
+			[{ canonicalForm: "werden", emojiDescription: "💭" }],
+		],
+		[
+			"arbeiten",
+			"zu arbeiten hat",
+			"hat zu arbeiten",
+			{},
+			[{ canonicalForm: "haben", emojiDescription: "📌" }],
+		],
+		[
+			"erledigen",
+			"zu erledigen ist",
+			"ist zu erledigen",
+			{},
+			[{ canonicalForm: "sein", emojiDescription: "📋" }],
+		],
+		[
+			"arbeiten",
+			"am Arbeiten bin",
+			"bin am Arbeiten",
+			{ person: "1" },
+			[{ canonicalForm: "sein", emojiDescription: "⏳" }],
+		],
+	] as const;
+	for (const [lemma, valid, invalid, features, evidence] of cases) {
+		expect(
+			passes(
+				attestation("Lexeme", lemma, valid, features, "Full", evidence),
+			),
+		).toBe(true);
+		expect(
+			passes(
+				attestation(
+					"Lexeme",
+					lemma,
+					invalid,
+					features,
+					"Full",
+					evidence,
+				),
+			),
+		).toBe(false);
+	}
 });

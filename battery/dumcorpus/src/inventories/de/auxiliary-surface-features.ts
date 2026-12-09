@@ -1,11 +1,15 @@
 import type * as Dumling from "dumling/types";
 import type { AuthoredMember } from "../member.js";
 import { member as bekommenRezipientenpassiv } from "./members/lexeme/auxiliary/bekommen-rezipientenpassiv.js";
+import { member as habenObligation } from "./members/lexeme/auxiliary/haben-obligation.js";
 import { member as habenPerfekt } from "./members/lexeme/auxiliary/haben-perfekt.js";
 import { member as lassenKausativ } from "./members/lexeme/auxiliary/lassen-kausativ.js";
+import { member as seinModalpassiv } from "./members/lexeme/auxiliary/sein-modalpassiv.js";
 import { member as seinPerfekt } from "./members/lexeme/auxiliary/sein-perfekt.js";
+import { member as seinVerlaufsform } from "./members/lexeme/auxiliary/sein-verlaufsform.js";
 import { member as werdenFutur } from "./members/lexeme/auxiliary/werden-futur.js";
 import { member as werdenVorgangspassiv } from "./members/lexeme/auxiliary/werden-vorgangspassiv.js";
+import { member as werdenWuerdeKonjunktiv } from "./members/lexeme/auxiliary/werden-wuerde-konjunktiv.js";
 
 type VerbFeatures = NonNullable<
 	Dumling.Surface<"de", "Lexeme", "VERB">["inflectionalFeatures"]
@@ -16,6 +20,25 @@ type Composed = "perfect" | "future" | "passive" | "voice";
 type AuxiliarySurfaceFeatures = {
 	readonly [Feature in Composed]?: NonNullable<VerbFeatures[Feature]>;
 };
+
+/**
+ * All 10 authored German AUX Readings (ADR 0026): the six that set verbal
+ * Surface features (perfect, future, process/recipient passive, causative)
+ * plus the four periphrastic uses preserved via `auxiliaryEvidence`
+ * (`haben 📌`, `sein 📋`, `sein ⏳`, `werden 💭`).
+ */
+export const germanAuxiliaryReadings: readonly AuthoredMember<"de">[] = [
+	habenPerfekt,
+	habenObligation,
+	seinPerfekt,
+	seinModalpassiv,
+	seinVerlaufsform,
+	werdenFutur,
+	werdenVorgangspassiv,
+	werdenWuerdeKonjunktiv,
+	bekommenRezipientenpassiv,
+	lassenKausativ,
+];
 
 /**
  * The features each authored AUX Reading gives the VERB Surface it serves

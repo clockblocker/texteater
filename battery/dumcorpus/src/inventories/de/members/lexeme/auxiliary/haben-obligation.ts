@@ -41,4 +41,9 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Active obligation with 'zu + infinitive': 'ich habe zu arbeiten' = I have to work.",
+		ru: "Активное долженствование с «zu + инфинитив»: ich habe zu arbeiten = мне нужно работать.",
+	},
+	seeGuideId: "de/haben-sein-zu",
 };

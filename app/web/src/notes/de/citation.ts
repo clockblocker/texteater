@@ -1,4 +1,4 @@
-import { reflexiveMarker } from "dumcorpus/inventories";
+import { reflexiveMarker } from "dumcorpus/runtime";
 import type { ReflexiveSlot } from "../../../shared/reflexive-slot";
 import type {
 	CitationPart,
@@ -12,8 +12,10 @@ const CITED_REFLEXIVE = {
 } as const satisfies Record<NonNullable<ReflexiveSlot["governedCase"]>, string>;
 
 /**
- * The German Citation of a Reading (ADR 0052), as Duden and DWDS cite it. A
- * reflexive inside a fixed phrase goes right after the first occurrence of
+ * The German Citation of a Reading (ADR 0052), as Duden and DWDS cite it.
+ * A subject expletive comes first when the Canonical Form does not already
+ * start with `es`: `es geben`, `(es) fehlen`, `es regnen`, `es sich handeln`.
+ * A reflexive inside a fixed phrase goes right after the first occurrence of
  * its preposition: `außer sich sein`, `zu sich kommen`, `es in sich haben`.
  * Any other goes first, or right after a leading `es`: `sich erinnern`,
  * `sich Sorgen machen`, `es sich gemütlich machen`. An Optional Reflexive
@@ -24,7 +26,17 @@ export const germanCitation: CitationPresenter = ({
 	lemma,
 	emojiDescription,
 	reflexive,
+	expletive,
 }) => {
+	const words = lemma.canonicalForm.split(" ");
+	const expletivePart: CitationPart | null =
+		expletive && words[0]?.toLocaleLowerCase("de") !== expletive.pronoun
+			? {
+					kind: "Expletive",
+					text: expletive.pronoun,
+					optional: expletive.status === "Optional",
+				}
+			: null;
 	const slot: ReflexiveSlot | null =
 		reflexive ??
 		// A Reading with a Required Reflexive Slot starts with the 🪞 that
@@ -32,12 +44,17 @@ export const germanCitation: CitationPresenter = ({
 		(emojiDescription?.startsWith(reflexiveMarker)
 			? { status: "Required", governedCase: null, preposition: null }
 			: null);
-	if (!slot) return [{ kind: "Words", text: lemma.canonicalForm }];
-	const words = lemma.canonicalForm.split(" ");
+	if (!slot) {
+		return [
+			...(expletivePart ? [expletivePart] : []),
+			{ kind: "Words", text: lemma.canonicalForm },
+		];
+	}
 	const at = reflexivePosition(words, slot.preposition);
 	const before = words.slice(0, at).join(" ");
 	const after = words.slice(at).join(" ");
 	return [
+		...(expletivePart ? [expletivePart] : []),
 		...(before ? [{ kind: "Words", text: before } as const] : []),
 		{
 			kind: "Reflexive",

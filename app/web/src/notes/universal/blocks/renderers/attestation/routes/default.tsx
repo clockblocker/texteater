@@ -81,6 +81,56 @@ export const renderDefaultAttestationRoutes = (({
 						)}
 					</RouteAside>
 				</li>
+				{noteData.expletiveDrillDown ? (
+					<li data-slot="expletive-drill-down">
+						<LinkButton
+							onClick={() => {
+								if (noteData.expletiveDrillDown) {
+									PresentationCapabilities.follow(
+										noteData.expletiveDrillDown.target,
+									);
+								}
+							}}
+						>
+							<bdi>
+								{noteData.presented.expletiveEvidence
+									?.attested ??
+									noteData.expletiveDrillDown.canonicalForm}
+							</bdi>
+							<RouteMark hop="leadsTo" className="mx-1.5" />
+							<span
+								aria-hidden="true"
+								className="me-[0.35em] text-ink"
+							>
+								{noteData.expletiveDrillDown.emojiDescription}
+							</span>
+							<bdi>
+								{noteData.expletiveDrillDown.canonicalForm}
+							</bdi>
+						</LinkButton>
+					</li>
+				) : null}
+				{(noteData.auxiliaryDrillDowns ?? []).map((aux) => (
+					<li
+						key={`${aux.canonicalForm}:${aux.emojiDescription}`}
+						data-slot="auxiliary-drill-down"
+					>
+						<LinkButton
+							onClick={() =>
+								PresentationCapabilities.follow(aux.target)
+							}
+						>
+							<RouteMark hop="leadsTo" />
+							<span
+								aria-hidden="true"
+								className="me-[0.35em] text-ink"
+							>
+								{aux.emojiDescription}
+							</span>
+							<bdi>{aux.canonicalForm}</bdi>
+						</LinkButton>
+					</li>
+				))}
 			</NoteList>
 		</NoteSection>
 	);

@@ -17,6 +17,7 @@ import {
 } from "../../../validation/languages/de/semantics.js";
 import { routePolicy } from "../../route-policy.js";
 import {
+	emojiDescriptionSchema,
 	indexSchema,
 	memberSchema,
 	plainLemmaSchema,
@@ -79,6 +80,31 @@ const valencyEvidenceSchema = z.array(
 			}),
 		}),
 	]),
+);
+
+/**
+ * The German auxiliary Lemmas whose authored Readings may join a verbal
+ * Attestation (ADR 0026).
+ */
+const germanAuxiliaryCanonicalFormSchema = z.enum([
+	"haben",
+	"sein",
+	"werden",
+	"bekommen",
+	"lassen",
+]);
+
+/**
+ * One realized authored German AUX Reading on a verbal Attestation: its
+ * Canonical Form and Emoji Description (`werden 💭`, `haben 📌`, `sein 📋`,
+ * `sein ⏳`, etc.). Preserves every authored AUX use, including periphrastic
+ * constructions that set no inflectional Surface feature (ADR 0058).
+ */
+const auxiliaryEvidenceSchema = z.array(
+	z.strictObject({
+		canonicalForm: germanAuxiliaryCanonicalFormSchema,
+		emojiDescription: emojiDescriptionSchema,
+	}),
 );
 
 /**
@@ -174,5 +200,6 @@ export const deRoutePolicy = routePolicy("de", {
 			germanAdposition: valencyEvidenceSchema,
 			germanAdnominalGovernor: valencyEvidenceSchema,
 		},
+		auxiliaryEvidence: { germanVerbal: auxiliaryEvidenceSchema.optional() },
 	},
 });

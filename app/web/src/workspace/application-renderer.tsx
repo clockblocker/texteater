@@ -42,7 +42,9 @@ export const applicationRenderer: SubjectRenderer<WorkspaceSubject> = {
 	label: subjectLabel,
 	crumb: (subject) => <Crumb subject={subject} />,
 	columnRem: (subject) =>
-		subject.kind === "Note" ? NOTE_COLUMN_REM : SCROLL_COLUMN_REM,
+		subject.kind === "Note" || subject.kind === "Guide"
+			? NOTE_COLUMN_REM
+			: SCROLL_COLUMN_REM,
 	render: (subject, view, part) => (
 		<PlacedSubject subject={subject} view={view} part={part} />
 	),

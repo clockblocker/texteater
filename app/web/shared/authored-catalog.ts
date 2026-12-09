@@ -1,4 +1,6 @@
 import type * as Dumling from "dumling/types";
+import type * as Dumrel from "dumrel/types";
+import type { CompiledAuthoredGuide, GuideTriggerRow } from "./guide-types";
 import { sharedLanguageAdapter } from "./languages/registry";
 
 type AuthoredCatalogReading = {
@@ -9,6 +11,8 @@ type AuthoredCatalogReading = {
 	readonly reading: unknown;
 	readonly lemma: unknown;
 	readonly knowledge: unknown;
+	readonly usageTip?: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	readonly seeGuideId?: string;
 };
 
 export type AuthoredFusionInput = {
@@ -17,6 +21,16 @@ export type AuthoredFusionInput = {
 		readonly span: string;
 		readonly surface: string;
 	}[];
+};
+
+export type AuthoredShorthandKind = "Clitic" | "Abbreviation";
+
+/** Compact Layer-1 structural expansion for a clitic or abbreviation (`'ne = eine`, `z.B. = zum Beispiel`). */
+type AuthoredShorthandExpansion = {
+	readonly kind: AuthoredShorthandKind;
+	readonly form: string;
+	readonly expansions: readonly string[];
+	readonly formula: string;
 };
 
 export type AuthoredGrammaticalComponent = {
@@ -45,13 +59,25 @@ type AuthoredGrammaticalAlternativeSummary = Omit<
 export type AuthoredCatalogPort = {
 	hasAuthoredReading(reading: unknown): Promise<boolean>;
 	authoredReading(reading: unknown): Promise<AuthoredCatalogReading | null>;
+	authoredReadingByKey?(
+		readingKey: string,
+	): Promise<AuthoredCatalogReading | null>;
 	selectAuthoredArticle(
 		reading: unknown,
 	): Promise<AuthoredCatalogReading | null>;
+	guideById(guideId: string): Promise<CompiledAuthoredGuide | null>;
+	guideTriggersByKey(triggerKey: string): Promise<readonly GuideTriggerRow[]>;
+	guidesForLanguage(
+		language: string,
+	): Promise<readonly CompiledAuthoredGuide[]>;
 	fusionOneLiner(
 		language: string,
 		fusion: AuthoredFusionInput,
 	): Promise<string | null>;
+	shorthandExpansion(
+		language: string,
+		text: string,
+	): Promise<AuthoredShorthandExpansion | null>;
 	closedRoute(route: {
 		readonly language: string;
 		readonly family: string;
@@ -109,4 +135,18 @@ export function grammaticalComponentKey(
 			surface,
 		) ?? null
 	);
+}
+
+export function normalizeShorthandForm(language: string, text: string): string {
+	return text
+		.trim()
+		.replace(/[’‘´`]/gu, "'")
+		.toLocaleLowerCase(language);
+}
+
+export function formatShorthandFormula(
+	form: string,
+	expansions: readonly string[],
+): string {
+	return `${form} = ${expansions.join(" / ")}`;
 }

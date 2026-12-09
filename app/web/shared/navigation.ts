@@ -59,6 +59,12 @@ export type ShadowNoteTarget = {
 	readonly shadowId: string;
 };
 
+/** An Authored Guide Sheet opened as a Compass Cover or `/guide/<id>` deep-link (ADR 0058). */
+export type GuideTarget = {
+	readonly kind: "Guide";
+	readonly guideId: string;
+};
+
 /** @deprecated Prefer LemmaNoteTarget, SurfaceNoteTarget, or AttestationNoteTarget. */
 export type RouteNoteTarget =
 	| LemmaNoteTarget

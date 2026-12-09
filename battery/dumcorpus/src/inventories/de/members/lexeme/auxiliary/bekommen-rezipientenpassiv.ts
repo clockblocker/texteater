@@ -41,4 +41,9 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Not literal 'receive': with Partizip II, turns a Dative recipient into the subject ('sie bekommt es erklärt').",
+		ru: "Не буквально «получать»: с Partizip II делает адресата подлежащим (sie bekommt alles erklärt = ей объясняют).",
+	},
+	seeGuideId: "de/rezipientenpassiv",
 };

@@ -118,6 +118,13 @@ _Avoid_: Canonical Form, for the printed citation; headword
 The Attestation Note Block for a fused word that the Attestation holds a piece
 of: the fused word and the words it stands for. See [ADR 0035].
 
+**Guide Block**:
+The Note Block that presents a matched Authored Guide (Dumcorpus) or closed-class
+Usage Tip in the Learner's Explanation Language, respecting the Deck cue budget
+and Split Mastery Decay. It renders static script-safe examples rather than
+Definition Texts. See [ADR 0058] and [web ADR 0006].
+_Avoid_: Explainer, Grammar Block, Tip Box
+
 **Anchor Blocks**:
 The Heading and Source Contexts, which stay visible across every form. See
 [web ADR 0006].
@@ -171,9 +178,24 @@ identity never scopes its records.
 A target language for which Textfresser provides resolution and learner-facing
 Notes.
 
+**Explanation Language**:
+The L1 language in which a Learner reads Authored Guides, Usage Tips, and
+on-demand `explain.usage` tutoring, distinct from the Scroll's Supported Target
+Language and separate from Reading translation languages. It drives L1-specific
+guide ranking (`priorityByL1`) and optional L1 contrast notes. See [ADR 0058].
+_Avoid_: Explainer language, UI locale, native language
+
 **Catalog Growth Signal**:
 An application-owned aggregate of equivalent Catalog Misses. It is diagnostic
 evidence, not linguistic identity or Visitor history.
+
+**Explanation Demand Signal**:
+An application-owned aggregate logged when Learners invoke on-demand
+`explain.usage` tutoring on uncovered or long-tail patterns, guiding which
+recurring traps graduate into new Authored Guides (Dumcorpus). Like a Catalog
+Growth Signal, it is diagnostic evidence rather than linguistic identity or
+Visitor history. See [ADR 0058].
+_Avoid_: Explainer log, Usage Event, Analytics Event
 
 **Reviewed Grammatical Alternative**:
 A reviewed authored Reading reached by Grammatical Navigation from another
@@ -376,6 +398,7 @@ _Avoid_: bubble, Caption, Region
 [ADR 0050]: ../../docs/adr/0050-break-a-reading-down-into-its-constituents.md
 [ADR 0052]: ../../docs/adr/0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md
 [ADR 0053]: ../../docs/adr/0053-list-each-adpositions-cases-in-an-authored-adp-case-table.md
+[ADR 0058]: ../../docs/adr/0058-author-pre-made-learner-guides-and-closed-class-usage-tips.md
 [Dumgen ADR 0001]: ../../battery/dumgen/docs/adr/0001-judge-each-sentence-before-conditional-stitching-and-local-segmentation.md
 [Dumgen ADR 0004]: ../../battery/dumgen/docs/adr/0004-make-segment-the-one-clickable-dto-produced-at-intake.md
 [Dumgen ADR 0007]: ../../battery/dumgen/docs/adr/0007-segment-text-into-biggest-units-and-break-multiword-lemmas-down-apart.md

@@ -1,5 +1,6 @@
 import type * as Dumling from "dumling/types";
 import { type AuthoredMember, textTranslations } from "../../../../member.js";
+import { modalParticleUsageTips } from "./modal-particle-usage-tips.js";
 
 /** A modal particle's Lemma: PART with partType Mod (#734). */
 export function modalParticleLemma(canonicalForm: string) {
@@ -524,6 +525,7 @@ function modalMember(
 		forms?.length ? forms.map(modalParticleLemma) : undefined;
 	const synonym = related(sense.synonym);
 	const nearSynonym = related(sense.nearSynonym);
+	const usageTip = modalParticleUsageTips[`${particle.text}/${sense.emoji}`];
 	return {
 		lemma,
 		reading: { unitKind: "Reading", emojiDescription: sense.emoji, lemma },
@@ -555,6 +557,8 @@ function modalMember(
 				nearAntonym: "ReviewedEmpty",
 			},
 		},
+		...(usageTip ? { usageTip } : {}),
+		seeGuideId: "de/modal-particles",
 	};
 }
 

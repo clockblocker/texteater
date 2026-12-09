@@ -9,6 +9,8 @@ export const authoredCatalogReadingRowValidator = v.object({
 	readingJson: v.string(),
 	lemmaJson: v.string(),
 	knowledgeJson: v.string(),
+	usageTipJson: v.optional(v.string()),
+	seeGuideId: v.optional(v.string()),
 });
 
 export const authoredCatalogFusionRowValidator = v.object({
@@ -16,6 +18,14 @@ export const authoredCatalogFusionRowValidator = v.object({
 	form: v.string(),
 	components: v.array(v.string()),
 	oneLiner: v.string(),
+});
+
+export const authoredCatalogShorthandRowValidator = v.object({
+	language: v.string(),
+	normalizedForm: v.string(),
+	form: v.string(),
+	kind: v.union(v.literal("Clitic"), v.literal("Abbreviation")),
+	expansions: v.array(v.string()),
 });
 
 export const authoredCatalogComponentRowValidator = v.object({
@@ -31,6 +41,31 @@ const authoredCatalogAlternativeFeatureValidator = v.union(
 	v.literal("number"),
 	v.literal("gender"),
 );
+
+export const authoredCatalogGuideRowValidator = v.object({
+	guideId: v.string(),
+	language: v.string(),
+	scope: v.string(),
+	level: v.string(),
+	guideJson: v.string(),
+});
+
+export const authoredCatalogGuideTriggerRowValidator = v.object({
+	triggerKey: v.string(),
+	guideId: v.string(),
+	language: v.string(),
+	noteScopes: v.array(
+		v.union(
+			v.literal("Reading"),
+			v.literal("Surface"),
+			v.literal("Attestation"),
+			v.literal("Lemma"),
+		),
+	),
+	surfaceOnFront: v.optional(v.boolean()),
+	priority: v.optional(v.number()),
+	whereJson: v.optional(v.string()),
+});
 
 export const authoredCatalogAlternativeRowValidator = v.object({
 	lemmaKey: v.string(),
@@ -70,6 +105,10 @@ export const authoredCatalogTables = {
 		authoredCatalogFusionRowValidator,
 	).index("by_language_form", ["language", "form"]),
 
+	authoredCatalogShorthands: defineTable(
+		authoredCatalogShorthandRowValidator,
+	).index("by_language_form", ["language", "normalizedForm"]),
+
 	authoredCatalogComponents: defineTable(
 		authoredCatalogComponentRowValidator,
 	).index("by_component_key", ["componentKey"]),
@@ -77,6 +116,16 @@ export const authoredCatalogTables = {
 	authoredCatalogAlternatives: defineTable(
 		authoredCatalogAlternativeRowValidator,
 	).index("by_lemma_key", ["lemmaKey"]),
+
+	authoredCatalogGuides: defineTable(authoredCatalogGuideRowValidator)
+		.index("by_guide_id", ["guideId"])
+		.index("by_language", ["language"]),
+
+	authoredCatalogGuideTriggers: defineTable(
+		authoredCatalogGuideTriggerRowValidator,
+	)
+		.index("by_trigger_key", ["triggerKey"])
+		.index("by_guide_id", ["guideId"]),
 };
 
 /**
@@ -85,8 +134,11 @@ export const authoredCatalogTables = {
 export const authoredCatalogDataTableNames = [
 	"authoredCatalogReadings",
 	"authoredCatalogFusions",
+	"authoredCatalogShorthands",
 	"authoredCatalogComponents",
 	"authoredCatalogAlternatives",
+	"authoredCatalogGuides",
+	"authoredCatalogGuideTriggers",
 ] as const;
 
 /**
