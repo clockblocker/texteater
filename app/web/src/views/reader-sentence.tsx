@@ -70,6 +70,79 @@ export type ReaderSentenceData = {
  * unit under the pointer turns bold with a "?" on the chunk hovered, a
  * click asks what it refers to, and no other word previews or selects.
  */
+const WHITESPACE_ONLY = /^\s+$/u;
+const PUNCTUATION_ONLY = /^[\p{P}\p{S}]+$/u;
+const MAX_GLUED_RUN_CHARS = 32;
+const MAX_ALWAYS_GLUED_PUNCT_CHARS = 4;
+
+function isWhitespaceRun(run: readonly SentenceSegmentView[]): boolean {
+	return (
+		run.length === 1 &&
+		(run[0]?.kind === "Whitespace" ||
+			WHITESPACE_ONLY.test(run[0]?.text ?? ""))
+	);
+}
+
+function isPunctuationRun(run: readonly SentenceSegmentView[]): boolean {
+	return (
+		run.length === 1 &&
+		run[0]?.kind !== "ResolvableText" &&
+		PUNCTUATION_ONLY.test(run[0]?.text ?? "")
+	);
+}
+
+function runCharLength(run: readonly SentenceSegmentView[]): number {
+	return run.reduce((sum, seg) => sum + seg.text.length, 0);
+}
+
+/**
+ * Keeps punctuation glued to its adjacent word (`„Nun,`, `totschlagen,`, `Packan?“`)
+ * so `<button>` inline-block boundaries never strand a comma or quote on a new line.
+ */
+function groupPunctuationRuns(
+	runs: readonly SentenceSegmentView[][],
+): SentenceSegmentView[][] {
+	const groups: SentenceSegmentView[][] = [];
+	let pendingOpening = false;
+	for (const run of runs) {
+		if (isWhitespaceRun(run)) {
+			groups.push(run);
+			pendingOpening = false;
+			continue;
+		}
+		if (isPunctuationRun(run)) {
+			const previous = groups.at(-1);
+			const punctLen = runCharLength(run);
+			if (
+				previous &&
+				!isWhitespaceRun(previous) &&
+				(punctLen <= MAX_ALWAYS_GLUED_PUNCT_CHARS ||
+					runCharLength(previous) + punctLen <= MAX_GLUED_RUN_CHARS)
+			) {
+				previous.push(...run);
+			} else {
+				groups.push([...run]);
+				pendingOpening = true;
+			}
+			continue;
+		}
+		const previous = groups.at(-1);
+		if (
+			pendingOpening &&
+			previous &&
+			(runCharLength(previous) <= MAX_ALWAYS_GLUED_PUNCT_CHARS ||
+				runCharLength(previous) + runCharLength(run) <=
+					MAX_GLUED_RUN_CHARS)
+		) {
+			previous.push(...run);
+		} else {
+			groups.push([...run]);
+		}
+		pendingOpening = false;
+	}
+	return groups;
+}
+
 export function ReaderSentence<S extends ReaderSentenceData>({
 	sentence,
 	scrollTargetLanguage,
@@ -79,7 +152,6 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	onSegmentClick,
 	onSentenceElement,
 	className = "text-reader__sentence",
-	trailing = null,
 	unitSeparator,
 	underlineIdle = false,
 	longPressScheduler = defaultLongPressScheduler,
@@ -96,8 +168,6 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	) => Promise<void> | void;
 	readonly onSentenceElement?: (element: HTMLParagraphElement | null) => void;
 	readonly className?: string;
-	/** Optional inline control (e.g. sentence play icon) glued to the final word so it never orphans onto a new line. */
-	readonly trailing?: ReactNode;
 	/** Optional separator drawn in place of whitespace between two distinct units (e.g. `" · "` in a phraseme Breakdown). */
 	readonly unitSeparator?: ReactNode;
 	/** Draws a quiet resting underline on idle clickable segments (used in phraseme Breakdowns). */
@@ -161,34 +231,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			? sentence.language
 			: undefined;
 
-	const runs = fusedRuns(sentence.segments);
-
-	function renderPlainWithTrailing(text: string): ReactNode {
-		if (!trailing) return <span>{text}</span>;
-		const trimmedEnd = text.trimEnd();
-		const lastSpace = trimmedEnd.lastIndexOf(" ");
-		const head = lastSpace >= 0 ? trimmedEnd.slice(0, lastSpace + 1) : "";
-		const tail =
-			lastSpace >= 0 ? trimmedEnd.slice(lastSpace + 1) : trimmedEnd;
-		if (tail.length > 24) {
-			return (
-				<>
-					<span>{text}</span>
-					{"\u2060"}
-					{trailing}
-				</>
-			);
-		}
-		return (
-			<>
-				{head ? <span>{head}</span> : null}
-				<span className="whitespace-nowrap">
-					<span>{tail}</span>
-					{trailing}
-				</span>
-			</>
-		);
-	}
+	const runs = groupPunctuationRuns(fusedRuns(sentence.segments));
 
 	function renderRun(run: SentenceSegmentView[]) {
 		if (run.length === 1) {
@@ -201,50 +244,9 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		);
 	}
 
-	function renderRunsWithTrailing(): ReactNode {
-		if (!trailing || runs.length === 0) {
-			return runs.map(renderRun);
-		}
-		// Walk backward from the end to find the last word run + any trailing punctuation attached to it.
-		let glueStart = runs.length - 1;
-		while (glueStart > 0) {
-			const run = runs[glueStart];
-			const onlyPlainPunct =
-				run?.length === 1 &&
-				run[0]?.kind !== "ResolvableText" &&
-				!/^\s/u.test(run[0]?.text ?? "");
-			if (!onlyPlainPunct) break;
-			glueStart -= 1;
-		}
-		const tailChars = runs
-			.slice(glueStart)
-			.flat()
-			.reduce((sum, seg) => sum + seg.text.length, 0);
-		if (tailChars > 24) {
-			return (
-				<>
-					{runs.map(renderRun)}
-					{"\u2060"}
-					{trailing}
-				</>
-			);
-		}
-		const leadRuns = runs.slice(0, glueStart);
-		const gluedRuns = runs.slice(glueStart);
-		return (
-			<>
-				{leadRuns.map(renderRun)}
-				<span className="whitespace-nowrap">
-					{gluedRuns.map(renderRun)}
-					{trailing}
-				</span>
-			</>
-		);
-	}
-
 	return (
 		<p
-			className={trailing ? `group/s ${className}` : className}
+			className={className}
 			ref={onSentenceElement}
 			data-sentence={sentence.sentenceId}
 			data-segmentation={notSegmented ? "failed" : undefined}
@@ -255,9 +257,11 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			}
 			title={notSegmented ? "Not segmented" : undefined}
 		>
-			{sentence.segments.length === 0
-				? renderPlainWithTrailing(sentence.stitchedText)
-				: renderRunsWithTrailing()}
+			{sentence.segments.length === 0 ? (
+				<span>{sentence.stitchedText}</span>
+			) : (
+				runs.map(renderRun)
+			)}
 		</p>
 	);
 

@@ -21,10 +21,24 @@ export type SentenceLiftRowMeta = {
 	readonly sentenceId: string;
 	readonly text: string;
 	readonly startMs?: number;
+	readonly canPlay?: boolean;
 	readonly isPlaybackActive?: boolean;
 	readonly isPlaybackPlaying?: boolean;
 	readonly lang?: string;
 	readonly dir: "ltr" | "rtl";
+};
+
+export type SentenceLiftRowHandlers = {
+	readonly onRowPointerDown: (
+		event: ReactPointerEvent<HTMLElement>,
+		meta: SentenceLiftRowMeta,
+	) => void;
+	readonly onRowPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
+	readonly onRowPointerUp: (event: ReactPointerEvent<HTMLElement>) => void;
+	readonly onRowPointerCancel: (
+		event: ReactPointerEvent<HTMLElement>,
+	) => void;
+	readonly onRowClickCapture: (event: ReactMouseEvent<HTMLElement>) => void;
 };
 
 export type LiftedSentenceTarget = SentenceLiftRowMeta & {
@@ -93,11 +107,13 @@ function hitTestLiftAction(x: number, y: number): SentenceLiftActionKey | null {
  */
 export function useSentenceLiftGesture({
 	onSeek,
+	onPlaySentence,
 	onLiftOpenChange,
 	sentenceElements,
 	resolveRowMeta,
 }: {
 	readonly onSeek?: (startMs: number) => void;
+	readonly onPlaySentence?: (meta: SentenceLiftRowMeta) => void;
 	readonly onLiftOpenChange?: (open: boolean) => void;
 	readonly sentenceElements: RefObject<Map<string, HTMLParagraphElement>>;
 	/** Resolves row metadata by `sentenceId` so desktop right-click works cleanly via native `contextmenu`. */
@@ -120,6 +136,8 @@ export function useSentenceLiftGesture({
 	const liftOpenRef = useRef(false);
 	const onSeekRef = useRef(onSeek);
 	onSeekRef.current = onSeek;
+	const onPlaySentenceRef = useRef(onPlaySentence);
+	onPlaySentenceRef.current = onPlaySentence;
 	const onLiftOpenChangeRef = useRef(onLiftOpenChange);
 	onLiftOpenChangeRef.current = onLiftOpenChange;
 	const resolveRowMetaRef = useRef(resolveRowMeta);
@@ -341,6 +359,7 @@ export function useSentenceLiftGesture({
 				sentenceId: session.sentenceId,
 				text: session.text,
 				startMs: session.startMs,
+				canPlay: session.canPlay,
 				isPlaybackActive: session.isPlaybackActive,
 				isPlaybackPlaying: session.isPlaybackPlaying,
 				lang: session.lang,
@@ -458,21 +477,37 @@ export function useSentenceLiftGesture({
 			const session = sessionRef.current;
 			if (!session || session.pointerId !== event.pointerId) return;
 			const wasCommitted = session.committed;
-			const shouldBgSeek =
+			const shouldBgPlay =
 				!wasCommitted &&
 				session.startedOnBackground &&
 				!session.movedPastClick &&
-				session.startMs !== undefined;
+				(session.startMs !== undefined || Boolean(session.canPlay));
 			const startMs = session.startMs;
+			const playMeta: SentenceLiftRowMeta = {
+				sentenceId: session.sentenceId,
+				text: session.text,
+				startMs: session.startMs,
+				canPlay: session.canPlay,
+				isPlaybackActive: session.isPlaybackActive,
+				isPlaybackPlaying: session.isPlaybackPlaying,
+				lang: session.lang,
+				dir: session.dir,
+			};
 
 			cancelSession();
 
-			if (!shouldBgSeek || startMs === undefined) return;
+			if (!shouldBgPlay) return;
 			// Never hijack a dismissive click meant to sweep an open Card Deck or lifted capsule.
 			if (document.querySelector('[data-form="card"]')) return;
 			if (liftOpenRef.current) return;
 			if (hasExpandedSelection()) return;
-			onSeekRef.current?.(startMs);
+			if (startMs !== undefined && onSeekRef.current) {
+				onSeekRef.current(startMs);
+				return;
+			}
+			if (playMeta.canPlay) {
+				onPlaySentenceRef.current?.(playMeta);
+			}
 		},
 		[cancelSession],
 	);

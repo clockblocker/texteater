@@ -3,6 +3,7 @@ import {
 	LanguagesIcon,
 	PlayIcon,
 	RotateCcwIcon,
+	SquareIcon,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import {
@@ -314,6 +315,7 @@ function buildCapsuleItems({
 	scrubbedAction,
 	onClose,
 	onPlay,
+	onPlaySentence,
 	onTranslate,
 	onContext,
 }: {
@@ -322,6 +324,7 @@ function buildCapsuleItems({
 	readonly scrubbedAction: SentenceLiftActionKey | null;
 	readonly onClose: () => void;
 	readonly onPlay?: (startMs: number) => void;
+	readonly onPlaySentence?: (lifted: LiftedSentenceTarget) => void;
 	readonly onTranslate?: (sentenceElement: HTMLElement) => void;
 	readonly onContext?: (sentenceElement: HTMLElement) => void;
 }): readonly {
@@ -338,8 +341,12 @@ function buildCapsuleItems({
 		readonly node: ReactNode;
 	}[] = [];
 
-	if (onPlay && lifted.startMs !== undefined) {
-		const ms = lifted.startMs;
+	const canTimedPlay = Boolean(onPlay && lifted.startMs !== undefined);
+	const canTtsPlay = Boolean(
+		!canTimedPlay && onPlaySentence && lifted.canPlay,
+	);
+
+	if (canTimedPlay || canTtsPlay) {
 		const isReplaying = Boolean(
 			lifted.isPlaybackActive && lifted.isPlaybackPlaying,
 		);
@@ -353,25 +360,42 @@ function buildCapsuleItems({
 					data-lift-action="play"
 					data-scrubbed={scrubbedAction === "play" || undefined}
 					onClick={() => {
-						// Seek first so auto-pause clears before closing the lift hold.
-						onPlay(ms);
+						// Trigger playback before closing the lift hold.
+						if (onPlay && lifted.startMs !== undefined) {
+							onPlay(lifted.startMs);
+						} else if (onPlaySentence) {
+							onPlaySentence(lifted);
+						}
 						onClose();
 					}}
 					className={itemClass(scrubbedAction === "play")}
 				>
 					{isReplaying ? (
-						<RotateCcwIcon
-							aria-hidden="true"
-							className="size-3.5 shrink-0 stroke-[1.75] text-ink-soft transition-colors duration-150 group-hover/item:text-ink"
-						/>
+						canTimedPlay ? (
+							<RotateCcwIcon
+								aria-hidden="true"
+								className="size-3.5 shrink-0 stroke-[1.75] text-ink-soft transition-colors duration-150 group-hover/item:text-ink"
+							/>
+						) : (
+							<SquareIcon
+								aria-hidden="true"
+								className="size-2.5 shrink-0 fill-current stroke-none text-ink-soft transition-colors duration-150 group-hover/item:text-ink [@media(pointer:coarse)]:size-3"
+							/>
+						)
 					) : (
 						<PlayIcon
 							aria-hidden="true"
 							className="size-3 shrink-0 translate-x-[1px] fill-current stroke-[1.5] [stroke-linejoin:round] text-ink-soft transition-colors duration-150 group-hover/item:text-ink [@media(pointer:coarse)]:size-3.5"
 						/>
 					)}
-					<span>{isReplaying ? "Replay" : "Play"}</span>
-					{timeLabel ? (
+					<span>
+						{isReplaying
+							? canTimedPlay
+								? "Replay"
+								: "Stop"
+							: "Play"}
+					</span>
+					{canTimedPlay && timeLabel ? (
 						<bdi
 							dir="ltr"
 							className="font-mono text-[0.75rem] leading-none font-normal tabular-nums text-ink-muted"
@@ -454,6 +478,7 @@ export function SentenceLiftOverlay({
 	scrubbedAction = null,
 	onClose,
 	onPlay,
+	onPlaySentence,
 	onTranslate,
 	onContext,
 }: {
@@ -461,11 +486,14 @@ export function SentenceLiftOverlay({
 	readonly scrubbedAction?: SentenceLiftActionKey | null;
 	readonly onClose: () => void;
 	readonly onPlay?: (startMs: number) => void;
+	readonly onPlaySentence?: (lifted: LiftedSentenceTarget) => void;
 	readonly onTranslate?: (sentenceElement: HTMLElement) => void;
 	readonly onContext?: (sentenceElement: HTMLElement) => void;
 }) {
 	const reduce = useDeckReducedMotion();
 	const menuRef = useRef<HTMLDivElement>(null);
+	const everLiftedRef = useRef(false);
+	if (lifted) everLiftedRef.current = true;
 
 	const menuEnter = useMemo(
 		() => motionOf(reduce ? SENTENCE_REDUCED : SENTENCE_MENU),
@@ -479,7 +507,12 @@ export function SentenceLiftOverlay({
 	const placement = useCapsuleTracking(lifted, menuRef, onClose);
 	useCapsuleDismissAndKeys(lifted, menuRef, onClose);
 
-	if (typeof document === "undefined") return null;
+	if (
+		typeof document === "undefined" ||
+		(!lifted && !everLiftedRef.current)
+	) {
+		return null;
+	}
 
 	const timeLabel =
 		lifted?.startMs !== undefined
@@ -492,6 +525,7 @@ export function SentenceLiftOverlay({
 				scrubbedAction,
 				onClose,
 				onPlay,
+				onPlaySentence,
 				onTranslate,
 				onContext,
 			})

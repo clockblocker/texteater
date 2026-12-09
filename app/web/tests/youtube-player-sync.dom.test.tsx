@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { useRef, useState } from "react";
 import type { YoutubeBookPartLink } from "../shared/youtube";
-import { TranscriptCueTimeButton } from "../src/views/timed-transcript-list";
+import { TranscriptCueTimeButton } from "../src/views/transcript-cue-row";
 import {
 	reconcileYoutubeBridgeTime,
 	resetYoutubeIframeApiLoaderForTests,

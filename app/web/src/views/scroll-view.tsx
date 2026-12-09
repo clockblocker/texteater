@@ -38,7 +38,7 @@ import {
 	useScrollPages,
 	useStartPosition,
 } from "@/views/scroll-pages";
-import { centerInScroller, ProseSentenceList } from "@/views/scroll-prose-list";
+import { centerInScroller } from "@/views/scroll-prose-list";
 import { ScrollEnd, useScrollReading } from "@/views/scroll-reading";
 import { READER_BODY_CLASS, ScrollViewSkeleton } from "@/views/scroll-skeleton";
 import { SelectionTranslation } from "@/views/selection-translation";
@@ -595,31 +595,8 @@ export function SentenceList({
 		? scrollLanguage
 		: undefined;
 
-	if (onSeekSentence) {
-		return (
-			<TimedTranscriptList
-				sentences={sentences}
-				breaks={breaks}
-				proseClassName={proseClassName}
-				scrollLanguage={scrollLanguage}
-				scrollTargetLanguage={scrollTargetLanguage}
-				selectedSegmentKey={selectedSegmentKey}
-				pendingSegmentKey={pendingSegmentKey}
-				focus={focus}
-				focusSentenceId={focusSentenceId}
-				activePlaybackSentenceId={activePlaybackSentenceId}
-				isPlaybackPlaying={isPlaybackPlaying}
-				sentenceElements={sentenceElements}
-				onSegmentClick={onSegmentClick}
-				onSeekSentence={onSeekSentence}
-				onSentenceLiftOpenChange={onSentenceLiftOpenChange}
-				leadIn={leadIn}
-			/>
-		);
-	}
-
 	return (
-		<ProseSentenceList
+		<TimedTranscriptList
 			sentences={sentences}
 			breaks={breaks}
 			proseClassName={proseClassName}
@@ -629,8 +606,12 @@ export function SentenceList({
 			pendingSegmentKey={pendingSegmentKey}
 			focus={focus}
 			focusSentenceId={focusSentenceId}
+			activePlaybackSentenceId={activePlaybackSentenceId}
+			isPlaybackPlaying={isPlaybackPlaying}
 			sentenceElements={sentenceElements}
 			onSegmentClick={onSegmentClick}
+			onSeekSentence={onSeekSentence}
+			onSentenceLiftOpenChange={onSentenceLiftOpenChange}
 			leadIn={leadIn}
 		/>
 	);

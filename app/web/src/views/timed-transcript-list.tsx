@@ -1,23 +1,33 @@
 import type { FunctionReturnType } from "convex/server";
-import { PlayIcon, RotateCcwIcon } from "lucide-react";
 import {
 	type CSSProperties,
 	Fragment,
 	type ReactNode,
 	type RefObject,
+	useEffect,
 } from "react";
-import { ReaderSentence } from "@/views/reader-sentence";
+import {
+	type TtsPlaybackStatus,
+	type TtsRequest,
+	useTtsPlayer,
+} from "@/hooks/use-tts-player";
 import {
 	useSentenceContextProvider,
 	useSentenceTranslator,
 } from "@/views/selection-translation";
 import { SentenceLiftOverlay } from "@/views/sentence-lift-menu";
+import { TimedTranscriptCueRow } from "@/views/transcript-cue-row";
 import type { OccurrenceFocus } from "@/views/use-occurrence-focus";
-import { useSentenceLiftGesture } from "@/views/use-sentence-lift-gesture";
+import {
+	type SentenceLiftRowMeta,
+	useSentenceLiftGesture,
+} from "@/views/use-sentence-lift-gesture";
+import { shouldIgnoreSpaceToggle } from "@/views/youtube-iframe-helpers";
 import type { api } from "../../convex/_generated/api";
+import { isTtsLanguage } from "../../shared/spoken-citation";
 import type { ScrollLanguage } from "../../shared/supported-target-language";
 import { dirOf } from "../../shared/text-direction";
-import { formatTimestampMs, type SentenceTimeSpan } from "../../shared/youtube";
+import { formatTimestampMs } from "../../shared/youtube";
 
 export type SentenceView = NonNullable<
 	FunctionReturnType<typeof api.scrollViews.get>
@@ -29,7 +39,7 @@ type Paragraph = readonly [SentenceView, ...SentenceView[]];
  * Consecutive Sentences sharing a paragraph, in order. A Sentence opening
  * under a heading starts a paragraph of its own.
  */
-export function paragraphsOf(sentences: readonly SentenceView[]): Paragraph[] {
+function paragraphsOf(sentences: readonly SentenceView[]): Paragraph[] {
 	const paragraphs: Paragraph[] = [];
 	let current: [SentenceView, ...SentenceView[]] | undefined;
 	for (const sentence of sentences) {
@@ -51,7 +61,7 @@ export function paragraphsOf(sentences: readonly SentenceView[]): Paragraph[] {
  * Whether a Scene Break stands before this paragraph, drawn once even when
  * the paragraph's Sentences come as several runs.
  */
-export function sceneBreakBefore(
+function sceneBreakBefore(
 	first: SentenceView,
 	breaks: ReadonlySet<number>,
 	drawn: Set<number>,
@@ -68,7 +78,7 @@ export function sceneBreakBefore(
 }
 
 /** A Scene Break: a row of stars between two stretches of a Scroll. */
-export function SceneBreak() {
+function SceneBreak() {
 	return (
 		<hr
 			data-slot="scene-break"
@@ -77,151 +87,78 @@ export function SceneBreak() {
 	);
 }
 
-function TimedTranscriptCueRow({
-	sentence,
-	stanzaStart,
-	sameSecondAsPrev,
-	isPlaybackActive,
-	isPlaybackPlaying,
-	isCharging,
-	isLifted,
-	lang,
-	dir,
-	scrollTargetLanguage,
-	selectedSegmentKey,
-	pendingSegmentKey,
-	focusMemberIndices,
-	proseOffsetClass,
-	sentenceLeadIn,
-	sentenceElements,
-	onSegmentClick,
-	onSeekSentence,
-	lift,
-}: {
-	readonly sentence: SentenceView;
-	readonly stanzaStart: boolean;
-	readonly sameSecondAsPrev: boolean;
-	readonly isPlaybackActive: boolean;
-	readonly isPlaybackPlaying: boolean;
-	readonly isCharging: boolean;
-	readonly isLifted: boolean;
-	readonly lang: string | undefined;
-	readonly dir: "ltr" | "rtl";
-	readonly scrollTargetLanguage: ScrollLanguage | undefined;
-	readonly selectedSegmentKey: string | null;
-	readonly pendingSegmentKey: string | null;
-	readonly focusMemberIndices: readonly number[] | undefined;
-	readonly proseOffsetClass: string;
-	readonly sentenceLeadIn: ReactNode;
-	readonly sentenceElements: RefObject<Map<string, HTMLParagraphElement>>;
-	readonly onSegmentClick: (
-		sentence: SentenceView,
-		clickedSegmentIndex: number,
-		anchorElement: HTMLElement,
-	) => Promise<void>;
-	readonly onSeekSentence: (startMs: number) => void;
-	readonly lift: ReturnType<typeof useSentenceLiftGesture>;
-}) {
-	const playbackState = isPlaybackActive
-		? isPlaybackPlaying
-			? "playing"
-			: "paused"
-		: "idle";
+function sentenceTtsRequest(
+	sentence: SentenceView,
+	scrollTargetLanguage: ScrollLanguage | undefined,
+	ttsAvailable: boolean,
+): TtsRequest | null {
+	if (!ttsAvailable || sentence.plain) return null;
+	if (sentence.stitchedText.trim().length === 0) return null;
+	const lang =
+		sentence.language && sentence.language !== "other"
+			? sentence.language
+			: scrollTargetLanguage;
+	return lang && isTtsLanguage(lang)
+		? { language: lang, scope: "sentence", text: sentence.stitchedText }
+		: null;
+}
 
-	const proseMotionClass = isCharging
-		? "duration-[265ms] ease-[cubic-bezier(0.45,0.05,0.55,0.95)]"
-		: "duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]";
-
-	const proseSurfaceClass = isLifted
-		? isPlaybackActive
-			? "-translate-y-px bg-[var(--cue-lifted-playing-bg)] shadow-[var(--shadow-lift-inline)] [--word-unknown:var(--ink)]"
-			: "-translate-y-px bg-[var(--cue-lifted-bg)] shadow-[var(--shadow-lift-inline)]"
-		: isCharging
-			? "scale-[0.988] bg-[var(--cue-charge-bg)]"
-			: isPlaybackActive
-				? "bg-[var(--cue-playing-bg)] [--word-unknown:var(--ink)]"
-				: "[@media(hover:hover)_and_(pointer:fine)]:group-hover/cue:bg-[var(--cue-hover-bg)]";
-
-	const liftMeta = {
-		sentenceId: sentence.sentenceId,
-		text: sentence.stitchedText,
-		startMs: sentence.timeSpan?.startMs,
-		isPlaybackActive,
-		isPlaybackPlaying,
-		lang,
-		dir,
-	} as const;
-
+function sameTimestampSecond(
+	sentence: SentenceView,
+	prev: SentenceView | undefined,
+): boolean {
+	if (!sentence.timeSpan || !prev?.timeSpan) return false;
 	return (
-		<>
-			{sentenceLeadIn ? (
-				<div className={proseOffsetClass}>{sentenceLeadIn}</div>
-			) : null}
-			<div
-				data-slot="transcript-cue"
-				data-playback-active={isPlaybackActive || undefined}
-				data-playback-state={playbackState}
-				data-lift-charging={isCharging || undefined}
-				data-lift-open={isLifted || undefined}
-				onPointerDown={(event) =>
-					lift.onRowPointerDown(event, liftMeta)
-				}
-				onPointerMove={lift.onRowPointerMove}
-				onPointerUp={lift.onRowPointerUp}
-				onPointerCancel={lift.onRowPointerCancel}
-				onClickCapture={lift.onRowClickCapture}
-				className={`group/cue relative grid grid-cols-[var(--ts-col)_minmax(0,1fr)] gap-x-[var(--ts-gap)] ${
-					isLifted ? "z-10" : ""
-				}`}
-			>
-				{sentence.timeSpan ? (
-					<TranscriptCueTimeButton
-						timeSpan={sentence.timeSpan}
-						active={isPlaybackActive}
-						playing={isPlaybackPlaying}
-						stanzaStart={stanzaStart}
-						sameSecondAsPrev={sameSecondAsPrev}
-						onSeek={onSeekSentence}
-					/>
-				) : (
-					<span aria-hidden="true" />
-				)}
-				<div
-					data-slot="transcript-cue-prose"
-					className={`relative min-w-0 rounded-lg px-3 py-[0.25rem] transition-[background-color,box-shadow,transform,opacity] motion-reduce:transition-none ${proseMotionClass} ${proseSurfaceClass}`}
-				>
-					<ReaderSentence
-						sentence={sentence}
-						scrollTargetLanguage={scrollTargetLanguage}
-						selectedSegmentKey={selectedSegmentKey}
-						pendingSegmentKey={pendingSegmentKey}
-						focusMemberIndices={focusMemberIndices}
-						onSegmentClick={onSegmentClick}
-						trailing={null}
-						className="text-reader__sentence min-w-0 text-start"
-						onSentenceElement={(element) => {
-							if (element) {
-								sentenceElements.current.set(
-									sentence.sentenceId,
-									element,
-								);
-							} else {
-								sentenceElements.current.delete(
-									sentence.sentenceId,
-								);
-							}
-						}}
-					/>
-				</div>
-			</div>
-		</>
+		formatTimestampMs(sentence.timeSpan.startMs) ===
+		formatTimestampMs(prev.timeSpan.startMs)
 	);
 }
 
+function cuePlaybackState({
+	sentence,
+	isTimed,
+	activePlaybackSentenceId,
+	isPlaybackPlaying,
+	scrollTargetLanguage,
+	tts,
+}: {
+	readonly sentence: SentenceView;
+	readonly isTimed: boolean;
+	readonly activePlaybackSentenceId: string | null;
+	readonly isPlaybackPlaying: boolean;
+	readonly scrollTargetLanguage: ScrollLanguage | undefined;
+	readonly tts: ReturnType<typeof useTtsPlayer>;
+}) {
+	if (isTimed) {
+		return {
+			ttsReq: null as TtsRequest | null,
+			ttsStatus: null as TtsPlaybackStatus | null,
+			rowActive:
+				activePlaybackSentenceId !== null &&
+				sentence.sentenceId === activePlaybackSentenceId,
+			rowPlaying: isPlaybackPlaying,
+		};
+	}
+	const ttsReq = sentenceTtsRequest(
+		sentence,
+		scrollTargetLanguage,
+		tts.available,
+	);
+	const ttsStatus = ttsReq ? tts.statusFor(ttsReq) : null;
+	return {
+		ttsReq,
+		ttsStatus,
+		rowActive: ttsStatus === "playing" || ttsStatus === "loading",
+		rowPlaying: ttsStatus === "playing",
+	};
+}
+
 /**
- * Timed transcript ledger: paragraph-grouped cue rows with a whisper-subtle
- * start gutter, clean framed prose band for active playback, click-to-play on
- * empty row background, and an Apple-style long-press sentence lift menu.
+ * Unified sentence-block reader for both timed video transcripts and prose
+ * texts: paragraph-grouped sentence blocks with a whisper-subtle start gutter
+ * (timestamp + video seek for videos, borderless hover play + TTS equalizer
+ * for books/texts), active playback highlight, click-to-play on empty row
+ * background, and an Apple-style long-press sentence lift capsule.
  */
 export function TimedTranscriptList({
 	sentences,
@@ -258,53 +195,132 @@ export function TimedTranscriptList({
 		clickedSegmentIndex: number,
 		anchorElement: HTMLElement,
 	) => Promise<void>;
-	readonly onSeekSentence: (startMs: number) => void;
+	readonly onSeekSentence?: (startMs: number) => void;
 	readonly onSentenceLiftOpenChange?: (open: boolean) => void;
 	readonly leadIn?: (sentence: SentenceView) => ReactNode;
 }) {
+	const isTimed = Boolean(onSeekSentence);
+	const tts = useTtsPlayer();
 	const translateSentence = useSentenceTranslator();
 	const provideSentenceContext = useSentenceContextProvider();
-	const resolveRowMeta = (sentenceId: string) => {
+
+	const sentenceTtsActive =
+		!isTimed &&
+		tts.activeScope === "sentence" &&
+		(tts.status === "playing" || tts.status === "loading");
+
+	// Space stops active sentence TTS in untimed Scrolls without hijacking normal page scroll when idle.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- attaches Space stop shortcut only while generated sentence audio is active
+	useEffect(() => {
+		if (!sentenceTtsActive) return;
+		const onKeyDown = (event: KeyboardEvent) => {
+			if (event.key !== " " && event.code !== "Space") return;
+			if (shouldIgnoreSpaceToggle(event)) return;
+			event.preventDefault();
+			event.stopPropagation();
+			if (event.repeat) return;
+			tts.stop();
+		};
+		window.addEventListener("keydown", onKeyDown, { capture: true });
+		return () =>
+			window.removeEventListener("keydown", onKeyDown, { capture: true });
+	}, [sentenceTtsActive, tts]);
+
+	const handleSegmentClick = (
+		sentence: SentenceView,
+		clickedSegmentIndex: number,
+		anchorElement: HTMLElement,
+	) => {
+		if (sentenceTtsActive) tts.stop();
+		return onSegmentClick(sentence, clickedSegmentIndex, anchorElement);
+	};
+
+	const toggleSentenceTts = (sentence: SentenceView) => {
+		const req = sentenceTtsRequest(
+			sentence,
+			scrollTargetLanguage,
+			tts.available,
+		);
+		if (req) void tts.toggle(req);
+	};
+
+	const playSentenceById = (meta: SentenceLiftRowMeta) => {
+		const target = sentences.find((s) => s.sentenceId === meta.sentenceId);
+		if (target) toggleSentenceTts(target);
+	};
+
+	const resolveRowMeta = (sentenceId: string): SentenceLiftRowMeta | null => {
 		const target = sentences.find((s) => s.sentenceId === sentenceId);
 		if (!target) return null;
 		const lang =
 			target.language && target.language !== "other"
 				? target.language
 				: scrollLanguage;
+		if (isTimed) {
+			return {
+				sentenceId: target.sentenceId,
+				text: target.stitchedText,
+				startMs: target.timeSpan?.startMs,
+				canPlay: Boolean(target.timeSpan),
+				isPlaybackActive:
+					activePlaybackSentenceId !== null &&
+					target.sentenceId === activePlaybackSentenceId,
+				isPlaybackPlaying,
+				lang,
+				dir: lang ? dirOf(lang) : ("ltr" as const),
+			};
+		}
+		const req = sentenceTtsRequest(
+			target,
+			scrollTargetLanguage,
+			tts.available,
+		);
+		const status = req ? tts.statusFor(req) : "idle";
 		return {
 			sentenceId: target.sentenceId,
 			text: target.stitchedText,
-			startMs: target.timeSpan?.startMs,
-			isPlaybackActive:
-				activePlaybackSentenceId !== null &&
-				target.sentenceId === activePlaybackSentenceId,
-			isPlaybackPlaying,
+			canPlay: req !== null,
+			isPlaybackActive: status === "playing" || status === "loading",
+			isPlaybackPlaying: status === "playing",
 			lang,
 			dir: lang ? dirOf(lang) : ("ltr" as const),
 		};
 	};
+
 	const lift = useSentenceLiftGesture({
 		onSeek: onSeekSentence,
+		onPlaySentence: isTimed ? undefined : playSentenceById,
 		onLiftOpenChange: onSentenceLiftOpenChange,
 		sentenceElements,
 		resolveRowMeta,
 	});
 	const drawn = new Set<number>();
-	const hasHours = sentences.some(
-		(s) => (s.timeSpan?.startMs ?? 0) >= 3_600_000,
-	);
-	const transcriptStyle = {
-		"--ts-col-mobile": hasHours ? "4.375rem" : "3.5rem",
-		"--ts-col-wide": hasHours ? "4.875rem" : "4rem",
-	} as CSSProperties;
+	const hasHours =
+		isTimed &&
+		sentences.some((s) => (s.timeSpan?.startMs ?? 0) >= 3_600_000);
+	const transcriptStyle = (
+		isTimed
+			? {
+					"--ts-col-mobile": hasHours ? "4.375rem" : "3.5rem",
+					"--ts-col-wide": hasHours ? "4.875rem" : "4rem",
+				}
+			: {
+					"--ts-col-mobile": "1.75rem",
+					"--ts-col-wide": "1.75rem",
+				}
+	) as CSSProperties;
 	const proseOffsetClass = "ps-[calc(var(--ts-col)+var(--ts-gap)+0.75rem)]";
 
 	return (
 		<>
 			<article
-				data-transcript="timed"
+				data-transcript={isTimed ? "timed" : "prose"}
 				style={transcriptStyle}
-				className={`space-y-6 [--ts-col:var(--ts-col-mobile)] [--ts-gap:0.5rem] @min-[30rem]:[--ts-col:var(--ts-col-wide)] @min-[30rem]:[--ts-gap:0.75rem] @min-[48rem]:space-y-7 ${proseClassName}`}
+				className={`space-y-6 [--ts-col:var(--ts-col-mobile)] @min-[30rem]:[--ts-col:var(--ts-col-wide)] @min-[48rem]:space-y-7 ${
+					isTimed
+						? "[--ts-gap:0.5rem] @min-[30rem]:[--ts-gap:0.75rem]"
+						: "[--ts-gap:0.125rem] -ms-2 -me-2 @min-[40rem]:[--ts-gap:0.25rem] @min-[40rem]:-ms-8 @min-[40rem]:-me-3 @min-[52rem]:-ms-[calc(var(--ts-col)+var(--ts-gap)+0.75rem)]"
+				} ${proseClassName}`}
 				aria-label="Text"
 				lang={scrollLanguage}
 				dir={scrollLanguage ? dirOf(scrollLanguage) : undefined}
@@ -349,34 +365,42 @@ export function TimedTranscriptList({
 									</h2>
 								) : null}
 								{paragraph.map((sentence, sIndex) => {
-									const prevSpan =
-										sIndex > 0
-											? paragraph[sIndex - 1]?.timeSpan
-											: undefined;
-									const sameSecondAsPrev = Boolean(
-										sentence.timeSpan &&
-											prevSpan &&
-											formatTimestampMs(
-												sentence.timeSpan.startMs,
-											) ===
-												formatTimestampMs(
-													prevSpan.startMs,
-												),
-									);
+									const sameSecondAsPrev =
+										isTimed &&
+										sIndex > 0 &&
+										sameTimestampSecond(
+											sentence,
+											paragraph[sIndex - 1],
+										);
+									const {
+										ttsReq,
+										ttsStatus,
+										rowActive,
+										rowPlaying,
+									} = cuePlaybackState({
+										sentence,
+										isTimed,
+										activePlaybackSentenceId,
+										isPlaybackPlaying,
+										scrollTargetLanguage,
+										tts,
+									});
 									return (
 										<TimedTranscriptCueRow
 											key={sentence.sentenceId}
 											sentence={sentence}
 											stanzaStart={sIndex === 0}
 											sameSecondAsPrev={sameSecondAsPrev}
-											isPlaybackActive={
-												activePlaybackSentenceId !==
-													null &&
-												sentence.sentenceId ===
-													activePlaybackSentenceId
-											}
-											isPlaybackPlaying={
-												isPlaybackPlaying
+											isPlaybackActive={rowActive}
+											isPlaybackPlaying={rowPlaying}
+											ttsStatus={ttsStatus}
+											onToggleTts={
+												ttsReq
+													? () =>
+															void tts.toggle(
+																ttsReq,
+															)
+													: null
 											}
 											isCharging={
 												lift.chargingSentenceId ===
@@ -409,7 +433,7 @@ export function TimedTranscriptList({
 											proseOffsetClass={proseOffsetClass}
 											sentenceLeadIn={leadIn?.(sentence)}
 											sentenceElements={sentenceElements}
-											onSegmentClick={onSegmentClick}
+											onSegmentClick={handleSegmentClick}
 											onSeekSentence={onSeekSentence}
 											lift={lift}
 										/>
@@ -419,153 +443,30 @@ export function TimedTranscriptList({
 						</Fragment>
 					);
 				})}
+				{!isTimed &&
+				tts.status === "error" &&
+				tts.error &&
+				tts.activeScope === "sentence" ? (
+					<p
+						role="status"
+						className={`${proseOffsetClass} text-xs text-destructive`}
+					>
+						{tts.error}
+					</p>
+				) : null}
 			</article>
 
-			<SentenceLiftOverlay
-				lifted={lift.lifted}
-				scrubbedAction={lift.scrubbedAction}
-				onClose={lift.dismissLift}
-				onPlay={onSeekSentence}
-				onTranslate={translateSentence ?? undefined}
-				onContext={provideSentenceContext ?? undefined}
-			/>
+			{typeof window !== "undefined" ? (
+				<SentenceLiftOverlay
+					lifted={lift.lifted}
+					scrubbedAction={lift.scrubbedAction}
+					onClose={lift.dismissLift}
+					onPlay={onSeekSentence}
+					onPlaySentence={isTimed ? undefined : playSentenceById}
+					onTranslate={translateSentence ?? undefined}
+					onContext={provideSentenceContext ?? undefined}
+				/>
+			) : null}
 		</>
-	);
-}
-
-function PlaybackEqualizer() {
-	return (
-		<span
-			data-slot="playback-equalizer"
-			aria-hidden="true"
-			className="inline-flex h-2.5 shrink-0 items-end gap-[1.5px]"
-		>
-			<span className="tf-eq-bar tf-eq-bar-1 h-full w-[2px] rounded-full bg-primary" />
-			<span className="tf-eq-bar tf-eq-bar-2 h-full w-[2px] rounded-full bg-primary" />
-			<span className="tf-eq-bar tf-eq-bar-3 h-full w-[2px] rounded-full bg-primary" />
-		</span>
-	);
-}
-
-/**
- * Dedicated start-gutter play & timestamp control for timed transcript cue rows.
- * - Active & playing: living 3-bar equalizer + accent timestamp that stays visible
- *   while hovering prose and swaps to a quiet circular replay control only on direct
- *   gutter hover or keyboard focus.
- * - Active & paused: steady pause bars + timestamp, swapping to a circular resume
- *   control on direct gutter hover.
- * - Idle: calm paragraph-start timestamps (`0:00`); hovering the prose breathes a
- *   whisper-quiet borderless outlined play glyph into the margin, and hovering the
- *   gutter directly softly blooms a translucent circular hover surface — zero loud
- *   solid pills, zero native browser `title` tooltips.
- * - Full-gutter invisible hit area stays generous while visual chrome stays feather-light.
- */
-export function TranscriptCueTimeButton({
-	timeSpan,
-	active,
-	playing = false,
-	stanzaStart,
-	sameSecondAsPrev = false,
-	onSeek,
-}: {
-	readonly timeSpan: SentenceTimeSpan;
-	readonly active: boolean;
-	readonly playing?: boolean;
-	readonly stanzaStart: boolean;
-	readonly sameSecondAsPrev?: boolean;
-	readonly onSeek: (startMs: number) => void;
-}) {
-	const label = formatTimestampMs(timeSpan.startMs);
-	const playbackState = active ? (playing ? "playing" : "paused") : "idle";
-	const isPlaying = playbackState === "playing";
-	const isPaused = playbackState === "paused";
-
-	const restHideClass = active
-		? "[@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:scale-95 group-focus-visible/seek:opacity-0"
-		: "[@media(hover:hover)_and_(pointer:fine)]:group-hover/cue:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/cue:scale-95 group-focus-visible/seek:opacity-0";
-
-	const restToneClass = isPlaying
-		? "text-primary opacity-100 [@media(pointer:coarse)]:group-active/seek:bg-primary/14"
-		: isPaused
-			? "text-primary/85 opacity-100 [@media(pointer:coarse)]:group-active/seek:bg-primary/14"
-			: stanzaStart
-				? "text-ink-muted/75 opacity-100 [@media(pointer:coarse)]:group-active/seek:bg-raised"
-				: "text-ink-muted/60 opacity-0 [@media(pointer:coarse)]:opacity-100 [@media(pointer:coarse)]:group-active/seek:bg-raised";
-
-	const actionRevealClass = active
-		? "text-primary [@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:scale-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:bg-[var(--cue-seek-active-hover-bg)] group-focus-visible/seek:bg-[var(--cue-seek-active-hover-bg)]"
-		: "bg-transparent text-ink-muted/80 [@media(hover:hover)_and_(pointer:fine)]:group-hover/cue:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover/cue:scale-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:bg-[var(--cue-seek-hover-bg)] [@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:text-ink group-focus-visible/seek:bg-[var(--cue-seek-hover-bg)] group-focus-visible/seek:text-ink";
-
-	return (
-		<button
-			type="button"
-			data-slot="sentence-seek-button"
-			data-playback-state={playbackState}
-			aria-label={
-				isPlaying ? `Replay from ${label}` : `Play video from ${label}`
-			}
-			aria-pressed={active}
-			onClick={(event) => {
-				event.stopPropagation();
-				if (event.detail > 0) event.currentTarget.blur();
-				onSeek(timeSpan.startMs);
-			}}
-			className="group/seek relative flex w-full self-stretch cursor-pointer touch-manipulation select-none items-start justify-end border-0 bg-transparent pt-[0.25rem] text-end focus-visible:outline-none [@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:inset-x-0 [@media(pointer:coarse)]:before:-inset-y-1 [@media(pointer:coarse)]:before:content-['']"
-		>
-			<span className="relative grid h-6 w-full place-items-center justify-items-end @min-[30rem]:h-7">
-				{/* Resting gutter indicator: equalizer + timestamp (playing), pause bars + timestamp (paused), or calm timestamp (stanza start) */}
-				<span
-					data-seek-layer="rest"
-					className={[
-						"col-start-1 row-start-1 inline-flex items-center gap-1 rounded-md px-0.5 py-0.5 transition-[opacity,color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none @min-[30rem]:gap-1.5 @min-[30rem]:px-1",
-						"group-active/seek:scale-[0.96]",
-						restHideClass,
-						restToneClass,
-					].join(" ")}
-				>
-					{isPlaying ? <PlaybackEqualizer /> : null}
-					{isPaused ? (
-						<span
-							data-slot="playback-paused-mark"
-							aria-hidden="true"
-							className="inline-flex h-2 shrink-0 items-center gap-[2px]"
-						>
-							<span className="h-full w-[1.75px] rounded-full bg-primary/65" />
-							<span className="h-full w-[1.75px] rounded-full bg-primary/65" />
-						</span>
-					) : null}
-					<bdi
-						dir="ltr"
-						className={`font-mono text-[0.6875rem] leading-none tracking-[-0.01em] tabular-nums whitespace-nowrap ${
-							active ? "font-medium" : "font-normal"
-						}`}
-					>
-						{sameSecondAsPrev && !active ? "·" : label}
-					</bdi>
-				</span>
-
-				{/* Whisper-quiet two-tier hover / focus control (never fires a solid pill or OS tooltip) */}
-				<span
-					data-seek-layer="play"
-					aria-hidden="true"
-					className={[
-						"col-start-1 row-start-1 hidden size-7 items-center justify-center rounded-full transition-[opacity,transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
-						"[@media(hover:hover)_and_(pointer:fine)]:inline-flex",
-						"pointer-events-none opacity-0 scale-95",
-						"group-focus-visible/seek:inline-flex group-focus-visible/seek:opacity-100 group-focus-visible/seek:scale-100 group-focus-visible/seek:ring-2 group-focus-visible/seek:ring-primary/50",
-						"group-active/seek:scale-[0.96]",
-						actionRevealClass,
-					].join(" ")}
-				>
-					{isPlaying ? (
-						<RotateCcwIcon className="size-3.5 stroke-[1.65]" />
-					) : isPaused ? (
-						<PlayIcon className="size-3.5 translate-x-[0.06em] fill-current" />
-					) : (
-						<PlayIcon className="size-3.5 translate-x-[0.06em] fill-none stroke-[1.65]" />
-					)}
-				</span>
-			</span>
-		</button>
 	);
 }
