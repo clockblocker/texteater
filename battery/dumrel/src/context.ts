@@ -2,6 +2,7 @@ import { ParsingError } from "common-utils/validation";
 import { lemmaIdentityKey, parseUnit, readingIdentityKey } from "dumling";
 import type * as Dumling from "dumling/types";
 import {
+	checkHeadPieceIndex,
 	parseBreakdown,
 	parseBreakdownPieces,
 	parseSourceLink,
@@ -41,7 +42,7 @@ export function parseSource<R extends Dumling.Reading>(
 function parseRelatedUnit<R extends Dumling.Reading>(
 	source: R,
 	value: unknown,
-	unitKind: "Lemma" | "Reading",
+	unitKind: "Lemma" | "Reading" | "Any",
 	path: Path,
 ): Dumling.Lemma | Dumling.Reading | ParsingError {
 	const parsed = parseUnit(value);
@@ -52,11 +53,20 @@ function parseRelatedUnit<R extends Dumling.Reading>(
 			? chain.unitKind === "Lemma"
 				? chain.value
 				: undefined
-			: chain.unitKind === "Reading"
-				? chain.value
-				: undefined;
+			: unitKind === "Reading"
+				? chain.unitKind === "Reading"
+					? chain.value
+					: undefined
+				: chain.unitKind === "Lemma" || chain.unitKind === "Reading"
+					? chain.value
+					: undefined;
 	if (!target)
-		return issue([...path, "unitKind"], `Expected a Dumling ${unitKind}`);
+		return issue(
+			[...path, "unitKind"],
+			unitKind === "Any"
+				? "Expected a Dumling Lemma or Reading"
+				: `Expected a Dumling ${unitKind}`,
+		);
 	const lemma = target.unitKind === "Lemma" ? target : target.lemma;
 	if (lemma.language !== source.lemma.language)
 		return issue(
@@ -87,7 +97,13 @@ function parseRelatedUnits<R extends Dumling.Reading>(
 function parseRelatedUnits<R extends Dumling.Reading>(
 	source: R,
 	targets: readonly unknown[],
-	unitKind: "Lemma" | "Reading",
+	unitKind: "Any",
+	path: Path,
+): (Dumling.Lemma | Dumling.Reading)[] | ParsingError;
+function parseRelatedUnits<R extends Dumling.Reading>(
+	source: R,
+	targets: readonly unknown[],
+	unitKind: "Lemma" | "Reading" | "Any",
 	path: Path,
 ): (Dumling.Lemma | Dumling.Reading)[] | ParsingError {
 	const values: (Dumling.Lemma | Dumling.Reading)[] = [];
@@ -365,7 +381,12 @@ function contextualizeSemanticRelations<R extends Dumling.Reading>(
 	relations: SemanticRelations,
 ): ParsingError | undefined {
 	const specs = relationSpecsFor(source.lemma.language);
-	const targetKind = relations.targetKind === "reading" ? "Reading" : "Lemma";
+	const defaultKind: "Lemma" | "Reading" | "Any" =
+		relations.targetKind === "reading"
+			? "Reading"
+			: relations.targetKind === "mixed"
+				? "Any"
+				: "Lemma";
 	for (const [relation, targets] of Object.entries(relations)) {
 		if (relation === "targetKind" || !Array.isArray(targets)) continue;
 		const spec = specs[relation];
@@ -375,6 +396,7 @@ function contextualizeSemanticRelations<R extends Dumling.Reading>(
 				relationPath,
 				`Relation "${relation}" is not a direct Semantic Relation`,
 			);
+		const targetKind = relation === "endonym" ? "Lemma" : defaultKind;
 		for (const [index, target] of targets.entries()) {
 			const parsed = parseRelatedUnit(source, target, targetKind, [
 				...relationPath,
@@ -492,6 +514,18 @@ function contextualizeRelationChange<R extends Dumling.Reading>(
 		);
 		return failure ?? { ...change, value: readings };
 	}
+	if (change.targetKind === "mixed") {
+		const targets = parseRelatedUnits(source, change.value, "Any", path);
+		if (targets instanceof ParsingError) return targets;
+		const failure = relationConstraintsIssue(
+			source,
+			change.relation,
+			targets,
+			spec,
+			{ source: ["change", "relation"], targets: path },
+		);
+		return failure ?? { ...change, value: targets };
+	}
 	const values = parseRelatedUnits(source, change.value, "Lemma", path);
 	if (values instanceof ParsingError) return values;
 	const failure = relationConstraintsIssue(
@@ -502,6 +536,32 @@ function contextualizeRelationChange<R extends Dumling.Reading>(
 		{ source: ["change", "relation"], targets: path },
 	);
 	return failure ?? { ...change, value: values };
+}
+
+function contextualizeBreakdownChange<R extends Dumling.Reading>(
+	source: R,
+	change: Extract<KnowledgeChange, { aspect: "breakdown" }>,
+): KnowledgeChange | ParsingError {
+	if (change.kind === "Retract") return change;
+	const pieces = parseBreakdownPieces(source, change.part, change.value, [
+		"change",
+		"value",
+	]);
+	if (pieces instanceof ParsingError) return pieces;
+	if (change.headPieceIndex !== undefined) {
+		if (change.part !== "constituents") {
+			return issue(
+				["change", "headPieceIndex"],
+				"headPieceIndex applies only to breakdown constituents",
+			);
+		}
+		const headIssue = checkHeadPieceIndex(change.headPieceIndex, pieces, [
+			"change",
+			"headPieceIndex",
+		]);
+		if (headIssue) return headIssue;
+	}
+	return { ...change, value: pieces };
 }
 
 export function contextualizeChange<R extends Dumling.Reading>(
@@ -537,18 +597,8 @@ export function contextualizeChange<R extends Dumling.Reading>(
 				? link
 				: { ...change, value: link };
 		}
-		case "breakdown": {
-			if (change.kind === "Retract") return change;
-			const pieces = parseBreakdownPieces(
-				source,
-				change.part,
-				change.value,
-				["change", "value"],
-			);
-			return pieces instanceof ParsingError
-				? pieces
-				: { ...change, value: pieces };
-		}
+		case "breakdown":
+			return contextualizeBreakdownChange(source, change);
 		case "valency":
 			return contextualizeValencyChange(source, change);
 		case "semanticRelations":

@@ -1,4 +1,6 @@
 import type * as Dumling from "dumling/types";
+import type * as Dumrel from "dumrel/types";
+import type { FunctionalFacets } from "../member.js";
 import type { SplitAdverbParts } from "./pronominal-adverbs.js";
 
 /**
@@ -19,6 +21,8 @@ type Meaning = {
 	readonly definition: string;
 	readonly en: readonly string[];
 	readonly ru: readonly string[];
+	readonly register?: Dumrel.Register;
+	readonly functionalFacets?: FunctionalFacets;
 };
 /**
  * The head and tail a directional adverb splits into, with words between
@@ -39,6 +43,9 @@ export type WhAdverb = {
 	readonly ipa: string;
 	readonly emoji: string;
 	readonly synonymOf?: string;
+	/** When true, upgrades `synonymOf` to an exact Reading target matching the same emoji/use (ADR 0011, ADR 0059). */
+	readonly synonymOfExactReading?: true;
+	readonly register?: Dumrel.Register;
 	readonly split?: Split;
 	readonly Int: Meaning | readonly EmojiMeaning[];
 	readonly Rel: Meaning | readonly EmojiMeaning[];
@@ -50,13 +57,14 @@ export type OneReadingAdverb = Meaning & {
 	readonly ipa: string;
 	readonly emoji: string;
 	readonly synonymOf?: string;
+	readonly synonymOfExactReading?: true;
 	readonly split?: Split;
 };
 
 /** An adverb with one Reading or several, each under its own emoji. */
 export type ManyReadingAdverb = Pick<
 	OneReadingAdverb,
-	"text" | "ipa" | "split"
+	"text" | "ipa" | "split" | "register"
 > & {
 	readonly readings: readonly EmojiMeaning[];
 };

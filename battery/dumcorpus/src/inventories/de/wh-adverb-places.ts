@@ -108,6 +108,12 @@ export const demonstrativeAdverbs: readonly ManyReadingAdverb[] = [
 					"Bezeichnet den Grund, der sich aus dem Vorigen ergibt, aus diesem Grund, deshalb: Er war krank und konnte daher nicht kommen.",
 				en: ["that's why; hence; therefore"],
 				ru: ["поэтому; отсюда"],
+				functionalFacets: {
+					kind: "connector",
+					discourseRelation: "Consecutive",
+					clauseOrder: "Inversion",
+					wordClass: "ADV",
+				},
 			},
 		],
 	},

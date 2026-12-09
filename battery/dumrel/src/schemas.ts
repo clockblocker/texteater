@@ -22,6 +22,7 @@ import {
 } from "./generated/dumling-schemas.js";
 import type { ValencyComplement } from "./generated/types.js";
 import {
+	attitudeSchema,
 	breakdownPartSchema,
 	buildScopedSchemas,
 	conjugationClassSchema,
@@ -30,21 +31,26 @@ import {
 	directSemanticRelationSchema,
 	formulaRoleSchema,
 	governmentRelationSchema,
+	keigoLevelSchema,
 	knowledgeRequestMaskSchema,
 	knowledgeSettingsSchema,
 	lemmaParadigmSchema,
+	lexicalStratumSchema,
 	locutionTypeSchema,
 	paradigmDimensionSchema,
 	paradigmProvenanceSchema,
 	paradigmVariantSchema,
 	participleMeaningSchema,
+	pendingCoreFeaturesFilterSchema,
 	pluralPatternSchema,
+	registerSchema,
 	sayingTypeSchema,
 	semanticRelationSchema,
 	translationLanguageSchema,
 	translationPieceKindSchema,
 	translationPieceSchema,
 	translationSchema,
+	varietySchema,
 } from "./scoped-schemas.js";
 import {
 	dutchValencyComplementSchema,
@@ -59,6 +65,7 @@ import {
 } from "./valency-schemas.js";
 
 export {
+	attitudeSchema,
 	breakdownPartSchema,
 	conjugationClassSchema,
 	dimensionIdSchema,
@@ -70,16 +77,20 @@ export {
 	governedCaseSchema,
 	governmentRelationSchema,
 	hebrewValencyComplementSchema,
+	keigoLevelSchema,
 	knowledgeRequestMaskSchema,
 	knowledgeRouteSchema,
 	knowledgeSettingsSchema,
 	lemmaParadigmSchema,
+	lexicalStratumSchema,
 	locutionTypeSchema,
 	paradigmDimensionSchema,
 	paradigmProvenanceSchema,
 	paradigmVariantSchema,
 	participleMeaningSchema,
+	pendingCoreFeaturesFilterSchema,
 	pluralPatternSchema,
+	registerSchema,
 	sayingTypeSchema,
 	semanticRelationSchema,
 	translationLanguageSchema,
@@ -90,6 +101,7 @@ export {
 	valencyComplementSchema,
 	valencyFrameSchema,
 	valencyPatternSchema,
+	varietySchema,
 };
 
 function createSchemasFor<L extends Dumling.Language>(

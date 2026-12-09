@@ -1,4 +1,5 @@
 import { foldCase } from "dumling";
+import { isLatinDisplayFormCompatible } from "../../display-form-compatibility.js";
 import { issue } from "../../issue.js";
 import { defineDumrelLanguagePack } from "../pack.js";
 import { duplicateComplementIssue } from "../valency-helpers.js";
@@ -25,6 +26,10 @@ export const englishLanguagePack = defineDumrelLanguagePack({
 		rootMatcher: {
 			vowels: "aeiouy",
 		},
+		defaultHeadedness: "rightmost",
+		ultimateRootOptIn: false,
+		displayFormCompatible: (hint, stored) =>
+			isLatinDisplayFormCompatible("en", hint, stored),
 	},
 	valency: {
 		policy: {

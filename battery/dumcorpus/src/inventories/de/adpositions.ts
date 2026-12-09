@@ -101,6 +101,7 @@ function adpositionMember(sense: Sense, ipa: string): AuthoredMember<"de"> {
 				nearSynonym: "ReviewedEmpty",
 				antonym: antonym.length ? "Authored" : "ReviewedEmpty",
 				nearAntonym: "ReviewedEmpty",
+				converse: "ReviewedEmpty",
 			},
 		},
 	};

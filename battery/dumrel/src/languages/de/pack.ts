@@ -1,4 +1,5 @@
 import { foldCase } from "dumling";
+import { isLatinDisplayFormCompatible } from "../../display-form-compatibility.js";
 import { issue } from "../../issue.js";
 import { adverbialRoleValues } from "../../vocabulary.js";
 import { defineDumrelLanguagePack } from "../pack.js";
@@ -48,6 +49,10 @@ export const germanLanguagePack = defineDumrelLanguagePack({
 		citationEndingsByKind: {
 			VERB: ["en", "n"],
 		},
+		defaultHeadedness: "rightmost",
+		ultimateRootOptIn: false,
+		displayFormCompatible: (hint, stored) =>
+			isLatinDisplayFormCompatible("de", hint, stored),
 	},
 	valency: {
 		governedCases: germanGovernedCaseValues,

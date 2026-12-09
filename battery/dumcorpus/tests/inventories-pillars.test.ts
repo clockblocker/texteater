@@ -330,8 +330,15 @@ describe("the German authored inventory", () => {
 		);
 		expect(field(irgendwer?.lemma.coreFeatures, "gender")).toBe("Masc");
 		expect(irgendwer?.knowledge.semanticRelations).toEqual({
+			targetKind: "reading",
 			synonym: [
-				expect.objectContaining({ canonicalForm: "irgendjemand" }),
+				expect.objectContaining({
+					unitKind: "Reading",
+					emojiDescription: "👤",
+					lemma: expect.objectContaining({
+						canonicalForm: "irgendjemand",
+					}),
+				}),
 			],
 		});
 		for (const [spelled, cited] of [

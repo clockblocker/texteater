@@ -35,10 +35,11 @@ export type GenericRelationEntry = {
 	readonly reading: Dumling.Reading;
 	readonly knowledge: {
 		readonly semanticRelations?: {
-			readonly targetKind?: "lemma" | "reading";
+			readonly targetKind?: "lemma" | "reading" | "mixed";
 			readonly [relation: string]:
 				| "lemma"
 				| "reading"
+				| "mixed"
 				| readonly (Dumling.Lemma | Dumling.Reading)[]
 				| undefined;
 		};
@@ -366,9 +367,11 @@ function createProjectionContext(
 			? [target]
 			: (byLemma.get(key(target)) ?? []);
 	};
-	const targetsReadings = (source: Dumling.Reading) =>
-		inventory.get(key(source))?.knowledge.semanticRelations?.targetKind ===
-		"reading";
+	const targetsReadings = (source: Dumling.Reading) => {
+		const targetKind = inventory.get(key(source))?.knowledge
+			.semanticRelations?.targetKind;
+		return targetKind === "reading" || targetKind === "mixed";
+	};
 	const infer = (
 		source: Dumling.Reading,
 		relation: string,

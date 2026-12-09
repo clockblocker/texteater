@@ -144,6 +144,11 @@ function apply(
 		case "locutionType":
 		case "sayingType":
 		case "formulaRole":
+		case "register":
+		case "attitude":
+		case "variety":
+		case "stratum":
+		case "keigo":
 			return applyAtomic(knowledge, change);
 	}
 }
@@ -191,44 +196,104 @@ function applyValency(
 }
 
 type ReadingRelations = Extract<SemanticRelations, { targetKind: "reading" }>;
-type LemmaRelations = Exclude<SemanticRelations, { targetKind: "reading" }>;
+type MixedRelations = Extract<SemanticRelations, { targetKind: "mixed" }>;
+type LemmaRelations = Exclude<
+	SemanticRelations,
+	{ targetKind: "reading" | "mixed" }
+>;
+type RelationChange = Extract<KnowledgeChange, { aspect: "semanticRelations" }>;
+
+function mergeRelationBucket<T>(
+	kind: "Contribute" | "Correct",
+	current: readonly T[] | undefined,
+	incoming: readonly T[],
+): T[] {
+	return kind === "Correct"
+		? unique(incoming)
+		: unique([...(current ?? []), ...incoming]);
+}
+
+function applyMixedRelation(
+	knowledge: ReadingKnowledge,
+	existing: SemanticRelations | undefined,
+	change: RelationChange,
+): void {
+	const relations: MixedRelations = existing
+		? ({ ...existing, targetKind: "mixed" } as MixedRelations)
+		: { targetKind: "mixed" };
+	if (change.kind === "Retract") {
+		delete relations[change.relation];
+	} else if (change.relation === "endonym") {
+		relations.endonym = mergeRelationBucket(
+			change.kind,
+			relations.endonym,
+			change.value,
+		);
+	} else {
+		relations[change.relation] = mergeRelationBucket(
+			change.kind,
+			relations[change.relation],
+			change.value,
+		);
+	}
+	knowledge.semanticRelations = relations;
+}
+
+function applyReadingRelation(
+	knowledge: ReadingKnowledge,
+	existing: SemanticRelations | undefined,
+	change: Extract<RelationChange, { targetKind: "reading" }>,
+): void {
+	const relations: ReadingRelations =
+		existing?.targetKind === "reading"
+			? { ...existing }
+			: { targetKind: "reading" };
+	if (change.kind === "Retract") delete relations[change.relation];
+	else
+		relations[change.relation] = mergeRelationBucket(
+			change.kind,
+			relations[change.relation],
+			change.value,
+		);
+	knowledge.semanticRelations = relations;
+}
+
 function applyRelation(
 	knowledge: ReadingKnowledge,
-	change: Extract<KnowledgeChange, { aspect: "semanticRelations" }>,
+	change: RelationChange,
 ): ParsingError | undefined {
-	const requested = change.targetKind === "reading" ? "reading" : "lemma";
+	const requested = change.targetKind ?? "lemma";
 	const existing = knowledge.semanticRelations;
-	const current = existing?.targetKind === "reading" ? "reading" : "lemma";
-	if (existing && requested !== current)
+	const current = existing?.targetKind ?? "lemma";
+	if (
+		existing &&
+		requested !== current &&
+		requested !== "mixed" &&
+		current !== "mixed"
+	)
 		return issue(
 			["change", "targetKind"],
 			"One Reading Knowledge value cannot mix Lemma and Reading Semantic Relation targets",
 		);
+	if (change.targetKind === "mixed" || current === "mixed") {
+		applyMixedRelation(knowledge, existing, change);
+		return;
+	}
 	if (change.targetKind === "reading") {
-		const relations: ReadingRelations =
-			existing?.targetKind === "reading"
-				? { ...existing }
-				: { targetKind: "reading" };
-		if (change.kind === "Retract") delete relations.synonym;
-		else
-			relations.synonym =
-				change.kind === "Correct"
-					? unique(change.value)
-					: unique([...(relations.synonym ?? []), ...change.value]);
-		knowledge.semanticRelations = relations;
+		applyReadingRelation(knowledge, existing, change);
 		return;
 	}
 	const relations: LemmaRelations =
-		existing?.targetKind === "reading" ? {} : { ...existing };
+		existing?.targetKind === "reading" || existing?.targetKind === "mixed"
+			? {}
+			: { ...existing };
 	if (change.kind === "Retract") delete relations[change.relation];
 	else
-		relations[change.relation] =
-			change.kind === "Correct"
-				? unique(change.value)
-				: unique([
-						...(relations[change.relation] ?? []),
-						...change.value,
-					]);
+		relations[change.relation] = mergeRelationBucket(
+			change.kind,
+			relations[change.relation],
+			change.value,
+		);
 	if (Object.keys(relations).length === 0) delete knowledge.semanticRelations;
 	else knowledge.semanticRelations = relations;
 }
@@ -243,8 +308,10 @@ function applyBreakdown(
 	change: Extract<KnowledgeChange, { aspect: "breakdown" }>,
 ): ParsingError | undefined {
 	const breakdown = { ...knowledge.breakdown };
-	if (change.kind === "Retract") delete breakdown[change.part];
-	else {
+	if (change.kind === "Retract") {
+		delete breakdown[change.part];
+		if (change.part === "constituents") delete breakdown.headPieceIndex;
+	} else {
 		const existing = breakdown[change.part];
 		const key = structuralKeys();
 		if (
@@ -257,8 +324,18 @@ function applyBreakdown(
 				`Contribute conflicts with existing breakdown ${change.part}; use Correct to replace them`,
 			);
 		breakdown[change.part] = change.value;
+		if (
+			change.part === "constituents" &&
+			change.headPieceIndex !== undefined
+		) {
+			breakdown.headPieceIndex = change.headPieceIndex;
+		}
 	}
-	if (Object.keys(breakdown).length === 0) delete knowledge.breakdown;
+	if (
+		breakdown.constituents === undefined &&
+		breakdown.morphemes === undefined
+	)
+		delete knowledge.breakdown;
 	else knowledge.breakdown = breakdown;
 	return undefined;
 }
@@ -273,7 +350,12 @@ type AtomicChange = Extract<
 			| "source"
 			| "locutionType"
 			| "sayingType"
-			| "formulaRole";
+			| "formulaRole"
+			| "register"
+			| "attitude"
+			| "variety"
+			| "stratum"
+			| "keigo";
 	}
 >;
 function applyAtomic(
@@ -285,11 +367,13 @@ function applyAtomic(
 		return;
 	}
 	const existing = knowledge[change.aspect];
+	const incomingValue =
+		change.aspect === "variety" ? unique(change.value) : change.value;
 	const key = structuralKeys();
 	if (
 		change.kind === "Contribute" &&
 		existing !== undefined &&
-		key(existing) !== key(change.value)
+		key(existing) !== key(incomingValue)
 	)
 		return issue(
 			["change", "value"],
@@ -328,6 +412,21 @@ function storeAtomic(
 			return;
 		case "formulaRole":
 			knowledge.formulaRole = change.value;
+			return;
+		case "register":
+			knowledge.register = change.value;
+			return;
+		case "attitude":
+			knowledge.attitude = change.value;
+			return;
+		case "variety":
+			knowledge.variety = unique(change.value);
+			return;
+		case "stratum":
+			knowledge.stratum = change.value;
+			return;
+		case "keigo":
+			knowledge.keigo = change.value;
 			return;
 		default:
 			// A new atomic aspect fails to type-check here until it has a case.

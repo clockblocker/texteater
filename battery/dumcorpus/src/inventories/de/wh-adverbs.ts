@@ -44,6 +44,7 @@ const adverbs: readonly WhAdverb[] = [
 					"Leitet einen Relativsatz ein und bezeichnet den Zeitpunkt, zu dem etwas geschieht, umgangssprachlich: in dem Moment, wo sie ankam.",
 				en: ["when; in which"],
 				ru: ["когда; в который"],
+				register: "Colloquial",
 			},
 		],
 	},
@@ -135,6 +136,8 @@ const adverbs: readonly WhAdverb[] = [
 		ipa: "viˈzoː",
 		emoji: "🤔",
 		synonymOf: "warum",
+		synonymOfExactReading: true,
+		register: "Colloquial",
 		Int: {
 			definition:
 				"Fragt nach dem Grund, oft umgangssprachlich oder erstaunt.",
@@ -153,6 +156,7 @@ const adverbs: readonly WhAdverb[] = [
 		ipa: "vɛsˈhalp",
 		emoji: "🤔",
 		synonymOf: "warum",
+		synonymOfExactReading: true,
 		Int: {
 			definition: "Fragt nach dem Grund.",
 			en: ["why"],
@@ -170,6 +174,7 @@ const adverbs: readonly WhAdverb[] = [
 		ipa: "vɛsˈveːɡn̩",
 		emoji: "🤔",
 		synonymOf: "warum",
+		synonymOfExactReading: true,
 		Int: {
 			definition: "Fragt nach dem Grund.",
 			en: ["why"],
@@ -315,6 +320,7 @@ const negativeAdverbs: readonly OneReadingAdverb[] = [
 // https://www.duden.de/rechtschreibung/selber
 const emphaticAdverbs: readonly (ManyReadingAdverb & {
 	readonly synonymOf?: string;
+	readonly synonymOfExactReading?: true;
 })[] = [
 	{
 		text: "selbst",
@@ -340,6 +346,8 @@ const emphaticAdverbs: readonly (ManyReadingAdverb & {
 		text: "selber",
 		ipa: "ˈzɛlbɐ",
 		synonymOf: "selbst",
+		synonymOfExactReading: true,
+		register: "Colloquial",
 		readings: [
 			{
 				emoji: "🫵",
@@ -389,17 +397,44 @@ function whAdverbReadings(
 }
 
 function whAdverb(
-	adverb: Pick<WhAdverb, "text" | "ipa" | "synonymOf">,
+	adverb: Pick<
+		WhAdverb,
+		"text" | "ipa" | "synonymOf" | "synonymOfExactReading" | "register"
+	>,
 	use: Use | null,
 	meaning: EmojiMeaning,
+	fallbackSeries:
+		| "Int"
+		| "Rel"
+		| "Ind"
+		| "Neg"
+		| "Dem"
+		| "Dir"
+		| "Emph" = use ?? "Dir",
 ): AuthoredMember<"de"> {
 	const lemma = lemmaOf(adverb.text);
-	const synonym = adverb.synonymOf ? [lemmaOf(adverb.synonymOf)] : undefined;
+	const emojiDescription = `${use ? marker[use] : ""}${meaning.emoji}`;
+	const register = meaning.register ?? adverb.register;
+	const exactReading = adverb.synonymOfExactReading === true;
+	const semanticRelations = adverb.synonymOf
+		? exactReading
+			? {
+					targetKind: "reading" as const,
+					synonym: [
+						{
+							unitKind: "Reading" as const,
+							emojiDescription,
+							lemma: lemmaOf(adverb.synonymOf),
+						},
+					],
+				}
+			: { synonym: [lemmaOf(adverb.synonymOf)] }
+		: undefined;
 	return {
 		lemma,
 		reading: {
 			unitKind: "Reading",
-			emojiDescription: `${use ? marker[use] : ""}${meaning.emoji}`,
+			emojiDescription,
 			lemma,
 		},
 		knowledge: {
@@ -409,18 +444,25 @@ function whAdverb(
 				en: textTranslations(meaning.en),
 				ru: textTranslations(meaning.ru),
 			},
-			...(synonym ? { semanticRelations: { synonym } } : {}),
+			...(register ? { register } : {}),
+			...(semanticRelations ? { semanticRelations } : {}),
+		},
+		functionalFacets: meaning.functionalFacets ?? {
+			kind: "whAdverb",
+			series: fallbackSeries,
 		},
 		coverage: {
 			transcription: "Authored",
 			definition: "Authored",
 			translations: { en: "Authored", ru: "Authored" },
-			semanticRelationTargetKind: "lemma",
+			semanticRelationTargetKind:
+				adverb.synonymOf && exactReading ? "reading" : "lemma",
 			semanticRelations: {
-				synonym: synonym ? "Authored" : "ReviewedEmpty",
+				synonym: adverb.synonymOf ? "Authored" : "ReviewedEmpty",
 				nearSynonym: "ReviewedEmpty",
 				antonym: "ReviewedEmpty",
 				nearAntonym: "ReviewedEmpty",
+				converse: "ReviewedEmpty",
 			},
 		},
 	};
@@ -452,12 +494,18 @@ export const whAdverbs: readonly AuthoredMember<"de">[] = [
 	...directionalDemonstratives.map((adverb) =>
 		whAdverb(adverb, "Dem", adverb),
 	),
-	...directionalAdverbs.map((adverb) => whAdverb(adverb, null, adverb)),
+	...directionalAdverbs.map((adverb) =>
+		whAdverb(adverb, null, adverb, "Dir"),
+	),
 	...circlingAdverbs.flatMap((adverb) =>
-		adverb.readings.map((meaning) => whAdverb(adverb, null, meaning)),
+		adverb.readings.map((meaning) =>
+			whAdverb(adverb, null, meaning, "Dir"),
+		),
 	),
 	...emphaticAdverbs.flatMap((adverb) =>
-		adverb.readings.map((meaning) => whAdverb(adverb, null, meaning)),
+		adverb.readings.map((meaning) =>
+			whAdverb(adverb, null, meaning, "Emph"),
+		),
 	),
 ];
 
