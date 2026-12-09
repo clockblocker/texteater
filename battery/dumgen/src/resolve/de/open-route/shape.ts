@@ -30,6 +30,11 @@ export type ValencyEvidence = Dumling.Attestation<
 	"VERB"
 >["valencyEvidence"][number];
 
+/** One realized authored German AUX Reading a verbal Attestation records. */
+export type AuxiliaryEvidence = NonNullable<
+	Dumling.Attestation<"de", "Lexeme", "VERB">["auxiliaryEvidence"]
+>[number];
+
 export const cases = ["Nom", "Acc", "Dat", "Gen"] as const;
 /**
  * A gender question's options are named by the article the gender takes,

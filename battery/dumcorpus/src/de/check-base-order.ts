@@ -65,10 +65,16 @@ function spellsFixedWords(
  * (`gesprochen hat`), or first before an Ersatzinfinitiv (`hat reparieren
  * lassen`, `hat müssen`).
  */
-function complexIssue(complex: readonly string[], bag: Bag): string | null {
-	const periphrastic = ["perfect", "future", "passive", "voice"].some(
-		(name) => bag[name] !== null && bag[name] !== undefined,
-	);
+function complexIssue(
+	complex: readonly string[],
+	bag: Bag,
+	hasAuxiliary: boolean,
+): string | null {
+	const periphrastic =
+		hasAuxiliary ||
+		["perfect", "future", "passive", "voice"].some(
+			(name) => bag[name] !== null && bag[name] !== undefined,
+		);
 	if (!periphrastic)
 		return complex.length === 1
 			? null
@@ -98,6 +104,7 @@ function orderIssue(
 	stored: readonly string[],
 	cited: readonly string[],
 	bag: Bag,
+	hasAuxiliary: boolean,
 ): string | null {
 	let issue: string | undefined;
 	for (const [verbAt, verb] of cited.entries())
@@ -120,7 +127,7 @@ function orderIssue(
 					fold(complex[0] ?? "") === fold(verb)
 				)
 					return null;
-				const found = complexIssue(complex, bag);
+				const found = complexIssue(complex, bag, hasAuxiliary);
 				if (found === null) return null;
 				issue ??= found;
 			}
@@ -162,7 +169,10 @@ export function attestationBaseOrderIssues(
 			];
 		stored = stored.slice(1);
 	}
-	const issue = orderIssue(stored, cited, bag);
+	const hasAuxiliary =
+		"auxiliaryEvidence" in attestation &&
+		(attestation.auxiliaryEvidence?.length ?? 0) > 0;
+	const issue = orderIssue(stored, cited, bag, hasAuxiliary);
 	if (issue === null) return [];
 	return [
 		{

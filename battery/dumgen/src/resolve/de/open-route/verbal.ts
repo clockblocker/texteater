@@ -6,9 +6,7 @@
  */
 
 import {
-	type AuthoredMember,
 	authoredRealizations,
-	auxiliarySurfaceFeatures,
 	germanAdpositionAllowedCases,
 	germanAdpositionEntry,
 } from "dumcorpus/inventories";
@@ -31,11 +29,26 @@ import {
 	unresolved,
 } from "../questions.js";
 import type { Member, Target } from "../target.js";
+import {
+	type AuxiliaryFeatures,
+	auxiliaryEvidenceByUse,
+	auxiliaryFeatures,
+	auxiliaryUse,
+	auxiliaryUsesOf,
+} from "./auxiliary.js";
 import { clauseVerbForms, type VerbForm } from "./clause-verb-form.js";
 import type { GovernedQuestions } from "./governed.js";
 import { prefixAnswer } from "./prefix-answer.js";
 import { isParticle, prefixCandidates } from "./separable-prefix.js";
-import { fold, type Shape, spellingOf, type ValencyEvidence } from "./shape.js";
+import {
+	type AuxiliaryEvidence,
+	fold,
+	type Shape,
+	spellingOf,
+	type ValencyEvidence,
+} from "./shape.js";
+
+export { auxiliaryFeatures, auxiliaryUse };
 
 /** A VERB Lexeme's Core Features; a VERB Locution has none. */
 export type VerbCore = Dumling.Lemma<"de", "Lexeme", "VERB">["coreFeatures"];
@@ -54,45 +67,6 @@ type Voice = VerbInflection extends infer Features
 		? Pick<Features, "passive" | "voice">
 		: never
 	: never;
-
-/** The features one auxiliary use sets, as dumcorpus authors them. */
-type AuxiliaryFeatures = (typeof auxiliarySurfaceFeatures)[number]["features"];
-
-/** An authored AUX Reading's use, by Canonical Form and Emoji Description (`werden 🔄`). */
-export const auxiliaryUse = ({ lemma, reading }: AuthoredMember) =>
-	`${lemma.canonicalForm} ${reading.emojiDescription}`;
-
-/**
- * The authored AUX uses a member's word realizes, by Canonical Form and
- * Emoji Description: a fused piece's word is the one its Segment stands
- * for (the Bis of Biste is bist, #1342).
- */
-function auxiliaryUsesOf(member: Member): readonly string[] {
-	const spelled = fold(spellingOf(member));
-	return [
-		...new Set(
-			authoredRealizations
-				.filter(
-					(realization) =>
-						realization.member.lemma.kind === "AUX" &&
-						fold(realization.spelled) === spelled,
-				)
-				.map(({ member: authored }) => auxiliaryUse(authored)),
-		),
-	].filter((use) => use in auxiliaryUses);
-}
-
-/**
- * The Surface features an auxiliary's use makes (ADR 0022, ADR 0026), by
- * use, as dumcorpus authors them for its AUX members.
- */
-export const auxiliaryFeatures: ReadonlyMap<string, AuxiliaryFeatures> =
-	new Map(
-		auxiliarySurfaceFeatures.map(({ member, features }) => [
-			auxiliaryUse(member),
-			features,
-		]),
-	);
 
 /**
  * Each form a lexical reflexive takes, with the case it shows: the one case
@@ -368,6 +342,7 @@ export const readVerbal = answerReader(function* (
 ): ReaderBody<{
 	readonly core: VerbCore | Record<string, never>;
 	readonly inflection: VerbInflection | null;
+	readonly auxiliaryEvidence: readonly AuxiliaryEvidence[];
 	readonly expletive: Member | undefined;
 	/** A Locution's es judged a referential subject: a free unit, no word of the Lemma (ADR 0003). */
 	readonly referential: Member | undefined;
@@ -409,12 +384,17 @@ export const readVerbal = answerReader(function* (
 		verbal.expletive && (shape.lexeme || subjectEs === "Subject")
 			? verbal.expletive
 			: undefined;
+	const verbalForm = cited
+		? {
+				inflection: null,
+				auxiliaryEvidence: [] as readonly AuxiliaryEvidence[],
+			}
+		: yield* verbalInflection(verbal, answered, expletive);
 	return {
 		referential: subjectEs === "Referential" ? verbal.expletive : undefined,
 		core,
-		inflection: cited
-			? null
-			: yield* verbalInflection(verbal, answered, expletive),
+		inflection: verbalForm.inflection,
+		auxiliaryEvidence: verbalForm.auxiliaryEvidence,
 		expletive,
 		reflexive: reflexiveEvidence(verbal),
 		readings,
@@ -485,19 +465,31 @@ function composed<Value>(
 	return Result.succeed(now);
 }
 
-/** A verbal Surface's features, from its form questions and its auxiliaries' uses. */
+/** A verbal Surface's features and realized auxiliary evidence, from its form questions and its auxiliaries' uses. */
 const verbalInflection = answerReader(function* (
 	verbal: VerbalPlan,
 	answered: Answered,
 	expletive: Member | undefined,
-): ReaderBody<VerbInflection> {
+): ReaderBody<{
+	readonly inflection: VerbInflection;
+	readonly auxiliaryEvidence: readonly AuxiliaryEvidence[];
+}> {
 	let perfect: VerbInflection["perfect"] = null;
 	let future: VerbInflection["future"] = null;
 	let voiced: Voice | null = null;
+	const auxiliaryEvidence: AuxiliaryEvidence[] = [];
+	const seenAuxiliaries = new Set<string>();
 	for (const { uses, use: asked } of verbal.auxiliaries) {
 		const answer = yield* answered.pick(asked);
 		if (answer === "Main") continue;
 		const use = uses[Number(answer.slice(1))];
+		if (use !== undefined) {
+			const evidence = auxiliaryEvidenceByUse.get(use);
+			if (evidence !== undefined && !seenAuxiliaries.has(use)) {
+				seenAuxiliaries.add(use);
+				auxiliaryEvidence.push(evidence);
+			}
+		}
 		const features =
 			(use === undefined ? undefined : auxiliaryFeatures.get(use)) ?? {};
 		perfect = yield* composed(perfect, features.perfect);
@@ -518,24 +510,30 @@ const verbalInflection = answerReader(function* (
 	const verbForm = yield* verbFormOf(verbal, answered);
 	if (verbForm === "Inf" || !verbal.verbForm)
 		return {
-			mood: null,
-			number: null,
-			person: null,
-			tense: null,
-			verbForm: "Inf",
-			expletive: subject,
-			...composition,
+			inflection: {
+				mood: null,
+				number: null,
+				person: null,
+				tense: null,
+				verbForm: "Inf",
+				expletive: subject,
+				...composition,
+			},
+			auxiliaryEvidence,
 		};
 	if (verbForm === "Part")
 		return {
-			mood: null,
-			number: null,
-			person: null,
-			tense: null,
-			verbForm,
-			participleForm: answered.peek(verbal.participle) ?? null,
-			expletive: subject,
-			...composition,
+			inflection: {
+				mood: null,
+				number: null,
+				person: null,
+				tense: null,
+				verbForm,
+				participleForm: answered.peek(verbal.participle) ?? null,
+				expletive: subject,
+				...composition,
+			},
+			auxiliaryEvidence,
 		};
 	const mood = yield* answered.pick(verbal.mood);
 	const number = yield* answered.pick(verbal.number);
@@ -550,22 +548,28 @@ const verbalInflection = answerReader(function* (
 		return yield* unresolved("The subject es clashes with an imperative");
 	if (mood === "Imp")
 		return {
+			inflection: {
+				mood,
+				number,
+				person,
+				tense: null,
+				verbForm,
+				expletive: subject,
+				...composition,
+			},
+			auxiliaryEvidence,
+		};
+	return {
+		inflection: {
 			mood,
 			number,
 			person,
-			tense: null,
+			tense: yield* answered.pick(verbal.tense),
 			verbForm,
 			expletive: subject,
 			...composition,
-		};
-	return {
-		mood,
-		number,
-		person,
-		tense: yield* answered.pick(verbal.tense),
-		verbForm,
-		expletive: subject,
-		...composition,
+		},
+		auxiliaryEvidence,
 	};
 });
 

@@ -160,6 +160,7 @@ export const resolveOpenRoute = Effect.fnUntraced(function* (
 						: undefined,
 				expletive: verbal?.expletive,
 				auxiliaries: judged.auxiliaries ?? new Set(),
+				auxiliaryEvidence: verbal?.auxiliaryEvidence,
 				inflection: cells.inflection,
 			},
 			headword,

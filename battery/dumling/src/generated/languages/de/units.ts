@@ -63,6 +63,10 @@ type DeValencyEvidence = Array<
 			};
 	  }
 >;
+type DeAuxiliaryEvidence = Array<{
+	canonicalForm: "haben" | "sein" | "werden" | "bekommen" | "lassen";
+	emojiDescription: string;
+}>;
 type DeForeignForeignLemma = {
 	unitKind: "Lemma";
 	language: "de";
@@ -359,6 +363,7 @@ type DeLexemeAuxAttestation = {
 	realizationCoverage: "Full" | "Partial";
 	expletiveEvidence: AttestationMember | null;
 	valencyEvidence: DeValencyEvidence;
+	auxiliaryEvidence?: DeAuxiliaryEvidence | undefined;
 };
 type DeLexemeCconjLemma = {
 	unitKind: "Lemma";
@@ -1096,6 +1101,7 @@ type DeLexemeVerbAttestation = {
 	realizationCoverage: "Full" | "Partial";
 	expletiveEvidence: AttestationMember | null;
 	valencyEvidence: DeValencyEvidence;
+	auxiliaryEvidence?: DeAuxiliaryEvidence | undefined;
 };
 type DeLocutionAdjLemma = {
 	unitKind: "Lemma";
@@ -1576,6 +1582,7 @@ type DeLocutionVerbAttestation = {
 	realizationCoverage: "Full" | "Partial";
 	expletiveEvidence: AttestationMember | null;
 	valencyEvidence: DeValencyEvidence;
+	auxiliaryEvidence?: DeAuxiliaryEvidence | undefined;
 };
 type DeMorphemeCircumfixLemma = {
 	unitKind: "Lemma";

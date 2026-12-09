@@ -160,6 +160,27 @@ type ValencyEvidence = {
 	realizedCase?: string;
 };
 
+type AuxiliaryEvidence = {
+	canonicalForm: string;
+	emojiDescription: string;
+};
+
+/**
+ * Each recorded German AUX Reading appears at most once on a verbal
+ * Attestation; distinct Readings of the same Lemma may compose (such as
+ * `werden 💭` + `werden 🔄` in `würde repariert werden`).
+ */
+function isDistinctAuxiliaryEvidence(
+	evidence: readonly AuxiliaryEvidence[] | undefined,
+): boolean {
+	if (!evidence) return true;
+	const keys = evidence.map(
+		({ canonicalForm, emojiDescription }) =>
+			`${canonicalForm}\0${emojiDescription}`,
+	);
+	return new Set(keys).size === keys.length;
+}
+
 /**
  * Whether `word`, folded, spells the preposition `preposition` or the German
  * pronominal adverb that holds it: `da`, `wo` or `hier` before it, with an `r`
@@ -225,11 +246,13 @@ export function isGermanVerbalAttestation(value: {
 	};
 	expletiveEvidence: ExpletiveEvidence | null;
 	valencyEvidence: ValencyEvidence[];
+	auxiliaryEvidence?: readonly AuxiliaryEvidence[];
 	members: { attested: string; orthography: string }[];
 	realizationCoverage: string;
 }): boolean {
 	if (!isOwnedValencyEvidence(value.valencyEvidence, value.members, true))
 		return false;
+	if (!isDistinctAuxiliaryEvidence(value.auxiliaryEvidence)) return false;
 	const bag = value.surface.inflectionalFeatures;
 	if (!bag?.expletive) return value.expletiveEvidence === null;
 	const evidence = value.expletiveEvidence;
@@ -243,7 +266,7 @@ export function isGermanVerbalAttestation(value: {
 	);
 }
 export function germanVerbalAttestationError(): string {
-	return "Subject expletive requires third-person singular agreement and owned expletive evidence in the complete verbal realization; valency evidence must name distinct owned members spelling its preposition, keeping the slot's case, and at most one Reflexive, named by its owned member, in its case where it names one";
+	return "Subject expletive requires third-person singular agreement and owned expletive evidence in the complete verbal realization; valency evidence must name distinct owned members spelling its preposition, keeping the slot's case, and at most one Reflexive, named by its owned member, in its case where it names one; auxiliary evidence entries must be distinct";
 }
 
 /**
@@ -299,7 +322,7 @@ export const deValidationOperations = [
 		implementation: isGermanVerbalAttestation,
 		error: germanVerbalAttestationError,
 		name: "dumling.de-verbal.attestation",
-		version: 6,
+		version: 7,
 	},
 	{
 		construct: "custom",
