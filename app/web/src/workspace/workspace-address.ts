@@ -168,6 +168,8 @@ function coverSegments(subject: WorkspaceSubject): string[] {
 			return ["guide", target.guideId];
 		case "Lens":
 			return lensCoverSegments(target);
+		case "Contrast":
+			return ["contrast", target.language, target.readingIds.join(",")];
 		case "Reading":
 			return ["reading", target.readingId];
 		case "Lemma":
@@ -189,6 +191,7 @@ const COVERS = new Set([
 	"source",
 	"guide",
 	"lens",
+	"contrast",
 	"reading",
 	"lemma",
 	"surface",
@@ -306,6 +309,19 @@ function readCover(reader: SegmentReader): WorkspaceSubject | null {
 			});
 		case "lens":
 			return readLensCover(id, reader);
+		case "contrast": {
+			const rawIds = reader.take();
+			if (!rawIds) return null;
+			const readingIds = rawIds.split(",").filter((s) => s.length > 0);
+			return asSubject({
+				kind: "Contrast",
+				target: {
+					kind: "Contrast",
+					language: id,
+					readingIds,
+				},
+			});
+		}
 		case "reading":
 			return note({ kind: "Reading", readingId: id });
 		case "lemma":

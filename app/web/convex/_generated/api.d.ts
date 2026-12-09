@@ -17,6 +17,8 @@ import type * as breakdownTextActions from "../breakdownTextActions.js";
 import type * as breakdownTexts from "../breakdownTexts.js";
 import type * as catalogGrowthSignals from "../catalogGrowthSignals.js";
 import type * as clippedHtmlIntake from "../clippedHtmlIntake.js";
+import type * as contrastExplanationActions from "../contrastExplanationActions.js";
+import type * as contrastExplanations from "../contrastExplanations.js";
 import type * as crons from "../crons.js";
 import type * as dataReset from "../dataReset.js";
 import type * as definitionTextActions from "../definitionTextActions.js";
@@ -111,6 +113,7 @@ import type * as model_valencyAccumulation from "../model/valencyAccumulation.js
 import type * as model_validators from "../model/validators.js";
 import type * as model_visitorEncounters from "../model/visitorEncounters.js";
 import type * as modules_lenses_comparativeAndHubLens from "../modules/lenses/comparativeAndHubLens.js";
+import type * as modules_lenses_contrastHelpers from "../modules/lenses/contrastHelpers.js";
 import type * as modules_lenses_facetedLens from "../modules/lenses/facetedLens.js";
 import type * as modules_lenses_matrixLens from "../modules/lenses/matrixLens.js";
 import type * as modules_lenses_types from "../modules/lenses/types.js";
@@ -193,6 +196,8 @@ declare const fullApi: ApiFromModules<{
   breakdownTexts: typeof breakdownTexts;
   catalogGrowthSignals: typeof catalogGrowthSignals;
   clippedHtmlIntake: typeof clippedHtmlIntake;
+  contrastExplanationActions: typeof contrastExplanationActions;
+  contrastExplanations: typeof contrastExplanations;
   crons: typeof crons;
   dataReset: typeof dataReset;
   definitionTextActions: typeof definitionTextActions;
@@ -287,6 +292,7 @@ declare const fullApi: ApiFromModules<{
   "model/validators": typeof model_validators;
   "model/visitorEncounters": typeof model_visitorEncounters;
   "modules/lenses/comparativeAndHubLens": typeof modules_lenses_comparativeAndHubLens;
+  "modules/lenses/contrastHelpers": typeof modules_lenses_contrastHelpers;
   "modules/lenses/facetedLens": typeof modules_lenses_facetedLens;
   "modules/lenses/matrixLens": typeof modules_lenses_matrixLens;
   "modules/lenses/types": typeof modules_lenses_types;

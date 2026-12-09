@@ -45,7 +45,7 @@ export const applicationRenderer: SubjectRenderer<WorkspaceSubject> = {
 	crumb: (subject) => <Crumb subject={subject} />,
 	isReading: (subject) => subject.kind === "Scroll",
 	columnRem: (subject) =>
-		subject.kind === "Lens"
+		subject.kind === "Lens" || subject.kind === "Contrast"
 			? LENS_COLUMN_REM
 			: subject.kind === "Note" || subject.kind === "Guide"
 				? NOTE_COLUMN_REM

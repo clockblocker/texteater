@@ -11,6 +11,7 @@ import type { Id } from "../../convex/_generated/dataModel";
 import type {
 	AttestationNoteTarget,
 	ComparativeLensAxis,
+	ContrastTarget,
 	FacetedLensId,
 	GuideTarget,
 	LemmaNoteTarget,
@@ -49,6 +50,7 @@ export type WorkspaceTarget =
 	| ScrollTarget
 	| GuideTarget
 	| LensTarget
+	| ContrastTarget
 	| WorkspaceNoteTarget;
 
 type SurfaceNotePresentationContext = {
@@ -167,6 +169,7 @@ export type WorkspaceSubject =
 	| { readonly kind: "Scroll"; readonly target: ScrollSubjectTarget }
 	| { readonly kind: "Guide"; readonly target: GuideTarget }
 	| { readonly kind: "Lens"; readonly target: LensTarget }
+	| { readonly kind: "Contrast"; readonly target: ContrastTarget }
 	| ContextualSurfaceNoteSubject
 	| ContextualAttestationNoteSubject
 	| ContextualLemmaNoteSubject
@@ -223,6 +226,7 @@ export function workspaceSubjectFor(
 	if (target.kind === "Scroll") return { kind: "Scroll", target };
 	if (target.kind === "Guide") return { kind: "Guide", target };
 	if (target.kind === "Lens") return { kind: "Lens", target };
+	if (target.kind === "Contrast") return { kind: "Contrast", target };
 	if (
 		target.kind === "Surface" &&
 		presentationContext &&
@@ -284,6 +288,8 @@ export function workspaceSubjectKey(subject: WorkspaceSubject): string {
 			return `Guide:${target.guideId}`;
 		case "Lens":
 			return lensSubjectKey(target);
+		case "Contrast":
+			return `Contrast:${target.language}:${[...target.readingIds].sort().join(",")}`;
 		case "Reading":
 			return `Reading:${target.readingId}`;
 		case "Lemma":
@@ -326,6 +332,18 @@ export function isWorkspaceSubject(value: unknown): value is WorkspaceSubject {
 	}
 	if (value.kind === "Lens" && target.kind === "Lens") {
 		return value.presentationContext === undefined && isLensTarget(target);
+	}
+	if (value.kind === "Contrast" && target.kind === "Contrast") {
+		return (
+			value.presentationContext === undefined &&
+			isSupportedTargetLanguage(target.language) &&
+			Array.isArray(target.readingIds) &&
+			target.readingIds.length >= 2 &&
+			target.readingIds.length <= 4 &&
+			target.readingIds.every(
+				(id) => typeof id === "string" && id.length > 0,
+			)
+		);
 	}
 	if (value.kind !== "Note") return false;
 	switch (target.kind) {

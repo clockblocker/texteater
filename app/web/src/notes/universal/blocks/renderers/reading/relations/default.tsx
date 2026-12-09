@@ -1,5 +1,11 @@
-import { LinkButton, NoteAside, NoteList, NoteSection } from "lego";
-import { LockIcon } from "lucide-react";
+import {
+	LinkButton,
+	NoteAside,
+	NoteList,
+	NoteMorphReveal,
+	NoteSection,
+} from "lego";
+import { LockIcon, ScaleIcon } from "lucide-react";
 import { useState } from "react";
 import {
 	EncounterPill,
@@ -12,6 +18,7 @@ import {
 	relationGroupHeading,
 	relationOrderIndex,
 } from "../../../../../../../shared/relation-labels";
+import { isSupportedTargetLanguage } from "../../../../../../../shared/supported-target-language";
 import { citationText } from "../../../citation";
 import type { ReadingDefaultRenderer } from "../../../renderer";
 import { RelationMark } from "../../common/relation-mark";
@@ -64,10 +71,14 @@ function groupRelationsByAxis(
 
 function ResolvedRelationRow({
 	relation,
+	sourceReadingId,
+	sourceLanguage,
 	Citation,
 	follow,
 }: {
 	readonly relation: ResolvedRelation;
+	readonly sourceReadingId: string;
+	readonly sourceLanguage: string;
 	readonly Citation: ReadingContext["Citation"];
 	readonly follow: ReadingContext["PresentationCapabilities"]["follow"];
 }) {
@@ -76,6 +87,11 @@ function ResolvedRelationRow({
 			lemma: { canonicalForm: relation.targetCanonicalForm },
 			reflexive: relation.targetReflexive,
 		}),
+	);
+	const canCompare = Boolean(
+		relation.targetReadingId &&
+			relation.targetReadingId !== sourceReadingId &&
+			isSupportedTargetLanguage(sourceLanguage),
 	);
 	return (
 		<li
@@ -115,6 +131,38 @@ function ResolvedRelationRow({
 					encounterCount={relation.encounterCount}
 					isEncountered={relation.isEncountered}
 				/>
+				{canCompare ? (
+					<NoteMorphReveal visibility="sheet">
+						<button
+							type="button"
+							data-slot="compare-relation-button"
+							aria-label={`Compare with ${relation.targetCanonicalForm}`}
+							title={`Compare with ${relation.targetCanonicalForm}`}
+							onClick={() => {
+								if (
+									relation.targetReadingId &&
+									isSupportedTargetLanguage(sourceLanguage)
+								) {
+									follow({
+										kind: "Contrast",
+										language: sourceLanguage,
+										readingIds: [
+											sourceReadingId,
+											relation.targetReadingId,
+										],
+									});
+								}
+							}}
+							className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-hairline bg-paper px-2 py-0.5 text-[0.6875rem] leading-none font-medium text-ink-muted transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
+						>
+							<ScaleIcon
+								className="size-2.5"
+								aria-hidden="true"
+							/>
+							<span>Compare</span>
+						</button>
+					</NoteMorphReveal>
+				) : null}
 			</div>
 		</li>
 	);
@@ -229,6 +277,12 @@ function ReadingRelationsBlock({
 												: relation.target.lemmaId
 										}`}
 										relation={relation}
+										sourceReadingId={
+											noteData.target.readingId
+										}
+										sourceLanguage={
+											noteData.reading.lemma.language
+										}
 										Citation={Citation}
 										follow={PresentationCapabilities.follow}
 									/>

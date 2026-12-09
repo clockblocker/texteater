@@ -1,5 +1,6 @@
 import { CodexView } from "@/views/codex-view";
 import { GuideSheetView } from "@/views/guide-sheet-view";
+import { ContrastSheetView } from "@/views/lenses/contrast-sheet-view";
 import { LensSheetView } from "@/views/lenses/lens-sheet-view";
 import { ResolutionStepNoteView } from "@/views/resolution-note-view";
 import { RouteNoteView } from "@/views/route-note-view";
@@ -37,6 +38,14 @@ export function renderApplicationSubject(
 		case "Lens":
 			return (
 				<LensSheetView
+					key={workspaceSubjectKey(subject)}
+					target={target}
+					presentation={presentation}
+				/>
+			);
+		case "Contrast":
+			return (
+				<ContrastSheetView
 					key={workspaceSubjectKey(subject)}
 					target={target}
 					presentation={presentation}
@@ -158,6 +167,8 @@ export function subjectLabel(subject: WorkspaceSubject): string {
 			return "Guide";
 		case "Lens":
 			return lensLabel(target);
+		case "Contrast":
+			return "Compare";
 		case "Reading":
 			return "Reading";
 		case "Lemma":

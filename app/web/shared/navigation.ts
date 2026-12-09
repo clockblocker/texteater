@@ -107,6 +107,13 @@ export type LensTarget =
 			readonly shadowId?: string;
 	  };
 
+/** An on-demand Lexicon Contrast Sheet comparing 2–4 Readings side by side (ADR 0059). */
+export type ContrastTarget = {
+	readonly kind: "Contrast";
+	readonly language: SupportedTargetLanguage;
+	readonly readingIds: readonly string[];
+};
+
 /** @deprecated Prefer LemmaNoteTarget, SurfaceNoteTarget, or AttestationNoteTarget. */
 export type RouteNoteTarget =
 	| LemmaNoteTarget

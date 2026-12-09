@@ -370,6 +370,13 @@ export function ComparativeTableLensView({
 			onToggleUnmetGaps={() => setShowUnmetGaps((prev) => !prev)}
 			onSelectAxis={setAxis}
 			onOpenEndpoint={handleOpenEndpoint}
+			onComparePair={(leftReadingId, rightReadingId) =>
+				follow({
+					kind: "Contrast",
+					language: target.language,
+					readingIds: [leftReadingId, rightReadingId],
+				})
+			}
 		/>
 	);
 }
