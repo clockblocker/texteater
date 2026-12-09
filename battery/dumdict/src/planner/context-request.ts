@@ -57,18 +57,21 @@ export function storageRequestFor<L extends Dumling.Language>(
 					...namedLemmaShadows(load.request.changes),
 				],
 				relationTargetLemmas: load.request.changes.flatMap((change) =>
-					change.aspect === "semanticRelations" &&
-					"value" in change &&
-					change.targetKind !== "reading"
-						? [...change.value]
+					change.aspect === "semanticRelations" && "value" in change
+						? change.value.flatMap((target) =>
+								target.unitKind === "Lemma" ? [target] : [],
+							)
 						: [],
 				),
 				relationTargetReadings: load.request.changes.flatMap(
 					(change) =>
 						change.aspect === "semanticRelations" &&
-						"value" in change &&
-						change.targetKind === "reading"
-							? [...change.value]
+						"value" in change
+							? change.value.flatMap((target) =>
+									target.unitKind === "Reading"
+										? [target]
+										: [],
+								)
 							: [],
 				),
 			};
@@ -102,13 +105,17 @@ function namedLemmaShadows<L extends Dumling.Language>(
 	changes: ApplyGeneratedKnowledgeRequest<L>["changes"],
 ): ApplyGeneratedKnowledgeRequest<L>["pendingRelations"][number][] {
 	return changes.flatMap((change) =>
-		change.aspect === "semanticRelations" &&
-		"value" in change &&
-		change.targetKind !== "reading"
-			? change.value.map((lemma) => ({
-					relation: change.relation,
-					target: unitShadowOf<L>(lemma),
-				}))
+		change.aspect === "semanticRelations" && "value" in change
+			? change.value.flatMap((target) =>
+					target.unitKind === "Lemma"
+						? [
+								{
+									relation: change.relation,
+									target: unitShadowOf<L>(target),
+								},
+							]
+						: [],
+				)
 			: [],
 	);
 }

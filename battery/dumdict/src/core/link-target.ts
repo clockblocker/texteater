@@ -1,5 +1,6 @@
 import { lemmaIdentityKey, plainFormKey, readingIdentityKey } from "dumling";
 import type * as Dumling from "dumling/types";
+import { matchesCoreFeaturesFilter } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 
 import type { PendingSemanticRelationRecord } from "../domain-types";
@@ -58,10 +59,14 @@ export function spellingTarget<L extends Dumling.Language>(
 export function resolveShadow<L extends Dumling.Language>(
 	shadow: Dumrel.UnitShadow<L>,
 	lemmas: Iterable<Dumling.Lemma<L>>,
+	coreFeaturesFilter?: Dumrel.PendingCoreFeaturesFilter,
 ): SpellingLinkTarget<L> | LemmaLinkTarget<L> {
 	const matches = new Map<string, Dumling.Lemma<L>>();
 	for (const lemma of lemmas)
-		if (shadowMatchesLemma(shadow, lemma))
+		if (
+			shadowMatchesLemma(shadow, lemma) &&
+			matchesCoreFeaturesFilter(lemma, coreFeaturesFilter)
+		)
 			matches.set(lemmaIdentityKey(lemma), lemma);
 	const [only, ...others] = matches.values();
 	return only && others.length === 0

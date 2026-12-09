@@ -1,6 +1,6 @@
 import { lemmaIdentityKey, readingIdentityKey, sameLemma } from "dumling";
 import type * as Dumling from "dumling/types";
-import { directRelationsFor, parseLemmaParadigm } from "dumrel";
+import { parseLemmaParadigm } from "dumrel";
 
 import type {
 	AttestationLink,
@@ -23,6 +23,7 @@ import {
 	pendingSemanticRelationLocatorKey,
 	unitShadowOf,
 } from "./pending";
+import { relationTargetsOf } from "./relation-targets.js";
 import {
 	assertNoDuplicates,
 	validateLemmaRecord,
@@ -211,16 +212,13 @@ function claimsOneOf<L extends Dumling.Language>(
 	entry: ReadingEntry<L>,
 	lemmaKeys: ReadonlySet<string>,
 ): boolean {
-	const relations = entry.knowledge?.semanticRelations;
-	if (!relations) return false;
-	if (relations.targetKind === "reading")
-		return (relations.synonym ?? []).some((target) =>
-			lemmaKeys.has(lemmaIdentityKey(target.lemma)),
-		);
-	return directRelationsFor(entry.reading.lemma.language).some((relation) =>
-		(relations[relation] ?? []).some((target) =>
-			lemmaKeys.has(lemmaIdentityKey(target)),
-		),
+	return relationTargetsOf(
+		entry.knowledge?.semanticRelations,
+		entry.reading.lemma.language,
+	).some((item) =>
+		item.targetKind === "reading"
+			? lemmaKeys.has(lemmaIdentityKey(item.target.lemma))
+			: lemmaKeys.has(lemmaIdentityKey(item.target)),
 	);
 }
 

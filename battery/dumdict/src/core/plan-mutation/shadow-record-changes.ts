@@ -145,13 +145,17 @@ export function planShadowReevaluation<L extends Dumling.Language>(input: {
 	  }
 	| Extract<RelationMaintenancePlan<L>, { status: "rejected" }> {
 	const records = deduplicatePendingSemanticRelationRecords(input.records);
-	const { readingClaims, lemmaClaims } = removedTargetClaims({
-		readings: input.readings,
-		records,
-		removedLemmas: input.removedLemmas ?? [],
-	});
+	const { readingClaims, downgradedPairedRecords, lemmaClaims } =
+		removedTargetClaims({
+			readings: input.readings,
+			records,
+			removedLemmas: input.removedLemmas ?? [],
+		});
 	const converted = new Map(
-		lemmaClaims.map(({ record }) => [
+		[
+			...lemmaClaims.map(({ record }) => record),
+			...downgradedPairedRecords,
+		].map((record) => [
 			pendingSemanticRelationLocatorKey(record.locator),
 			record,
 		]),

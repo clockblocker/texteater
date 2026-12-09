@@ -42,6 +42,11 @@ export { DumgenLive } from "./dumgen-live.js";
 export { InvalidModelOutput, ProviderFailure } from "./errors.js";
 export type {
 	ContextDifficulty,
+	ContrastExplanation,
+	ContrastItem,
+	ContrastMinimalPair,
+	ExplainContrastEntry,
+	ExplainContrastInput,
 	ExplainPronounInput,
 	PassageSentence,
 } from "./explain/types.js";
@@ -49,8 +54,11 @@ export { Jev, JevTransport } from "./jev-call.js";
 export type {
 	AccumulateTranslationsInput,
 	AccumulateValencyInput,
+	ShadowPromotionDecision,
+	ShadowPromotionPair,
 	TranslationAccumulation,
 	ValencyAccumulation,
+	VerifyShadowPromotionsInput,
 } from "./knowledge/types.js";
 export type {
 	DetectedLanguage,

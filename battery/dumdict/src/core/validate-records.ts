@@ -1,5 +1,6 @@
 import { sameLemma } from "dumling";
 import type * as Dumling from "dumling/types";
+import { directRelationsFor } from "dumrel";
 
 import type {
 	LemmaRecord,
@@ -69,17 +70,22 @@ export function validateReadingEntry<L extends Dumling.Language>(
 	assertEmojiDescriptionNormalized(entry.reading, parsed.reading);
 	const rawRelations = entry.knowledge?.semanticRelations;
 	const parsedRelations = parsed.knowledge?.semanticRelations;
-	if (
-		rawRelations?.targetKind === "reading" &&
-		parsedRelations?.targetKind === "reading"
-	) {
-		const rawSynonyms = rawRelations.synonym ?? [];
-		const parsedSynonyms = parsedRelations.synonym ?? [];
-		for (let index = 0; index < rawSynonyms.length; index += 1) {
-			const rawTarget = rawSynonyms[index];
-			const parsedTarget = parsedSynonyms[index];
-			if (rawTarget && parsedTarget)
-				assertEmojiDescriptionNormalized(rawTarget, parsedTarget);
+	if (rawRelations && parsedRelations) {
+		for (const relation of directRelationsFor(expected)) {
+			const rawTargets = rawRelations[relation] ?? [];
+			const parsedTargets = parsedRelations[relation] ?? [];
+			for (let index = 0; index < rawTargets.length; index += 1) {
+				const rawTarget = rawTargets[index];
+				const parsedTarget = parsedTargets[index];
+				if (
+					rawTarget &&
+					parsedTarget &&
+					rawTarget.unitKind === "Reading" &&
+					parsedTarget.unitKind === "Reading"
+				) {
+					assertEmojiDescriptionNormalized(rawTarget, parsedTarget);
+				}
+			}
 		}
 	}
 }

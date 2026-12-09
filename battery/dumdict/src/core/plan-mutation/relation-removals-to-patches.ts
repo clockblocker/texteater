@@ -8,11 +8,106 @@ import type {
 	StoreRevision,
 } from "../../domain-types";
 import type { PlannedRelationRemoval } from "../plan-relation-maintenance";
+import {
+	isReadingTargetRelation,
+	type LanguageSemanticRelations,
+} from "../relation-targets.js";
 
 type ReadingPatch<L extends Dumling.Language> = Extract<
 	PlannedChangeOp<L>,
 	{ type: "patchReading" }
 >;
+
+function matchesRemoval<L extends Dumling.Language>(
+	target: Dumling.Lemma<L> | Dumling.Reading<L>,
+	removal: PlannedRelationRemoval<L>,
+): boolean {
+	if (target.unitKind === "Reading") {
+		return (
+			removal.targetKind === "reading" &&
+			sameReading(removal.targetReading, target)
+		);
+	}
+	return (
+		removal.targetKind !== "reading" &&
+		sameLemma(removal.targetLemma, target)
+	);
+}
+
+function buildRemovalChange<L extends Dumling.Language>(
+	relations: LanguageSemanticRelations<L> | undefined,
+	relation: Dumrel.DirectSemanticRelation,
+	removals: readonly PlannedRelationRemoval<L>[],
+): ReadingKnowledgeChange<L>["change"] {
+	if (
+		relations?.targetKind === "reading" &&
+		isReadingTargetRelation(relation)
+	) {
+		const remaining = (relations[relation] ?? []).filter(
+			(target) => !removals.some((r) => matchesRemoval(target, r)),
+		);
+		return remaining.length === 0
+			? {
+					kind: "Retract",
+					aspect: "semanticRelations",
+					relation,
+					targetKind: "reading",
+				}
+			: {
+					kind: "Correct",
+					aspect: "semanticRelations",
+					relation,
+					targetKind: "reading",
+					value: remaining,
+				};
+	}
+	if (
+		relations?.targetKind === "mixed" &&
+		isReadingTargetRelation(relation)
+	) {
+		const remaining = (relations[relation] ?? []).filter(
+			(target) => !removals.some((r) => matchesRemoval(target, r)),
+		);
+		return remaining.length === 0
+			? {
+					kind: "Retract",
+					aspect: "semanticRelations",
+					relation,
+					targetKind: "mixed",
+				}
+			: {
+					kind: "Correct",
+					aspect: "semanticRelations",
+					relation,
+					targetKind: "mixed",
+					value: remaining,
+				};
+	}
+	const existingLemmas: readonly Dumling.Lemma<L>[] =
+		relation === "endonym"
+			? (relations?.endonym ?? [])
+			: relations?.targetKind === "reading" ||
+					relations?.targetKind === "mixed"
+				? []
+				: (relations?.[relation] ?? []);
+	const remaining = existingLemmas.filter(
+		(target) => !removals.some((r) => matchesRemoval(target, r)),
+	);
+	return remaining.length === 0
+		? {
+				kind: "Retract",
+				aspect: "semanticRelations",
+				relation,
+				targetKind: "lemma",
+			}
+		: {
+				kind: "Correct",
+				aspect: "semanticRelations",
+				relation,
+				targetKind: "lemma",
+				value: remaining,
+			};
+}
 
 export function relationRemovalsToPatches<L extends Dumling.Language>(
 	removals: readonly PlannedRelationRemoval<L>[],
@@ -34,7 +129,7 @@ export function relationRemovalsToPatches<L extends Dumling.Language>(
 		const readingKey = readingIdentityKey(removal.reading);
 		const entry = readingByKey.get(readingKey);
 		if (!entry) continue;
-		const key = `${readingKey}\0${removal.relation}\0${removal.targetKind}`;
+		const key = `${readingKey}\0${removal.relation}`;
 		const bucket = grouped.get(key);
 		if (bucket) bucket.removals.push(removal);
 		else
@@ -46,59 +141,11 @@ export function relationRemovalsToPatches<L extends Dumling.Language>(
 	}
 
 	return [...grouped.values()].map(({ entry, relation, removals }) => {
-		const relations = entry.knowledge?.semanticRelations;
-		const readingMode = relations?.targetKind === "reading";
-		let change: ReadingKnowledgeChange<L>["change"];
-		if (readingMode) {
-			const readingRemovals = removals.filter(
-				(removal) => removal.targetKind === "reading",
-			);
-			const remaining = (relations.synonym ?? []).filter(
-				(target) =>
-					!readingRemovals.some((removal) =>
-						sameReading(removal.targetReading, target),
-					),
-			);
-			change =
-				remaining.length === 0
-					? {
-							kind: "Retract",
-							aspect: "semanticRelations",
-							relation: "synonym",
-							targetKind: "reading",
-						}
-					: {
-							kind: "Correct",
-							aspect: "semanticRelations",
-							relation: "synonym",
-							targetKind: "reading",
-							value: remaining,
-						};
-		} else {
-			const remaining = (relations?.[relation] ?? []).filter(
-				(target) =>
-					!removals.some(
-						(removal) =>
-							removal.targetKind !== "reading" &&
-							sameLemma(removal.targetLemma, target),
-					),
-			);
-			change =
-				remaining.length === 0
-					? {
-							kind: "Retract",
-							aspect: "semanticRelations",
-							relation,
-							targetKind: "lemma",
-						}
-					: {
-							kind: "Correct",
-							aspect: "semanticRelations",
-							relation,
-							targetKind: "lemma",
-							value: remaining,
-						};
-		}
+		const change = buildRemovalChange(
+			entry.knowledge?.semanticRelations,
+			relation,
+			removals,
+		);
 		return {
 			type: "patchReading",
 			reading: entry.reading,

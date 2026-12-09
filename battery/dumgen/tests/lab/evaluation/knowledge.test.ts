@@ -74,6 +74,8 @@ test("a structural run asks for the route's structural aspects only, a text run 
 			nearSynonym: null,
 			antonym: null,
 			nearAntonym: null,
+			converse: null,
+			causativeOf: null,
 			hypernym: null,
 		},
 	});

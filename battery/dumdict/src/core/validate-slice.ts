@@ -32,6 +32,7 @@ import {
 	pendingSemanticRelationLocatorKey,
 	reevaluatedPendingEntryIds,
 } from "./pending";
+import { relationTargetsOf } from "./relation-targets.js";
 import {
 	validateLemmaReadings,
 	validateLinksWithRefs,
@@ -93,20 +94,19 @@ function assertClaimsTargetInventory<L extends Dumling.Language>(
 		readings.map(({ reading }) => readingIdentityKey(reading)),
 	);
 	for (const { reading, knowledge } of readings) {
-		const relations = knowledge?.semanticRelations;
-		const held =
-			relations?.targetKind === "reading"
-				? (relations.synonym ?? []).every(
-						(target) =>
-							readingKeys.has(readingIdentityKey(target)) ||
-							removedKeys.has(lemmaIdentityKey(target.lemma)),
-					)
-				: directRelationsFor(reading.lemma.language).every((relation) =>
-						(relations?.[relation] ?? []).every((target) => {
-							const key = lemmaIdentityKey(target);
-							return lemmaKeys.has(key) || removedKeys.has(key);
-						}),
-					);
+		const held = relationTargetsOf(
+			knowledge?.semanticRelations,
+			reading.lemma.language,
+		).every((item) => {
+			if (item.targetKind === "reading") {
+				return (
+					readingKeys.has(readingIdentityKey(item.target)) ||
+					removedKeys.has(lemmaIdentityKey(item.target.lemma))
+				);
+			}
+			const key = lemmaIdentityKey(item.target);
+			return lemmaKeys.has(key) || removedKeys.has(key);
+		});
 		if (!held)
 			throw new Error(
 				"relation Reading inventory holds a claim on an unstored target.",

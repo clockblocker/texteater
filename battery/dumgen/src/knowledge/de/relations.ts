@@ -124,7 +124,7 @@ function relationQuestion(
 			...Object.fromEntries(
 				relations.map((relation) => [relation, null]),
 			),
-			None: relationJudgment.none,
+			Neither: relationJudgment.none,
 			Unsure: relationJudgment.unsure,
 		},
 	);
@@ -206,6 +206,15 @@ export const produceRelations = (
 			},
 			(output) => textsOf("relationCandidates", output, maxCandidates),
 		);
+		const allowsSameLemma =
+			source.family === "Lexeme" &&
+			source.kind === "VERB" &&
+			relations.some(
+				(relation) =>
+					relation === "causativeOf" ||
+					relation === "passiveOf" ||
+					relation === "converse",
+			);
 		const candidates = [
 			...new Map(
 				written
@@ -219,8 +228,9 @@ export const produceRelations = (
 					.filter(
 						(candidate) =>
 							candidate !== "" &&
-							foldCase(candidate, "de") !==
-								foldCase(source.canonicalForm, "de"),
+							(allowsSameLemma ||
+								foldCase(candidate, "de") !==
+									foldCase(source.canonicalForm, "de")),
 					)
 					.map((candidate) => [foldCase(candidate, "de"), candidate]),
 			).values(),
@@ -269,7 +279,12 @@ export const produceRelations = (
 				family === source.family &&
 				kind === source.kind &&
 				foldCase(candidate, "de") ===
-					foldCase(source.canonicalForm, "de");
+					foldCase(source.canonicalForm, "de") &&
+				!(
+					relation === "causativeOf" ||
+					relation === "passiveOf" ||
+					relation === "converse"
+				);
 			// `OtherFamily`, the one choice no Family offers, names no Shadow.
 			const target = shadowOf(family, kind, candidate);
 			if (relation === undefined || target === undefined || self) {

@@ -36,7 +36,10 @@ export type KnowledgeAspect =
 	| "source"
 	| "locutionType"
 	| "sayingType"
-	| "formulaRole";
+	| "formulaRole"
+	| "register"
+	| "attitude"
+	| "variety";
 
 /**
  * One aspect, or one leaf of it (a translation language, a relation), or one
@@ -221,4 +224,45 @@ export type ValencyAccumulation<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly changes: readonly KnowledgeChange<L>[];
 	readonly realizedPattern: Dumrel.ValencyPattern | null;
 	readonly failures: readonly KnowledgeFailure[];
+};
+
+/** One candidate `(PendingSemanticRelation, Reading)` pair for Step-3 verification (ADR 0059). */
+export type ShadowPromotionPair = {
+	readonly id: string;
+	readonly relation: Dumrel.DirectSemanticRelation;
+	readonly source: {
+		readonly canonicalForm: string;
+		readonly emojiDescription?: string;
+		readonly kind: string;
+		readonly definition?: string;
+		readonly translations?: readonly string[];
+		readonly valency?: readonly string[];
+	};
+	readonly candidate: {
+		readonly readingKey: string;
+		readonly canonicalForm: string;
+		readonly emojiDescription?: string;
+		readonly kind: string;
+		readonly definition?: string;
+		readonly translations?: readonly string[];
+		readonly valency?: readonly string[];
+		readonly paradigmForms?: readonly string[];
+	};
+	readonly senseGlossHint?: string;
+	readonly displayFormHint?: string;
+};
+
+/** Input to `operations.knowledge.verifyShadowPromotions` (ADR 0059). */
+export type VerifyShadowPromotionsInput = {
+	readonly language: SegmentLanguage;
+	/** Up to 10 candidate pairs verified in one batched Jev call. */
+	readonly pairs: readonly ShadowPromotionPair[];
+};
+
+/** Per-pair verdict from `operations.knowledge.verifyShadowPromotions`. */
+export type ShadowPromotionDecision = {
+	readonly id: string;
+	readonly readingKey: string;
+	readonly decision: "Promote" | "Reject" | "Unsure";
+	readonly confidence: number;
 };

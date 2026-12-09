@@ -109,9 +109,11 @@ export type OperationTrace = {
 		| "explain.pronoun"
 		| "explain.context"
 		| "explain.usage"
+		| "explain.contrast"
 		| "knowledge.produce"
 		| "knowledge.accumulateTranslations"
-		| "knowledge.accumulateValency";
+		| "knowledge.accumulateValency"
+		| "knowledge.verifyShadowPromotions";
 	/** Epoch milliseconds; `durationMs` reads the monotonic clock. */
 	readonly startedAt: number;
 	readonly durationMs: number;

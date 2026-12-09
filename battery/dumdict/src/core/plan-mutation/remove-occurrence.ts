@@ -1,4 +1,4 @@
-import { sameReading } from "dumling";
+import { readingIdentityKey, sameReading } from "dumling";
 import type * as Dumling from "dumling/types";
 
 import type {
@@ -41,9 +41,23 @@ export function planRemoveReading<L extends Dumling.Language>(
 ): PlanMutationResult<L> {
 	const removesReading = (reading: Dumling.Reading<L>) =>
 		sameReading(reading, request.reading);
+	const readingReplacements =
+		request.replacementReading &&
+		!sameReading(request.reading, request.replacementReading)
+			? new Map<string, Dumling.Reading<L>>([
+					[
+						readingIdentityKey(request.reading),
+						request.replacementReading,
+					],
+				])
+			: undefined;
 	return planLinkRemoval(
 		slice,
-		{ dropped: (link) => removesReading(link.reading), removesReading },
+		{
+			dropped: (link) => removesReading(link.reading),
+			removesReading,
+			readingReplacements,
+		},
 		{
 			removed: "Removed the Reading.",
 			none: "No stored Reading is the requested one.",

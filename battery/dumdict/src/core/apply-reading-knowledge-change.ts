@@ -19,11 +19,11 @@ function envelopeRefusal<L extends Dumling.Language>(
 	if (
 		change.aspect === "semanticRelations" &&
 		"value" in change &&
-		(change.targetKind === "reading"
-			? change.value.some((target) => sameReading(record.reading, target))
-			: change.value.some((target) =>
-					sameLemma(record.reading.lemma, target),
-				))
+		change.value.some((target) =>
+			target.unitKind === "Reading"
+				? sameReading(record.reading, target)
+				: sameLemma(record.reading.lemma, target),
+		)
 	)
 		return "Reading Knowledge cannot contain a direct same-Lemma relation.";
 	return undefined;

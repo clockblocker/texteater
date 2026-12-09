@@ -157,11 +157,21 @@ export const removeReading = <L extends Dumling.Language>(language: L) =>
 				request.reading,
 				language,
 			);
-			return reading instanceof ParsingError
+			if (reading instanceof ParsingError)
+				return invalidRequest(
+					"The Reading is malformed or in another language.",
+				);
+			if (request.replacementReading === undefined)
+				return ok({ reading });
+			const replacementReading = parseReadingForDumdictRuntime(
+				request.replacementReading,
+				language,
+			);
+			return replacementReading instanceof ParsingError
 				? invalidRequest(
-						"The Reading is malformed or in another language.",
+						"The replacement Reading is malformed or in another language.",
 					)
-				: ok({ reading });
+				: ok({ reading, replacementReading });
 		},
 		planRemoveReading,
 	);

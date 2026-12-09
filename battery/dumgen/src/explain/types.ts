@@ -135,3 +135,57 @@ export type UsageExplanation =
 			/** Verified curated Guide ID from `catalogGuides`, when one covers the broader rule. */
 			readonly linkedGuideId?: string;
 	  };
+
+/** One Reading summary passed into `operations.explain.contrast` (ADR 0059). */
+export type ExplainContrastEntry = {
+	readonly readingKey: string;
+	readonly canonicalForm: string;
+	readonly emojiDescription?: string;
+	readonly kind?: string;
+	readonly definition?: string;
+	readonly translations?: readonly string[];
+	readonly valency?: readonly string[];
+	readonly register?: Dumrel.Register;
+	readonly attitude?: Dumrel.Attitude;
+	readonly variety?: readonly Dumrel.Variety[];
+};
+
+/** Input to `operations.explain.contrast` (ADR 0059). */
+export type ExplainContrastInput = {
+	readonly language: SegmentLanguage;
+	/** Learner's Explanation Language (`en` or `ru`). */
+	readonly into: Dumrel.TranslationLanguage;
+	/** 2–4 distinct Readings to compare side by side. */
+	readonly entries: readonly ExplainContrastEntry[];
+	/** Matching curated ADR 0058 Contrast Guide ID for $0 short-circuit. */
+	readonly matchingGuideId?: string;
+};
+
+export type ContrastItem = {
+	readonly readingKey: string;
+	readonly coreDistinction: string;
+	readonly registerNote?: string;
+	readonly valencyNote?: string;
+};
+
+export type ContrastMinimalPair = {
+	readonly readingKey: string;
+	readonly sentence: string;
+	readonly translation: string;
+	readonly highlight?: string;
+};
+
+/** Result of `operations.explain.contrast` (ADR 0059). */
+export type ContrastExplanation =
+	| {
+			readonly kind: "LinkedGuide";
+			readonly guideId: string;
+	  }
+	| {
+			readonly kind: "Contrasted";
+			readonly headline: string;
+			readonly summary: string;
+			readonly items: readonly ContrastItem[];
+			readonly valencyComparison?: string;
+			readonly minimalPairs: readonly ContrastMinimalPair[];
+	  };

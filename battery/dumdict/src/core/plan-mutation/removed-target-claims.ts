@@ -1,6 +1,11 @@
-import { lemmaIdentityKey, readingIdentityKey } from "dumling";
+import {
+	lemmaIdentityKey,
+	readingIdentityKey,
+	sameLemma,
+	sameReading,
+} from "dumling";
 import type * as Dumling from "dumling/types";
-import { directRelationsFor } from "dumrel";
+import { isPairedStructuralRelation } from "dumrel";
 
 import type {
 	PendingSemanticRelationRecord,
@@ -11,7 +16,15 @@ import {
 	pendingSemanticRelationLocatorKey,
 	unitShadowOf,
 } from "../pending";
-import type { PlannedRelationRemoval } from "../plan-relation-maintenance";
+import type {
+	PlannedRelationAddition,
+	PlannedRelationRemoval,
+} from "../plan-relation-maintenance";
+import {
+	coreFeaturesFilterOf,
+	type FlattenedRelationEntry,
+	relationTargetsOf,
+} from "../relation-targets.js";
 
 /**
  * A Lemma-mode claim on a removed Lemma, and the Shadow relation it becomes:
@@ -23,23 +36,123 @@ export type RemovedLemmaClaim<L extends Dumling.Language> = {
 	record: PendingSemanticRelationRecord<L>;
 };
 
+type RemovedTargetClaimsBuckets<L extends Dumling.Language> = {
+	readingClaims: PlannedRelationRemoval<L>[];
+	retargetedReadingClaims: PlannedRelationAddition<L>[];
+	downgradedPairedRecords: PendingSemanticRelationRecord<L>[];
+	lemmaClaims: RemovedLemmaClaim<L>[];
+};
+
+function alreadyClaimsReading<L extends Dumling.Language>(
+	entry: ReadingEntry<L>,
+	relation: string,
+	target: Dumling.Reading<L>,
+): boolean {
+	return relationTargetsOf(
+		entry.knowledge?.semanticRelations,
+		entry.reading.lemma.language,
+	).some(
+		(item) =>
+			item.relation === relation &&
+			item.targetKind === "reading" &&
+			sameReading(item.target, target),
+	);
+}
+
+function collectRemovedReadingClaim<L extends Dumling.Language>(
+	entry: ReadingEntry<L>,
+	item: Extract<FlattenedRelationEntry<L>, { targetKind: "reading" }>,
+	readingReplacements: ReadonlyMap<string, Dumling.Reading<L>> | undefined,
+	storedByLocator: ReadonlyMap<string, PendingSemanticRelationRecord<L>>,
+	buckets: RemovedTargetClaimsBuckets<L>,
+): void {
+	const { reading } = entry;
+	buckets.readingClaims.push({
+		reading,
+		relation: item.relation,
+		targetKind: "reading",
+		targetReading: item.target,
+	});
+	const replacement = readingReplacements?.get(
+		readingIdentityKey(item.target),
+	);
+	if (replacement) {
+		if (
+			!sameReading(reading, replacement) &&
+			!alreadyClaimsReading(entry, item.relation, replacement)
+		) {
+			buckets.retargetedReadingClaims.push({
+				reading,
+				relation: item.relation,
+				targetKind: "reading",
+				targetReading: replacement,
+			});
+		}
+		return;
+	}
+	if (
+		isPairedStructuralRelation(item.relation) &&
+		!sameLemma(reading.lemma, item.target.lemma)
+	) {
+		const filter = coreFeaturesFilterOf(item.target.lemma);
+		const fresh = createPendingSemanticRelationRecord<L>(reading, {
+			relation: item.relation,
+			target: unitShadowOf<L>(item.target.lemma),
+			...(filter ? { coreFeaturesFilter: filter } : {}),
+		});
+		const stored = storedByLocator.get(
+			pendingSemanticRelationLocatorKey(fresh.locator),
+		);
+		buckets.downgradedPairedRecords.push(stored ?? fresh);
+	}
+}
+
+function collectRemovedLemmaClaim<L extends Dumling.Language>(
+	reading: Dumling.Reading<L>,
+	item: Extract<FlattenedRelationEntry<L>, { targetKind: "lemma" }>,
+	storedByLocator: ReadonlyMap<string, PendingSemanticRelationRecord<L>>,
+	buckets: RemovedTargetClaimsBuckets<L>,
+): void {
+	const fresh = createPendingSemanticRelationRecord<L>(reading, {
+		relation: item.relation,
+		target: unitShadowOf<L>(item.target),
+	});
+	const stored = storedByLocator.get(
+		pendingSemanticRelationLocatorKey(fresh.locator),
+	);
+	buckets.lemmaClaims.push({
+		claim: {
+			reading,
+			relation: item.relation,
+			targetLemma: item.target,
+		},
+		record: {
+			...(stored ?? fresh),
+			resolvedLemma: item.target,
+		},
+	});
+}
+
 /**
  * What a removal does to the claims the Readings it keeps hold on what it
- * removes (system ADR 0011). A Reading-mode claim on a removed Reading is
- * retracted, whether or not its Lemma stays: no Shadow names a sense. A
- * Lemma-mode claim on a removed Lemma becomes that Lemma's Shadow relation,
- * with the claim's source Reading and relation. Claims a removed Reading,
- * or a Reading of a removed Lemma, holds go with it.
+ * removes (system ADR 0011, ADR 0043, ADR 0059):
+ *
+ * - A Reading-mode claim on a removed Reading with a `readingReplacements`
+ *   entry (Merge / Relabel Move `A → B`) is retracted from `A` and re-targeted
+ *   to `B` (deduping self-edges and existing duplicate claims).
+ * - A Reading-mode claim on a purely deleted Reading is retracted; if the
+ *   relation is a paired structural axis (`causativeOf`, `passiveOf`, etc.)
+ *   targeting another Lemma, it is downgraded back to an enriched
+ *   `PendingSemanticRelationRecord` so it self-heals when the sense returns.
+ * - A Lemma-mode claim on a removed Lemma becomes that Lemma's Shadow relation.
  */
 export function removedTargetClaims<L extends Dumling.Language>(input: {
 	readonly readings: readonly ReadingEntry<L>[];
 	readonly records: readonly PendingSemanticRelationRecord<L>[];
 	readonly removedLemmas: readonly Dumling.Lemma<L>[];
 	readonly removedReadings?: readonly Dumling.Reading<L>[];
-}): {
-	readingClaims: PlannedRelationRemoval<L>[];
-	lemmaClaims: RemovedLemmaClaim<L>[];
-} {
+	readonly readingReplacements?: ReadonlyMap<string, Dumling.Reading<L>>;
+}): RemovedTargetClaimsBuckets<L> {
 	const removedLemmaKeys = new Set(input.removedLemmas.map(lemmaIdentityKey));
 	const removedReadingKeys = new Set(
 		(input.removedReadings ?? []).map(readingIdentityKey),
@@ -53,60 +166,44 @@ export function removedTargetClaims<L extends Dumling.Language>(input: {
 			record,
 		]),
 	);
-	const readingClaims: PlannedRelationRemoval<L>[] = [];
-	const lemmaClaims: RemovedLemmaClaim<L>[] = [];
+	const buckets: RemovedTargetClaimsBuckets<L> = {
+		readingClaims: [],
+		retargetedReadingClaims: [],
+		downgradedPairedRecords: [],
+		lemmaClaims: [],
+	};
 	const seen = new Set<string>();
+
 	for (const entry of input.readings) {
 		const { reading } = entry;
 		const readingKey = readingIdentityKey(reading);
 		if (seen.has(readingKey) || readingGone(reading)) continue;
 		seen.add(readingKey);
-		const relations = entry.knowledge?.semanticRelations;
-		if (relations?.targetKind === "reading")
-			readingClaims.push(
-				...(relations.synonym ?? []).filter(readingGone).map(
-					(targetReading): PlannedRelationRemoval<L> => ({
-						reading,
-						relation: "synonym",
-						targetKind: "reading",
-						targetReading,
-					}),
-				),
-			);
-		else
-			lemmaClaims.push(
-				...claimsOnLemmas(entry, removedLemmaKeys, storedByLocator),
-			);
-	}
-	return { readingClaims, lemmaClaims };
-}
 
-/** The entry's Lemma-mode claims on removed Lemmas, as Shadow relations. */
-function claimsOnLemmas<L extends Dumling.Language>(
-	{ reading, knowledge }: ReadingEntry<L>,
-	removedLemmaKeys: ReadonlySet<string>,
-	storedByLocator: ReadonlyMap<string, PendingSemanticRelationRecord<L>>,
-): RemovedLemmaClaim<L>[] {
-	const relations = knowledge?.semanticRelations;
-	if (!relations || relations.targetKind === "reading") return [];
-	return directRelationsFor(reading.lemma.language).flatMap((relation) =>
-		(relations[relation] ?? [])
-			.filter((lemma) => removedLemmaKeys.has(lemmaIdentityKey(lemma)))
-			.map((targetLemma) => {
-				const fresh = createPendingSemanticRelationRecord<L>(reading, {
-					relation,
-					target: unitShadowOf<L>(targetLemma),
-				});
-				const stored = storedByLocator.get(
-					pendingSemanticRelationLocatorKey(fresh.locator),
+		for (const item of relationTargetsOf(
+			entry.knowledge?.semanticRelations,
+			reading.lemma.language,
+		)) {
+			if (item.targetKind === "reading") {
+				if (readingGone(item.target)) {
+					collectRemovedReadingClaim(
+						entry,
+						item,
+						input.readingReplacements,
+						storedByLocator,
+						buckets,
+					);
+				}
+			} else if (removedLemmaKeys.has(lemmaIdentityKey(item.target))) {
+				collectRemovedLemmaClaim(
+					reading,
+					item,
+					storedByLocator,
+					buckets,
 				);
-				return {
-					claim: { reading, relation, targetLemma },
-					record: {
-						...(stored ?? fresh),
-						resolvedLemma: targetLemma,
-					},
-				};
-			}),
-	);
+			}
+		}
+	}
+
+	return buckets;
 }

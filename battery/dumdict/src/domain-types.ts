@@ -50,9 +50,9 @@ export type AttestationLink<out L extends Dumling.Language> = {
 /**
  * A stored Reading and its learner-owned content.
  *
- * @remarks Semantic Relation targets are homogeneous within this Reading's
- * Knowledge. Lemma targeting is the default; reviewed closed-class inventories
- * may opt into exact Reading targeting.
+ * @remarks Semantic Relation targets support Lemma mode (default), Reading
+ * mode (exact sense targeting for all direct relations except `endonym`), and
+ * Mixed mode (`Lemma | Reading` lists on a single Reading, ADR 0011, ADR 0059).
  */
 export type ReadingEntry<out L extends Dumling.Language> = {
 	reading: Dumling.Reading<L>;
@@ -86,6 +86,10 @@ export type PendingSemanticRelationLocator<L extends Dumling.Language> = {
 export type DumdictPendingSemanticRelation<out L extends Dumling.Language> = {
 	relation: Dumrel.DirectSemanticRelation;
 	target: Dumrel.UnitShadow<L>;
+	coreFeaturesFilter?: Dumrel.PendingCoreFeaturesFilter;
+	displayFormHint?: string;
+	senseGlossHint?: string;
+	rejectedReadingKeys?: string[];
 };
 
 /**
