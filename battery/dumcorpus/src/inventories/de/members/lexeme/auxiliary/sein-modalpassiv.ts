@@ -41,4 +41,9 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Passive modal with 'zu + infinitive': means 'must be done' or 'can be done' depending on context.",
+		ru: "Пассивная модальность с «zu + инфинитив»: означает «нужно сделать» или «можно сделать» по контексту.",
+	},
+	seeGuideId: "de/haben-sein-zu",
 };

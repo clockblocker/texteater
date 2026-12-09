@@ -41,4 +41,9 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Spoken progressive with 'am' + capitalized infinitive for an action right now: 'ich bin am Kochen'.",
+		ru: "Разговорная длительная форма с am + субстантивированный инфинитив: «как раз в процессе» (bin am Arbeiten).",
+	},
+	seeGuideId: "de/sein-am",
 };

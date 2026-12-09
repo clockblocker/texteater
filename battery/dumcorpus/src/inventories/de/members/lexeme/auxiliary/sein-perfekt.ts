@@ -41,4 +41,8 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Past-tense helper for motion to a goal, change of state, plus 'sein, bleiben, werden': 'er ist gegangen'.",
+		ru: "Вспомогательный глагол Perfekt для движения к цели, смены состояния и глаголов sein, bleiben, werden.",
+	},
 };

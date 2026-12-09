@@ -41,4 +41,9 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Pairs with an infinitive for polite or hypothetical 'would'; prefer 'wäre / hätte / könnte' over 'würde'.",
+		ru: "С инфинитивом даёт сослагательное «бы» для вежливости и гипотез; для sein, haben и модальных лучше wäre/hätte.",
+	},
+	seeGuideId: "de/wuerde-konjunktiv",
 };

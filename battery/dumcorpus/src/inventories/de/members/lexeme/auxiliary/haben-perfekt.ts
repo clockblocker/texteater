@@ -41,4 +41,8 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Default past-tense helper for most verbs, including all transitives and reflexives: 'ich habe gegessen'.",
+		ru: "Основной вспомогательный глагол Perfekt для большинства глаголов, включая все переходные и возвратные.",
+	},
 };

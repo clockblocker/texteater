@@ -44,4 +44,9 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Softens requests and suggestions into something casual and low-effort: 'Schau mal!' = just take a quick look.",
+		ru: "Смягчает просьбу или совет, делая их непринуждёнными — как русское «-ка» или «глянь разок».",
+	},
+	seeGuideId: "de/modal-particles",
 };

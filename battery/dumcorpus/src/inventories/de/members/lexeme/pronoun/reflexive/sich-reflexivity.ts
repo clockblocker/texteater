@@ -59,4 +59,9 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Reflexive pronoun matching the subject; only 'mich/mir' and 'dich/dir' split Accusative vs Dative.",
+		ru: "Возвратное местоимение (аналог -ся/себя); падеж различают только mich/mir и dich/dir (Dativ при втором объекте).",
+	},
+	seeGuideId: "de/lexical-reflexive-sich",
 };
