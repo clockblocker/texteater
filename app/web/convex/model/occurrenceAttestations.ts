@@ -104,15 +104,88 @@ export async function loadCompleteOccurrenceMembers(
 	};
 }
 
+export type AttestationCore = ReturnType<typeof assembleAttestationCore>;
+
 /**
- * Loads and validates every record needed to reconstruct one occurrence.
- * Keep this aggregate inferred until callers converge on a stable subset that
- * earns an explicit `ResolvedOccurrenceFor` interface.
+ * Validates and builds the occurrence core (attestation, surface, reading,
+ * lemma, ordered members, parsed public attestation/reading) without loading
+ * the sentence or its sibling segments.
  */
-export async function loadOccurrenceAttestation(
+export function assembleAttestationCore(input: {
+	readonly attestation: Doc<"attestations">;
+	readonly surface: Doc<"surfaces">;
+	readonly reading: Doc<"readings">;
+	readonly lemma: Doc<"lemmas">;
+	readonly members: readonly Doc<"segments">[];
+}) {
+	const { attestation, surface, reading, lemma, members } = input;
+	if (surface.lemmaId !== reading.lemmaId) {
+		throw new Error(
+			"Attestation Surface and Reading must share one Lemma.",
+		);
+	}
+	if (members.length === 0) {
+		throw new Error(
+			"An Attestation must have at least one member Segment.",
+		);
+	}
+	if (members.length > MAX_SEGMENTS_PER_SENTENCE) {
+		throw new Error(
+			`An Attestation may contain at most ${MAX_SEGMENTS_PER_SENTENCE} member Segments.`,
+		);
+	}
+	const orderedMembers = [...members].sort(
+		(left, right) => left.index - right.index,
+	);
+	const sentenceId = orderedMembers[0]?.sentenceId;
+	if (!sentenceId) {
+		throw new Error("An Attestation member must belong to a Sentence.");
+	}
+	for (const member of orderedMembers) {
+		if (
+			member.sentenceId !== sentenceId ||
+			member.kind !== "ResolvableText" ||
+			member.attestationMembership?.attestationId !== attestation._id
+		) {
+			throw new Error(
+				"Attestation members must be ResolvableText Segments from one Sentence.",
+			);
+		}
+	}
+	const memberSegmentIndices = orderedMembers.map(({ index }) => index);
+	const publicAttestation = {
+		unitKind: "Attestation" as const,
+		members: orderedMembers.map(attestationMemberOf),
+		realizationCoverage: attestation.realizationCoverage,
+		...(attestation.expletiveEvidence === undefined
+			? {}
+			: { expletiveEvidence: attestation.expletiveEvidence }),
+		...(attestation.valencyEvidence === undefined
+			? {}
+			: { valencyEvidence: attestation.valencyEvidence }),
+		...(attestation.articleEvidence === undefined
+			? {}
+			: { articleEvidence: attestation.articleEvidence }),
+		surface: surfaceValue(surface, lemma),
+	};
+	return {
+		attestation,
+		surface,
+		reading,
+		lemma,
+		sentenceId,
+		members: orderedMembers,
+		memberSegmentIndices,
+		publicAttestation: parseSupportedAttestation(publicAttestation),
+		publicReading: parseSupportedReading(readingValue(reading, lemma)),
+	};
+}
+
+/** Loads the occurrence core without reading the Sentence or all its Segments. */
+export async function loadAttestationCore(
 	ctx: ServerCtx,
 	attestationId: Id<"attestations">,
-) {
+): Promise<AttestationCore | null> {
 	const attestation = await ctx.db.get(attestationId);
 	if (!attestation) return null;
 
@@ -134,45 +207,33 @@ export async function loadOccurrenceAttestation(
 	}
 	const lemma = await ctx.db.get(surface.lemmaId);
 	if (!lemma) return null;
-	if (members.length === 0) {
-		throw new Error(
-			"An Attestation must have at least one member Segment.",
-		);
-	}
-	if (members.length > MAX_SEGMENTS_PER_SENTENCE) {
-		throw new Error(
-			`An Attestation may contain at most ${MAX_SEGMENTS_PER_SENTENCE} member Segments.`,
-		);
-	}
-	const orderedMembers = [...members].sort(
-		(left, right) => left.index - right.index,
-	);
-	const sentenceId = orderedMembers[0]?.sentenceId;
-	if (!sentenceId) return null;
-	for (const member of orderedMembers) {
-		if (
-			member.sentenceId !== sentenceId ||
-			member.kind !== "ResolvableText" ||
-			member.attestationMembership?.attestationId !== attestationId
-		) {
-			throw new Error(
-				"Attestation members must be ResolvableText Segments from one Sentence.",
-			);
-		}
-	}
-	const sentence = await ctx.db.get(sentenceId);
+	return assembleAttestationCore({
+		attestation,
+		surface,
+		reading,
+		lemma,
+		members,
+	});
+}
+
+/** Completes an occurrence aggregate from a validated core and its Sentence. */
+export async function buildOccurrenceFromCore(
+	ctx: ServerCtx,
+	core: AttestationCore,
+	knownSentence?: Doc<"sentences">,
+) {
+	const sentence = knownSentence ?? (await ctx.db.get(core.sentenceId));
 	if (!sentence) return null;
 	if (!isSupportedTargetLanguage(sentence.language))
 		throw new Error(
 			`Unsupported occurrence language: ${sentence.language ?? "unknown"}.`,
 		);
-	const sentenceSegments = await loadStoredSegments(ctx, sentenceId);
+	const sentenceSegments = await loadStoredSegments(ctx, core.sentenceId);
 	const orderedSentenceSegments = [...sentenceSegments].sort(
 		(left, right) => left.index - right.index,
 	);
-	const memberSegmentIndices = orderedMembers.map(({ index }) => index);
 	const sentenceValue = encounterSentenceOf({
-		sentenceId,
+		sentenceId: core.sentenceId,
 		language: sentence.language,
 		segments: orderedSentenceSegments,
 	});
@@ -185,40 +246,38 @@ export async function loadOccurrenceAttestation(
 			})),
 		},
 		target: {
-			family: lemma.family,
-			kind: lemma.kind,
-			memberSegmentIndices,
+			family: core.lemma.family,
+			kind: core.lemma.kind,
+			memberSegmentIndices: core.memberSegmentIndices,
 		},
 	};
-	const publicAttestation = {
-		unitKind: "Attestation" as const,
-		members: orderedMembers.map(attestationMemberOf),
-		realizationCoverage: attestation.realizationCoverage,
-		...(attestation.expletiveEvidence === undefined
-			? {}
-			: { expletiveEvidence: attestation.expletiveEvidence }),
-		...(attestation.valencyEvidence === undefined
-			? {}
-			: { valencyEvidence: attestation.valencyEvidence }),
-		...(attestation.articleEvidence === undefined
-			? {}
-			: { articleEvidence: attestation.articleEvidence }),
-		surface: surfaceValue(surface, lemma),
-	};
-
 	return {
-		attestation,
-		surface,
-		reading,
-		lemma,
+		attestation: core.attestation,
+		surface: core.surface,
+		reading: core.reading,
+		lemma: core.lemma,
 		sentence,
-		members: orderedMembers,
+		members: core.members,
 		segments: orderedSentenceSegments,
-		memberSegmentIndices,
+		memberSegmentIndices: core.memberSegmentIndices,
 		encounter,
-		publicAttestation: parseSupportedAttestation(publicAttestation),
-		publicReading: parseSupportedReading(readingValue(reading, lemma)),
+		publicAttestation: core.publicAttestation,
+		publicReading: core.publicReading,
 	};
+}
+
+/**
+ * Loads and validates every record needed to reconstruct one occurrence.
+ * Keep this aggregate inferred until callers converge on a stable subset that
+ * earns an explicit `ResolvedOccurrenceFor` interface.
+ */
+export async function loadOccurrenceAttestation(
+	ctx: ServerCtx,
+	attestationId: Id<"attestations">,
+) {
+	const core = await loadAttestationCore(ctx, attestationId);
+	if (!core) return null;
+	return buildOccurrenceFromCore(ctx, core);
 }
 
 /**

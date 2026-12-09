@@ -4,12 +4,12 @@ import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { resolutionSessionGuardValidator } from "./coreValidators";
 import {
+	assertIndex,
 	assertMatchingRetry,
 	assertVisitorInput,
-	requireClickableSegment,
 } from "./resolutionLookup";
 import type { CommittedOccurrence } from "./resolutionSessionEndings";
-import { requireCommittingSession } from "./resolutionSessions";
+import { requireCommittingSessionAndSegment } from "./resolutionSessions";
 
 /** What every Occurrence commit names: the click and the session committing it. */
 export const occurrenceCommitArgs = {
@@ -36,9 +36,10 @@ export async function openOccurrenceCommit(
 	},
 ) {
 	assertVisitorInput(args.visitorId, args.requestId);
-	const [session, { sentence, segment }, existing] = await Promise.all([
-		requireCommittingSession(ctx, args.sessionGuard, args),
-		requireClickableSegment(ctx, args.sentenceId, args.clickedSegmentIndex),
+	assertIndex(args.clickedSegmentIndex, "clickedSegmentIndex");
+	const [{ session, segment }, sentence, existing] = await Promise.all([
+		requireCommittingSessionAndSegment(ctx, args.sessionGuard, args),
+		ctx.db.get(args.sentenceId),
 		ctx.db
 			.query("visitorEncounters")
 			.withIndex("by_request_id", (q) =>
@@ -46,6 +47,7 @@ export async function openOccurrenceCommit(
 			)
 			.unique(),
 	]);
+	if (!sentence) throw new Error("Sentence does not exist.");
 	if (existing) {
 		assertMatchingRetry(existing, {
 			visitorId: args.visitorId,

@@ -13,8 +13,8 @@ import { convexAuthoredCatalogPort } from "./authoredCatalog";
 import {
 	createDumdictTransaction,
 	type DumdictTransactionOutcome,
-	findReadingByKey,
-	findSurface,
+	ownedSurfaceExists,
+	readingEntryExistsByKey,
 	storedReadingsOf,
 } from "./dumdictTransaction";
 import type {
@@ -59,25 +59,33 @@ export async function planAndCommitDictionary(
 		readonly readingDecision: Infer<typeof readingDecisionValidator>;
 		readonly occurrence: Infer<typeof occurrenceAttestationInputValidator>;
 	},
-	options?: { readonly inspectRequestId?: string },
+	options?: {
+		readonly inspectRequestId?: string;
+		readonly readingExists?: boolean;
+	},
 ): Promise<DumdictTransactionOutcome> {
 	const reading = parseSupportedReading(args.reading);
 	const language = reading.lemma.language;
-	const dictionary = createDumdictTransaction(ctx, { ...options, language });
+	const dictionary = createDumdictTransaction(ctx, {
+		...(options?.inspectRequestId
+			? { inspectRequestId: options.inspectRequestId }
+			: {}),
+		language,
+	});
 	const ownedSurface = {
 		surface: parseSupportedAttestation(args.occurrence.attestation).surface,
 		note: emptyNote(),
 	};
 	if (
 		args.readingDecision === "Reuse" ||
-		(await findReadingByKey(ctx, args.readingKey))
+		(options?.readingExists ??
+			(await readingEntryExistsByKey(ctx, args.readingKey)))
 	)
 		return dictionary.ensureOwnedSurface({ reading, ownedSurface });
-	const surfaceStored =
-		(await findSurface(
-			ctx,
-			makeSurfaceId(ownedSurface.surface.language, ownedSurface.surface),
-		)) !== null;
+	const surfaceStored = await ownedSurfaceExists(
+		ctx,
+		makeSurfaceId(ownedSurface.surface.language, ownedSurface.surface),
+	);
 	const added = await dictionary.addNewNote({
 		draft: {
 			reading,
@@ -106,12 +114,17 @@ export async function staleNewReading(
 		readonly readingCandidates?: readonly string[];
 		readonly occurrence: Infer<typeof occurrenceAttestationInputValidator>;
 	},
+	options?: { readonly readingExists?: boolean },
 ): Promise<readonly string[] | undefined> {
 	const seen = args.readingCandidates;
 	if (args.readingDecision !== "New" || seen === undefined) return undefined;
 	if (await convexAuthoredCatalogPort(ctx).hasAuthoredReading(args.reading))
 		return undefined;
-	if (await findReadingByKey(ctx, args.readingKey)) return undefined;
+	if (
+		options?.readingExists ??
+		(await readingEntryExistsByKey(ctx, args.readingKey))
+	)
+		return undefined;
 	const { lemma } = parseSupportedReading(args.reading);
 	const keyOf = (emojiDescription: string) =>
 		readingIdentityKey({ unitKind: "Reading", lemma, emojiDescription });

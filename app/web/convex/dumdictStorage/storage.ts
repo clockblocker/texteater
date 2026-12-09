@@ -18,8 +18,8 @@ import {
 } from "../model/occurrenceAttestations";
 import {
 	type AnyRecord,
+	optionalRecord,
 	requireRecord,
-	requireString,
 	withoutKeys,
 } from "../model/readingKnowledge";
 
@@ -104,13 +104,18 @@ export function assertPlanBudget(
 	}
 }
 
-export async function findCanonicalLemma(ctx: ServerCtx, lemma: unknown) {
+export async function findCanonicalLemmaByKey(
+	ctx: ServerCtx,
+	lemmaKey: string,
+) {
 	return ctx.db
 		.query("lemmas")
-		.withIndex("by_lemma_key", (q) =>
-			q.eq("lemmaKey", lemmaIdentityKey(lemma)),
-		)
+		.withIndex("by_lemma_key", (q) => q.eq("lemmaKey", lemmaKey))
 		.unique();
+}
+
+export async function findCanonicalLemma(ctx: ServerCtx, lemma: unknown) {
+	return findCanonicalLemmaByKey(ctx, lemmaIdentityKey(lemma));
 }
 
 export async function findLemma(ctx: ServerCtx, lemma: unknown) {
@@ -118,10 +123,7 @@ export async function findLemma(ctx: ServerCtx, lemma: unknown) {
 }
 
 export async function findLemmaByKey(ctx: ServerCtx, lemmaKey: string) {
-	const canonical = await ctx.db
-		.query("lemmas")
-		.withIndex("by_lemma_key", (q) => q.eq("lemmaKey", lemmaKey))
-		.unique();
+	const canonical = await findCanonicalLemmaByKey(ctx, lemmaKey);
 	if (!canonical) return null;
 	const dictionary = await ctx.db
 		.query("dictionaryLemmas")
@@ -130,36 +132,26 @@ export async function findLemmaByKey(ctx: ServerCtx, lemmaKey: string) {
 	return dictionary ? { canonical, dictionary } : null;
 }
 
+export async function findCanonicalReadingByKey(
+	ctx: ServerCtx,
+	readingKey: string,
+) {
+	return ctx.db
+		.query("readings")
+		.withIndex("by_reading_key", (q) => q.eq("readingKey", readingKey))
+		.unique();
+}
+
 export async function findCanonicalReading(
 	ctx: ServerCtx,
 	readingInput: unknown,
 ) {
-	const reading = requireRecord(readingInput, "Reading");
-	const emojiDescription = requireString(
-		reading.emojiDescription,
-		"Reading emojiDescription",
-	);
-	return ctx.db
-		.query("readings")
-		.withIndex("by_reading_key", (q) =>
-			q.eq(
-				"readingKey",
-				readingIdentityKey({
-					unitKind: "Reading",
-					lemma: reading.lemma,
-					emojiDescription,
-				} as Dumling.Reading),
-			),
-		)
-		.unique();
+	return findCanonicalReadingByKey(ctx, readingIdentityKey(readingInput));
 }
 
-export async function readingEntryExists(
-	ctx: ServerCtx,
-	readingInput: unknown,
-): Promise<boolean> {
-	const canonical = await findCanonicalReading(ctx, readingInput);
-	if (!canonical) return false;
+export async function findReadingRowByKey(ctx: ServerCtx, readingKey: string) {
+	const canonical = await findCanonicalReadingByKey(ctx, readingKey);
+	if (!canonical) return null;
 	const [entry, lemma] = await Promise.all([
 		ctx.db
 			.query("readingEntries")
@@ -167,7 +159,50 @@ export async function readingEntryExists(
 			.unique(),
 		ctx.db.get(canonical.lemmaId),
 	]);
-	return Boolean(entry && lemma);
+	return entry && lemma ? { canonical, entry, lemma } : null;
+}
+
+export async function findReadingRow(ctx: ServerCtx, readingInput: unknown) {
+	return findReadingRowByKey(ctx, readingIdentityKey(readingInput));
+}
+
+export async function readingEntryExistsByKey(
+	ctx: ServerCtx,
+	readingKey: string,
+): Promise<boolean> {
+	return (await findReadingRowByKey(ctx, readingKey)) !== null;
+}
+
+export async function readingEntryExists(
+	ctx: ServerCtx,
+	readingInput: unknown,
+): Promise<boolean> {
+	return readingEntryExistsByKey(ctx, readingIdentityKey(readingInput));
+}
+
+export async function findReadingEntryWithoutRelationsByKey(
+	ctx: ServerCtx,
+	readingKey: string,
+) {
+	const row = await findReadingRowByKey(ctx, readingKey);
+	if (!row) return null;
+	const { canonical, entry, lemma } = row;
+	const record = requireRecord(entry.record, "Reading Entry record");
+	return {
+		...canonical,
+		lemma,
+		entry: {
+			// A row never holds occurrences, which tf-demo's host graph keeps
+			// (tf-demo ADR 0001); a version 1 row's empty list is dropped.
+			...withoutKeys(record, ["knowledge", "attestations"]),
+			...(record.knowledge === undefined
+				? {}
+				: { knowledge: record.knowledge }),
+			reading: readingValue(canonical, lemma),
+			attestationLinks: [],
+		},
+		entryId: entry._id,
+	};
 }
 
 export async function findReading(ctx: ServerCtx, readingInput: unknown) {
@@ -176,25 +211,16 @@ export async function findReading(ctx: ServerCtx, readingInput: unknown) {
 }
 
 export async function findReadingByKey(ctx: ServerCtx, readingKey: string) {
-	const canonical = await ctx.db
-		.query("readings")
-		.withIndex("by_reading_key", (q) => q.eq("readingKey", readingKey))
-		.unique();
+	const canonical = await findCanonicalReadingByKey(ctx, readingKey);
 	return canonical ? loadReading(ctx, canonical) : null;
 }
 
-async function loadReading(
+export async function assembleReadingEntry(
 	ctx: ServerCtx,
-	canonical: Awaited<ReturnType<typeof findCanonicalReading>> & {},
+	canonical: Doc<"readings">,
+	entry: Doc<"readingEntries">,
+	lemma: Doc<"lemmas">,
 ) {
-	const [entry, lemma] = await Promise.all([
-		ctx.db
-			.query("readingEntries")
-			.withIndex("by_reading_id", (q) => q.eq("readingId", canonical._id))
-			.unique(),
-		ctx.db.get(canonical.lemmaId),
-	]);
-	if (!entry || !lemma) return null;
 	const record = requireRecord(entry.record, "Reading Entry record");
 	const knowledge = await loadCanonicalReadingKnowledge(
 		ctx,
@@ -203,6 +229,7 @@ async function loadReading(
 	);
 	return {
 		...canonical,
+		lemma,
 		entry: {
 			// A row never holds occurrences, which tf-demo's host graph keeps
 			// (tf-demo ADR 0001); a version 1 row's empty list is dropped.
@@ -213,6 +240,26 @@ async function loadReading(
 		},
 		entryId: entry._id,
 	};
+}
+
+async function loadReading(ctx: ServerCtx, canonical: Doc<"readings">) {
+	const [entry, lemma] = await Promise.all([
+		ctx.db
+			.query("readingEntries")
+			.withIndex("by_reading_id", (q) => q.eq("readingId", canonical._id))
+			.unique(),
+		ctx.db.get(canonical.lemmaId),
+	]);
+	if (!entry || !lemma) return null;
+	return assembleReadingEntry(ctx, canonical, entry, lemma);
+}
+
+export function edgeTargetKind(
+	edge: Pick<Doc<"semanticRelationEdges">, "targetKind" | "targetReadingId">,
+): "reading" | "lemma" {
+	return edge.targetKind === "reading" || edge.targetReadingId !== undefined
+		? "reading"
+		: "lemma";
 }
 
 async function loadCanonicalReadingKnowledge(
@@ -233,13 +280,7 @@ async function loadCanonicalReadingKnowledge(
 	}
 	// The index orders edges by relation first; targets keep insertion order.
 	edges.sort((a, b) => a._creationTime - b._creationTime);
-	const targetKinds = new Set(
-		edges.map((edge) =>
-			edge.targetKind === "reading" || edge.targetReadingId !== undefined
-				? "reading"
-				: "lemma",
-		),
-	);
+	const targetKinds = new Set(edges.map(edgeTargetKind));
 	if (targetKinds.size > 1)
 		throw new Error(
 			"One Reading Knowledge value cannot mix Lemma- and Reading-targeted Semantic Relations.",
@@ -298,23 +339,18 @@ async function loadCanonicalReadingKnowledge(
 }
 
 /**
- * Dictionary Lemmas a Unit Shadow with this canonical form could resolve to,
- * matched without letter case (system ADR 0002).
+ * Dictionary Lemmas a Unit Shadow with this folded canonical form could
+ * resolve to, matched without letter case (system ADR 0002).
  */
-async function dictionaryLemmasWithCanonicalForm(
+async function dictionaryLemmasWithFoldedForm(
 	ctx: ServerCtx,
-	canonicalForm: string,
+	folded: string,
 	language: SupportedTargetLanguage,
 ) {
 	const lemmas = await ctx.db
 		.query("lemmas")
 		.withIndex("by_shadow_descriptor", (q) =>
-			q
-				.eq("language", language)
-				.eq(
-					"foldedCanonicalForm",
-					foldedCanonicalForm({ language, canonicalForm }),
-				),
+			q.eq("language", language).eq("foldedCanonicalForm", folded),
 		)
 		.take(MAX_CLEANUP_CANDIDATE_LEMMAS + 1);
 	if (lemmas.length > MAX_CLEANUP_CANDIDATE_LEMMAS)
@@ -355,6 +391,7 @@ export async function loadRelationNeighbourhood(
 	const targetReadingKeys = seeds.targetReadingKeys ?? [];
 	const targetLemmaKeys = seeds.targetLemmaKeys ?? [];
 	const lemmas = new Map<Id<"lemmas">, Doc<"lemmas">>();
+	const loadedLemmaKeys = new Set<string>();
 	const readings = new Map<string, CompactReadingEntry>();
 	if (
 		targetReadingKeys.length +
@@ -370,7 +407,18 @@ export async function loadRelationNeighbourhood(
 				`Relation planning supports at most ${MAX_RELATION_NEIGHBOURHOOD_LEMMAS} neighbourhood Lemmas.`,
 			);
 		lemmas.set(lemma._id, lemma);
+		loadedLemmaKeys.add(lemma.lemmaKey);
 	};
+	const uniqueFoldedForms = [
+		...new Set(
+			uniqueBoundedKeys(
+				seeds.targetCanonicalForms,
+				"Relation neighbourhood Shadow loading",
+			).map((canonicalForm) =>
+				foldedCanonicalForm({ language, canonicalForm }),
+			),
+		),
+	];
 	const [keyed, byForm] = await Promise.all([
 		Promise.all(
 			[
@@ -381,11 +429,8 @@ export async function loadRelationNeighbourhood(
 			].map((key) => findLemmaByKey(ctx, key)),
 		),
 		Promise.all(
-			uniqueBoundedKeys(
-				seeds.targetCanonicalForms,
-				"Relation neighbourhood Shadow loading",
-			).map((form) =>
-				dictionaryLemmasWithCanonicalForm(ctx, form, language),
+			uniqueFoldedForms.map((folded) =>
+				dictionaryLemmasWithFoldedForm(ctx, folded, language),
 			),
 		),
 	]);
@@ -399,7 +444,7 @@ export async function loadRelationNeighbourhood(
 			frontier.map((key) => findReadingByKey(ctx, key)),
 		);
 		const next = new Set<string>();
-		const lemmaLoads: Promise<Doc<"lemmas"> | null>[] = [];
+		const targetLemmaKeysToLoad = new Set<string>();
 		for (const reading of loaded) {
 			if (!reading || readings.has(reading.readingKey)) continue;
 			if (readings.size >= MAX_RELATION_NEIGHBOURHOOD_READINGS)
@@ -407,7 +452,7 @@ export async function loadRelationNeighbourhood(
 					`Relation planning supports at most ${MAX_RELATION_NEIGHBOURHOOD_READINGS} neighbourhood Readings.`,
 				);
 			readings.set(reading.readingKey, reading.entry);
-			lemmaLoads.push(ctx.db.get(reading.lemmaId));
+			addLemma(reading.lemma);
 			const relations = optionalRecord(
 				optionalRecord(reading.entry.knowledge)?.semanticRelations,
 			);
@@ -416,9 +461,20 @@ export async function loadRelationNeighbourhood(
 					for (const target of targets)
 						if (relations?.targetKind === "reading")
 							next.add(readingIdentityKey(target));
-						else lemmaLoads.push(findCanonicalLemma(ctx, target));
+						else {
+							const lemmaKey = lemmaIdentityKey(target);
+							if (!loadedLemmaKeys.has(lemmaKey))
+								targetLemmaKeysToLoad.add(lemmaKey);
+						}
 		}
-		for (const lemma of await Promise.all(lemmaLoads)) addLemma(lemma);
+		if (targetLemmaKeysToLoad.size > 0) {
+			const loadedLemmas = await Promise.all(
+				[...targetLemmaKeysToLoad].map((key) =>
+					findCanonicalLemmaByKey(ctx, key),
+				),
+			);
+			for (const lemma of loadedLemmas) addLemma(lemma);
+		}
 		frontier = [...next].filter((key) => !readings.has(key));
 	}
 	return {
@@ -427,10 +483,6 @@ export async function loadRelationNeighbourhood(
 		})),
 		readings: [...readings.values()],
 	};
-}
-
-function optionalRecord(value: unknown): AnyRecord | undefined {
-	return isRecord(value) ? value : undefined;
 }
 
 export async function findCanonicalSurface(ctx: ServerCtx, surfaceKey: string) {
@@ -480,11 +532,16 @@ export async function findSurface(ctx: ServerCtx, surfaceKey: string) {
 	};
 }
 
-export async function findPending(ctx: ServerCtx, record: unknown) {
+export async function findPendingByLocatorKey(
+	ctx: ServerCtx,
+	locatorKey: string,
+) {
 	return ctx.db
 		.query("pendingSemanticRelations")
-		.withIndex("by_locator_key", (q) =>
-			q.eq("locatorKey", pendingLocatorKey(record)),
-		)
+		.withIndex("by_locator_key", (q) => q.eq("locatorKey", locatorKey))
 		.unique();
+}
+
+export async function findPending(ctx: ServerCtx, record: unknown) {
+	return findPendingByLocatorKey(ctx, pendingLocatorKey(record));
 }

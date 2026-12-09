@@ -1,6 +1,6 @@
 import { translationLanguageValues } from "dumrel";
 import { assertIdentifier } from "../../server/identifiers";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { loadKnowledgeSettings } from "../knowledgeSettings";
 import { projectReadingValue } from "../modules/notes/projections";
@@ -27,30 +27,48 @@ export async function scheduleKnowledgeGeneration(
 		readingId: Id<"readings">;
 		attestationId: Id<"attestations">;
 		inspect?: boolean;
+		known?: {
+			readonly reading: Doc<"readings">;
+			readonly lemma: Doc<"lemmas">;
+			readonly inspectRequestId?: string;
+		};
 	},
 ): Promise<void> {
 	assertIdentifier(input.attemptKey, "attemptKey");
 	assertIdentifier(input.visitorId, "visitorId");
-	const occurrence = await loadOccurrenceAttestation(
-		ctx,
-		input.attestationId,
-	);
-	if (!occurrence || occurrence.reading._id !== input.readingId) {
-		throw new Error(
-			"Knowledge generation requires the exact saved occurrence.",
+	let reading: Doc<"readings">;
+	let lemma: Doc<"lemmas">;
+	if (input.known) {
+		if (input.known.reading._id !== input.readingId) {
+			throw new Error(
+				"Knowledge generation requires the exact saved occurrence.",
+			);
+		}
+		reading = input.known.reading;
+		lemma = input.known.lemma;
+	} else {
+		const occurrence = await loadOccurrenceAttestation(
+			ctx,
+			input.attestationId,
 		);
+		if (!occurrence || occurrence.reading._id !== input.readingId) {
+			throw new Error(
+				"Knowledge generation requires the exact saved occurrence.",
+			);
+		}
+		reading = occurrence.reading;
+		lemma = occurrence.lemma;
 	}
-	const ownerReadingKey = occurrence.reading.readingKey;
-	const inspectRequestId = await inspectRequestIdFor(
-		ctx,
-		input.attemptKey,
-		input.inspect,
-	);
+	const ownerReadingKey = reading.readingKey;
+	const inspectRequestId =
+		input.known && "inspectRequestId" in input.known
+			? input.known.inspectRequestId
+			: await inspectRequestIdFor(ctx, input.attemptKey, input.inspect);
 	// An exact authored Reading publishes its reviewed Knowledge with no
 	// model call (ADR 0021); Dumgen would answer it with a Catalog Miss.
 	await completeAuthoredComponentKnowledge(
 		ctx,
-		projectReadingValue(occurrence.reading, occurrence.lemma),
+		projectReadingValue(reading, lemma),
 		inspectRequestId ? { inspectRequestId } : undefined,
 	);
 	const [accumulated, settings] = await Promise.all([
@@ -63,7 +81,10 @@ export async function scheduleKnowledgeGeneration(
 	const missing = missingKnowledge(accumulated, { translationLanguages });
 	if (nothingMissing(missing)) return;
 	await demandKnowledgeAttempt(ctx, {
-		...input,
+		attemptKey: input.attemptKey,
+		visitorId: input.visitorId,
+		readingId: input.readingId,
+		attestationId: input.attestationId,
 		inspect: inspectRequestId !== undefined,
 		ownerReadingKey,
 		translationLanguages,

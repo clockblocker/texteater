@@ -1,6 +1,6 @@
 import { translationLanguageValues } from "dumrel";
 import { internal } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { loadKnowledgeSettings } from "../knowledgeSettings";
 import { convexAuthoredCatalogPort } from "./authoredCatalog";
@@ -19,27 +19,44 @@ export async function scheduleTranslationAccumulation(
 		readonly visitorId: string;
 		readonly attestationId: Id<"attestations">;
 		readonly inspectRequestId?: string;
+		readonly known?: {
+			readonly reading: Doc<"readings">;
+			readonly lemma: Doc<"lemmas">;
+			readonly isFirstAttestation: boolean;
+			readonly isAuthored?: boolean;
+		};
 	},
 ): Promise<void> {
-	const attestation = await ctx.db.get(input.attestationId);
-	if (!attestation) return;
-	const first = await ctx.db
-		.query("attestations")
-		.withIndex("by_reading_id", (q) =>
-			q.eq("readingId", attestation.readingId),
-		)
-		.first();
-	if (first?._id === input.attestationId) {
-		const reading = await ctx.db.get(attestation.readingId);
-		const lemma = reading && (await ctx.db.get(reading.lemmaId));
-		if (
-			!reading ||
-			!lemma ||
-			!(await convexAuthoredCatalogPort(ctx).hasAuthoredReading(
-				readingValue(reading, lemma),
-			))
-		)
-			return;
+	if (input.known) {
+		if (input.known.isFirstAttestation) {
+			const isAuthored =
+				input.known.isAuthored ??
+				(await convexAuthoredCatalogPort(ctx).hasAuthoredReading(
+					readingValue(input.known.reading, input.known.lemma),
+				));
+			if (!isAuthored) return;
+		}
+	} else {
+		const attestation = await ctx.db.get(input.attestationId);
+		if (!attestation) return;
+		const first = await ctx.db
+			.query("attestations")
+			.withIndex("by_reading_id", (q) =>
+				q.eq("readingId", attestation.readingId),
+			)
+			.first();
+		if (first?._id === input.attestationId) {
+			const reading = await ctx.db.get(attestation.readingId);
+			const lemma = reading && (await ctx.db.get(reading.lemmaId));
+			if (
+				!reading ||
+				!lemma ||
+				!(await convexAuthoredCatalogPort(ctx).hasAuthoredReading(
+					readingValue(reading, lemma),
+				))
+			)
+				return;
+		}
 	}
 	const settings = await loadKnowledgeSettings(ctx, input.visitorId);
 	const languages = translationLanguageValues.filter(

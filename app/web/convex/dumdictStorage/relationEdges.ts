@@ -1,10 +1,19 @@
 import type { ReadingEntry, ReadingKnowledgeChange } from "dumdict/planning";
 
 import type * as Dumrel from "dumrel/types";
+import {
+	lemmaIdentityKey,
+	readingIdentityKey,
+} from "../../server/linguisticIdentity";
 import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
-import type { Doc, Id } from "../_generated/dataModel";
+import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { findLemma, findReading, MAX_RELATIONS_PER_READING } from "./storage";
+import {
+	edgeTargetKind,
+	findLemmaByKey,
+	findReadingRowByKey,
+	MAX_RELATIONS_PER_READING,
+} from "./storage";
 
 /*
  * A Reading's direct Semantic Relation claims, stored as edge rows: what a
@@ -26,12 +35,6 @@ type RelationEdgeEdit = {
 	readonly targets: readonly unknown[];
 };
 
-function edgeTargetKind(edge: Doc<"semanticRelationEdges">) {
-	return edge.targetKind === "reading" || edge.targetReadingId !== undefined
-		? "reading"
-		: "lemma";
-}
-
 /** Resolves direct relation targets to their row IDs, deduplicated in order. */
 async function relationTargetIds(
 	ctx: MutationCtx,
@@ -39,38 +42,36 @@ async function relationTargetIds(
 	source: { readingId: Id<"readings">; lemmaId: Id<"lemmas"> },
 ): Promise<Array<Id<"readings"> | Id<"lemmas">>> {
 	if (edit.targetKind === "reading") {
-		const targets = await Promise.all(
-			edit.targets.map((target) => findReading(ctx, target)),
-		);
-		const ids = [
+		const targetKeys = [
 			...new Set(
-				targets.map((target) => {
-					if (!target)
-						throw new Error(
-							"A Semantic Relation target Reading is missing.",
-						);
-					return target._id;
-				}),
+				edit.targets.map((target) => readingIdentityKey(target)),
 			),
 		];
+		const targets = await Promise.all(
+			targetKeys.map((key) => findReadingRowByKey(ctx, key)),
+		);
+		const ids = targets.map((target) => {
+			if (!target)
+				throw new Error(
+					"A Semantic Relation target Reading is missing.",
+				);
+			return target.canonical._id;
+		});
 		if (ids.includes(source.readingId))
 			throw new Error("A Reading cannot relate directly to itself.");
 		return ids;
 	}
-	const targets = await Promise.all(
-		edit.targets.map((target) => findLemma(ctx, target)),
-	);
-	const ids = [
-		...new Set(
-			targets.map((target) => {
-				if (!target)
-					throw new Error(
-						"A Semantic Relation target Lemma is missing.",
-					);
-				return target.canonical._id;
-			}),
-		),
+	const targetKeys = [
+		...new Set(edit.targets.map((target) => lemmaIdentityKey(target))),
 	];
+	const targets = await Promise.all(
+		targetKeys.map((key) => findLemmaByKey(ctx, key)),
+	);
+	const ids = targets.map((target) => {
+		if (!target)
+			throw new Error("A Semantic Relation target Lemma is missing.");
+		return target.canonical._id;
+	});
 	if (ids.includes(source.lemmaId))
 		throw new Error("A Reading cannot relate directly to its own Lemma.");
 	return ids;

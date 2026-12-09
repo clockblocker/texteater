@@ -1,11 +1,11 @@
-import { canonicalJson, isRecord } from "common-utils";
+import { canonicalJson } from "common-utils";
 import type { ReadingEntry } from "dumdict/planning";
 import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
 import type { MutationCtx } from "../_generated/server";
 import { convexAuthoredCatalogPort } from "../model/authoredCatalog";
-import { type AnyRecord, requireRecord } from "../model/readingKnowledge";
+import { optionalRecord, requireRecord } from "../model/readingKnowledge";
 import { replaceAccumulatedKnowledge } from "../model/shadows";
-import { findReading, withoutSemanticRelationTargets } from "./storage";
+import { findReadingRowByKey, withoutSemanticRelationTargets } from "./storage";
 
 /**
  * Completes reviewed component entries outside a planned commit, without
@@ -19,17 +19,17 @@ export async function completeAuthoredComponentKnowledge(
 	const authored =
 		await convexAuthoredCatalogPort(ctx).authoredReading(reading);
 	if (!authored) return false;
-	const stored = await findReading(ctx, authored.reading);
+	const [stored, accumulated] = await Promise.all([
+		findReadingRowByKey(ctx, authored.readingKey),
+		ctx.db
+			.query("accumulatedKnowledge")
+			.withIndex("by_owner_reading_key", (q) =>
+				q.eq("ownerReadingKey", authored.readingKey),
+			)
+			.unique(),
+	]);
 	if (!stored) return false;
-	const accumulated = await ctx.db
-		.query("accumulatedKnowledge")
-		.withIndex("by_owner_reading_key", (q) =>
-			q.eq("ownerReadingKey", stored.readingKey),
-		)
-		.unique();
-	const entry = await ctx.db.get(stored.entryId);
-	if (!entry) return false;
-	const record = requireRecord(entry.record, "Reading Entry record");
+	const record = requireRecord(stored.entry.record, "Reading Entry record");
 	const knowledge = {
 		...optionalRecord(withoutSemanticRelationTargets(authored.knowledge)),
 		...optionalRecord(record.knowledge),
@@ -43,19 +43,22 @@ export async function completeAuthoredComponentKnowledge(
 		canonicalJson(accumulated.knowledge) === knowledgeJson
 	)
 		return false;
-	await ctx.db.patch(entry._id, { record: { ...record, knowledge } });
-	// An authored member stores all its Knowledge (ADR 0021).
-	await replaceAccumulatedKnowledge(ctx, stored.readingKey, knowledge, {
-		status: "Full",
-		...(options.inspectRequestId
-			? { inspectRequestId: options.inspectRequestId }
-			: {}),
+	await ctx.db.patch(stored.entry._id, {
+		record: { ...record, knowledge },
 	});
+	// An authored member stores all its Knowledge (ADR 0021).
+	await replaceAccumulatedKnowledge(
+		ctx,
+		stored.canonical.readingKey,
+		knowledge,
+		{
+			status: "Full",
+			...(options.inspectRequestId
+				? { inspectRequestId: options.inspectRequestId }
+				: {}),
+		},
+	);
 	return true;
-}
-
-function optionalRecord(value: unknown): AnyRecord | null {
-	return isRecord(value) ? value : null;
 }
 
 /** A reviewed article's Reading Entry starts with its authored Knowledge. */

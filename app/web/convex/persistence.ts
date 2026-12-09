@@ -10,12 +10,10 @@ import {
 	resolutionGenerationEventValidator,
 	resolutionPhaseValidator,
 } from "./model/resolutionLifecycleValidators";
-import { recordResolutionRunSuccess } from "./model/resolutionRunRecords";
 import {
-	completeResolutionSession,
+	completeResolutionSessionWithoutOccurrence,
 	settleResolutionSession,
 } from "./model/resolutionSessionEndings";
-import { advanceResolutionSession } from "./model/resolutionSessions";
 import {
 	commitResolvedClick,
 	resolvedClickCommitArgs,
@@ -148,10 +146,8 @@ export const persistReusedResolvedClick = internalMutation({
 	args: { ...occurrenceCommitArgs, attestationId: v.id("attestations") },
 	returns: reusedResolvedClickCommitValidator,
 	handler: async (ctx, args) => {
-		const { session, segment, existing } = await openOccurrenceCommit(
-			ctx,
-			args,
-		);
+		const { session, sentence, segment, existing } =
+			await openOccurrenceCommit(ctx, args);
 		if (
 			segment.attestationMembership?.attestationId !== args.attestationId
 		) {
@@ -165,20 +161,27 @@ export const persistReusedResolvedClick = internalMutation({
 		) {
 			throw new Error("requestId already records a different result.");
 		}
-		const { occurrence: _occurrence, ...commit } = reusedCommit(
-			await completeResolutionSession(ctx, session, args.attestationId),
-			existing,
+		const committed = await completeResolutionSessionWithoutOccurrence(
+			ctx,
+			session,
+			args.attestationId,
+			{ sentence, segment },
 		);
-		return commit;
+		return {
+			status: "Reused" as const,
+			encounterId: committed.encounterId,
+			readingId: committed.readingId,
+			attestationId: committed.attestationId,
+			deduplicated: existing?.attestationId === committed.attestationId,
+		};
 	},
 });
 
 /**
- * Commits a resolved click and, in the same transaction, saves what the
- * run would otherwise send as two more mutations: the ReadingAvailable
- * progress first, so a conflict still ends the session showing its
- * Reading, and the run's success record last, unless the New is refused as
- * stale and the click judges again.
+ * Commits a resolved click and, in the same transaction, folds the
+ * ReadingAvailable progress and run success record into the terminal outcome.
+ * When a New Reading is refused as stale (`StaleReading`), nothing is written
+ * to the session or run so the click can re-judge cleanly (ADR 0031).
  */
 export const persistResolvedClick = internalMutation({
 	args: {
@@ -199,19 +202,9 @@ export const persistResolvedClick = internalMutation({
 		),
 	},
 	returns: resolvedClickCommitValidator,
-	handler: async (ctx, { readingAvailable, succeeded, ...args }) => {
-		if (readingAvailable)
-			await advanceResolutionSession(ctx, {
-				guard: args.sessionGuard,
-				progress: "ReadingAvailable",
-				...readingAvailable,
-			});
-		const committed = await commitResolvedClick(ctx, args);
-		if (succeeded && committed.status !== "StaleReading")
-			await recordResolutionRunSuccess(ctx, {
-				guard: args.sessionGuard,
-				...succeeded,
-			});
-		return committed;
-	},
+	handler: (ctx, { readingAvailable, succeeded, ...args }) =>
+		commitResolvedClick(ctx, args, {
+			...(readingAvailable ? { readingAvailable } : {}),
+			...(succeeded ? { succeeded } : {}),
+		}),
 });

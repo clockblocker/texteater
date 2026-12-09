@@ -25,6 +25,7 @@ import {
 } from "./resolutionSegmentState";
 import {
 	completeResolutionSession,
+	type ReadingAvailableUpdate,
 	settleResolutionSession,
 } from "./resolutionSessionEndings";
 import {
@@ -96,10 +97,32 @@ export async function requireActiveResolutionSession(
 }
 
 /**
- * The active session an Occurrence commit runs under. The commit settles it
- * in the same transaction, so the first valid commit wins (ADR-0004).
+ * Validates and computes the ReadingAvailable fields to fold into a single
+ * terminal session patch without writing beforehand. Returns undefined when
+ * the session has already reached ReadingAvailable or no update was sent.
  */
-export async function requireCommittingSession(
+export function readingAvailableProgressPatch(
+	session: ResolutionSession,
+	readingAvailable?: ReadingAvailableUpdate,
+): ReadingAvailableUpdate | undefined {
+	if (!readingAvailable) return undefined;
+	const { progress } = session.lifecycle;
+	if (
+		progress === "ReadingAvailable" ||
+		resolutionProgressHasReached(progress, "ReadingAvailable")
+	) {
+		return undefined;
+	}
+	assertResolutionProgressTransition(progress, "ReadingAvailable");
+	return readingAvailable;
+}
+
+/**
+ * The active session and its clicked Segment row an Occurrence commit runs
+ * under. The commit settles the session in the same transaction, so the first
+ * valid commit wins (ADR-0004).
+ */
+export async function requireCommittingSessionAndSegment(
 	ctx: MutationCtx,
 	guard: ResolutionSessionGuard,
 	selection: {
@@ -108,7 +131,7 @@ export async function requireCommittingSession(
 		readonly sentenceId: Id<"sentences">;
 		readonly clickedSegmentIndex: number;
 	},
-): Promise<ResolutionSession> {
+): Promise<{ session: ResolutionSession; segment: Doc<"segments"> }> {
 	const { session, segment } = await requireActiveSessionAndSegment(
 		ctx,
 		guard,
@@ -123,7 +146,25 @@ export async function requireCommittingSession(
 	) {
 		throw new Error("Resolution Session does not match the Click commit.");
 	}
-	return session;
+	return { session, segment };
+}
+
+/**
+ * The active session an Occurrence commit runs under. The commit settles it
+ * in the same transaction, so the first valid commit wins (ADR-0004).
+ */
+export async function requireCommittingSession(
+	ctx: MutationCtx,
+	guard: ResolutionSessionGuard,
+	selection: {
+		readonly requestId: string;
+		readonly visitorId: string;
+		readonly sentenceId: Id<"sentences">;
+		readonly clickedSegmentIndex: number;
+	},
+): Promise<ResolutionSession> {
+	return (await requireCommittingSessionAndSegment(ctx, guard, selection))
+		.session;
 }
 
 async function scheduleRun(

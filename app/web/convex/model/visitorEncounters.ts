@@ -59,6 +59,7 @@ export async function ensureVisitorEncounter(
 		sentenceId: Id<"sentences">;
 		segmentId: Id<"segments">;
 		attestationId?: Id<"attestations">;
+		readingId?: Id<"readings">;
 	},
 ) {
 	const existing = await findVisitorEncounter(ctx, input);
@@ -75,7 +76,11 @@ export async function ensureVisitorEncounter(
 		if (input.attestationId && !existing.attestationId) {
 			await ctx.db.patch(
 				existing._id,
-				await encounteredOccurrence(ctx, input.attestationId),
+				await encounteredOccurrence(
+					ctx,
+					input.attestationId,
+					input.readingId,
+				),
 			);
 		}
 		return { encounterId: existing._id, created: false as const };
@@ -88,7 +93,11 @@ export async function ensureVisitorEncounter(
 		sentenceId: input.sentenceId,
 		segmentId: input.segmentId,
 		...(input.attestationId
-			? await encounteredOccurrence(ctx, input.attestationId)
+			? await encounteredOccurrence(
+					ctx,
+					input.attestationId,
+					input.readingId,
+				)
 			: {}),
 		encounteredAt: Date.now(),
 	});
@@ -102,7 +111,11 @@ export async function ensureVisitorEncounter(
 async function encounteredOccurrence(
 	ctx: MutationCtx,
 	attestationId: Id<"attestations">,
+	knownReadingId?: Id<"readings">,
 ) {
+	if (knownReadingId !== undefined) {
+		return { attestationId, readingId: knownReadingId };
+	}
 	const attestation = await ctx.db.get(attestationId);
 	if (!attestation) {
 		throw new Error("Visitor Encounter refers to a missing Attestation.");
@@ -115,16 +128,22 @@ async function encounteredOccurrence(
  * that occurrence. An occurrence is encountered through any of its members,
  * whoever committed it, so each such Visitor finds it among their Source
  * Contexts. A commit with more Encounters than one batch hands the rest to a
- * scheduled continuation.
+ * scheduled continuation and returns `false`; returns `true` when all
+ * unadvanced encounters were patched inline.
  */
 export async function advanceMemberEncounters(
 	ctx: MutationCtx,
 	input: {
 		readonly segmentIds: readonly Id<"segments">[];
 		readonly attestationId: Id<"attestations">;
+		readonly readingId?: Id<"readings">;
 	},
-): Promise<void> {
-	const occurrence = await encounteredOccurrence(ctx, input.attestationId);
+): Promise<boolean> {
+	const occurrence = await encounteredOccurrence(
+		ctx,
+		input.attestationId,
+		input.readingId,
+	);
 	let budget = ENCOUNTER_ADVANCE_BATCH;
 	for (const segmentId of input.segmentIds) {
 		const unadvanced = await ctx.db
@@ -148,7 +167,8 @@ export async function advanceMemberEncounters(
 					attestationId: input.attestationId,
 				},
 			);
-			return;
+			return false;
 		}
 	}
+	return true;
 }

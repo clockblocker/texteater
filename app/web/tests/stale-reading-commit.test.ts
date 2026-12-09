@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import type * as Dumling from "dumling/types";
 import { internal } from "../convex/_generated/api";
-import { createDumdictTransaction } from "../convex/model/dumdictTransaction";
+import {
+	createDumdictTransaction,
+	readingEntryExistsByKey,
+} from "../convex/model/dumdictTransaction";
+import { readingIdentityKey } from "../server/linguisticIdentity";
 import {
 	createTestConvex,
 	submitText,
@@ -14,6 +18,11 @@ import {
 	type Selection,
 	startSession,
 } from "./support/occurrences";
+import {
+	bankGrammar,
+	commitProgress,
+	grammarProjection,
+} from "./support/resolution-sessions";
 
 beforeEach(() => {
 	// A Segment Selection schedules its Resolution Session; nothing here runs it.
@@ -125,4 +134,77 @@ test("a New stored by another commit since is reused rather than refused", async
 	);
 	expect(committed).toMatchObject({ status: "Committed" });
 	expect(await rows(t, "readings")).toHaveLength(1);
+});
+
+test("StaleReading writes neither ReadingAvailable progress nor a Succeeded run record", async () => {
+	const t = createTestConvex();
+	const { selection, guard } = await selectBanken(t);
+	await t.mutation(internal.resolutionSessions.beginRun, { guard });
+	await t.mutation(internal.resolutionSessions.advance, {
+		guard,
+		progress: "GrammarAvailable",
+		grammar: grammarProjection(),
+		grammaticalCheckpoint: bankGrammar(selection.sentenceId),
+	});
+	await storeBench(t);
+
+	const refused = await t.mutation(
+		internal.persistence.persistResolvedClick,
+		{
+			...bankOccurrenceCommit(selection, guard, "New"),
+			readingCandidates: [],
+			...commitProgress,
+		},
+	);
+	expect(refused).toEqual({ status: "StaleReading", candidates: ["🪑"] });
+
+	const session = await resolutionSessionRow(t, "request-1");
+	expect(session?.lifecycle).toEqual({
+		state: "Active",
+		progress: "GrammarAvailable",
+		activity: "Running",
+	});
+	expect(session).not.toHaveProperty("reading");
+	expect(session).not.toHaveProperty("readingCheckpoint");
+
+	const runs = await t.run((ctx) => ctx.db.query("resolutionRuns").collect());
+	expect(runs).toEqual([
+		expect.objectContaining({
+			runToken: guard.runToken,
+			state: "Running",
+		}),
+	]);
+});
+
+test("Dumdict transaction commits and looks up Foreign Readings without emojiDescription", async () => {
+	const t = createTestConvex();
+	const foreignLemma = {
+		unitKind: "Lemma",
+		language: "de",
+		family: "Foreign",
+		kind: "Foreign",
+		canonicalForm: "Software",
+		coreFeatures: { sourceLang: "en" },
+	} as const satisfies Dumling.Lemma<"de">;
+	const foreignReading = {
+		unitKind: "Reading",
+		lemma: foreignLemma,
+	} as const satisfies Dumling.Reading<"de">;
+
+	const outcome = await t.run(async (ctx) => {
+		const committed = await createDumdictTransaction(
+			ctx,
+		).ensureReadingEntry({
+			entry: {
+				reading: foreignReading,
+				...note,
+			},
+		});
+		const exists = await readingEntryExistsByKey(
+			ctx,
+			readingIdentityKey(foreignReading),
+		);
+		return { status: committed.status, exists };
+	});
+	expect(outcome).toEqual({ status: "committed", exists: true });
 });

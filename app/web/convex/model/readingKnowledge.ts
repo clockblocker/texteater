@@ -2,6 +2,10 @@ import { isRecord } from "common-utils";
 
 export type AnyRecord = Record<string, unknown>;
 
+export function optionalRecord(value: unknown): AnyRecord | undefined {
+	return isRecord(value) ? value : undefined;
+}
+
 export function requireRecord(value: unknown, context: string): AnyRecord {
 	if (!isRecord(value)) throw new Error(`${context} must be an object.`);
 	return value;

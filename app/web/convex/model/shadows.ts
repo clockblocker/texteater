@@ -1,4 +1,4 @@
-import { isRecord } from "common-utils";
+import { canonicalJson, isRecord } from "common-utils";
 import { normalizeForm } from "dumling";
 import type * as Dumling from "dumling/types";
 import {
@@ -150,13 +150,20 @@ export function normalizeShadowDescriptor(value: unknown): ShadowDescriptor {
 	return unwrap(parseShadowDescriptor(value));
 }
 
-function shadowKeyOf(descriptor: ShadowDescriptor): string {
+function shadowKeyWithFolded(
+	descriptor: ShadowDescriptor,
+	folded: string,
+): string {
 	return JSON.stringify([
 		descriptor.language,
-		foldedCanonicalForm(descriptor),
+		folded,
 		descriptor.family,
 		descriptor.kind,
 	]);
+}
+
+function shadowKeyOf(descriptor: ShadowDescriptor): string {
+	return shadowKeyWithFolded(descriptor, foldedCanonicalForm(descriptor));
 }
 
 /**
@@ -184,6 +191,26 @@ export function descriptorFromStoredShadow(value: unknown): ShadowDescriptor {
 	return unwrap(parseStoredShadowDescriptor(value));
 }
 
+function isShadowRowCompatible(
+	shadowValue: unknown,
+	descriptor: ShadowDescriptor,
+	expectedKey: string,
+	expectedFolded: string,
+): boolean {
+	return (
+		isRecord(shadowValue) &&
+		shadowValue.shadowKey === expectedKey &&
+		shadowValue.language === descriptor.language &&
+		typeof shadowValue.canonicalForm === "string" &&
+		foldedCanonicalForm({
+			language: descriptor.language,
+			canonicalForm: shadowValue.canonicalForm,
+		}) === expectedFolded &&
+		shadowValue.family === descriptor.family &&
+		shadowValue.kind === descriptor.kind
+	);
+}
+
 /** False for a malformed input; the comparison itself runs unguarded. */
 export function shadowIsCompatible(
 	shadowValue: unknown,
@@ -193,16 +220,12 @@ export function shadowIsCompatible(
 	const descriptor = parseShadowDescriptor(descriptorValue);
 	if (!descriptor.ok) return false;
 	const { value } = descriptor;
-	return (
-		shadowValue.shadowKey === shadowKeyOf(value) &&
-		shadowValue.language === value.language &&
-		typeof shadowValue.canonicalForm === "string" &&
-		foldedCanonicalForm({
-			language: value.language,
-			canonicalForm: shadowValue.canonicalForm,
-		}) === foldedCanonicalForm(value) &&
-		shadowValue.family === value.family &&
-		shadowValue.kind === value.kind
+	const folded = foldedCanonicalForm(value);
+	return isShadowRowCompatible(
+		shadowValue,
+		value,
+		shadowKeyWithFolded(value, folded),
+		folded,
 	);
 }
 
@@ -341,18 +364,18 @@ export function collectStructuralShadowReferences(
 	return unwrap(parseStructuralShadowReferences(knowledgeValue));
 }
 
-async function internShadow(
+async function internNormalizedShadow(
 	ctx: MutationCtx,
-	value: unknown,
+	descriptor: ShadowDescriptor,
 ): Promise<Id<"shadows">> {
-	const descriptor = normalizeShadowDescriptor(value);
-	const shadowKey = shadowKeyFor(descriptor);
+	const folded = foldedCanonicalForm(descriptor);
+	const shadowKey = shadowKeyWithFolded(descriptor, folded);
 	const existing = await ctx.db
 		.query("shadows")
 		.withIndex("by_shadow_key", (q) => q.eq("shadowKey", shadowKey))
 		.unique();
 	if (existing) {
-		if (!shadowIsCompatible(existing, descriptor)) {
+		if (!isShadowRowCompatible(existing, descriptor, shadowKey, folded)) {
 			throw new Error(
 				"Shadow fingerprint collides with another descriptor.",
 			);
@@ -398,95 +421,151 @@ export async function attachPendingShadowReference(
 	ctx: MutationCtx,
 	recordValue: unknown,
 ): Promise<Id<"shadows">> {
-	return internShadow(ctx, pendingShadowDescriptor(recordValue));
+	return internNormalizedShadow(ctx, pendingShadowDescriptor(recordValue));
+}
+
+type UniqueShadowEntry = {
+	readonly descriptor: ShadowDescriptor;
+	readonly folded: string;
+};
+
+async function resolveInternedShadowIds(
+	ctx: MutationCtx,
+	shadowEntries: ReadonlyArray<readonly [string, UniqueShadowEntry]>,
+	existingShadows: ReadonlyArray<{ readonly _id: Id<"shadows"> } | null>,
+): Promise<Map<string, Id<"shadows">>> {
+	const byKey = new Map<string, Id<"shadows">>();
+	const missing: Array<{
+		readonly shadowKey: string;
+		readonly descriptor: ShadowDescriptor;
+	}> = [];
+	for (const [
+		index,
+		[shadowKey, { descriptor, folded }],
+	] of shadowEntries.entries()) {
+		const stored = existingShadows[index];
+		if (!stored) {
+			missing.push({ shadowKey, descriptor });
+			continue;
+		}
+		if (!isShadowRowCompatible(stored, descriptor, shadowKey, folded)) {
+			throw new Error(
+				"Shadow fingerprint collides with another descriptor.",
+			);
+		}
+		byKey.set(shadowKey, stored._id);
+	}
+	if (missing.length > 0) {
+		const ids = await Promise.all(
+			missing.map(({ shadowKey, descriptor }) =>
+				ctx.db.insert("shadows", { shadowKey, ...descriptor }),
+			),
+		);
+		missing.forEach(({ shadowKey }, index) => {
+			const id = ids[index];
+			if (id) byKey.set(shadowKey, id);
+		});
+	}
+	return byKey;
 }
 
 async function syncStructuralShadowReferences(
 	ctx: MutationCtx,
 	ownerReadingKey: string,
-	knowledgeValue: unknown,
+	desired: readonly StructuralShadowReference[],
 ): Promise<void> {
-	const desired = collectStructuralShadowReferences(knowledgeValue);
-	const existing = await ctx.db
-		.query("structuralShadowReferences")
-		.withIndex("by_owner_reading_key", (q) =>
-			q.eq("ownerReadingKey", ownerReadingKey),
-		)
-		.take(MAX_STRUCTURAL_REFERENCES_PER_READING + 1);
+	const uniqueShadows = new Map<string, UniqueShadowEntry>();
+	const desiredWithKeys = desired.map((reference) => {
+		const folded = foldedCanonicalForm(reference.descriptor);
+		const shadowKey = shadowKeyWithFolded(reference.descriptor, folded);
+		if (!uniqueShadows.has(shadowKey)) {
+			uniqueShadows.set(shadowKey, {
+				descriptor: reference.descriptor,
+				folded,
+			});
+		}
+		return { reference, shadowKey };
+	});
+	const shadowEntries = [...uniqueShadows.entries()];
+	const [existing, existingShadows] = await Promise.all([
+		ctx.db
+			.query("structuralShadowReferences")
+			.withIndex("by_owner_reading_key", (q) =>
+				q.eq("ownerReadingKey", ownerReadingKey),
+			)
+			.take(MAX_STRUCTURAL_REFERENCES_PER_READING + 1),
+		Promise.all(
+			shadowEntries.map(([shadowKey]) =>
+				ctx.db
+					.query("shadows")
+					.withIndex("by_shadow_key", (q) =>
+						q.eq("shadowKey", shadowKey),
+					)
+					.unique(),
+			),
+		),
+	]);
 	if (existing.length > MAX_STRUCTURAL_REFERENCES_PER_READING) {
 		throw new Error(
 			`Stored Reading exceeds ${MAX_STRUCTURAL_REFERENCES_PER_READING} structural Shadow references.`,
 		);
 	}
-
+	const shadowIdByKey = await resolveInternedShadowIds(
+		ctx,
+		shadowEntries,
+		existingShadows,
+	);
 	const existingByLocator = new Map<string, (typeof existing)[number]>();
-	const duplicateIds: Id<"structuralShadowReferences">[] = [];
-	for (const reference of existing) {
-		const duplicate = existingByLocator.get(reference.locatorKey);
-		if (duplicate) {
-			duplicateIds.push(reference._id);
-			continue;
-		}
-		existingByLocator.set(reference.locatorKey, reference);
+	const writes: Promise<unknown>[] = [];
+	for (const ref of existing) {
+		if (existingByLocator.has(ref.locatorKey))
+			writes.push(ctx.db.delete(ref._id));
+		else existingByLocator.set(ref.locatorKey, ref);
 	}
-	await Promise.all(duplicateIds.map((id) => ctx.db.delete(id)));
-
-	async function syncDesiredReference(index: number): Promise<void> {
-		const reference = desired[index];
-		if (!reference) return;
+	for (const { reference, shadowKey } of desiredWithKeys) {
 		const locatorKey = structuralShadowLocatorKey(
 			ownerReadingKey,
 			reference.aspect,
 			reference.path,
 		);
-		const shadowId = await internShadow(ctx, reference.descriptor);
+		const shadowId = shadowIdByKey.get(shadowKey);
+		if (!shadowId) throw new Error("Interned Shadow ID is missing.");
 		const stored = existingByLocator.get(locatorKey);
 		if (stored) {
 			existingByLocator.delete(locatorKey);
-			if (stored.shadowId !== shadowId) {
-				await ctx.db.patch(stored._id, { shadowId });
-			}
-			return syncDesiredReference(index + 1);
+			if (stored.shadowId !== shadowId)
+				writes.push(ctx.db.patch(stored._id, { shadowId }));
+			continue;
 		}
-		await ctx.db.insert("structuralShadowReferences", {
-			shadowId,
-			ownerReadingKey,
-			aspect: reference.aspect,
-			path: reference.path,
-			locatorKey,
-		});
-		return syncDesiredReference(index + 1);
+		writes.push(
+			ctx.db.insert("structuralShadowReferences", {
+				shadowId,
+				ownerReadingKey,
+				aspect: reference.aspect,
+				path: reference.path,
+				locatorKey,
+			}),
+		);
 	}
-	await syncDesiredReference(0);
-
-	await Promise.all(
-		[...existingByLocator.values()].map((obsolete) =>
-			ctx.db.delete(obsolete._id),
-		),
-	);
+	for (const obs of existingByLocator.values())
+		writes.push(ctx.db.delete(obs._id));
+	if (writes.length > 0) await Promise.all(writes);
 }
 
-/**
- * The target a stored Source names (ADR 0050), if any: a Lemma or a Unit
- * Shadow, as stored.
- */
+/** The target a stored Source names (ADR 0050), if any: a Lemma or Unit Shadow. */
 function parseSourceTarget(
 	knowledge: unknown,
 ): ParseResult<Record<string, unknown> | undefined> {
 	const source = isRecord(knowledge) ? knowledge.source : undefined;
 	if (source === undefined) return parsed(undefined);
 	if (!isRecord(source)) return parseFailure("Source must be an object.");
-	if (!isRecord(source.target)) {
+	if (!isRecord(source.target))
 		return parseFailure("Source target must be an object.");
-	}
 	return parsed(source.target);
 }
 
-/**
- * The Lemma key of a stored Source whose target is a Lemma, so the Lemma
- * finds the Readings built on it. A pending Shadow target has none.
- */
-function sourceLemmaKeyOf(knowledge: unknown): string | undefined {
+/** The Lemma key of a stored Source targeting a Lemma, or undefined for a Shadow. */
+export function sourceLemmaKeyOf(knowledge: unknown): string | undefined {
 	const target = unwrap(parseSourceTarget(knowledge));
 	return target && target.unitKind === "Lemma"
 		? lemmaIdentityKey(target as Dumling.Lemma)
@@ -515,19 +594,37 @@ export async function replaceAccumulatedKnowledge(
 	const status = options.status ?? existing?.status ?? "Partial";
 	if (knowledge === undefined && !existing) return null;
 	const content = knowledge ?? {};
-	await syncStructuralShadowReferences(ctx, ownerReadingKey, content);
-	await syncDefinitionText(
-		ctx,
-		ownerReadingKey,
-		content,
-		options.inspectRequestId
-			? { inspectRequestId: options.inspectRequestId }
-			: undefined,
-	);
-	await syncBreakdownText(ctx, ownerReadingKey, content);
+	const desired = collectStructuralShadowReferences(content);
 	const sourceLemmaKey = sourceLemmaKeyOf(content);
+	if (
+		existing &&
+		canonicalJson(existing.knowledge) === canonicalJson(content)
+	) {
+		if (
+			existing.status !== status ||
+			existing.sourceLemmaKey !== sourceLemmaKey
+		) {
+			await ctx.db.patch(existing._id, {
+				status,
+				sourceLemmaKey,
+				updatedAt: Date.now(),
+			});
+		}
+		return existing._id;
+	}
+	await Promise.all([
+		syncStructuralShadowReferences(ctx, ownerReadingKey, desired),
+		syncDefinitionText(
+			ctx,
+			ownerReadingKey,
+			content,
+			options.inspectRequestId
+				? { inspectRequestId: options.inspectRequestId }
+				: undefined,
+		),
+		syncBreakdownText(ctx, ownerReadingKey, content),
+	]);
 	if (existing) {
-		// Coverage evidence outlives the content it was recorded beside.
 		await ctx.db.patch(existing._id, {
 			knowledge: content,
 			status,

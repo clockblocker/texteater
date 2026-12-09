@@ -2,7 +2,7 @@ import { routeOf } from "dumling";
 import { allowedComplementKinds, selectKnowledge } from "dumrel";
 import { parseSupportedReading } from "../../server/operationalParsing";
 import { internal } from "../_generated/api";
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { convexAuthoredCatalogPort } from "./authoredCatalog";
 import { readingValue } from "./occurrenceAttestations";
@@ -23,12 +23,25 @@ export async function scheduleValencyAccumulation(
 	input: {
 		readonly attestationId: Id<"attestations">;
 		readonly inspectRequestId?: string;
+		readonly known?: {
+			readonly reading: Doc<"readings">;
+			readonly lemma: Doc<"lemmas">;
+			readonly isFirstAttestation: boolean;
+			readonly isAuthored?: boolean;
+		};
 	},
 ): Promise<void> {
-	const attestation = await ctx.db.get(input.attestationId);
-	if (!attestation) return;
-	const reading = await ctx.db.get(attestation.readingId);
-	const lemma = reading && (await ctx.db.get(reading.lemmaId));
+	let reading: Doc<"readings"> | null;
+	let lemma: Doc<"lemmas"> | null;
+	if (input.known) {
+		reading = input.known.reading;
+		lemma = input.known.lemma;
+	} else {
+		const attestation = await ctx.db.get(input.attestationId);
+		if (!attestation) return;
+		reading = await ctx.db.get(attestation.readingId);
+		lemma = reading && (await ctx.db.get(reading.lemmaId));
+	}
 	if (!reading || !lemma) return;
 	const readingVal = parseSupportedReading(readingValue(reading, lemma));
 	const selected = selectKnowledge({ route: routeOf(readingVal.lemma) });
@@ -38,17 +51,24 @@ export async function scheduleValencyAccumulation(
 		allowedComplementKinds(readingVal.lemma).length === 0
 	)
 		return;
-	const first = await ctx.db
-		.query("attestations")
-		.withIndex("by_reading_id", (q) =>
-			q.eq("readingId", attestation.readingId),
-		)
-		.first();
-	if (
-		first?._id === input.attestationId &&
-		!(await convexAuthoredCatalogPort(ctx).hasAuthoredReading(readingVal))
-	)
-		return;
+	const isFirstAttestation =
+		input.known?.isFirstAttestation ??
+		(
+			await ctx.db
+				.query("attestations")
+				.withIndex("by_reading_id", (q) =>
+					q.eq("readingId", reading._id),
+				)
+				.first()
+		)?._id === input.attestationId;
+	if (isFirstAttestation) {
+		const isAuthored =
+			input.known?.isAuthored ??
+			(await convexAuthoredCatalogPort(ctx).hasAuthoredReading(
+				readingVal,
+			));
+		if (!isAuthored) return;
+	}
 	await ctx.scheduler.runAfter(
 		0,
 		internal.valencyAccumulationActions.accumulate,

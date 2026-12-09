@@ -28,9 +28,10 @@ export const followGrammaticalAlternative = mutation({
 		const lemma = reading ? await ctx.db.get(reading.lemmaId) : null;
 		if (!reading || !lemma) throw new Error("Reading not found.");
 		const source = parseSupportedReading(readingValue(reading, lemma));
-		const alternatives = await convexAuthoredCatalogPort(
-			ctx,
-		).reviewedAlternatives(source.lemma);
+		const [alternatives, existing] = await Promise.all([
+			convexAuthoredCatalogPort(ctx).reviewedAlternatives(source.lemma),
+			destination(ctx, readingKey),
+		]);
 		const selected = alternatives.find(
 			(alternative) => alternative.readingKey === readingKey,
 		);
@@ -39,7 +40,6 @@ export const followGrammaticalAlternative = mutation({
 				"InvalidInput",
 				"This Reading is not a reviewed grammatical alternative.",
 			);
-		const existing = await destination(ctx, readingKey);
 		if (existing) return existing;
 		const stored = await createDumdictTransaction(ctx, {
 			language: source.lemma.language,
@@ -51,8 +51,13 @@ export const followGrammaticalAlternative = mutation({
 				notes: "",
 			},
 		});
-		const created = await destination(ctx, readingKey);
-		if (stored.status !== "committed" || !created)
+		if (stored.status !== "committed")
+			throw new Error("Grammatical alternative could not be stored.");
+		const created =
+			stored.createdReadings?.find(
+				(entry) => entry.readingKey === readingKey,
+			)?.readingId ?? (await destination(ctx, readingKey));
+		if (!created)
 			throw new Error("Grammatical alternative could not be stored.");
 		return created;
 	},

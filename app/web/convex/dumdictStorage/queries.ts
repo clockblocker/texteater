@@ -36,6 +36,7 @@ import {
 	findCanonicalLemma,
 	findLemmaByKey,
 	findReadingByKey,
+	findReadingEntryWithoutRelationsByKey,
 	findSurface,
 	loadRelationNeighbourhood,
 	MAX_PENDING_RELATIONS_PER_SLICE,
@@ -165,11 +166,21 @@ async function loadPendingMatchingShadow(
 		readonly canonicalForm: string;
 	},
 ) {
+	const folded = foldedCanonicalForm(shadow);
+	const key = JSON.stringify([
+		shadow.language,
+		folded,
+		shadow.family,
+		shadow.kind,
+	]);
+	const shadowRow = await ctx.db
+		.query("shadows")
+		.withIndex("by_shadow_key", (q) => q.eq("shadowKey", key))
+		.unique();
+	if (!shadowRow) return [];
 	const rows = await ctx.db
 		.query("pendingSemanticRelations")
-		.withIndex("by_target_folded_canonical_form", (q) =>
-			q.eq("targetFoldedCanonicalForm", foldedCanonicalForm(shadow)),
-		)
+		.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowRow._id))
 		.take(MAX_PENDING_RELATIONS_PER_SLICE + 1);
 	if (rows.length > MAX_PENDING_RELATIONS_PER_SLICE)
 		throw new Error(
@@ -187,7 +198,7 @@ async function loadPendingMatchingShadow(
 		}
 		const descriptor = parsed.value;
 		return descriptor.language === shadow.language &&
-			foldedCanonicalForm(descriptor) === foldedCanonicalForm(shadow) &&
+			foldedCanonicalForm(descriptor) === folded &&
 			descriptor.family === shadow.family &&
 			descriptor.kind === shadow.kind
 			? [requireRecord(row.record, "Pending Semantic Relation record")]
@@ -216,11 +227,9 @@ function loadShadowNeighbourhood(
 async function loadExactPendingRecords(
 	ctx: ServerCtx,
 	rawLocatorKeys: readonly string[],
+	context = "Reading Entry exact pending-relation loading",
 ) {
-	const locatorKeys = uniqueBoundedKeys(
-		rawLocatorKeys,
-		"Reading Entry exact pending-relation loading",
-	);
+	const locatorKeys = uniqueBoundedKeys(rawLocatorKeys, context);
 	const rows = await Promise.all(
 		locatorKeys.map((locatorKey) =>
 			ctx.db
@@ -300,7 +309,7 @@ export async function loadReadingEntryContextSlice(
 		case "recordOccurrence": {
 			const [lemma, reading, surface] = await Promise.all([
 				findLemmaByKey(ctx, args.lemmaKey),
-				findReadingByKey(ctx, args.readingKey),
+				findReadingEntryWithoutRelationsByKey(ctx, args.readingKey),
 				findSurface(ctx, args.surfaceKey),
 			]);
 			return {
@@ -435,24 +444,10 @@ export async function loadCleanupRelationsSlice(
 	language: SupportedTargetLanguage = SCROLL_TARGET_LANGUAGE,
 ) {
 	assertPlanBudget(rawLocatorKeys.length, "Relations-cleanup context");
-	const locatorKeys = uniqueBoundedKeys(
+	const pendingRelations = await loadExactPendingRecords(
+		ctx,
 		rawLocatorKeys,
 		"Relations-cleanup locator loading",
-	);
-	const pending = await Promise.all(
-		locatorKeys.map((locatorKey) =>
-			ctx.db
-				.query("pendingSemanticRelations")
-				.withIndex("by_locator_key", (q) =>
-					q.eq("locatorKey", locatorKey),
-				)
-				.unique(),
-		),
-	);
-	const pendingRelations = pending.flatMap((record) =>
-		record
-			? [requireRecord(record.record, "Pending Semantic Relation record")]
-			: [],
 	);
 	const inventory = await loadRelationNeighbourhood(ctx, {
 		...pendingRelationSeeds(pendingRelations),
@@ -478,13 +473,15 @@ async function loadReevaluateShadowsSliceInLanguage(
 	>,
 	language: SupportedTargetLanguage,
 ) {
-	const shadows = (request.removedLemmas ?? []).map((lemma) =>
-		unitShadowOf(lemma),
-	);
+	const removed = request.removedLemmas ?? [];
+	const shadows = removed.map((lemma) => unitShadowOf(lemma));
 	const ids = new Set<string>(reevaluatedPendingEntryIds(request));
-	const loaded = await Promise.all(
-		shadows.map((shadow) => loadPendingMatchingShadow(ctx, shadow)),
-	);
+	const [loaded, claimingReadingKeys] = await Promise.all([
+		Promise.all(
+			shadows.map((shadow) => loadPendingMatchingShadow(ctx, shadow)),
+		),
+		readingsClaimingRemoved(ctx, removed),
+	]);
 	const byLocator = new Map<string, AnyRecord>();
 	for (const record of loaded.flat())
 		if (
@@ -498,14 +495,18 @@ async function loadReevaluateShadowsSliceInLanguage(
 		)
 			byLocator.set(pendingLocatorKey(record), record);
 	const pendingRelations = [...byLocator.values()];
-	const removed = request.removedLemmas ?? [];
+	if (pendingRelations.length === 0 && claimingReadingKeys.length === 0) {
+		return {
+			revision: DICTIONARY_REVISION,
+			pendingRelations: [],
+			relationLemmas: [],
+			relationReadings: [],
+		};
+	}
 	const seeds = pendingRelationSeeds(pendingRelations);
 	const inventory = await loadRelationNeighbourhood(ctx, {
 		language,
-		sourceReadingKeys: [
-			...seeds.sourceReadingKeys,
-			...(await readingsClaimingRemoved(ctx, removed)),
-		],
+		sourceReadingKeys: [...seeds.sourceReadingKeys, ...claimingReadingKeys],
 		// The Lemmas a removed Lemma's Shadow may now resolve to.
 		targetCanonicalForms: [
 			...seeds.targetCanonicalForms,
@@ -552,48 +553,54 @@ async function readingsClaimingRemoved<L extends SupportedTargetLanguage>(
 	ctx: ServerCtx,
 	lemmas: readonly Dumling.Lemma<L>[],
 ): Promise<string[]> {
+	const validLemmas = lemmas.filter((lemma) => parseUnit(lemma).success);
+	if (validLemmas.length === 0) return [];
 	const keys = new Set<string>();
-	for (const lemma of lemmas) {
-		// The planner refuses a malformed removed Lemma as an invalid request.
-		if (!parseUnit(lemma).success) continue;
-		const canonical = await findCanonicalLemma(ctx, lemma);
-		if (!canonical) continue;
-		const readings = await ctx.db
-			.query("readings")
-			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", canonical._id))
-			.take(MAX_READING_CANDIDATES + 1);
-		const edges = (
-			await Promise.all([
-				ctx.db
-					.query("semanticRelationEdges")
-					.withIndex("by_target_lemma_id", (q) =>
-						q.eq("targetLemmaId", canonical._id),
-					)
-					.take(MAX_PENDING_RELATIONS_PER_SLICE + 1),
-				...readings.map((reading) =>
+	await Promise.all(
+		validLemmas.map(async (lemma) => {
+			const canonical = await findCanonicalLemma(ctx, lemma);
+			if (!canonical) return;
+			const readings = await ctx.db
+				.query("readings")
+				.withIndex("by_lemma_id", (q) => q.eq("lemmaId", canonical._id))
+				.take(MAX_READING_CANDIDATES + 1);
+			if (readings.length > MAX_READING_CANDIDATES)
+				throw new Error(
+					`A removed Lemma supports at most ${MAX_PENDING_RELATIONS_PER_SLICE} claims on it.`,
+				);
+			const edges = (
+				await Promise.all([
 					ctx.db
 						.query("semanticRelationEdges")
-						.withIndex("by_target_reading_id", (q) =>
-							q.eq("targetReadingId", reading._id),
+						.withIndex("by_target_lemma_id", (q) =>
+							q.eq("targetLemmaId", canonical._id),
 						)
 						.take(MAX_PENDING_RELATIONS_PER_SLICE + 1),
-				),
-			])
-		).flat();
-		if (
-			readings.length > MAX_READING_CANDIDATES ||
-			edges.length > MAX_PENDING_RELATIONS_PER_SLICE
-		)
-			throw new Error(
-				`A removed Lemma supports at most ${MAX_PENDING_RELATIONS_PER_SLICE} claims on it.`,
+					...readings.map((reading) =>
+						ctx.db
+							.query("semanticRelationEdges")
+							.withIndex("by_target_reading_id", (q) =>
+								q.eq("targetReadingId", reading._id),
+							)
+							.take(MAX_PENDING_RELATIONS_PER_SLICE + 1),
+					),
+				])
+			).flat();
+			if (edges.length > MAX_PENDING_RELATIONS_PER_SLICE)
+				throw new Error(
+					`A removed Lemma supports at most ${MAX_PENDING_RELATIONS_PER_SLICE} claims on it.`,
+				);
+			const uniqueSourceIds = [
+				...new Set(edges.map(({ sourceReadingId }) => sourceReadingId)),
+			];
+			const sources = await Promise.all(
+				uniqueSourceIds.map((id) => ctx.db.get(id)),
 			);
-		const sources = await Promise.all(
-			edges.map(({ sourceReadingId }) => ctx.db.get(sourceReadingId)),
-		);
-		for (const source of sources)
-			if (source && source.lemmaId !== canonical._id)
-				keys.add(source.readingKey);
-	}
+			for (const source of sources)
+				if (source && source.lemmaId !== canonical._id)
+					keys.add(source.readingKey);
+		}),
+	);
 	return [...keys];
 }
 

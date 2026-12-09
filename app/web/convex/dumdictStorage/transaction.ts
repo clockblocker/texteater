@@ -15,6 +15,7 @@ import {
 	SCROLL_TARGET_LANGUAGE,
 	type SupportedTargetLanguage,
 } from "../../shared/supported-target-language";
+import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import {
 	type AuthoredGrammaticalComponent,
@@ -34,14 +35,17 @@ import {
 } from "./authoredKnowledge";
 import {
 	advancePreflightState,
+	applyPatchOps,
+	assertAdoptableCanonicalReading,
+	assertAdoptableCanonicalSurface,
 	createPreflightState,
 	divergedFromPreflight,
 	hostGraphOwnsRemovals,
 	type LanguageReadingEntry,
 	type PlannedChange,
 	type PreflightState,
-	patchedEntry,
 	preconditionFails,
+	resolveStoredLemmaForApply,
 	storesNoParadigms,
 } from "./preflight";
 import {
@@ -51,16 +55,16 @@ import {
 } from "./relationEdges";
 import {
 	DICTIONARY_REVISION,
-	findCanonicalLemma,
-	findCanonicalReading,
+	findCanonicalLemmaByKey,
+	findCanonicalReadingByKey,
 	findCanonicalSurface,
-	findLemma,
-	findPending,
+	findLemmaByKey,
+	findPendingByLocatorKey,
 	findReading,
 	MAX_PLANNED_CHANGES,
 	ownedSurfaceExists,
 	pendingLocatorKey,
-	readingEntryExists,
+	readingEntryExistsByKey,
 	storedReadingEntry,
 	withoutSemanticRelationTargets,
 } from "./storage";
@@ -96,29 +100,60 @@ function readingEntryRecord<L extends SupportedTargetLanguage>(
 async function applyCreateLemma<L extends SupportedTargetLanguage>(
 	ctx: MutationCtx,
 	change: Extract<PlannedChange<L>, { type: "createLemma" }>,
+	preflight?: PreflightState<L>,
 ): Promise<void> {
 	const { lemma } = change.record;
-	const canonical = await findCanonicalLemma(ctx, lemma);
-	if (canonical) {
-		const existing = await ctx.db
-			.query("dictionaryLemmas")
-			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", canonical._id))
-			.unique();
-		if (existing) throw divergedFromPreflight();
+	const lemmaKey = lemmaIdentityKey(lemma);
+	const cached = preflight?.lemmaDocs.get(lemmaKey);
+	let canonical: Doc<"lemmas"> | null;
+	if (cached !== undefined) {
+		if (cached.dictionary) throw divergedFromPreflight();
+		canonical = cached.canonical;
+	} else {
+		canonical = await findCanonicalLemmaByKey(ctx, lemmaKey);
+		if (canonical) {
+			const { _id } = canonical;
+			const existing = await ctx.db
+				.query("dictionaryLemmas")
+				.withIndex("by_lemma_id", (q) => q.eq("lemmaId", _id))
+				.unique();
+			if (existing) throw divergedFromPreflight();
+		}
 	}
-	const lemmaId =
-		canonical?._id ??
-		(await ctx.db.insert("lemmas", {
-			lemmaKey: lemmaIdentityKey(lemma),
+	if (!canonical) {
+		const fields = {
+			lemmaKey,
 			language: lemma.language,
 			family: lemma.family,
 			kind: lemma.kind,
 			canonicalForm: lemma.canonicalForm,
 			foldedCanonicalForm: foldedCanonicalForm(lemma),
 			coreFeatures: lemma.coreFeatures,
-		}));
-	await ctx.db.insert("dictionaryLemmas", { lemmaId });
-	await moveLinksToStoredLemma(ctx, lemma);
+		};
+		canonical = {
+			_id: await ctx.db.insert("lemmas", fields),
+			_creationTime: 0,
+			...fields,
+		};
+	}
+	const dictionaryId = await ctx.db.insert("dictionaryLemmas", {
+		lemmaId: canonical._id,
+	});
+	preflight?.lemmaDocs.set(lemmaKey, {
+		canonical,
+		dictionary: {
+			_id: dictionaryId,
+			_creationTime: 0,
+			lemmaId: canonical._id,
+		},
+	});
+	const movedOwners = await moveLinksToStoredLemma(ctx, lemma);
+	if (preflight) {
+		for (const ownerKey of movedOwners) {
+			preflight.mutatedReadingKeys.add(ownerKey);
+			preflight.readingDocs.delete(ownerKey);
+		}
+	}
 }
 
 type ApplyPlanOptions<
@@ -132,51 +167,75 @@ async function applyCreateReading<L extends SupportedTargetLanguage>(
 	ctx: MutationCtx,
 	change: Extract<PlannedChange<L>, { type: "createReading" }>,
 	language: L,
+	preflight?: PreflightState<L>,
 	options?: ApplyPlanOptions<L>,
 ): Promise<void> {
-	const entry = await withAuthoredArticleKnowledge(ctx, change.entry);
+	const entry =
+		preflight?.createdEntries.get(change) ??
+		(await withAuthoredArticleKnowledge(ctx, change.entry));
 	// Stored and compared as Dumling parses it (ADR 0031).
 	const reading = parseUnitAs(entry.reading, "Reading", language);
 	const emojiDescription = emojiDescriptionOf(reading);
-	const [storedLemma, canonical] = await Promise.all([
-		findLemma(ctx, reading.lemma),
-		findCanonicalReading(ctx, reading),
+	const lemmaKey = lemmaIdentityKey(reading.lemma);
+	const readingKey = readingIdentityKey(reading);
+	const cachedReading = preflight?.readingDocs.get(readingKey);
+
+	const [storedLemma, canonicalReading] = await Promise.all([
+		resolveStoredLemmaForApply(ctx, lemmaKey, preflight),
+		cachedReading !== undefined
+			? cachedReading.canonical
+			: findCanonicalReadingByKey(ctx, readingKey),
 	]);
 	if (!storedLemma) throw divergedFromPreflight();
-	if (canonical) {
-		const existingEntry = await ctx.db
-			.query("readingEntries")
-			.withIndex("by_reading_id", (q) => q.eq("readingId", canonical._id))
-			.unique();
-		if (
-			existingEntry &&
-			(canonical.lemmaId === storedLemma.canonical._id ||
-				(await ctx.db.get(canonical.lemmaId)))
-		) {
-			throw divergedFromPreflight();
-		}
-		if (
-			canonical.lemmaId !== storedLemma.canonical._id ||
-			canonical.emojiDescription !== emojiDescription
-		) {
-			throw new Error(
-				"Canonical Reading does not match its dictionary proposal.",
-			);
-		}
+	const lemmaId = storedLemma.canonical._id;
+	if (canonicalReading) {
+		await assertAdoptableCanonicalReading(
+			ctx,
+			canonicalReading,
+			lemmaId,
+			emojiDescription,
+			cachedReading,
+		);
 	}
-	const readingKey = readingIdentityKey(reading);
-	const readingId =
-		canonical?._id ??
-		(await ctx.db.insert("readings", {
+	const readingDoc: Doc<"readings"> =
+		canonicalReading ??
+		(() => {
+			const fields = {
+				readingKey,
+				lemmaId,
+				...(emojiDescription === undefined ? {} : { emojiDescription }),
+			};
+			return {
+				_id: "" as Doc<"readings">["_id"],
+				_creationTime: 0,
+				...fields,
+			};
+		})();
+	if (!canonicalReading) {
+		readingDoc._id = await ctx.db.insert("readings", {
 			readingKey,
-			lemmaId: storedLemma.canonical._id,
+			lemmaId,
 			...(emojiDescription === undefined ? {} : { emojiDescription }),
-		}));
-	await ctx.db.insert("readingEntries", {
-		readingId,
-		record: readingEntryRecord(entry),
+		});
+	}
+	const entryRecord = readingEntryRecord(entry);
+	const entryId = await ctx.db.insert("readingEntries", {
+		readingId: readingDoc._id,
+		record: entryRecord,
 	});
-	const source = { readingId, lemmaId: storedLemma.canonical._id };
+	preflight?.readingDocs.set(readingKey, {
+		canonical: readingDoc,
+		entry: {
+			_id: entryId,
+			_creationTime: 0,
+			readingId: readingDoc._id,
+			record: entryRecord,
+		},
+		lemma: storedLemma.canonical,
+	});
+	preflight?.createdReadingIds.set(readingKey, readingDoc._id);
+
+	const source = { readingId: readingDoc._id, lemmaId };
 	for (const edit of knowledgeRelationEdits(entry.knowledge))
 		await syncRelationEdges(ctx, source, edit);
 	const baseKnowledge = withoutSemanticRelationTargets(entry.knowledge);
@@ -196,26 +255,28 @@ async function applyCreateOwnedSurface<L extends SupportedTargetLanguage>(
 	ctx: MutationCtx,
 	change: Extract<PlannedChange<L>, { type: "createOwnedSurface" }>,
 	language: L,
+	preflight?: PreflightState<L>,
 	options?: ApplyPlanOptions<L>,
 ): Promise<void> {
 	const { entry } = change;
+	const lemmaKey = lemmaIdentityKey(entry.ownerLemma);
+	const cachedSurface = preflight?.surfaceDocs.get(entry.id);
+
 	const [storedLemma, canonical] = await Promise.all([
-		findLemma(ctx, entry.ownerLemma),
-		findCanonicalSurface(ctx, entry.id),
+		resolveStoredLemmaForApply(ctx, lemmaKey, preflight),
+		cachedSurface !== undefined
+			? cachedSurface.canonical
+			: findCanonicalSurface(ctx, entry.id),
 	]);
 	if (!storedLemma) throw divergedFromPreflight();
+	const lemmaId = storedLemma.canonical._id;
 	if (canonical) {
-		const existingOwned = await ctx.db
-			.query("ownedSurfaces")
-			.withIndex("by_surface_id", (q) => q.eq("surfaceId", canonical._id))
-			.unique();
-		if (
-			existingOwned &&
-			(canonical.lemmaId === storedLemma.canonical._id ||
-				(await ctx.db.get(canonical.lemmaId)))
-		) {
-			throw divergedFromPreflight();
-		}
+		await assertAdoptableCanonicalSurface(
+			ctx,
+			canonical,
+			lemmaId,
+			cachedSurface,
+		);
 	}
 	const surface = parseUnitAs(entry.surface, "Surface", language);
 	if (entry.id !== makeSurfaceId(surface.language, surface))
@@ -226,16 +287,16 @@ async function applyCreateOwnedSurface<L extends SupportedTargetLanguage>(
 		);
 	if (reference)
 		await materializeGrammaticalComponent(ctx, reference, options);
-	if (canonical && canonical.lemmaId !== storedLemma.canonical._id) {
+	if (canonical && canonical.lemmaId !== lemmaId) {
 		throw new Error(
 			"Canonical Surface does not match its dictionary proposal.",
 		);
 	}
-	const surfaceId =
-		canonical?._id ??
-		(await ctx.db.insert("surfaces", {
+	let surfaceDoc = canonical;
+	if (!surfaceDoc) {
+		const fields = {
 			surfaceKey: entry.id,
-			lemmaId: storedLemma.canonical._id,
+			lemmaId,
 			language: surface.language,
 			normalizedSurface: surface.normalizedSurface,
 			spelling: surface.spelling,
@@ -244,7 +305,13 @@ async function applyCreateOwnedSurface<L extends SupportedTargetLanguage>(
 			surface.inflectionalFeatures !== undefined
 				? { inflectionalFeatures: surface.inflectionalFeatures }
 				: {}),
-		}));
+		};
+		surfaceDoc = {
+			_id: await ctx.db.insert("surfaces", fields),
+			_creationTime: 0,
+			...fields,
+		};
+	}
 	const {
 		id: _id,
 		ownerLemma: _ownerLemma,
@@ -252,7 +319,20 @@ async function applyCreateOwnedSurface<L extends SupportedTargetLanguage>(
 		attestations: _attestations,
 		...record
 	} = entry;
-	await ctx.db.insert("ownedSurfaces", { surfaceId, record });
+	const ownedId = await ctx.db.insert("ownedSurfaces", {
+		surfaceId: surfaceDoc._id,
+		record,
+	});
+	preflight?.surfaceDocs.set(entry.id, {
+		canonical: surfaceDoc,
+		owned: {
+			_id: ownedId,
+			_creationTime: 0,
+			surfaceId: surfaceDoc._id,
+			record,
+		},
+		lemma: storedLemma.canonical,
+	});
 }
 
 async function applyPatchReading<L extends SupportedTargetLanguage>(
@@ -261,9 +341,36 @@ async function applyPatchReading<L extends SupportedTargetLanguage>(
 	preflight?: PreflightState<L>,
 	options?: ApplyPlanOptions<L>,
 ): Promise<void> {
-	const stored = await findReading(ctx, change.reading);
-	if (!stored) throw divergedFromPreflight();
-	const source = { readingId: stored._id, lemmaId: stored.lemmaId };
+	const readingKey = readingIdentityKey(change.reading);
+	const preflighted =
+		preflight && !preflight.mutatedReadingKeys.has(readingKey)
+			? preflight.patchedEntries.get(change)
+			: undefined;
+	const cached = preflight?.readingDocs.get(readingKey);
+
+	let readingId: Doc<"readings">["_id"];
+	let lemmaId: Doc<"lemmas">["_id"];
+	let entryId: Doc<"readingEntries">["_id"];
+	let storedReadingKey: string;
+	let entry: LanguageReadingEntry<L>;
+
+	if (preflighted && cached?.canonical && cached.entry && cached.lemma) {
+		readingId = cached.canonical._id;
+		lemmaId = cached.canonical.lemmaId;
+		entryId = cached.entry._id;
+		storedReadingKey = cached.canonical.readingKey;
+		entry = preflighted.to;
+	} else {
+		const stored = await findReading(ctx, change.reading);
+		if (!stored) throw divergedFromPreflight();
+		readingId = stored._id;
+		lemmaId = stored.lemmaId;
+		entryId = stored.entryId;
+		storedReadingKey = stored.readingKey;
+		entry = applyPatchOps(storedReadingEntry<L>(stored), change.ops);
+	}
+
+	const source = { readingId, lemmaId };
 	const knowledgeChanges = change.ops.flatMap((operation) =>
 		operation.kind === "applyKnowledgeChange"
 			? [operation.envelope.change]
@@ -276,19 +383,13 @@ async function applyPatchReading<L extends SupportedTargetLanguage>(
 				source,
 				relationEdgeEdit(knowledgeChange),
 			);
-	const entry = patchedEntry(
-		storedReadingEntry<L>(stored),
-		change,
-		preflight?.patchedEntries.get(change),
-	);
-	await ctx.db.patch(stored.entryId, {
-		record: readingEntryRecord(entry),
-	});
+	const entryRecord = readingEntryRecord(entry);
+	await ctx.db.patch(entryId, { record: entryRecord });
 	const baseKnowledge = withoutSemanticRelationTargets(entry.knowledge);
 	if (baseKnowledge !== undefined) {
 		await replaceAccumulatedKnowledge(
 			ctx,
-			stored.readingKey,
+			storedReadingKey,
 			baseKnowledge,
 			options,
 		);
@@ -299,15 +400,15 @@ async function applyPatchReading<L extends SupportedTargetLanguage>(
 	) {
 		const replaced = await replaceAccumulatedKnowledge(
 			ctx,
-			stored.readingKey,
+			storedReadingKey,
 			undefined,
 			options,
 		);
 		if (!replaced) {
-			await ensureAccumulatedKnowledgeStatus(ctx, stored.readingKey);
+			await ensureAccumulatedKnowledgeStatus(ctx, storedReadingKey);
 		}
 	} else if (knowledgeChanges.length > 0) {
-		await ensureAccumulatedKnowledgeStatus(ctx, stored.readingKey);
+		await ensureAccumulatedKnowledgeStatus(ctx, storedReadingKey);
 	}
 }
 
@@ -319,27 +420,40 @@ async function applyCreatePendingSemanticRelation<
 		PlannedChange<L>,
 		{ type: "createPendingSemanticRelation" }
 	>,
+	preflight?: PreflightState<L>,
 ): Promise<void> {
 	const { record } = change;
+	const locatorKey = pendingLocatorKey(record);
+	const sourceReadingKey = record.locator.sourceReadingKey;
+	const hasCachedPending = preflight?.pendingDocs.has(locatorKey) ?? false;
+	const cachedSource = preflight?.readingDocs.get(sourceReadingKey);
+
 	const [existingPending, hasSourceReading] = await Promise.all([
-		findPending(ctx, record),
-		readingEntryExists(ctx, record.sourceReading),
+		hasCachedPending
+			? Promise.resolve(preflight?.pendingDocs.get(locatorKey) ?? null)
+			: findPendingByLocatorKey(ctx, locatorKey),
+		cachedSource !== undefined
+			? Promise.resolve(Boolean(cachedSource.entry && cachedSource.lemma))
+			: readingEntryExistsByKey(ctx, sourceReadingKey),
 	]);
 	if (existingPending || !hasSourceReading) throw divergedFromPreflight();
 	const shadowId = await attachPendingShadowReference(ctx, record);
-	await ctx.db.insert("pendingSemanticRelations", {
-		locatorKey: pendingLocatorKey(record),
-		sourceReadingKey: record.locator.sourceReadingKey,
+	const fields = {
+		locatorKey,
+		sourceReadingKey,
 		targetFoldedCanonicalForm: foldedCanonicalForm(
 			pendingShadowDescriptor(record),
 		),
 		shadowId,
 		record,
+	};
+	const pendingId = await ctx.db.insert("pendingSemanticRelations", fields);
+	preflight?.pendingDocs.set(locatorKey, {
+		_id: pendingId,
+		_creationTime: 0,
+		...fields,
 	});
-	await ensureAccumulatedKnowledgeStatus(
-		ctx,
-		record.locator.sourceReadingKey,
-	);
+	await ensureAccumulatedKnowledgeStatus(ctx, sourceReadingKey);
 }
 
 async function applyDeletePendingSemanticRelation<
@@ -350,10 +464,15 @@ async function applyDeletePendingSemanticRelation<
 		PlannedChange<L>,
 		{ type: "deletePendingSemanticRelation" }
 	>,
+	preflight?: PreflightState<L>,
 ): Promise<void> {
-	const stored = await findPending(ctx, change.record);
+	const locatorKey = pendingLocatorKey(change.record);
+	const stored = preflight?.pendingDocs.has(locatorKey)
+		? (preflight.pendingDocs.get(locatorKey) ?? null)
+		: await findPendingByLocatorKey(ctx, locatorKey);
 	if (!stored) throw divergedFromPreflight();
 	await ctx.db.delete(stored._id);
+	preflight?.pendingDocs.set(locatorKey, null);
 }
 
 async function applyChange<L extends SupportedTargetLanguage>(
@@ -365,17 +484,29 @@ async function applyChange<L extends SupportedTargetLanguage>(
 ): Promise<void> {
 	switch (change.type) {
 		case "createLemma":
-			return applyCreateLemma(ctx, change);
+			return applyCreateLemma(ctx, change, preflight);
 		case "createReading":
-			return applyCreateReading(ctx, change, language, options);
+			return applyCreateReading(
+				ctx,
+				change,
+				language,
+				preflight,
+				options,
+			);
 		case "createOwnedSurface":
-			return applyCreateOwnedSurface(ctx, change, language, options);
+			return applyCreateOwnedSurface(
+				ctx,
+				change,
+				language,
+				preflight,
+				options,
+			);
 		case "patchReading":
 			return applyPatchReading(ctx, change, preflight, options);
 		case "createPendingSemanticRelation":
-			return applyCreatePendingSemanticRelation(ctx, change);
+			return applyCreatePendingSemanticRelation(ctx, change, preflight);
 		case "deletePendingSemanticRelation":
-			return applyDeletePendingSemanticRelation(ctx, change);
+			return applyDeletePendingSemanticRelation(ctx, change, preflight);
 		case "setLemmaParadigm":
 			throw storesNoParadigms();
 		case "deleteReading":
@@ -385,20 +516,19 @@ async function applyChange<L extends SupportedTargetLanguage>(
 	}
 }
 
-async function applyDumdictPlanInLanguage<L extends SupportedTargetLanguage>(
+export async function applyParsedDumdictPlanInLanguage<
+	L extends SupportedTargetLanguage,
+>(
 	ctx: MutationCtx,
-	args: { readonly changes: readonly unknown[] },
+	changes: readonly PlannedChange<L>[],
 	language: L,
 	options?: { readonly inspectRequestId?: string },
 ) {
-	if (args.changes.length > MAX_PLANNED_CHANGES) {
+	if (changes.length > MAX_PLANNED_CHANGES) {
 		throw new Error(
 			`A commit supports at most ${MAX_PLANNED_CHANGES} planned changes.`,
 		);
 	}
-	const changes = args.changes.map((value) =>
-		parsePlannedChange(value, language),
-	);
 	const shadow = createPreflightState<L>();
 	for (const change of changes) {
 		for (const precondition of [
@@ -417,7 +547,36 @@ async function applyDumdictPlanInLanguage<L extends SupportedTargetLanguage>(
 	for (const change of changes)
 		await applyChange(ctx, change, language, shadow, options);
 
-	return { status: "committed" as const, nextRevision: DICTIONARY_REVISION };
+	return {
+		status: "committed" as const,
+		nextRevision: DICTIONARY_REVISION,
+		createdReadingIds: shadow.createdReadingIds,
+	};
+}
+
+async function applyDumdictPlanInLanguage<L extends SupportedTargetLanguage>(
+	ctx: MutationCtx,
+	args: { readonly changes: readonly unknown[] },
+	language: L,
+	options?: { readonly inspectRequestId?: string },
+) {
+	if (args.changes.length > MAX_PLANNED_CHANGES) {
+		throw new Error(
+			`A commit supports at most ${MAX_PLANNED_CHANGES} planned changes.`,
+		);
+	}
+	const changes = args.changes.map((value) =>
+		parsePlannedChange(value, language),
+	);
+	const result = await applyParsedDumdictPlanInLanguage(
+		ctx,
+		changes,
+		language,
+		options,
+	);
+	return result.status === "committed"
+		? { status: "committed" as const, nextRevision: result.nextRevision }
+		: result;
 }
 
 /**
@@ -463,7 +622,7 @@ export async function materializeGrammaticalComponent(
 	const { reading, surface } = reference;
 	const language = surface.language;
 	const note = { notes: "", attestedTranslations: [] };
-	if (!(await findLemma(ctx, reading.lemma)))
+	if (!(await findLemmaByKey(ctx, lemmaIdentityKey(reading.lemma))))
 		await applyChange(
 			ctx,
 			{
@@ -473,7 +632,7 @@ export async function materializeGrammaticalComponent(
 			},
 			language,
 		);
-	if (!(await readingEntryExists(ctx, reading)))
+	if (!(await readingEntryExistsByKey(ctx, readingIdentityKey(reading))))
 		await applyChange(
 			ctx,
 			{

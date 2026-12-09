@@ -1,4 +1,3 @@
-import type { Infer } from "convex/values";
 import {
 	type AddNewNoteRequest,
 	type ApplyGeneratedKnowledgeRequest,
@@ -19,12 +18,13 @@ import {
 	SCROLL_TARGET_LANGUAGE,
 	type SupportedTargetLanguage,
 } from "../../shared/supported-target-language";
+import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import {
 	type ReadingEntryContextArgs,
 	readingEntryContextArgs,
 } from "../dumdictStorage/contextRequest";
-import { dictionaryPlanResult } from "../dumdictStorage/dictionaryPlan";
+import type { PlannedChange } from "../dumdictStorage/preflight";
 import {
 	generatedKnowledgeContextChanges,
 	loadCleanupRelationsSlice,
@@ -32,9 +32,8 @@ import {
 	loadReevaluateShadowsSlice,
 } from "../dumdictStorage/queries";
 import { MAX_PLANNED_CHANGES } from "../dumdictStorage/storage";
-import { applyDumdictPlanInTransaction } from "../dumdictStorage/transaction";
+import { applyParsedDumdictPlanInLanguage } from "../dumdictStorage/transaction";
 import { pendingLocatorIndexKey } from "./dumdictPendingIndexes";
-import type { dictionaryPlanValidator } from "./validators";
 
 export { completeAuthoredComponentKnowledge } from "../dumdictStorage/authoredKnowledge";
 /**
@@ -64,13 +63,17 @@ export {
 	findReadingByKey,
 	findSurface,
 	MAX_PLANNED_CHANGES,
+	ownedSurfaceExists,
+	readingEntryExistsByKey,
 } from "../dumdictStorage/storage";
 export {
 	applyDumdictPlanInTransaction,
 	materializeGrammaticalComponent,
 } from "../dumdictStorage/transaction";
 
-type DumdictTransactionPlan = Infer<typeof dictionaryPlanValidator>;
+type DumdictTransactionPlan = {
+	readonly changes: readonly PlannedChange[];
+};
 
 /** Outcome of planning and committing one dictionary workflow in the host transaction. */
 export type DumdictTransactionOutcome =
@@ -79,6 +82,11 @@ export type DumdictTransactionOutcome =
 			readonly plan: DumdictTransactionPlan;
 			/** The planner's summary of what the plan changed. */
 			readonly message: string;
+			/** Readings inserted or adopted during this commit. */
+			readonly createdReadings?: ReadonlyArray<{
+				readonly readingKey: string;
+				readonly readingId: Id<"readings">;
+			}>;
 	  }
 	| {
 			readonly status: "rejected";
@@ -160,13 +168,32 @@ function createDumdictTransactionInLanguage<L extends SupportedTargetLanguage>(
 		outcome: DumdictPlanOutcome<L>,
 	): Promise<DumdictTransactionOutcome> {
 		if (outcome.status !== "planned") return outcome;
-		const plan = dictionaryPlanResult(outcome.plan);
-		const commit = await applyDumdictPlanInTransaction(ctx, plan, {
-			...options,
+		const changes = outcome.plan
+			.changes as unknown as readonly PlannedChange<L>[];
+		const commit = await applyParsedDumdictPlanInLanguage(
+			ctx,
+			changes,
 			language,
-		});
+			options,
+		);
 		return commit.status === "committed"
-			? { status: "committed", plan, message: outcome.summary.message }
+			? {
+					status: "committed",
+					plan: {
+						changes: changes as unknown as readonly PlannedChange[],
+					},
+					message: outcome.summary.message,
+					...(commit.createdReadingIds.size > 0
+						? {
+								createdReadings: [
+									...commit.createdReadingIds.entries(),
+								].map(([readingKey, readingId]) => ({
+									readingKey,
+									readingId,
+								})),
+							}
+						: {}),
+				}
 			: commit;
 	}
 	return {

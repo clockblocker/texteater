@@ -1,6 +1,5 @@
 import {
 	assertPendingSemanticRelationRecordIdentity,
-	derivePendingSemanticRelationLocator,
 	type PendingSemanticRelationLocator,
 	type PendingSemanticRelationRecord,
 } from "dumdict/pending";
@@ -20,10 +19,5 @@ export function pendingRecordLocatorIndexKey(
 	record: PendingSemanticRelationRecord<Dumling.Language>,
 ): string {
 	assertPendingSemanticRelationRecordIdentity(record);
-	return pendingLocatorIndexKey(
-		derivePendingSemanticRelationLocator(
-			record.sourceReading,
-			record.pending,
-		),
-	);
+	return pendingLocatorIndexKey(record.locator);
 }
