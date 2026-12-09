@@ -1,4 +1,4 @@
-import { type Infer, v } from "convex/values";
+import { v } from "convex/values";
 import type * as Dumrel from "dumrel/types";
 import { matchGuides, resolveGuideCopy } from "../../../shared/guide-matcher";
 import { extractGuideTriggerKeys } from "../../../shared/guide-triggers";
@@ -49,8 +49,6 @@ export const projectedUsageTipValidator = v.object({
 	locale: explanationLanguageValidator,
 	seeGuideId: v.optional(v.string()),
 });
-
-export type ProjectedGuideCueDoc = Infer<typeof projectedGuideCueValidator>;
 
 export async function loadVisitorExplanationLanguage(
 	ctx: QueryCtx,

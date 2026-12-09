@@ -31,10 +31,10 @@ export type SurfaceExpletiveSample = {
 	readonly inflectionalFeatures?: unknown;
 };
 
-export const IMPERSONAL_FINITE_SURFACE_THRESHOLD = 0.8;
+const IMPERSONAL_FINITE_SURFACE_THRESHOLD = 0.8;
 
 /** The language's subject expletive pronoun (`es`, `het`), or null when none. */
-export function expletivePronounOf(language: string): string | null {
+function expletivePronounOf(language: string): string | null {
 	return sharedLanguageAdapter(language)?.expletivePronoun ?? null;
 }
 

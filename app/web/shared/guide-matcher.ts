@@ -264,7 +264,7 @@ function matchesAttestationPredicate(
 }
 
 /** Evaluates a pure JSON `GuidePredicate` against a Note candidate context. */
-export function evaluateGuidePredicate(
+function evaluateGuidePredicate(
 	predicate: GuidePredicate | undefined,
 	input: GuideCandidateInput,
 ): boolean {

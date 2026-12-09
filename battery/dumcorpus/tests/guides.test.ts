@@ -1,14 +1,15 @@
 import { describe, expect, test } from "bun:test";
+import { compileAuthoredGuide } from "../src/guides/compile.js";
 import {
-	authoredGuides,
-	compileAuthoredGuide,
 	compileGuideExample,
-	guidesForLanguage,
+	stripArabicDiacritics,
+} from "../src/guides/example-dsl.js";
+import { authoredGuides, guidesForLanguage } from "../src/guides/registry.js";
+import {
 	MAX_GUIDE_ONE_LINER_LENGTH,
 	MAX_USAGE_TIP_LENGTH,
-	stripArabicDiacritics,
 	validateGuideCatalog,
-} from "../src/guides.js";
+} from "../src/guides/validate.js";
 import { authoredMembers } from "../src/inventories.js";
 
 describe("Authored Guides catalog & CI gates (ADR 0058, #1416)", () => {

@@ -3,7 +3,7 @@ import type * as Dumrel from "dumrel/types";
 import type { CompiledAuthoredGuide, GuideTriggerRow } from "./guide-types";
 import { sharedLanguageAdapter } from "./languages/registry";
 
-export type AuthoredCatalogReading = {
+type AuthoredCatalogReading = {
 	readonly readingKey: string;
 	readonly lemmaKey: string;
 	readonly language: string;
@@ -26,7 +26,7 @@ export type AuthoredFusionInput = {
 export type AuthoredShorthandKind = "Clitic" | "Abbreviation";
 
 /** Compact Layer-1 structural expansion for a clitic or abbreviation (`'ne = eine`, `z.B. = zum Beispiel`). */
-export type AuthoredShorthandExpansion = {
+type AuthoredShorthandExpansion = {
 	readonly kind: AuthoredShorthandKind;
 	readonly form: string;
 	readonly expansions: readonly string[];

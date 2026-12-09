@@ -92,3 +92,46 @@ export type PassageContext =
 			/** Optional dry Encyclopedia shrug from Luna; absent when Jev short-circuited before Luna. */
 			readonly note?: string;
 	  };
+
+/** Compact curated Guide metadata passed to Tier-2b `explain.usage` for verified deep-linking (ADR 0058). */
+type ExplainUsageGuideSummary = {
+	readonly guideId: string;
+	readonly title: string;
+	readonly oneLiner: string;
+};
+
+/** Input to Tier-2b `operations.explain.usage` (ADR 0058). */
+export type ExplainUsageInput = {
+	readonly language: SegmentLanguage;
+	/** Sentence with the target unit wrapped in `<target>…</target>`. */
+	readonly markedPassage: string;
+	/** Learner's Explanation Language (`en` or `ru`). */
+	readonly into: Dumrel.TranslationLanguage;
+	readonly targetUnit?: {
+		readonly canonicalForm?: string;
+		readonly family?: string;
+		readonly kind?: string;
+	};
+	/** Curated Authored Guides already matching this unit that the learner dismissed — resurfaced at $0 without calling Luna. */
+	readonly dismissedMatchingGuideIds?: readonly string[];
+	/** Catalog of curated Guides in `language` so Luna may deep-link only verified IDs. */
+	readonly catalogGuides?: readonly ExplainUsageGuideSummary[];
+	readonly neighbours?: {
+		readonly before?: string;
+		readonly after?: string;
+	};
+};
+
+/** Result of Tier-2b `operations.explain.usage` (ADR 0058). */
+export type UsageExplanation =
+	| {
+			readonly kind: "ResurfacedGuide";
+			readonly guideId: string;
+	  }
+	| {
+			readonly kind: "Explained";
+			readonly headline: string;
+			readonly body: string;
+			/** Verified curated Guide ID from `catalogGuides`, when one covers the broader rule. */
+			readonly linkedGuideId?: string;
+	  };

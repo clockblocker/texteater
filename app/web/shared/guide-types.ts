@@ -8,13 +8,13 @@ export type GuideScope =
 	| "Contrast";
 
 /** CEFR-style learner level band. */
-export type GuideLevel = "A1" | "A2" | "B1" | "B2" | "C1";
+type GuideLevel = "A1" | "A2" | "B1" | "B2" | "C1";
 
 /** Per-L1 salience priority controlling promotion or suppression (ADR 0058). */
 export type GuidePriority = "High" | "Normal" | "Low" | "Suppress";
 
 /** Which Note kinds a Guide anchor may surface on. */
-export type GuideNoteScope = "Reading" | "Surface" | "Attestation" | "Lemma";
+type GuideNoteScope = "Reading" | "Surface" | "Attestation" | "Lemma";
 
 /** Semantic highlight role inside a static GuideExample. */
 export type HighlightRole = "trigger" | "effect" | "contrast";
@@ -60,7 +60,7 @@ export type GuideExample = {
 	readonly contrast?: Omit<GuideExample, "contrast">;
 };
 
-export type GuideBeat = {
+type GuideBeat = {
 	readonly heading: string;
 	readonly body: string;
 };
@@ -132,7 +132,7 @@ export type GuidePredicate = {
 	readonly variety?: string;
 };
 
-export type GuideAnchor = {
+type GuideAnchor = {
 	readonly triggerKey: string;
 	readonly noteScopes: readonly GuideNoteScope[];
 	readonly surfaceOnFront?: true;
@@ -169,18 +169,18 @@ export type GuideTriggerRow = {
 	readonly where?: GuidePredicate;
 };
 
-export type GuideValencyComplementLike = {
+type GuideValencyComplementLike = {
 	readonly kind: string;
 	readonly governedCase?: string;
 	readonly preposition?: { readonly canonicalForm: string };
 };
 
-export type GuideValencyEvidenceLike = {
+type GuideValencyEvidenceLike = {
 	readonly complement?: GuideValencyComplementLike;
 	readonly realizedCase?: string;
 };
 
-export type GuideAuxiliaryEvidenceLike = {
+type GuideAuxiliaryEvidenceLike = {
 	readonly canonicalForm: string;
 	readonly emojiDescription: string;
 };

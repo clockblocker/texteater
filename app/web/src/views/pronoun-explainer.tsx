@@ -1,7 +1,7 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useQuery } from "@tanstack/react-query";
-import { useMutation } from "convex/react";
+import { useConvex, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
 	createContext,
@@ -53,6 +53,11 @@ type ScrollExplainer = {
 		target: ExplainerTarget,
 		options?: { readonly sticky?: boolean },
 	) => void;
+	/** Cmd-click Explainer for curated-Guide units beyond pronouns (ADR 0058). */
+	readonly explainUnitGuide?: (
+		sentenceId: string,
+		segmentIndex: number,
+	) => void;
 };
 
 const ScrollExplainerContext = createContext<ScrollExplainer | null>(null);
@@ -88,14 +93,17 @@ const isReaderInert = (root: HTMLElement): boolean =>
 export function PronounExplainer({
 	scrollId,
 	reader,
+	onOpenGuide,
 	children,
 }: {
 	readonly scrollId: string;
 	readonly reader: RefObject<HTMLElement | null>;
+	readonly onOpenGuide?: (guideId: string) => void;
 	readonly children: ReactNode;
 }) {
 	const visitorId = useAnonymousVisitorId();
 	const inspect = useInspectionEnabled();
+	const convex = useConvex();
 	const { data } = useQuery(
 		convexQuery(api.pronounExplanations.forScroll, { scrollId, visitorId }),
 	);
@@ -195,9 +203,35 @@ export function PronounExplainer({
 						refuse(key, visitorErrorMessage(cause)),
 					);
 			},
+			...(onOpenGuide
+				? {
+						explainUnitGuide: (
+							sentenceId: string,
+							segmentIndex: number,
+						) => {
+							if (reader.current && isReaderInert(reader.current))
+								return;
+							if (typeof convex.query !== "function") return;
+							void convex
+								.query(api.guides.forSentenceSegment, {
+									sentenceId,
+									segmentIndex,
+									visitorId,
+								})
+								.then((result) => {
+									if (result?.guideId) {
+										onOpenGuide(result.guideId);
+									}
+								})
+								.catch(() => undefined);
+						},
+					}
+				: {}),
 		};
 	}, [
+		convex,
 		inspect,
+		onOpenGuide,
 		pin,
 		reader,
 		recordSelectionTiming,

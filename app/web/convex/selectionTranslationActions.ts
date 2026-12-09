@@ -61,6 +61,8 @@ const selectionContextResultValidator = v.union(
 		subject: v.string(),
 		body: v.string(),
 		aside: v.optional(v.string()),
+		/** Set when Tier-1 Authored Guide matching short-circuited in 0 ms / $0 (ADR 0058). */
+		guideId: v.optional(v.string()),
 	}),
 	v.object({
 		kind: v.literal("Nothing"),
@@ -111,7 +113,12 @@ function neighboursOf(context: {
 		: {};
 }
 
-const loadSelectionContext = (args: SelectionArgs) =>
+const loadSelectionContext = (
+	args: SelectionArgs & {
+		readonly requestedLanguage?: Dumrel.TranslationLanguage;
+		readonly skipGuideMatch?: boolean;
+	},
+) =>
 	ConvexActionCtx.use((ctx) =>
 		ctx.runQuery(internal.selectionTranslation.loadContext, args),
 	).pipe(
@@ -157,7 +164,10 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
 			message: NOT_CONFIGURED_MESSAGE,
 		};
 
-	const context = yield* loadSelectionContext(args);
+	const context = yield* loadSelectionContext({
+		...args,
+		skipGuideMatch: true,
+	});
 	if (context.kind === "Rejected") return context;
 
 	const [firstLanguage, ...restLanguages] = context.into;
@@ -230,8 +240,34 @@ const runSelectionContext = Effect.fn("Provide selection context", {
 })(function* (
 	args: SelectionArgs & {
 		readonly language?: Dumrel.TranslationLanguage;
+		readonly bypassGuideShortCircuit?: boolean;
 	},
 ): Effect.fn.Return<SelectionContextResult, never, ConvexActionCtx> {
+	const {
+		language: requestedLanguage,
+		bypassGuideShortCircuit,
+		...contextArgs
+	} = args;
+	const context = yield* loadSelectionContext({
+		...contextArgs,
+		...(requestedLanguage ? { requestedLanguage } : {}),
+		...(bypassGuideShortCircuit ? { skipGuideMatch: true } : {}),
+	});
+	if (context.kind === "Rejected") return context;
+
+	// Tier-1 Authored Guide short-circuit (0 ms / $0, ADR 0058): returns the
+	// curated Guide summary & deep-link without touching Jev, Luna, or rate limits.
+	if (!bypassGuideShortCircuit && context.matchedGuide) {
+		return {
+			kind: "Provided" as const,
+			language: context.matchedGuide.locale,
+			difficulty: "Easy" as const,
+			subject: context.matchedGuide.title,
+			body: context.matchedGuide.body,
+			guideId: context.matchedGuide.guideId,
+		};
+	}
+
 	const transports = modelTransports();
 	if (!transports.luna)
 		return {
@@ -244,12 +280,11 @@ const runSelectionContext = Effect.fn("Provide selection context", {
 			message: CONTEXT_JEV_NOT_CONFIGURED_MESSAGE,
 		};
 
-	const { language: requestedLanguage, ...contextArgs } = args;
-	const context = yield* loadSelectionContext(contextArgs);
-	if (context.kind === "Rejected") return context;
-
 	const into: Dumrel.TranslationLanguage =
-		requestedLanguage ?? context.into[0] ?? "en";
+		requestedLanguage ??
+		context.explanationLanguage ??
+		context.into[0] ??
+		"en";
 
 	const limit = yield* consumeSelectionLimit(
 		internal.rateLimits.consumeSelectionContext,
@@ -312,6 +347,8 @@ export const provideContext = action({
 	args: {
 		...selectionArgsValidator,
 		language: v.optional(translationLanguageValidator),
+		/** Escape hatch to bypass Tier-1 Guide short-circuit and ask Encyclopedia for cultural context. */
+		bypassGuideShortCircuit: v.optional(v.boolean()),
 	},
 	returns: selectionContextResultValidator,
 	handler: async (ctx, args): Promise<SelectionContextResult> => {

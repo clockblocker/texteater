@@ -9,6 +9,7 @@ import {
 	MAX_SELECTION_CHARS,
 	markSelectionInPassage,
 } from "../server/selectionTranslation";
+import { resolveExplanationLanguage } from "../shared/knowledge-preferences";
 import {
 	isSupportedTargetLanguage,
 	SCROLL_TARGET_LANGUAGE,
@@ -19,7 +20,16 @@ import {
 	supportedTargetLanguageValidator,
 	translationLanguageValidator,
 } from "./model/validators";
+import { matchCuratedGuideForSelection } from "./modules/notes/selectionGuideMatch";
 import { readableScroll } from "./scrollViews";
+
+const matchedSelectionGuideValidator = v.object({
+	guideId: v.string(),
+	title: v.string(),
+	oneLiner: v.string(),
+	body: v.string(),
+	locale: translationLanguageValidator,
+});
 
 const selectionContextResultValidator = v.union(
 	v.object({
@@ -27,6 +37,8 @@ const selectionContextResultValidator = v.union(
 		language: supportedTargetLanguageValidator,
 		markedPassage: v.string(),
 		into: v.array(translationLanguageValidator),
+		explanationLanguage: translationLanguageValidator,
+		matchedGuide: v.optional(matchedSelectionGuideValidator),
 		scrollTitle: v.optional(v.string()),
 		before: v.optional(v.string()),
 		after: v.optional(v.string()),
@@ -66,6 +78,8 @@ export const loadContext = internalQuery({
 		startOffset: v.number(),
 		endOffset: v.number(),
 		selectedText: v.string(),
+		requestedLanguage: v.optional(translationLanguageValidator),
+		skipGuideMatch: v.optional(v.boolean()),
 	},
 	returns: selectionContextResultValidator,
 	handler: async (
@@ -77,6 +91,8 @@ export const loadContext = internalQuery({
 			startOffset,
 			endOffset,
 			selectedText,
+			requestedLanguage,
+			skipGuideMatch,
 		},
 	) => {
 		assertIdentifier(visitorId, "visitorId");
@@ -203,12 +219,25 @@ export const loadContext = internalQuery({
 		});
 
 		const into = [...enabledTranslationLanguages(settings.translations)];
+		const explanationLanguage =
+			requestedLanguage ?? resolveExplanationLanguage(settings);
+		const matchedGuide = skipGuideMatch
+			? null
+			: await matchCuratedGuideForSelection(ctx, {
+					language,
+					selectedText: trimmed,
+					explanationLanguage,
+					sentenceId: firstSentence._id,
+					visitorId,
+				});
 		const scrollTitle = scroll.title?.trim() || undefined;
 		return {
 			kind: "Ready" as const,
 			language,
 			markedPassage,
 			into,
+			explanationLanguage,
+			...(matchedGuide ? { matchedGuide } : {}),
 			...(scrollTitle === undefined ? {} : { scrollTitle }),
 			...(neighbours?.before === undefined
 				? {}

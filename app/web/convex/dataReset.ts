@@ -86,6 +86,7 @@ export const resetTableNames = [
 	"surfaces",
 	"lemmas",
 	"pronounExplanations",
+	"explanationDemandSignals",
 	"ttsAudio",
 	"scrollProgress",
 	"sectionProgress",

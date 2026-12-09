@@ -34,8 +34,6 @@
  */
 
 export {
-	type GermanAdpositionCases,
-	type GermanAdpositionPosition,
 	germanAdpositionAllowedCases,
 	germanAdpositionEntry,
 	germanCircumpositions,

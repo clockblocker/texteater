@@ -1,7 +1,12 @@
 import { v } from "convex/values";
 import { resolveGuideCopy } from "../shared/guide-matcher";
 import type { GuideExample } from "../shared/guide-types";
-import { mutation, query } from "./_generated/server";
+import {
+	internalMutation,
+	internalQuery,
+	mutation,
+	query,
+} from "./_generated/server";
 import {
 	requireMutationActorId,
 	requireQueryActorId,
@@ -13,6 +18,11 @@ import {
 	loadVisitorExplanationLanguage,
 	loadVisitorGuideStatuses,
 } from "./modules/notes/guideProjection";
+import {
+	matchGuideForSentenceSegment,
+	matchGuidesForAttestation,
+	matchPhraseGuideId,
+} from "./modules/notes/selectionGuideMatch";
 
 const highlightRoleValidator = v.union(
 	v.literal("trigger"),
@@ -391,6 +401,150 @@ export const reopen = mutation({
 				lastSeenAt: now,
 			});
 		}
+		return null;
+	},
+});
+
+/**
+ * Curated Guide lookup for Cmd-click Explainer on a Reader Segment (ADR 0058).
+ * Returns `{ guideId }` when the clicked Segment (attested or unattested)
+ * matches a curated Authored Guide, or `null` otherwise.
+ */
+export const forSentenceSegment = query({
+	args: {
+		sentenceId: v.string(),
+		segmentIndex: v.number(),
+		visitorId: v.optional(v.string()),
+	},
+	returns: v.union(v.null(), v.object({ guideId: v.string() })),
+	handler: async (
+		ctx,
+		{ sentenceId: rawSentenceId, segmentIndex, visitorId },
+	) => {
+		await requireSignedInOrAnonymous(ctx);
+		const sentenceId = ctx.db.normalizeId("sentences", rawSentenceId);
+		if (!sentenceId) return null;
+		const sentence = await ctx.db.get(sentenceId);
+		if (!sentence) return null;
+		const scroll = await ctx.db.get(sentence.scrollId);
+		const language =
+			sentence.language && sentence.language !== "other"
+				? sentence.language
+				: (scroll?.language ?? "de");
+		const actorId =
+			visitorId !== undefined ||
+			(await ctx.auth.getUserIdentity()) !== null
+				? await requireQueryActorId(ctx, visitorId)
+				: undefined;
+		const explanationLanguage = await loadVisitorExplanationLanguage(
+			ctx,
+			actorId,
+		);
+		const guideId = await matchGuideForSentenceSegment(ctx, {
+			sentenceId,
+			segmentIndex,
+			language,
+			explanationLanguage,
+			visitorId: actorId,
+		});
+		return guideId ? { guideId } : null;
+	},
+});
+
+/** Prepares Tier-2b `explain.usage`: explanationLanguage, catalog summaries, and dismissed matching Guide IDs. */
+export const loadUsageExplainContext = internalQuery({
+	args: {
+		visitorId: v.string(),
+		language: v.string(),
+		surfacePattern: v.string(),
+		attestationId: v.optional(v.string()),
+	},
+	returns: v.object({
+		explanationLanguage: explanationLanguageValidator,
+		dismissedMatchingGuideIds: v.array(v.string()),
+		catalogGuides: v.array(
+			v.object({
+				guideId: v.string(),
+				title: v.string(),
+				oneLiner: v.string(),
+			}),
+		),
+	}),
+	handler: async (
+		ctx,
+		{ visitorId, language, surfacePattern, attestationId: rawAttId },
+	) => {
+		const catalog = convexAuthoredCatalogPort(ctx);
+		const [explanationLanguage, allGuides] = await Promise.all([
+			loadVisitorExplanationLanguage(ctx, visitorId),
+			catalog.guidesForLanguage(language),
+		]);
+		const catalogGuides = allGuides.map((guide) => {
+			const { copy } = resolveGuideCopy(guide, explanationLanguage);
+			return {
+				guideId: guide.id,
+				title: copy.title,
+				oneLiner: copy.oneLiner,
+			};
+		});
+
+		const dismissedIds = new Set<string>();
+		const attestationId = rawAttId
+			? ctx.db.normalizeId("attestations", rawAttId)
+			: null;
+		if (attestationId) {
+			const matched = await matchGuidesForAttestation(
+				ctx,
+				attestationId,
+				explanationLanguage,
+				visitorId,
+			);
+			for (const id of matched.dismissedGuideIds) dismissedIds.add(id);
+		} else {
+			const phraseId = matchPhraseGuideId(language, surfacePattern);
+			if (phraseId) {
+				const statuses = await loadVisitorGuideStatuses(
+					ctx,
+					visitorId,
+					[phraseId],
+				);
+				if (statuses.get(phraseId) === "Dismissed") {
+					dismissedIds.add(phraseId);
+				}
+			}
+		}
+
+		return {
+			explanationLanguage,
+			dismissedMatchingGuideIds: [...dismissedIds],
+			catalogGuides,
+		};
+	},
+});
+
+/** Logs demand telemetry for Tier-2b `explain.usage` to guide future Guide authoring (ADR 0058). */
+export const recordDemandSignal = internalMutation({
+	args: {
+		language: v.string(),
+		routeKey: v.optional(v.string()),
+		canonicalForm: v.optional(v.string()),
+		surfacePattern: v.string(),
+		explanationLanguage: explanationLanguageValidator,
+		hitGuideId: v.optional(v.string()),
+	},
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		await ctx.db.insert("explanationDemandSignals", {
+			language: args.language,
+			...(args.routeKey ? { routeKey: args.routeKey } : {}),
+			...(args.canonicalForm
+				? { canonicalForm: args.canonicalForm }
+				: {}),
+			surfacePattern: args.surfacePattern,
+			explanationLanguage: args.explanationLanguage,
+			...(args.hitGuideId ? { hitGuideId: args.hitGuideId } : {}),
+			createdAt: Date.now(),
+		});
 		return null;
 	},
 });

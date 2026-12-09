@@ -59,7 +59,7 @@ function stripEmojiVariation(value: string): string {
  * Kept separate from `shared/languages/de.ts` so hot resolution modules that
  * never run guide matching stay zero-byte unaffected.
  */
-export function germanExtraGuideTriggers(
+function germanExtraGuideTriggers(
 	input: GuideCandidateInput,
 ): readonly string[] {
 	const tags: string[] = [];

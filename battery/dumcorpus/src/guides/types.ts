@@ -2,20 +2,16 @@ import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
 
 /** Broad pedagogical category of an Authored Guide (ADR 0058). */
-export type GuideScope =
-	| "LexicalUsage"
-	| "Grammar"
-	| "Orthography"
-	| "Contrast";
+type GuideScope = "LexicalUsage" | "Grammar" | "Orthography" | "Contrast";
 
 /** CEFR-style learner level band. */
-export type GuideLevel = "A1" | "A2" | "B1" | "B2" | "C1";
+type GuideLevel = "A1" | "A2" | "B1" | "B2" | "C1";
 
 /** Per-L1 salience priority controlling promotion or suppression (ADR 0058). */
-export type GuidePriority = "High" | "Normal" | "Low" | "Suppress";
+type GuidePriority = "High" | "Normal" | "Low" | "Suppress";
 
 /** Which Note kinds a Guide anchor may surface on. */
-export type GuideNoteScope = "Reading" | "Surface" | "Attestation" | "Lemma";
+type GuideNoteScope = "Reading" | "Surface" | "Attestation" | "Lemma";
 
 /** Semantic highlight role inside a static GuideExample. */
 export type HighlightRole = "trigger" | "effect" | "contrast";
@@ -39,7 +35,7 @@ export type ExampleSegment = {
  * Semitic morphological callout rendered cleanly beside an unbroken cursive
  * word without splitting its Arabic/Hebrew spans (ADR 0058).
  */
-export type MorphHint =
+type MorphHint =
 	| {
 			readonly kind: "root";
 			readonly root: string;
@@ -86,13 +82,13 @@ export type AuthorGuideExample = {
 };
 
 /** One concise scannable beat inside a Guide Sheet (ADR 0058). */
-export type GuideBeat = {
+type GuideBeat = {
 	readonly heading: string;
 	readonly body: string;
 };
 
 /** Localized copy of a Guide in one Explanation Language (authored form). */
-export type AuthoredLocalizedGuideCopy = {
+type AuthoredLocalizedGuideCopy = {
 	readonly title: string;
 	readonly oneLiner: string;
 	readonly beats: readonly GuideBeat[];
@@ -110,7 +106,7 @@ export type CompiledLocalizedGuideCopy = {
 };
 
 /** Serializable feature value matcher evaluated by the isolate-safe matcher. */
-export type FeatureMatch =
+type FeatureMatch =
 	| string
 	| boolean
 	| null

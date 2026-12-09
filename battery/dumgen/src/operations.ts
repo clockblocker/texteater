@@ -16,8 +16,11 @@ import type {
 	Antecedent,
 	ExplainContextInput,
 	ExplainPronounInput,
+	ExplainUsageInput,
 	PassageContext,
+	UsageExplanation,
 } from "./explain/types.js";
+import { explainUsage } from "./explain/usage.js";
 import type { Jev } from "./jev-call.js";
 import { accumulateTranslations } from "./knowledge/accumulate.js";
 import { accumulateValency } from "./knowledge/accumulate-valency.js";
@@ -190,6 +193,16 @@ export const operations = {
 			input: ExplainContextInput,
 		): Effect.Effect<PassageContext, ModelFailure, Jev | Luna> =>
 			runOperation("explain.context", explainContext(input)),
+		/**
+		 * Tier-2b learner usage explanation (ADR 0058): resurfaces a dismissed
+		 * curated Guide at $0 with zero model calls when one matches; otherwise
+		 * asks Luna in `into` (`en`/`ru`) and validates any `linkedGuideId`
+		 * strictly against `catalogGuides`.
+		 */
+		usage: (
+			input: ExplainUsageInput,
+		): Effect.Effect<UsageExplanation, ModelFailure, Luna> =>
+			runOperation("explain.usage", explainUsage(input)),
 	},
 	knowledge: {
 		/**

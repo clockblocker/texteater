@@ -1,5 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
+import { explanationLanguageValidator } from "../coreValidators";
 
 /** A noun unit a pronoun refers to: its Sentence and its Segments there. */
 export const antecedentValidator = v.object({
@@ -46,4 +47,23 @@ export const explanationTables = {
 	})
 		.index("by_sentence_id_and_pronoun_key", ["sentenceId", "pronounKey"])
 		.index("by_scroll_id", ["scrollId"]),
+	/**
+	 * Demand telemetry logged when Tier-2b `explain.usage` runs on a pattern
+	 * (ADR 0058). High-frequency uncovered patterns guide future Authored Guide
+	 * authoring; rows are shared (not visitor-owned).
+	 */
+	explanationDemandSignals: defineTable({
+		language: v.string(),
+		routeKey: v.optional(v.string()),
+		canonicalForm: v.optional(v.string()),
+		surfacePattern: v.string(),
+		explanationLanguage: explanationLanguageValidator,
+		hitGuideId: v.optional(v.string()),
+		createdAt: v.number(),
+	})
+		.index("by_language_and_created_at", ["language", "createdAt"])
+		.index("by_language_and_surface_pattern", [
+			"language",
+			"surfacePattern",
+		]),
 };
