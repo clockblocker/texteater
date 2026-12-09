@@ -1,7 +1,9 @@
 import type * as Dumling from "dumling/types";
+import type * as Dumrel from "dumrel/types";
+import type { CompiledAuthoredGuide, GuideTriggerRow } from "./guide-types";
 import { sharedLanguageAdapter } from "./languages/registry";
 
-type AuthoredCatalogReading = {
+export type AuthoredCatalogReading = {
 	readonly readingKey: string;
 	readonly lemmaKey: string;
 	readonly language: string;
@@ -9,6 +11,8 @@ type AuthoredCatalogReading = {
 	readonly reading: unknown;
 	readonly lemma: unknown;
 	readonly knowledge: unknown;
+	readonly usageTip?: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	readonly seeGuideId?: string;
 };
 
 export type AuthoredFusionInput = {
@@ -55,9 +59,17 @@ type AuthoredGrammaticalAlternativeSummary = Omit<
 export type AuthoredCatalogPort = {
 	hasAuthoredReading(reading: unknown): Promise<boolean>;
 	authoredReading(reading: unknown): Promise<AuthoredCatalogReading | null>;
+	authoredReadingByKey?(
+		readingKey: string,
+	): Promise<AuthoredCatalogReading | null>;
 	selectAuthoredArticle(
 		reading: unknown,
 	): Promise<AuthoredCatalogReading | null>;
+	guideById(guideId: string): Promise<CompiledAuthoredGuide | null>;
+	guideTriggersByKey(triggerKey: string): Promise<readonly GuideTriggerRow[]>;
+	guidesForLanguage(
+		language: string,
+	): Promise<readonly CompiledAuthoredGuide[]>;
 	fusionOneLiner(
 		language: string,
 		fusion: AuthoredFusionInput,

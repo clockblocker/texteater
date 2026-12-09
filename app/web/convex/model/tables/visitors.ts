@@ -100,4 +100,26 @@ export const visitorTables = {
 			"segmentId",
 		])
 		.index("by_visitor_id_and_reading_id", ["visitorId", "readingId"]),
+
+	/**
+	 * Per-Visitor Authored Guide mastery state (ADR 0058): tracks seen count
+	 * (Same-Scroll-Burn-proof via `lastSeenScrollId`) and explicit "Got it ✓"
+	 * dismissal or reopening.
+	 */
+	visitorGuideStates: defineTable({
+		visitorId: v.string(),
+		guideId: v.string(),
+		status: v.union(
+			v.literal("Seen"),
+			v.literal("Dismissed"),
+			v.literal("Reopened"),
+		),
+		seenCount: v.number(),
+		firstSeenAt: v.number(),
+		lastSeenAt: v.number(),
+		dismissedAt: v.optional(v.number()),
+		lastSeenScrollId: v.optional(v.id("scrolls")),
+	})
+		.index("by_visitor_id_and_guide_id", ["visitorId", "guideId"])
+		.index("by_visitor_id", ["visitorId"]),
 };

@@ -24,6 +24,7 @@ const FORBIDDEN_INPUTS = [
 	/battery\/promptsmith\//,
 	/\/dumgen\/(?:dist|src)\//,
 	/\/dumcorpus\/(?:dist|src)\/inventories\b/,
+	/\/dumcorpus\/(?:dist|src)\/guides\b/,
 	/\/zod\//,
 	/node_modules\/better-auth\//,
 	/node_modules\/@convex-dev\/better-auth\//,

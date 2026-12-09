@@ -1,11 +1,4 @@
 import { v } from "convex/values";
-import type * as Dumling from "dumling/types";
-import { readingIdentityKey } from "../../../server/linguisticIdentity";
-import {
-	type AuthoredCatalogPort,
-	grammaticalComponentKey,
-} from "../../../shared/authored-catalog";
-import { SUBJECT_EXPLETIVE_ES_COMPONENT_KEY } from "../../../shared/languages/de";
 import { reflexiveSlotOf } from "../../../shared/reflexive-slot";
 import {
 	isSupportedTargetLanguage,
@@ -35,6 +28,10 @@ import {
 } from "../../model/presentedDumling";
 import { formationsValidator, loadFormations } from "./breakdown";
 import {
+	loadVisitorExplanationLanguage,
+	projectedGuideCueValidator,
+} from "./guideProjection";
+import {
 	collatorFor,
 	createReadingOwnerLoader,
 	encodePhasedCursor,
@@ -54,6 +51,13 @@ import {
 	loadParticipialAdjectives,
 	participialAdjectiveValidator,
 } from "./relations";
+import {
+	loadAttestationGuideField,
+	loadAuxiliaryDrillDowns,
+	loadExpletiveDrillDown,
+	loadLemmaGuideField,
+	loadSurfaceGuideField,
+} from "./routeNoteGuides";
 import {
 	occurrenceSourceFields,
 	projectOccurrenceSource,
@@ -97,6 +101,8 @@ const attestationRouteNoteValidator = v.object({
 	presented: presentedAttestationValidator,
 	surfaceTarget: surfaceTargetValidator,
 	expletiveDrillDown: v.optional(grammaticalDrillDownValidator),
+	auxiliaryDrillDowns: v.optional(v.array(grammaticalDrillDownValidator)),
+	guides: v.optional(v.array(projectedGuideCueValidator)),
 	reading: v.object({
 		/** A Foreign Reading has none (ADR 0045). */
 		emojiDescription: v.optional(v.string()),
@@ -147,6 +153,7 @@ const surfaceRouteNoteValidator = v.object({
 	),
 	continueCursor: v.string(),
 	isDone: v.boolean(),
+	guides: v.optional(v.array(projectedGuideCueValidator)),
 });
 
 const lemmaRouteConnectionValidator = v.object({
@@ -165,6 +172,7 @@ const lemmaRouteNoteValidator = v.object({
 	participialAdjectives: v.array(participialAdjectiveValidator),
 	/** The stored words built on this Lemma (ADR 0050); only the first page loads them. */
 	formations: formationsValidator,
+	guides: v.optional(v.array(projectedGuideCueValidator)),
 	connections: v.object({
 		surfaces: v.array(surfaceRouteConnectionValidator),
 		readings: v.array(
@@ -222,9 +230,10 @@ export async function loadRouteNote(
 			contextCursor,
 			target.activeAnalysisKey,
 			target.activeReadingId,
+			visitorId,
 		);
 	}
-	return loadLemmaRouteNote(ctx, target.lemmaId, contextCursor);
+	return loadLemmaRouteNote(ctx, target.lemmaId, contextCursor, visitorId);
 }
 
 async function loadAttestationRouteNote(
@@ -248,34 +257,50 @@ async function loadAttestationRouteNote(
 	]);
 	if (!scroll) return null;
 	const catalog = convexAuthoredCatalogPort(ctx);
-	const [source, presented, expletive, expletiveDrillDown] =
-		await Promise.all([
-			projectOccurrenceSource(
-				ctx,
-				{
-					attestationId: occurrence.attestation._id,
-					sentence: occurrence.sentence,
-					scroll,
-					memberSegmentIndices: occurrence.memberSegmentIndices,
-				},
-				visitorId,
-			),
-			presentParsedAttestation(occurrence.publicAttestation, catalog),
-			loadExpletiveSlot(ctx, {
-				readingId: occurrence.reading._id,
-				lemmaId: occurrence.lemma._id,
-				language,
-				kind: occurrence.lemma.kind,
-				canonicalForm: occurrence.lemma.canonicalForm,
-				valency,
-			}),
-			loadExpletiveDrillDown(
-				ctx,
-				occurrence.publicAttestation.surface,
-				catalog,
-			),
-		]);
+	const [
+		source,
+		presented,
+		expletive,
+		expletiveDrillDown,
+		auxiliaryDrillDowns,
+		explanationLanguage,
+	] = await Promise.all([
+		projectOccurrenceSource(
+			ctx,
+			{
+				attestationId: occurrence.attestation._id,
+				sentence: occurrence.sentence,
+				scroll,
+				memberSegmentIndices: occurrence.memberSegmentIndices,
+			},
+			visitorId,
+		),
+		presentParsedAttestation(occurrence.publicAttestation, catalog),
+		loadExpletiveSlot(ctx, {
+			readingId: occurrence.reading._id,
+			lemmaId: occurrence.lemma._id,
+			language,
+			kind: occurrence.lemma.kind,
+			canonicalForm: occurrence.lemma.canonicalForm,
+			valency,
+		}),
+		loadExpletiveDrillDown(
+			ctx,
+			occurrence.publicAttestation.surface,
+			catalog,
+		),
+		loadAuxiliaryDrillDowns(ctx, occurrence.publicAttestation),
+		loadVisitorExplanationLanguage(ctx, visitorId),
+	]);
 	if (!source) return null;
+	const guideField = await loadAttestationGuideField(ctx, {
+		language,
+		explanationLanguage,
+		readingEmojiDescription: occurrence.reading.emojiDescription,
+		presented,
+		valency,
+		visitorId,
+	});
 	return {
 		kind: "Attestation" as const,
 		target: {
@@ -290,6 +315,8 @@ async function loadAttestationRouteNote(
 			normalizedSurface: occurrence.surface.normalizedSurface,
 		},
 		...(expletiveDrillDown ? { expletiveDrillDown } : {}),
+		...(auxiliaryDrillDowns.length > 0 ? { auxiliaryDrillDowns } : {}),
+		...guideField,
 		reading: {
 			emojiDescription: occurrence.reading.emojiDescription,
 			reflexive: reflexiveSlotOf(
@@ -307,35 +334,6 @@ async function loadAttestationRouteNote(
 	};
 }
 
-async function loadExpletiveDrillDown(
-	ctx: QueryCtx,
-	surface: Dumling.Surface,
-	catalog: AuthoredCatalogPort,
-) {
-	if (
-		grammaticalComponentKey(surface) !== SUBJECT_EXPLETIVE_ES_COMPONENT_KEY
-	) {
-		return undefined;
-	}
-	const derived = await catalog.deriveGrammaticalComponent(surface);
-	if (derived?.reading.lemma.kind !== "PRON") return undefined;
-	const readingKey = readingIdentityKey(derived.reading);
-	const stored = await ctx.db
-		.query("readings")
-		.withIndex("by_reading_key", (q) => q.eq("readingKey", readingKey))
-		.unique();
-	if (!stored) return undefined;
-	return {
-		canonicalForm: derived.reading.lemma.canonicalForm,
-		emojiDescription:
-			stored.emojiDescription ?? derived.reading.emojiDescription,
-		target: {
-			kind: "Reading" as const,
-			readingId: stored._id,
-		},
-	};
-}
-
 async function loadSurfaceRouteNote(
 	ctx: QueryCtx,
 	language: SupportedTargetLanguage,
@@ -343,6 +341,7 @@ async function loadSurfaceRouteNote(
 	contextCursor?: string,
 	activeAnalysisKey?: Id<"surfaces">,
 	activeReadingId?: Id<"readings">,
+	visitorId?: string,
 ) {
 	const [page, activeSurface, activeReadingDoc] = await Promise.all([
 		ctx.db
@@ -437,6 +436,18 @@ async function loadSurfaceRouteNote(
 					valency: activeValency,
 				}
 			: null;
+	const primaryAnalysis =
+		(activeAnalysisKey !== undefined
+			? sortedAnalyses.find(
+					(item) => item.analysisKey === activeAnalysisKey,
+				)
+			: undefined) ?? sortedAnalyses[0];
+	const guideField = await loadSurfaceGuideField(ctx, {
+		language,
+		primaryPresented: primaryAnalysis?.presented,
+		activeReading,
+		visitorId,
+	});
 	return {
 		kind: "Surface" as const,
 		target: { kind: "Surface" as const, language, normalizedSurface },
@@ -444,6 +455,7 @@ async function loadSurfaceRouteNote(
 		activeReading,
 		continueCursor: page.continueCursor,
 		isDone: page.isDone,
+		...guideField,
 	};
 }
 
@@ -451,6 +463,7 @@ async function loadLemmaRouteNote(
 	ctx: QueryCtx,
 	lemmaId: Id<"lemmas">,
 	contextCursor?: string,
+	visitorId?: string,
 ) {
 	const lemma = await ctx.db.get(lemmaId);
 	if (!lemma || !isUnitReadingFamily(lemma.family)) return null;
@@ -608,15 +621,24 @@ async function loadLemmaRouteNote(
 			),
 		]);
 
+	const presentedLemma = presentLemma(lemmaValue(lemma));
+	const guideField = await loadLemmaGuideField(
+		ctx,
+		lemma.language,
+		presentedLemma,
+		visitorId,
+	);
+
 	return {
 		kind: "Lemma" as const,
 		target: {
 			kind: "Lemma" as const,
 			lemmaId: lemma._id,
 		},
-		presented: presentLemma(lemmaValue(lemma)),
+		presented: presentedLemma,
 		participialAdjectives,
 		formations,
+		...guideField,
 		connections: {
 			surfaces: surfaces.flatMap((surface) =>
 				isSupportedTargetLanguage(surface.language) &&

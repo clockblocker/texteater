@@ -6,6 +6,8 @@ import {
 	authoredCatalogComponentRowValidator,
 	authoredCatalogDataTableNames,
 	authoredCatalogFusionRowValidator,
+	authoredCatalogGuideRowValidator,
+	authoredCatalogGuideTriggerRowValidator,
 	authoredCatalogReadingRowValidator,
 	authoredCatalogShorthandRowValidator,
 } from "./model/tables/authoredCatalog";
@@ -109,6 +111,34 @@ export const insertAlternativesBatch = internalMutation({
 		await Promise.all(
 			rows.map((row) =>
 				ctx.db.insert("authoredCatalogAlternatives", row),
+			),
+		);
+		return null;
+	},
+});
+
+export const insertGuidesBatch = internalMutation({
+	args: {
+		rows: v.array(authoredCatalogGuideRowValidator),
+	},
+	returns: v.null(),
+	handler: async (ctx, { rows }) => {
+		await Promise.all(
+			rows.map((row) => ctx.db.insert("authoredCatalogGuides", row)),
+		);
+		return null;
+	},
+});
+
+export const insertGuideTriggersBatch = internalMutation({
+	args: {
+		rows: v.array(authoredCatalogGuideTriggerRowValidator),
+	},
+	returns: v.null(),
+	handler: async (ctx, { rows }) => {
+		await Promise.all(
+			rows.map((row) =>
+				ctx.db.insert("authoredCatalogGuideTriggers", row),
 			),
 		);
 		return null;

@@ -110,6 +110,27 @@ export const renderDefaultAttestationRoutes = (({
 						</LinkButton>
 					</li>
 				) : null}
+				{(noteData.auxiliaryDrillDowns ?? []).map((aux) => (
+					<li
+						key={`${aux.canonicalForm}:${aux.emojiDescription}`}
+						data-slot="auxiliary-drill-down"
+					>
+						<LinkButton
+							onClick={() =>
+								PresentationCapabilities.follow(aux.target)
+							}
+						>
+							<RouteMark hop="leadsTo" />
+							<span
+								aria-hidden="true"
+								className="me-[0.35em] text-ink"
+							>
+								{aux.emojiDescription}
+							</span>
+							<bdi>{aux.canonicalForm}</bdi>
+						</LinkButton>
+					</li>
+				))}
 			</NoteList>
 		</NoteSection>
 	);

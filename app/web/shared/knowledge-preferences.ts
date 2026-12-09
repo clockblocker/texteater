@@ -19,7 +19,22 @@ export type KnowledgePreferences = {
 	definition: boolean;
 	translations: { en: boolean; ru: boolean };
 	semanticRelations: { [relation: string]: boolean };
+	/** Preferred language for Authored Guides, Usage Tips, and on-demand explanations (ADR 0058). */
+	explanationLanguage?: Dumrel.TranslationLanguage;
 };
+
+/** Resolves the Visitor's Explanation Language, defaulting from enabled translation languages. */
+export function resolveExplanationLanguage(
+	preferences: Pick<
+		KnowledgePreferences,
+		"explanationLanguage" | "translations"
+	>,
+): Dumrel.TranslationLanguage {
+	if (preferences.explanationLanguage) return preferences.explanationLanguage;
+	if (preferences.translations.en) return "en";
+	if (preferences.translations.ru) return "ru";
+	return "en";
+}
 /** The stored relation whose preference governs a projected inverse. */
 export function relationPreference(
 	relation: Dumrel.SemanticRelation,

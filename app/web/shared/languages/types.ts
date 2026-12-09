@@ -1,5 +1,6 @@
 import type * as Dumling from "dumling/types";
 import type { GrammaticalGender } from "../grammatical-gender";
+import type { GuideCandidateInput } from "../guide-types";
 import type { SupportedTargetLanguage } from "../supported-target-language";
 
 /**
@@ -63,6 +64,14 @@ export type SharedLanguageAdapter<
 		readonly passive: boolean;
 		readonly voice?: string;
 	} | null;
+	/**
+	 * Optional isolate-safe language-specific Authored Guide trigger emitter
+	 * (ADR 0058). Emits `tag:<lang>:*` keys from Surface/Attestation/Lemma
+	 * fields without importing `dumcorpus/inventories` or `dumcorpus/guides`.
+	 */
+	readonly extraGuideTriggers?: (
+		input: GuideCandidateInput,
+	) => readonly string[];
 };
 
 export function defineSharedLanguageAdapter<

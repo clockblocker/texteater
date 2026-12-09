@@ -77,6 +77,7 @@ export const resetTableNames = [
 	"shadows",
 	"attestations",
 	"visitorEncounters",
+	"visitorGuideStates",
 	"ownedSurfaces",
 	"readingEntries",
 	"semanticRelationEdges",

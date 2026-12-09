@@ -66,6 +66,11 @@ const presentedShorthandValidator = v.object({
 	formula: v.string(),
 });
 
+const presentedAuxiliaryEvidenceValidator = v.object({
+	canonicalForm: v.string(),
+	emojiDescription: v.string(),
+});
+
 export const presentedAttestationValidator = v.object({
 	members: v.array(attestationMemberValidator),
 	/** Members realizing a valency marker, such as a governed preposition. */
@@ -75,6 +80,8 @@ export const presentedAttestationValidator = v.object({
 	fusions: v.array(presentedFusionValidator),
 	/** Attested subject expletive member (`es` / `'s`), when present on the occurrence. */
 	expletiveEvidence: v.optional(attestationMemberValidator),
+	/** Realized German auxiliary Reading evidence (`werden 💭`, `haben 📌`, etc., #1415). */
+	auxiliaryEvidence: v.optional(v.array(presentedAuxiliaryEvidenceValidator)),
 	/** Structural expansions of any `Shorthand` members (`'ne = eine`, `z.B. = zum Beispiel`). */
 	shorthands: v.optional(v.array(presentedShorthandValidator)),
 });
@@ -158,6 +165,20 @@ export async function presentParsedAttestation(
 		rawExpletive !== null && rawExpletive !== undefined
 			? cloneAttestationMember(rawExpletive)
 			: undefined;
+	const rawAuxiliaries =
+		"auxiliaryEvidence" in attestation &&
+		Array.isArray(attestation.auxiliaryEvidence)
+			? (attestation.auxiliaryEvidence as readonly {
+					readonly canonicalForm: string;
+					readonly emojiDescription: string;
+				}[])
+			: [];
+	const auxiliaryEvidence = rawAuxiliaries.map(
+		({ canonicalForm, emojiDescription }) => ({
+			canonicalForm,
+			emojiDescription,
+		}),
+	);
 	const [fusions, shorthands] = await Promise.all([
 		reachedFusions(attestation, catalog),
 		reachedShorthands(attestation, catalog),
@@ -169,6 +190,7 @@ export async function presentParsedAttestation(
 		surface: presentParsedSurface(attestation.surface),
 		fusions,
 		...(expletiveEvidence !== undefined ? { expletiveEvidence } : {}),
+		...(auxiliaryEvidence.length > 0 ? { auxiliaryEvidence } : {}),
 		...(shorthands.length > 0 ? { shorthands } : {}),
 	};
 }

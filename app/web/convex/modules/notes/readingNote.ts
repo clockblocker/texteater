@@ -1,6 +1,5 @@
 import { isRecord, type Prettify } from "common-utils";
 import { type Infer, v } from "convex/values";
-import { reflexiveMarker } from "dumcorpus/runtime";
 import { normalizeForm } from "dumling";
 import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
@@ -9,14 +8,15 @@ import {
 	breakdownConstituentsOf,
 	isPhrasemeFamily,
 } from "../../../server/breakdownSentence";
-import { readingIdentityKey } from "../../../server/linguisticIdentity";
 import type { ExpletiveSlot } from "../../../shared/expletive-slot";
-import { reflexiveSlotOf } from "../../../shared/reflexive-slot";
 import type { SupportedTargetLanguage } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { findBreakdownText } from "../../model/breakdownTexts";
-import { structuralShadowAspectValidator } from "../../model/coreValidators";
+import {
+	explanationLanguageValidator,
+	structuralShadowAspectValidator,
+} from "../../model/coreValidators";
 import { findDefinitionText } from "../../model/definitionTexts";
 import {
 	parseStoredShadowDescriptor,
@@ -31,6 +31,10 @@ import {
 	sentenceViewValidator,
 } from "../scroll/sentenceView";
 import { breakdownViewValidator, loadBreakdownView } from "./breakdown";
+import {
+	projectedGuideCueValidator,
+	projectedUsageTipValidator,
+} from "./guideProjection";
 import { memoized } from "./noteHelpers";
 import {
 	pendingRelationProjectionValidator,
@@ -43,6 +47,11 @@ import {
 } from "./projections";
 import { expletiveSlotValidator, loadExpletiveSlot } from "./readingExpletive";
 import { readingKnowledgeValidator } from "./readingKnowledgeValidator";
+import {
+	formatGuideProjectionFields,
+	loadReadingGuidesAndTip,
+	loadReflexiveDrillDown,
+} from "./readingNoteGuides";
 import {
 	encounterSummaryValidator,
 	finalizeSourceContextPage,
@@ -166,6 +175,12 @@ export const readingNoteValidator = v.object({
 	sourceContexts: sourceContextPageValidator,
 	/** How many times and across how many Scrolls this Visitor met this Reading. */
 	encounterSummary: v.optional(encounterSummaryValidator),
+	/** Visitor's resolved Explanation Language for Guide and Usage Tip copy (ADR 0058). */
+	explanationLanguage: v.optional(explanationLanguageValidator),
+	/** Layer-2a closed-class Usage Tip on reviewed AuthoredMembers (ADR 0058). */
+	usageTip: v.optional(projectedUsageTipValidator),
+	/** Layer-2b matched Authored Guides for this Reading & active Deck context (ADR 0058). */
+	guides: v.optional(v.array(projectedGuideCueValidator)),
 });
 
 async function loadUnitReading(ctx: QueryCtx, readingIdValue: string) {
@@ -183,6 +198,10 @@ export async function loadUnitReadingNote(
 	ctx: QueryCtx,
 	readingIdValue: string,
 	visitorId: string,
+	activeContext?: {
+		readonly activeSurfaceId?: Id<"surfaces">;
+		readonly activeAttestationId?: Id<"attestations">;
+	},
 ) {
 	const unit = await loadUnitReading(ctx, readingIdValue);
 	if (!unit) return null;
@@ -306,6 +325,7 @@ export async function loadUnitReadingNote(
 		attempts,
 		expletive,
 		reflexiveDrillDown,
+		guideProjection,
 	] = await Promise.all([
 		loadSourceLinks(
 			ctx,
@@ -345,6 +365,14 @@ export async function loadUnitReadingNote(
 			knowledge.valency,
 			reading.emojiDescription,
 		),
+		loadReadingGuidesAndTip(ctx, {
+			reading,
+			lemma,
+			readingValue,
+			valency: knowledge.valency,
+			visitorId,
+			activeContext,
+		}),
 	]);
 	const sourceContexts = finalizeSourceContextPage(
 		preparedSourceContexts,
@@ -411,60 +439,7 @@ export async function loadUnitReadingNote(
 		...optionalEncounterSummary(visitorHistory.encounterSummary),
 		...optionalExpletiveSlot(expletive),
 		...(reflexiveDrillDown ? { reflexiveDrillDown } : {}),
-	};
-}
-
-let cachedGermanReflexiveReadingKey: string | undefined;
-
-function germanReflexiveReadingKey(): string {
-	cachedGermanReflexiveReadingKey ??= readingIdentityKey({
-		unitKind: "Reading",
-		emojiDescription: reflexiveMarker,
-		lemma: {
-			unitKind: "Lemma",
-			language: "de",
-			family: "Lexeme",
-			kind: "PRON",
-			canonicalForm: "sich",
-			coreFeatures: {
-				person: null,
-				polite: null,
-				poss: null,
-				pronType: "Prs",
-				case: null,
-				number: null,
-				gender: null,
-			},
-		},
-	});
-	return cachedGermanReflexiveReadingKey;
-}
-
-async function loadReflexiveDrillDown(
-	ctx: QueryCtx,
-	ownerReadingKey: string,
-	language: string,
-	valency: Dumrel.ReadingKnowledge["valency"],
-	emojiDescription?: string,
-) {
-	if (language !== "de") return undefined;
-	if (reflexiveSlotOf(valency, emojiDescription, language) === null) {
-		return undefined;
-	}
-	const targetKey = germanReflexiveReadingKey();
-	if (ownerReadingKey === targetKey) return undefined;
-	const stored = await ctx.db
-		.query("readings")
-		.withIndex("by_reading_key", (q) => q.eq("readingKey", targetKey))
-		.unique();
-	if (!stored) return undefined;
-	return {
-		canonicalForm: "sich",
-		emojiDescription: stored.emojiDescription ?? reflexiveMarker,
-		target: {
-			kind: "Reading" as const,
-			readingId: stored._id,
-		},
+		...formatGuideProjectionFields(guideProjection),
 	};
 }
 

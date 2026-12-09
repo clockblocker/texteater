@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { canonicalJson } from "common-utils";
+import { authoredGuides } from "dumcorpus/guides";
 import {
 	authoredComponent,
 	authoredMembers,
@@ -14,6 +15,7 @@ import {
 	selectGrammaticalAlternatives,
 } from "dumcorpus/inventories";
 import type * as Dumling from "dumling/types";
+import type * as Dumrel from "dumrel/types";
 import {
 	type AuthoredGrammaticalAlternative,
 	type AuthoredShorthandKind,
@@ -21,6 +23,10 @@ import {
 	normalizeFusionForm,
 	normalizeShorthandForm,
 } from "../shared/authored-catalog";
+import type {
+	CompiledAuthoredGuide,
+	GuideTriggerRow,
+} from "../shared/guide-types";
 import {
 	definiteArticleComponentKey,
 	SUBJECT_EXPLETIVE_ES_COMPONENT_KEY,
@@ -35,6 +41,8 @@ type AuthoredCatalogReadingRow = {
 	readonly reading: unknown;
 	readonly lemma: unknown;
 	readonly knowledge: unknown;
+	readonly usageTip?: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	readonly seeGuideId?: string;
 };
 
 type AuthoredCatalogFusionRow = {
@@ -73,6 +81,8 @@ export type AuthoredCatalogSnapshot = {
 	readonly shorthands: readonly AuthoredCatalogShorthandRow[];
 	readonly components: readonly AuthoredCatalogComponentRow[];
 	readonly alternatives: readonly AuthoredCatalogAlternativeRow[];
+	readonly guides: readonly CompiledAuthoredGuide[];
+	readonly guideTriggers: readonly GuideTriggerRow[];
 };
 
 const DEFINITE_ARTICLE_FORMS = new Set([
@@ -241,6 +251,8 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 			reading: member.reading,
 			lemma: member.lemma,
 			knowledge: member.knowledge,
+			...(member.usageTip ? { usageTip: member.usageTip } : {}),
+			...(member.seeGuideId ? { seeGuideId: member.seeGuideId } : {}),
 		});
 
 		const route = {
@@ -329,6 +341,23 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 		),
 	);
 
+	const guides: CompiledAuthoredGuide[] = [...authoredGuides].sort((a, b) =>
+		a.id.localeCompare(b.id),
+	);
+	const guideTriggers: GuideTriggerRow[] = guides.flatMap((guide) =>
+		guide.anchors.map((anchor) => ({
+			triggerKey: anchor.triggerKey,
+			guideId: guide.id,
+			language: guide.language,
+			noteScopes: anchor.noteScopes,
+			...(anchor.surfaceOnFront ? { surfaceOnFront: true } : {}),
+			...(anchor.priority !== undefined
+				? { priority: anchor.priority }
+				: {}),
+			...(anchor.where !== undefined ? { where: anchor.where } : {}),
+		})),
+	);
+
 	const closedRoutes = [...closedRouteSet].sort();
 	const components = [...componentByKey.values()].sort((a, b) =>
 		a.componentKey.localeCompare(b.componentKey),
@@ -340,6 +369,8 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 		shorthands,
 		components,
 		alternatives,
+		guides,
+		guideTriggers,
 	};
 	const contentHash = createHash("sha256")
 		.update(canonicalJson(payload))
