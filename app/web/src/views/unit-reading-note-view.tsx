@@ -173,7 +173,7 @@ function ReadingNoteContainer({
 		},
 		[requestPronounExplain],
 	);
-	const definitionSelection = useSegmentSelection(visitorId);
+	const segmentSelection = useSegmentSelection(visitorId);
 	const convex = useConvex();
 	const updatePersonalAnnotation = useMutation(
 		api.personalAnnotations.update,
@@ -273,14 +273,18 @@ function ReadingNoteContainer({
 				: null,
 			save: savePersonalAnnotation,
 		},
-		// Only a Sheet reads the definition as a Sentence; a Card keeps prose.
+		// Only a Sheet reads the definition or phraseme breakdown as a Sentence; a Card keeps prose/links.
 		...(presentation === "Sheet"
 			? {
 					definition: {
-						selectedSegmentKey:
-							definitionSelection.selectedSegmentKey,
-						error: definitionSelection.error,
-						selectSegment: definitionSelection.select,
+						selectedSegmentKey: segmentSelection.selectedSegmentKey,
+						error: segmentSelection.error,
+						selectSegment: segmentSelection.select,
+					},
+					breakdown: {
+						selectedSegmentKey: segmentSelection.selectedSegmentKey,
+						error: segmentSelection.error,
+						selectSegment: segmentSelection.select,
 					},
 				}
 			: { explainPronoun }),

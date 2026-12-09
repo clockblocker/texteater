@@ -41,6 +41,12 @@ export type ReadingPresentationCapabilities = {
 	 * like the reader's. Only a Sheet offers this; a Card leaves it undefined.
 	 */
 	readonly definition?: DefinitionCapabilities;
+	/**
+	 * Makes a phraseme Breakdown block read like a Sentence: its Constituents
+	 * select like the reader's and resolve in the phraseme's context. Only a
+	 * Sheet offers this; a Card leaves it undefined.
+	 */
+	readonly breakdown?: DefinitionCapabilities;
 	/** Triggers sticky pronoun pen marks in the open reader for one quoted occurrence. */
 	readonly explainPronoun?: (target: PronounExplainTarget) => void;
 	readonly follow: (

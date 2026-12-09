@@ -70,6 +70,7 @@ export const resetTableNames = [
 	"structuralShadowReferences",
 	"knowledgeChanges",
 	"definitionTexts",
+	"breakdownTexts",
 	"accumulatedKnowledge",
 	"pendingSemanticRelations",
 	"shadows",

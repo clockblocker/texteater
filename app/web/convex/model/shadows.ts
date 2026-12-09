@@ -11,6 +11,7 @@ import {
 } from "../../shared/supported-target-language";
 import type { Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { syncBreakdownText } from "./breakdownTexts";
 import { syncDefinitionText } from "./definitionTexts";
 import { isLemmaRoute } from "./lemmaRoutes";
 import type { StructuralShadowAspect } from "./validators";
@@ -523,6 +524,7 @@ export async function replaceAccumulatedKnowledge(
 			? { inspectRequestId: options.inspectRequestId }
 			: undefined,
 	);
+	await syncBreakdownText(ctx, ownerReadingKey, content);
 	const sourceLemmaKey = sourceLemmaKeyOf(content);
 	if (existing) {
 		// Coverage evidence outlives the content it was recorded beside.

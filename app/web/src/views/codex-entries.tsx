@@ -451,7 +451,7 @@ export function CodexEntryList({
 	readonly showLanguage?: boolean;
 }) {
 	return (
-		<ul className="divide-y divide-hairline">
+		<ul data-slot="codex-list">
 			{entries.map((entry) => (
 				<LibraryEntryRow
 					key={entryKey(entry)}
@@ -541,7 +541,7 @@ export function CodexTocList({
 			: "grid-cols-[1.75rem_minmax(0,1fr)]";
 
 	return (
-		<ol className="divide-y divide-hairline border-t border-hairline">
+		<ol data-slot="codex-list">
 			{entries.map((entry, index) => {
 				const id = entryKey(entry);
 				const isActive = activeEntryId === id;
@@ -561,7 +561,7 @@ export function CodexTocList({
 						: "mt-0.5 flex h-5 items-center font-mono text-xs tabular-nums text-ink-faint before:content-[attr(data-index)]";
 
 				return (
-					<li key={id}>
+					<li key={id} className="py-0.5 first:pt-0">
 						<button
 							type="button"
 							data-codex-entry={entry.kind}
@@ -573,7 +573,7 @@ export function CodexTocList({
 							}
 							data-current={isActive || undefined}
 							onClick={() => onOpen(entry)}
-							className={`group relative -mx-3 my-0.5 grid w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation ${gridColsClass} items-start gap-x-2.5 rounded-xl px-3 py-3.5 text-start transition-[background-color,transform] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-raised/70 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised/55 ${
+							className={`group relative -mx-3 grid w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation ${gridColsClass} items-start gap-x-2.5 rounded-xl px-3 py-3.5 text-start transition-[background-color,transform] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-raised/70 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised/55 ${
 								isActive ? "bg-raised/30" : ""
 							}`}
 						>

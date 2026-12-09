@@ -8,7 +8,7 @@ import { paragraph, rules } from "./registry.js";
 // options to them.
 
 const caseNames = {
-	Nom: "Nominative, as a subject or a predicate noun",
+	Nom: "Nominative, as a subject, a predicate noun, or a standalone phrase with no verb or preposition",
 	Acc: "Accusative, as a direct object or after a preposition that takes it",
 	Dat: "Dative, as an indirect object or after a preposition that takes it",
 	Gen: "Genitive, as a possessor or after a preposition that takes it",

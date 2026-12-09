@@ -21,29 +21,44 @@ import {
 import { loadReflexiveSlot, reflexiveSlotValidator } from "./readingReflexive";
 import { unitReadingEmojiDescription } from "./unitReadingFamilies";
 
-/** Where a source Sentence lives: a Visitor-submitted Scroll or one Reading's Definition. */
+const readingOriginFields = {
+	readingId: v.id("readings"),
+	emojiDescription: v.string(),
+	canonicalForm: v.string(),
+	/** The owning Reading's Reflexive Slot, for its Citation (ADR 0052). */
+	reflexive: reflexiveSlotValidator,
+};
+
+/** Where a source Sentence lives: a Visitor-submitted Scroll, a Reading's Definition, or a phraseme's Breakdown. */
 const sourceOriginValidator = v.union(
 	v.object({ kind: v.literal("Scroll") }),
 	v.object({
 		kind: v.literal("Definition"),
-		readingId: v.id("readings"),
-		emojiDescription: v.string(),
-		canonicalForm: v.string(),
-		/** The defined Reading's Reflexive Slot, for its Citation (ADR 0052). */
-		reflexive: reflexiveSlotValidator,
+		...readingOriginFields,
+	}),
+	v.object({
+		kind: v.literal("Breakdown"),
+		...readingOriginFields,
 	}),
 );
 
 /**
- * The Scroll that shows the occurrence in place: a Visitor-submitted Scroll or a
- * Definition Text alike (tf-demo ADR 0005).
+ * The workspace destination that shows the occurrence in place: its Scroll for
+ * Visitor Scrolls and Definition Texts (tf-demo ADR 0005), or the owning
+ * phraseme's Reading Note for a Breakdown Text.
  */
-const sourceTargetValidator = v.object({
-	kind: v.literal("Scroll"),
-	scrollId: v.id("scrolls"),
-	focusAttestationId: v.id("attestations"),
-	title: v.string(),
-});
+const sourceTargetValidator = v.union(
+	v.object({
+		kind: v.literal("Scroll"),
+		scrollId: v.id("scrolls"),
+		focusAttestationId: v.id("attestations"),
+		title: v.string(),
+	}),
+	v.object({
+		kind: v.literal("Reading"),
+		readingId: v.id("readings"),
+	}),
+);
 
 const sourceSegmentValidator = v.object({
 	kind: segmentKindValidator,
@@ -74,21 +89,26 @@ function optionalSentenceId(sentenceId: Id<"sentences">): {
 export type SourceOrigin =
 	| { readonly kind: "Scroll" }
 	| {
-			readonly kind: "Definition";
+			readonly kind: "Definition" | "Breakdown";
 			readonly readingId: Id<"readings">;
 			readonly emojiDescription: string;
 			readonly canonicalForm: string;
 			readonly reflexive: ReflexiveSlot | null;
 	  };
 
-export type SourceTarget = SourceScrollTarget & {
-	readonly scrollId: Id<"scrolls">;
-	readonly focusAttestationId: Id<"attestations">;
-};
+export type SourceTarget =
+	| (SourceScrollTarget & {
+			readonly scrollId: Id<"scrolls">;
+			readonly focusAttestationId: Id<"attestations">;
+	  })
+	| {
+			readonly kind: "Reading";
+			readonly readingId: Id<"readings">;
+	  };
 
 /**
- * Names the Reading a Definition Text defines. Returns null when the Scroll is
- * a Definition Text whose Reading no longer exists, so the caller drops it.
+ * Names the Reading a hidden Definition or Breakdown Text belongs to. Returns
+ * null when the owning Reading no longer exists, so the caller drops it.
  */
 async function projectSourceOrigin(
 	ctx: QueryCtx,
@@ -105,7 +125,7 @@ async function projectSourceOrigin(
 	const lemma = await ctx.db.get(reading.lemmaId);
 	if (!lemma) return null;
 	return {
-		kind: "Definition",
+		kind: scroll.origin.kind,
 		readingId: reading._id,
 		emojiDescription: unitReadingEmojiDescription(reading),
 		canonicalForm: lemma.canonicalForm,
@@ -118,14 +138,18 @@ async function projectSourceOrigin(
 }
 
 /**
- * The workspace destination that shows this occurrence in place: its Scroll,
- * pushed as a Cover scrolled to the Sentence and titled as the Library
- * titles it, whether a Visitor submitted it or it holds a definition.
+ * The workspace destination that shows this occurrence in place: its Scroll
+ * for Visitor Scrolls and Definition Texts, or the owning phraseme Reading
+ * Note for a Breakdown Text.
  */
 function sourceTargetFor(
 	scroll: Doc<"scrolls">,
 	attestationId: Id<"attestations">,
+	origin: SourceOrigin,
 ): SourceTarget {
+	if (origin.kind === "Breakdown") {
+		return { kind: "Reading", readingId: origin.readingId };
+	}
 	return {
 		kind: "Scroll",
 		scrollId: scroll._id,
@@ -184,6 +208,6 @@ export async function projectOccurrenceSource(
 		),
 		memberSegmentIndices: [...occurrence.memberSegmentIndices],
 		origin,
-		target: sourceTargetFor(scroll, attestationId),
+		target: sourceTargetFor(scroll, attestationId, origin),
 	};
 }

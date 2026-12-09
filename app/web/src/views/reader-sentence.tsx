@@ -1,11 +1,5 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import type { FunctionReturnType } from "convex/server";
-import {
-	ReaderPlainSegment,
-	ReaderSegment,
-	type ReaderSegmentInteraction,
-	type ReaderSegmentTone,
-} from "lego";
+import { ReaderPlainSegment, ReaderSegment } from "lego";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 
 import { segmentKey } from "@/hooks/use-segment-selection";
@@ -25,8 +19,20 @@ import {
 	hoveredPronounInAtom,
 	stickyPronounInAtom,
 } from "@/views/pronoun-explainer-atoms";
-import type { api } from "../../convex/_generated/api";
-import { isPronounUnit } from "../../shared/pronoun-explanation";
+import {
+	combinedSegmentClass,
+	displayStateForSegment,
+	explainerSegmentClass,
+	fusedRuns,
+	isSegmentDisabled,
+	pronounTargetOf,
+	type SentenceSegmentView,
+	segmentAccessibleLabel,
+	segmentGroupAttr,
+	segmentGroups,
+	segmentInteraction,
+	segmentTone,
+} from "@/views/reader-sentence-segments";
 import {
 	isPlainSentence,
 	type ScrollLanguage,
@@ -34,50 +40,7 @@ import {
 import { dirOf } from "../../shared/text-direction";
 
 export type { LongPressScheduler };
-
-/** A stored Segment as a Visitor sees it in the reader. */
-type SentenceSegmentView = NonNullable<
-	FunctionReturnType<typeof api.scrollViews.get>
->["sentences"][number]["segments"][number];
-
-type SegmentDisplayState =
-	| "unknown-preview"
-	| "resolving"
-	| "unresolved"
-	| "unresolved-preview"
-	| "failed"
-	| "failed-preview"
-	| "known-preview"
-	| "selected"
-	| "retained";
-
-function isSegmentDisabled(
-	segment: SentenceSegmentView,
-	plain: boolean,
-	explaining: boolean,
-	target: ExplainerTarget | null,
-): boolean {
-	if (plain) return true;
-	if (explaining && target) return false;
-	return (
-		segment.resolutionState === "Active" ||
-		segment.resolutionState === "PermanentFailure"
-	);
-}
-
-function pronounTargetOf(
-	sentenceId: string,
-	segment: SentenceSegmentView,
-	explainer: ReturnType<typeof useScrollExplainer>,
-): ExplainerTarget | null {
-	if (!explainer || !isPronounUnit(segment.unit) || !segment.unit)
-		return null;
-	return {
-		sentenceId,
-		pronoun: segment.unit.segments,
-		segmentIndex: segment.index,
-	};
-}
+export { segmentGroups };
 
 /** What one Sentence needs to read and click, wherever it is shown. */
 export type ReaderSentenceData = {
@@ -117,6 +80,8 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	onSentenceElement,
 	className = "text-reader__sentence",
 	trailing = null,
+	unitSeparator,
+	underlineIdle = false,
 	longPressScheduler = defaultLongPressScheduler,
 }: {
 	readonly sentence: S;
@@ -133,6 +98,10 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	readonly className?: string;
 	/** Optional inline control (e.g. sentence play icon) glued to the final word so it never orphans onto a new line. */
 	readonly trailing?: ReactNode;
+	/** Optional separator drawn in place of whitespace between two distinct units (e.g. `" · "` in a phraseme Breakdown). */
+	readonly unitSeparator?: ReactNode;
+	/** Draws a quiet resting underline on idle clickable segments (used in phraseme Breakdowns). */
+	readonly underlineIdle?: boolean;
 	readonly longPressScheduler?: LongPressScheduler;
 }) {
 	const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
@@ -315,13 +284,40 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		void onSegmentClick(sentence, segmentIndex, event.currentTarget);
 	}
 
-	function renderSegment(segment: SentenceSegmentView) {
-		if (segment.kind !== "ResolvableText") {
+	function isBetweenUnits(segmentIndex: number): boolean {
+		if (unitSeparator === undefined) return false;
+		const previous = sentence.segments[segmentIndex - 1];
+		const next = sentence.segments[segmentIndex + 1];
+		if (
+			previous?.kind !== "ResolvableText" ||
+			next?.kind !== "ResolvableText"
+		) {
+			return false;
+		}
+		return groups.get(previous.index) !== groups.get(next.index);
+	}
+
+	function renderPlainSegment(segment: SentenceSegmentView) {
+		if (segment.kind === "Whitespace" && isBetweenUnits(segment.index)) {
 			return (
-				<ReaderPlainSegment key={segment.index}>
-					{segment.text}
+				<ReaderPlainSegment
+					key={segment.index}
+					className="text-ink-faint"
+				>
+					{unitSeparator}
 				</ReaderPlainSegment>
 			);
+		}
+		return (
+			<ReaderPlainSegment key={segment.index}>
+				{segment.text}
+			</ReaderPlainSegment>
+		);
+	}
+
+	function renderSegment(segment: SentenceSegmentView) {
+		if (segment.kind !== "ResolvableText") {
+			return renderPlainSegment(segment);
 		}
 		const isPreviewed = previewGroup?.includes(segment.index) ?? false;
 		const isPressed = pressedGroup?.includes(segment.index) ?? false;
@@ -360,6 +356,14 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			segment.encountered || segment.familiar
 				? segment.gender
 				: undefined;
+		const segmentClass = combinedSegmentClass(
+			explainerSegmentClass(explaining, target, explained),
+			underlineIdle &&
+				!plain &&
+				!isPreviewed &&
+				!isPressed &&
+				displayState === undefined,
+		);
 
 		return (
 			<ReaderSegment
@@ -377,7 +381,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 					groups,
 					segment.index,
 				)}
-				className={explainerSegmentClass(explaining, target, explained)}
+				className={segmentClass}
 				disabled={isDisabled}
 				aria-pressed={isSelected}
 				aria-label={segmentAccessibleLabel(segment, notSegmented)}
@@ -456,197 +460,5 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 				) : null}
 			</ReaderSegment>
 		);
-	}
-}
-
-/** Multi-segment unit membership for DOM scroll clearing; omitted for single words. */
-function segmentGroupAttr(
-	notSegmented: boolean,
-	groups: ReadonlyMap<number, readonly number[]>,
-	index: number,
-): string | undefined {
-	if (notSegmented) return undefined;
-	const group = groups.get(index);
-	return group && group.length > 1 ? group.join(",") : undefined;
-}
-
-/**
- * How a word looks under the explainer: a pronoun takes the help cursor
- * and, while explained, a bold drawn with text shadows, which keeps its
- * width, so the line never reflows under the pointer; any other word looks
- * unclickable.
- */
-function explainerSegmentClass(
-	explaining: boolean,
-	pronoun: object | null,
-	explained: boolean,
-): string | undefined {
-	if (!explaining) {
-		return explained
-			? "[text-shadow:0.03em_0_0_currentColor,-0.03em_0_0_currentColor]"
-			: undefined;
-	}
-	if (!pronoun) return "cursor-default";
-	return explained
-		? "cursor-help [text-shadow:0.03em_0_0_currentColor,-0.03em_0_0_currentColor]"
-		: "cursor-help";
-}
-
-/**
- * What a hover, focus or click on each ResolvableText Segment lights up in
- * its Sentence, by Segment index. An attested Segment groups with its
- * occurrence's members. Any other Segment groups with the members of the
- * biggest unit intake stored for it that no occurrence claimed, which may be
- * discontinuous (`gibt … auf`); without a unit it stands alone. Groups never
- * overlap, so hovering any member lights up the same Segments.
- */
-export function segmentGroups(
-	segments: readonly SentenceSegmentView[],
-): ReadonlyMap<number, readonly number[]> {
-	const resolvable = segments.filter(
-		(segment) => segment.kind === "ResolvableText",
-	);
-	const occurrenceOf = new Map(
-		resolvable.map((segment) => [segment.index, segment.attestationId]),
-	);
-	const groups = new Map<number, readonly number[]>();
-	for (const segment of resolvable) {
-		if (groups.has(segment.index)) continue;
-		const { attestationId } = segment;
-		const members = attestationId
-			? resolvable
-					.filter((other) => other.attestationId === attestationId)
-					.map(({ index }) => index)
-			: (segment.unit?.segments ?? []).filter(
-					(index) =>
-						occurrenceOf.has(index) && !occurrenceOf.get(index),
-				);
-		// A Segment its stored unit does not name stands alone.
-		const group = members.includes(segment.index)
-			? members
-			: [segment.index];
-		for (const index of group) groups.set(index, group);
-	}
-	return groups;
-}
-
-function sameFusedRun(
-	previous: SentenceSegmentView | undefined,
-	segment: SentenceSegmentView,
-): boolean {
-	if (!previous) return false;
-	if (previous.fusionGroup !== undefined || segment.fusionGroup !== undefined)
-		return (
-			previous.fusionGroup !== undefined &&
-			previous.fusionGroup === segment.fusionGroup
-		);
-	return previous.surface !== undefined && segment.surface !== undefined;
-}
-
-/** Segments in reading order, a fused word's components grouped into one run. */
-function fusedRuns(
-	segments: readonly SentenceSegmentView[],
-): SentenceSegmentView[][] {
-	const runs: SentenceSegmentView[][] = [];
-	for (const segment of segments) {
-		const last = runs.at(-1);
-		if (last && sameFusedRun(last.at(-1), segment)) last.push(segment);
-		else runs.push([segment]);
-	}
-	return runs;
-}
-
-/**
- * A running resolution and a dead word show only that. Otherwise selection
- * outranks preview, and a selected or previewed group wears one look
- * whichever member was clicked or hovered.
- */
-function displayStateForSegment(
-	segment: SentenceSegmentView,
-	isPreviewed: boolean,
-	isSelected: boolean,
-): SegmentDisplayState | undefined {
-	if (segment.resolutionState === "Active") return "resolving";
-	if (segment.resolutionState === "PermanentFailure")
-		return isPreviewed ? "failed-preview" : "failed";
-	if (isSelected) return "selected";
-	if (isPreviewed && segment.attestationId) return "known-preview";
-	if (isPreviewed)
-		return segment.resolutionState === "Unresolved"
-			? "unresolved-preview"
-			: "unknown-preview";
-	if (segment.resolutionState === "Unresolved") return "unresolved";
-	return segment.encountered && segment.attestationId
-		? "retained"
-		: undefined;
-}
-
-function segmentTone(
-	state: SegmentDisplayState | undefined,
-	segment: SentenceSegmentView,
-): ReaderSegmentTone {
-	switch (state) {
-		case "unknown-preview":
-			return "unknown";
-		case "resolving":
-			return "resolving";
-		case "unresolved":
-		case "unresolved-preview":
-			return "unknown";
-		case "failed":
-		case "failed-preview":
-			return "failed";
-		case "selected":
-			// A selected unit no occurrence owns yet is still unknown.
-			return segment.attestationId ? "known" : "unknown";
-		case "known-preview":
-		case "retained":
-			return "known";
-		default:
-			return "plain";
-	}
-}
-
-function segmentInteraction(
-	state: SegmentDisplayState | undefined,
-	pressed = false,
-): ReaderSegmentInteraction {
-	if (state === "selected") return "selected";
-	if (pressed && state !== "failed" && state !== "failed-preview") {
-		return "pressed";
-	}
-	switch (state) {
-		case "unknown-preview":
-		case "unresolved-preview":
-		case "failed-preview":
-		case "known-preview":
-			return "previewed";
-		default:
-			return "idle";
-	}
-}
-
-function segmentAccessibleLabel(
-	segment: SentenceSegmentView,
-	notSegmented: boolean,
-): string {
-	if (notSegmented) {
-		return `${segment.text}, in a sentence that is not segmented`;
-	}
-	if (segment.familiar && !segment.encountered) {
-		return `${segment.text}, met before`;
-	}
-	if (segment.attestationId) {
-		return `${segment.text}, part of a known occurrence`;
-	}
-	switch (segment.resolutionState) {
-		case "Active":
-			return `${segment.text}, resolution in progress`;
-		case "Unresolved":
-			return `${segment.text}, unresolved, click to try again`;
-		case "PermanentFailure":
-			return `${segment.text}, could not be resolved`;
-		default:
-			return `${segment.text}, click to resolve`;
 	}
 }

@@ -11,6 +11,8 @@
 import type * as analysisStripping from "../analysisStripping.js";
 import type * as authoredCatalogMutations from "../authoredCatalogMutations.js";
 import type * as authoredCatalogSync from "../authoredCatalogSync.js";
+import type * as breakdownTextActions from "../breakdownTextActions.js";
+import type * as breakdownTexts from "../breakdownTexts.js";
 import type * as catalogGrowthSignals from "../catalogGrowthSignals.js";
 import type * as clippedHtmlIntake from "../clippedHtmlIntake.js";
 import type * as crons from "../crons.js";
@@ -38,6 +40,7 @@ import type * as lunaAheadBatchActions from "../lunaAheadBatchActions.js";
 import type * as lunaAheadBatches from "../lunaAheadBatches.js";
 import type * as model_authoredCatalog from "../model/authoredCatalog.js";
 import type * as model_breakdownParts from "../model/breakdownParts.js";
+import type * as model_breakdownTexts from "../model/breakdownTexts.js";
 import type * as model_clickOrchestrator from "../model/clickOrchestrator.js";
 import type * as model_codex from "../model/codex.js";
 import type * as model_convexEffect from "../model/convexEffect.js";
@@ -102,6 +105,7 @@ import type * as modules_notes_readingFrame from "../modules/notes/readingFrame.
 import type * as modules_notes_readingKnowledgeValidator from "../modules/notes/readingKnowledgeValidator.js";
 import type * as modules_notes_readingNote from "../modules/notes/readingNote.js";
 import type * as modules_notes_readingReflexive from "../modules/notes/readingReflexive.js";
+import type * as modules_notes_readingSourceContexts from "../modules/notes/readingSourceContexts.js";
 import type * as modules_notes_relationNeighborhood from "../modules/notes/relationNeighborhood.js";
 import type * as modules_notes_relations from "../modules/notes/relations.js";
 import type * as modules_notes_resolutionNote from "../modules/notes/resolutionNote.js";
@@ -154,6 +158,8 @@ declare const fullApi: ApiFromModules<{
   analysisStripping: typeof analysisStripping;
   authoredCatalogMutations: typeof authoredCatalogMutations;
   authoredCatalogSync: typeof authoredCatalogSync;
+  breakdownTextActions: typeof breakdownTextActions;
+  breakdownTexts: typeof breakdownTexts;
   catalogGrowthSignals: typeof catalogGrowthSignals;
   clippedHtmlIntake: typeof clippedHtmlIntake;
   crons: typeof crons;
@@ -181,6 +187,7 @@ declare const fullApi: ApiFromModules<{
   lunaAheadBatches: typeof lunaAheadBatches;
   "model/authoredCatalog": typeof model_authoredCatalog;
   "model/breakdownParts": typeof model_breakdownParts;
+  "model/breakdownTexts": typeof model_breakdownTexts;
   "model/clickOrchestrator": typeof model_clickOrchestrator;
   "model/codex": typeof model_codex;
   "model/convexEffect": typeof model_convexEffect;
@@ -245,6 +252,7 @@ declare const fullApi: ApiFromModules<{
   "modules/notes/readingKnowledgeValidator": typeof modules_notes_readingKnowledgeValidator;
   "modules/notes/readingNote": typeof modules_notes_readingNote;
   "modules/notes/readingReflexive": typeof modules_notes_readingReflexive;
+  "modules/notes/readingSourceContexts": typeof modules_notes_readingSourceContexts;
   "modules/notes/relationNeighborhood": typeof modules_notes_relationNeighborhood;
   "modules/notes/relations": typeof modules_notes_relations;
   "modules/notes/resolutionNote": typeof modules_notes_resolutionNote;

@@ -1,13 +1,18 @@
-import { canonicalJson, type Prettify } from "common-utils";
+import type { Prettify } from "common-utils";
 import { type Infer, v } from "convex/values";
 import { normalizeForm } from "dumling";
 import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
+import {
+	breakdownConstituentsKey,
+	breakdownConstituentsOf,
+	isPhrasemeFamily,
+} from "../../../server/breakdownSentence";
 import type { SupportedTargetLanguage } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
+import { findBreakdownText } from "../../model/breakdownTexts";
 import { findDefinitionText } from "../../model/definitionTexts";
-import { loadCompleteOccurrenceMembers } from "../../model/occurrenceAttestations";
 import {
 	parseStoredShadowDescriptor,
 	shadowIsCompatible,
@@ -30,10 +35,13 @@ import {
 	projectReadingKnowledge,
 	projectReadingValue,
 } from "./projections";
+import { readingKnowledgeValidator } from "./readingKnowledgeValidator";
 import {
-	governedCaseValidator,
-	readingKnowledgeValidator,
-} from "./readingKnowledgeValidator";
+	encounterSummaryValidator,
+	loadSourceContextPage,
+	loadVisitorEncounterHistory,
+	sourceContextPageValidator,
+} from "./readingSourceContexts";
 import type { PresentedRelations } from "./relations";
 import {
 	grammaticalAlternativeValidator,
@@ -44,22 +52,12 @@ import {
 	sourceLinkValidator,
 } from "./relations";
 import { unitShadowProjectionValidator } from "./shadowNote";
-import {
-	occurrenceSourceFields,
-	projectOccurrenceSource,
-} from "./sourceContext";
 import type { UnitReadingFamily } from "./unitReadingFamilies";
+
+export { loadSourceContextPage, sourceContextPageValidator };
 
 const MAX_PENDING_RELATIONS = 100;
 const MAX_STRUCTURAL_REFERENCES = 200;
-const MAX_VISITOR_ENCOUNTERS = 100;
-const SOURCE_CONTEXT_PAGE_SIZE = 6;
-
-const encounterSummaryValidator = v.object({
-	count: v.number(),
-	scrollCount: v.number(),
-	capped: v.boolean(),
-});
 
 const readingNoteLemmaValidator = v.object({
 	unitKind: v.literal("Lemma"),
@@ -90,21 +88,6 @@ const structuralShadowProjectionValidator = v.object({
 		kind: v.literal("Shadow"),
 		shadowId: v.id("shadows"),
 	}),
-});
-
-/** One page of a Reading's Source Contexts, loaded apart from the Note body. */
-export const sourceContextPageValidator = v.object({
-	page: v.array(
-		v.object({
-			attestationId: v.id("attestations"),
-			...occurrenceSourceFields,
-			memberTexts: v.array(v.string()),
-			/** The case an ADP occurrence's complement took (ADR 0053). */
-			realizedCase: v.optional(governedCaseValidator),
-		}),
-	),
-	continueCursor: v.string(),
-	isDone: v.boolean(),
 });
 
 export const readingNoteValidator = v.object({
@@ -138,6 +121,11 @@ export const readingNoteValidator = v.object({
 	sourceLinks: v.optional(v.array(sourceLinkValidator)),
 	/** Constituents and morphemes resolved to the Notes they open (ADR 0050). */
 	breakdown: v.optional(breakdownViewValidator),
+	/**
+	 * A phraseme Reading's Constituents as a clickable Sentence so clicking a
+	 * part resolves it through the click path (ADR 0050, Dumgen ADR 0007).
+	 */
+	breakdownText: v.optional(sentenceViewValidator),
 	pendingRelations: v.array(pendingRelationProjectionValidator),
 	structuralReferences: v.array(structuralShadowProjectionValidator),
 	definitionText: v.union(
@@ -157,10 +145,6 @@ export const readingNoteValidator = v.object({
 	/** How many times and across how many Scrolls this Visitor met this Reading. */
 	encounterSummary: v.optional(encounterSummaryValidator),
 });
-
-export type SourceContextProjection = Infer<
-	typeof sourceContextPageValidator
->["page"][number];
 
 async function loadUnitReading(ctx: QueryCtx, readingIdValue: string) {
 	const readingId = ctx.db.normalizeId("readings", readingIdValue);
@@ -192,6 +176,7 @@ export async function loadUnitReadingNote(
 		attempts,
 		personalAnnotation,
 		definitionTextRow,
+		breakdownTextRow,
 		visitorHistory,
 	] = await Promise.all([
 		ctx.db
@@ -219,6 +204,9 @@ export async function loadUnitReadingNote(
 			.take(20),
 		loadPersonalAnnotation(ctx, visitorId, reading._id),
 		findDefinitionText(ctx, reading.readingKey),
+		isPhrasemeFamily(lemma.family)
+			? findBreakdownText(ctx, reading.readingKey)
+			: Promise.resolve(null),
 		loadVisitorEncounterHistory(ctx, reading._id, visitorId),
 	]);
 	if (pendingRelations.length > MAX_PENDING_RELATIONS) {
@@ -242,23 +230,31 @@ export async function loadUnitReadingNote(
 					valency: visitorHistory.realizedValency,
 				})
 			: storedKnowledge;
-	const [sourceLinks, breakdown, definitionText] = await Promise.all([
-		loadSourceLinks(
-			ctx,
-			reading,
-			lemma,
-			knowledge.source,
-			structuralReferencesResult.raw,
-		),
-		loadBreakdownView(ctx, readingValue, knowledge),
-		projectDefinitionText(
-			ctx,
-			knowledge.definition,
-			definitionTextRow,
-			visitorId,
-			readingValue.lemma.language,
-		),
-	]);
+	const [sourceLinks, breakdown, breakdownText, definitionText] =
+		await Promise.all([
+			loadSourceLinks(
+				ctx,
+				reading,
+				lemma,
+				knowledge.source,
+				structuralReferencesResult.raw,
+			),
+			loadBreakdownView(ctx, readingValue, knowledge),
+			projectBreakdownText(
+				ctx,
+				knowledge,
+				breakdownTextRow,
+				visitorId,
+				readingValue.lemma.language,
+			),
+			projectDefinitionText(
+				ctx,
+				knowledge.definition,
+				definitionTextRow,
+				visitorId,
+				readingValue.lemma.language,
+			),
+		]);
 	const activeAttempt = attempts.find(
 		({ state }) =>
 			state === "Waiting" || state === "Scheduled" || state === "Running",
@@ -301,6 +297,7 @@ export async function loadUnitReadingNote(
 		grammaticalAlternatives,
 		sourceLinks,
 		...(breakdown ? { breakdown } : {}),
+		...(breakdownText ? { breakdownText } : {}),
 		pendingRelations: projectPendingRelations(pendingRelations),
 		structuralReferences: structuralReferencesResult.projected,
 		sourceContexts,
@@ -313,59 +310,6 @@ function optionalEncounterSummary(
 	summary: Infer<typeof encounterSummaryValidator>,
 ): { encounterSummary?: Infer<typeof encounterSummaryValidator> } {
 	return { encounterSummary: summary };
-}
-
-/**
- * This Visitor's encounter summary (deduplicated by occurrence) and realized
- * Valency Patterns (ADR 0034) for one Reading, read in one bounded scan.
- */
-async function loadVisitorEncounterHistory(
-	ctx: QueryCtx,
-	readingId: Id<"readings">,
-	visitorId: string,
-) {
-	const encounters = await ctx.db
-		.query("visitorEncounters")
-		.withIndex("by_visitor_id_and_reading_id", (q) =>
-			q.eq("visitorId", visitorId).eq("readingId", readingId),
-		)
-		.order("asc")
-		.take(MAX_VISITOR_ENCOUNTERS + 1);
-	const capped = encounters.length > MAX_VISITOR_ENCOUNTERS;
-	const sampled = capped
-		? encounters.slice(0, MAX_VISITOR_ENCOUNTERS)
-		: encounters;
-	const occurrenceKeys = new Set<string>();
-	const scrollIds = new Set<Id<"scrolls">>();
-	const attestationIds = new Set<Id<"attestations">>();
-	for (const encounter of sampled) {
-		occurrenceKeys.add(encounter.attestationId ?? encounter.segmentId);
-		scrollIds.add(encounter.scrollId);
-		if (encounter.attestationId)
-			attestationIds.add(encounter.attestationId);
-	}
-	const encounterSummary = {
-		count: occurrenceKeys.size,
-		scrollCount: scrollIds.size,
-		capped,
-	};
-	if (attestationIds.size === 0) {
-		return { encounterSummary, realizedValency: [] as unknown[] };
-	}
-	const attestations = await Promise.all(
-		[...attestationIds].map((id) => ctx.db.get(id)),
-	);
-	const realizedValency: unknown[] = [];
-	const seen = new Set<string>();
-	for (const attestation of attestations) {
-		const pattern = attestation?.realizedValencyPattern;
-		if (!Array.isArray(pattern) || pattern.length === 0) continue;
-		const key = canonicalJson(pattern);
-		if (seen.has(key)) continue;
-		seen.add(key);
-		realizedValency.push(pattern);
-	}
-	return { encounterSummary, realizedValency };
 }
 
 /**
@@ -410,6 +354,28 @@ async function projectDefinitionText(
 	};
 }
 
+/**
+ * A phraseme Reading's Breakdown Text as a clickable Sentence once its
+ * `breakdownTexts` row matches the stored Constituents; undefined otherwise.
+ */
+async function projectBreakdownText(
+	ctx: QueryCtx,
+	knowledge: Dumrel.ReadingKnowledge,
+	row: Awaited<ReturnType<typeof findBreakdownText>>,
+	visitorId: string,
+	ownerLanguage: SupportedTargetLanguage,
+) {
+	if (!row || row.pendingConstituentsKey !== undefined) return undefined;
+	const constituents = breakdownConstituentsOf(knowledge);
+	if (!constituents) return undefined;
+	if (row.constituentsKey !== breakdownConstituentsKey(constituents)) {
+		return undefined;
+	}
+	const sentence = await ctx.db.get(row.sentenceId);
+	if (!sentence) return undefined;
+	return projectSentenceView(ctx, sentence, visitorId, ownerLanguage);
+}
+
 /** A later page of a Reading's Source Contexts; the body is not recomputed. */
 export async function loadReadingSourceContexts(
 	ctx: QueryCtx,
@@ -426,48 +392,6 @@ export async function loadReadingSourceContexts(
 		visitorId,
 		cursor,
 	);
-}
-
-/**
- * One page of the Source Contexts this Visitor has encountered, newest
- * Encounter first. It pages the Visitor's own Encounters of the Reading, so
- * other Visitors' occurrences never leave a page empty.
- */
-export async function loadSourceContextPage(
-	ctx: QueryCtx,
-	readingId: Id<"readings">,
-	readingKey: string,
-	visitorId: string,
-	contextCursor?: string,
-) {
-	const result = await ctx.db
-		.query("visitorEncounters")
-		.withIndex("by_visitor_id_and_reading_id", (q) =>
-			q.eq("visitorId", visitorId).eq("readingId", readingId),
-		)
-		.order("desc")
-		.paginate({
-			cursor: contextCursor ?? null,
-			numItems: SOURCE_CONTEXT_PAGE_SIZE,
-		});
-	// Encounters of several members of one occurrence quote it once.
-	const attestationIds = [
-		...new Set(
-			result.page.flatMap(({ attestationId }) =>
-				attestationId ? [attestationId] : [],
-			),
-		),
-	];
-	const projected = await Promise.all(
-		attestationIds.map((attestationId) =>
-			projectSourceContext(ctx, attestationId, visitorId, readingKey),
-		),
-	);
-	return {
-		page: projected.filter((context) => context !== null),
-		continueCursor: result.continueCursor,
-		isDone: result.isDone,
-	};
 }
 
 type SupportedUnitReading = Extract<
@@ -585,69 +509,4 @@ async function loadStructuralReferencesForReading(
 		];
 	});
 	return { projected, raw };
-}
-
-/**
- * One occurrence inside its source Sentence. A Reading's own Definition
- * Scroll never counts as a Source Context for that Reading, so a definition
- * that mentions its headword does not cite itself.
- */
-async function projectSourceContext(
-	ctx: QueryCtx,
-	attestationId: Id<"attestations">,
-	visitorId: string,
-	ownerReadingKey: string,
-): Promise<SourceContextProjection | null> {
-	const members = await loadCompleteOccurrenceMembers(ctx, attestationId);
-	if (!members) return null;
-	const sentence = await ctx.db.get(members.sentenceId);
-	if (!sentence) return null;
-	const scroll = await ctx.db.get(sentence.scrollId);
-	if (!scroll) return null;
-	if (scroll.origin?.readingKey === ownerReadingKey) return null;
-	const [source, attestation] = await Promise.all([
-		projectOccurrenceSource(
-			ctx,
-			{
-				attestationId,
-				sentence,
-				scroll,
-				memberSegmentIndices: members.memberSegmentIndices,
-			},
-			visitorId,
-		),
-		ctx.db.get(attestationId),
-	]);
-	if (!source) return null;
-	const realizedCase = occurrenceRealizedCase(attestation?.valencyEvidence);
-	return {
-		attestationId,
-		...source,
-		memberTexts: members.memberTexts,
-		...(realizedCase ? { realizedCase } : {}),
-	};
-}
-
-/**
- * The case an occurrence's own complement took: the one bare-case slot no
- * member marks, which only an ADP Attestation records.
- */
-function occurrenceRealizedCase(
-	valencyEvidence: unknown,
-): Dumrel.GovernedCase | undefined {
-	if (!Array.isArray(valencyEvidence)) return undefined;
-	for (const slot of valencyEvidence as {
-		member?: unknown;
-		complement?: { kind?: unknown };
-		realizedCase?: unknown;
-	}[])
-		if (
-			slot.member === null &&
-			slot.complement?.kind === "Case" &&
-			(slot.realizedCase === "Acc" ||
-				slot.realizedCase === "Dat" ||
-				slot.realizedCase === "Gen")
-		)
-			return slot.realizedCase;
-	return undefined;
 }

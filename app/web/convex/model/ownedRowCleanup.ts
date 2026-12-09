@@ -151,6 +151,7 @@ export const READING_CLEANUP_EXEMPTIONS: Readonly<
 	readings: "the swept Reading itself",
 	attestations: "a Reading with an Attestation is never pruned",
 	definitionTexts: "removed with the Definition Text before pruning",
+	breakdownTexts: "removed with the Breakdown Text before pruning",
 	resolutionSessions: "removed with their Sentence",
 	visitorEncounters:
 		"an Encounter's Reading is its Attestation's, so never pruned",

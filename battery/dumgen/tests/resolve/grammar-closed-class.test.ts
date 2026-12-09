@@ -270,3 +270,19 @@ test("a closed-class member one edit from exactly one spelling of its stored ide
 		orthography: "Typo",
 	});
 });
+
+test("an authored DET or PRON unit without a stored identity resolves from its spelling in context", async () => {
+	// "alles"0 " "1 "in"2 " "3 "allem"4
+	const jev = fakeJev({ cell: "o0" });
+	const { result } = await resolveOnce(
+		{ jev: jev.ask, luna: fakeLuna().ask },
+		{
+			sentence: sentenceOf("alles in allem"),
+			unit: unitOf([0], "Lexeme/PRON"),
+		},
+	);
+	const attestation = attested(result);
+	expect(attestation.surface.lemma.canonicalForm).toBe("alle");
+	expect(attestation.surface.normalizedSurface).toBe("alles");
+	expect(jev.sent).toHaveLength(1);
+});

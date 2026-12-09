@@ -353,7 +353,7 @@ export function CodexView({ target }: { target: SectionTarget }) {
 					{showProgress ? (
 						<div
 							aria-hidden="true"
-							className="mb-1 h-0.5 w-full overflow-hidden rounded-full bg-hairline"
+							className="mb-2 h-0.5 w-full overflow-hidden rounded-full bg-hairline"
 						>
 							<div
 								className="h-full rounded-full bg-link/75 transition-[width] duration-300 ease-out"
@@ -405,7 +405,7 @@ function CodexSkeleton() {
 					<Skeleton className="h-4 w-2/5 rounded-sm" />
 					<Skeleton className="mt-1 h-9 w-36 rounded-lg" />
 				</div>
-				<div className="divide-y divide-hairline border-t border-hairline">
+				<div className="divide-y divide-hairline">
 					{[0, 1, 2, 3].map((index) => (
 						<div
 							key={index}

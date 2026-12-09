@@ -93,7 +93,7 @@ export const policy = {
 	),
 	closedCell: paragraph(
 		"policy.closedCell",
-		"A determiner takes the case, number and exact nominative-singular lexical gender (der = masculine, die = feminine, das = neuter) of its head noun's phrase. A pronoun takes the case of its own clause role (including bare genitive modifying a preceding noun, dative/genitive verbs, and nominative predicates after sein/werden/bleiben) and the gender and number of its antecedent (or of the singular of its partitive group noun in von/unter den … or genitive der …): relative/demonstrative dessen/deren agrees in gender and number with its antecedent, NOT with the following possessed noun. Test case by mentally substituting masculine singular der (Nom), den (Acc), dem (Dat), des (Gen). Always pick a matching cell (or Open syncretism for a truly unnamed referent); almost never pick Unresolved.",
+		"A determiner takes the case, number and exact nominative-singular lexical gender (der = masculine, die = feminine, das = neuter) of its head noun's phrase. A pronoun takes the case of its own clause role (including bare genitive modifying a preceding noun, dative/genitive verbs, nominative predicates after sein/werden/bleiben, and standalone phrases with no verb or preposition) and the gender and number of its antecedent (or of the singular of its partitive group noun in von/unter den … or genitive der …): relative/demonstrative dessen/deren agrees in gender and number with its antecedent, NOT with the following possessed noun. Test case by mentally substituting masculine singular der (Nom), den (Acc), dem (Dat), des (Gen). Always pick a matching cell (or Open syncretism for a truly unnamed referent); almost never pick Unresolved.",
 		rules.core,
 		rules.referent,
 	),

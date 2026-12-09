@@ -13,29 +13,29 @@ import { excerptSourceSentence } from "./source-excerpt";
 type StoredOrigin =
 	| { readonly kind: "Scroll" }
 	| {
-			readonly kind: "Definition";
+			readonly kind: "Definition" | "Breakdown";
 			readonly emojiDescription: string;
 			readonly canonicalForm: string;
 			readonly reflexive: ReflexiveSlot | null;
 	  };
 
-/** Where a quote comes from, a defined Reading named by its Citation. */
+/** Where a quote comes from, a Reading's Definition or Breakdown named by its Citation. */
 type SourceOrigin =
 	| { readonly kind: "Scroll" }
 	| {
-			readonly kind: "Definition";
+			readonly kind: "Definition" | "Breakdown";
 			readonly emojiDescription: string;
 			readonly citation: string;
 	  };
 
-/** A stored origin with its defined Reading cited (ADR 0052). */
+/** A stored origin with its owning Reading cited (ADR 0052). */
 export function citedOrigin(
 	origin: StoredOrigin,
 	cite: CitationPresenter,
 ): SourceOrigin {
 	if (origin.kind === "Scroll") return origin;
 	return {
-		kind: "Definition",
+		kind: origin.kind,
 		emojiDescription: origin.emojiDescription,
 		citation: citationText(
 			cite({ ...origin, lemma: { canonicalForm: origin.canonicalForm } }),
@@ -47,8 +47,9 @@ export function citedOrigin(
  * One quoted Source Context. A Scroll occurrence is the sentence, or for a
  * long one the excerpt around the occurrence (`excerptSourceSentence`), with
  * its members lit. A Definition occurrence is prefixed with the defined Reading
- * as "{emoji} {headword}:" so the reader knows whose definition is quoted;
- * the prefix and the members lead to the same place.
+ * as "{emoji} {headword}:" so the reader knows whose definition is quoted; a
+ * Breakdown occurrence prefixes the owning phraseme's emoji directly before
+ * its wording so the phrase is never printed twice.
  */
 export function SourceQuote({
 	segments,
@@ -67,7 +68,9 @@ export function SourceQuote({
 	const destination =
 		origin.kind === "Definition"
 			? `the definition of ${origin.citation}`
-			: "the source Text";
+			: origin.kind === "Breakdown"
+				? origin.citation
+				: "the source Text";
 	const excerpt = excerptSourceSentence(
 		segments,
 		memberSegmentIndices,
@@ -95,6 +98,16 @@ export function SourceQuote({
 		onFollow: follow,
 		followLabel: `Open in ${destination}`,
 	};
+	if (origin.kind === "Breakdown") {
+		return (
+			<Quote data-origin="Breakdown" {...quote}>
+				<span aria-hidden="true" className="me-[0.35em] text-ink">
+					{origin.emojiDescription}
+				</span>
+				{members}
+			</Quote>
+		);
+	}
 	if (origin.kind !== "Definition")
 		return <Quote {...quote}>{members}</Quote>;
 	return (

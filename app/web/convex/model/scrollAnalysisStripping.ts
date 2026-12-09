@@ -103,7 +103,7 @@ export async function stripScrollAnalysisGraph(
 	const doomedReadingKeys = doomed.map(({ readingKey }) => readingKey);
 	if (options.removeDefinitionTexts ?? true) {
 		for (const readingKey of doomedReadingKeys) {
-			await removeDefinitionText(ctx, readingKey);
+			await removeOwnedHiddenTexts(ctx, readingKey);
 		}
 	}
 	let deletedReadings = 0;
@@ -153,12 +153,12 @@ export async function stripScrollAnalysisGraph(
 }
 
 /**
- * Strips and deletes one Reading's Definition Text together with its state
- * row. Readings that lose their last source inside that definition are
- * pruned, and their own Definition Texts are removed after it the same way,
- * one at a time, until no pruned Reading keeps one.
+ * Strips and deletes one Reading's owned hidden Texts (its Definition Text and
+ * its Breakdown Text) together with their state rows. Readings that lose their
+ * last source inside either hidden Text are pruned, and their own hidden Texts
+ * are removed after it the same way, one at a time, until none remain.
  */
-async function removeDefinitionText(
+async function removeOwnedHiddenTexts(
 	ctx: ActionCtx,
 	ownerReadingKey: string,
 ): Promise<void> {
@@ -172,6 +172,7 @@ async function removeDefinitionText(
 		if (removed.has(readingKey)) continue;
 		removed.add(readingKey);
 		pending.push(...(await removeOneDefinitionText(ctx, readingKey)));
+		pending.push(...(await removeOneBreakdownText(ctx, readingKey)));
 	}
 }
 
@@ -194,4 +195,23 @@ async function removeOneDefinitionText(
 		ownerReadingKey,
 	});
 	return stripped?.prunedReadingKeys ?? [];
+}
+
+/** Removes one Breakdown Text and returns the Readings its stripping pruned. */
+async function removeOneBreakdownText(
+	ctx: ActionCtx,
+	ownerReadingKey: string,
+): Promise<readonly string[]> {
+	const sync = await ctx.runQuery(internal.breakdownTexts.loadSync, {
+		ownerReadingKey,
+	});
+	if (!sync) return [];
+	const stripped = await stripScrollAnalysisGraph(ctx, sync.scrollId, {
+		protectedReadingKeys: [ownerReadingKey],
+		removeDefinitionTexts: false,
+	});
+	await ctx.runMutation(internal.breakdownTexts.deleteRows, {
+		ownerReadingKey,
+	});
+	return stripped.prunedReadingKeys;
 }

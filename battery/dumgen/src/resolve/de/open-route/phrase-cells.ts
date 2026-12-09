@@ -36,6 +36,10 @@ import {
 	type SurfaceCase,
 } from "./paradigm.js";
 import { fold } from "./shape.js";
+import {
+	isStandaloneNominative,
+	preferNominative,
+} from "./standalone-phrase.js";
 
 /** The routes whose units may stand between a word and its phrase's determiner. */
 const attributes: ReadonlySet<string> = new Set(["ADJ", "ADV", "NUM"]);
@@ -145,16 +149,16 @@ function attributeEnding(
 }
 
 /**
- * Where an ADJ's phrase opens when the ADJ stands inside its head noun's
- * unit: the unit after it, over attributes and commas, is a NOUN or PROPN
- * whose first Segment comes before the ADJ. Undefined otherwise.
+ * The head noun's unit when an attribute stands inside it: the unit after
+ * it, over attributes and commas, is a NOUN or PROPN whose first Segment
+ * comes before the attribute. Undefined otherwise.
  */
-function headOpening(
+function enclosingHead(
 	segments: readonly Segment[],
 	units: readonly Unit[],
 	last: number,
 	first: number,
-): number | undefined {
+): Unit | undefined {
 	for (let index = last + 1; index < segments.length; index++) {
 		const segment = segments[index];
 		if (!segment || segment.kind === "Whitespace") continue;
@@ -172,7 +176,7 @@ function headOpening(
 		return heads.has(unit.route.kind) &&
 			opening !== undefined &&
 			opening < first
-			? opening
+			? unit
 			: undefined;
 	}
 	return undefined;
@@ -281,6 +285,7 @@ function conjunctCells(
 	unit: Unit,
 ): readonly PhraseCell[] {
 	const [opening = 0] = unit.segments;
+	const last = unit.segments.at(-1) ?? opening;
 	const first = segments[opening];
 	const owned = first && determinerCells(wordOf(first)) !== undefined;
 	const narrowing = new Narrowing();
@@ -291,6 +296,17 @@ function conjunctCells(
 		kindOf(unit) !== "PRON",
 		narrowing,
 	);
+	if (
+		isStandaloneNominative(
+			segments,
+			units,
+			opening,
+			last,
+			kindOf(unit),
+			undefined,
+		)
+	)
+		narrowing.by(preferNominative(narrowing.cells));
 	return narrowing.cells;
 }
 
@@ -318,10 +334,10 @@ export function phraseCells(
 		narrowing.by(
 			attributeEnding(adjacent(target.segments, units, last.segment, 1)),
 		);
-	const opening =
-		kind === "ADJ"
-			? headOpening(target.segments, units, last.segment, first.segment)
-			: undefined;
+	const enclosing = attributes.has(kind)
+		? enclosingHead(target.segments, units, last.segment, first.segment)
+		: undefined;
+	const opening = kind === "ADJ" ? enclosing?.segments[0] : undefined;
 	evidenceBefore(
 		target.segments,
 		units,
@@ -329,6 +345,26 @@ export function phraseCells(
 		!closed,
 		narrowing,
 	);
+	if (
+		isStandaloneNominative(
+			target.segments,
+			units,
+			first.segment,
+			last.segment,
+			kind,
+			enclosing,
+		)
+	) {
+		const openingSegment = target.segments[first.segment];
+		if (
+			openingSegment &&
+			((family === "Lexeme" && kind === "DET") ||
+				((kind === "NOUN" || kind === "PROPN") &&
+					target.members.length > 1))
+		)
+			narrowing.by(determinerCells(wordOf(openingSegment)));
+		narrowing.by(preferNominative(narrowing.cells));
+	}
 	return narrowing.cells;
 }
 

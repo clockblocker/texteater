@@ -28,6 +28,7 @@ import {
 	joinedRealizations,
 	type MatchedRealization,
 	matchingRealizations,
+	spelledRealizations,
 } from "./closed-realizations.js";
 import { attestedMember } from "./member-spelling.js";
 import type { PhraseCell } from "./open-route/paradigm.js";
@@ -582,7 +583,15 @@ function realizedOptions(
 	const [member, ...more] = target.members;
 	if (!member) return { options: [], lemma: "" };
 	if (more.length === 0) {
-		if (!identity) return { options: [], lemma: "" };
+		if (!identity) {
+			const matched = spelledRealizations(target, member);
+			if (matched.length === 0) return { options: [], lemma: "" };
+			const options = closedOptions(matched, member.text);
+			return {
+				options,
+				lemma: options[0]?.member.lemma.canonicalForm ?? member.text,
+			};
+		}
 		return {
 			options: closedOptions(
 				matchingRealizations(identity, member, target.opensSentence),

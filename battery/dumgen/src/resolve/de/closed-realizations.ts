@@ -218,3 +218,42 @@ export function joinedRealizations(
 		) ?? []
 	);
 }
+
+/**
+ * The authored realizations of a one-piece DET or PRON unit on its route
+ * matched by spelling alone, used when no `ClosedClassIdentity` was stored
+ * (such as a phraseme Breakdown's `UnitShadow` piece). Returns empty for an
+ * unauthored spelling so unknown words stay a Catalog Miss.
+ */
+export function spelledRealizations(
+	target: Target,
+	member: Member,
+): readonly MatchedRealization[] {
+	const { family, kind } = target.route;
+	const texts = new Set([member.text, member.text.replace(/^['’]/u, "")]);
+	const foldedTexts = new Set([...texts].map((text) => foldCase(text, "de")));
+	const candidates = [
+		...new Set(
+			[...foldedTexts].flatMap(
+				(folded) =>
+					indexOfRealizations().bySpelled.get(
+						realizationKey(family, kind, folded),
+					) ?? [],
+			),
+		),
+	];
+	if (candidates.length === 0) {
+		const standsFor =
+			member.spelling?.orthography === "Fused"
+				? fixedSpelling(member)
+				: undefined;
+		return standsFor === undefined
+			? []
+			: (indexOfRealizations().bySpelled.get(
+					realizationKey(family, kind, standsFor),
+				) ?? []);
+	}
+	const exact = candidates.filter(({ spelled }) => texts.has(spelled));
+	if (exact.length === 0) return candidates;
+	return target.opensSentence ? candidates : exact;
+}

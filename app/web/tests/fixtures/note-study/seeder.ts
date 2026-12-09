@@ -7,6 +7,7 @@ import {
 	type MutationCtx,
 	query,
 } from "../../../convex/_generated/server";
+import { syncBreakdownText } from "../../../convex/model/breakdownTexts";
 import { ensureInlineDefinitionText } from "../../../convex/model/definitionTexts";
 import { pendingRecordLocatorIndexKey } from "../../../convex/model/dumdictPendingIndexes";
 import { requireRecord } from "../../../convex/model/readingKnowledge";
@@ -157,6 +158,7 @@ async function ensureUnit(ctx: MutationCtx, unit: NoteStudyDatabaseUnit) {
 		language: "de",
 		segment: proseSegments,
 	});
+	await syncBreakdownText(ctx, unit.readingKey, unit.knowledge);
 	const personalAnnotation = await ctx.db
 		.query("personalAnnotations")
 		.withIndex("by_visitor_id_and_reading_id", (q) =>

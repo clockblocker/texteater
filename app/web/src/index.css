@@ -369,6 +369,40 @@
 	}
 }
 
+/* Editorial hairline dividers between Codex & Library rows: fade smoothly out
+   above and below any row with a highlighted surface (current, hovered,
+   pressed, or keyboard-focused) so straight seams never collide with rounded
+   row pills. */
+[data-slot="codex-list"] > li {
+	position: relative;
+}
+
+[data-slot="codex-list"] > li:not(:first-child)::before {
+	content: "";
+	position: absolute;
+	inset-block-start: -0.5px;
+	inset-inline: 0;
+	height: 1px;
+	background-color: var(--hairline);
+	pointer-events: none;
+	transition: opacity 150ms ease-out;
+}
+
+[data-slot="codex-list"]
+	> li:has(> :is([data-current="true"], :focus-visible, :active))::before,
+[data-slot="codex-list"]
+	> li:has(> :is([data-current="true"], :focus-visible, :active))
+	+ li::before {
+	opacity: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	[data-slot="codex-list"] > li:has(> :hover)::before,
+	[data-slot="codex-list"] > li:has(> :hover) + li::before {
+		opacity: 0;
+	}
+}
+
 /* Keep native text selection crisp over the tinted active-playback sentence. */
 [data-slot="transcript-cue"][data-playback-active] ::selection {
 	background-color: var(--cue-playing-selection);

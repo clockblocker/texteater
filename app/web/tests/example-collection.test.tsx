@@ -3,6 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { api } from "../convex/_generated/api";
 import type { Id, TableNames } from "../convex/_generated/dataModel";
 import schema from "../convex/schema";
+import {
+	breakdownConstituentsOf,
+	isPhrasemeFamily,
+} from "../server/breakdownSentence";
 import { ScrollPresentation } from "../src/views/scroll-view";
 import { NOTE_STUDY_BREAKDOWN_DATABASE } from "./fixtures/note-study/breakdown-units";
 import { NOTE_STUDY_CLICK_STORY_DATABASE } from "./fixtures/note-study/click-story-units";
@@ -39,20 +43,34 @@ test(
 		const scrolls = allScrolls.filter((text) => !text.origin);
 		expect(scrolls).toHaveLength(1);
 		expect(scrolls[0]?.title).toBe(EXAMPLES_SCROLL_TITLE);
-		const definedUnits = [
+		const allSeededUnits = [
 			...NOTE_STUDY_DATABASE,
 			...NOTE_STUDY_RELATED_DATABASE,
 			...NOTE_STUDY_BREAKDOWN_DATABASE,
 			...NOTE_STUDY_CLICK_STORY_DATABASE,
-		].filter((unit) => unit.knowledge.definition);
-		expect(allScrolls.filter((text) => text.origin)).toHaveLength(
-			definedUnits.length,
+		];
+		const definedUnits = allSeededUnits.filter(
+			(unit) => unit.knowledge.definition,
 		);
+		const breakdownUnits = allSeededUnits.filter(
+			(unit) =>
+				isPhrasemeFamily(unit.reading.lemma.family) &&
+				breakdownConstituentsOf(unit.knowledge) !== null,
+		);
+		expect(
+			allScrolls.filter((text) => text.origin?.kind === "Definition"),
+		).toHaveLength(definedUnits.length);
+		expect(
+			allScrolls.filter((text) => text.origin?.kind === "Breakdown"),
+		).toHaveLength(breakdownUnits.length);
 		expect(
 			(
 				await t.run((ctx) => ctx.db.query("definitionTexts").collect())
 			).every((row) => row.state === "Ready"),
 		).toBeTrue();
+		expect(
+			await t.run((ctx) => ctx.db.query("breakdownTexts").collect()),
+		).toHaveLength(breakdownUnits.length);
 		const expected = [
 			...NOTE_STUDY_DATABASE,
 			...NOTE_STUDY_RELATED_DATABASE,

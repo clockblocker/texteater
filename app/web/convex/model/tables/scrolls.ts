@@ -170,6 +170,22 @@ export const scrollTables = {
 		updatedAt: v.number(),
 	}).index("by_owner_reading_key", ["ownerReadingKey"]),
 
+	/**
+	 * One row per phraseme Reading (Locution or Saying) whose Constituents are
+	 * materialized as a hidden Breakdown Text so clicking a piece resolves it
+	 * through the click path (ADR 0050, Dumgen ADR 0007).
+	 */
+	breakdownTexts: defineTable({
+		ownerReadingKey: v.string(),
+		/** Stable fingerprint of the Constituents this Breakdown Text was built from. */
+		constituentsKey: v.string(),
+		/** Set while a replacement or retraction waits on Analysis Stripping. */
+		pendingConstituentsKey: v.optional(v.string()),
+		scrollId: v.id("scrolls"),
+		sentenceId: v.id("sentences"),
+		updatedAt: v.number(),
+	}).index("by_owner_reading_key", ["ownerReadingKey"]),
+
 	sentences: defineTable({
 		heading: v.optional(v.string()),
 		segmentedSentenceId: v.string(),

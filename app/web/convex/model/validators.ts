@@ -114,11 +114,17 @@ export const codexPlacementValidator = v.object({
 	order: v.number(),
 });
 
-/** A hidden Scroll that holds one Reading's Knowledge definition as a Sentence. */
-export const scrollOriginValidator = v.object({
-	kind: v.literal("Definition"),
-	readingKey: v.string(),
-});
+/** A hidden Scroll that holds one Reading's Knowledge definition or phraseme Breakdown as a Sentence. */
+export const scrollOriginValidator = v.union(
+	v.object({
+		kind: v.literal("Definition"),
+		readingKey: v.string(),
+	}),
+	v.object({
+		kind: v.literal("Breakdown"),
+		readingKey: v.string(),
+	}),
+);
 
 export const definitionTextStateValidator = v.union(
 	v.literal("Scheduled"),
