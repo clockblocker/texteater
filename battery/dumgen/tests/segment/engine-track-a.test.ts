@@ -494,4 +494,179 @@ describe("Unified segmentation engine — Track A guards & rescue gating", () =>
 			withoutReasoning.ids.some((id) => id.startsWith("rs_prep_")),
 		).toBe(true);
 	});
+
+	test("keeps standalone German relative/demonstrative articles as PRON without tm_ override and never routes article-head groups to Lexeme/PRON", async () => {
+		// Pieces: 1:Es 2:gab 3:sehr 4:viele 5:Könige 6:die 7:die 8:unterschiedlichen 9:Formen 10:unseres 11:Landes 12:regiert 13:haben
+		const cut = writtenGermanSegments(
+			"Es gab sehr viele Könige, die die unterschiedlichen Formen unseres Landes regiert haben.",
+		);
+		const mock = makeAsk({
+			rs_art_6: picked("none", { p7: 0.01, p9: 0, none: 0.99 }),
+			id_6: picked("c2", { c0: 0.02, c1: 0, c2: 0.97, Other: 0.01 }),
+			tm_6: prob(0.68),
+			r_6: picked("Lexeme/PRON", { "Lexeme/PRON": 0.99 }),
+			r_7_9: picked("Lexeme/PRON", {
+				"Lexeme/PRON": 0.62,
+				"Lexeme/NOUN": 0.36,
+				"Lexeme/PROPN": 0.01,
+				"Lexeme/ADJ": 0.01,
+			}),
+			r_5: picked("Lexeme/NOUN"),
+			r_8: picked("Lexeme/ADJ"),
+			r_11: picked("Lexeme/NOUN"),
+		});
+		const res = await Effect.runPromise(
+			segmentGermanUnits(
+				cut,
+				mock.ask,
+				staticPropose({
+					clauses: [
+						{ start: 1, end: 5 },
+						{ start: 6, end: 13 },
+					],
+					proposals: [
+						{
+							members: [1, 2],
+							relation: "expletive",
+							head: 2,
+							dependent: 1,
+							verbSubkind: null,
+							subMembers: null,
+						},
+						{
+							members: [7, 9],
+							relation: "article-head",
+							head: 9,
+							dependent: 7,
+							verbSubkind: null,
+							subMembers: null,
+						},
+						{
+							members: [12, 13],
+							relation: "verbal-complex",
+							head: 12,
+							dependent: 13,
+							verbSubkind: "auxiliary",
+							subMembers: null,
+						},
+					],
+					borderline: [],
+				}),
+			),
+		);
+
+		// Articles must not ask `tm_*`, and `article-head` route questions must not offer `Lexeme/PRON`.
+		expect(mock.ids).not.toContain("tm_6");
+		expect(mock.ids).not.toContain("tm_7");
+		const artHeadQ = mock.askedQuestions.r_7_9;
+		expect(artHeadQ?.type).toBe("choice");
+		if (artHeadQ?.type === "choice") {
+			expect(Object.keys(artHeadQ.criteria)).not.toContain("Lexeme/PRON");
+		}
+
+		// Relative `die` (segment 11) stays PRON (Rel), and `die Formen` (segments 13, 17) routes to NOUN.
+		const relDie = res.units.find(
+			(u) => u.segments.length === 1 && u.segments[0] === 11,
+		);
+		expect(relDie?.route).toEqual({
+			language: "de",
+			family: "Lexeme",
+			kind: "PRON",
+		});
+		expect(relDie?.identity).toMatchObject({
+			kind: "PRON",
+			canonicalForm: "die",
+			pronType: "Rel",
+		});
+		const dieFormen = res.units.find(
+			(u) =>
+				u.segments.length === 2 &&
+				u.segments[0] === 13 &&
+				u.segments[1] === 17,
+		);
+		expect(dieFormen?.route).toEqual({
+			language: "de",
+			family: "Lexeme",
+			kind: "NOUN",
+		});
+
+		// Standalone `den` whose `id_*` splits PRON (Dem+Rel) below DET (Art) still routes to PRON.
+		// Pieces: 1:Karl 2:den 3:hat 4:man 5:genannt
+		const denCut = writtenGermanSegments("Karl, den hat man genannt.");
+		const denMock = makeAsk({
+			rs_art_2: picked("none", { p3: 0.01, none: 0.99 }),
+			id_2: picked("c0", { c0: 0.49, c1: 0.12, c2: 0.36, Other: 0.03 }),
+			r_2: picked("Lexeme/PRON", {
+				"Lexeme/PRON": 0.9,
+				"Lexeme/DET": 0.09,
+			}),
+			r_1: picked("Lexeme/PROPN"),
+			r_4: picked("Lexeme/PRON"),
+		});
+		const denRes = await Effect.runPromise(
+			segmentGermanUnits(
+				denCut,
+				denMock.ask,
+				staticPropose({
+					clauses: [{ start: 1, end: 5 }],
+					proposals: [
+						{
+							members: [3, 5],
+							relation: "verbal-complex",
+							head: 5,
+							dependent: 3,
+							verbSubkind: "auxiliary",
+							subMembers: null,
+						},
+					],
+					borderline: [],
+				}),
+			),
+		);
+		const denUnit = denRes.units.find(
+			(u) =>
+				u.segments.length === 1 &&
+				cutText(denCut.segments, u.segments[0]) === "den",
+		);
+		expect(denUnit?.route).toEqual({
+			language: "de",
+			family: "Lexeme",
+			kind: "PRON",
+		});
+		expect(denUnit?.identity?.kind).toBe("PRON");
+
+		// Non-article determiner/pronoun homographs (`Dieser`) still ask and apply `tm_*`.
+		const dieserCut = writtenGermanSegments("Dieser Mann kommt.");
+		const dieserMock = makeAsk({
+			id_1: picked("c1", { c0: 0.4, c1: 0.6, Other: 0 }),
+			tm_1: prob(0.95),
+			r_1: picked("Lexeme/PRON"),
+			r_2: picked("Lexeme/NOUN"),
+			r_3: picked("Lexeme/VERB"),
+		});
+		const dieserRes = await Effect.runPromise(
+			segmentGermanUnits(
+				dieserCut,
+				dieserMock.ask,
+				staticPropose({
+					clauses: [{ start: 1, end: 3 }],
+					proposals: [],
+					borderline: [],
+				}),
+			),
+		);
+		expect(dieserMock.ids).toContain("tm_1");
+		expect(dieserRes.units[0]?.route).toEqual({
+			language: "de",
+			family: "Lexeme",
+			kind: "DET",
+		});
+	});
 });
+
+function cutText(
+	segments: readonly Segment[],
+	index: number | undefined,
+): string {
+	return index === undefined ? "" : (segments[index]?.text ?? "");
+}

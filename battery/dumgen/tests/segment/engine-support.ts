@@ -1,3 +1,4 @@
+import type { Question } from "@typesafe-ai/sdk";
 import * as Effect from "effect/Effect";
 import type { Answer, Ask } from "../../src/segment/ask.js";
 import type { Propose, SyntacticProposal } from "../../src/segment/proposer.js";
@@ -19,15 +20,18 @@ export function makeAsk(answersByKey: Readonly<Record<string, Answer>> = {}): {
 	readonly ask: Ask;
 	readonly stages: string[];
 	readonly ids: string[];
+	readonly askedQuestions: Record<string, Question>;
 } {
 	const stages: string[] = [];
 	const ids: string[] = [];
+	const askedQuestions: Record<string, Question> = {};
 	const ask: Ask = ({ stage, questions }) =>
 		Effect.sync(() => {
 			stages.push(stage);
 			const out: Record<string, Answer> = {};
 			for (const [id, question] of Object.entries(questions)) {
 				ids.push(id);
+				askedQuestions[id] = question;
 				const found = answersByKey[id];
 				if (found) {
 					out[id] = found;
@@ -45,7 +49,7 @@ export function makeAsk(answersByKey: Readonly<Record<string, Answer>> = {}): {
 			}
 			return out;
 		});
-	return { ask, stages, ids };
+	return { ask, stages, ids, askedQuestions };
 }
 
 export const staticPropose =

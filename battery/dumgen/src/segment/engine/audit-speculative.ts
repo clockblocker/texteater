@@ -159,7 +159,6 @@ function buildSpeculativePartition(params: {
 				"Lexeme/NOUN",
 				"Lexeme/PROPN",
 				"Lexeme/ADJ",
-				"Lexeme/PRON",
 			]);
 		} else if (group.some((id) => govPieces.has(id))) {
 			queueSpecGroup(group, "Lexeme", [

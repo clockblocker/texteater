@@ -91,10 +91,12 @@ const requestContextExpression = (requestIdVariable: string) => `
 			.withIndex("by_owner_reading_key", (q) => q.eq("ownerReadingKey", ownerReadingKey))
 			.unique()
 		: null;
-	const runs = await ctx.db
-		.query("resolutionRuns")
-		.withIndex("by_request_id_and_run_number", (q) => q.eq("requestId", ${requestIdVariable}))
-		.collect();
+	const runs = (
+		await ctx.db
+			.query("resolutionRuns")
+			.withIndex("by_request_id_and_run_token", (q) => q.eq("requestId", ${requestIdVariable}))
+			.collect()
+	).sort((left, right) => left.runNumber - right.runNumber);
 	const segmentId = session?.segmentId ?? visitorEncounter?.segmentId;
 	const sentenceId = session?.sentenceId ?? visitorEncounter?.sentenceId ?? click?.sentenceId;
 	const segment = segmentId ? await ctx.db.get(segmentId) : null;
@@ -269,7 +271,6 @@ export function listLunaAheadBatches(
 	const source = `
 		const rows = await ctx.db
 			.query("lunaAheadBatches")
-			.withIndex("by_submitted_at")
 			.order("desc")
 			.take(${literal(limit)});
 		return rows.map((row) => ({ transport: ${transportExpression("row")}, ...row }));
@@ -295,7 +296,7 @@ export function inspectLunaAheadBatch(
 		if (!batch) throw new Error("Luna ahead batch not found: " + id);
 		const answers = await ctx.db
 			.query("lunaAheadAnswers")
-			.withIndex("by_batch_id", (q) => q.eq("batchId", batch._id))
+			.filter((q) => q.eq(q.field("batchId"), batch._id))
 			.collect();
 		return { batch: { transport: ${transportExpression("batch")}, ...batch }, storedAnswers: answers.length };
 	`;

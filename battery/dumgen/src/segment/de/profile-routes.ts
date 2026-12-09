@@ -48,7 +48,8 @@ import {
 const ATTRIBUTIVE_FLOOR = 0.3;
 
 const DE_LEXEME_MULTI_ROUTES: readonly RouteKey[] = singletonRoutes.filter(
-	(k) => k.startsWith("Lexeme/") && k !== "Lexeme/PART",
+	(k) =>
+		k.startsWith("Lexeme/") && k !== "Lexeme/PART" && k !== "Lexeme/PRON",
 );
 const DE_LOCUTION_ONLY_ROUTES: readonly RouteKey[] = allRoutes.filter((k) =>
 	k.startsWith("Locution/"),
@@ -327,7 +328,7 @@ export function addDeSingletonQuestions(
 			},
 		);
 		const kinds = new Set(idCands.map((c) => c.kind));
-		if (kinds.has("DET") && kinds.has("PRON")) {
+		if (kinds.has("DET") && kinds.has("PRON") && !isArticle(piece)) {
 			questions[`tm_${id}`] = noul(
 				`In \`sentence\`, does ${pieceRef(piece)} directly modify a noun that follows it (dieser Mann, jeglicher Zweifel), rather than standing for a whole noun phrase on its own?`,
 			);
@@ -344,6 +345,30 @@ export function addDeSingletonQuestions(
 			deRouteCriteriaStrings(singletonRoutes),
 		);
 	}
+}
+
+function routeFromDeIdentity(
+	piece: EnginePiece,
+	idCands: readonly IdentityCandidate[] | undefined,
+	idAns: Answers[string] | undefined,
+): string | undefined {
+	if (!idCands || idAns?.type !== "choice" || idAns.choice === "Other") {
+		return undefined;
+	}
+	const picked = idCands[Number(idAns.choice.slice(1))];
+	if (!picked) return undefined;
+	// A German article standing alone as a 1-piece unit was not joined to any
+	// noun by `article-head`; when its spelling also realizes an authored PRON
+	// (der/die/das/den/dem/eine/…), route it as PRON rather than bare DET Art.
+	if (
+		isArticle(piece) &&
+		picked.kind === "DET" &&
+		picked.pronType === "Art" &&
+		idCands.some((c) => c.kind === "PRON")
+	) {
+		return "Lexeme/PRON";
+	}
+	return `Lexeme/${picked.kind}`;
 }
 
 export function resolveDeSingletonRoute(
@@ -369,12 +394,12 @@ export function resolveDeSingletonRoute(
 		rAns?.type === "choice" && isRouteKey(rAns.choice)
 			? rAns.choice
 			: "Unresolved";
-	const idCands = state.identityCandidates.get(id);
-	const idAns = answers[`id_${id}`];
-	if (idCands && idAns?.type === "choice" && idAns.choice !== "Other") {
-		const picked = idCands[Number(idAns.choice.slice(1))];
-		if (picked) current = `Lexeme/${picked.kind}`;
-	}
+	current =
+		routeFromDeIdentity(
+			piece,
+			state.identityCandidates.get(id),
+			answers[`id_${id}`],
+		) ?? current;
 	const taAns = answers[`ta_${id}`];
 	if (
 		taAns?.type === "noul" &&
@@ -385,6 +410,7 @@ export function resolveDeSingletonRoute(
 	}
 	const tmAns = answers[`tm_${id}`];
 	if (
+		!isArticle(piece) &&
 		tmAns?.type === "noul" &&
 		tmAns.noul !== 0.5 &&
 		(current === "Lexeme/DET" || current === "Lexeme/PRON")

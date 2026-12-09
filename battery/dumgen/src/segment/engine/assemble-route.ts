@@ -370,10 +370,13 @@ export function makeRouteResolver<L extends Dumling.Language, P>(params: {
 		});
 		if (override !== undefined) return override;
 
-		const restricted = Object.fromEntries(
-			Object.entries(rAns.probabilities).filter(
-				([k]) => k.startsWith(`${fam}/`) && k !== "Lexeme/PART",
+		const allowed = new Set(
+			profile.routeKeys(
+				fam === "Locution" ? "locution-only" : "lexeme-multi",
 			),
+		);
+		const restricted = Object.fromEntries(
+			Object.entries(rAns.probabilities).filter(([k]) => allowed.has(k)),
 		);
 		const best = argmax(restricted);
 		if (best && profile.isValidRouteKey(best.key)) return best.key;
