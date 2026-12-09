@@ -212,7 +212,7 @@ describe("lab language seam", () => {
 				family: "Lexeme",
 				kind: "NOUN",
 			}),
-		).toBe(false);
+		).toBe(true);
 		expect(
 			unitSchema.safeParse({
 				segments: [0],
@@ -230,7 +230,7 @@ describe("lab language seam", () => {
 				segments: [0],
 				route: { language: "he", family: "Lexeme", kind: "NOUN" },
 			}).success,
-		).toBe(false);
+		).toBe(true);
 	});
 
 	test("markTargetInSentenceFor guards unregistered and prototype keys, and segmentedSourceOf dispatches", () => {
@@ -244,8 +244,10 @@ describe("lab language seam", () => {
 			"in <TARGET>dem</TARGET> <TARGET>Haus</TARGET>",
 		);
 		expect(() =>
-			markTargetInSentenceFor("he" as SegmentLanguage, segments, [1]),
-		).toThrow('markTargetInSentenceFor supports "de", "nl" only, not "he"');
+			markTargetInSentenceFor("en" as SegmentLanguage, segments, [1]),
+		).toThrow(
+			'markTargetInSentenceFor supports "de", "nl", "he" only, not "en"',
+		);
 		expect(() =>
 			markTargetInSentenceFor(
 				"toString" as SegmentLanguage,
@@ -253,7 +255,7 @@ describe("lab language seam", () => {
 				[1],
 			),
 		).toThrow(
-			'markTargetInSentenceFor supports "de", "nl" only, not "toString"',
+			'markTargetInSentenceFor supports "de", "nl", "he" only, not "toString"',
 		);
 		const source = segmentedSourceOf(
 			{ text: "im Haus", segments, unresolved: [] },
@@ -419,7 +421,7 @@ describe("lab language seam", () => {
 							},
 						},
 						[{ kind: "ResolvableText", text: "בית" }],
-						"he" as SegmentLanguage,
+						"en" as SegmentLanguage,
 					),
 				),
 				undefined,
@@ -427,7 +429,7 @@ describe("lab language seam", () => {
 			expect(groupExit._tag).toBe("Failure");
 			if (groupExit._tag === "Failure") {
 				expect(String(groupExit.cause)).toContain(
-					'segment.inUnits supports "de", "nl" only, not "he"',
+					'segment.inUnits supports "de", "nl", "he" only, not "en"',
 				);
 			}
 

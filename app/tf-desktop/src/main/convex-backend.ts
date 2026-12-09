@@ -11,9 +11,10 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { createServer } from "node:net";
-import { delimiter, dirname, join } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import {
+	ConvexBundleManifestSchema,
 	type LocalDeploymentState,
 	LocalDeploymentStateSchema,
 } from "../shared/config-schema.ts";
@@ -21,6 +22,7 @@ import {
 	pushCompiledBundle,
 	syncConvexEnvironmentVariables,
 } from "./convex-deployer.ts";
+import { snapshotStoppedDeployment } from "./deployment-snapshot.ts";
 import {
 	killProcessTreeSync,
 	processTreeSpawnOptions,
@@ -81,6 +83,17 @@ export function hydrateSeedConvexDir(
 	const targetSqlite = join(convexDir, SQLITE_FILENAME);
 	if (!existsSync(seedSqlite) || existsSync(targetSqlite)) {
 		return false;
+	}
+
+	if (
+		existsSync(join(convexDir, DEPLOYMENT_FILENAME)) ||
+		existsSync(join(convexDir, STORAGE_DIRNAME)) ||
+		existsSync(`${targetSqlite}-wal`) ||
+		existsSync(`${targetSqlite}-shm`)
+	) {
+		throw new Error(
+			"Cannot initialize a packaged seed beside existing deployment data. Restore the matching stopped-app backup instead.",
+		);
 	}
 
 	mkdirSync(convexDir, { recursive: true });
@@ -161,12 +174,22 @@ function writeDeploymentState(
 	});
 }
 
-async function ensureDeploymentState(
+export async function ensureDeploymentState(
 	binaryPath: string,
 	userDataDir: string,
 ): Promise<LocalDeploymentState> {
 	const existing = readDeploymentState(userDataDir);
 	if (existing) return existing;
+	if (
+		existsSync(
+			join(userDataDir, "convex", "convex_local_backend.sqlite3"),
+		) ||
+		existsSync(deploymentStatePath(userDataDir))
+	) {
+		throw new Error(
+			"Missing or corrupt deployment identity. Startup stopped to preserve local data; restore the matching convex directory from a stopped-app backup.",
+		);
+	}
 
 	const instanceName = DEFAULT_INSTANCE_NAME;
 	const instanceSecret = randomBytes(32).toString("hex");
@@ -279,7 +302,66 @@ async function waitForBackendReady(
 	}
 }
 
-export async function startLocalConvexBackend(options: {
+export function buildBackendArgs(options: {
+	readonly cloudPort: number;
+	readonly sitePort: number;
+	readonly state: LocalDeploymentState;
+	readonly storageDir: string;
+	readonly sqlitePath: string;
+}): string[] {
+	const { cloudPort, sitePort, state, storageDir, sqlitePath } = options;
+	return [
+		"--interface",
+		"127.0.0.1",
+		"--port",
+		String(cloudPort),
+		"--site-proxy-port",
+		String(sitePort),
+		"--instance-name",
+		state.instanceName,
+		"--instance-secret",
+		state.instanceSecret,
+		"--local-storage",
+		storageDir,
+		"--disable-beacon",
+		sqlitePath,
+	];
+}
+
+interface StartBackendOptions {
+	readonly paths: LocalConvexPaths;
+	readonly secretStore: DesktopSecretStore;
+	readonly onProgress?: (message: string) => void;
+	readonly signal?: AbortSignal;
+}
+
+const ownedDataDirectories = new Set<string>();
+
+export async function startLocalConvexBackend(
+	options: StartBackendOptions,
+): Promise<RunningLocalConvex> {
+	const directory = resolve(options.paths.userDataDir);
+	if (ownedDataDirectories.has(directory))
+		throw new Error(
+			"Local backend is already starting or running for this data directory.",
+		);
+	ownedDataDirectories.add(directory);
+	try {
+		const backend = await startOwnedLocalConvexBackend(options);
+		return {
+			...backend,
+			stop: async () => {
+				await backend.stop();
+				ownedDataDirectories.delete(directory);
+			},
+		};
+	} catch (error) {
+		ownedDataDirectories.delete(directory);
+		throw error;
+	}
+}
+
+async function startOwnedLocalConvexBackend(options: {
 	readonly paths: LocalConvexPaths;
 	readonly secretStore: DesktopSecretStore;
 	readonly onProgress?: (message: string) => void;
@@ -308,6 +390,20 @@ export async function startLocalConvexBackend(options: {
 	if (signal?.aborted) {
 		throw new Error("Local Convex backend startup cancelled.");
 	}
+
+	const manifest = ConvexBundleManifestSchema.parse(
+		JSON.parse(readFileSync(paths.manifestPath, "utf8")),
+	);
+	onProgress?.("Checking pre-upgrade data snapshot...");
+	const snapshotPath = await snapshotStoppedDeployment({
+		userDataDir: paths.userDataDir,
+		previousSha256: state.pushedBundleSha256,
+		nextSha256: manifest.sha256,
+	});
+	if (snapshotPath)
+		onProgress?.(`Verified pre-upgrade snapshot: ${snapshotPath}`);
+	if (signal?.aborted)
+		throw new Error("Local Convex backend startup cancelled.");
 
 	const cloudPort = await allocateFreeLoopbackPort();
 	const sitePort = await allocateFreeLoopbackPort();
@@ -345,20 +441,13 @@ export async function startLocalConvexBackend(options: {
 	onProgress?.("Starting local Convex backend...");
 	const child = spawn(
 		paths.binaryPath,
-		[
-			"--port",
-			String(cloudPort),
-			"--site-proxy-port",
-			String(sitePort),
-			"--instance-name",
-			state.instanceName,
-			"--instance-secret",
-			state.instanceSecret,
-			"--local-storage",
+		buildBackendArgs({
+			cloudPort,
+			sitePort,
+			state,
 			storageDir,
-			"--disable-beacon",
 			sqlitePath,
-		],
+		}),
 		{
 			cwd: convexDir,
 			stdio: ["ignore", "pipe", "pipe"],

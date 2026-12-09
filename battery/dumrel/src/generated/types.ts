@@ -9,6 +9,7 @@ export type KnowledgeSettings = {
 	locutionType?: boolean | undefined;
 	sayingType?: boolean | undefined;
 	formulaRole?: boolean | undefined;
+	hebrewParadigm?: boolean | undefined;
 	translations?:
 		| { en?: boolean | undefined; ru?: boolean | undefined }
 		| undefined;
@@ -36,6 +37,7 @@ export type KnowledgeRequestMask = {
 	locutionType?: null | undefined;
 	sayingType?: null | undefined;
 	formulaRole?: null | undefined;
+	hebrewParadigm?: null | undefined;
 	translations?: { en?: null | undefined; ru?: null | undefined } | undefined;
 	semanticRelations?:
 		| {
@@ -705,6 +707,24 @@ export type SemanticRelations<L extends Dumling.Language = Dumling.Language> =
 			endonym?: Array<Dumling.Lemma<L>> | undefined;
 	  };
 export type ReadingKnowledge<L extends Dumling.Language = Dumling.Language> = {
+	hebrewParadigm?:
+		| {
+				forms: Array<{
+					form: string;
+					features: {
+						gender?: ("Masc" | "Fem") | undefined;
+						number?: ("Sing" | "Plur" | "Dual") | undefined;
+						person?: ("1" | "2" | "3") | undefined;
+						tense?: ("Past" | "Fut") | undefined;
+						verbForm?: ("Inf" | "Part") | undefined;
+						mood?: "Imp" | undefined;
+						definite?: ("Ind" | "Def" | "Cons") | undefined;
+						voice?: ("Act" | "Mid" | "Pass") | undefined;
+						polarity?: ("Pos" | "Neg") | undefined;
+					};
+				}>;
+		  }
+		| undefined;
 	transcription?: string | undefined;
 	displayForm?: string | undefined;
 	definition?: string | undefined;
@@ -723,6 +743,27 @@ export type ReadingKnowledge<L extends Dumling.Language = Dumling.Language> = {
 	formulaRole?: FormulaRole | undefined;
 };
 export type KnowledgeChange<L extends Dumling.Language = Dumling.Language> =
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "hebrewParadigm";
+			value: {
+				forms: Array<{
+					form: string;
+					features: {
+						gender?: ("Masc" | "Fem") | undefined;
+						number?: ("Sing" | "Plur" | "Dual") | undefined;
+						person?: ("1" | "2" | "3") | undefined;
+						tense?: ("Past" | "Fut") | undefined;
+						verbForm?: ("Inf" | "Part") | undefined;
+						mood?: "Imp" | undefined;
+						definite?: ("Ind" | "Def" | "Cons") | undefined;
+						voice?: ("Act" | "Mid" | "Pass") | undefined;
+						polarity?: ("Pos" | "Neg") | undefined;
+					};
+				}>;
+			};
+	  }
+	| { kind: "Retract"; aspect: "hebrewParadigm" }
 	| {
 			kind: "Contribute" | "Correct";
 			aspect: "transcription" | "displayForm" | "definition";

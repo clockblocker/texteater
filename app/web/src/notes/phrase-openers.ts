@@ -3,6 +3,7 @@ import {
 	type SupportedTargetLanguage,
 } from "../../shared/supported-target-language";
 import { GERMAN_PHRASE_OPENERS } from "./de/phrase-openers";
+import { HEBREW_PHRASE_OPENERS } from "./he/phrase-openers";
 import { DUTCH_PHRASE_OPENERS } from "./nl/phrase-openers";
 import type { PhraseOpeners } from "./phrase-openers-types";
 
@@ -10,6 +11,7 @@ export type { PhraseOpeners };
 
 const PHRASE_OPENERS = {
 	de: GERMAN_PHRASE_OPENERS,
+	he: HEBREW_PHRASE_OPENERS,
 	nl: DUTCH_PHRASE_OPENERS,
 } satisfies Record<SupportedTargetLanguage, PhraseOpeners>;
 

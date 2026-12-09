@@ -89,6 +89,8 @@ export type ReadingLanguageConfig<L extends SegmentLanguage = SegmentLanguage> =
 		readonly judgeQuestion: ReadingJudgeQuestions;
 		readonly generationPrompt: string;
 		readonly emojiDescriptionSchemaDescription: string;
+		/** A language may require a fresh writer after its stored catalog rejects a draft. */
+		readonly writeAfterNoMatch?: boolean;
 		readonly reflexivePolicy?: ReadingReflexivePolicy<L>;
 	};
 

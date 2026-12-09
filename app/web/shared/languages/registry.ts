@@ -3,6 +3,7 @@ import {
 	type SupportedTargetLanguage,
 } from "../supported-target-language";
 import { germanSharedLanguageAdapter } from "./de";
+import { hebrewSharedLanguageAdapter } from "./he";
 import { dutchSharedLanguageAdapter } from "./nl";
 import type { SharedLanguageAdapter } from "./types";
 
@@ -13,6 +14,7 @@ import type { SharedLanguageAdapter } from "./types";
  */
 export const SHARED_LANGUAGE_ADAPTERS = {
 	de: germanSharedLanguageAdapter,
+	he: hebrewSharedLanguageAdapter,
 	nl: dutchSharedLanguageAdapter,
 } as const satisfies {
 	readonly [L in SupportedTargetLanguage]: SharedLanguageAdapter<L>;

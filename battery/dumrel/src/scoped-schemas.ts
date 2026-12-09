@@ -15,6 +15,7 @@ import type {
 	ValencyComplement,
 	ValencyPattern,
 } from "./generated/types.js";
+import { hebrewParadigmSchema } from "./hebrew-paradigm-schema.js";
 import {
 	germanConjugationClassValues,
 	germanPluralPatternValues,
@@ -160,6 +161,7 @@ function knowledgeAspectsSchema<Leaf extends z.ZodType>(leaf: Leaf) {
 		locutionType: leaf,
 		sayingType: leaf,
 		formulaRole: leaf,
+		hebrewParadigm: leaf,
 		translations: translationLanguagesObjectSchema(leaf).optional(),
 		semanticRelations: z
 			.strictObject({
@@ -342,6 +344,7 @@ export function buildScopedSchemas<
 		lemmaRelationsSchema,
 	]);
 	const scopedReadingKnowledgeSchema = z.strictObject({
+		hebrewParadigm: hebrewParadigmSchema.optional(),
 		transcription: normalizedTextSchema.optional(),
 		displayForm: normalizedTextSchema.optional(),
 		definition: normalizedTextSchema.optional(),
@@ -371,6 +374,15 @@ export function buildScopedSchemas<
 		value: z.array(inputs.lemmaSchema),
 	});
 	const scopedKnowledgeChangeSchema = z.union([
+		z.strictObject({
+			kind: setKinds,
+			aspect: z.literal("hebrewParadigm"),
+			value: hebrewParadigmSchema,
+		}),
+		z.strictObject({
+			kind: z.literal("Retract"),
+			aspect: z.literal("hebrewParadigm"),
+		}),
 		z.strictObject({
 			kind: setKinds,
 			aspect: atomicAspectSchema,

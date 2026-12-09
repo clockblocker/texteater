@@ -22,6 +22,7 @@ export type KnowledgeRequest = Dumrel.KnowledgeRequestMask;
  */
 export type KnowledgeFailure = {
 	readonly aspect:
+		| "hebrewParadigm"
 		| "transcription"
 		| "definition"
 		| "translations"

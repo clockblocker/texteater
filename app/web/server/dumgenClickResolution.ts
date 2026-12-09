@@ -179,7 +179,7 @@ export const holdsReflexive = (
 	attestation: Dumling.Attestation<SupportedTargetLanguage>,
 ) =>
 	"valencyEvidence" in attestation &&
-	attestation.valencyEvidence.some(
+	(attestation.valencyEvidence ?? []).some(
 		({ complement }) => complement.kind === "Reflexive",
 	);
 

@@ -36,18 +36,19 @@ function AccountSettingsCard() {
 	const [signingOut, setSigningOut] = useState(false);
 
 	const user = userQuery.data;
-	if (!user) return null;
+	const client = authClient;
+	if (!user || !client) return null;
 
-	async function handleSignOut() {
+	const handleSignOut = async () => {
 		setSigningOut(true);
 		try {
-			await authClient.signOut();
+			await client.signOut();
 		} finally {
 			setAuthenticatedActorId(null);
 			await clearClientCachesOnSignOut();
 			setSigningOut(false);
 		}
-	}
+	};
 
 	return (
 		<Card>

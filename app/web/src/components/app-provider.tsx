@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { ThemeProvider, TooltipProvider, useTheme } from "lego";
 import { type ReactNode, useEffect } from "react";
-import { AUTH_SITE_URL, authClient } from "@/lib/auth-client";
+import { authClient, DESKTOP_CONVEX_URL } from "@/lib/auth-client";
 import { MotionPreferenceSync } from "@/lib/motion-preference";
 import {
 	connectOfflineReadingCache,
@@ -71,20 +71,8 @@ function ThemeColorSync(): null {
 	return null;
 }
 
-type DesktopBridge = {
-	readonly convexUrl?: string;
-};
-
-function readDesktopConvexUrl(): string | undefined {
-	if (typeof window === "undefined") return undefined;
-	const bridge = (window as { tfDesktop?: DesktopBridge }).tfDesktop;
-	return typeof bridge?.convexUrl === "string" && bridge.convexUrl.length > 0
-		? bridge.convexUrl
-		: undefined;
-}
-
 function requireConvexUrl() {
-	const convexUrl = readDesktopConvexUrl() ?? import.meta.env.VITE_CONVEX_URL;
+	const convexUrl = DESKTOP_CONVEX_URL ?? import.meta.env.VITE_CONVEX_URL;
 
 	if (!convexUrl) {
 		throw new Error(
@@ -95,10 +83,7 @@ function requireConvexUrl() {
 	return convexUrl;
 }
 
-const desktopConvexUrl = readDesktopConvexUrl();
 const convexClient = new ConvexReactClient(requireConvexUrl());
-const useBetterAuthProvider =
-	desktopConvexUrl === undefined && AUTH_SITE_URL !== undefined;
 type AdapterClient = ConstructorParameters<typeof ConvexQueryClient>[0];
 
 // Bun 1.3.0 gives the adapter's Convex peer and the app's Convex install
@@ -142,7 +127,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 	return (
 		<RegistryProvider>
 			<MotionPreferenceSync />
-			{useBetterAuthProvider ? (
+			{authClient ? (
 				<ConvexBetterAuthProvider
 					client={convexClient}
 					authClient={authClient}

@@ -7,9 +7,12 @@
 import { isRecord } from "common-utils";
 import * as Context from "effect/Context";
 import { germanLanguage, germanLunaAheadStages } from "./de/language.js";
+import { hebrewLanguage } from "./he/language.js";
+import { isHebrewRoute } from "./he/routes.js";
 import type { LanguageModule, LanguageModules } from "./language-module.js";
 import { dutchLanguage, dutchLunaAheadStages } from "./nl/language.js";
 import { markGermanTarget } from "./resolve/de/reading.js";
+import { markHebrewTarget } from "./resolve/he/reading.js";
 import { markDutchTarget } from "./resolve/nl/reading.js";
 import type { MarkTargetSegment } from "./resolve/reading-helpers.js";
 import type { GermanInventory } from "./segment/de/inventory.js";
@@ -33,6 +36,7 @@ const routeValidators: {
 } = {
 	de: isGermanRoute,
 	nl: isDutchRoute,
+	he: isHebrewRoute,
 };
 
 /** Whether `value` is a valid click Route for any registered `SegmentLanguage`. */
@@ -47,6 +51,7 @@ const targetMarkers: Readonly<
 > = {
 	de: markGermanTarget,
 	nl: markDutchTarget,
+	he: markHebrewTarget,
 };
 
 /** Marks a unit's Segments in a Sentence for `language` without instantiating inventories. */
@@ -80,7 +85,11 @@ export type LanguageOptions = {
 
 /** Every registered language's module, built from the instance's options. */
 export function languageModules(options: LanguageOptions): LanguageModules {
-	return { de: germanLanguage(options), nl: dutchLanguage() };
+	return {
+		de: germanLanguage(options),
+		nl: dutchLanguage(),
+		he: hebrewLanguage,
+	};
 }
 
 /** The language modules the operations run: `languageModules({})` by default. */

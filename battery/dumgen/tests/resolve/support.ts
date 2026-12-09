@@ -24,8 +24,8 @@ import { type FakeDumgenOptions, liveOver } from "../live-over.js";
 
 export const picked = (choice: string): Answer => ({
 	type: "choice",
-	choice,
 	confidence: 1,
+	choice,
 	probabilities: { [choice]: 1 },
 });
 

@@ -291,7 +291,7 @@ testEffect(
 				// Deliberately invalid, as an untyped host could send them.
 				[
 					{ ...input, language: "en" as never },
-					'supports "de", "nl" only',
+					'supports "de", "nl", "he" only',
 				],
 				[{ ...input, sentence: " \n" }, "needs a Sentence"],
 				[{ ...input, into: "fr" as never }, 'en or ru, not "fr"'],

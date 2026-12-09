@@ -179,7 +179,7 @@ describe("multi-language UI, Com gender, and RTL/BiDi presentation", () => {
 
 	test("workspace guards dispatch via supported languages", () => {
 		expect(isSupportedTargetLanguage("de")).toBe(true);
-		expect(isSupportedTargetLanguage("he")).toBe(false);
+		expect(isSupportedTargetLanguage("he")).toBe(true);
 		expect(
 			isWorkspaceSubject({
 				kind: "Note",
@@ -199,6 +199,6 @@ describe("multi-language UI, Com gender, and RTL/BiDi presentation", () => {
 					normalizedSurface: "בית",
 				},
 			}),
-		).toBe(false);
+		).toBe(true);
 	});
 });

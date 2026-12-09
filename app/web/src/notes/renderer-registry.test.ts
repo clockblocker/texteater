@@ -78,15 +78,17 @@ describe("Note renderer overrides and capability-derived block maps (#1386)", ()
 		expect(nlAdp?.Valency).toBeUndefined();
 		expect(nlAdp?.Relations).toBeDefined();
 
-		// Unsupported languages and invalid routes return null.
-		expect(
-			registeredBlockMap({
-				language: "he",
-				noteKind: "Reading",
-				family: "Lexeme",
-				kind: "NOUN",
-			}),
-		).toBeNull();
+		const heNoun = registeredBlockMap({
+			language: "he",
+			noteKind: "Reading",
+			family: "Lexeme",
+			kind: "NOUN",
+		});
+		expect(heNoun?.Heading).toBeDefined();
+		expect(heNoun?.Paradigm).toBeDefined();
+		expect(heNoun?.Relations).toBeUndefined();
+
+		// Invalid routes still return null for supported languages.
 		expect(
 			registeredBlockMap({
 				language: "de",

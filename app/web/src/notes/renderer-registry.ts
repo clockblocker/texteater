@@ -4,6 +4,7 @@ import {
 } from "../../shared/supported-target-language";
 import { germanCitation } from "./de/citation";
 import { DE_RENDERER_OVERRIDES } from "./de/registry";
+import { HE_RENDERER_OVERRIDES } from "./he/registry";
 import { dutchCitation } from "./nl/citation";
 import { NL_RENDERER_OVERRIDES } from "./nl/registry";
 import {
@@ -24,6 +25,7 @@ import type { NoteCoordinates } from "./universal/note/data";
  */
 export const LANGUAGE_RENDERER_OVERRIDES = {
 	de: DE_RENDERER_OVERRIDES,
+	he: HE_RENDERER_OVERRIDES,
 	nl: NL_RENDERER_OVERRIDES,
 } satisfies {
 	readonly [L in SupportedTargetLanguage]: LanguageRendererOverrides<L>;
@@ -33,6 +35,7 @@ export const LANGUAGE_RENDERER_OVERRIDES = {
 const CITATION_PRESENTERS = {
 	de: germanCitation,
 	nl: dutchCitation,
+	he: bareCitation,
 } satisfies Record<SupportedTargetLanguage, CitationPresenter>;
 
 export function citationFor(language: string): CitationPresenter {

@@ -80,8 +80,8 @@ function fakeDumgen(
 	result: GrammarResolution,
 	reading: ReadingResolution = { _tag: "New", emojiDescription: "🚶" },
 ) {
-	const inputs: ResolveGrammarInput[] = [];
-	const readingInputs: ResolveReadingInput[] = [];
+	const inputs: ResolveGrammarInput<"de" | "he" | "nl">[] = [];
+	const readingInputs: ResolveReadingInput<"de" | "he" | "nl">[] = [];
 	let built = 0;
 	const dumgen = (): ClickDumgen<never> => {
 		built++;
@@ -269,7 +269,17 @@ test("a click's and a Knowledge run's Luna cache their prompts; only a click's c
 	} finally {
 		restore();
 	}
-	const click = { timeoutMs: 15_000, promptCaching: true };
+	const click = {
+		timeoutMs: 15_000,
+		promptCaching: true,
+		fixedSegmentProposer: {
+			model: "gpt-6-luna",
+			settings: {
+				reasoning: { effort: "none" },
+				service_tier: "default",
+			},
+		},
+	};
 	expect(built.luna).toEqual([click, { promptCaching: true }, {}]);
 	expect(built.jev).toEqual(built.luna);
 });

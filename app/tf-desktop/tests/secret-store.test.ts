@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -21,6 +27,96 @@ function makeMockSafeStorage(available: boolean): SafeStorageAdapter {
 }
 
 describe("DesktopSecretStore", () => {
+	test("saved false wins over enabled environment after restart and plaintext fallback is explicit", () => {
+		const userDataDir = mkdtempSync(join(tmpdir(), "tf-flags-"));
+		try {
+			const options = {
+				userDataDir,
+				processEnv: {
+					TF_DEMO_ADMIN: "1",
+					TF_KNOWLEDGE_PRODUCTION: "1",
+				},
+				safeStorage: makeMockSafeStorage(false),
+			};
+			const store = new DesktopSecretStore(options);
+			expect(store.buildSnapshot("").localAdmin).toBe(true);
+			writeFileSync(
+				join(userDataDir, "settings.json"),
+				'{"encrypted":false,"entries":{}}',
+				{ mode: 0o644 },
+			);
+			store.applySettingsUpdate({
+				typesafeApiKey: "dummy-test-key",
+				knowledgeProduction: false,
+				localAdmin: false,
+				inspection: false,
+			});
+			const restored = new DesktopSecretStore(options).buildSnapshot("");
+			expect(restored.localAdmin).toBe(false);
+			expect(restored.knowledgeProduction).toBe(false);
+			expect(restored.safeStorageAvailable).toBe(false);
+			const record = JSON.parse(
+				readFileSync(join(userDataDir, "settings.json"), "utf8"),
+			);
+			expect(record.encrypted).toBe(false);
+			expect(record.entries.TYPESAFE_API_KEY).toBe("dummy-test-key");
+			if (process.platform !== "win32")
+				expect(
+					statSync(join(userDataDir, "settings.json")).mode & 0o777,
+				).toBe(0o600);
+		} finally {
+			rmSync(userDataDir, { recursive: true, force: true });
+		}
+	});
+
+	test("unreadable OS-encrypted keys cannot be silently discarded by saving flags", () => {
+		const userDataDir = mkdtempSync(join(tmpdir(), "tf-locked-key-"));
+		try {
+			const initial = new DesktopSecretStore({
+				userDataDir,
+				processEnv: {},
+				safeStorage: makeMockSafeStorage(true),
+			});
+			initial.applySettingsUpdate({
+				openaiApiKey: "dummy-test-key",
+				knowledgeProduction: false,
+				localAdmin: false,
+				inspection: false,
+			});
+			const before = readFileSync(
+				join(userDataDir, "settings.json"),
+				"utf8",
+			);
+			for (const safeStorage of [
+				makeMockSafeStorage(false),
+				{
+					...makeMockSafeStorage(true),
+					decryptString: () => {
+						throw new Error("locked keychain");
+					},
+				},
+			]) {
+				const locked = new DesktopSecretStore({
+					userDataDir,
+					processEnv: {},
+					safeStorage,
+				});
+				expect(locked.buildSnapshot("").hasOpenaiApiKey).toBe(false);
+				expect(() =>
+					locked.applySettingsUpdate({
+						knowledgeProduction: false,
+						localAdmin: false,
+						inspection: false,
+					}),
+				).toThrow("Cannot read saved OPENAI_API_KEY");
+				expect(
+					readFileSync(join(userDataDir, "settings.json"), "utf8"),
+				).toBe(before);
+			}
+		} finally {
+			rmSync(userDataDir, { recursive: true, force: true });
+		}
+	});
 	test("encrypts API keys at rest and resolves effective Convex env changes", () => {
 		const userDataDir = mkdtempSync(join(tmpdir(), "tf-desktop-secrets-"));
 		try {
@@ -89,7 +185,7 @@ describe("DesktopSecretStore", () => {
 			const initial = store.buildSnapshot("http://127.0.0.1:41234");
 			expect(initial.typesafeKeySource).toBe("env");
 			expect(initial.openaiKeySource).toBe("env");
-			expect(initial.localAdmin).toBe(true);
+			expect(initial.localAdmin).toBe(false);
 
 			store.applySettingsUpdate({
 				clearTypesafeApiKey: true,
@@ -154,7 +250,7 @@ describe("DesktopSecretStore", () => {
 				{ name: "TF_SEGMENT_PROPOSER_MODEL", value: "gpt-6-sol" },
 				{ name: "TF_SEGMENT_PROPOSER_EFFORT", value: "low" },
 				{ name: "TF_LUNA_AHEAD", value: null },
-				{ name: "TF_ADMIN", value: "1" },
+				{ name: "TF_ADMIN", value: "0" },
 				{ name: "TF_INSPECTION", value: null },
 				{ name: "TF_ALLOW_ANONYMOUS", value: "1" },
 			]);

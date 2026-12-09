@@ -9,7 +9,7 @@ const semanticRelationValues = [
 	"exonym",
 ];
 const enabledSegmentationLanguageValues = ["de", "en", "he", "nl"];
-const grammaticalResolutionLanguageValues = ["de", "nl"];
+const grammaticalResolutionLanguageValues = ["de", "nl", "he"];
 const segmentKindValues = [
 	"ResolvableText",
 	"OpaqueText",

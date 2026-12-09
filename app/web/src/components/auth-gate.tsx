@@ -12,7 +12,7 @@ import {
 } from "lego";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { authenticatedActorIdAtom } from "@/hooks/anonymous-visitor-atoms";
-import { AUTH_SITE_URL, authClient } from "@/lib/auth-client";
+import { authClient } from "@/lib/auth-client";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { api } from "../../convex/_generated/api";
 
@@ -22,7 +22,7 @@ function GoogleSignInScreen() {
 
 	async function handleGoogleSignIn() {
 		setError(null);
-		if (!AUTH_SITE_URL) {
+		if (!authClient) {
 			setError(
 				"Authentication is not configured on this build (missing VITE_CONVEX_SITE_URL).",
 			);
@@ -157,13 +157,7 @@ function AuthenticatedWorkspaceGate({ children }: { children: ReactNode }) {
 	return <>{children}</>;
 }
 
-/**
- * Enforces Google sign-in on hosted deployments (`deploymentFlags.authRequired`).
- * On local dev / offline desktop (`TF_ALLOW_ANONYMOUS=1`), renders the workspace
- * immediately without blocking on sign-in.
- */
-export function AuthGate({ children }: { children: ReactNode }) {
-	const flagsQuery = useQuery(convexQuery(api.deploymentFlags.get, {}));
+function HostedAuthGate({ children }: { children: ReactNode }) {
 	const { isLoading, isAuthenticated } = useConvexAuth();
 	const setAuthenticatedActorId = useAtomSet(authenticatedActorIdAtom);
 
@@ -174,14 +168,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
 		}
 	}, [isAuthenticated, setAuthenticatedActorId]);
 
-	if (flagsQuery.isPending) {
-		return <AuthLoadingScreen />;
-	}
-
-	if (!flagsQuery.data?.authRequired) {
-		return <>{children}</>;
-	}
-
 	if (isLoading) {
 		return <AuthLoadingScreen />;
 	}
@@ -191,4 +177,23 @@ export function AuthGate({ children }: { children: ReactNode }) {
 	}
 
 	return <AuthenticatedWorkspaceGate>{children}</AuthenticatedWorkspaceGate>;
+}
+
+/**
+ * Keep the backend's sign-in requirement authoritative. Local desktop and
+ * anonymous dev do not have a Convex auth context.
+ */
+export function AuthGate({ children }: { children: ReactNode }) {
+	const flagsQuery = useQuery(convexQuery(api.deploymentFlags.get, {}));
+	if (flagsQuery.isPending) return <AuthLoadingScreen />;
+	if (!flagsQuery.data) {
+		return <p role="alert">Could not check whether sign-in is required.</p>;
+	}
+	if (!flagsQuery.data.authRequired) return <>{children}</>;
+	if (!authClient) {
+		return (
+			<p role="alert">Authentication is not configured on this build.</p>
+		);
+	}
+	return <HostedAuthGate>{children}</HostedAuthGate>;
 }

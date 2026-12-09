@@ -9,7 +9,7 @@ import type * as Dumling from "dumling/types";
 /**
  * The languages Dumgen runs, each with a module in `languages.ts`.
  */
-export const segmentLanguages = ["de", "nl"] as const;
+export const segmentLanguages = ["de", "nl", "he"] as const;
 
 export type SegmentLanguage = (typeof segmentLanguages)[number];
 
@@ -56,7 +56,7 @@ type UnitFamily<L extends SegmentLanguage> = Exclude<
  * Family, as Dumling names them (`{ language: "de", family: "Locution",
  * kind: "ADV" }`).
  */
-export type Route = {
+type Routes = {
 	[L in SegmentLanguage]: {
 		[F in UnitFamily<L>]: {
 			readonly language: L;
@@ -64,7 +64,10 @@ export type Route = {
 			readonly kind: Dumling.Kind<L, F>;
 		};
 	}[UnitFamily<L>];
-}[SegmentLanguage];
+};
+
+export type Route<Language extends SegmentLanguage = SegmentLanguage> =
+	Routes[Language];
 
 /**
  * The Route a Dumling Lemma route names, as a fresh object, or undefined
@@ -102,10 +105,10 @@ export type ClosedClassIdentity = {
  * them and a click ignores them (#860). A one-piece DET or PRON unit
  * carries the closed-class identity it was routed by, if any (#864).
  */
-export type Unit = {
+export type Unit<L extends SegmentLanguage = SegmentLanguage> = {
 	segments: number[];
-	route: Route | "Unresolved";
-	variants?: Route[];
+	route: Routes[L] | "Unresolved";
+	variants?: Routes[L][];
 	identity?: ClosedClassIdentity;
 };
 
@@ -114,10 +117,10 @@ export type Unit = {
  * concatenated give the text back, and its units. Every ResolvableText
  * Segment belongs to exactly one unit, unless the Sentence `failed`.
  */
-export type SegmentedSentence = {
+export type SegmentedSentence<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly text: string;
 	readonly segments: readonly Segment[];
-	readonly units: readonly Unit[];
+	readonly units: readonly Unit<L>[];
 	/**
 	 * Present only when the Sentence's segmentation failed (#861): it has no
 	 * units, and its Segments are the Segment stage's, or code's alone when
@@ -128,9 +131,9 @@ export type SegmentedSentence = {
 };
 
 /** A text's paragraphs, each with its Segmented Sentences in order. */
-export type SegmentedText = {
-	readonly language: SegmentLanguage;
+export type SegmentedText<L extends SegmentLanguage = SegmentLanguage> = {
+	readonly language: L;
 	readonly paragraphs: readonly {
-		readonly sentences: readonly SegmentedSentence[];
+		readonly sentences: readonly SegmentedSentence<L>[];
 	}[];
 };

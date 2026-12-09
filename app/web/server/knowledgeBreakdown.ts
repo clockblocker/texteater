@@ -46,6 +46,7 @@ export function asksBreakdown(
 	options: { readonly topUpOnly: boolean; readonly knowledge: unknown },
 ): boolean {
 	const { lemma } = reading;
+	if (lemma.language === "he") return false; // Hebrew Breakdown is not implemented.
 	if (options.topUpOnly || !BREAKDOWN_FAMILIES.has(lemma.family))
 		return false;
 	if (closedRoute(lemma) || authoredFor(lemma).length > 0) return false;
@@ -218,7 +219,8 @@ export const withBreakdown = Effect.fn("KnowledgeBreakdown.withBreakdown")(
 			change: KnowledgeProduction["changes"][number],
 		) => Effect.Effect<boolean, E, R>,
 	): Effect.fn.Return<KnowledgeProduction, E, R | RS> {
-		if (!input.breakdown) return yield* produce;
+		if (!input.breakdown || input.reading.lemma.language === "he")
+			return yield* produce;
 		// A child fiber: it ends with this one, however this one ends.
 		const breakdown = yield* Effect.forkChild(
 			produceBreakdown(segmenters, {

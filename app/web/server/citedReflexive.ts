@@ -17,6 +17,8 @@ const PREPOSITION_PREDICATES: Readonly<
 			canonicalForm: foldedWord,
 		}) !== null,
 	nl: (foldedWord) => dutchCorePrepositions.has(foldedWord),
+	// No cited lexical-reflexive policy in the Hebrew adapter.
+	he: () => false,
 };
 
 /**

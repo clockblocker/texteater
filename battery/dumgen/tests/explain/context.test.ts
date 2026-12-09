@@ -533,7 +533,10 @@ testEffect("invalid inputs die before calling jev or Luna", () =>
 			into: "en",
 		};
 		const cases: [ExplainContextInput, string][] = [
-			[{ ...base, language: "en" as never }, 'supports "de", "nl" only'],
+			[
+				{ ...base, language: "en" as never },
+				'supports "de", "nl", "he" only',
+			],
 			[{ ...base, markedPassage: "No target tag here." }, "<target>"],
 			[
 				{ ...base, markedPassage: "Empty <target>  </target>." },

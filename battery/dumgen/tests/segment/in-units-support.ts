@@ -121,7 +121,10 @@ export const noLuna: LunaAsk = async () => {
 export async function inUnits(
 	options: Omit<FakeDumgenOptions, "luna"> & { readonly luna?: LunaAsk },
 	input: InUnitsInput,
-): Promise<{ text: SegmentedText; traces: OperationTrace[] }> {
+): Promise<{
+	text: SegmentedText<"de" | "he" | "nl">;
+	traces: OperationTrace[];
+}> {
 	const traces: OperationTrace[] = [];
 	const { luna, ...rest } = options;
 	const text = await Effect.runPromise(

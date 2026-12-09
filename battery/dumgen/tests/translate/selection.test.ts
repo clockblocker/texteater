@@ -67,6 +67,29 @@ const markedPassage =
 	"Die Geschichte Hans Castorps, – nicht um seinetwillen, <target>sondern um der Geschichte willen,</target> die uns erzählenswert scheint.";
 
 testEffect(
+	"Hebrew selection uses its registered language prompt and preserves source context",
+	() =>
+		Effect.gen(function* () {
+			const luna = fakeLuna(() => ({ en: "the book" }));
+			const { translate } = translator(luna);
+			const passage = "קראתי <target>את הספר</target> אתמול.";
+			expect(
+				yield* translate({
+					language: "he",
+					markedPassage: passage,
+					into: ["en"],
+				}),
+			).toEqual([{ language: "en", translation: "the book" }]);
+			expect(luna.sent).toHaveLength(1);
+			expect(luna.sent[0]?.systemPrompt).toContain("Hebrew selection");
+			expect(luna.sent[0]?.input).toMatchObject({
+				passage,
+				languages: ["en"],
+			});
+		}),
+);
+
+testEffect(
 	"translates a marked span into one or multiple languages in one traced Luna call",
 	() =>
 		Effect.gen(function* () {
@@ -203,7 +226,10 @@ testEffect("invalid inputs die before calling Luna", () =>
 			into: ["en"],
 		};
 		const cases: [TranslateSelectionInput, string][] = [
-			[{ ...base, language: "en" as never }, 'supports "de", "nl" only'],
+			[
+				{ ...base, language: "en" as never },
+				'supports "de", "nl", "he" only',
+			],
 			[{ ...base, markedPassage: "No target tag here." }, "<target>"],
 			[
 				{ ...base, markedPassage: "Empty <target>  </target>." },

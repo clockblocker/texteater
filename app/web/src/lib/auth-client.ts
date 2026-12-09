@@ -11,23 +11,30 @@ function readAuthSiteUrl(): string | undefined {
 	return trimmed.length > 0 ? trimmed : undefined;
 }
 
-export const AUTH_SITE_URL = readAuthSiteUrl();
+export const DESKTOP_CONVEX_URL = readDesktopConvexUrl();
+
+function readDesktopConvexUrl(): string | undefined {
+	if (typeof window === "undefined") return undefined;
+	const bridge = (window as { tfDesktop?: { convexUrl?: string } }).tfDesktop;
+	return typeof bridge?.convexUrl === "string" && bridge.convexUrl.length > 0
+		? bridge.convexUrl
+		: undefined;
+}
 
 /**
  * Better Auth client configured for cross-domain SPA authentication against
  * Convex's HTTP site origin (`VITE_CONVEX_SITE_URL`, e.g. `https://auth.example.com`).
  *
- * When `VITE_CONVEX_SITE_URL` is unset (local offline desktop / anonymous dev),
- * `AppProvider` stays on plain `ConvexProvider` and never invokes this client.
+ * Desktop and unconfigured anonymous dev use plain ConvexProvider. Do not
+ * construct a web auth client for Electron's custom origin.
  */
-export const authClient = createAuthClient({
-	baseURL:
-		AUTH_SITE_URL ??
-		(typeof window !== "undefined"
-			? window.location.origin
-			: "http://localhost:3211"),
-	plugins: [convexClient(), crossDomainClient()],
-});
+const authSiteUrl = DESKTOP_CONVEX_URL ? undefined : readAuthSiteUrl();
+export const authClient = authSiteUrl
+	? createAuthClient({
+			baseURL: authSiteUrl,
+			plugins: [convexClient(), crossDomainClient()],
+		})
+	: null;
 
 /**
  * Returns true when the current URL carries a Better Auth cross-domain

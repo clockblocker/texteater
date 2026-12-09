@@ -67,16 +67,16 @@ const moduleWithoutReflexivePolicy = () => {
 describe("language seam and lifted helpers", () => {
 	test("isSegmentLanguage and unsupportedLanguageMessage reflect registered modules", () => {
 		const modules = languageModules({});
-		expect([...segmentLanguages]).toEqual(["de", "nl"]);
+		expect([...segmentLanguages]).toEqual(["de", "nl", "he"]);
 		expect(isSegmentLanguage("de")).toBe(true);
 		expect(isSegmentLanguage("nl")).toBe(true);
-		expect(isSegmentLanguage("he")).toBe(false);
+		expect(isSegmentLanguage("he")).toBe(true);
 		expect(languageModuleOf(modules, "de")).toBeDefined();
 		expect(languageModuleOf(modules, "nl")).toBeDefined();
-		expect(languageModuleOf(modules, "he")).toBeUndefined();
+		expect(languageModuleOf(modules, "he")).toBeDefined();
 		expect(
-			unsupportedLanguageMessage("resolve.reading", modules, "he"),
-		).toBe('resolve.reading supports "de", "nl" only, not "he"');
+			unsupportedLanguageMessage("resolve.reading", modules, "en"),
+		).toBe('resolve.reading supports "de", "nl", "he" only, not "en"');
 	});
 
 	test("languageModules forwards per-language inventories overrides", () => {
@@ -161,6 +161,7 @@ describe("language seam and lifted helpers", () => {
 				})
 				.pipe(
 					Effect.provideService(Languages, {
+						...languageModules({}),
 						de: customModule,
 						nl: dutchLanguage(),
 					}),
@@ -198,6 +199,7 @@ describe("language seam and lifted helpers", () => {
 				})
 				.pipe(
 					Effect.provideService(Languages, {
+						...languageModules({}),
 						de: customModule,
 						nl: dutchLanguage(),
 					}),

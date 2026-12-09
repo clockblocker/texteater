@@ -14,6 +14,7 @@ export const READING_BLOCK_KIND_VALUES = [
 	"Relations",
 	"Valency",
 	"PersonalAnnotation",
+	"Paradigm",
 ] as const;
 
 export type ReadingBlockKind = (typeof READING_BLOCK_KIND_VALUES)[number];
@@ -63,6 +64,17 @@ export const DEFAULT_READING_LANGUAGE_LAYOUTS: Readonly<
 > = {
 	de: DEFAULT_DE_READING_LANGUAGE_LAYOUT,
 	nl: DEFAULT_NL_READING_LANGUAGE_LAYOUT,
+	he: {
+		order: [
+			"Valency",
+			"Paradigm",
+			"Relations",
+			"Translations",
+			"Definition",
+			"PersonalAnnotation",
+		],
+		hidden: [],
+	},
 };
 
 export function reconcileReadingBlockLayout(

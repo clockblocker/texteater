@@ -6,6 +6,7 @@ import {
 	encounterSentenceOf,
 	MAX_SEGMENTS_PER_SENTENCE,
 } from "../../server/storedSegments";
+import { sharedLanguageAdapter } from "../../shared/languages/registry";
 import type { ScrollLanguage } from "../../shared/supported-target-language";
 import { isSupportedTargetLanguage } from "../../shared/supported-target-language";
 import type { Doc, Id } from "../_generated/dataModel";
@@ -157,7 +158,8 @@ export function assembleAttestationCore(input: {
 		unitKind: "Attestation" as const,
 		members: orderedMembers.map(attestationMemberOf),
 		realizationCoverage: attestation.realizationCoverage,
-		...(attestation.expletiveEvidence === undefined
+		...(!sharedLanguageAdapter(lemma.language)?.expletivePronoun ||
+		attestation.expletiveEvidence === undefined
 			? {}
 			: { expletiveEvidence: attestation.expletiveEvidence }),
 		...(attestation.valencyEvidence === undefined

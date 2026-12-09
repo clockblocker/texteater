@@ -137,6 +137,7 @@ function apply(
 			return;
 		case "breakdown":
 			return applyBreakdown(knowledge, change);
+		case "hebrewParadigm":
 		case "transcription":
 		case "displayForm":
 		case "definition":
@@ -267,6 +268,7 @@ type AtomicChange = Extract<
 	KnowledgeChange,
 	{
 		aspect:
+			| "hebrewParadigm"
 			| "transcription"
 			| "displayForm"
 			| "definition"
@@ -308,6 +310,9 @@ function storeAtomic(
 	change: Exclude<AtomicChange, { kind: "Retract" }>,
 ): void {
 	switch (change.aspect) {
+		case "hebrewParadigm":
+			knowledge.hebrewParadigm = structuredClone(change.value);
+			return;
 		case "transcription":
 			knowledge.transcription = change.value;
 			return;

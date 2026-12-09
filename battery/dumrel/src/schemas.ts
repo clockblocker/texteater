@@ -8,6 +8,9 @@
  */
 import type * as Dumling from "dumling/types";
 import type { ZodType } from "zod";
+
+export { hebrewParadigmSchema } from "./hebrew-paradigm-schema.js";
+
 import {
 	dumrelLanguages,
 	knowledgeRouteSchema,

@@ -6,6 +6,7 @@ export const WEIGHT_FOR_NOTE_LAYOUT_BLOCK_KIND = {
 	Translations: 3,
 	Relations: 4,
 	Valency: 5,
+	Paradigm: 5.5,
 	PersonalAnnotation: 6,
 	Fusion: 7,
 	Routes: 8,

@@ -368,6 +368,13 @@ const askOpenEmojiDescription = <L extends SegmentLanguage>(
 			}),
 	);
 
+/** A language may decline its earlier draft after a nonempty catalog says NoMatch. */
+const draftAfterNoMatch = (
+	config: { readonly writeAfterNoMatch?: boolean },
+	optionCount: number,
+	draft: string | undefined,
+) => (config.writeAfterNoMatch && optionCount > 0 ? undefined : draft);
+
 /** Resolves an Open Route click via offered options, draft/written shortcuts, jev, and Luna. */
 const resolveOpenRouteReading = <L extends SegmentLanguage>(
 	input: ResolveReadingInput<L>,
@@ -416,12 +423,17 @@ const resolveOpenRouteReading = <L extends SegmentLanguage>(
 				return answer(picked.description, "Judged");
 		}
 		if (written !== undefined) return answer(written, "Rejudged");
+		const usableDraft = draftAfterNoMatch(
+			config,
+			options.length,
+			markedDraft,
+		);
 		const emojiDescription =
-			markedDraft ??
+			usableDraft ??
 			(yield* askOpenEmojiDescription(config, lemma, state, reflexive));
 		const reason = isOffered(emojiDescription)
 			? "Collision"
-			: markedDraft === undefined
+			: usableDraft === undefined
 				? "Written"
 				: "Drafted";
 		return answer(emojiDescription, reason);

@@ -48,7 +48,7 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 		expect(isScrollLanguage("he")).toBe(true);
 		expect(isScrollLanguage("fr")).toBe(false);
 		expect(isSupportedTargetLanguage("de")).toBe(true);
-		expect(isSupportedTargetLanguage("he")).toBe(false);
+		expect(isSupportedTargetLanguage("he")).toBe(true);
 
 		expect(isPlainSentence("de", "de")).toBe(false);
 		expect(isPlainSentence("en", "de")).toBe(true);
@@ -59,7 +59,7 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 		// A Scroll stored in an unsupported language leaves every Sentence plain,
 		// including embedded German quotes, instead of coercing the Scroll to "de".
 		expect(isPlainSentence("de", "he")).toBe(true);
-		expect(isPlainSentence("he", "he")).toBe(true);
+		expect(isPlainSentence("he", "he")).toBe(false);
 		expect(isPlainSentence("de", "en")).toBe(true);
 	});
 
@@ -333,7 +333,7 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 		const t = createTestConvex();
 		const folioId = await t.run(async (ctx) => {
 			const scrollId = await ctx.db.insert("scrolls", {
-				language: "he",
+				language: "en",
 				submissionKey: "folio:he:1",
 				sourceText: "שלום.",
 			});
@@ -354,7 +354,7 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 		});
 		await expect(
 			t.run((ctx) => nextFolioWindow(ctx, folioId, 1)),
-		).rejects.toThrow('Folio processing is not enabled for language "he".');
+		).rejects.toThrow('Folio processing is not enabled for language "en".');
 	});
 
 	test("createDumdictTransaction and readingEntryContextArgs carry explicit language (de and nl)", async () => {
@@ -511,7 +511,7 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 				canonicalForm: "בית",
 				coreFeatures: { abbr: null, gender: "Masc" },
 			}),
-		).toThrow("supported target language");
+		).not.toThrow();
 
 		// presentLemma and presentAttestation accept English & Hebrew units cleanly.
 		const enPresented = presentLemma({
@@ -570,7 +570,7 @@ describe("multi-language Scroll ownership, dumdictStorage, and backend dispatch"
 			},
 			catalog,
 		);
-		expect(heAttestation.fusions[0]?.oneLiner).toBeNull();
+		expect(heAttestation.fusions[0]?.oneLiner).toBe("‘בבית’ is ‘ב בית’.");
 
 		expect(
 			DEFAULT_READING_LANGUAGE_LAYOUTS.de.order.length,

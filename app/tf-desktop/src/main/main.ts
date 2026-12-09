@@ -10,6 +10,7 @@ import {
 	DESKTOP_IPC,
 	type SaveSettingsResult,
 } from "../shared/desktop-bridge.ts";
+import { needsProviderSetup } from "../shared/onboarding.ts";
 import {
 	killAllLocalConvexBackendsSync,
 	type LocalConvexPaths,
@@ -542,7 +543,7 @@ if (!singleInstanceLock) {
 				const snapshot = secretStore.buildSnapshot(
 					runningBackend.cloudUrl,
 				);
-				if (!snapshot.hasTypesafeApiKey && !snapshot.hasOpenaiApiKey) {
+				if (needsProviderSetup(snapshot)) {
 					mainWindow.once("ready-to-show", () => {
 						openSettings();
 					});

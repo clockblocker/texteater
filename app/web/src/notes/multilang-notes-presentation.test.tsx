@@ -196,8 +196,8 @@ describe("multi-language Notes presentation, Com gender, and RTL/BiDi", () => {
 				family: "Lexeme",
 				kind: "NOUN",
 			}),
-		).toBeNull();
+		).not.toBeNull();
 		expect(captionLanguages("de")).toEqual({ ui: "en", target: "de" });
-		expect(captionLanguages("he")).toBeNull();
+		expect(captionLanguages("he")).toEqual({ ui: "en", target: "he" });
 	});
 });

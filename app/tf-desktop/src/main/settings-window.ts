@@ -139,7 +139,7 @@ export function buildSettingsHtml(): string {
 </head>
 <body>
   <h1>Textfresser Local Settings</h1>
-  <p class="subtitle">API keys are encrypted locally and synced to the bundled Convex backend.</p>
+  <p class="subtitle">Keys use OS encryption when available; otherwise settings are plaintext. Synced keys may also be stored in the local database. Backups contain secrets; protect the entire data folder. OS-encrypted keys may not transfer to another machine.</p>
 
   <div class="card">
     <div class="meta-row">
@@ -156,6 +156,11 @@ export function buildSettingsHtml(): string {
     </div>
   </div>
 
+  <div class="card">
+    <p>Jev / TypeSafe handles intake and analysis with TYPESAFE_API_KEY. Fresh generated Cards and explanations need a separate OPENAI_API_KEY with API access and billing. A ChatGPT subscription is not an API key.</p>
+    <p>Knowledge production is off by default: explicitly opt in below to enable generation. A configured key is not proof of model access. Intake and generation can send your text to external providers and incur charges when used.</p>
+    <p>The library stays in this local data folder. Before updating, quit the app and keep a complete backup with the matching app version. Automatic pre-upgrade snapshots cover the convex directory, not OS key portability or guaranteed schema compatibility.</p>
+  </div>
   <form id="settings-form">
     <div class="card">
       <div class="field">
@@ -223,8 +228,8 @@ export function createSettingsWindow(options: {
 }): Electron.BrowserWindow {
 	const win = new Electron.BrowserWindow({
 		width: 520,
-		height: 580,
-		resizable: false,
+		height: 760,
+		resizable: true,
 		minimizable: false,
 		maximizable: false,
 		title: "Textfresser Settings",

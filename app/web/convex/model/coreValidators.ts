@@ -226,9 +226,10 @@ export const readingValueValidator = v.object({
  * target language, a Family other than Morpheme, and one of that language's
  * Kinds.
  */
-function languageUnitRouteValidator<L extends SupportedTargetLanguage>(
-	language: L,
-) {
+function languageUnitRouteValidator<
+	L extends SupportedTargetLanguage,
+	K extends readonly [string, ...string[]],
+>(language: L, locutionKinds: K) {
 	return v.union(
 		v.object({
 			language: v.literal(language),
@@ -238,7 +239,7 @@ function languageUnitRouteValidator<L extends SupportedTargetLanguage>(
 		v.object({
 			language: v.literal(language),
 			family: v.literal("Locution"),
-			kind: literalUnion(lemmaRouteKinds[language].Locution),
+			kind: literalUnion<K[number]>(locutionKinds),
 		}),
 		v.object({
 			language: v.literal(language),
@@ -253,18 +254,10 @@ function languageUnitRouteValidator<L extends SupportedTargetLanguage>(
 	);
 }
 
-type UnitRouteValidatorFor<L extends SupportedTargetLanguage> =
-	L extends SupportedTargetLanguage
-		? ReturnType<typeof languageUnitRouteValidator<L>>
-		: never;
-
 const unitRouteValidator = v.union(
-	...(SUPPORTED_TARGET_LANGUAGE_VALUES.map((language) =>
-		languageUnitRouteValidator(language),
-	) as [
-		UnitRouteValidatorFor<SupportedTargetLanguage>,
-		...UnitRouteValidatorFor<SupportedTargetLanguage>[],
-	]),
+	languageUnitRouteValidator("de", lemmaRouteKinds.de.Locution),
+	languageUnitRouteValidator("nl", lemmaRouteKinds.nl.Locution),
+	languageUnitRouteValidator("he", lemmaRouteKinds.he.Locution),
 );
 // A stored route is exactly a Route `segment.inUnits` gives.
 true satisfies SameMembers<Infer<typeof unitRouteValidator>, Route>;

@@ -133,12 +133,21 @@ test("pins Reading Source Contexts first and orders the remaining Blocks in defa
 	]);
 });
 
-test("keeps default Reading language layouts aligned with default Block weights", () => {
+test("keeps German and Dutch layouts aligned with the shared non-paradigm Block weights", () => {
 	const expectedOrder = orderNoteLayoutBlockKinds(
-		new Set(READING_BLOCK_KIND_VALUES),
+		new Set(
+			READING_BLOCK_KIND_VALUES.filter((kind) => kind !== "Paradigm"),
+		),
 	);
 	expect(expectedOrder).toEqual(DEFAULT_READING_LANGUAGE_LAYOUTS.de.order);
 	expect(expectedOrder).toEqual(DEFAULT_READING_LANGUAGE_LAYOUTS.nl.order);
+});
+
+test("places the Hebrew Reading Paradigm immediately after Valency", () => {
+	expect(DEFAULT_READING_LANGUAGE_LAYOUTS.he.order.slice(0, 2)).toEqual([
+		"Valency",
+		"Paradigm",
+	]);
 });
 
 test("keeps Reading Source Contexts visible when layout Blocks are hidden, and leads Attestation Bodies with it", () => {

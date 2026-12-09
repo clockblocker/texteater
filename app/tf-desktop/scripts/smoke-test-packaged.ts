@@ -80,7 +80,12 @@ const childEnv: NodeJS.ProcessEnv = {
 	...process.env,
 	PATH: minimalPath,
 	TF_DESKTOP_SMOKE_TEST: "1",
-	TYPESAFE_API_KEY: "smoke-test-dummy-typesafe-key",
+	TYPESAFE_API_KEY: "",
+	OPENAI_API_KEY: "",
+	TF_KNOWLEDGE_PRODUCTION: "0",
+	TF_ADMIN: "0",
+	TF_DEMO_ADMIN: "0",
+	TF_INSPECTION: "0",
 };
 delete childEnv.ELECTRON_RUN_AS_NODE;
 
@@ -159,8 +164,8 @@ try {
 		"deploymentFlags:get",
 		{},
 	)) as { admin: boolean; inspection: boolean };
-	if (flags.admin !== true) {
-		throw new Error(`Expected admin=true, got ${JSON.stringify(flags)}`);
+	if (flags.admin !== false) {
+		throw new Error(`Expected admin=false, got ${JSON.stringify(flags)}`);
 	}
 	process.stdout.write(
 		`[smoke] Query deploymentFlags:get OK: ${JSON.stringify(flags)}\n`,
@@ -206,27 +211,7 @@ try {
 		`[smoke] "use node" action textFileIntake:submitTextFile OK: ${JSON.stringify(intakeResult)}\n`,
 	);
 
-	// 3. Verify "use node" action sees TYPESAFE_API_KEY synced before start_push
-	// (must NOT report "TYPESAFE_API_KEY is missing").
-	const submitResult = (await callConvex(
-		convexUrl,
-		"/api/action",
-		"orchestration:submitText",
-		{
-			submissionKey: "smoke-env-check",
-			sourceText: "Hallo Welt.",
-			visitorId: "smoke-test-visitor",
-			language: "de",
-		},
-	)) as { status: string; message?: string };
-	if (submitResult.message?.includes("TYPESAFE_API_KEY is missing")) {
-		throw new Error(
-			`Node action did not see synced TYPESAFE_API_KEY: ${JSON.stringify(submitResult)}`,
-		);
-	}
-	process.stdout.write(
-		`[smoke] "use node" env propagation verified (saw TYPESAFE_API_KEY, status=${submitResult.status})\n`,
-	);
+	// No provider calls: this smoke checks only local storage, Node actions and lifecycle.
 
 	// 4. Verify graceful shutdown tears down both convex-local-backend and any
 	// local.cjs Node action executor subprocesses without needing SIGKILL.

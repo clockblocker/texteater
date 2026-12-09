@@ -195,6 +195,7 @@ export type TargetWording = {
 };
 
 export const targetWordings = {
+	he: { pronoun: {}, imperativePronoun: {}, wordSeparator: " " },
 	de: {
 		pronoun: {
 			"1.Sing": "ich",

@@ -209,7 +209,7 @@ function shownKindAndTarget(piece: Dumrel.ShownMorpheme): {
 }
 
 const MORPHEME_POLICIES: Readonly<
-	Record<SupportedTargetLanguage, Dumrel.MorphemePolicy>
+	Partial<Record<SupportedTargetLanguage, Dumrel.MorphemePolicy>>
 > = {
 	de: germanMorphemePolicy,
 	nl: dutchMorphemePolicy,

@@ -35,7 +35,7 @@ function applySnapshot(snapshot: DesktopSettingsSnapshot): void {
 	byId<HTMLElement>("storage-mode").textContent =
 		snapshot.safeStorageAvailable
 			? "OS Keychain (safeStorage)"
-			: "Local file (600 permissions)";
+			: "Plaintext local file (protect data folder)";
 
 	const typesafeBadge = byId<HTMLElement>("typesafe-status");
 	typesafeBadge.textContent = formatKeyBadge(

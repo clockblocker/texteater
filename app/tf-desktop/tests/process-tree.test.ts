@@ -110,6 +110,17 @@ describe("process-tree lifecycle teardown", () => {
 		const closePromise = once(child, "close");
 		killProcessTreeSync(child);
 		await closePromise;
+		// Closing inherited stdout proves descriptors closed, not that init has
+		// reaped the orphan. SIGKILL is synchronous to send but exit/reaping is
+		// scheduled by the OS; retain the liveness assertions with a bound.
+		const deadline = Date.now() + 1_000;
+		while (
+			(isPidAlive(grandchildPid) ||
+				isProcessGroupAlive(child.pid ?? 0)) &&
+			Date.now() < deadline
+		) {
+			await new Promise((resolve) => setTimeout(resolve, 10));
+		}
 
 		expect(isPidAlive(grandchildPid)).toBe(false);
 		expect(isProcessGroupAlive(child.pid ?? 0)).toBe(false);

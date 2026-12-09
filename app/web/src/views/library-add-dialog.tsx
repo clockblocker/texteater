@@ -37,6 +37,7 @@ export const LIBRARY_LANGUAGE_META: Readonly<
 		{ readonly label: string; readonly exampleText: string }
 	>
 > = {
+	he: { label: "Hebrew", exampleText: "הילד קרא ספר בבית." },
 	de: {
 		label: "German",
 		exampleText:

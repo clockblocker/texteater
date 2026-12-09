@@ -28,6 +28,7 @@ export type KnowledgeOrigin = "New" | "TopUp";
 
 /** The aspects `knowledge.produce` fills, in Dumrel's names. */
 export type KnowledgeAspect =
+	| "hebrewParadigm"
 	| "transcription"
 	| "definition"
 	| "translations"

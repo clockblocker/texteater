@@ -78,7 +78,7 @@ describe("app/web language seam (#1386)", () => {
 		for (const language of SUPPORTED_TARGET_LANGUAGE_VALUES) {
 			expect(sharedLanguageAdapter(language)?.language).toBe(language);
 		}
-		expect(sharedLanguageAdapter("he")).toBeUndefined();
+		expect(sharedLanguageAdapter("en")).toBeUndefined();
 	});
 
 	test("SharedLanguageAdapter drives spoken citation, cited reflexive, and click-story behavior", () => {
@@ -130,5 +130,29 @@ describe("app/web language seam (#1386)", () => {
 				},
 			}).person,
 		).toEqual({ kind: "Expletive" });
+	});
+
+	test("Hebrew adapter keeps gender, pointing and bare citations without Germanic policies", () => {
+		const adapter = SHARED_LANGUAGE_ADAPTERS.he;
+		expect(adapter.neutralizesGenderInPlural).toBe(false);
+		expect(adapter.expletivePronoun).toBeNull();
+		expect(adapter.reflexivePronoun).toBeNull();
+		expect(adapter.foldWord("סֵפֶר")).toBe("סֵפֶר");
+		expect(adapter.leadingArticlePattern.test("הספר")).toBe(false);
+		expect(withoutCitedReflexive("ספר", "he")).toBe("ספר");
+		expect(
+			spokenCitationFor(
+				{
+					language: "he",
+					family: "Lexeme",
+					kind: "NOUN",
+					coreFeatures: { gender: "Masc" },
+				},
+				"ספר",
+			),
+		).toBe("ספר");
+		expect(youglishHref("ספר", "he")).toBe(
+			"https://youglish.com/pronounce/%D7%A1%D7%A4%D7%A8/hebrew",
+		);
 	});
 });

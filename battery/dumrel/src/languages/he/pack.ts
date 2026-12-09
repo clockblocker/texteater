@@ -1,5 +1,6 @@
 import { plainFormKey } from "dumling";
 import { issue } from "../../issue.js";
+import { HE_REL_MAP } from "../../selection-policy-he.js";
 import { defineDumrelLanguagePack } from "../pack.js";
 import { duplicateComplementIssue } from "../valency-helpers.js";
 
@@ -22,6 +23,7 @@ const functionOrPreposition = [
 
 export const hebrewLanguagePack = defineDumrelLanguagePack({
 	language: "he",
+	knowledgePolicy: HE_REL_MAP,
 	morphology: {
 		fold: (text) =>
 			plainFormKey(text, "he").replace(

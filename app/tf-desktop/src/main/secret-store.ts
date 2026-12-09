@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+	chmodSync,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import {
 	CONVEX_ENV_KEYS,
@@ -30,7 +36,7 @@ export interface ConvexEnvChange {
 const SETTINGS_FILENAME = "settings.json";
 
 const DEFAULT_LOCAL_FLAGS: Partial<Record<ConvexEnvKey, string>> = {
-	TF_ADMIN: "1",
+	TF_ADMIN: "0",
 	TF_ALLOW_ANONYMOUS: "1",
 };
 
@@ -138,6 +144,7 @@ export class DesktopSecretStore {
 				mode: 0o600,
 			},
 		);
+		chmodSync(this.#settingsPath, 0o600);
 	}
 
 	private readFallbackEnv(): Partial<Record<ConvexEnvKey, string>> {
@@ -207,6 +214,34 @@ export class DesktopSecretStore {
 
 	applySettingsUpdate(payload: SettingsUpdatePayload): void {
 		const current = this.readStoredEntries();
+		if (existsSync(this.#settingsPath)) {
+			const record = StoredEnvRecordSchema.parse(
+				JSON.parse(readFileSync(this.#settingsPath, "utf8")),
+			);
+			if (record.encrypted) {
+				for (const [key, replacing] of [
+					[
+						"TYPESAFE_API_KEY",
+						payload.clearTypesafeApiKey ||
+							Boolean(payload.typesafeApiKey?.trim()),
+					],
+					[
+						"OPENAI_API_KEY",
+						payload.clearOpenaiApiKey ||
+							Boolean(payload.openaiApiKey?.trim()),
+					],
+				] as const) {
+					if (
+						record.entries[key] !== undefined &&
+						current[key] === undefined &&
+						!replacing
+					)
+						throw new Error(
+							`Cannot read saved ${key}. Unlock the OS key store, or explicitly replace or clear this key; existing settings were not changed.`,
+						);
+				}
+			}
+		}
 		const next: Partial<Record<ConvexEnvKey, string>> = { ...current };
 
 		if (payload.clearTypesafeApiKey) {
