@@ -100,7 +100,7 @@ export const policy = {
 	),
 	interjection: paragraph(
 		"policy.interjection",
-		"An answer word replying to a question, quoted or embedded too, has partType Res; any other interjection has none, even one given as a reply, such as a laugh, an exclamation or a thanks.",
+		"An answer particle (Antwortpartikel) is a lexical word whose meaning is 'yes', 'no', or contradicting 'yes, on the contrary' (including stretched or colloquial forms); it has partType Res whenever used as an interjection, quoted or embedded too, even when no question appears in this sentence. Any other interjection — a turn-opener, hesitation, hedge, shrug of resignation, exclamation, laugh, greeting or thanks — has none (None), even when given as a reply. This belongs to the word itself, not to whether a question appears in the sentence.",
 		rules.interjection,
 	),
 	foreign: paragraph(

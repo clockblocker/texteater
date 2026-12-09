@@ -324,7 +324,7 @@ export const question = {
 	),
 	answer: paragraph(
 		"question.answer",
-		"Under `policy.interjection`, is the unit an answer word?",
+		"Under `policy.interjection`, is the unit a yes/no/contradiction answer particle (partType Res) or another interjection (None)?",
 		rules.interjection,
 		rules.routine,
 	),

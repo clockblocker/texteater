@@ -37,6 +37,43 @@ function gapAfter(target: Target, position: number): boolean {
 		.some((segment) => segment.kind === "ResolvableText");
 }
 
+/**
+ * Keeps a Lexeme INTJ's attested spacing (Rule de/interjection-counts-its-words):
+ * a one-word interjection Luna split into spaces («Naja» → «na ja») rejoins to
+ * one word («naja»), and a multi-piece one Luna merged («Au weia» → «auweia»)
+ * re-splits along its members' lengths, preserving Luna's lexical casing.
+ */
+function interjectionSpacing(
+	tokens: readonly string[],
+	keptMembers: readonly Target["members"][number][],
+): readonly string[] {
+	if (keptMembers.length === 1 && tokens.length > 1) {
+		const [only] = keptMembers;
+		const joined = tokens.join("");
+		if (only && fold(joined) === fold(only.text)) return [joined];
+	}
+	if (keptMembers.length > 1 && tokens.length === 1) {
+		const [merged] = tokens;
+		if (merged === undefined) return tokens;
+		const chars = Array.from(merged);
+		const memberLengths = keptMembers.map((m) => Array.from(m.text).length);
+		const total = memberLengths.reduce((sum, n) => sum + n, 0);
+		if (chars.length !== total) return tokens;
+		const pieces: string[] = [];
+		let offset = 0;
+		for (let i = 0; i < keptMembers.length; i++) {
+			const len = memberLengths[i] ?? 0;
+			const piece = chars.slice(offset, offset + len).join("");
+			offset += len;
+			const member = keptMembers[i];
+			if (!member || fold(piece) !== fold(member.text)) return tokens;
+			pieces.push(piece);
+		}
+		return pieces;
+	}
+	return tokens;
+}
+
 // biome-ignore lint/complexity/noExcessiveCognitiveComplexity: complexity baseline (#994): decompose to remove
 export function guardedHeadword(
 	target: Target,
@@ -111,6 +148,12 @@ export function guardedHeadword(
 			tokens = bare.flatMap((token, index) =>
 				gaps[index] ? [token, "…"] : [token],
 			);
+	}
+	if (!locution && kind === "INTJ") {
+		const keptMembers = target.members.filter(
+			({ position }) => !outside.has(position),
+		);
+		tokens = [...interjectionSpacing(tokens, keptMembers)];
 	}
 	return tokens.join(" ").replace(/\s+…$/u, "").trim() || form;
 }

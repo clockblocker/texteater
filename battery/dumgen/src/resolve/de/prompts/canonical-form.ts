@@ -107,7 +107,7 @@ export const routeGuidance: Readonly<Record<string, string>> = {
 	),
 	"Lexeme/INTJ": paragraph(
 		"canonical.route.Lexeme/INTJ",
-		"An interjection is cited as written, pieces and spacing kept, in its lexical casing, but letters stretched for effect are cited in the dictionary's spelling («pssst» is «pst»); a one-word routine formula is cited as its word, without a preposition or complement after it.",
+		"An interjection is cited as written, pieces and spacing kept, in its lexical casing — never split a one-word interjection into spaces or join a spaced one — except that letters stretched for effect are cited in the dictionary's spelling («pssst» is «pst»); a one-word routine formula is cited as its word, without a preposition or complement after it.",
 		rules.headword,
 		rules.interjection,
 		rules.routine,

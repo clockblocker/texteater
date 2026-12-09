@@ -239,6 +239,10 @@ test("a Locution's or interjection's headword drops placeholders and members out
 		"Locution/SCONJ",
 	);
 	expect(guardedHeadword(so, "so dass", new Set())).toBe("so … dass");
+	const naja = at("Naja, jedenfalls.", [0], "Lexeme/INTJ");
+	expect(guardedHeadword(naja, "na ja", new Set())).toBe("naja");
+	const auWeia = at("Au weia, das gibt Ärger.", [0, 2], "Lexeme/INTJ");
+	expect(guardedHeadword(auWeia, "auweia", new Set())).toBe("au weia");
 });
 
 test("a numeral Locution Luna cites as a slotted pattern takes its members' words, digits spelled", async () => {

@@ -117,7 +117,10 @@ export const options = {
 		Unmarked: "No gender: plural agreement",
 	},
 	realizedCase: { None: question.realizedCaseNone },
-	answer: { Res: "An answer word", None: "Another interjection" },
+	answer: {
+		Res: "Yes: a word meaning 'yes', 'no', or contradicting 'yes, on the contrary' (Antwortpartikel, stretched or colloquial forms included)",
+		None: "No: another interjection (turn-opener, hesitation, hedge, resignation, exclamation, laugh, greeting, thanks)",
+	},
 	sourceLanguage: {
 		en: "English",
 		fr: "French",

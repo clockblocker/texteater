@@ -116,3 +116,72 @@ test("a word the Canonical Form writes twice cases each member by its own occurr
 		"Andere Länder andere Sitten",
 	);
 });
+
+test("a sentence-initial variant or expressive interjection takes lowercase from Luna's lowercase headword", async () => {
+	// Neeee0 ,1 _2 des3 _4 mach5 _6 i7 _8 ned9 .10
+	const expressive = await resolveOnce(
+		{
+			jev: fakeJev({ spelling: "Expressive", answer: "Res" }).ask,
+			luna: writes("nee", ["nee"]).ask,
+		},
+		{
+			sentence: sentenceOf("Neeee, des mach i ned."),
+			unit: unitOf([0], "Lexeme/INTJ"),
+		},
+	);
+	expect(attested(expressive.result).surface).toMatchObject({
+		lemma: { canonicalForm: "nee", coreFeatures: { partType: "Res" } },
+		normalizedSurface: "neeee",
+	});
+	// Jaaa0 ,1 _2 klar3 .4 (Luna keeps sentence-initial capital in members[0])
+	const capitalizedMember = await resolveOnce(
+		{
+			jev: fakeJev({ spelling: "Expressive", answer: "Res" }).ask,
+			luna: writes("ja", ["Ja"]).ask,
+		},
+		{
+			sentence: sentenceOf("Jaaa, klar."),
+			unit: unitOf([0], "Lexeme/INTJ"),
+		},
+	);
+	expect(attested(capitalizedMember.result).surface).toMatchObject({
+		lemma: { canonicalForm: "ja", coreFeatures: { partType: "Res" } },
+		normalizedSurface: "jaaa",
+	});
+	// Wehe0 _1 dir2 !3
+	const licensed = await resolveOnce(
+		{
+			jev: fakeJev({ spelling: "Licensed", answer: "None" }).ask,
+			luna: writes("weh", ["weh"]).ask,
+		},
+		{
+			sentence: sentenceOf("Wehe dir!"),
+			unit: unitOf([0], "Lexeme/INTJ"),
+		},
+	);
+	expect(attested(licensed.result).surface).toMatchObject({
+		lemma: { canonicalForm: "weh", coreFeatures: { partType: null } },
+		normalizedSurface: "wehe",
+	});
+});
+
+test("a one-word Lexeme INTJ Luna splits into spaces keeps its joined single-word headword and lowercase surface", async () => {
+	// Naja0 ,1 _2 jedenfalls3 .4
+	const { result } = await resolveOnce(
+		{
+			jev: fakeJev({ answer: "None" }).ask,
+			luna: writes("na ja", ["Na ja"]).ask,
+		},
+		{
+			sentence: sentenceOf("Naja, jedenfalls."),
+			unit: unitOf([0], "Lexeme/INTJ"),
+		},
+	);
+	expect(attested(result).surface).toMatchObject({
+		lemma: { canonicalForm: "naja", coreFeatures: { partType: null } },
+		normalizedSurface: "naja",
+	});
+	expect(attested(result).members).toEqual([
+		{ attested: "Naja", orthography: "Standard" },
+	]);
+});

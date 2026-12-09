@@ -295,12 +295,44 @@ function alignedWritten(
 }
 
 /**
+ * When a Standard member's attested letters differ from Luna's spelling (e.g.
+ * an expressive or licensed variant like «Neeee» for «nee» or «Wehe» for «weh»,
+ * or «Naja» split as «na ja») and the member only carries a sentence-initial
+ * capital while Luna starts the word lowercase, drop only that initial capital.
+ */
+function initialLowercaseMatch(
+	own: string,
+	written: string,
+): string | undefined {
+	const [initial, ...rest] = Array.from(own);
+	const writtenInitial = Array.from(written)[0];
+	if (initial === undefined || writtenInitial === undefined) return undefined;
+	const lowerInitial = initial.toLocaleLowerCase("de");
+	if (initial === lowerInitial) return undefined;
+	const tail = rest.join("");
+	if (tail !== foldCase(tail, "de")) return undefined;
+	if (
+		writtenInitial !== writtenInitial.toLocaleLowerCase("de") ||
+		writtenInitial === writtenInitial.toLocaleUpperCase("de")
+	)
+		return undefined;
+	return `${lowerInitial}${tail}`;
+}
+
+/**
  * How a Standard member's kept letters are cased. The Canonical Form is in
  * the dictionary's casing, never the position's, so the same occurrence
  * of the word in it cases the member (Andere Länder, andere Sitten), and
  * Luna's spelling of the member only when the Canonical Form lacks it.
+ * For a single-member unit whose attested form differs in letters from the
+ * headword (e.g. an expressive or licensed variant, or a split spelling),
+ * the headword's lowercase start still clears a sentence-initial capital
+ * even when Luna kept the sentence-initial capital on `members[0]`.
  */
-function keptCasing(form: string): (own: string, written: string) => string {
+function keptCasing(
+	form: string,
+	singleMember: boolean,
+): (own: string, written: string) => string {
 	const formWords = form.split(/[\s…]+/u);
 	/** How often each kept word, folded, came before. */
 	const seen = new Map<string, number>();
@@ -312,7 +344,8 @@ function keptCasing(form: string): (own: string, written: string) => string {
 			(candidate) => foldCase(candidate, "de") === folded,
 		)[occurrence];
 		if (inForm !== undefined) return inForm;
-		return foldCase(written, "de") === folded ? written : own;
+		if (foldCase(written, "de") === folded) return written;
+		return initialLowercaseMatch(own, singleMember ? form : written) ?? own;
 	};
 }
 
@@ -354,7 +387,7 @@ export function checkWritten(
 			`Luna spelled ${output.members.length} members, not ${target.members.length}`,
 		);
 	const members: string[] = [];
-	const caseKept = keptCasing(form);
+	const caseKept = keptCasing(form, target.members.length === 1);
 	for (const member of target.members) {
 		const written = aligned[member.position];
 		const word = typeof written === "string" ? written.trim() : "";
