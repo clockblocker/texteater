@@ -18,7 +18,11 @@ import {
 	inspectionScopeValidator,
 	inspectionStepValidator,
 } from "./model/inspection";
-import schema from "./schema";
+import {
+	inspectionClickDocValidator,
+	inspectionPayloadDocValidator,
+	inspectionStepDocValidator,
+} from "./model/tables/inspection";
 
 async function findInspectionDefinitionText(
 	ctx: QueryCtx | MutationCtx,
@@ -71,6 +75,7 @@ export const beginAnalysis = internalMutation({
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
+		if (!inspectionEnabled()) return null;
 		await ctx.db.insert("inspectionClicks", {
 			requestId: args.requestId,
 			visitorId: args.visitorId,
@@ -91,6 +96,7 @@ export const finishAnalysis = internalMutation({
 	},
 	returns: v.null(),
 	handler: async (ctx, args) => {
+		if (!inspectionEnabled()) return null;
 		const record = await ctx.db
 			.query("inspectionClicks")
 			.withIndex("by_request_id", (q) =>
@@ -183,7 +189,7 @@ export const list = query({
 		generatingOnly: v.optional(v.boolean()),
 		paginationOpts: paginationOptsValidator,
 	},
-	returns: paginationResultValidator(schema.doc("inspectionClicks")),
+	returns: paginationResultValidator(inspectionClickDocValidator),
 	handler: async (ctx, args) => {
 		if (!inspectionEnabled()) {
 			return { page: [], isDone: true, continueCursor: "" };
@@ -208,7 +214,7 @@ export const detail = query({
 	returns: v.union(
 		v.null(),
 		v.object({
-			click: schema.doc("inspectionClicks"),
+			click: inspectionClickDocValidator,
 			state: v.string(),
 			finishedAt: v.union(v.number(), v.null()),
 			knowledgeState: v.union(v.string(), v.null()),
@@ -270,7 +276,7 @@ export const steps = query({
 		requestId: v.string(),
 		paginationOpts: paginationOptsValidator,
 	},
-	returns: paginationResultValidator(schema.doc("inspectionSteps")),
+	returns: paginationResultValidator(inspectionStepDocValidator),
 	handler: async (ctx, args) => {
 		if (!inspectionEnabled()) {
 			return { page: [], isDone: true, continueCursor: "" };
@@ -297,7 +303,7 @@ export const payload = query({
 		stepId: v.id("inspectionSteps"),
 		paginationOpts: paginationOptsValidator,
 	},
-	returns: paginationResultValidator(schema.doc("inspectionPayloads")),
+	returns: paginationResultValidator(inspectionPayloadDocValidator),
 	handler: async (ctx, args) => {
 		if (!inspectionEnabled()) {
 			return { page: [], isDone: true, continueCursor: "" };

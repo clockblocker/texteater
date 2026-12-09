@@ -2,16 +2,16 @@ import type { Infer, ObjectType } from "convex/values";
 import { assertSentenceUnits } from "../../../server/storedSegments";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx } from "../../_generated/server";
+import type {
+	storedSegmentInputValidator,
+	storedUnitValidator,
+} from "../../model/coreValidators";
 import type { occurrenceCommitArgs } from "../../model/occurrenceCommit";
 import {
 	deleteResolutionSessions,
 	requireCommittingSession,
 } from "../../model/resolutionSessions";
 import { loadStoredSegments } from "../../model/storedSegments";
-import type {
-	storedSegmentInputValidator,
-	storedUnitValidator,
-} from "../../model/validators";
 
 /**
  * Stores what a click's re-segmentation of a failed Sentence found (#861):

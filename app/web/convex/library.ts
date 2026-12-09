@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { assertIdentifier } from "../server/identifiers";
+import { SHELF_SUBMISSION_KEY_PREFIX } from "../shared/shelf-prefix";
 import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
@@ -19,6 +20,7 @@ import {
 	sectionStatusFromProgress,
 	sectionsAbove,
 } from "./model/codex";
+import { languageValidator, visitorError } from "./model/coreValidators";
 import {
 	type CodexEntryDto,
 	chapterExcerpt,
@@ -31,9 +33,7 @@ import {
 	shelfFlag,
 } from "./model/libraryProjection";
 import { sectionMediaValidator } from "./model/tables/scrolls";
-import { languageValidator, visitorError } from "./model/validators";
 import { readableScroll } from "./scrollViews";
-import { SHELF_SUBMISSION_KEY_PREFIX } from "./starterShelfData";
 
 /**
  * The Library and the Codex of each Section, with a Visitor's status on every

@@ -4,17 +4,17 @@ import { assertIdentifier } from "../server/identifiers";
 import type { CatalogMissSignal } from "../server/resolutionGrammar";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import {
+	catalogMissValidator,
+	knowledgeProductionEvidenceValidator,
+	resolutionSessionGuardValidator,
+} from "./model/coreValidators";
+import {
 	failKnowledgeRun,
 	findKnowledgeAttempt,
 	ownsKnowledgeRun,
 } from "./model/knowledgeAttempts";
 import { settleResolutionSession } from "./model/resolutionSessionEndings";
 import { requireActiveResolutionSession } from "./model/resolutionSessions";
-import {
-	catalogMissValidator,
-	knowledgeProductionEvidenceValidator,
-	resolutionSessionGuardValidator,
-} from "./model/validators";
 
 type CatalogMiss = CatalogMissSignal;
 type ValidatedCatalogMiss = Infer<typeof catalogMissValidator>;

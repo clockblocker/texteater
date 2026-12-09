@@ -80,15 +80,9 @@ export const dictionaryTables = {
 	})
 		.index("by_target_lemma_id", ["targetLemmaId"])
 		.index("by_target_reading_id", ["targetReadingId"])
-		.index("by_source_reading_id_and_relation_and_target_lemma_id", [
+		.index("by_source_reading_id_and_relation", [
 			"sourceReadingId",
 			"relation",
-			"targetLemmaId",
-		])
-		.index("by_source_reading_id_and_relation_and_target_reading_id", [
-			"sourceReadingId",
-			"relation",
-			"targetReadingId",
 		]),
 
 	ownedSurfaces: defineTable({

@@ -131,7 +131,7 @@ export const READING_CLEANUP_PHASES = [
 		"readingId",
 		"semanticRelationEdges",
 		"sourceReadingId",
-		"by_source_reading_id_and_relation_and_target_lemma_id",
+		"by_source_reading_id_and_relation",
 	),
 	ownedRows(
 		"IncomingSemanticEdges",
@@ -231,7 +231,7 @@ export const VISITOR_CLEANUP_PHASES = [
 		"visitorId",
 		"visitorEncounters",
 		"visitorId",
-		"by_visitor_id_and_encountered_at",
+		"by_visitor_id_and_sentence_id_and_segment_id",
 	),
 	ownedRows(
 		"ScrollProgress",

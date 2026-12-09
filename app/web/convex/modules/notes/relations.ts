@@ -423,12 +423,8 @@ export async function loadGrammaticalAlternatives(
 	if (!lemmaDoc || !isSupportedTargetLanguage(lemmaDoc.language)) return [];
 	const alternatives = await convexAuthoredCatalogPort(
 		ctx,
-	).reviewedAlternatives(parseStoredLemma(lemmaDoc));
-	return alternatives.map(({ feature, readingKey, canonicalForm }) => ({
-		feature,
-		readingKey,
-		canonicalForm,
-	}));
+	).reviewedAlternativeSummaries(parseStoredLemma(lemmaDoc));
+	return [...alternatives];
 }
 
 export type PresentedRelations =

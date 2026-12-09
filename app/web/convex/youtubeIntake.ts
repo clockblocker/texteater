@@ -21,13 +21,13 @@ import {
 	type QueryCtx,
 } from "./_generated/server";
 import { insertSection, placeScroll } from "./model/codex";
+import { languageValidator } from "./model/coreValidators";
 import { requestFolio } from "./model/folios";
 import {
 	type scrollMediaValidator,
 	sectionMediaValidator,
 	sentenceTimeSpanValidator,
 } from "./model/tables/scrolls";
-import { languageValidator } from "./model/validators";
 import { consumeRateLimit } from "./rateLimits";
 
 /**

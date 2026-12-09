@@ -101,7 +101,7 @@ function environmentTransports(): ModelTransports {
 						LunaTransport.openAI({
 							apiKey: lunaKey,
 							...deadline(policy),
-							...(policy.promptCaching
+							...(policy.promptCaching !== false
 								? { promptCaching: true }
 								: {}),
 						}),
@@ -109,7 +109,7 @@ function environmentTransports(): ModelTransports {
 						createOpenAILunaBodyAsk({
 							apiKey: lunaKey,
 							...deadline(policy),
-							...(policy.promptCaching
+							...(policy.promptCaching !== false
 								? { promptCaching: true }
 								: {}),
 						}),

@@ -4,6 +4,7 @@ import { v } from "convex/values";
 import { buildAuthoredCatalogSnapshot } from "../server/authoredCatalogSnapshot";
 import { internal } from "./_generated/api";
 import { internalAction } from "./_generated/server";
+import { authoredCatalogDataTableNames } from "./model/tables/authoredCatalog";
 
 const INSERT_BATCH_SIZE = 100;
 
@@ -65,12 +66,7 @@ export const syncAuthoredCatalog = internalAction({
 			};
 		}
 
-		for (const table of [
-			"authoredCatalogReadings",
-			"authoredCatalogFusions",
-			"authoredCatalogComponents",
-			"authoredCatalogAlternatives",
-		] as const) {
+		for (const table of authoredCatalogDataTableNames) {
 			for (;;) {
 				const { hasMore } = await ctx.runMutation(
 					internal.authoredCatalogMutations.clearCatalogTableBatch,

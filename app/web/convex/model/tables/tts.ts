@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { languageValidator } from "../validators";
+import { languageValidator } from "../coreValidators";
 
 export const ttsScopeValidator = v.union(
 	v.literal("citation"),

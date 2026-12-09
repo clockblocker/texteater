@@ -8,6 +8,11 @@ import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { convexAuthoredCatalogPort } from "../../model/authoredCatalog";
 import {
+	familyValidator,
+	kindValidator,
+	supportedTargetLanguageValidator,
+} from "../../model/coreValidators";
+import {
 	lemmaValue,
 	loadOccurrenceAttestation,
 	surfaceValue,
@@ -20,11 +25,6 @@ import {
 	presentLemma,
 	presentSurface,
 } from "../../model/presentedDumling";
-import {
-	familyValidator,
-	kindValidator,
-	supportedTargetLanguageValidator,
-} from "../../model/validators";
 import { formationsValidator, loadFormations } from "./breakdown";
 import { loadReadingFrame, readingFrameValidator } from "./readingFrame";
 import { loadReflexiveSlot, reflexiveSlotValidator } from "./readingReflexive";

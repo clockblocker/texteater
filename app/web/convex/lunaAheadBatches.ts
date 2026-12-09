@@ -11,8 +11,8 @@ import {
 	internalQuery,
 	type MutationCtx,
 } from "./_generated/server";
+import { literalUnion } from "./model/coreValidators";
 import { lunaAheadBatchStates } from "./model/tables/lunaAheadBatches";
-import { literalUnion } from "./model/validators";
 import {
 	loadResolutionContext,
 	loadSentenceResolutionContexts,

@@ -1,6 +1,6 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { literalUnion } from "../validators";
+import { literalUnion } from "../coreValidators";
 
 /**
  * How a batch of Luna requests asked ahead stands (#1351): Submitted while
@@ -57,9 +57,7 @@ export const lunaAheadBatchTables = {
 		),
 		/** Why the batch stored nothing, as OpenAI or the poll said. */
 		failure: v.optional(v.string()),
-	})
-		.index("by_scroll_id", ["scrollId"])
-		.index("by_submitted_at", ["submittedAt"]),
+	}),
 
 	lunaAheadAnswers: defineTable({
 		/** The request's key (`lunaRequestKey`): the SHA-256 of its canonical JSON. */
@@ -72,7 +70,5 @@ export const lunaAheadBatchTables = {
 		openAIBatchId: v.optional(v.string()),
 		/** The Responses API body, as JSON, read as a live answer is. */
 		body: v.string(),
-	})
-		.index("by_request_key", ["requestKey"])
-		.index("by_batch_id", ["batchId"]),
+	}).index("by_request_key", ["requestKey"]),
 };

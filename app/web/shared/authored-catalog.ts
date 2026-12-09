@@ -31,6 +31,11 @@ export type AuthoredGrammaticalAlternative = {
 	readonly reading: Dumling.Reading<"de">;
 };
 
+export type AuthoredGrammaticalAlternativeSummary = Omit<
+	AuthoredGrammaticalAlternative,
+	"reading"
+>;
+
 /**
  * Storage-agnostic port for reviewed Authored Catalog lookups (#1385).
  * Convex isolates read indexed catalog tables via `convexAuthoredCatalogPort`,
@@ -38,6 +43,7 @@ export type AuthoredGrammaticalAlternative = {
  * `inMemoryAuthoredCatalogPort` over `dumcorpus/inventories`.
  */
 export type AuthoredCatalogPort = {
+	hasAuthoredReading(reading: unknown): Promise<boolean>;
 	authoredReading(reading: unknown): Promise<AuthoredCatalogReading | null>;
 	selectAuthoredArticle(
 		reading: unknown,
@@ -57,6 +63,9 @@ export type AuthoredCatalogPort = {
 	reviewedAlternatives(
 		lemma: Dumling.Lemma,
 	): Promise<readonly AuthoredGrammaticalAlternative[]>;
+	reviewedAlternativeSummaries(
+		lemma: Dumling.Lemma,
+	): Promise<readonly AuthoredGrammaticalAlternativeSummary[]>;
 };
 
 export function closedRouteKey(route: {

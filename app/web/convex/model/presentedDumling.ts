@@ -12,7 +12,7 @@ import {
 	languageValidator,
 	realizationCoverageValidator,
 	surfaceSpellingValidator,
-} from "./validators";
+} from "./coreValidators";
 
 /** One value, a set of values, or a noun's `mixed` gender (der oder das Balg). */
 const presentedFeatureValueValidator = v.union(

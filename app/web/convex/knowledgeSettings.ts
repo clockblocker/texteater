@@ -4,7 +4,7 @@ import type { KnowledgePreferences } from "../shared/knowledge-preferences";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../shared/knowledge-preferences";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internalQuery, mutation, query } from "./_generated/server";
-import { knowledgeSettingsValidator } from "./model/validators";
+import { knowledgeSettingsValidator } from "./model/coreValidators";
 import {
 	loadRelationPublicationAuthorization,
 	publicationAuthorizationValidator,

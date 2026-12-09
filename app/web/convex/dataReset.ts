@@ -90,6 +90,7 @@ export const resetTableNames = [
 	"segments",
 	"sentences",
 	"folios",
+	"scrollPayloads",
 	"scrolls",
 	"sections",
 ] as const satisfies readonly TableNames[];
@@ -243,7 +244,7 @@ export const clearVisitorDataBatch = internalMutation({
 				case "ResolutionSessions": {
 					const rows = await ctx.db
 						.query("resolutionSessions")
-						.withIndex("by_visitor_id_and_updated_at", (q) =>
+						.withIndex("by_visitor_id_and_segment_id", (q) =>
 							q.eq("visitorId", visitorId),
 						)
 						.take(BATCH_SIZE);
@@ -255,7 +256,7 @@ export const clearVisitorDataBatch = internalMutation({
 				case "GenerationAttempts": {
 					const attempts = await ctx.db
 						.query("knowledgeGenerationAttempts")
-						.withIndex("by_visitor_id_and_updated_at", (q) =>
+						.withIndex("by_visitor_id", (q) =>
 							q.eq("visitorId", visitorId),
 						)
 						.take(BATCH_SIZE);

@@ -100,75 +100,53 @@ const overLimitMessage: Record<RateLimitedWork, (seconds: number) => string> = {
 		`Too many audio requests were made recently; try again in ${seconds} seconds.`,
 };
 
+const rateLimitResultValidator = v.union(
+	v.object({ ok: v.literal(true) }),
+	v.object({ ok: v.literal(false), message: v.string() }),
+);
+
+function formatOverLimit(work: RateLimitedWork, retryAfter: number) {
+	const seconds = Math.max(1, Math.ceil(retryAfter / 1_000));
+	return { ok: false as const, message: overLimitMessage[work](seconds) };
+}
+
 /**
- * Consumes one unit of `work` from the Visitor's bucket and the global one,
- * or from neither. Over the limit it returns the message to show instead.
- * The global bucket is consumed with `limit` rather than checked first,
- * since a sharded check and a later `limit` may land on different shards.
+ * Consumes one unit of `work` from the Visitor's bucket and the global one.
+ * Consumes the Visitor bucket first so a rate-limited Visitor never drains the
+ * global bucket, saving a separate `check` RPC on every allowed call.
  */
 export async function consumeRateLimit(
 	ctx: MutationCtx,
 	work: RateLimitedWork,
 	visitorId: string,
 ): Promise<{ ok: true } | { ok: false; message: string }> {
-	const visitor = { key: visitorId };
-	const visitorStatus = await rateLimiter.check(ctx, work, visitor);
-	const status = visitorStatus.ok
-		? await rateLimiter.limit(ctx, `${work}Global`)
-		: visitorStatus;
-	if (!status.ok) {
-		const seconds = Math.max(1, Math.ceil(status.retryAfter / 1_000));
-		return { ok: false, message: overLimitMessage[work](seconds) };
+	const visitorStatus = await rateLimiter.limit(ctx, work, {
+		key: visitorId,
+	});
+	if (!visitorStatus.ok) {
+		return formatOverLimit(work, visitorStatus.retryAfter);
 	}
-	// The check above found room, and nothing else wrote the bucket since.
-	await rateLimiter.limit(ctx, work, visitor);
+	const globalStatus = await rateLimiter.limit(ctx, `${work}Global`);
+	if (!globalStatus.ok) {
+		return formatOverLimit(work, globalStatus.retryAfter);
+	}
 	return { ok: true };
 }
 
-export const consumeTextSubmission = internalMutation({
-	args: { visitorId: v.string() },
-	returns: v.union(
-		v.object({ ok: v.literal(true) }),
-		v.object({ ok: v.literal(false), message: v.string() }),
-	),
-	handler: (ctx, { visitorId }) => {
-		assertIdentifier(visitorId, "visitorId");
-		return consumeRateLimit(ctx, "textSubmission", visitorId);
-	},
-});
+function consumeWorkMutation(work: RateLimitedWork) {
+	return internalMutation({
+		args: { visitorId: v.string() },
+		returns: rateLimitResultValidator,
+		handler: (ctx, { visitorId }) => {
+			assertIdentifier(visitorId, "visitorId");
+			return consumeRateLimit(ctx, work, visitorId);
+		},
+	});
+}
 
-export const consumeSelectionTranslation = internalMutation({
-	args: { visitorId: v.string() },
-	returns: v.union(
-		v.object({ ok: v.literal(true) }),
-		v.object({ ok: v.literal(false), message: v.string() }),
-	),
-	handler: (ctx, { visitorId }) => {
-		assertIdentifier(visitorId, "visitorId");
-		return consumeRateLimit(ctx, "selectionTranslation", visitorId);
-	},
-});
-
-export const consumeSelectionContext = internalMutation({
-	args: { visitorId: v.string() },
-	returns: v.union(
-		v.object({ ok: v.literal(true) }),
-		v.object({ ok: v.literal(false), message: v.string() }),
-	),
-	handler: (ctx, { visitorId }) => {
-		assertIdentifier(visitorId, "visitorId");
-		return consumeRateLimit(ctx, "selectionContext", visitorId);
-	},
-});
-
-export const consumeTtsSynthesis = internalMutation({
-	args: { visitorId: v.string() },
-	returns: v.union(
-		v.object({ ok: v.literal(true) }),
-		v.object({ ok: v.literal(false), message: v.string() }),
-	),
-	handler: (ctx, { visitorId }) => {
-		assertIdentifier(visitorId, "visitorId");
-		return consumeRateLimit(ctx, "ttsSynthesis", visitorId);
-	},
-});
+export const consumeTextSubmission = consumeWorkMutation("textSubmission");
+export const consumeSelectionTranslation = consumeWorkMutation(
+	"selectionTranslation",
+);
+export const consumeSelectionContext = consumeWorkMutation("selectionContext");
+export const consumeTtsSynthesis = consumeWorkMutation("ttsSynthesis");

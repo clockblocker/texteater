@@ -33,31 +33,44 @@ function tryLemmaKey(lemma: unknown): string | null {
 
 type ReadCtx = Pick<QueryCtx | MutationCtx, "db">;
 
+async function findAuthoredReadingRow(ctx: ReadCtx, reading: unknown) {
+	const key = tryReadingKey(reading);
+	if (!key) return null;
+	return ctx.db
+		.query("authoredCatalogReadings")
+		.withIndex("by_reading_key", (q) => q.eq("readingKey", key))
+		.unique();
+}
+
+function parseAuthoredReadingRow(
+	row: NonNullable<Awaited<ReturnType<typeof findAuthoredReadingRow>>>,
+) {
+	return {
+		readingKey: row.readingKey,
+		lemmaKey: row.lemmaKey,
+		language: row.language,
+		isArticle: row.isArticle,
+		reading: JSON.parse(row.readingJson) as unknown,
+		lemma: JSON.parse(row.lemmaJson) as unknown,
+		knowledge: JSON.parse(row.knowledgeJson) as unknown,
+	};
+}
+
 /** Convex database adapter for `AuthoredCatalogPort` (zero `dumcorpus/inventories` imports). */
 export function convexAuthoredCatalogPort(ctx: ReadCtx): AuthoredCatalogPort {
 	return {
+		async hasAuthoredReading(reading) {
+			return (await findAuthoredReadingRow(ctx, reading)) !== null;
+		},
+
 		async authoredReading(reading) {
-			const key = tryReadingKey(reading);
-			if (!key) return null;
-			const row = await ctx.db
-				.query("authoredCatalogReadings")
-				.withIndex("by_reading_key", (q) => q.eq("readingKey", key))
-				.unique();
-			if (!row) return null;
-			return {
-				readingKey: row.readingKey,
-				lemmaKey: row.lemmaKey,
-				language: row.language,
-				isArticle: row.isArticle,
-				reading: JSON.parse(row.readingJson) as unknown,
-				lemma: JSON.parse(row.lemmaJson) as unknown,
-				knowledge: JSON.parse(row.knowledgeJson) as unknown,
-			};
+			const row = await findAuthoredReadingRow(ctx, reading);
+			return row ? parseAuthoredReadingRow(row) : null;
 		},
 
 		async selectAuthoredArticle(reading) {
-			const found = await this.authoredReading(reading);
-			return found?.isArticle ? found : null;
+			const row = await findAuthoredReadingRow(ctx, reading);
+			return row?.isArticle ? parseAuthoredReadingRow(row) : null;
 		},
 
 		async fusionOneLiner(language, fusion) {
@@ -127,6 +140,24 @@ export function convexAuthoredCatalogPort(ctx: ReadCtx): AuthoredCatalogPort {
 				canonicalForm: alt.canonicalForm,
 				reading: JSON.parse(alt.readingJson) as Dumling.Reading<"de">,
 			}));
+		},
+
+		async reviewedAlternativeSummaries(lemma) {
+			if (lemma.family !== "Lexeme") return [];
+			const key = tryLemmaKey(lemma);
+			if (!key) return [];
+			const row = await ctx.db
+				.query("authoredCatalogAlternatives")
+				.withIndex("by_lemma_key", (q) => q.eq("lemmaKey", key))
+				.unique();
+			if (!row) return [];
+			return row.alternatives.map(
+				({ feature, readingKey, canonicalForm }) => ({
+					feature,
+					readingKey,
+					canonicalForm,
+				}),
+			);
 		},
 	};
 }

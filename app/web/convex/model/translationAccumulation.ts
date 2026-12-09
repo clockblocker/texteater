@@ -35,7 +35,7 @@ export async function scheduleTranslationAccumulation(
 		if (
 			!reading ||
 			!lemma ||
-			!(await convexAuthoredCatalogPort(ctx).authoredReading(
+			!(await convexAuthoredCatalogPort(ctx).hasAuthoredReading(
 				readingValue(reading, lemma),
 			))
 		)

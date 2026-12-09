@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
+import { applyKnowledgeChange, parseReadingKnowledge } from "dumrel";
 import * as Effect from "effect/Effect";
-import { applyTrustedReadingKnowledgeChange } from "../convex/model/readingKnowledge";
 import type { ClickEncounter } from "../server/clickResolution";
+import { parseSupportedReading } from "../server/operationalParsing";
 import { parseResolvedGrammar } from "../server/resolutionGrammar";
 import {
 	attestation,
@@ -227,14 +228,33 @@ test("a mismatched Reading checkpoint fails before any write", async () => {
 });
 
 test("Knowledge changes validate against the exact tagged source Reading", () => {
-	const first = applyTrustedReadingKnowledgeChange(reading, undefined, {
+	const applyTrusted = (
+		sourceValue: unknown,
+		existingValue: unknown,
+		change: unknown,
+	) => {
+		const source = parseSupportedReading(sourceValue);
+		const current = parseReadingKnowledge({
+			source,
+			knowledge: existingValue ?? {},
+		});
+		if (!current.success) throw current.error;
+		const next = applyKnowledgeChange({
+			source,
+			knowledge: current.value,
+			change,
+		});
+		if (!next.success) throw next.error;
+		return next.value;
+	};
+	const first = applyTrusted(reading, undefined, {
 		kind: "Contribute",
 		aspect: "definition",
 		value: "Financial institution",
 	});
 	expect(first.definition).toBe("Financial institution");
 	expect(() =>
-		applyTrustedReadingKnowledgeChange(reading, first, {
+		applyTrusted(reading, first, {
 			kind: "Contribute",
 			aspect: "definition",
 			value: "Bench",

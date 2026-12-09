@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import type { ResolutionSessionGuard } from "../../server/resolutionLifecycle";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
+import { resolutionSessionGuardValidator } from "./coreValidators";
 import {
 	assertMatchingRetry,
 	assertVisitorInput,
@@ -9,7 +10,6 @@ import {
 } from "./resolutionLookup";
 import type { CommittedOccurrence } from "./resolutionSessionEndings";
 import { requireCommittingSession } from "./resolutionSessions";
-import { resolutionSessionGuardValidator } from "./validators";
 
 /** What every Occurrence commit names: the click and the session committing it. */
 export const occurrenceCommitArgs = {

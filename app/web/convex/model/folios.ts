@@ -11,7 +11,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { ActionCtx, MutationCtx } from "../_generated/server";
 import { scheduleLunaAheadBatch } from "../lunaAheadBatches";
 import { assertAnalyzedSentence } from "../modules/scroll/submission";
-import { sentenceInputValidator } from "./validators";
+import { sentenceInputValidator } from "./coreValidators";
 
 /*
  * A book's Folios in storage: written with its Scrolls, unprocessed, and

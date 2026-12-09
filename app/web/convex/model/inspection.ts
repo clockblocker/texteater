@@ -1,5 +1,6 @@
 import { type Infer, v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { inspectionEnabled } from "../deploymentFlags";
 
 export const inspectionScopeValidator = v.union(
 	v.literal("Resolution"),
@@ -50,6 +51,7 @@ export async function inspectionRequested(
 	ctx: QueryCtx | MutationCtx,
 	requestId: string,
 ): Promise<boolean> {
+	if (!inspectionEnabled()) return false;
 	return (
 		(await ctx.db
 			.query("inspectionClicks")

@@ -325,19 +325,21 @@ export const load = internalMutation({
 			},
 		);
 		const existingEdges = await Promise.all(
-			resolvedRelations.map(({ stored, source, targetLemma }) =>
-				ctx.db
+			resolvedRelations.map(async ({ stored, source, targetLemma }) => {
+				const edges = await ctx.db
 					.query("semanticRelationEdges")
-					.withIndex(
-						"by_source_reading_id_and_relation_and_target_lemma_id",
-						(q) =>
-							q
-								.eq("sourceReadingId", source.readingId)
-								.eq("relation", stored.relation)
-								.eq("targetLemmaId", targetLemma._id),
+					.withIndex("by_source_reading_id_and_relation", (q) =>
+						q
+							.eq("sourceReadingId", source.readingId)
+							.eq("relation", stored.relation),
 					)
-					.unique(),
-			),
+					.collect();
+				return (
+					edges.find(
+						(edge) => edge.targetLemmaId === targetLemma._id,
+					) ?? null
+				);
+			}),
 		);
 		await Promise.all(
 			resolvedRelations.flatMap(

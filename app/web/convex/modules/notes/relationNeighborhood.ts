@@ -94,12 +94,11 @@ function queryOutgoingEdges(ctx: QueryCtx, readingId: Id<"readings">) {
 	return (
 		ctx.db
 			.query("semanticRelationEdges")
-			.withIndex(
-				"by_source_reading_id_and_relation_and_target_lemma_id",
-				(q) => q.eq("sourceReadingId", readingId),
+			.withIndex("by_source_reading_id_and_relation", (q) =>
+				q.eq("sourceReadingId", readingId),
 			)
 			.take(MAX_RELATIONS_PER_NOTE + 1)
-			// The index orders edges by relation and target; keep insertion order.
+			// The index orders edges by relation first; keep insertion order.
 			.then((edges) =>
 				edges.sort((a, b) => a._creationTime - b._creationTime),
 			)

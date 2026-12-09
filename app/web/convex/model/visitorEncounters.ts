@@ -11,13 +11,17 @@ async function findVisitorEncounter(
 	ctx: VisitorEncounterContext,
 	input: {
 		visitorId: string;
+		sentenceId: Id<"sentences">;
 		segmentId: Id<"segments">;
 	},
 ) {
 	const [encounter] = await ctx.db
 		.query("visitorEncounters")
-		.withIndex("by_visitor_id_and_segment_id", (q) =>
-			q.eq("visitorId", input.visitorId).eq("segmentId", input.segmentId),
+		.withIndex("by_visitor_id_and_sentence_id_and_segment_id", (q) =>
+			q
+				.eq("visitorId", input.visitorId)
+				.eq("sentenceId", input.sentenceId)
+				.eq("segmentId", input.segmentId),
 		)
 		.take(1);
 	return encounter ?? null;
@@ -37,7 +41,7 @@ export async function loadEncounteredSegmentIds(
 ) {
 	const encounters = await ctx.db
 		.query("visitorEncounters")
-		.withIndex("by_visitor_id_and_sentence_id", (q) =>
+		.withIndex("by_visitor_id_and_sentence_id_and_segment_id", (q) =>
 			q
 				.eq("visitorId", input.visitorId)
 				.eq("sentenceId", input.sentenceId),

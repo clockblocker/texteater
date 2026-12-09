@@ -103,6 +103,8 @@ describe("AuthoredCatalogPort & idempotent Convex sync (#1385)", () => {
 		};
 
 		const [
+			dbHasReading,
+			memHasReading,
 			dbReading,
 			memReading,
 			dbArticle,
@@ -119,9 +121,13 @@ describe("AuthoredCatalogPort & idempotent Convex sync (#1385)", () => {
 			memComponent,
 			dbAlts,
 			memAlts,
+			dbAltSummaries,
+			memAltSummaries,
 		] = await t.run(async (ctx) => {
 			const db = convexAuthoredCatalogPort(ctx);
 			return Promise.all([
+				db.hasAuthoredReading(derComponent.reading),
+				mem.hasAuthoredReading(derComponent.reading),
 				db.authoredReading(derComponent.reading),
 				mem.authoredReading(derComponent.reading),
 				db.selectAuthoredArticle(derComponent.reading),
@@ -154,9 +160,13 @@ describe("AuthoredCatalogPort & idempotent Convex sync (#1385)", () => {
 				mem.deriveGrammaticalComponent(schweizSurface),
 				db.reviewedAlternatives(deErLemma),
 				mem.reviewedAlternatives(deErLemma),
+				db.reviewedAlternativeSummaries(deErLemma),
+				mem.reviewedAlternativeSummaries(deErLemma),
 			]);
 		});
 
+		expect(dbHasReading).toBe(true);
+		expect(dbHasReading).toBe(memHasReading);
 		expect(dbReading).toEqual(memReading);
 		expect(dbArticle).toEqual(memArticle);
 		expect(dbDeFusion).toBe(memDeFusion);
@@ -172,5 +182,7 @@ describe("AuthoredCatalogPort & idempotent Convex sync (#1385)", () => {
 		expect(dbComponent).toEqual(memComponent);
 		expect(dbAlts).toEqual(memAlts);
 		expect(dbAlts.length).toBeGreaterThan(0);
+		expect(dbAltSummaries).toEqual(memAltSummaries);
+		expect(dbAltSummaries.length).toBe(dbAlts.length);
 	});
 });

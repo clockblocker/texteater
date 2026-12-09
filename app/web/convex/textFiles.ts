@@ -4,8 +4,8 @@ import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
 import { insertSection, placeScroll } from "./model/codex";
+import { languageValidator } from "./model/coreValidators";
 import { discardFolios, writeFolios } from "./model/folios";
-import { languageValidator } from "./model/validators";
 
 /**
  * The writes behind a `.txt` Submission (#1191). The browser uploads the

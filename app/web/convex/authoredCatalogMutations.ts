@@ -1,14 +1,17 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { literalUnion } from "./model/coreValidators";
+import {
+	authoredCatalogAlternativeRowValidator,
+	authoredCatalogComponentRowValidator,
+	authoredCatalogDataTableNames,
+	authoredCatalogFusionRowValidator,
+	authoredCatalogReadingRowValidator,
+} from "./model/tables/authoredCatalog";
 
 const CLEAR_BATCH_SIZE = 250;
 
-const catalogDataTableValidator = v.union(
-	v.literal("authoredCatalogReadings"),
-	v.literal("authoredCatalogFusions"),
-	v.literal("authoredCatalogComponents"),
-	v.literal("authoredCatalogAlternatives"),
-);
+const catalogDataTableValidator = literalUnion(authoredCatalogDataTableNames);
 
 export const getCatalogMeta = internalQuery({
 	args: {},
@@ -46,17 +49,7 @@ export const clearCatalogTableBatch = internalMutation({
 
 export const insertReadingsBatch = internalMutation({
 	args: {
-		rows: v.array(
-			v.object({
-				readingKey: v.string(),
-				lemmaKey: v.string(),
-				language: v.string(),
-				isArticle: v.boolean(),
-				readingJson: v.string(),
-				lemmaJson: v.string(),
-				knowledgeJson: v.string(),
-			}),
-		),
+		rows: v.array(authoredCatalogReadingRowValidator),
 	},
 	returns: v.null(),
 	handler: async (ctx, { rows }) => {
@@ -69,14 +62,7 @@ export const insertReadingsBatch = internalMutation({
 
 export const insertFusionsBatch = internalMutation({
 	args: {
-		rows: v.array(
-			v.object({
-				language: v.string(),
-				form: v.string(),
-				components: v.array(v.string()),
-				oneLiner: v.string(),
-			}),
-		),
+		rows: v.array(authoredCatalogFusionRowValidator),
 	},
 	returns: v.null(),
 	handler: async (ctx, { rows }) => {
@@ -89,14 +75,7 @@ export const insertFusionsBatch = internalMutation({
 
 export const insertComponentsBatch = internalMutation({
 	args: {
-		rows: v.array(
-			v.object({
-				componentKey: v.string(),
-				language: v.string(),
-				readingJson: v.string(),
-				surfaceJson: v.string(),
-			}),
-		),
+		rows: v.array(authoredCatalogComponentRowValidator),
 	},
 	returns: v.null(),
 	handler: async (ctx, { rows }) => {
@@ -109,25 +88,7 @@ export const insertComponentsBatch = internalMutation({
 
 export const insertAlternativesBatch = internalMutation({
 	args: {
-		rows: v.array(
-			v.object({
-				lemmaKey: v.string(),
-				language: v.string(),
-				alternatives: v.array(
-					v.object({
-						feature: v.union(
-							v.literal("case"),
-							v.literal("person"),
-							v.literal("number"),
-							v.literal("gender"),
-						),
-						readingKey: v.string(),
-						canonicalForm: v.string(),
-						readingJson: v.string(),
-					}),
-				),
-			}),
-		),
+		rows: v.array(authoredCatalogAlternativeRowValidator),
 	},
 	returns: v.null(),
 	handler: async (ctx, { rows }) => {

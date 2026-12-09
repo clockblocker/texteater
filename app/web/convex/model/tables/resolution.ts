@@ -47,7 +47,6 @@ export const resolutionTables = {
 	})
 		.index("by_request_id", ["requestId"])
 		.index("by_sentence_id", ["sentenceId"])
-		.index("by_visitor_id_and_updated_at", ["visitorId", "updatedAt"])
 		.index("by_visitor_id_and_segment_id", ["visitorId", "segmentId"])
 		.index("by_lifecycle_state_and_updated_at", [
 			"lifecycle.state",
@@ -72,7 +71,6 @@ export const resolutionTables = {
 		finishedAt: v.optional(v.number()),
 		expiresAt: v.number(),
 	})
-		.index("by_request_id_and_run_number", ["requestId", "runNumber"])
 		.index("by_request_id_and_run_token", ["requestId", "runToken"])
 		.index("by_expires_at", ["expiresAt"]),
 

@@ -25,9 +25,9 @@ import {
 	query,
 } from "./_generated/server";
 import { inspectionEnabled } from "./deploymentFlags";
+import { supportedTargetLanguageValidator } from "./model/coreValidators";
 import { loadStoredSegments } from "./model/storedSegments";
 import { antecedentValidator } from "./model/tables/explanations";
-import { supportedTargetLanguageValidator } from "./model/validators";
 import { consumeRateLimit } from "./rateLimits";
 import { saveInspectionStep } from "./resolutionInspection";
 import { readableScroll } from "./scrollViews";

@@ -7,6 +7,7 @@ import {
 import type { Doc } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { findAccumulatedKnowledge } from "./knowledgeCoverage";
+import { isLemmaRoute } from "./lemmaRoutes";
 
 /**
  * Containment for a Source that points the wrong way (ADR 0050, #1279): a
@@ -101,24 +102,34 @@ async function loadBaseKnowledge(
 		isRecord(target) && "unitKind" in target
 			? lemmaIdentityKey(target)
 			: undefined;
-	const lemmas = (
-		await ctx.db
+	let lemmas: Doc<"lemmas">[];
+	if (lemmaKey !== undefined) {
+		const exact = await ctx.db
+			.query("lemmas")
+			.withIndex("by_lemma_key", (q) => q.eq("lemmaKey", lemmaKey))
+			.unique();
+		lemmas = exact ? [exact] : [];
+	} else {
+		if (!isLemmaRoute(owner.language, route.family, route.kind)) return [];
+		const family = route.family as Doc<"lemmas">["family"];
+		const kind = route.kind as Doc<"lemmas">["kind"];
+		lemmas = await ctx.db
 			.query("lemmas")
 			.withIndex("by_shadow_descriptor", (q) =>
-				q.eq("language", owner.language).eq(
-					"foldedCanonicalForm",
-					foldedCanonicalForm({
-						language: owner.language,
-						canonicalForm: route.canonicalForm,
-					}),
-				),
+				q
+					.eq("language", owner.language)
+					.eq(
+						"foldedCanonicalForm",
+						foldedCanonicalForm({
+							language: owner.language,
+							canonicalForm: route.canonicalForm,
+						}),
+					)
+					.eq("family", family)
+					.eq("kind", kind),
 			)
-			.take(MAX_BASE_LEMMAS)
-	).filter((lemma) =>
-		lemmaKey === undefined
-			? lemma.family === route.family && lemma.kind === route.kind
-			: lemma.lemmaKey === lemmaKey,
-	);
+			.take(MAX_BASE_LEMMAS);
+	}
 	const readings = (
 		await Promise.all(
 			lemmas.map((lemma) =>

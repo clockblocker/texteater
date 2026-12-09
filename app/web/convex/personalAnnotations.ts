@@ -3,7 +3,7 @@ import { assertIdentifier } from "../server/identifiers";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation } from "./_generated/server";
-import { visitorError } from "./model/validators";
+import { visitorError } from "./model/coreValidators";
 
 const MAX_PERSONAL_ANNOTATION_LENGTH = 20_000;
 

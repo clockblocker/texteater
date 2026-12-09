@@ -12,12 +12,12 @@ import {
 
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
-import { loadStoredSegments } from "../../model/storedSegments";
 import {
 	detectedLanguageValidator,
 	storedSegmentValidator,
 	storedUnitValidator,
-} from "../../model/validators";
+} from "../../model/coreValidators";
+import { loadStoredSegments } from "../../model/storedSegments";
 import { loadEncounteredSegmentIds } from "../../model/visitorEncounters";
 
 export const grammaticalGenderValidator = v.union(

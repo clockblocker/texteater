@@ -21,8 +21,8 @@ import {
 import { logged } from "../../server/logging";
 import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
+import { visitorError } from "./coreValidators";
 import type { ActionInspection } from "./inspectionAction";
-import { visitorError } from "./validators";
 
 /**
  * The Convex-Action-to-Effect runtime boundary for Textfresser Node actions:

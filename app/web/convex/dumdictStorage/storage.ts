@@ -222,9 +222,8 @@ async function loadCanonicalReadingKnowledge(
 ): Promise<AnyRecord | undefined> {
 	const edges = await ctx.db
 		.query("semanticRelationEdges")
-		.withIndex(
-			"by_source_reading_id_and_relation_and_target_lemma_id",
-			(q) => q.eq("sourceReadingId", readingId),
+		.withIndex("by_source_reading_id_and_relation", (q) =>
+			q.eq("sourceReadingId", readingId),
 		)
 		.take(MAX_RELATIONS_PER_READING + 1);
 	if (edges.length > MAX_RELATIONS_PER_READING) {
@@ -232,7 +231,7 @@ async function loadCanonicalReadingKnowledge(
 			`A Reading supports at most ${MAX_RELATIONS_PER_READING} Semantic Relation edges.`,
 		);
 	}
-	// The index orders edges by relation and target; targets keep insertion order.
+	// The index orders edges by relation first; targets keep insertion order.
 	edges.sort((a, b) => a._creationTime - b._creationTime);
 	const targetKinds = new Set(
 		edges.map((edge) =>

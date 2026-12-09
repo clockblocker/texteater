@@ -10,6 +10,12 @@ import {
 	type QueryCtx,
 } from "./_generated/server";
 import {
+	definitionTextStateValidator,
+	languageValidator,
+	storedSegmentInputValidator,
+	storedUnitValidator,
+} from "./model/coreValidators";
+import {
 	DEFINITION_FAILED_MESSAGE,
 	findDefinitionText,
 	MAX_INTERRUPTED_DEFINITION_TEXT_RUNS,
@@ -19,12 +25,6 @@ import {
 	writeDefinitionText,
 } from "./model/definitionTexts";
 import { loadStoredSegments } from "./model/storedSegments";
-import {
-	definitionTextStateValidator,
-	languageValidator,
-	storedSegmentInputValidator,
-	storedUnitValidator,
-} from "./model/validators";
 
 const MAX_SENTENCES_PER_DEFINITION = 8;
 

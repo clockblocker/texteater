@@ -12,6 +12,7 @@ import type { SupportedTargetLanguage } from "../../../shared/supported-target-l
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { findBreakdownText } from "../../model/breakdownTexts";
+import { structuralShadowAspectValidator } from "../../model/coreValidators";
 import { findDefinitionText } from "../../model/definitionTexts";
 import {
 	parseStoredShadowDescriptor,
@@ -19,7 +20,6 @@ import {
 	structuralShadowLocatorKey,
 	warnMalformedStoredRow,
 } from "../../model/shadows";
-import { structuralShadowAspectValidator } from "../../model/validators";
 import { loadPersonalAnnotation } from "../../personalAnnotations";
 import {
 	projectSentenceView,

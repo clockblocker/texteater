@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 
 import { query } from "./_generated/server";
-import { supportedTargetLanguageValidator } from "./model/validators";
+import { supportedTargetLanguageValidator } from "./model/coreValidators";
 import { loadRouteNote, routeNoteValidator } from "./modules/notes/routeNotes";
 
 export const get = query({

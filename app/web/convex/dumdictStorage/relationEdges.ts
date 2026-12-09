@@ -92,12 +92,10 @@ export async function syncRelationEdges(
 		);
 	const existing = await ctx.db
 		.query("semanticRelationEdges")
-		.withIndex(
-			"by_source_reading_id_and_relation_and_target_lemma_id",
-			(q) =>
-				q
-					.eq("sourceReadingId", source.readingId)
-					.eq("relation", edit.relation),
+		.withIndex("by_source_reading_id_and_relation", (q) =>
+			q
+				.eq("sourceReadingId", source.readingId)
+				.eq("relation", edit.relation),
 		)
 		.take(MAX_RELATIONS_PER_READING + 1);
 	if (existing.length > MAX_RELATIONS_PER_READING) {
@@ -109,7 +107,6 @@ export async function syncRelationEdges(
 		throw new Error(
 			"One Reading Knowledge value cannot mix Lemma- and Reading-targeted Semantic Relations.",
 		);
-	existing.sort((a, b) => a._creationTime - b._creationTime);
 	if (edit.kind === "Retract") {
 		await Promise.all(existing.map((edge) => ctx.db.delete(edge._id)));
 		return;

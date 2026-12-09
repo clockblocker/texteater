@@ -17,7 +17,7 @@ import {
 	readingBlockLayoutValidator,
 	readingBlockRouteValidator,
 	supportedTargetLanguageValidator,
-} from "./model/validators";
+} from "./model/coreValidators";
 
 type LayoutCtx = QueryCtx | MutationCtx;
 const MAX_FAMILY_KIND_LAYOUTS_PER_LANGUAGE = 128;

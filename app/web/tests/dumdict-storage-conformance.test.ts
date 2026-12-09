@@ -107,9 +107,8 @@ async function removeDictionaryLemma(
 				.collect(),
 			ctx.db
 				.query("semanticRelationEdges")
-				.withIndex(
-					"by_source_reading_id_and_relation_and_target_lemma_id",
-					(q) => q.eq("sourceReadingId", reading._id),
+				.withIndex("by_source_reading_id_and_relation", (q) =>
+					q.eq("sourceReadingId", reading._id),
 				)
 				.collect(),
 			ctx.db

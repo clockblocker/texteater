@@ -37,6 +37,13 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 	const closedRoutes = new Set(snapshot.closedRoutes);
 
 	return {
+		async hasAuthoredReading(reading) {
+			try {
+				return byReadingKey.has(readingIdentityKey(reading));
+			} catch {
+				return false;
+			}
+		},
 		async authoredReading(reading) {
 			try {
 				return byReadingKey.get(readingIdentityKey(reading)) ?? null;
@@ -93,6 +100,16 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 			} catch {
 				return [];
 			}
+		},
+		async reviewedAlternativeSummaries(lemma) {
+			const alternatives = await this.reviewedAlternatives(lemma);
+			return alternatives.map(
+				({ feature, readingKey, canonicalForm }) => ({
+					feature,
+					readingKey,
+					canonicalForm,
+				}),
+			);
 		},
 	};
 }

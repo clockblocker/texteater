@@ -1,6 +1,5 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
-import { intakeRunValidator } from "../intakeRuns";
 import {
 	codexPlacementValidator,
 	definitionTextStateValidator,
@@ -12,7 +11,8 @@ import {
 	segmentResolutionStateValidator,
 	storedSegmentValidator,
 	storedUnitValidator,
-} from "../validators";
+} from "../coreValidators";
+import { intakeRunValidator } from "../intakeRuns";
 
 /** A requested Folio's processing: running, done, or failed until asked again. */
 const folioStateValidator = v.union(
@@ -47,9 +47,7 @@ export const sentenceTimeSpanValidator = v.object({
  * Texts, Sentences and Segments.
  */
 export const scrollTables = {
-	intakeRuns: defineTable(intakeRunValidator)
-		.index("by_run_id", ["runId"])
-		.index("by_submission_key", ["submissionKey"]),
+	intakeRuns: defineTable(intakeRunValidator).index("by_run_id", ["runId"]),
 
 	/**
 	 * A Section: a container, at any depth, of Sections and Scrolls (#1189).
@@ -129,6 +127,16 @@ export const scrollTables = {
 			"owner",
 		])
 		.index("by_placement", ["placement.sectionId", "placement.order"]),
+
+	/**
+	 * Cold 1:1 storage for a Scroll's Extracted Text AST (`extractedText`),
+	 * keeping bulk Library / Codex / Scroll metadata queries lightweight while
+	 * `scrolls.extractedText` stays optional for legacy rows.
+	 */
+	scrollPayloads: defineTable({
+		scrollId: v.id("scrolls"),
+		extractedText: v.any(),
+	}).index("by_scroll_id", ["scrollId"]),
 
 	/**
 	 * A Folio of a book's Scroll (#1193): the Sentences from position

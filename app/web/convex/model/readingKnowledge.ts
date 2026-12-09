@@ -1,6 +1,5 @@
 import { isRecord } from "common-utils";
-import { applyKnowledgeChange, parseReadingKnowledge } from "dumrel";
-import { parseSupportedReading } from "../../server/operationalParsing";
+
 export type AnyRecord = Record<string, unknown>;
 
 export function requireRecord(value: unknown, context: string): AnyRecord {
@@ -22,25 +21,4 @@ export function withoutKeys(
 	const result = { ...record };
 	for (const key of keys) delete result[key];
 	return result;
-}
-
-/** Revalidates persisted Knowledge against its source before every change. */
-export function applyTrustedReadingKnowledgeChange(
-	sourceValue: unknown,
-	existingValue: unknown,
-	change: unknown,
-): AnyRecord {
-	const source = parseSupportedReading(sourceValue);
-	const current = parseReadingKnowledge({
-		source,
-		knowledge: existingValue ?? {},
-	});
-	if (!current.success) throw current.error;
-	const next = applyKnowledgeChange({
-		source,
-		knowledge: current.value,
-		change,
-	});
-	if (!next.success) throw next.error;
-	return next.value;
 }

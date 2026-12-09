@@ -2,9 +2,9 @@ import { v } from "convex/values";
 import { parseSupportedReading } from "../server/operationalParsing";
 import { type MutationCtx, mutation } from "./_generated/server";
 import { convexAuthoredCatalogPort } from "./model/authoredCatalog";
+import { visitorError } from "./model/coreValidators";
 import { createDumdictTransaction } from "./model/dumdictTransaction";
 import { readingValue } from "./model/occurrenceAttestations";
-import { visitorError } from "./model/validators";
 
 async function destination(ctx: MutationCtx, readingKey: string) {
 	return (

@@ -12,7 +12,7 @@ import {
 } from "../shared/text-file-limits";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
-import { languageValidator } from "./model/validators";
+import { languageValidator } from "./model/coreValidators";
 
 /**
  * Intake of a `.txt` or `.epub` Submission (#1191, #1197): the uploaded file,

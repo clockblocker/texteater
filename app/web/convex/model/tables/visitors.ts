@@ -4,7 +4,7 @@ import {
 	knowledgeSettingsValidator,
 	readingBlockKindValidator,
 	supportedTargetLanguageValidator,
-} from "../validators";
+} from "../coreValidators";
 
 /**
  * Per-Visitor state: settings, annotations, layouts, progress and encounters.
@@ -94,11 +94,10 @@ export const visitorTables = {
 			"visitorId",
 			"attestationId",
 		])
-		.index("by_visitor_id_and_encountered_at", [
+		.index("by_visitor_id_and_sentence_id_and_segment_id", [
 			"visitorId",
-			"encounteredAt",
+			"sentenceId",
+			"segmentId",
 		])
-		.index("by_visitor_id_and_segment_id", ["visitorId", "segmentId"])
-		.index("by_visitor_id_and_sentence_id", ["visitorId", "sentenceId"])
 		.index("by_visitor_id_and_reading_id", ["visitorId", "readingId"]),
 };

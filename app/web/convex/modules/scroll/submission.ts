@@ -16,12 +16,12 @@ import {
 } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../../_generated/server";
-import { assertIndex } from "../../model/resolutionLookup";
-import { loadStoredSegments } from "../../model/storedSegments";
 import {
 	type sentenceInputValidator,
 	visitorError,
-} from "../../model/validators";
+} from "../../model/coreValidators";
+import { assertIndex } from "../../model/resolutionLookup";
+import { loadStoredSegments } from "../../model/storedSegments";
 
 type SubmittedScroll = {
 	submissionKey: string;

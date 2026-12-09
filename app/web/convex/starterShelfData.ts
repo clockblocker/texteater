@@ -1,3 +1,4 @@
+import { SHELF_SUBMISSION_KEY_PREFIX } from "../shared/shelf-prefix";
 import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 
 /**
@@ -13,7 +14,7 @@ import type { SupportedTargetLanguage } from "../shared/supported-target-languag
  */
 
 /** Namespace shared with `convex/library.ts` for all curated Shelf entries. */
-export const SHELF_SUBMISSION_KEY_PREFIX = "shelf:" as const;
+export { SHELF_SUBMISSION_KEY_PREFIX };
 export const STARTER_SHELF_KEY_PREFIX =
 	`${SHELF_SUBMISSION_KEY_PREFIX}v1:` as const;
 

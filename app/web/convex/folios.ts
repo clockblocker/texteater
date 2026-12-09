@@ -2,6 +2,10 @@ import { v } from "convex/values";
 import { assertIdentifier } from "../server/identifiers";
 import { internalMutation, mutation } from "./_generated/server";
 import {
+	supportedTargetLanguageValidator,
+	visitorError,
+} from "./model/coreValidators";
+import {
 	failFolioRun,
 	nextFolioWindow,
 	recoverStaleFolioRun,
@@ -10,10 +14,6 @@ import {
 	savedShareValidator,
 	storeFolioSave,
 } from "./model/folios";
-import {
-	supportedTargetLanguageValidator,
-	visitorError,
-} from "./model/validators";
 import { consumeRateLimit } from "./rateLimits";
 
 /*

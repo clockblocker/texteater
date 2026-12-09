@@ -16,6 +16,7 @@ import {
 } from "../../shared/supported-target-language";
 
 import { internalQuery } from "../_generated/server";
+import { readingValueValidator } from "../model/coreValidators";
 import { lemmaValue, readingValue } from "../model/occurrenceAttestations";
 import {
 	type AnyRecord,
@@ -27,7 +28,6 @@ import {
 	pendingShadowDescriptor,
 	warnMalformedStoredRow,
 } from "../model/shadows";
-import { readingValueValidator } from "../model/validators";
 import { loadReflexiveSlot } from "../modules/notes/readingReflexive";
 import type { ReadingEntryContextArgs } from "./contextRequest";
 import {

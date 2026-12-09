@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { internalMutation, internalQuery } from "./_generated/server";
+import { languageValidator } from "./model/coreValidators";
 import { ttsScopeValidator } from "./model/tables/tts";
-import { languageValidator } from "./model/validators";
 
 const cachedTtsEntryValidator = v.object({
 	url: v.string(),

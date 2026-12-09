@@ -71,7 +71,7 @@ export const knowledgeTables = {
 		updatedAt: v.number(),
 	})
 		.index("by_attempt_key", ["attemptKey"])
-		.index("by_visitor_id_and_updated_at", ["visitorId", "updatedAt"])
+		.index("by_visitor_id", ["visitorId"])
 		.index("by_owner_reading_key_and_updated_at", [
 			"ownerReadingKey",
 			"updatedAt",

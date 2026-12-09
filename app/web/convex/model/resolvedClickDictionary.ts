@@ -109,7 +109,7 @@ export async function staleNewReading(
 ): Promise<readonly string[] | undefined> {
 	const seen = args.readingCandidates;
 	if (args.readingDecision !== "New" || seen === undefined) return undefined;
-	if (await convexAuthoredCatalogPort(ctx).authoredReading(args.reading))
+	if (await convexAuthoredCatalogPort(ctx).hasAuthoredReading(args.reading))
 		return undefined;
 	if (await findReadingByKey(ctx, args.readingKey)) return undefined;
 	const { lemma } = parseSupportedReading(args.reading);

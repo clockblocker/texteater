@@ -5,9 +5,9 @@ import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import { youtubeWatchUrl } from "../shared/youtube";
 import type { Id } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
+import { languageValidator } from "./model/coreValidators";
 import { loadCompleteOccurrenceMembers } from "./model/occurrenceAttestations";
 import { scrollMediaValidator } from "./model/tables/scrolls";
-import { languageValidator } from "./model/validators";
 import {
 	projectSentenceViews,
 	sentenceViewValidator,

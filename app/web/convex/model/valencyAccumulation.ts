@@ -46,7 +46,7 @@ export async function scheduleValencyAccumulation(
 		.first();
 	if (
 		first?._id === input.attestationId &&
-		!(await convexAuthoredCatalogPort(ctx).authoredReading(readingVal))
+		!(await convexAuthoredCatalogPort(ctx).hasAuthoredReading(readingVal))
 	)
 		return;
 	await ctx.scheduler.runAfter(

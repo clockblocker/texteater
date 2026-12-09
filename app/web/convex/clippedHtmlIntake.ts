@@ -9,8 +9,8 @@ import { submittedLink } from "../shared/submitted-link";
 import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
+import { languageValidator } from "./model/coreValidators";
 import { analyzeScroll } from "./model/scrollAnalysis";
-import { languageValidator } from "./model/validators";
 
 /** Maximum UTF-8 byte size accepted for clipped HTML from the browser clipper. */
 export const MAX_CLIPPED_HTML_BYTES = 5 * 1024 * 1024;

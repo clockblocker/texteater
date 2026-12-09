@@ -1,6 +1,50 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 
+export const authoredCatalogReadingRowValidator = v.object({
+	readingKey: v.string(),
+	lemmaKey: v.string(),
+	language: v.string(),
+	isArticle: v.boolean(),
+	readingJson: v.string(),
+	lemmaJson: v.string(),
+	knowledgeJson: v.string(),
+});
+
+export const authoredCatalogFusionRowValidator = v.object({
+	language: v.string(),
+	form: v.string(),
+	components: v.array(v.string()),
+	oneLiner: v.string(),
+});
+
+export const authoredCatalogComponentRowValidator = v.object({
+	componentKey: v.string(),
+	language: v.string(),
+	readingJson: v.string(),
+	surfaceJson: v.string(),
+});
+
+export const authoredCatalogAlternativeFeatureValidator = v.union(
+	v.literal("case"),
+	v.literal("person"),
+	v.literal("number"),
+	v.literal("gender"),
+);
+
+export const authoredCatalogAlternativeRowValidator = v.object({
+	lemmaKey: v.string(),
+	language: v.string(),
+	alternatives: v.array(
+		v.object({
+			feature: authoredCatalogAlternativeFeatureValidator,
+			readingKey: v.string(),
+			canonicalForm: v.string(),
+			readingJson: v.string(),
+		}),
+	),
+});
+
 /**
  * Indexed Convex tables holding the reviewed Authored Catalog synced from
  * `dumcorpus/inventories` via `authoredCatalogSync:syncAuthoredCatalog`
@@ -18,51 +62,32 @@ export const authoredCatalogTables = {
 		closedRoutes: v.array(v.string()),
 	}).index("by_key", ["key"]),
 
-	authoredCatalogReadings: defineTable({
-		readingKey: v.string(),
-		lemmaKey: v.string(),
-		language: v.string(),
-		isArticle: v.boolean(),
-		readingJson: v.string(),
-		lemmaJson: v.string(),
-		knowledgeJson: v.string(),
-	})
-		.index("by_reading_key", ["readingKey"])
-		.index("by_lemma_key", ["lemmaKey"])
-		.index("by_language", ["language"]),
+	authoredCatalogReadings: defineTable(
+		authoredCatalogReadingRowValidator,
+	).index("by_reading_key", ["readingKey"]),
 
-	authoredCatalogFusions: defineTable({
-		language: v.string(),
-		form: v.string(),
-		components: v.array(v.string()),
-		oneLiner: v.string(),
-	}).index("by_language_form", ["language", "form"]),
+	authoredCatalogFusions: defineTable(
+		authoredCatalogFusionRowValidator,
+	).index("by_language_form", ["language", "form"]),
 
-	authoredCatalogComponents: defineTable({
-		componentKey: v.string(),
-		language: v.string(),
-		readingJson: v.string(),
-		surfaceJson: v.string(),
-	}).index("by_component_key", ["componentKey"]),
+	authoredCatalogComponents: defineTable(
+		authoredCatalogComponentRowValidator,
+	).index("by_component_key", ["componentKey"]),
 
-	authoredCatalogAlternatives: defineTable({
-		lemmaKey: v.string(),
-		language: v.string(),
-		alternatives: v.array(
-			v.object({
-				feature: v.union(
-					v.literal("case"),
-					v.literal("person"),
-					v.literal("number"),
-					v.literal("gender"),
-				),
-				readingKey: v.string(),
-				canonicalForm: v.string(),
-				readingJson: v.string(),
-			}),
-		),
-	}).index("by_lemma_key", ["lemmaKey"]),
+	authoredCatalogAlternatives: defineTable(
+		authoredCatalogAlternativeRowValidator,
+	).index("by_lemma_key", ["lemmaKey"]),
 };
+
+/**
+ * Reference catalog data tables wiped and reloaded during catalog sync.
+ */
+export const authoredCatalogDataTableNames = [
+	"authoredCatalogReadings",
+	"authoredCatalogFusions",
+	"authoredCatalogComponents",
+	"authoredCatalogAlternatives",
+] as const;
 
 /**
  * Reference catalog tables synced from `dumcorpus/inventories`. Preserved
@@ -70,8 +95,5 @@ export const authoredCatalogTables = {
  */
 export const authoredCatalogTableNames = [
 	"authoredCatalogMeta",
-	"authoredCatalogReadings",
-	"authoredCatalogFusions",
-	"authoredCatalogComponents",
-	"authoredCatalogAlternatives",
+	...authoredCatalogDataTableNames,
 ] as const;

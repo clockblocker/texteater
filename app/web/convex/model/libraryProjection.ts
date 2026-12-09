@@ -1,7 +1,7 @@
 import { type Infer, v } from "convex/values";
+import { SHELF_SUBMISSION_KEY_PREFIX } from "../../shared/shelf-prefix";
 import type { Doc } from "../_generated/dataModel";
-import { SHELF_SUBMISSION_KEY_PREFIX } from "../starterShelfData";
-import { languageValidator } from "./validators";
+import { languageValidator } from "./coreValidators";
 
 /**
  * The submissionKey prefix of what an e2e spec or a fixture seeded. The

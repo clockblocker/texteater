@@ -12,8 +12,8 @@ import { scrollTitle } from "../../../shared/scroll-title";
 import { SCROLL_TARGET_LANGUAGE } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
+import { segmentKindValidator } from "../../model/coreValidators";
 import { loadStoredSegments } from "../../model/storedSegments";
-import { segmentKindValidator } from "../../model/validators";
 import {
 	grammaticalGenderValidator,
 	projectSentenceView,
