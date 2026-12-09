@@ -34,6 +34,7 @@ import { NoteSurface } from "../src/molecules/note-surface";
 
 const STYLES_CSS = [
 	readFileSync(resolve(import.meta.dir, "../src/styles.css"), "utf8"),
+	readFileSync(resolve(import.meta.dir, "../src/themes.css"), "utf8"),
 	readFileSync(resolve(import.meta.dir, "../src/note-morph.css"), "utf8"),
 ].join("\n");
 
@@ -79,18 +80,32 @@ function wcagContrast(
 }
 
 function extractBlock(css: string, selector: string): string {
-	const start = css.indexOf(`${selector} {`);
-	if (start === -1) throw new Error(`Missing CSS block for ${selector}`);
-	let depth = 0;
-	for (let index = start; index < css.length; index += 1) {
-		const ch = css[index];
-		if (ch === "{") depth += 1;
-		else if (ch === "}") {
-			depth -= 1;
-			if (depth === 0) return css.slice(start, index + 1);
+	const needle = `${selector} {`;
+	const blocks: string[] = [];
+	let cursor = 0;
+	while (cursor < css.length) {
+		const start = css.indexOf(needle, cursor);
+		if (start === -1) break;
+		let depth = 0;
+		let closed = false;
+		for (let index = start; index < css.length; index += 1) {
+			const ch = css[index];
+			if (ch === "{") depth += 1;
+			else if (ch === "}") {
+				depth -= 1;
+				if (depth === 0) {
+					blocks.push(css.slice(start, index + 1));
+					cursor = index + 1;
+					closed = true;
+					break;
+				}
+			}
 		}
+		if (!closed) throw new Error(`Unclosed CSS block for ${selector}`);
 	}
-	throw new Error(`Unclosed CSS block for ${selector}`);
+	if (blocks.length === 0)
+		throw new Error(`Missing CSS block for ${selector}`);
+	return blocks.join("\n");
 }
 
 function parseOklchToken(
@@ -126,11 +141,11 @@ describe("declarative Note morph contract", () => {
 			ipaFontRem,
 			translationRowGapRem,
 		} = NOTE_MORPH_TOKENS;
-		expect(sectionFirstTopRem).toEqual({ card: 0, sheet: 1.5 });
-		expect(sectionGapRem).toEqual({ card: 1, sheet: 2.25 });
-		expect(interpolateMorph(sectionGapRem, 0)).toBe(1);
-		expect(interpolateMorph(sectionGapRem, 0.5)).toBe(1.625);
-		expect(interpolateMorph(sectionGapRem, 1)).toBe(2.25);
+		expect(sectionFirstTopRem).toEqual({ card: 0, sheet: 1.25 });
+		expect(sectionGapRem).toEqual({ card: 0.875, sheet: 1.625 });
+		expect(interpolateMorph(sectionGapRem, 0)).toBe(0.875);
+		expect(interpolateMorph(sectionGapRem, 0.5)).toBe(1.25);
+		expect(interpolateMorph(sectionGapRem, 1)).toBe(1.625);
 
 		expect(ipaFontRem).toEqual({ card: 0.8125, sheet: 0.9375 });
 		expect(translationRowGapRem).toEqual({ card: 0.25, sheet: 0.375 });
@@ -235,6 +250,13 @@ describe("Tailwind v4 cascade-layer hygiene and tokens", () => {
 		expect(STYLES_CSS).toContain("-webkit-text-size-adjust: 100%;");
 		expect(STYLES_CSS).toContain("overscroll-behavior: none;");
 		expect(STYLES_CSS).toContain("env(safe-area-inset-bottom, 0px)");
+		expect(STYLES_CSS).toContain("clamp(1.125rem, 4.5cqi, 2.5rem)");
+		expect(STYLES_CSS).toContain(
+			':is([data-section-chrome="reveal"], [data-section-chrome="hairline"])',
+		);
+		expect(STYLES_CSS).toContain("--note-resting-link:");
+		expect(STYLES_CSS).toContain("-webkit-line-clamp: 2;");
+		expect(STYLES_CSS).not.toContain("max-height: 1lh;");
 		expect(STYLES_CSS).toContain('content: "·" / "";');
 		expect(STYLES_CSS).toContain("--container-note: 43rem;");
 		// Raw scrollbar `:hover` is gated to fine-pointer hover devices.
@@ -459,25 +481,26 @@ describe("unified Note molecules", () => {
 		);
 	});
 
-	test("renders NoteAnnotationField as an empty dashed well and melts borderless when filled", () => {
+	test("renders NoteAnnotationField as a quiet borderless hairline marginalia well", () => {
 		const emptyMarkup = renderToStaticMarkup(
 			<NoteAnnotationField
 				value=""
-				placeholder="Jot a memory hook…"
+				placeholder="Margin note — memory hook, nuance, or own example…"
 				readOnly
 			/>,
 		);
 		const filledMarkup = renderToStaticMarkup(
 			<NoteAnnotationField
 				value="Remember der Markt + der Platz."
-				placeholder="Jot a memory hook…"
+				placeholder="Margin note — memory hook, nuance, or own example…"
 				readOnly
 			/>,
 		);
 
+		expect(emptyMarkup).toContain('data-slot="note-annotation-well"');
 		expect(emptyMarkup).toContain('data-empty="true"');
-		expect(emptyMarkup).toContain("border-dashed");
-		expect(emptyMarkup).toContain("bg-canvas/35");
+		expect(emptyMarkup).toContain("border-t border-hairline");
+		expect(emptyMarkup).not.toContain("border-dashed");
 		expect(emptyMarkup).toContain("placeholder:text-ink-placeholder");
 		expect(emptyMarkup).toContain("max-w-[36rem]");
 		expect(emptyMarkup).toContain("text-base");

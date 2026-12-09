@@ -90,7 +90,8 @@ function ReadingBreakdown({
 		!constituents && !interactiveBreakdown && sourceLinks.length === 0;
 	return (
 		<NoteSection
-			label="Breakdown"
+			label="Parts"
+			data-block-kind="breakdown"
 			visibility={sheetOnly ? "sheet" : "always"}
 		>
 			{/* the morphemes line keeps room above its letters for the school

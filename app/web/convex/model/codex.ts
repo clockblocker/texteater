@@ -284,18 +284,6 @@ export function sectionStatusFromProgress(
 		: "InProgress";
 }
 
-/** Done when every Scroll under it is; in progress once one was opened. */
-export async function sectionStatus(
-	ctx: QueryCtx,
-	visitorId: string,
-	section: Doc<"sections">,
-): Promise<ReadingStatus> {
-	return sectionStatusFromProgress(
-		section,
-		await findSectionProgress(ctx, visitorId, section._id),
-	);
-}
-
 type OpenedProgress = {
 	readonly scrollProgress: {
 		readonly _id: Id<"scrollProgress">;

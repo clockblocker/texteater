@@ -40,7 +40,7 @@ function tailSurfaceClass(depth: number): string {
 			: tier === 2
 				? "border-[var(--border-card-tail-mid)] bg-paper-tail-mid [--note-bg:var(--paper-tail-mid)] shadow-card-tail-mid"
 				: "border-[var(--border-card-tail)] bg-paper-tail [--note-bg:var(--paper-tail)] shadow-card-tail";
-	return `${CARD_CORNERS} ${base} [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--border-card-rest)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[color-mix(in_oklab,var(--note-bg)_65%,var(--paper-elevated))]`;
+	return `${CARD_CORNERS} ${base} [@media(hover:hover)_and_(pointer:fine)]:hover:border-[var(--border-card-rest)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[color-mix(in_oklab,var(--note-bg)_55%,var(--paper-elevated))]`;
 }
 
 /**

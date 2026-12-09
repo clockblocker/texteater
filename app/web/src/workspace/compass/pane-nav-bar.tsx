@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtom, useAtomSet, useAtomValue } from "@effect/atom-react";
 import {
 	NavMenu,
 	NavMenuContent,
@@ -8,6 +8,7 @@ import {
 	Popover,
 	PopoverContent,
 	PopoverTrigger,
+	THEME_PRESETS,
 } from "lego";
 import {
 	ArrowLeftIcon,
@@ -17,26 +18,37 @@ import {
 	ChevronRightIcon,
 	FolderOpenIcon,
 	MenuIcon,
-	MoonIcon,
+	PanelLeftIcon,
+	PanelRightIcon,
+	SearchIcon,
 	SettingsIcon,
-	SunIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { HeadingControl } from "@/presentation/heading";
+import {
+	ReaderTypographyPopover,
+	THEME_PRESET_META,
+} from "@/workspace/reader-typography-popover";
+import {
+	activeScrollInspectorAtom,
+	inspectorOpenAtom,
+	quickFindOpenAtom,
+	sidebarDrawerOpenAtom,
+	sidebarOpenAtom,
+} from "@/workspace/workspace-shell-atoms";
+import { isDesktopSidebarViewport } from "@/workspace/workspace-sidebar";
 import {
 	type PaneChapterMenu,
 	paneChapterMenuAtom,
 	shellNavActionsAtom,
 } from "./pane-header-meta";
+import { LocationPopoverBody, type TrailCrumb } from "./pane-location-popover";
 import type { MenuItem } from "./subject";
 
-type TrailCrumb = {
-	readonly rungIndex: number;
-	readonly node: ReactNode;
-};
+const BAR_ICON_BUTTON_BASE =
+	"group/btn relative size-11 shrink-0 touch-manipulation select-none text-ink-muted focus-visible:outline-none disabled:pointer-events-none disabled:text-ink-faint/60 [@media(pointer:fine)]:size-8";
 
-const BAR_ICON_BUTTON_CLASS =
-	"group/btn relative inline-grid size-11 shrink-0 -my-1 place-items-center touch-manipulation select-none text-ink-muted focus-visible:outline-none disabled:pointer-events-none disabled:text-ink-faint/60 [@media(pointer:fine)]:size-8";
+const BAR_ICON_BUTTON_CLASS = `inline-grid place-items-center ${BAR_ICON_BUTTON_BASE}`;
 
 const BAR_ICON_PILL_CLASS =
 	"grid size-7 place-items-center rounded-md transition-[background-color,color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-active/btn:scale-[0.95] group-active/btn:bg-raised group-focus-visible/btn:ring-2 group-focus-visible/btn:ring-link/50 group-data-[popup-open]/btn:bg-raised group-data-[popup-open]/btn:text-ink [@media(hover:hover)_and_(pointer:fine)]:group-hover/btn:bg-raised [@media(hover:hover)_and_(pointer:fine)]:group-hover/btn:text-ink [&_svg]:size-4 [&_svg]:stroke-[1.75]";
@@ -63,108 +75,6 @@ function menuItemIcon(key: string) {
 			className="size-4 shrink-0 text-ink-muted"
 			aria-hidden="true"
 		/>
-	);
-}
-
-function LocationPopoverBody({
-	crumbs,
-	chapterMenu,
-	onJumpToRung,
-	onClose,
-}: {
-	readonly crumbs: readonly TrailCrumb[];
-	readonly chapterMenu: PaneChapterMenu | null;
-	readonly onJumpToRung: (rungIndex: number) => void;
-	readonly onClose: () => void;
-}) {
-	const hasParts = chapterMenu !== null && chapterMenu.parts.length > 1;
-	// When the Parts list below already shows the current part, avoid repeating it in the trail above.
-	const trailRows = hasParts ? crumbs.slice(0, -1) : crumbs;
-	const hasTrailRows = trailRows.length > 0;
-	return (
-		<div className="flex flex-col gap-0.5">
-			{hasTrailRows ? (
-				<div className="flex flex-col gap-0.5">
-					{trailRows.map((crumb, index) => {
-						const isCurrent =
-							!hasParts && index === trailRows.length - 1;
-						return (
-							<button
-								key={crumb.rungIndex}
-								type="button"
-								aria-current={isCurrent ? "page" : undefined}
-								disabled={isCurrent}
-								onClick={() => {
-									onJumpToRung(crumb.rungIndex);
-									onClose();
-								}}
-								className={`flex min-h-9 w-full touch-manipulation select-none items-start gap-2 rounded-lg px-2.5 py-1.5 text-start text-[0.8125rem] leading-[1.3] transition-[background-color,color,scale] duration-120 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center ${
-									isCurrent
-										? "bg-raised/75 font-[550] text-ink"
-										: "cursor-pointer text-ink-muted active:scale-[0.98] active:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
-								}`}
-							>
-								<span
-									className={`mt-1.5 size-1.5 shrink-0 rounded-full [@media(pointer:coarse)]:mt-0 ${
-										isCurrent
-											? "bg-link"
-											: "bg-ink-faint/40"
-									}`}
-									aria-hidden="true"
-								/>
-								<span className="line-clamp-2 min-w-0 flex-1">
-									<bdi>{crumb.node}</bdi>
-								</span>
-							</button>
-						);
-					})}
-				</div>
-			) : null}
-
-			{hasParts ? (
-				<>
-					{hasTrailRows ? (
-						<div className="-mx-0.5 my-1 h-px bg-hairline" />
-					) : null}
-					<div className="px-2.5 pt-1 pb-0.5 font-mono text-[0.625rem] font-semibold tracking-[0.1em] text-ink-faint uppercase select-none">
-						Parts ({chapterMenu.parts.length})
-					</div>
-					<div className="flex max-h-60 flex-col gap-0.5 overflow-y-auto overscroll-contain">
-						{chapterMenu.parts.map((part) => {
-							const active =
-								part.scrollId === chapterMenu.currentScrollId;
-							return (
-								<button
-									key={part.scrollId}
-									type="button"
-									aria-current={active ? "page" : undefined}
-									disabled={active}
-									onClick={() => {
-										chapterMenu.onSelectPart(part);
-										onClose();
-									}}
-									className={`flex min-h-9 w-full touch-manipulation select-none items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-[0.8125rem] leading-[1.3] tabular-nums transition-[background-color,color,scale] duration-120 [@media(pointer:coarse)]:min-h-11 ${
-										active
-											? "bg-raised/75 font-[550] text-ink"
-											: "cursor-pointer text-ink-muted active:scale-[0.98] active:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
-									}`}
-								>
-									<span className="min-w-0 truncate">
-										<bdi>{part.title}</bdi>
-									</span>
-									{active ? (
-										<CheckIcon
-											className="size-3.5 shrink-0 text-link"
-											aria-hidden="true"
-										/>
-									) : null}
-								</button>
-							);
-						})}
-					</div>
-				</>
-			) : null}
-		</div>
 	);
 }
 
@@ -420,24 +330,40 @@ function AppNavMenuButton({
 				{shellActions ? (
 					<>
 						{hasMenuItems ? <NavMenuSeparator /> : null}
-						<NavMenuItem onClick={shellActions.toggleTheme}>
-							{shellActions.isDark ? (
-								<SunIcon
-									className="size-4 shrink-0 text-ink-muted"
-									aria-hidden="true"
-								/>
-							) : (
-								<MoonIcon
-									className="size-4 shrink-0 text-ink-muted"
-									aria-hidden="true"
-								/>
-							)}
-							<span className="min-w-0 flex-1">
-								{shellActions.isDark
-									? "Light mode"
-									: "Dark mode"}
-							</span>
-						</NavMenuItem>
+						<div className="px-2.5 pt-1 pb-0.5 text-[0.6875rem] font-medium text-ink-faint select-none">
+							Theme
+						</div>
+						{THEME_PRESETS.map((preset) => {
+							const meta = THEME_PRESET_META[preset];
+							const active =
+								shellActions.resolvedPreset === preset;
+							return (
+								<NavMenuItem
+									key={preset}
+									onClick={() =>
+										shellActions.setPreset(preset)
+									}
+								>
+									<span
+										aria-hidden="true"
+										className="size-3.5 shrink-0 rounded-full"
+										style={{
+											backgroundColor: meta.paper,
+											boxShadow: `inset 0 0 0 1px ${meta.ring}`,
+										}}
+									/>
+									<span className="min-w-0 flex-1">
+										{meta.label}
+									</span>
+									{active ? (
+										<CheckIcon
+											className="size-3.5 shrink-0 text-link"
+											aria-hidden="true"
+										/>
+									) : null}
+								</NavMenuItem>
+							);
+						})}
 					</>
 				) : null}
 			</NavMenuContent>
@@ -445,13 +371,62 @@ function AppNavMenuButton({
 	);
 }
 
+function SidebarToggleButton() {
+	const [desktopOpen, setDesktopOpen] = useAtom(sidebarOpenAtom);
+	const [drawerOpen, setDrawerOpen] = useAtom(sidebarDrawerOpenAtom);
+
+	function handleToggle() {
+		if (isDesktopSidebarViewport()) {
+			setDesktopOpen(!desktopOpen);
+			return;
+		}
+		setDrawerOpen(!drawerOpen);
+	}
+
+	return (
+		<button
+			type="button"
+			data-heading-chrome="sidebar"
+			aria-label="Toggle sidebar"
+			title="Toggle sidebar ([)"
+			onClick={handleToggle}
+			className={BAR_ICON_BUTTON_CLASS}
+		>
+			<span className={BAR_ICON_PILL_CLASS}>
+				<PanelLeftIcon aria-hidden="true" />
+			</span>
+		</button>
+	);
+}
+
+function InspectorToggleButton() {
+	const [inspectorOpen, setInspectorOpen] = useAtom(inspectorOpenAtom);
+	return (
+		<button
+			type="button"
+			data-heading-chrome="inspector"
+			aria-label="Toggle inspector"
+			aria-pressed={inspectorOpen}
+			title="Toggle inspector (])"
+			onClick={() => setInspectorOpen(!inspectorOpen)}
+			className={`hidden items-center justify-center min-[75rem]:inline-flex ${BAR_ICON_BUTTON_BASE}`}
+		>
+			<span
+				className={`${BAR_ICON_PILL_CLASS} ${
+					inspectorOpen ? "bg-[var(--surface-selected)] text-ink" : ""
+				}`}
+			>
+				<PanelRightIcon aria-hidden="true" />
+			</span>
+		</button>
+	);
+}
+
 /**
  * Unified single-row navigation header for the Rooted Pane (both mobile & desktop):
- * - `[←]` Back at inline-start (44×44 coarse hit target, RTL-mirrored)
- * - Clean interactive Location Trail in center (no redundant `MENU ›` prefix;
- *   desktop shows clickable crumbs with current-title priority; mobile shows a
- *   compact 1- or 2-line title trigger that opens the ancestor + chapters popover)
- * - `[≡]` App Menu at inline-end (Library, Settings, Dark mode).
+ * - Sidebar toggle + `[←]` Back at inline-start
+ * - Clean interactive Location Trail in center
+ * - Quick Find, `Aa` reading appearance (in a text), Inspector toggle (desktop), and `[≡]` App Menu.
  */
 const WIDE_BAR_BREAKPOINT_PX = 640;
 
@@ -462,6 +437,7 @@ export function RootedNavBar({
 	activeMenuItem,
 	holding,
 	scrolled,
+	isReading = false,
 	onJumpToRung,
 	onSelectMenuItem,
 }: {
@@ -471,6 +447,7 @@ export function RootedNavBar({
 	readonly activeMenuItem: string | null;
 	readonly holding: boolean;
 	readonly scrolled: boolean;
+	readonly isReading?: boolean;
 	readonly onJumpToRung: (rungIndex: number) => void;
 	readonly onSelectMenuItem: (item: string) => void;
 }) {
@@ -497,6 +474,9 @@ export function RootedNavBar({
 	}, []);
 
 	const chapterMenu = useAtomValue(paneChapterMenuAtom);
+	const activeScroll = useAtomValue(activeScrollInspectorAtom);
+	const setQuickFind = useAtomSet(quickFindOpenAtom);
+	const showTypography = isReading || activeScroll !== null;
 	const allCrumbs: TrailCrumb[] = trail.map((node, rungIndex) => ({
 		rungIndex,
 		node,
@@ -512,6 +492,8 @@ export function RootedNavBar({
 			ref={barRef}
 			className="relative flex size-full items-center gap-0.5 px-1 @min-[40rem]:gap-1 @min-[40rem]:px-2"
 		>
+			<SidebarToggleButton />
+
 			{back ? (
 				<button
 					type="button"
@@ -556,11 +538,32 @@ export function RootedNavBar({
 				)}
 			</nav>
 
-			<AppNavMenuButton
-				menu={menu}
-				activeMenuItem={activeMenuItem}
-				onSelectMenuItem={onSelectMenuItem}
-			/>
+			<div className="flex shrink-0 items-center">
+				<button
+					type="button"
+					data-heading-chrome="quick-find"
+					aria-label="Quick find"
+					title="Quick find (⌘K)"
+					onClick={() => setQuickFind("global")}
+					className={BAR_ICON_BUTTON_CLASS}
+				>
+					<span className={BAR_ICON_PILL_CLASS}>
+						<SearchIcon aria-hidden="true" />
+					</span>
+				</button>
+				{showTypography ? (
+					<ReaderTypographyPopover
+						triggerClassName={BAR_ICON_BUTTON_CLASS}
+						pillClassName={BAR_ICON_PILL_CLASS}
+					/>
+				) : null}
+				<InspectorToggleButton />
+				<AppNavMenuButton
+					menu={menu}
+					activeMenuItem={activeMenuItem}
+					onSelectMenuItem={onSelectMenuItem}
+				/>
+			</div>
 		</div>
 	);
 }

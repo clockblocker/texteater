@@ -1,8 +1,8 @@
 import { convexQuery } from "@convex-dev/react-query";
-import { useAtomSet } from "@effect/atom-react";
+import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMutation } from "convex/react";
-import { Button, NoteLinesSkeleton } from "lego";
+import { Button } from "lego";
 import { BookOpenIcon } from "lucide-react";
 import {
 	type ComponentProps,
@@ -19,10 +19,20 @@ import {
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { usePendingAction } from "@/hooks/use-pending-action";
 import { useSegmentSelection } from "@/hooks/use-segment-selection";
+import {
+	DEFAULT_READER_TYPOGRAPHY,
+	readerColumnStyle,
+	readerProseClass,
+	readerTypographyAtom,
+} from "@/lib/reader-typography-atoms";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { FolioRequest, folioOpenings } from "@/views/folio-request";
 import { NotFoundView } from "@/views/not-found-view";
 import { PronounExplainer } from "@/views/pronoun-explainer";
+import {
+	usePublishScrollInspector,
+	usePublishScrollProgress,
+} from "@/views/scroll-inspector-sync";
 import {
 	usePagedScrolling,
 	useScrollPages,
@@ -30,6 +40,7 @@ import {
 } from "@/views/scroll-pages";
 import { centerInScroller, ProseSentenceList } from "@/views/scroll-prose-list";
 import { ScrollEnd, useScrollReading } from "@/views/scroll-reading";
+import { READER_BODY_CLASS, ScrollViewSkeleton } from "@/views/scroll-skeleton";
 import { SelectionTranslation } from "@/views/selection-translation";
 import {
 	type SentenceView,
@@ -43,7 +54,6 @@ import {
 	type YoutubePlaybackHandle,
 	YoutubePlayerDock,
 } from "@/views/youtube-player-dock";
-import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { paneChapterMenuAtom } from "@/workspace/compass/pane-header-meta";
 import { useGroundPlace } from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
@@ -55,18 +65,10 @@ import {
 import type { YoutubeBookPartLink } from "../../shared/youtube";
 
 /**
- * The reading column: the Ground column (`GROUND_COLUMN_STYLE`), so a
- * Scroll starts where its Pane bar's trail does. The Deck sits at one place
- * in its Pane, 12rem below its top (the battery's `DECK_TOP_REM`), so the
- * column's top leaves the first two lines above it under the Pane bar, and
- * its foot lets the last Sentence scroll clear of it.
+ * The reading column: matches the Ground column and adapts to the Learner's
+ * chosen typography settings (`readerTypographyAtom`).
  */
-/** The reading passage's typography. */
-const READER_PROSE_CLASS =
-	"text-lg leading-[1.52] font-[430] tracking-[-0.015em]";
-
-const READER_BODY_CLASS =
-	"mx-auto w-full pt-8 pb-[max(5rem,calc(100svh-12rem))] sm:pt-12";
+const DEFAULT_READER_PROSE_CLASS = readerProseClass(DEFAULT_READER_TYPOGRAPHY);
 
 const MEDIA_READER_LAYOUT_CLASS = [
 	"mx-auto w-full pb-[max(5rem,calc(100svh-12rem))]",
@@ -153,6 +155,20 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 		article: reader,
 		focused: target.focusAttestationId !== undefined,
 		startPosition,
+	});
+	usePublishScrollProgress({
+		ground,
+		scrollId: scrollDetail?.scrollId,
+		loaded: loadedSentences !== null,
+		reader,
+	});
+	usePublishScrollInspector({
+		ground,
+		scrollId: scrollDetail?.scrollId,
+		title: target.title ?? sentences[0]?.heading?.trim() ?? "Reading",
+		language: scrollDetail?.language,
+		originalUrl: scrollDetail?.originalUrl,
+		sentences,
 	});
 	const openings = useMemo(
 		() => folioOpenings(positioned ?? [], scrollDetail?.folios),
@@ -410,10 +426,14 @@ export function ScrollPresentation({
 	/** What follows the last Sentence, such as the way on to the next Scroll. */
 	readonly end?: ReactNode;
 }) {
+	const typography = useAtomValue(readerTypographyAtom);
+	const proseClassName = readerProseClass(typography);
+	const columnStyle = readerColumnStyle(typography.measure);
 	const proseBody = (
 		<>
 			<SentenceList
 				language={language}
+				proseClassName={proseClassName}
 				sentences={sentences}
 				sceneBreaks={sceneBreaks}
 				selectedSegmentKey={selectedSegmentKey}
@@ -469,7 +489,7 @@ export function ScrollPresentation({
 					</div>
 				</div>
 			) : (
-				<div className={READER_BODY_CLASS} style={GROUND_COLUMN_STYLE}>
+				<div className={READER_BODY_CLASS} style={columnStyle}>
 					{proseBody}
 				</div>
 			)}
@@ -488,6 +508,7 @@ function ReaderStatus({ className = "", ...props }: ComponentProps<"p">) {
 
 export function SentenceList({
 	language,
+	proseClassName = DEFAULT_READER_PROSE_CLASS,
 	sentences,
 	sceneBreaks = [],
 	selectedSegmentKey,
@@ -502,6 +523,7 @@ export function SentenceList({
 	leadIn,
 }: {
 	language?: ScrollLanguage;
+	proseClassName?: string;
 	sentences: readonly SentenceView[];
 	/** The paragraphs a Scene Break stands before. */
 	sceneBreaks?: readonly number[];
@@ -569,7 +591,7 @@ export function SentenceList({
 			<TimedTranscriptList
 				sentences={sentences}
 				breaks={breaks}
-				proseClassName={READER_PROSE_CLASS}
+				proseClassName={proseClassName}
 				scrollLanguage={scrollLanguage}
 				scrollTargetLanguage={scrollTargetLanguage}
 				selectedSegmentKey={selectedSegmentKey}
@@ -591,7 +613,7 @@ export function SentenceList({
 		<ProseSentenceList
 			sentences={sentences}
 			breaks={breaks}
-			proseClassName={READER_PROSE_CLASS}
+			proseClassName={proseClassName}
 			scrollLanguage={scrollLanguage}
 			scrollTargetLanguage={scrollTargetLanguage}
 			selectedSegmentKey={selectedSegmentKey}
@@ -605,29 +627,3 @@ export function SentenceList({
 	);
 }
 
-/** The reading column before its sentences arrive: two passages of bones set on the passage leading. */
-function ScrollViewSkeleton() {
-	return (
-		<div
-			className="w-full min-h-full flex-auto bg-paper"
-			role="status"
-			aria-busy="true"
-			aria-label="Loading Text"
-		>
-			<div
-				aria-hidden="true"
-				className={`${READER_BODY_CLASS} space-y-7 text-lg leading-[1.52] @max-md:space-y-6 @max-md:text-base`}
-				style={GROUND_COLUMN_STYLE}
-			>
-				<NoteLinesSkeleton
-					className="leading-[inherit]"
-					widths={["w-full", "w-11/12", "w-full", "w-3/5"]}
-				/>
-				<NoteLinesSkeleton
-					className="leading-[inherit]"
-					widths={["w-full", "w-4/5", "w-2/5"]}
-				/>
-			</div>
-		</div>
-	);
-}

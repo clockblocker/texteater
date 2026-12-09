@@ -1,4 +1,4 @@
-import { ArrowLeftIcon, XIcon } from "lucide-react";
+import { ArrowLeftIcon, PanelRightIcon, XIcon } from "lucide-react";
 import {
 	createContext,
 	type ReactNode,
@@ -118,6 +118,7 @@ export function PresentationHeading({
 	chromeActive,
 	back,
 	clear,
+	dock = null,
 	children,
 }: {
 	readonly maxWidth: string;
@@ -134,10 +135,12 @@ export function PresentationHeading({
 	readonly chromeActive: boolean;
 	readonly back: HeadingControl | null;
 	readonly clear: HeadingControl | null;
+	readonly dock?: HeadingControl | null;
 	readonly children: ReactNode;
 }) {
 	const { linksDrag } = useHeadingDesign();
 	const gutter = headingGutterCss();
+	const trailingTrack = dock ? `minmax(${gutter}, auto)` : gutter;
 	const bottomPad = folded
 		? "0px"
 		: atFoot
@@ -157,7 +160,7 @@ export function PresentationHeading({
 					<div
 						className="grid min-w-0 items-center"
 						style={{
-							gridTemplateColumns: `${gutter} minmax(0, 1fr) ${gutter}`,
+							gridTemplateColumns: `${gutter} minmax(0, 1fr) ${trailingTrack}`,
 						}}
 					>
 						{back ? (
@@ -192,15 +195,27 @@ export function PresentationHeading({
 								{children}
 							</RestingControls>
 						</div>
-						{clear ? (
+						{dock || clear ? (
 							<div
 								inert={!chromeActive || undefined}
-								className={`col-start-3 row-start-1 justify-self-end ${chromeActive ? "" : "pointer-events-none"}`}
+								className={`col-start-3 row-start-1 flex items-center gap-1.5 justify-self-end ${chromeActive ? "" : "pointer-events-none"}`}
 								style={chromeStyle}
 							>
-								<ChromeButton control={clear} name="clear">
-									<XIcon aria-hidden="true" />
-								</ChromeButton>
+								{dock ? (
+									<span className="hidden min-[75rem]:inline-flex">
+										<ChromeButton
+											control={dock}
+											name="dock"
+										>
+											<PanelRightIcon aria-hidden="true" />
+										</ChromeButton>
+									</span>
+								) : null}
+								{clear ? (
+									<ChromeButton control={clear} name="clear">
+										<XIcon aria-hidden="true" />
+									</ChromeButton>
+								) : null}
 							</div>
 						) : null}
 					</div>
@@ -221,6 +236,7 @@ export function PresentationHeading({
  */
 const CHROME_HOVER = {
 	back: "[@media(hover:hover)_and_(pointer:fine)]:enabled:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:enabled:hover:text-ink",
+	dock: "[@media(hover:hover)_and_(pointer:fine)]:enabled:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:enabled:hover:text-ink",
 	clear: "[@media(hover:hover)_and_(pointer:fine)]:enabled:hover:bg-destructive/12 [@media(hover:hover)_and_(pointer:fine)]:enabled:hover:text-destructive",
 } as const;
 

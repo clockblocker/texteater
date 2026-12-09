@@ -138,8 +138,8 @@ test("a Sheet reads the definition as a Sentence of selectable Segments", () => 
 		{ state: "Ready", sentence: SENTENCE },
 		{ definition: selection },
 	);
-	expect(markup).toContain("aria-labelledby=");
-	expect(markup).toContain(">Definition</h2>");
+	expect(markup).toContain('aria-label="Definition"');
+	expect(markup).toContain('data-block-kind="definition"');
 	expect(markup.match(/data-slot="reader-segment"/g)).toHaveLength(5);
 	expect(markup).toContain('aria-label="Haus, part of a known occurrence"');
 	expect(markup).toContain('aria-label="ist, click to resolve"');

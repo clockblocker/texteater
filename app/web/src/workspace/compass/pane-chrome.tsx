@@ -1,9 +1,17 @@
+import { useAtomValue } from "@effect/atom-react";
 import { BAR_REM } from "compass";
+import {
+	BookOpenIcon,
+	ChevronRightIcon,
+	FolderOpenIcon,
+	SettingsIcon,
+} from "lucide-react";
 import { motion } from "motion/react";
 import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
 import { type HeadingControl, KeyHandles } from "@/presentation/heading";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
+import { activeScrollProgressAtom } from "@/workspace/workspace-shell-atoms";
 import { RootedNavBar } from "./pane-nav-bar";
 import type { MenuItem } from "./subject";
 
@@ -25,6 +33,31 @@ export const GROUND_COLUMN_STYLE = {
 	paddingInline: "var(--pane-gutter, 1rem)",
 } as const;
 
+function groundItemIcon(key: string) {
+	if (key === "library") {
+		return (
+			<BookOpenIcon
+				className="size-[1.125rem] shrink-0 stroke-[1.65] text-primary"
+				aria-hidden="true"
+			/>
+		);
+	}
+	if (key === "settings") {
+		return (
+			<SettingsIcon
+				className="size-[1.125rem] shrink-0 stroke-[1.65] text-ink-muted"
+				aria-hidden="true"
+			/>
+		);
+	}
+	return (
+		<FolderOpenIcon
+			className="size-[1.125rem] shrink-0 stroke-[1.65] text-ink-muted"
+			aria-hidden="true"
+		/>
+	);
+}
+
 /**
  * A list a Ground walks by tapping: the Menu, or what a Menu Item lists.
  * An application may draw its Menu Items' rungs with it too.
@@ -41,30 +74,39 @@ export function GroundList({
 	return (
 		<div
 			data-scroller=""
-			className="h-full overflow-auto overscroll-contain"
+			className="h-full overflow-auto overscroll-contain bg-paper text-ink"
 			style={{ paddingBlockStart: `${BAR_REM.toString()}rem` }}
 		>
 			<div
-				className="mx-auto w-full pt-6 sm:pt-10"
+				className="mx-auto w-full pt-4 sm:pt-10"
 				style={{
 					...GROUND_COLUMN_STYLE,
 					paddingBlockEnd:
 						"calc(3rem + var(--safe-area-bottom, 0px))",
 				}}
 			>
-				<h2 className="mb-4 font-sans text-[0.68rem] font-bold tracking-[0.12em] text-ink-muted uppercase">
+				<h1 className="mb-5 text-[1.625rem] leading-[1.15] font-semibold tracking-[-0.025em] text-ink text-balance sm:text-[1.75rem]">
 					{title}
-				</h2>
-				<ul className="flex flex-col gap-1">
+				</h1>
+				<ul data-slot="codex-list" className="flex flex-col">
 					{items.map((item) => (
-						<li key={item.key}>
+						<li key={item.key} className="py-0.5 first:pt-0">
 							<button
 								type="button"
 								data-ground-item={item.key}
 								onClick={() => onPick(item.key)}
-								className="-mx-3 w-[calc(100%+1.5rem)] touch-manipulation rounded-md px-3 py-2 text-start font-serif text-[1.15rem] text-ink transition-[background-color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised"
+								className="group -mx-3 flex min-h-12 w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-xl px-3 py-3 text-start transition-[background-color,transform] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-surface-hover motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover"
 							>
-								{item.label}
+								<span className="flex min-w-0 items-center gap-3">
+									{groundItemIcon(item.key)}
+									<span className="truncate font-sans text-[0.9375rem] leading-snug font-medium tracking-[-0.01em] text-ink">
+										{item.label}
+									</span>
+								</span>
+								<ChevronRightIcon
+									className="size-4 shrink-0 stroke-[1.5] text-ink-faint transition-[transform,color] duration-150 ease-out rtl:-scale-x-100 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:rtl:group-hover:-translate-x-0.5"
+									aria-hidden="true"
+								/>
 							</button>
 						</li>
 					))}
@@ -89,6 +131,27 @@ function paneBarCursorClass(handle: BarHandle): string {
 		: "touch-manipulation";
 }
 
+function ReadingProgressHairline({
+	progress,
+}: {
+	readonly progress: number | null;
+}) {
+	if (progress === null) return null;
+	const clamped = Math.min(1, Math.max(0, progress));
+	return (
+		<div
+			aria-hidden="true"
+			data-slot="reading-progress"
+			className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden"
+		>
+			<div
+				className="h-full w-full origin-left bg-primary/70 transition-transform duration-150 ease-out will-change-transform rtl:origin-right motion-reduce:transition-none"
+				style={{ transform: `scaleX(${clamped.toString()})` }}
+			/>
+		</div>
+	);
+}
+
 /**
  * The Rooted Pane bar: single compact translucent row with ← Back, interactive
  * location trail / chapter switcher, and ≡ App Menu (ADR 0006, 0008).
@@ -99,6 +162,7 @@ export function PaneBar({
 	handle,
 	holding,
 	scrolled = false,
+	isReading = false,
 	back,
 	keys,
 	trail,
@@ -118,6 +182,8 @@ export function PaneBar({
 	holding: boolean;
 	/** Whether the active Ground has scrolled past top (activates translucent glass + hairline). */
 	scrolled?: boolean;
+	/** Whether the active Ground is a reading text (shows `Aa` typography trigger). */
+	isReading?: boolean;
 	back: HeadingControl | null;
 	keys: readonly (HeadingControl & { readonly text: string })[];
 	trail: readonly ReactNode[];
@@ -138,6 +204,7 @@ export function PaneBar({
 		BAR_EXIT,
 	} = useDeckMotion();
 	const reduce = useDeckReducedMotion();
+	const scrollProgress = useAtomValue(activeScrollProgressAtom);
 	const surfaceClass = paneBarSurfaceClass(scrolled);
 	const cursorClass = paneBarCursorClass(handle);
 	return (
@@ -193,10 +260,12 @@ export function PaneBar({
 					activeMenuItem={activeMenuItem}
 					holding={holding}
 					scrolled={scrolled}
+					isReading={isReading}
 					onJumpToRung={onJumpToRung ?? (() => {})}
 					onSelectMenuItem={onSelectMenuItem ?? (() => {})}
 				/>
 			</div>
+			<ReadingProgressHairline progress={scrollProgress} />
 			{keys.length ? <KeyHandles controls={keys} /> : null}
 		</motion.div>
 	);

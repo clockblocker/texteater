@@ -1,5 +1,12 @@
 import type { FunctionReturnType } from "convex/server";
-import { CheckIcon, ChevronRightIcon, PlayIcon } from "lucide-react";
+import { CircularProgress } from "lego";
+import {
+	CheckIcon,
+	ChevronRightIcon,
+	FileTextIcon,
+	GlobeIcon,
+	PlayIcon,
+} from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import type { api } from "../../convex/_generated/api";
@@ -112,7 +119,7 @@ export function formatBookLanguageLabel(
 	return language ? (LANGUAGE_NAME[language] ?? language) : undefined;
 }
 
-function entryKey(entry: CodexEntry): string {
+export function entryKey(entry: CodexEntry): string {
 	return entry.kind === "Section" ? entry.sectionId : entry.scrollId;
 }
 
@@ -120,6 +127,78 @@ export function entryTarget(entry: CodexEntry): WorkspaceTarget {
 	return entry.kind === "Section"
 		? { kind: "Section", sectionId: entry.sectionId, title: entry.title }
 		: { kind: "Scroll", scrollId: entry.scrollId, title: entry.title };
+}
+
+export function sectionProgressMetrics(entry: {
+	readonly scrollCount?: number;
+	readonly doneScrolls?: number;
+	readonly status: CodexEntry["status"];
+}): { readonly value: number; readonly max: number } {
+	const total = entry.scrollCount ?? 0;
+	if (entry.status === "Done") {
+		return { value: Math.max(1, total), max: Math.max(1, total) };
+	}
+	const done = entry.doneScrolls ?? 0;
+	if (total > 0 && done > 0) {
+		return { value: done, max: total };
+	}
+	if (entry.status === "InProgress") {
+		return { value: 12, max: 100 };
+	}
+	return { value: 0, max: Math.max(1, total) };
+}
+
+export function formatSectionCount(
+	scrollCount: number,
+	doneScrolls: number | undefined,
+	status: CodexEntry["status"],
+	singular: string,
+	plural: string,
+): string {
+	const unit = scrollCount === 1 ? singular : plural;
+	if (status !== "Done" && doneScrolls !== undefined && doneScrolls > 0) {
+		return `${doneScrolls}/${scrollCount} ${unit}`;
+	}
+	return `${scrollCount} ${unit}`;
+}
+
+function LibraryEntryLeadingCue({ entry }: { readonly entry: CodexEntry }) {
+	if (entry.kind === "Section") {
+		const { value, max } = sectionProgressMetrics(entry);
+		return (
+			<span
+				aria-hidden="true"
+				className="mt-[0.1875rem] grid size-4 shrink-0 place-items-center"
+			>
+				<CircularProgress value={value} max={max} size={15} />
+			</span>
+		);
+	}
+
+	const isDone = entry.status === "Done";
+	const isInProgress = entry.status === "InProgress";
+	const toneClass = isInProgress ? "text-primary" : "text-ink-faint";
+
+	return (
+		<span
+			aria-hidden="true"
+			className="mt-[0.1875rem] grid size-4 shrink-0 place-items-center"
+		>
+			{isDone ? (
+				<CheckIcon className="size-3.5 stroke-[2] text-accent-emerald" />
+			) : entry.mediaKind === "youtube" ? (
+				<PlayIcon
+					className={`size-3.5 translate-x-[0.04em] stroke-[1.75] rtl:-translate-x-[0.04em] rtl:-scale-x-100 ${toneClass}`}
+				/>
+			) : entry.sourceHost ? (
+				<GlobeIcon className={`size-3.5 stroke-[1.65] ${toneClass}`} />
+			) : (
+				<FileTextIcon
+					className={`size-3.5 stroke-[1.65] ${toneClass}`}
+				/>
+			)}
+		</span>
+	);
 }
 
 function YoutubeListThumb({
@@ -176,10 +255,10 @@ function InlineStatusCue({
 		return (
 			<span
 				data-slot="reading-status"
-				className="inline-flex items-center gap-1 font-medium text-link"
+				className="inline-flex items-center gap-1 font-medium text-primary"
 			>
 				<span
-					className="size-1.5 rounded-full bg-link"
+					className="size-1.5 rounded-full bg-primary"
 					aria-hidden="true"
 				/>
 				<span>Reading</span>
@@ -192,7 +271,10 @@ function InlineStatusCue({
 				data-slot="reading-status"
 				className="inline-flex items-center gap-1 text-ink-faint"
 			>
-				<CheckIcon className="size-3 stroke-[2]" aria-hidden="true" />
+				<CheckIcon
+					className="size-3 stroke-[2] text-accent-emerald"
+					aria-hidden="true"
+				/>
 				<span>Done</span>
 			</span>
 		);
@@ -218,8 +300,13 @@ function sectionStructureTokens(
 		if (entry.scrollCount !== undefined && entry.scrollCount > 0) {
 			tokens.push(
 				<span key="parts">
-					{entry.scrollCount}{" "}
-					{entry.scrollCount === 1 ? "part" : "parts"}
+					{formatSectionCount(
+						entry.scrollCount,
+						entry.doneScrolls,
+						entry.status,
+						"part",
+						"parts",
+					)}
 				</span>,
 			);
 		}
@@ -228,8 +315,13 @@ function sectionStructureTokens(
 	if (entry.scrollCount !== undefined && entry.scrollCount > 0) {
 		tokens.push(
 			<span key="chapters">
-				{entry.scrollCount}{" "}
-				{entry.scrollCount === 1 ? "chapter" : "chapters"}
+				{formatSectionCount(
+					entry.scrollCount,
+					entry.doneScrolls,
+					entry.status,
+					"chapter",
+					"chapters",
+				)}
 			</span>,
 		);
 	}
@@ -370,51 +462,54 @@ function LibraryEntryRow({
 					entry.mediaKind === "youtube" ? "youtube" : undefined
 				}
 				onClick={() => onOpen(entry)}
-				className="group -mx-3 flex min-h-14 w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation items-center justify-between gap-4 rounded-lg px-3 py-3 text-start transition-[background-color,transform] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-raised/65 motion-reduce:transition-none sm:gap-5 sm:py-3.5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised/55"
+				className="group -mx-3 flex min-h-14 w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation items-center justify-between gap-4 rounded-xl px-3 py-3 text-start transition-[background-color,transform] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-surface-hover motion-reduce:transition-none sm:gap-5 sm:py-3.5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover"
 			>
-				<div className="min-w-0 flex-1">
-					<p
-						className={`line-clamp-2 text-[0.9375rem] leading-[1.35] font-[520] tracking-[-0.01em] tabular-nums ${
-							isDone ? "text-ink-soft" : "text-ink"
-						}`}
-					>
-						<bdi>{primaryTitle}</bdi>
-					</p>
-
-					{entry.kind === "Scroll" && entry.excerpt ? (
+				<div className="flex min-w-0 flex-1 items-start gap-3">
+					<LibraryEntryLeadingCue entry={entry} />
+					<div className="min-w-0 flex-1">
 						<p
-							lang={entry.language}
-							dir={dirOf(entry.language)}
-							className="mt-1 line-clamp-2 text-[0.8125rem] leading-[1.45] text-ink-muted text-pretty"
+							className={`line-clamp-2 text-[0.9375rem] leading-[1.35] font-[500] tracking-[-0.01em] tabular-nums ${
+								isDone ? "text-ink-soft" : "text-ink"
+							}`}
 						>
-							{entry.excerpt}
+							<bdi>{primaryTitle}</bdi>
 						</p>
-					) : null}
 
-					<div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-muted tabular-nums">
-						{metaTokens.map((token, idx) => (
-							<Fragment key={idx.toString()}>
-								{idx > 0 ? (
-									<span
-										aria-hidden="true"
-										className="text-ink-faint/60"
-									>
-										·
-									</span>
-								) : null}
-								{token}
-							</Fragment>
-						))}
-						{entry.status !== "NotStarted" &&
-						metaTokens.length > 0 ? (
-							<span
-								aria-hidden="true"
-								className="text-ink-faint/60"
+						{entry.kind === "Scroll" && entry.excerpt ? (
+							<p
+								lang={entry.language}
+								dir={dirOf(entry.language)}
+								className="mt-1 line-clamp-2 text-[0.8125rem] leading-[1.45] text-ink-muted text-pretty"
 							>
-								·
-							</span>
+								{entry.excerpt}
+							</p>
 						) : null}
-						<InlineStatusCue status={entry.status} />
+
+						<div className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-ink-muted tabular-nums">
+							{metaTokens.map((token, idx) => (
+								<Fragment key={idx.toString()}>
+									{idx > 0 ? (
+										<span
+											aria-hidden="true"
+											className="text-ink-faint/60"
+										>
+											·
+										</span>
+									) : null}
+									{token}
+								</Fragment>
+							))}
+							{entry.status !== "NotStarted" &&
+							metaTokens.length > 0 ? (
+								<span
+									aria-hidden="true"
+									className="text-ink-faint/60"
+								>
+									·
+								</span>
+							) : null}
+							<InlineStatusCue status={entry.status} />
+						</div>
 					</div>
 				</div>
 
@@ -435,9 +530,9 @@ function LibraryEntryRow({
 }
 
 /**
- * Editorial hairline-divided Library list: YouTube items show crisp 16:9
- * thumbnails on the trailing edge, multi-chapter books show chapter counts +
- * quiet chevron, untouched `NotStarted` status stays visually silent.
+ * Bare typographic Library list with Things 3 radial progress rings on books,
+ * quiet source/type cues on standalone texts, crisp 16:9 thumbnails on YouTube
+ * videos, and hairline dividers that fade around highlighted rows.
  */
 export function CodexEntryList({
 	entries,
@@ -462,159 +557,5 @@ export function CodexEntryList({
 				/>
 			))}
 		</ul>
-	);
-}
-
-function TocTrailingMeta({ entry }: { readonly entry: CodexEntry }) {
-	const isDone = entry.status === "Done";
-	const isInProgress = entry.status === "InProgress";
-	const timeRangeLabel =
-		entry.kind === "Scroll" && entry.timeRange
-			? formatTimeRangeMs(entry.timeRange.startMs, entry.timeRange.endMs)
-			: null;
-
-	return (
-		<span className="flex shrink-0 items-center gap-2 text-xs tabular-nums">
-			{isInProgress ? (
-				<span
-					data-slot="reading-status"
-					className="inline-flex items-center gap-1.5 font-sans text-[0.6875rem] font-medium text-link"
-				>
-					<span
-						className="size-1.5 rounded-full bg-link"
-						aria-hidden="true"
-					/>
-					<span>Reading</span>
-				</span>
-			) : isDone ? (
-				<span data-slot="reading-status" className="sr-only">
-					Done
-				</span>
-			) : null}
-
-			{timeRangeLabel ? (
-				<span
-					dir="ltr"
-					className="font-mono text-ink-faint transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted"
-				>
-					{timeRangeLabel}
-				</span>
-			) : entry.kind === "Section" ? (
-				<span className="inline-flex items-center gap-1 text-ink-faint transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted">
-					{entry.scrollCount !== undefined &&
-					entry.scrollCount > 0 ? (
-						<span>
-							{entry.scrollCount}{" "}
-							{entry.scrollCount === 1 ? "chapter" : "chapters"}
-						</span>
-					) : null}
-					<ChevronRightIcon
-						className="size-3.5 stroke-[1.75] text-ink-faint/80 transition-transform duration-150 ease-out rtl:-scale-x-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:rtl:group-hover:-translate-x-0.5"
-						aria-hidden="true"
-					/>
-				</span>
-			) : null}
-		</span>
-	);
-}
-
-/**
- * Editorial Table of Contents for Book & Video Book Codex views:
- * - Leading tabular index (`01`, `02`, … via CSS `::before` so textContent
- *   begins directly with the chapter title) or quiet `✓` when Done.
- * - Clean title + right-aligned tabular time span (`0:00–13:31`) or nested chapter count.
- * - 2-line opening prose excerpt, zero repetitive `DE · Not started` clutter.
- */
-export function CodexTocList({
-	entries,
-	activeEntryId,
-	onOpen,
-}: {
-	readonly entries: readonly CodexEntry[];
-	readonly activeEntryId?: string | null;
-	readonly onOpen: (entry: CodexEntry) => void;
-}) {
-	const padWidth = entries.length >= 100 ? 3 : 2;
-	const gridColsClass =
-		entries.length >= 100
-			? "grid-cols-[2.25rem_minmax(0,1fr)]"
-			: "grid-cols-[1.75rem_minmax(0,1fr)]";
-
-	return (
-		<ol data-slot="codex-list">
-			{entries.map((entry, index) => {
-				const id = entryKey(entry);
-				const isActive = activeEntryId === id;
-				const isDone = entry.status === "Done";
-				const isInProgress = entry.status === "InProgress";
-				const indexLabel = String(index + 1).padStart(padWidth, "0");
-				const rawTitle =
-					entry.kind === "Section" ? entry.title : entry.preview;
-				const displayTitle =
-					entry.kind === "Scroll"
-						? cleanChapterTitle(rawTitle, entry.timeRange)
-						: rawTitle;
-				const indexRailClass = isDone
-					? "mt-0.5 flex h-5 items-center text-ink-faint"
-					: isInProgress
-						? "mt-0.5 flex h-5 items-center font-mono text-xs font-medium tabular-nums text-link before:content-[attr(data-index)]"
-						: "mt-0.5 flex h-5 items-center font-mono text-xs tabular-nums text-ink-faint before:content-[attr(data-index)]";
-
-				return (
-					<li key={id} className="py-0.5 first:pt-0">
-						<button
-							type="button"
-							data-codex-entry={entry.kind}
-							data-status={entry.status}
-							data-media={
-								entry.mediaKind === "youtube"
-									? "youtube"
-									: undefined
-							}
-							data-current={isActive || undefined}
-							onClick={() => onOpen(entry)}
-							className={`group relative -mx-3 grid w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation ${gridColsClass} items-start gap-x-2.5 rounded-xl px-3 py-3.5 text-start transition-[background-color,transform] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-raised/70 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised/55 ${
-								isActive ? "bg-raised/30" : ""
-							}`}
-						>
-							<span
-								aria-hidden="true"
-								data-index={isDone ? undefined : indexLabel}
-								className={indexRailClass}
-							>
-								{isDone ? (
-									<CheckIcon className="size-3.5 stroke-[2]" />
-								) : null}
-							</span>
-
-							<span className="flex min-w-0 flex-col gap-1">
-								<span className="flex items-baseline justify-between gap-3">
-									<span
-										className={`min-w-0 line-clamp-2 text-[0.9375rem] leading-snug font-medium ${
-											isDone
-												? "text-ink-muted"
-												: "text-ink"
-										}`}
-									>
-										<bdi>{displayTitle}</bdi>
-									</span>
-									<TocTrailingMeta entry={entry} />
-								</span>
-
-								{entry.kind === "Scroll" && entry.excerpt ? (
-									<span
-										lang={entry.language}
-										dir={dirOf(entry.language)}
-										className="line-clamp-2 text-[0.84375rem] leading-[1.48] text-ink-muted text-pretty"
-									>
-										{entry.excerpt}
-									</span>
-								) : null}
-							</span>
-						</button>
-					</li>
-				);
-			})}
-		</ol>
 	);
 }

@@ -43,10 +43,19 @@ describe("Presentation declarative morph contract", () => {
 			"--note-title-size": expect.stringContaining(
 				"1.125rem + (clamp(1.5rem, 5.5cqi, 1.875rem) - 1.125rem) * var(--note-morph)",
 			),
-			"--note-title-weight": "calc(580 + 20 * var(--note-morph))",
+			"--note-title-weight": "calc(590 + 10 * var(--note-morph))",
 			"--note-title-leading": "calc(1.25 - 0.1 * var(--note-morph))",
 			"--note-title-tracking":
 				"calc(-0.02em - 0.008em * var(--note-morph))",
+		});
+		expect(headingTitleStyle(false, true)).toMatchObject({
+			"--note-title-size": expect.stringContaining(
+				"0.9375rem + (clamp(1.5rem, 5.5cqi, 1.875rem) - 0.9375rem) * var(--note-morph)",
+			),
+			"--note-title-weight": "calc(520 + 80 * var(--note-morph))",
+			"--note-title-leading": "calc(1.25 - 0.1 * var(--note-morph))",
+			"--note-title-tracking":
+				"calc(-0.015em - 0.013em * var(--note-morph))",
 		});
 		expect(headingTitleStyle(true)).toMatchObject({
 			"--note-title-size": "1rem",
@@ -140,11 +149,12 @@ describe("Card and Sheet Notes share unified molecules", () => {
 			expect(markup).toContain(">en</dt>");
 			expect(markup).toContain(">ru</dt>");
 			expect(markup).toContain(" · ");
-			// Empty annotation field renders a discoverable dashed well (#1353),
-			// never the legacy `"…"` Card box.
+			// Empty annotation field renders a quiet hairline marginalia well,
+			// never the legacy dashed box or `"…"` Card box.
 			expect(markup).toContain('data-slot="note-annotation-field"');
+			expect(markup).toContain('data-slot="note-annotation-well"');
 			expect(markup).not.toContain('placeholder="…"');
-			expect(markup).toContain("border-dashed");
+			expect(markup).not.toContain("border-dashed");
 		}
 
 		// Empty annotation collapses in Card via `visibility="sheet"`, while a

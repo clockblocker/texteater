@@ -17,7 +17,8 @@ export type NoteSurfaceMode = "card" | "sheet";
 /**
  * How section labels and dividers behave across the Card -> Sheet morph.
  *
- * - `reveal`: no rules in Card; uppercase section labels glide open in Sheet.
+ * - `reveal`: whisper hairlines in Card dissolve as uppercase section labels
+ *   glide open in Sheet.
  * - `hairline`: subtle solid hairline dividers in Card dissolve into uppercase
  *   section labels in Sheet.
  * - `compact-label`: quiet micro-labels stay visible in Card and scale/brighten
@@ -35,7 +36,8 @@ export const NOTE_SECTION_CHROMES: readonly {
 	{
 		id: "reveal",
 		label: "Reveal labels",
-		summary: "No dividers in Card; labels smoothly reveal in Sheet.",
+		summary:
+			"Whisper hairlines in Card dissolve as labels reveal in Sheet.",
 	},
 	{
 		id: "hairline",
@@ -56,15 +58,16 @@ export type MorphRange = {
 
 /**
  * Declarative numeric endpoints for every spatial and typographic token that
- * morphs between Card (`0`) and Sheet (`1`). CSS rules in `styles.css` match
- * these exact values so JS measurements and CSS layout always agree.
+ * morphs between Card (`0`) and Sheet (`1`). CSS rules in `note-morph.css`
+ * match these endpoints (with `framePaddingInlineRem.sheet` as the desktop
+ * ceiling of `clamp(1.125rem, 4.5cqi, 2.5rem)`).
  */
 export const NOTE_MORPH_TOKENS = {
 	framePaddingInlineRem: { card: 0.875, sheet: 2.5 },
 	framePaddingTopRem: { card: 0.875, sheet: 3.5 },
 	framePaddingBottomRem: { card: 0.875, sheet: 3.5 },
-	sectionFirstTopRem: { card: 0, sheet: 1.5 },
-	sectionGapRem: { card: 1, sheet: 2.25 },
+	sectionFirstTopRem: { card: 0, sheet: 1.25 },
+	sectionGapRem: { card: 0.875, sheet: 1.625 },
 	tagsMarginTopRem: { card: 0.75, sheet: 2.5 },
 	bodyFontRem: { card: 0.875, sheet: 1 },
 	asideFontRem: { card: 0.75, sheet: 0.875 },

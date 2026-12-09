@@ -114,9 +114,13 @@ export function KnowledgeSettingsChecklist({
 	return (
 		<FieldSet disabled={disabled}>
 			<FieldLegend className="sr-only">Visible Knowledge</FieldLegend>
-			<FieldGroup className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+			<FieldGroup className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
 				{KNOWLEDGE_SETTING_LABELS.map(({ id, label, read, write }) => (
-					<Field key={id} orientation="horizontal">
+					<Field
+						key={id}
+						orientation="horizontal"
+						className="gap-2.5"
+					>
 						<Checkbox
 							id={`knowledge-setting-${id}`}
 							checked={read(settings)}
@@ -124,7 +128,10 @@ export function KnowledgeSettingsChecklist({
 								onChange?.(write(settings, checked))
 							}
 						/>
-						<FieldLabel htmlFor={`knowledge-setting-${id}`}>
+						<FieldLabel
+							htmlFor={`knowledge-setting-${id}`}
+							className="cursor-pointer font-medium text-ink"
+						>
 							{label}
 						</FieldLabel>
 					</Field>

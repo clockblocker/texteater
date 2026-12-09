@@ -23,9 +23,10 @@ export function usePaneBoxes(
 	const [rem, setRem] = useState(16);
 	/** The frame's writing direction: which physical side each logical edge is on. */
 	const [direction, setDirection] = useState<WritingDirection>("ltr");
-	/** Below `md`: compact placement for Covers and Decks (ADR 0008). */
+	/** Below `md` (effective width of viewport and frame): compact placement for Covers and Decks (ADR 0008, 0013). */
 	const [narrow, setNarrow] = useState(false);
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- observes DOM frame and Pane geometry via ResizeObserver to keep gesture boxes and narrow mode current
 	useLayoutEffect(() => {
 		const root = frame.current;
 		if (!root) return;
@@ -44,9 +45,13 @@ export function usePaneBoxes(
 				};
 			}
 			const size = remPx();
+			const effectiveWidth =
+				frameBox.width > 0
+					? Math.min(viewportWidth(), frameBox.width)
+					: viewportWidth();
 			setRem(size);
 			setDirection(directionOf(root));
-			setNarrow(isNarrow(viewportWidth(), size));
+			setNarrow(isNarrow(effectiveWidth, size));
 			setPaneBoxes((current) =>
 				sameBoxes(current, next) ? current : next,
 			);

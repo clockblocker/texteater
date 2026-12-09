@@ -17,13 +17,11 @@ import {
  */
 
 /**
- * The open Card's resting scale: 5 % larger than the Cards behind it.
- *
- * A tap used to be marked with a pulse. It is not any more: the open Card
- * simply rests larger than the rest, so which Card is in front reads at a
- * glance instead of only in the moment of the tap.
+ * The open Card's resting scale: native `1.0×` so front-Card glyphs stay
+ * pixel-crisp while stacked Card Tails behind it step gently down via
+ * `tailScaleForDepth` (`0.975`, `0.95`, `0.925`).
  */
-export const OPEN_SCALE = 1.05;
+export const OPEN_SCALE = 1;
 
 /** The root font size, in px: the `rem` every geometry call takes. */
 export function remPx(): number {

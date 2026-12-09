@@ -8,9 +8,9 @@ import type { SupportedTargetLanguage } from "./supported-target-language";
  * (tf-demo ADR 0006), so no layout can store them.
  */
 export const READING_BLOCK_KIND_VALUES = [
+	"Translations",
 	"Definition",
 	"Breakdown",
-	"Translations",
 	"Relations",
 	"Valency",
 	"PersonalAnnotation",
@@ -35,9 +35,9 @@ export type SerializedReadingBlockLayout = {
  */
 export const DEFAULT_DE_READING_LANGUAGE_LAYOUT = {
 	order: [
+		"Translations",
 		"Definition",
 		"Breakdown",
-		"Translations",
 		"Relations",
 		"Valency",
 		"PersonalAnnotation",
@@ -47,9 +47,9 @@ export const DEFAULT_DE_READING_LANGUAGE_LAYOUT = {
 
 const DEFAULT_NL_READING_LANGUAGE_LAYOUT = {
 	order: [
+		"Translations",
 		"Definition",
 		"Breakdown",
-		"Translations",
 		"Relations",
 		"Valency",
 		"PersonalAnnotation",

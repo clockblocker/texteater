@@ -3,22 +3,53 @@ import * as React from "react";
 import {
 	applyTheme,
 	COLOR_SCHEME_QUERY,
+	type DarkThemePreset,
+	DEFAULT_DARK_PRESET,
+	DEFAULT_LIGHT_PRESET,
+	darkPresetStorageKey,
 	getSystemTheme,
+	isDarkThemePreset,
+	isLightThemePreset,
 	isTheme,
+	type LightThemePreset,
+	lightPresetStorageKey,
+	type ResolvedTheme,
+	readStoredDarkPreset,
+	readStoredLightPreset,
 	readStoredTheme,
+	resolveTheme,
+	resolveThemePreset,
 	type Theme,
+	type ThemePreset,
+	writeStoredDarkPreset,
+	writeStoredLightPreset,
 	writeStoredTheme,
 } from "./bootstrap";
 
-type ThemeProviderProps = {
+export type ThemeProviderProps = {
 	children: React.ReactNode;
 	defaultTheme?: Theme;
+	defaultLightPreset?: LightThemePreset;
+	defaultDarkPreset?: DarkThemePreset;
 	storageKey?: string;
 };
 
-type ThemeProviderState = {
+export type ThemeProviderState = {
+	/** Mode: `"light"`, `"dark"`, or `"system"`. */
 	theme: Theme;
 	setTheme: (theme: Theme) => void;
+	/** Resolved light/dark scheme after evaluating `"system"`. */
+	resolvedTheme: ResolvedTheme;
+	/** Active visual preset (`"crisp" | "paper" | "slate" | "ink"`). */
+	preset: ThemePreset;
+	/** Resolved visual preset currently applied to `<html>` via `data-theme`. */
+	resolvedPreset: ThemePreset;
+	/** Preferred light preset used whenever `resolvedTheme` is `"light"`. */
+	lightPreset: LightThemePreset;
+	/** Preferred dark preset used whenever `resolvedTheme` is `"dark"`. */
+	darkPreset: DarkThemePreset;
+	/** Selects one of the four presets and switches to its light/dark scheme. */
+	setPreset: (preset: ThemePreset) => void;
 };
 
 const ThemeProviderContext = React.createContext<
@@ -72,16 +103,29 @@ function isEditableTarget(target: EventTarget | null) {
 }
 
 /**
- * Owns the persisted theme choice, keeps `<html>` in sync with it, follows
- * system changes, and toggles on the `d` key outside editable targets.
+ * Owns the persisted theme mode and active reading preset, keeps `<html>`
+ * classes and `data-theme` in sync, follows system changes, and toggles
+ * between the user's preferred light and dark presets on `d` outside editable
+ * targets.
  */
 export function ThemeProvider({
 	children,
 	defaultTheme = "system",
+	defaultLightPreset = DEFAULT_LIGHT_PRESET,
+	defaultDarkPreset = DEFAULT_DARK_PRESET,
 	storageKey = "theme",
 }: ThemeProviderProps) {
 	const [theme, setThemeState] = React.useState<Theme>(
 		() => readStoredTheme(storageKey) ?? defaultTheme,
+	);
+	const [lightPreset, setLightPresetState] = React.useState<LightThemePreset>(
+		() => readStoredLightPreset(storageKey) ?? defaultLightPreset,
+	);
+	const [darkPreset, setDarkPresetState] = React.useState<DarkThemePreset>(
+		() => readStoredDarkPreset(storageKey) ?? defaultDarkPreset,
+	);
+	const [systemTheme, setSystemTheme] = React.useState<ResolvedTheme>(() =>
+		getSystemTheme(),
 	);
 
 	const setTheme = React.useCallback(
@@ -92,18 +136,37 @@ export function ThemeProvider({
 		[storageKey],
 	);
 
+	const setPreset = React.useCallback(
+		(nextPreset: ThemePreset) => {
+			if (isLightThemePreset(nextPreset)) {
+				writeStoredLightPreset(storageKey, nextPreset);
+				writeStoredTheme(storageKey, "light");
+				setLightPresetState(nextPreset);
+				setThemeState("light");
+				return;
+			}
+			writeStoredDarkPreset(storageKey, nextPreset);
+			writeStoredTheme(storageKey, "dark");
+			setDarkPresetState(nextPreset);
+			setThemeState("dark");
+		},
+		[storageKey],
+	);
+
 	const didMountRef = React.useRef(false);
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs <html> theme classes/data-theme and prefers-color-scheme listener
 	React.useEffect(() => {
 		let cancelTransitionDisable: (() => void) | undefined;
+		const presets = { lightPreset, darkPreset };
 		if (didMountRef.current) {
 			const transitionGuard = disableTransitionsTemporarily();
-			applyTheme(theme);
+			applyTheme(theme, presets);
 			transitionGuard.restore();
 			cancelTransitionDisable = transitionGuard.cancel;
 		} else {
 			didMountRef.current = true;
-			applyTheme(theme);
+			applyTheme(theme, presets);
 		}
 
 		if (theme !== "system") {
@@ -111,15 +174,17 @@ export function ThemeProvider({
 		}
 		const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY);
 		const handleChange = () => {
-			applyTheme("system");
+			setSystemTheme(getSystemTheme());
+			applyTheme("system", presets);
 		};
 		mediaQuery.addEventListener("change", handleChange);
 		return () => {
 			cancelTransitionDisable?.();
 			mediaQuery.removeEventListener("change", handleChange);
 		};
-	}, [theme]);
+	}, [darkPreset, lightPreset, theme]);
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- subscribes to global window keydown for the d theme shortcut
 	React.useEffect(() => {
 		const handleKeyDown = (event: KeyboardEvent) => {
 			if (event.repeat) return;
@@ -145,20 +210,66 @@ export function ThemeProvider({
 		return () => window.removeEventListener("keydown", handleKeyDown);
 	}, [storageKey]);
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- subscribes to cross-tab localStorage storage events
 	React.useEffect(() => {
+		const lightKey = lightPresetStorageKey(storageKey);
+		const darkKey = darkPresetStorageKey(storageKey);
 		const handleStorageChange = (event: StorageEvent) => {
 			if (event.storageArea !== localStorage) return;
-			if (event.key !== storageKey) return;
-			setThemeState(
-				isTheme(event.newValue) ? event.newValue : defaultTheme,
-			);
+			if (event.key === storageKey) {
+				setThemeState(
+					isTheme(event.newValue) ? event.newValue : defaultTheme,
+				);
+				return;
+			}
+			if (event.key === lightKey) {
+				setLightPresetState(
+					isLightThemePreset(event.newValue)
+						? event.newValue
+						: defaultLightPreset,
+				);
+				return;
+			}
+			if (event.key === darkKey) {
+				setDarkPresetState(
+					isDarkThemePreset(event.newValue)
+						? event.newValue
+						: defaultDarkPreset,
+				);
+			}
 		};
 
 		window.addEventListener("storage", handleStorageChange);
 		return () => window.removeEventListener("storage", handleStorageChange);
-	}, [defaultTheme, storageKey]);
+	}, [defaultDarkPreset, defaultLightPreset, defaultTheme, storageKey]);
 
-	const value = React.useMemo(() => ({ theme, setTheme }), [theme, setTheme]);
+	const resolvedTheme = resolveTheme(theme, systemTheme);
+	const resolvedPreset = resolveThemePreset(resolvedTheme, {
+		lightPreset,
+		darkPreset,
+	});
+
+	const value = React.useMemo<ThemeProviderState>(
+		() => ({
+			theme,
+			setTheme,
+			resolvedTheme,
+			preset: resolvedPreset,
+			resolvedPreset,
+			lightPreset,
+			darkPreset,
+			setPreset,
+		}),
+		[
+			darkPreset,
+			lightPreset,
+			resolvedPreset,
+			resolvedTheme,
+			setPreset,
+			setTheme,
+			theme,
+		],
+	);
 
 	return (
 		<ThemeProviderContext.Provider value={value}>

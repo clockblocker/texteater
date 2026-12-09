@@ -387,7 +387,7 @@ test("cross-row selection across timed transcript cue rows excludes gutter times
 	}
 });
 
-test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders italics and aside, switches and caches languages, and dismisses on Escape", async () => {
+test("useSentenceContextProvider opens Context popover at 0ms, renders italics and aside, switches and caches languages, and dismisses on Escape", async () => {
 	const actionCalls: Record<string, unknown>[] = [];
 	const resolvers: Array<
 		(value: {
@@ -479,7 +479,8 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 		'[data-slot="selection-context"]',
 	);
 	expect(loading?.getAttribute("data-state")).toBe("Loading");
-	expect(loading?.textContent).toContain("Encyclopedia");
+	expect(loading?.textContent).toContain("Context");
+	expect(loading?.textContent).not.toContain("Encyclopedia");
 	expect(actionCalls).toHaveLength(1);
 	expect(actionCalls[0]).toMatchObject({
 		startSentenceId: "s1",
@@ -503,17 +504,17 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 			'[data-slot="selection-context"]',
 		);
 		expect(provided?.getAttribute("data-state")).toBe("Provided");
-		expect(provided?.getAttribute("data-difficulty")).toBe("Challenging");
-		const checkTag = provided?.querySelector(
-			'[data-slot="selection-context-check"]',
-		);
-		expect(checkTag?.textContent).toBe("[Challenging: Success]");
-		expect(checkTag?.getAttribute("data-difficulty")).toBe("Challenging");
+		expect(provided?.getAttribute("data-outcome")).toBe("Context");
 		expect(
-			provided
-				?.querySelector('[data-slot="selection-context-meter"]')
-				?.getAttribute("data-level"),
-		).toBe("4");
+			provided?.querySelector('[data-slot="selection-context-check"]'),
+		).toBeNull();
+		expect(
+			provided?.querySelector('[data-slot="selection-context-meter"]'),
+		).toBeNull();
+		expect(
+			provided?.querySelector('[data-slot="selection-context-subject"]')
+				?.textContent,
+		).toBe("The Varus Battle");
 		const paragraphs = provided?.querySelectorAll(
 			'[data-slot="selection-context-body"] p',
 		);
@@ -526,9 +527,12 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 			provided?.querySelector('[data-slot="selection-context-aside"]')
 				?.textContent,
 		).toContain("Augustus never let it go.");
+		expect(
+			provided?.querySelector('[data-slot="selection-context-copy"]'),
+		).not.toBeNull();
 	});
 
-	// Switching to Russian fetches once and switches header to Russian Encyclopedia.
+	// Switching to Russian fetches once and switches eyebrow to Russian Context.
 	const ruBtn = document.body.querySelector<HTMLButtonElement>(
 		'[data-slot="selection-context-lang"][data-language="ru"]',
 	);
@@ -553,17 +557,16 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 		const provided = document.body.querySelector(
 			'[data-slot="selection-context"]',
 		);
-		expect(provided?.textContent).toContain("Энциклопедия");
-		expect(provided?.getAttribute("data-difficulty")).toBe("Legendary");
+		expect(provided?.textContent).toContain("Контекст");
+		expect(provided?.textContent).not.toContain("Энциклопедия");
 		expect(
-			provided
-				?.querySelector('[data-slot="selection-context-meter"]')
-				?.getAttribute("data-level"),
-		).toBe("6");
-		expect(
-			provided?.querySelector('[data-slot="selection-context-check"]')
+			provided?.querySelector('[data-slot="selection-context-subject"]')
 				?.textContent,
-		).toBe("[Легендарно: Успех]");
+		).toBe("Битва в Тевтобургском лесу");
+		expect(
+			provided?.querySelector('[data-slot="selection-context-body"] em')
+				?.textContent,
+		).toBe("чая");
 	});
 
 	// Switching back to English hits session cache (no 3rd action call).
@@ -579,7 +582,7 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 			?.textContent,
 	).toBe("The Varus Battle");
 
-	// Escape closes the Encyclopedia popover.
+	// Escape closes the Context popover.
 	act(() => {
 		window.dispatchEvent(
 			new KeyboardEvent("keydown", {
@@ -594,7 +597,7 @@ test("useSentenceContextProvider opens Encyclopedia popover at 0ms, renders ital
 	).toBeNull();
 });
 
-test("useSentenceContextProvider renders Encyclopedia [Trivial: Failure] when there is no hidden context to unpack", async () => {
+test("useSentenceContextProvider renders a calm empty state when there is no additional context", async () => {
 	const settings = settingsFor({ en: true, ru: true });
 	const convex = {
 		action: async () => ({
@@ -672,14 +675,16 @@ test("useSentenceContextProvider renders Encyclopedia [Trivial: Failure] when th
 			'[data-slot="selection-context"]',
 		);
 		expect(popover?.getAttribute("data-outcome")).toBe("Nothing");
+		expect(popover?.textContent).toContain("Context");
 		expect(
-			popover?.querySelector('[data-slot="selection-context-check"]')
-				?.textContent,
-		).toBe("[Trivial: Failure]");
-		const emptyText =
+			popover?.querySelector('[data-slot="selection-context-check"]'),
+		).toBeNull();
+		expect(
 			popover?.querySelector('[data-slot="selection-context-empty"]')
-				?.textContent ?? "";
-		expect(emptyText.trim().length).toBeGreaterThan(20);
+				?.textContent,
+		).toBe(
+			"No additional historical or cultural context for this passage.",
+		);
 		expect(
 			popover?.querySelector('[data-slot="selection-context-copy"]'),
 		).toBeNull();

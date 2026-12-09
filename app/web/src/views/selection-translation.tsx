@@ -39,7 +39,7 @@ const COPY_FEEDBACK_MS = 1200;
 
 /** Session-scoped cache so re-translating the same span in the same reading session is instant. */
 const sessionTranslationCache = new Map<string, readonly TranslationEntry[]>();
-/** Session-scoped cache so re-opening Encyclopedia context for the same span & language is instant. */
+/** Session-scoped cache so re-opening passage context for the same span & language is instant. */
 const sessionContextCache = new Map<string, ContextEntry>();
 
 function translationCacheKeyOf(
@@ -126,7 +126,7 @@ export function useSentenceTranslator():
 	return useContext(SentenceGlossActionsContext)?.translate ?? null;
 }
 
-/** Imperatively opens Encyclopedia context for a full `[data-sentence]` element using the live SelectionTranslation host. */
+/** Imperatively opens passage context for a full `[data-sentence]` element using the live SelectionTranslation host. */
 export function useSentenceContextProvider():
 	| ((sentenceEl: HTMLElement) => void)
 	| null {
@@ -134,7 +134,7 @@ export function useSentenceContextProvider():
 }
 
 /**
- * Contextual selection translation & Encyclopedia context for a Scroll's reader:
+ * Contextual selection translation & passage context for a Scroll's reader:
  * selecting any span offers a floating "Translate | Context" pill (or pressing
  * Opt+T / Alt+T for translation) that mounts an anchored card at 0 ms with bone
  * lines while Luna responds.

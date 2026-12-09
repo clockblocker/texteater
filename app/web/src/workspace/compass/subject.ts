@@ -85,6 +85,8 @@ export type SubjectRenderer<S> = {
 	 * may have to load, such as a Scroll opened from its Address.
 	 */
 	readonly crumb?: (subject: S) => ReactNode;
+	/** Whether `subject` is a reading text that exposes reading typography controls. */
+	readonly isReading?: (subject: S) => boolean;
 	/**
 	 * The content column a Subject lays out in as a Sheet, in rem, a rem of
 	 * air either side included: what a Pane it spawns opens to, and what

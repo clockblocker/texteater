@@ -47,24 +47,22 @@ function OfflinePill() {
 	);
 }
 
-/** Publishes theme toggle to the Pane's unified App Menu. */
+/** Publishes theme actions to the Pane's unified App Menu. */
 function ShellNavActionsSync() {
-	const { theme, setTheme } = useTheme();
+	const { resolvedTheme, resolvedPreset, setTheme, setPreset } = useTheme();
 	const setShellActions = useAtomSet(shellNavActionsAtom);
-	const isDark =
-		theme === "dark" ||
-		(theme === "system" &&
-			typeof window !== "undefined" &&
-			window.matchMedia("(prefers-color-scheme: dark)").matches);
+	const isDark = resolvedTheme === "dark";
 
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs app-shell theme action into the shared workspace menu atom while mounted
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs app-shell theme actions into the shared workspace menu atom while mounted
 	useEffect(() => {
 		setShellActions({
 			isDark,
+			resolvedPreset,
 			toggleTheme: () => setTheme(isDark ? "light" : "dark"),
+			setPreset,
 		});
 		return () => setShellActions(null);
-	}, [isDark, setShellActions, setTheme]);
+	}, [isDark, resolvedPreset, setPreset, setShellActions, setTheme]);
 
 	return null;
 }

@@ -9,6 +9,9 @@ export type BreakdownData = NonNullable<NoteDataFor<"Reading">["breakdown"]>;
 type Constituent = NonNullable<BreakdownData["constituents"]>[number];
 type BreakdownTarget = NonNullable<Constituent["target"]>;
 
+const CHIP_CLASSES =
+	"inline-flex items-baseline rounded-md border border-hairline bg-raised/50 px-2.5 py-0.5 text-[0.9375em] font-medium transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:border-link/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-link/10";
+
 /**
  * One linked piece. A stored part opens its Note; a pending one opens its
  * Shadow Note in the Shadow tone, as a pending relation target does.
@@ -17,11 +20,13 @@ function PieceLink({
 	target,
 	follow,
 	label,
+	chip = false,
 	children,
 }: {
 	readonly target: BreakdownTarget;
 	readonly follow: (target: WorkspaceTarget) => void;
 	readonly label?: string;
+	readonly chip?: boolean;
 	readonly children: ReactNode;
 }) {
 	const { link } = target;
@@ -29,7 +34,8 @@ function PieceLink({
 	return (
 		<LinkButton
 			tone={link.kind === "Shadow" ? "shadow" : "link"}
-			className="rounded-sm"
+			data-chip={chip ? "" : undefined}
+			className={chip ? CHIP_CLASSES : "rounded-sm"}
 			aria-label={label}
 			onClick={() => follow(link)}
 		>
@@ -41,8 +47,24 @@ function PieceLink({
 /** `+` and `·` between parts: quiet separator across both Card and Sheet. */
 const SEPARATOR = "text-ink-faint";
 
-function Filler({ children }: { readonly children: ReactNode }) {
-	return <span className="text-ink-muted">{children}</span>;
+function Filler({
+	chip = false,
+	children,
+}: {
+	readonly chip?: boolean;
+	readonly children: ReactNode;
+}) {
+	return (
+		<span
+			className={
+				chip
+					? "inline-flex items-baseline rounded-md border border-hairline bg-raised/30 px-2 py-0.5 text-[0.9375em] text-ink-muted"
+					: "text-ink-muted"
+			}
+		>
+			{children}
+		</span>
+	);
 }
 
 /**
@@ -104,11 +126,16 @@ function DictionaryForms({
 	);
 	return shown.map((piece, index) => (
 		<Fragment key={`${index}:${piece.letters}`}>
-			{index > 0 ? <span className={SEPARATOR}>{"\u00A0+ "}</span> : null}
+			{index > 0 ? (
+				<span aria-hidden="true" className={SEPARATOR}>
+					+
+				</span>
+			) : null}
 			{piece.target ? (
 				<PieceLink
 					target={piece.target}
 					follow={follow}
+					chip
 					label={
 						piece.target.canonicalForm === piece.letters
 							? undefined
@@ -118,7 +145,7 @@ function DictionaryForms({
 					<bdi>{piece.target.canonicalForm}</bdi>
 				</PieceLink>
 			) : (
-				<Filler>
+				<Filler chip>
 					<bdi>{piece.letters}</bdi>
 				</Filler>
 			)}
@@ -144,7 +171,11 @@ export function ConstituentsLine({
 			data-breakdown-line="constituents"
 			lang={language}
 			dir={dirOf(language)}
-			className="text-pretty"
+			className={
+				phraseme
+					? "text-pretty"
+					: "flex flex-wrap items-center gap-1.5 text-pretty"
+			}
 		>
 			{phraseme ? (
 				<PhrasemeConstituents pieces={pieces} follow={follow} />

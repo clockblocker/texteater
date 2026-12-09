@@ -1,4 +1,5 @@
 import * as Atom from "effect/reactivity/Atom";
+import type { ThemePreset } from "lego";
 import type { YoutubeBookPartLink } from "../../../shared/youtube";
 
 /** Sibling chapter/part jump metadata published by the active Scroll view. */
@@ -11,7 +12,9 @@ export type PaneChapterMenu = {
 /** Optional app-shell actions surfaced inside the Pane's unified App Menu. */
 export type ShellNavActions = {
 	readonly isDark: boolean;
+	readonly resolvedPreset: ThemePreset;
 	readonly toggleTheme: () => void;
+	readonly setPreset: (preset: ThemePreset) => void;
 };
 
 /** Active chapter list for the Location Popover, or null outside multi-part Scrolls. */

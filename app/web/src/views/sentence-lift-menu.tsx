@@ -404,7 +404,7 @@ function buildCapsuleItems({
 				>
 					<LanguagesIcon
 						aria-hidden="true"
-						className="size-3.5 shrink-0 stroke-[1.75] text-link [@media(pointer:coarse)]:size-4"
+						className="size-3.5 shrink-0 stroke-[1.75] text-primary [@media(pointer:coarse)]:size-4"
 					/>
 					<span>Translate</span>
 				</button>
@@ -424,7 +424,7 @@ function buildCapsuleItems({
 					data-lift-action="context"
 					data-scrubbed={scrubbedAction === "context" || undefined}
 					onClick={() => {
-						// Mount Encyclopedia context first so video stays seamlessly paused across handoff.
+						// Mount passage context first so video stays seamlessly paused across handoff.
 						onContext(el);
 						onClose();
 					}}
@@ -432,7 +432,7 @@ function buildCapsuleItems({
 				>
 					<BookOpenIcon
 						aria-hidden="true"
-						className="size-3.5 shrink-0 stroke-[1.75] text-[var(--encyclopedia-accent)] [@media(pointer:coarse)]:size-4"
+						className="size-3.5 shrink-0 stroke-[1.75] text-ink-muted [@media(pointer:coarse)]:size-4"
 					/>
 					<span>Context</span>
 				</button>
@@ -532,7 +532,7 @@ export function SentenceLiftOverlay({
 						visibility: placement ? "visible" : "hidden",
 						transformOrigin: `${placement?.originX ?? 100}px ${side === "above" ? "100%" : "0%"}`,
 					}}
-					className="fixed z-50 inline-flex w-max max-w-[calc(100vw-1.5rem)] items-center rounded-full border border-[var(--border-card-rest)] bg-popover p-1 text-ink shadow-[var(--shadow-gloss)] [@media(prefers-contrast:more)]:ring-1 [@media(prefers-contrast:more)]:ring-line-strong"
+					className="fixed z-50 inline-flex w-max max-w-[calc(100vw-1.5rem)] items-center rounded-full border border-[var(--border-card-rest)] bg-popover p-1 text-ink shadow-[var(--shadow-popover)] [@media(prefers-contrast:more)]:ring-1 [@media(prefers-contrast:more)]:ring-line-strong"
 				>
 					{items.map((item, index) => (
 						<Fragment key={item.key}>

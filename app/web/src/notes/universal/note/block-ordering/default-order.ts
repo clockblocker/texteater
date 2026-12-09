@@ -1,9 +1,9 @@
 import type { NoteLayoutBlockKind } from "../../blocks/kind";
 
 export const WEIGHT_FOR_NOTE_LAYOUT_BLOCK_KIND = {
-	Definition: 1,
-	Breakdown: 2,
-	Translations: 3,
+	Translations: 1,
+	Definition: 2,
+	Breakdown: 3,
 	Relations: 4,
 	Valency: 5,
 	PersonalAnnotation: 6,

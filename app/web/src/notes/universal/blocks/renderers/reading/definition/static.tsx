@@ -31,7 +31,12 @@ export const renderReadingDefinition = (({
 
 	if (generating) {
 		return (
-			<NoteSection label="Definition" aria-busy="true">
+			<NoteSection
+				label=""
+				aria-label="Definition"
+				data-block-kind="definition"
+				aria-busy="true"
+			>
 				<NoteLinesSkeleton
 					className="max-w-[36rem]"
 					widths={["w-full", "w-11/12", "w-1/2"]}
@@ -42,12 +47,21 @@ export const renderReadingDefinition = (({
 
 	if (definitionText?.state === "Failed") {
 		return (
-			<NoteSection label="Definition">
+			<NoteSection
+				label=""
+				aria-label="Definition"
+				data-block-kind="definition"
+			>
 				<div
 					className="rounded-lg border border-destructive/40 px-2 py-1"
 					role="alert"
 				>
-					<NoteProse as="div" lang={language} dir={dirOf(language)}>
+					<NoteProse
+						as="div"
+						lang={language}
+						dir={dirOf(language)}
+						className="text-[length:var(--note-definition-size,0.9rem)] text-ink-soft"
+					>
 						{text}
 					</NoteProse>
 					<p className="mt-1 text-sm text-destructive">
@@ -61,7 +75,11 @@ export const renderReadingDefinition = (({
 
 	if (definitionText?.state === "Ready" && definition) {
 		return (
-			<NoteSection label="Definition">
+			<NoteSection
+				label=""
+				aria-label="Definition"
+				data-block-kind="definition"
+			>
 				<DefinitionSentence
 					sentence={definitionText.sentence}
 					language={language}
@@ -72,8 +90,17 @@ export const renderReadingDefinition = (({
 	}
 
 	return (
-		<NoteSection label="Definition">
-			<NoteProse as="div" lang={language} dir={dirOf(language)}>
+		<NoteSection
+			label=""
+			aria-label="Definition"
+			data-block-kind="definition"
+		>
+			<NoteProse
+				as="div"
+				lang={language}
+				dir={dirOf(language)}
+				className="text-[length:var(--note-definition-size,0.9rem)] text-ink-soft"
+			>
 				{text}
 			</NoteProse>
 		</NoteSection>
@@ -96,6 +123,7 @@ function DefinitionSentence({
 				data-slot="definition-sentence"
 				lang={language}
 				dir={dirOf(language)}
+				className="text-[length:var(--note-definition-size,0.9rem)] text-ink-soft"
 			>
 				<ReaderSentence
 					sentence={sentence}

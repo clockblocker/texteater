@@ -41,6 +41,7 @@ const NOTE_COLUMN_REM = 50;
 export const applicationRenderer: SubjectRenderer<WorkspaceSubject> = {
 	label: subjectLabel,
 	crumb: (subject) => <Crumb subject={subject} />,
+	isReading: (subject) => subject.kind === "Scroll",
 	columnRem: (subject) =>
 		subject.kind === "Note" ? NOTE_COLUMN_REM : SCROLL_COLUMN_REM,
 	render: (subject, view, part) => (

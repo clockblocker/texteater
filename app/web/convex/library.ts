@@ -21,7 +21,6 @@ import {
 	recordPosition,
 	scrollLabel,
 	scrollStatus,
-	sectionStatus,
 	sectionStatusFromProgress,
 	sectionsAbove,
 } from "./model/codex";
@@ -129,16 +128,19 @@ async function projectItem(
 	nextSibling?: CodexItem | null,
 ): Promise<CodexEntryDto> {
 	if (item.kind === "Section") {
-		const [status, language] = await Promise.all([
-			sectionStatus(ctx, visitorId, item.doc),
+		const [progress, language] = await Promise.all([
+			findSectionProgress(ctx, visitorId, item.doc._id),
 			sectionLanguage(ctx, item.doc),
 		]);
+		const status = sectionStatusFromProgress(item.doc, progress);
+		const doneScrolls = progress?.doneScrolls ?? 0;
 		return {
 			kind: "Section" as const,
 			sectionId: item.doc._id,
 			...(language ? { language } : {}),
 			title: item.doc.title,
 			status,
+			...(doneScrolls > 0 ? { doneScrolls } : {}),
 			...fixtureFlag(item.doc.submissionKey),
 			...shelfFlag(item.doc.submissionKey),
 			...sectionMediaProjection(item.doc),

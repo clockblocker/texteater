@@ -124,9 +124,9 @@ test("pins Reading Source Contexts first and orders the remaining Blocks in defa
 
 	expect(plan.body.map(({ blockKind }) => blockKind)).toEqual([
 		"SourceContexts",
+		"Translations",
 		"Definition",
 		"Breakdown",
-		"Translations",
 		"Relations",
 		"Valency",
 		"PersonalAnnotation",
@@ -218,7 +218,7 @@ test("splits the Heading from a Body that keeps the Note's tags", () => {
 	expect(body).toContain('<div data-slot="note-frame"');
 	expect(body).not.toContain("<article");
 	expect(body).toContain("relations");
-	expect(body).toContain('data-slot="note-tags"');
+	expect(body).toContain('data-slot="reading-metadata"');
 });
 
 test("composes the Heading first inside the Body", () => {
@@ -242,7 +242,7 @@ test("composes the Heading first inside the Body", () => {
 	);
 
 	expect(markup).toMatch(
-		/<article[^>]*><p>heading<\/p><p>source contexts<\/p><p>relations<\/p>/,
+		/<article[^>]*><p>heading<\/p>.*<p>source contexts<\/p><p>relations<\/p>/,
 	);
 });
 

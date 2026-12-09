@@ -210,15 +210,19 @@ function bandHeight(band: VerticalBand): number {
 	return Math.max(0, band.bottom - band.top);
 }
 
+const TAIL_SCALE_BY_DEPTH = [1, 0.975, 0.95, 0.925] as const;
+
 /**
  * Progressive resting scale for stacked Card Tails behind the open Card:
- * depth 0 (open) uses `openScale`, depth 1 rests at `1.00`, depth 2 at `0.97`,
- * depth 3+ at `0.94`, creating layered stationery hierarchy without truncating
+ * depth 0 (open) uses `openScale` (`1.0` at native text crispness), depth 1
+ * rests at `0.975`, depth 2 at `0.95`, and depth 3+ at `0.925`, creating
+ * layered stationery hierarchy without upscaling the front Card or truncating
  * long captions.
  */
 export function tailScaleForDepth(depth: number, openScale: number): number {
 	if (depth <= 0) return openScale;
-	return Math.max(0.94, 1 - (depth - 1) * 0.03);
+	const index = Math.min(Math.floor(depth), TAIL_SCALE_BY_DEPTH.length - 1);
+	return TAIL_SCALE_BY_DEPTH[index] ?? 0.925;
 }
 
 /** Minimum comfortable Deck pile height in px for `count` Cards. */

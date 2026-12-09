@@ -304,7 +304,7 @@ export function TimedTranscriptList({
 			<article
 				data-transcript="timed"
 				style={transcriptStyle}
-				className={`space-y-6 [--ts-col:var(--ts-col-mobile)] [--ts-gap:0.5rem] @min-[30rem]:[--ts-col:var(--ts-col-wide)] @min-[30rem]:[--ts-gap:0.75rem] @min-[48rem]:space-y-7 ${proseClassName} @max-md:text-base`}
+				className={`space-y-6 [--ts-col:var(--ts-col-mobile)] [--ts-gap:0.5rem] @min-[30rem]:[--ts-col:var(--ts-col-wide)] @min-[30rem]:[--ts-gap:0.75rem] @min-[48rem]:space-y-7 ${proseClassName}`}
 				aria-label="Text"
 				lang={scrollLanguage}
 				dir={scrollLanguage ? dirOf(scrollLanguage) : undefined}
@@ -340,7 +340,10 @@ export function TimedTranscriptList({
 							>
 								{paragraph[0].heading ? (
 									<h2
-										className={`mb-1.5 text-base font-semibold tracking-normal text-ink ${proseOffsetClass}`}
+										data-scroll-heading={
+											paragraph[0].sentenceId
+										}
+										className={`mb-2 text-[1.15em] leading-[1.3] font-semibold tracking-[-0.015em] text-ink text-balance hyphens-none ${proseOffsetClass}`}
 									>
 										{paragraph[0].heading}
 									</h2>

@@ -278,11 +278,12 @@ describe("Sheet boxes", () => {
 	});
 
 	test("a Ground fills its Pane under the bar", () => {
+		expect(BAR_REM).toBe(2.75);
 		expect(groundBoxIn(PANE, REM)).toEqual({
 			left: 100,
-			top: 86,
+			top: 94,
 			width: 1200,
-			height: 864,
+			height: 856,
 		});
 		expect(groundBoxIn(PANE, REM, 4.5).top).toBe(50 + 72);
 	});

@@ -1,9 +1,12 @@
 import { NoteFrame, NoteTags } from "lego";
 import { createElement, type ReactElement } from "react";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../../../../shared/knowledge-preferences";
-import type { CitationPresenter } from "../blocks/citation";
+import { type CitationPresenter, citedNoteReading } from "../blocks/citation";
 import type { NoteBlockKind } from "../blocks/kind";
-import { ReadingMetadata } from "../blocks/renderers/reading/heading/default";
+import {
+	ReadingMetadata,
+	ReadingSubHeader,
+} from "../blocks/renderers/reading/heading/default";
 import {
 	formatAttestationMetadata,
 	formatShadowMetadata,
@@ -81,13 +84,6 @@ export function describeRenderableNote(
 }
 
 /**
- * A Card's body without its Heading sits under the Heading row its host
- * draws, which already leaves the title its room, so the body adds no top
- * padding of its own and its first Block keeps the usual Block spacing.
- */
-export const CARD_BODY_UNDER_HEADING = "compact:pt-0";
-
-/**
  * The Note's frame holding every Block but the Heading, closed by the tags
  * that name the Note. A host that draws no handle of its own passes the
  * Heading back as `heading`; it goes first, as the pinned Block.
@@ -137,6 +133,18 @@ export function renderUniversalNoteBody({
 		const presentation =
 			(renderCapabilities as { presentation?: "Card" | "Sheet" })
 				.presentation ?? "Sheet";
+		const readingSubHeader =
+			plan.heading && noteData.kind === "Reading" ? (
+				<ReadingSubHeader
+					note={noteData}
+					capabilities={
+						renderCapabilities as ReadingPresentationCapabilities
+					}
+					citation={citationFor(coordinates.language)(
+						citedNoteReading(noteData),
+					)}
+				/>
+			) : null;
 		return (
 			<NoteFrame
 				mode={presentation === "Card" ? "card" : "sheet"}
@@ -147,6 +155,7 @@ export function renderUniversalNoteBody({
 				frameLabel={heading ? `${noteData.kind} Note` : undefined}
 			>
 				{heading}
+				{readingSubHeader}
 				{blocks}
 				{plan.heading ? renderNoteMetadata(noteData) : null}
 			</NoteFrame>
@@ -201,11 +210,11 @@ function renderBlock(
 	);
 }
 
-/** The quiet tag row that closes every Note and names what it is. */
-function renderNoteMetadata(note: NoteData): ReactElement {
+/** The quiet tag row that closes non-Reading Notes; Reading metadata sits in its sub-header. */
+function renderNoteMetadata(note: NoteData): ReactElement | null {
 	switch (note.kind) {
 		case "Reading":
-			return <ReadingMetadata lemma={note.reading.lemma} />;
+			return null;
 		case "Lemma":
 			return <ReadingMetadata lemma={note.presented} />;
 		case "Surface":

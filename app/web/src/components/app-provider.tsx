@@ -3,7 +3,12 @@ import { ConvexQueryClient } from "@convex-dev/react-query";
 import { RegistryProvider } from "@effect/atom-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
-import { ThemeProvider, TooltipProvider, useTheme } from "lego";
+import {
+	type ThemePreset,
+	ThemeProvider,
+	TooltipProvider,
+	useTheme,
+} from "lego";
 import { type ReactNode, useEffect } from "react";
 import { AUTH_SITE_URL, authClient } from "@/lib/auth-client";
 import { MotionPreferenceSync } from "@/lib/motion-preference";
@@ -12,31 +17,31 @@ import {
 	createOfflineReadingCache,
 } from "@/lib/offline-reading-cache";
 
-const THEME_COLOR_BY_SCHEME = {
-	light: "#fafcfe",
-	dark: "#1c2128",
-} as const;
+const THEME_COLOR_BY_PRESET: Readonly<Record<ThemePreset, string>> = {
+	crisp: "#fcfcfb",
+	paper: "#f7f2e7",
+	slate: "#1e2228",
+	ink: "#171615",
+};
 
-function syncThemeColorMeta(theme: "dark" | "light" | "system"): void {
+function syncThemeColorMeta(
+	theme: "dark" | "light" | "system",
+	resolvedPreset: ThemePreset,
+	lightPreset: ThemePreset,
+	darkPreset: ThemePreset,
+): void {
 	if (typeof document === "undefined") return;
 	const tags = Array.from(
 		document.head.querySelectorAll<HTMLMetaElement>(
 			'meta[name="theme-color"]',
 		),
 	);
-	const systemDark =
-		typeof window !== "undefined" &&
-		window.matchMedia("(prefers-color-scheme: dark)").matches;
+	const activeColor = THEME_COLOR_BY_PRESET[resolvedPreset];
 
 	if (tags.length === 0) {
 		const meta = document.createElement("meta");
 		meta.name = "theme-color";
-		meta.content =
-			theme === "system"
-				? systemDark
-					? THEME_COLOR_BY_SCHEME.dark
-					: THEME_COLOR_BY_SCHEME.light
-				: THEME_COLOR_BY_SCHEME[theme];
+		meta.content = activeColor;
 		document.head.appendChild(meta);
 		return;
 	}
@@ -44,30 +49,27 @@ function syncThemeColorMeta(theme: "dark" | "light" | "system"): void {
 	if (theme === "system") {
 		for (const tag of tags) {
 			if (tag.media.includes("light")) {
-				tag.content = THEME_COLOR_BY_SCHEME.light;
+				tag.content = THEME_COLOR_BY_PRESET[lightPreset];
 			} else if (tag.media.includes("dark")) {
-				tag.content = THEME_COLOR_BY_SCHEME.dark;
+				tag.content = THEME_COLOR_BY_PRESET[darkPreset];
 			} else {
-				tag.content = systemDark
-					? THEME_COLOR_BY_SCHEME.dark
-					: THEME_COLOR_BY_SCHEME.light;
+				tag.content = activeColor;
 			}
 		}
 		return;
 	}
 
-	const color = THEME_COLOR_BY_SCHEME[theme];
 	for (const tag of tags) {
-		tag.content = color;
+		tag.content = activeColor;
 	}
 }
 
 function ThemeColorSync(): null {
-	const { theme } = useTheme();
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs document.head theme-color meta tags with the active ThemeProvider choice
+	const { theme, resolvedPreset, lightPreset, darkPreset } = useTheme();
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs document.head theme-color meta tags with the active ThemeProvider preset
 	useEffect(() => {
-		syncThemeColorMeta(theme);
-	}, [theme]);
+		syncThemeColorMeta(theme, resolvedPreset, lightPreset, darkPreset);
+	}, [theme, resolvedPreset, lightPreset, darkPreset]);
 	return null;
 }
 

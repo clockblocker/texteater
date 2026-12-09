@@ -91,17 +91,21 @@ function PersonalAnnotationEditor({
 
 	return (
 		<NoteSection
-			label="Margin note"
-			labelFor={id}
+			label=""
+			aria-label="Margin note"
+			data-block-kind="personal-annotation"
 			visibility={isEmpty && !hasStatus ? "sheet" : "always"}
 			data-empty={isEmpty ? "true" : "false"}
 		>
+			<label htmlFor={id} className="sr-only">
+				Margin note
+			</label>
 			<NoteAnnotationField
 				id={id}
 				name="personal-annotation"
 				ref={editor}
 				value={draft}
-				placeholder="Jot a memory hook, nuance, or example…"
+				placeholder="Margin note — memory hook, nuance, or own example…"
 				className="field-sizing-content"
 				readOnly={!capability.save}
 				disabled={isSaving}

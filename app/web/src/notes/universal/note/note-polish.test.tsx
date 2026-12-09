@@ -260,14 +260,15 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 		renderNote({ noteData: note, capabilities }),
 	);
 
-	// Reading Note section order
+	// Reading Note section order: heading -> sub-header -> Your contexts -> Translations -> Definition -> Parts -> Margin note
 	const positions = [
 		markup.indexOf('data-reading-title=""'),
-		markup.indexOf(">In context</h2>"),
-		markup.indexOf(">Definition</h2>"),
-		markup.indexOf(">Breakdown</h2>"),
-		markup.indexOf(">Translations</h2>"),
-		markup.indexOf(">Margin note</label></h2>"),
+		markup.indexOf('data-slot="reading-subheader"'),
+		markup.indexOf(">Your contexts</h2>"),
+		markup.indexOf('data-block-kind="translations"'),
+		markup.indexOf('data-block-kind="definition"'),
+		markup.indexOf(">Parts</h2>"),
+		markup.indexOf('data-block-kind="personal-annotation"'),
 	];
 	for (let i = 1; i < positions.length; i++) {
 		const previous = positions[i - 1] ?? -1;
@@ -275,10 +276,9 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 		expect(positions[i]).toBeGreaterThan(previous);
 	}
 
-	// Heading emoji silenced & spaced via margin rather than whitespace-pre hack
-	expect(markup).toContain(
-		'<span aria-hidden="true" class="me-[0.38em] inline-flex shrink-0 items-center text-[0.88em] leading-none translate-y-[-0.03em] text-ink">🏛️</span>',
-	);
+	// Heading sense glyph silenced & framed in a quiet tile rather than whitespace-pre hack
+	expect(markup).toContain('data-slot="reading-sense-glyph"');
+	expect(markup).toContain(">🏛️</span>");
 	expect(markup).not.toContain("whitespace-pre");
 
 	// Target language attributes on German containers
@@ -307,8 +307,9 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 	expect(morphemesHtml).toContain("focus-visible:outline-link");
 	expect(morphemesHtml).not.toContain("outline-none");
 
-	// ConstituentsLine: non-breaking space before `+`, omits redundant `, shown as`
-	expect(markup).toContain("\u00A0+ ");
+	// ConstituentsLine: tactile pill chips separated by `+`, omits redundant `, shown as`
+	expect(markup).toContain('data-chip=""');
+	expect(markup).toContain(">+</span>");
 	expect(markup).not.toContain("Markt, shown as Markt");
 	expect(markup).toContain('aria-label="Platz, shown as platz"');
 
@@ -319,26 +320,28 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 	expect(sourceLineHtml).not.toContain("italic");
 	expect(sourceLineHtml).toContain('aria-label="handeln, pending note"');
 
-	// Calm copy & form semantics
+	// Calm copy & form semantics (headless Margin note keeps sr-only label + aria-label)
 	expect(markup).toContain("Load more passages");
 	expect(markup).toContain('name="personal-annotation"');
 	expect(markup).toContain('aria-invalid="true"');
 	expect(markup).toContain("field-sizing-content");
 	expect(markup).toContain(
-		'placeholder="Jot a memory hook, nuance, or example…"',
+		'placeholder="Margin note — memory hook, nuance, or own example…"',
 	);
 	expect(markup).toContain('<p role="status" class="sr-only"></p>');
 	expect(markup).toContain("Try again");
 
-	// Footer metadata in plain learner language
+	// Grammatical metadata sits in ReadingSubHeader in plain learner language (no bottom footer tags)
+	expect(markup).toContain('data-slot="reading-metadata"');
 	expect(markup).toContain("<span>Noun</span><span>masculine (der)</span>");
+	expect(markup).not.toContain('data-slot="note-tags"');
 
-	// No redundant aria-label on NoteSection when label is provided
-	expect(markup).not.toContain('aria-label="Translations"');
-	expect(markup).not.toContain('aria-label="Definition"');
-	expect(markup).not.toContain('aria-label="Breakdown"');
-	expect(markup).not.toContain('aria-label="In context"');
-	expect(markup).not.toContain('aria-label="Margin note"');
+	// Labeled sections wire aria-labelledby without duplicate aria-label; headless blocks keep aria-label landmarks
+	expect(markup).not.toContain('aria-label="Parts"');
+	expect(markup).not.toContain('aria-label="Your contexts"');
+	expect(markup).toContain('aria-label="Translations"');
+	expect(markup).toContain('aria-label="Definition"');
+	expect(markup).toContain('aria-label="Margin note"');
 });
 
 test("Breakdown section folds to sheet-only when only morphemes are present, and split Body uses div frame", () => {
@@ -371,7 +374,7 @@ test("Breakdown section folds to sheet-only when only morphemes are present, and
 	expect(bodyMarkup).toContain('<div data-slot="note-frame"');
 	expect(bodyMarkup).not.toContain("<article");
 	expect(bodyMarkup).toMatch(
-		/<section data-slot="note-section" data-visibility="sheet"[^>]*>[\s\S]*?>Breakdown<\/h2>/,
+		/<section data-slot="note-section" data-visibility="sheet"[^>]*>[\s\S]*?>Parts<\/h2>/,
 	);
 });
 

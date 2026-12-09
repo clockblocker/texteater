@@ -2,12 +2,13 @@ import {
 	cn,
 	Ipa,
 	NoteBone,
+	NoteMorphReveal,
 	NoteTags,
 	NoteTitle,
 	NoteTitleLink,
 	NoteTitleRow,
 } from "lego";
-import { ExternalLinkIcon, Loader2Icon, Volume2Icon } from "lucide-react";
+import { ArrowUpRightIcon, Loader2Icon, Volume2Icon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { ttsControlLabel, useTtsPlayer } from "@/hooks/use-tts-player";
 import type { Id } from "../../../../../../../convex/_generated/dataModel";
@@ -42,9 +43,31 @@ export const DefaultReadingHeadingRenderer = (({
 	/>
 )) satisfies ReadingDefaultRenderer;
 
+type ReadingHeadingNote = {
+	readonly reading: {
+		readonly emojiDescription: string;
+		readonly lemma: {
+			readonly lemmaId: Id<"lemmas">;
+			readonly canonicalForm: string;
+			readonly language: string;
+			readonly family: string;
+			readonly kind: string;
+			readonly coreFeatures: Readonly<Record<string, unknown>>;
+		};
+	};
+	readonly knowledge: {
+		readonly transcription?: string | null;
+		readonly displayForm?: string | null;
+	};
+	readonly pending?: ReadingNotePending;
+};
+
 /**
- * A Reading Note's title: its emoji and its Citation (ADR 0052), which a
- * route may set as its own `title`, as a separable verb marks its prefix.
+ * A Reading Note's title: its framed sense glyph and its Citation (ADR 0052),
+ * which a route may set as its own `title`, as a separable verb marks its
+ * prefix. Pronunciation controls and grammatical metadata sit cleanly in
+ * `ReadingSubHeader` below the heading bar so Card and folded Cover bars never
+ * crowd or clip.
  */
 export function ReadingHeading({
 	note,
@@ -52,50 +75,19 @@ export function ReadingHeading({
 	citation,
 	title,
 }: {
-	note: {
-		reading: {
-			emojiDescription: string;
-			lemma: {
-				lemmaId: Id<"lemmas">;
-				canonicalForm: string;
-				language: string;
-				family: string;
-				kind: string;
-				coreFeatures: Readonly<Record<string, unknown>>;
-			};
-		};
-		knowledge: {
-			transcription?: string | null;
-			displayForm?: string | null;
-		};
-		pending?: ReadingNotePending;
-	};
+	note: ReadingHeadingNote;
 	capabilities: ReadingPresentationCapabilities;
 	citation: readonly CitationPart[];
 	title?: ReactNode;
 }) {
 	const id = useId();
-	const tts = useTtsPlayer();
 	const { lemma } = note.reading;
 	const gender = coreGender(lemma);
+	const tone = genderTone(lemma);
 	const pending = note.pending;
 	const cited = citationText(citation);
 	const displayForm = note.knowledge.displayForm ?? null;
 	const headword = title ?? (displayForm || cited);
-	const ttsLanguage =
-		!pending && isTtsLanguage(lemma.language) ? lemma.language : null;
-	const spoken = ttsLanguage
-		? spokenCitationFor(lemma, cited, displayForm)
-		: "";
-	const ttsRequest =
-		ttsLanguage && spoken.length > 0
-			? {
-					language: ttsLanguage,
-					scope: "citation" as const,
-					text: spoken,
-				}
-			: null;
-	const ttsError = ttsRequest ? tts.errorFor(ttsRequest) : null;
 	return (
 		<header>
 			<NoteTitleRow>
@@ -106,18 +98,20 @@ export function ReadingHeading({
 						typeof gender === "string" ? gender : undefined
 					}
 					lang={lemma.language}
-					tone={genderTone(lemma)}
+					tone={tone}
+					className={tone === "default" ? "text-ink" : undefined}
 				>
 					{pending?.emojiDescription ? (
 						<NoteBone
 							aria-label="Loading icon"
-							className="me-[0.35em] h-[0.9em] w-[1em] rounded-[0.3em]"
+							className="me-[0.38em] h-[0.95em] w-[0.95em] self-center rounded-[0.3em]"
 						/>
 					) : (
 						<span
 							aria-hidden="true"
+							data-slot="reading-sense-glyph"
 							className={cn(
-								"me-[0.38em] inline-flex shrink-0 items-center text-[0.88em] leading-none translate-y-[-0.03em] text-ink",
+								"me-[0.35em] inline-flex shrink-0 self-center items-center justify-center align-[-0.04em] text-[0.85em] leading-none",
 								pending?.emojiArrived && "note-arrival",
 							)}
 						>
@@ -151,33 +145,104 @@ export function ReadingHeading({
 						</NoteTitleLink>
 					)}
 				</NoteTitle>
-				{capabilities.knowledgeSettings.transcription &&
-				note.knowledge.transcription ? (
-					<Ipa transcription={note.knowledge.transcription} />
-				) : null}
-				{ttsLanguage ? (
-					<ReadingHeadingAudioControls
-						tts={tts}
-						ttsLanguage={ttsLanguage}
-						cited={cited}
-						spoken={spoken}
-						ttsRequest={ttsRequest}
-						showYouglish={
-							capabilities.presentation === "Sheet" &&
-							cited.trim().length > 0
-						}
-					/>
-				) : null}
 			</NoteTitleRow>
-			{ttsError ? (
-				<p
-					role="status"
-					className="mt-1 text-xs leading-snug text-destructive"
-				>
-					{ttsError}
-				</p>
-			) : null}
 		</header>
+	);
+}
+
+/**
+ * The Sheet sub-header directly beneath a Reading's headword: IPA, Listen
+ * audio pill, YouGlish link, and grammatical metadata (`Adjective · comparable`),
+ * smoothly tucked away in Card form via `NoteMorphReveal`.
+ */
+export function ReadingSubHeader({
+	note,
+	capabilities,
+	citation,
+}: {
+	readonly note: ReadingHeadingNote;
+	readonly capabilities: ReadingPresentationCapabilities;
+	readonly citation: readonly CitationPart[];
+}) {
+	const tts = useTtsPlayer();
+	const { lemma } = note.reading;
+	const pending = note.pending;
+	const cited = citationText(citation);
+	const displayForm = note.knowledge.displayForm ?? null;
+	const ttsLanguage =
+		!pending && isTtsLanguage(lemma.language) ? lemma.language : null;
+	const spoken = ttsLanguage
+		? spokenCitationFor(lemma, cited, displayForm)
+		: "";
+	const ttsRequest =
+		ttsLanguage && spoken.length > 0
+			? {
+					language: ttsLanguage,
+					scope: "citation" as const,
+					text: spoken,
+				}
+			: null;
+	const ttsError = ttsRequest ? tts.errorFor(ttsRequest) : null;
+	const showIpa = Boolean(
+		capabilities.knowledgeSettings.transcription &&
+			note.knowledge.transcription,
+	);
+	const showSpeaker = Boolean(
+		ttsLanguage && tts.available && ttsRequest !== null,
+	);
+	const showYouglish = Boolean(
+		ttsLanguage &&
+			capabilities.presentation === "Sheet" &&
+			cited.trim().length > 0,
+	);
+	const hasPronunciationRow = showIpa || showSpeaker || showYouglish;
+	const metadata = formatLemmaMetadata(lemma);
+
+	if (!hasPronunciationRow && metadata.length === 0 && !ttsError) return null;
+
+	return (
+		<NoteMorphReveal visibility="sheet">
+			<div
+				data-slot="reading-subheader"
+				className="flex flex-col gap-1.5"
+			>
+				{hasPronunciationRow ? (
+					<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+						{showIpa && note.knowledge.transcription ? (
+							<Ipa transcription={note.knowledge.transcription} />
+						) : null}
+						{ttsLanguage && (showSpeaker || showYouglish) ? (
+							<ReadingHeadingAudioControls
+								tts={tts}
+								ttsLanguage={ttsLanguage}
+								cited={cited}
+								spoken={spoken}
+								ttsRequest={ttsRequest}
+								showYouglish={showYouglish}
+							/>
+						) : null}
+					</div>
+				) : null}
+				{metadata.length > 0 ? (
+					<div
+						data-slot="reading-metadata"
+						className="flex flex-wrap items-center gap-y-1 text-xs leading-[1.4] text-ink-muted"
+					>
+						{metadata.map((item) => (
+							<span key={item}>{item}</span>
+						))}
+					</div>
+				) : null}
+				{ttsError ? (
+					<p
+						role="status"
+						className="text-xs leading-snug text-destructive"
+					>
+						{ttsError}
+					</p>
+				) : null}
+			</div>
+		</NoteMorphReveal>
 	);
 }
 
@@ -206,7 +271,7 @@ function ReadingHeadingAudioControls({
 	return (
 		<span
 			data-slot="reading-heading-audio"
-			className="inline-flex shrink-0 self-center items-center gap-1.5"
+			className="inline-flex shrink-0 items-center gap-2"
 		>
 			{showSpeaker && ttsRequest ? (
 				<CitationSpeakerButton
@@ -228,10 +293,10 @@ function ReadingHeadingAudioControls({
 					onClick={(event) => {
 						event.stopPropagation();
 					}}
-					className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-sm px-1 py-0.5 text-xs leading-none font-normal tracking-normal text-ink-faint transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+					className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs leading-none font-normal tracking-normal text-ink-faint transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 				>
 					<span>YouGlish</span>
-					<ExternalLinkIcon
+					<ArrowUpRightIcon
 						aria-hidden="true"
 						className="size-3 stroke-[1.75]"
 					/>
@@ -275,11 +340,11 @@ function CitationSpeakerButton({
 				void tts.toggle(request);
 			}}
 			className={cn(
-				"relative inline-flex size-5 shrink-0 cursor-pointer touch-manipulation items-center justify-center rounded-md border-0 bg-transparent p-0 transition-[color,background-color,transform] duration-150 after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 active:scale-[0.95] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-3.5 [&_svg]:stroke-[1.75]",
+				"relative inline-flex h-6 shrink-0 cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-hairline bg-raised/55 ps-2 pe-2.5 text-[0.72rem] leading-none font-medium transition-[color,background-color,border-color,transform] duration-150 after:absolute after:-inset-y-1.5 after:-inset-x-1 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-3 [&_svg]:stroke-[1.8]",
 				status === "playing"
-					? "bg-raised text-link"
+					? "border-link/40 bg-raised text-link"
 					: status === "error"
-						? "text-destructive"
+						? "border-destructive/40 text-destructive"
 						: "text-ink-muted",
 			)}
 		>
@@ -291,6 +356,7 @@ function CitationSpeakerButton({
 			) : (
 				<Volume2Icon aria-hidden="true" />
 			)}
+			<span>Listen</span>
 		</button>
 	);
 }
@@ -345,11 +411,11 @@ export function ResolvingReadingHeading({
 	return (
 		<header>
 			<NoteTitleRow>
-				<NoteTitle data-reading-title="">
+				<NoteTitle data-reading-title="" className="text-ink">
 					{resolving ? (
 						<NoteBone
 							aria-label="Loading icon"
-							className="me-[0.35em] h-[0.9em] w-[1em] rounded-[0.3em]"
+							className="me-[0.38em] h-[0.95em] w-[0.95em] self-center rounded-[0.3em]"
 						/>
 					) : null}
 					<ResolvingHeadword words={words} resolving={resolving} />

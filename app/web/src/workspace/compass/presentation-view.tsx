@@ -178,6 +178,7 @@ export function PresentationView<S>({
 	register,
 	back = null,
 	clear = null,
+	dock = null,
 	keys = [],
 	actions,
 	onDown,
@@ -231,6 +232,8 @@ export function PresentationView<S>({
 	back?: HeadingControl | null;
 	/** A Cover's ×, drawn in its Heading's inline-end gutter. */
 	clear?: HeadingControl | null;
+	/** Optional desktop Dock control to pin an open Cover into the Right Inspector. */
+	dock?: HeadingControl | null;
 	/** The keyboard's Lift and Expand for this Note. */
 	keys?: readonly (HeadingControl & { readonly text: string })[];
 	actions: SheetActions<S>;
@@ -382,10 +385,12 @@ export function PresentationView<S>({
 	   on a Deck a release would sweep, and its resting colour otherwise.
 	   A Card that would leave also dims; see `LEAVING`. */
 	const borderColor = pastCommit
-		? "var(--destructive)"
-		: opens
-			? "var(--link)"
-			: restingBorder(shape, depth);
+		? "color-mix(in oklab, var(--destructive) 68%, var(--border-card-rest))"
+		: preview
+			? "color-mix(in oklab, var(--link) 42%, var(--border-cover))"
+			: opens
+				? "color-mix(in oklab, var(--link) 62%, var(--border-card-rest))"
+				: restingBorder(shape, depth);
 	const subject = card.subject;
 	const view = (as: Form): SubjectView<S> => ({
 		form: as,
@@ -435,14 +440,14 @@ export function PresentationView<S>({
 			onPointerDown={down}
 			/* the shadow and surface plane follow form and lift as state: they
 			   are no part of a move, so they ride a short ease-out */
-			className={`${preview ? "pointer-events-none" : "pointer-events-auto"} absolute outline-none transition-[box-shadow,background-color] duration-200 ease-out`}
+			className={`${preview ? "pointer-events-none" : "pointer-events-auto"} absolute outline-none transition-[box-shadow,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]`}
 		>
 			<PresentationContent
 				form={shape}
 				columnRem={renderer.columnRem(subject)}
 				heading={renderer.render(subject, view(form), "heading")}
 				body={renderer.render(subject, view(form), "body")}
-				chrome={{ back, clear }}
+				chrome={{ back, clear, dock }}
 				grab={grabs}
 				keys={
 					keys.length && !preview ? (

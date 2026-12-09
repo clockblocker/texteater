@@ -91,6 +91,9 @@ export function renderPane<S>(
 	const menuItemRung = pane.line[1];
 	const activeMenuItem =
 		menuItemRung?.kind === "MenuItem" ? menuItemRung.item : null;
+	const isReading =
+		ground.kind === "Sheet" &&
+		Boolean(renderer.isReading?.(ground.presentation.subject));
 	return (
 		<section
 			key={pane.id}
@@ -107,6 +110,7 @@ export function renderPane<S>(
 				handle={lifts ? "press" : "none"}
 				holding={drags.barHolding === pane.id}
 				scrolled={fold.isScrolled(pane)}
+				isReading={isReading}
 				menu={menu}
 				activeMenuItem={activeMenuItem}
 				onJumpToRung={(rungIndex) =>

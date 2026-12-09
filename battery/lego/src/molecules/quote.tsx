@@ -8,7 +8,7 @@ import { type LinkTone, linkToneClasses } from "./link-tone";
    1.75rem (Sheet, aligned with a Mark's word) via `--note-quote-indent` in
    `styles.css`. */
 const passage =
-	"max-w-[38rem] py-0.5 text-start leading-[1.55] font-[430] text-ink-soft text-pretty";
+	"max-w-[38rem] py-0.5 text-start leading-[1.55] font-[430] text-ink-soft text-pretty [&_[data-slot=reader-segment]]:rounded-[0.28em] [&_[data-slot=reader-segment]]:bg-[color-mix(in_oklch,var(--link)_var(--quote-member-mix,14%),transparent)] [&_[data-slot=reader-segment]]:px-[0.26em] [&_[data-slot=reader-segment]]:py-[0.04em] [&_[data-slot=reader-segment]]:font-[520]";
 
 /**
  * A quoted passage from a source Text. The passage itself is ordinary,

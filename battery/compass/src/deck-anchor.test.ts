@@ -163,11 +163,12 @@ describe("solveDeckAnchor", () => {
 	});
 
 	test("tailScaleForDepth steps gently down across 3+ stacked tails", () => {
+		expect(tailScaleForDepth(0, 1)).toBe(1);
+		expect(tailScaleForDepth(1, 1)).toBe(0.975);
+		expect(tailScaleForDepth(2, 1)).toBe(0.95);
+		expect(tailScaleForDepth(3, 1)).toBe(0.925);
+		expect(tailScaleForDepth(5, 1)).toBe(0.925);
 		expect(tailScaleForDepth(0, 1.05)).toBe(1.05);
-		expect(tailScaleForDepth(1, 1.05)).toBe(1);
-		expect(tailScaleForDepth(2, 1.05)).toBe(0.97);
-		expect(tailScaleForDepth(3, 1.05)).toBe(0.94);
-		expect(tailScaleForDepth(5, 1.05)).toBe(0.94);
 	});
 });
 

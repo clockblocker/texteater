@@ -79,10 +79,25 @@ function ReadingNoteSkeleton({ presentation, part }: SkeletonProps) {
 		>
 			{part === "Note" ? (
 				<NoteTitleSkeleton>
-					<NoteBone className="me-[0.35em] h-[0.9em] w-[1em] rounded-[0.3em]" />
+					<NoteBone className="me-[0.38em] h-[0.95em] w-[0.95em] rounded-[0.3em]" />
 					<NoteBone tone="headword" className="h-[0.8em] w-28" />
 				</NoteTitleSkeleton>
 			) : null}
+			<NoteMorphReveal visibility="sheet">
+				<div
+					data-slot="reading-subheader"
+					className="flex flex-col gap-1.5"
+				>
+					<div className="flex items-center gap-2.5">
+						<NoteBone className="h-[0.75em] w-24" />
+						<NoteBone className="h-5 w-14 rounded-full" />
+					</div>
+					<div className="flex items-center gap-2">
+						<NoteBone className="h-[0.65em] w-14" />
+						<NoteBone className="h-[0.65em] w-20" />
+					</div>
+				</div>
+			</NoteMorphReveal>
 			<NoteSectionSkeleton>
 				<NoteList as="div" gap="loose">
 					<NoteQuoteSkeleton />
@@ -96,7 +111,7 @@ function ReadingNoteSkeleton({ presentation, part }: SkeletonProps) {
 			<NoteSectionSkeleton>
 				<NoteLinesSkeleton
 					className="max-w-[36rem] leading-relaxed"
-					widths={["w-full", "w-1/2"]}
+					widths={["w-1/2", "w-2/3", "w-11/12"]}
 				/>
 			</NoteSectionSkeleton>
 			<NoteSectionSkeleton>
@@ -110,7 +125,6 @@ function ReadingNoteSkeleton({ presentation, part }: SkeletonProps) {
 					widths={["w-24", "w-32"]}
 				/>
 			</NoteSectionSkeleton>
-			<NoteTagsSkeleton count={3} />
 		</NoteSkeleton>
 	);
 }

@@ -50,7 +50,7 @@ const readerSegmentVariants = cva(
 				pressed:
 					"underline decoration-current decoration-[0.11em] underline-offset-[0.22em] [text-decoration-skip-ink:none]",
 				selected:
-					"bg-[var(--word-selected-bg)] -mx-[0.14em] px-[0.14em] py-[0.03em] rounded-[4px] underline decoration-current decoration-[0.12em] underline-offset-[0.22em] [text-decoration-skip-ink:none]",
+					"underline decoration-current decoration-[0.12em] underline-offset-[0.22em] [text-decoration-skip-ink:none]",
 				hover: "hover:underline focus-visible:underline",
 			},
 		},

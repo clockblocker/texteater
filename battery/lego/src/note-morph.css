@@ -6,6 +6,7 @@
 	[data-note-surface] {
 		--note-aside-size: calc(0.75rem + 0.125rem * var(--note-morph));
 		--note-ipa-size: calc(0.8125rem + 0.125rem * var(--note-morph));
+		--note-definition-size: calc(0.8125rem + 0.0875rem * var(--note-morph));
 		--note-gap-tight: calc(0.25rem + 0.125rem * var(--note-morph));
 		--note-gap: calc(0.375rem + 0.125rem * var(--note-morph));
 		--note-gap-loose: calc(0.5rem + 0.25rem * var(--note-morph));
@@ -22,7 +23,11 @@
 	}
 
 	[data-slot="note-frame"] {
-		padding-inline: calc(0.875rem + 1.625rem * var(--note-morph));
+		padding-inline: calc(
+			0.875rem +
+			(clamp(1.125rem, 4.5cqi, 2.5rem) - 0.875rem) *
+			var(--note-morph)
+		);
 		padding-top: calc(0.875rem + 2.625rem * var(--note-morph));
 		padding-bottom: calc(
 			0.875rem +
@@ -38,23 +43,49 @@
 		padding-top: 0;
 	}
 
-	/* First section sits tight under the Card heading (0) and opens to 1.5rem in Sheet. */
-	[data-slot="note-section"] {
-		padding-top: calc(1.5rem * var(--note-morph));
+	/* Reading sub-header: sits directly beneath the Heading row in Sheet
+	   (IPA, Listen pill, YouGlish, grammatical metadata), tucked away in Card. */
+	[data-slot="reading-subheader"] {
+		padding-top: calc(0.375rem * var(--note-morph));
+		padding-bottom: calc(0.25rem * var(--note-morph));
 	}
 
-	/* Inter-section rhythm: 1rem in Card for clear proximity, expanding to 2.25rem in Sheet. */
+	[data-slot="reading-metadata"] > *:not(:last-child)::after {
+		content: "·" / "";
+		margin-inline: 0.45rem;
+		color: var(--ink-faint);
+	}
+
+	/* First section sits tight under the Card heading (0) and opens to 1.25rem in Sheet. */
+	[data-slot="note-section"] {
+		padding-top: calc(1.25rem * var(--note-morph));
+	}
+
+	/* Inter-section rhythm: 0.875rem in Card for clear proximity, expanding to 1.625rem in Sheet. */
 	[data-slot="note-section"] + [data-slot="note-section"] {
-		padding-top: calc(1rem + 1.25rem * var(--note-morph));
+		padding-top: calc(0.875rem + 0.75rem * var(--note-morph));
+	}
+
+	/* Translations + Definition read as one unified meaning beat when adjacent. */
+	[data-note-kind="Reading"]
+		[data-block-kind="translations"]
+		+ [data-block-kind="definition"] {
+		padding-top: calc(0.375rem + 0.375rem * var(--note-morph));
 	}
 
 	[data-slot="note-section-divider"] {
 		display: none;
 	}
 
-	[data-section-chrome="hairline"]
+	/* In Card form (`reveal` default and `hairline`), whisper hairlines give
+	   label-less sibling blocks crisp separation and dissolve smoothly as
+	   uppercase section labels glide open in Sheet. */
+	:is([data-section-chrome="reveal"], [data-section-chrome="hairline"])
 		[data-slot="note-section"]
-		+ [data-slot="note-section"]:not([data-visibility="sheet"])
+		+ [data-slot="note-section"]:not(
+			[data-visibility="sheet"],
+			[data-block-kind="personal-annotation"]
+		)
 		> [data-slot="note-section-divider"] {
 		display: block;
 		height: 1px;
@@ -63,11 +94,78 @@
 		opacity: clamp(0, 1 - var(--note-morph) * 1.4, 1);
 	}
 
+	/* In Sheet form, a quiet hairline separates the headless Meaning zone from
+	   preceding and following blocks without crowding Translations + Definition
+	   or duplicating Margin Note's own top hairline. */
+	[data-note-surface="sheet"]
+		[data-note-kind="Reading"]
+		[data-slot="note-section"]:not([data-block-kind="translations"])
+		+ [data-slot="note-section"]:is(
+			[data-block-kind="translations"],
+			[data-block-kind="definition"]
+		)
+		> [data-slot="note-section-divider"],
+	[data-note-surface="sheet"]
+		[data-note-kind="Reading"]
+		[data-slot="note-section"]:is(
+			[data-block-kind="translations"],
+			[data-block-kind="definition"]
+		)
+		+ [data-slot="note-section"]:not(
+			[data-block-kind="definition"],
+			[data-block-kind="personal-annotation"]
+		)
+		> [data-slot="note-section-divider"] {
+		display: block;
+		height: 1px;
+		margin-bottom: calc(1.25rem * var(--note-morph));
+		background-color: var(--hairline);
+		opacity: clamp(0, (var(--note-morph) - 0.35) / 0.65, 1);
+	}
+
+	/* Under `reveal` and `hairline`, Reading's Meaning-zone hairlines stay
+	   present in both Card and Sheet so their spacing interpolates continuously
+	   without blinking mid-morph. */
+	:is([data-section-chrome="reveal"], [data-section-chrome="hairline"])
+		[data-note-kind="Reading"]
+		[data-slot="note-section"]:not([data-block-kind="translations"])
+		+ [data-slot="note-section"]:is(
+			[data-block-kind="translations"],
+			[data-block-kind="definition"]
+		)
+		> [data-slot="note-section-divider"],
+	:is([data-section-chrome="reveal"], [data-section-chrome="hairline"])
+		[data-note-kind="Reading"]
+		[data-slot="note-section"]:is(
+			[data-block-kind="translations"],
+			[data-block-kind="definition"]
+		)
+		+ [data-slot="note-section"]:not(
+			[data-visibility="sheet"],
+			[data-block-kind="definition"],
+			[data-block-kind="personal-annotation"]
+		)
+		> [data-slot="note-section-divider"] {
+		display: block;
+		height: 1px;
+		margin-bottom: calc(0.625rem + 0.625rem * var(--note-morph));
+		background-color: var(--hairline);
+		opacity: 1;
+	}
+
+	:is([data-section-chrome="reveal"], [data-section-chrome="hairline"])
+		[data-note-kind="Reading"]
+		[data-slot="note-section"][data-block-kind="translations"]
+		+ [data-slot="note-section"][data-block-kind="definition"]
+		> [data-slot="note-section-divider"] {
+		display: none;
+	}
+
 	/* `reveal` default: expand height ahead of opacity (t in [0.4, 0.95] + 3px settle)
 	   so section label glyphs never clip mid-morph. Font size lives in `@layer components`
 	   so `compact-label` overrides never fight `@layer utilities`. */
 	[data-slot="note-section-label"] {
-		font-size: 0.75rem;
+		font-size: 0.6875rem;
 		height: calc(1rem * clamp(0, var(--note-morph) / 0.45, 1));
 		margin-bottom: calc(0.5rem * clamp(0, var(--note-morph) / 0.6, 1));
 		opacity: clamp(0, (var(--note-morph) - 0.4) / 0.55, 1);
@@ -79,7 +177,7 @@
 	[data-section-chrome="compact-label"] [data-slot="note-section-label"] {
 		height: 1rem;
 		margin-bottom: calc(0.25rem + 0.25rem * var(--note-morph));
-		font-size: calc(0.6875rem + 0.0625rem * var(--note-morph));
+		font-size: calc(0.625rem + 0.0625rem * var(--note-morph));
 		opacity: calc(0.85 + 0.15 * var(--note-morph));
 		translate: none;
 		overflow: visible;
@@ -97,7 +195,7 @@
 		display: grid;
 		grid-template-rows: 1fr;
 		padding-top: calc(
-			(1rem + 1.25rem * var(--note-morph)) *
+			(0.875rem + 0.75rem * var(--note-morph)) *
 			var(--note-morph)
 		);
 		opacity: clamp(0, (var(--note-morph) - 0.15) / 0.85, 1);
@@ -222,6 +320,7 @@
 	/* Quote: rounded 2.5px tinted pseudo-rail with fine-pointer hover wash. */
 	[data-slot="quote"] {
 		position: relative;
+		--quote-member-mix: 14%;
 	}
 
 	[data-slot="quote"]::before {
@@ -240,12 +339,22 @@
 		transition: background-color 150ms ease-out;
 	}
 
+	[data-slot="quote"]:has([data-slot="reader-segment"]:focus-visible),
+	[data-slot="quote"]:has([data-slot="quote-surface"]:focus-visible) {
+		--quote-member-mix: 22%;
+	}
+
 	[data-slot="quote"]:has([data-slot="reader-segment"]:focus-visible)::before,
 	[data-slot="quote"]:has([data-slot="quote-surface"]:focus-visible)::before {
 		background-color: var(--link);
 	}
 
 	@media (hover: hover) and (pointer: fine) {
+		[data-slot="quote"]:has([data-slot="reader-segment"]:hover),
+		[data-slot="quote"]:has([data-slot="quote-surface"]:hover) {
+			--quote-member-mix: 22%;
+		}
+
 		[data-slot="quote"]:has([data-slot="reader-segment"]:hover)::before,
 		[data-slot="quote"]:has([data-slot="quote-surface"]:hover)::before {
 			background-color: var(--link);
@@ -274,7 +383,8 @@
 	}
 
 	/* Translation list: explicit column gap prevents 3+ char codes colliding;
-	   `text-wrap` lives in `@layer components` so Card truncation always wins. */
+	   primary language row reads as the focal gloss, secondary rows sit calmly
+	   beneath. `text-wrap` lives in `@layer components` so Card truncation wins. */
 	[data-slot="note-translation-list"] {
 		grid-template-columns:
 			minmax(calc(1.5rem + 0.25rem * var(--note-morph)), auto)
@@ -284,6 +394,9 @@
 	}
 
 	[data-slot="note-translation-list"] dd {
+		font-size: calc(0.875rem + 0.0625rem * var(--note-morph));
+		line-height: 1.42;
+		color: var(--ink-soft);
 		text-wrap: pretty;
 	}
 
@@ -292,6 +405,14 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 		text-wrap: nowrap;
+	}
+
+	[data-slot="note-translation-list"] > div:first-child dd {
+		font-size: calc(0.9375rem + 0.125rem * var(--note-morph));
+		font-weight: 540;
+		letter-spacing: -0.01em;
+		line-height: 1.35;
+		color: var(--ink);
 	}
 
 	/* Closing metadata row with screen-reader-silent `·` separators. */
@@ -305,9 +426,24 @@
 		color: var(--ink-faint);
 	}
 
-	/* Outbound inline links: quiet resting underline in Sheet, suppressed under
-	   `[data-resting]`, firming on fine-pointer hover or keyboard focus. */
-	[data-note-surface="sheet"] [data-slot="link-button"]:not(:disabled) {
+	/* Outbound inline links: quiet resting underline in Sheet, suppressed on
+	   pill chips (`[data-chip]`) and under `[data-resting]`, where non-deck
+	   links also calm toward body ink so resting Cards stay visually honest. */
+	[data-resting] {
+		--note-resting-link: color-mix(
+			in oklch,
+			var(--word-known) 45%,
+			var(--ink-soft)
+		);
+		--note-resting-link-shadow: color-mix(
+			in oklch,
+			var(--word-shadow) 45%,
+			var(--ink-muted)
+		);
+	}
+
+	:where([data-note-surface="sheet"])
+		[data-slot="link-button"]:not(:disabled, [data-chip]) {
 		text-decoration-line: underline;
 		text-decoration-color: color-mix(
 			in oklch,
@@ -317,28 +453,32 @@
 		text-underline-offset: 0.16em;
 	}
 
-	[data-resting] [data-slot="link-button"] {
-		text-decoration-line: none;
-	}
-
 	@media (hover: hover) and (pointer: fine) {
-		[data-slot="link-button"]:not(:disabled):hover {
+		[data-slot="link-button"]:not(:disabled, [data-chip]):hover {
 			text-decoration-line: underline;
 			text-decoration-color: currentColor;
 			text-underline-offset: 0.16em;
 		}
 	}
 
-	[data-slot="link-button"]:not(:disabled):focus-visible {
+	[data-slot="link-button"]:not(:disabled, [data-chip]):focus-visible {
 		text-decoration-line: underline;
 		text-decoration-color: currentColor;
 		text-underline-offset: 0.16em;
+	}
+
+	[data-resting]
+		[data-slot="link-button"]:not([data-deck-interactive="true"]) {
+		--word-known: var(--note-resting-link);
+		--link-shadow: var(--note-resting-link-shadow);
+		text-decoration-line: none;
 	}
 
 	/* NoteTitle defaults live in `@layer components` so `[data-title-bar]`
 	   overrides always win deterministically without `@layer utilities` fights. */
 	[data-slot="note-title"] {
 		text-wrap: balance;
+		hyphens: auto;
 	}
 
 	[data-slot="note-title-row"] {
@@ -362,21 +502,21 @@
 		box-shadow: 0 0 0 2px color-mix(in oklch, var(--link) 55%, transparent);
 	}
 
-	/* Single-line Presentation heading bar: owned by lego so presentation
-	   surfaces never override NoteTitle via deep descendant selectors. */
+	/* Presentation heading bar: owned by lego so presentation surfaces never
+	   override NoteTitle via deep descendant selectors. Single-line in Cards,
+	   Card Tails, folded Cover bars, and mid-morph; settled unfolded Covers
+	   let long compounds (e.g. German nouns) wrap cleanly up to 2 lines. */
 	[data-title-bar] [data-slot="note-title-row"] {
 		flex-wrap: nowrap;
-		max-height: 1lh;
-		overflow: hidden;
 		line-height: var(--note-title-leading, 1.25);
 		font-size: var(--note-title-size, 1.125rem);
 	}
 
 	[data-title-bar] [data-slot="note-title"] {
 		display: flex;
+		align-items: center;
 		max-width: 100%;
 		min-width: 0;
-		overflow: hidden;
 		font-size: inherit;
 		line-height: inherit;
 		font-weight: var(--note-title-weight, 580);
@@ -424,5 +564,27 @@
 				font-weight 200ms cubic-bezier(0.23, 1, 0.32, 1),
 				letter-spacing 200ms cubic-bezier(0.23, 1, 0.32, 1);
 		}
+	}
+
+	/* Placed after `[data-title-fold-transition]` so specificities strictly ascend. */
+	[data-note-surface="sheet"]:not([data-morphing])
+		[data-heading]:not([data-folded="true"])
+		[data-title-bar]
+		[data-slot="note-title"] {
+		text-wrap: balance;
+	}
+
+	[data-note-surface="sheet"]:not([data-morphing])
+		[data-heading]:not([data-folded="true"])
+		[data-title-bar]
+		[data-slot="note-title"]
+		> *:last-child {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		white-space: normal;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+		hyphens: auto;
 	}
 }

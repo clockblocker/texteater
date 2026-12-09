@@ -1,20 +1,13 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
-import {
-	Button,
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "lego";
+import { Button } from "lego";
 import {
 	DatabaseZapIcon,
 	EraserIcon,
 	PanelTopCloseIcon,
 	UserRoundXIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { usePendingAction } from "@/hooks/use-pending-action";
@@ -27,32 +20,41 @@ export function DataControls() {
 	const data = useDataControls();
 	const flags = useQuery(convexQuery(api.deploymentFlags.get, {}));
 	return (
-		<div className="flex flex-col gap-6">
-			<WorkspaceCard
+		<div className="flex flex-col gap-8">
+			<WorkspaceSection
 				canCloseAllSheets={canCloseAllSheets}
 				onCloseAllSheets={closeAllSheets}
 			/>
-			<DataCard admin={flags.data?.admin === true} {...data} />
+			<DataSection admin={flags.data?.admin === true} {...data} />
 		</div>
 	);
 }
 
-function WorkspaceCard({
+function WorkspaceSection({
 	canCloseAllSheets,
 	onCloseAllSheets,
 }: {
 	canCloseAllSheets: boolean;
 	onCloseAllSheets: () => void;
 }) {
+	const headingId = useId();
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Workspace</CardTitle>
-				<CardDescription>
+		<section
+			aria-labelledby={headingId}
+			className="flex flex-col gap-4 border-t border-hairline pt-6"
+		>
+			<div>
+				<h2
+					id={headingId}
+					className="text-[0.6875rem] leading-none font-semibold tracking-[0.08em] text-ink-faint uppercase select-none"
+				>
+					Workspace
+				</h2>
+				<p className="mt-1.5 text-sm leading-relaxed text-ink-muted text-pretty">
 					Return to the Library and discard the current Sheet layout.
-				</CardDescription>
-			</CardHeader>
-			<CardContent>
+				</p>
+			</div>
+			<div>
 				<Button
 					type="button"
 					variant="outline"
@@ -62,8 +64,8 @@ function WorkspaceCard({
 					<PanelTopCloseIcon data-icon="inline-start" />
 					Close all sheets
 				</Button>
-			</CardContent>
-		</Card>
+			</div>
+		</section>
 	);
 }
 
@@ -130,7 +132,7 @@ function useDataControls() {
 	};
 }
 
-function DataCard({
+function DataSection({
 	admin,
 	notice,
 	error,
@@ -154,12 +156,19 @@ function DataCard({
 	handleStripScrollAnalysis: () => Promise<void>;
 	handleClearSharedData: () => Promise<void>;
 }) {
+	const headingId = useId();
 	return (
-		<Card>
-			<CardHeader>
-				<CardTitle>Data</CardTitle>
-			</CardHeader>
-			<CardContent className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+		<section
+			aria-labelledby={headingId}
+			className="flex flex-col gap-4 border-t border-hairline pt-6"
+		>
+			<h2
+				id={headingId}
+				className="text-[0.6875rem] leading-none font-semibold tracking-[0.08em] text-ink-faint uppercase select-none"
+			>
+				Data
+			</h2>
+			<div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
 				<ConfirmDialog
 					trigger={
 						<Button
@@ -218,21 +227,17 @@ function DataCard({
 							: "Clear all data"}
 					</ConfirmDialog>
 				) : null}
-			</CardContent>
+			</div>
 			{notice ? (
-				<CardContent>
-					<p className="text-sm text-ink-muted" aria-live="polite">
-						{notice}
-					</p>
-				</CardContent>
+				<p className="text-sm text-ink-muted" aria-live="polite">
+					{notice}
+				</p>
 			) : null}
 			{error ? (
-				<CardContent>
-					<p className="text-sm text-destructive" role="alert">
-						{error}
-					</p>
-				</CardContent>
+				<p className="text-sm text-destructive" role="alert">
+					{error}
+				</p>
 			) : null}
-		</Card>
+		</section>
 	);
 }

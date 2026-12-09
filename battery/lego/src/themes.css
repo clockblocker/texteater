@@ -1,0 +1,531 @@
+/* ============================================================================
+   Readwise Reader + Things 3 Theme Quartet
+   1. Slate (`:root` / `.dark` / `[data-theme="slate"]`) — Things 3 cool charcoal
+   2. Ink (`[data-theme="ink"]`) — Readwise Reader warm literary dark
+   3. Crisp (`.light` / `[data-theme="crisp"]`) — Things 3 daylight paper
+   4. Paper (`[data-theme="paper"]`) — Readwise Reader warm sepia book paper
+
+   Every theme restates derived semantic roles so standalone nested frames
+   (playground previews, theme swatches) resolve cleanly inside any parent.
+   ============================================================================ */
+
+[data-theme="slate"],
+.dark,
+:root {
+	color-scheme: dark;
+
+	/* Reader typography defaults & calm motion curves. */
+	--reader-font-family: var(--font-serif);
+	--reader-font-size: 1.1875rem;
+	--reader-line-height: 1.72;
+	--reader-measure: 38rem;
+	--reader-tracking: 0em;
+	--ease-calm: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+	--radius: 0.75rem;
+
+	/* Surfaces (Things 3 cool slate charcoal, hue ~240° low chroma). */
+	--sidebar: oklch(22.5% 0.011 240);
+	--canvas: oklch(23.2% 0.011 240);
+	--paper: oklch(25.2% 0.011 240);
+	--paper-tail-far: oklch(26.2% 0.011 240);
+	--paper-tail-mid: oklch(27.0% 0.011 240);
+	--paper-tail: oklch(27.8% 0.012 240);
+	--paper-elevated: oklch(29.4% 0.013 240);
+	--raised: oklch(33.2% 0.015 240);
+	--scrim: oklch(14% 0.008 240);
+	--scrim-cover: oklch(14% 0.008 240 / 0.56);
+	--skeleton: oklch(31.5% 0.012 240);
+
+	/* Interactive surface washes & Readwise warm highlights. */
+	--surface-hover: oklch(1 0 0 / 0.055);
+	--surface-selected: oklch(68% 0.12 252 / 0.2);
+	--surface-sidebar-active: oklch(1 0 0 / 0.085);
+	--hl-bg: oklch(86% 0.12 85 / 0.16);
+	--hl-bg-hover: oklch(86% 0.12 85 / 0.22);
+	--hl-bg-active: oklch(86% 0.12 85 / 0.28);
+	--hl-accent-edge: oklch(82% 0.13 82 / 0.65);
+	--word-selected-bg: color-mix(in oklab, currentColor 11%, transparent);
+
+	/* Ink scale (WCAG AA >= 4.5:1 verified on --paper and --paper-elevated). */
+	--ink: oklch(93.4% 0.007 245);
+	--ink-soft: oklch(85.2% 0.012 245);
+	--ink-muted: oklch(72% 0.013 245);
+	--ink-placeholder: oklch(66% 0.013 245);
+	--ink-faint: oklch(58% 0.014 245);
+
+	/* Hairlines & borders (single real 1px border carries the rim; shadows never stack a second 1px ring). */
+	--hairline: oklch(1 0 0 / 0.075);
+	--line: oklch(35.5% 0.014 240);
+	--line-strong: oklch(48% 0.022 242);
+	--border-pill: oklch(1 0 0 / 0.12);
+	--border-card-rest: oklch(1 0 0 / 0.12);
+	--border-card-tail: oklch(1 0 0 / 0.09);
+	--border-card-tail-mid: oklch(1 0 0 / 0.075);
+	--border-card-tail-far: oklch(1 0 0 / 0.065);
+	--border-cover: oklch(1 0 0 / 0.1);
+
+	/* Crisp Things 3 dark elevation (no duplicate 0 0 0 1px shadow rings). */
+	--shadow-card:
+		0 2px 6px -1px oklch(0 0 0 / 0.36), 0 10px 28px -4px oklch(0 0 0 / 0.44);
+	--shadow-popover:
+		0 4px 12px -2px oklch(0 0 0 / 0.4), 0 14px 36px -6px oklch(0 0 0 / 0.52);
+	--shadow-deck-front:
+		0 2px 6px -1px oklch(0 0 0 / 0.42), 0 12px 30px -4px oklch(0 0 0 / 0.48);
+	--shadow-deck-tail:
+		0 2px 6px -1px oklch(0 0 0 / 0.3), 0 6px 18px -4px oklch(0 0 0 / 0.36);
+	--shadow-card-rest: var(--shadow-deck-front);
+	--shadow-card-lift:
+		0 4px 12px -2px oklch(0 0 0 / 0.46),
+		0 18px 42px -6px oklch(0 0 0 / 0.56);
+	--shadow-card-tail: var(--shadow-deck-tail);
+	--shadow-card-tail-mid:
+		0 2px 5px -1px oklch(0 0 0 / 0.24), 0 4px 14px -4px oklch(0 0 0 / 0.28);
+	--shadow-card-tail-far:
+		0 1px 4px -1px oklch(0 0 0 / 0.2), 0 3px 10px -3px oklch(0 0 0 / 0.24);
+	--shadow-cover: 0 -10px 32px -8px oklch(0 0 0 / 0.48);
+
+	/* Linguistic & accent primitives. */
+	--blue-600: oklch(72% 0.095 252);
+	--blue-500: oklch(79% 0.105 252);
+	--blue-400: oklch(86% 0.065 252);
+	--amber-500: oklch(80% 0.12 78);
+	--red-500: oklch(71% 0.145 22);
+	--rose-500: oklch(79% 0.095 16);
+	--violet-500: oklch(79% 0.095 302);
+	--green-500: oklch(79% 0.095 148);
+	--teal-500: oklch(79% 0.085 196);
+
+	--gender-feminine: var(--rose-500);
+	--gender-masculine: var(--violet-500);
+	--gender-neuter: var(--green-500);
+	--gender-common: var(--teal-500);
+
+	--word-unknown: var(--ink-soft);
+	--word-resolving: var(--ink-muted);
+	--word-known: var(--blue-500);
+	--word-shadow: var(--blue-600);
+	--link: var(--word-known);
+	--link-shadow: var(--word-shadow);
+	--selection: var(--surface-selected);
+	--selection-foreground: var(--ink);
+
+	/* Things scarce accents. */
+	--accent-amber: var(--amber-500);
+	--accent-coral: var(--red-500);
+	--accent-emerald: oklch(76% 0.115 154);
+	--accent-teal: var(--teal-500);
+
+	/* Primary UI control accent is split from `--link` so grammatical tone
+	   overrides on `--link` never bleed into control chrome. */
+	--primary: oklch(73% 0.125 252);
+	--primary-foreground: oklch(18% 0.015 245);
+
+	/* shadcn semantic mappings. */
+	--background: var(--canvas);
+	--foreground: var(--ink);
+	--card: var(--paper);
+	--card-foreground: var(--ink);
+	--popover: var(--paper-elevated);
+	--popover-foreground: var(--ink);
+	--secondary: var(--raised);
+	--secondary-foreground: var(--ink);
+	--muted: oklch(28% 0.012 240);
+	--muted-foreground: var(--ink-muted);
+	--accent: var(--raised);
+	--accent-foreground: var(--ink);
+	--destructive: var(--red-500);
+	--border: var(--line);
+	--input: var(--line);
+	--ring: var(--primary);
+	--chart-1: var(--blue-500);
+	--chart-2: var(--green-500);
+	--chart-3: var(--amber-500);
+	--chart-4: var(--rose-500);
+	--chart-5: var(--violet-500);
+	--sidebar-foreground: var(--ink);
+	--sidebar-primary: var(--primary);
+	--sidebar-primary-foreground: var(--primary-foreground);
+	--sidebar-accent: var(--surface-sidebar-active);
+	--sidebar-accent-foreground: var(--ink);
+	--sidebar-border: var(--hairline);
+	--sidebar-ring: var(--primary);
+}
+
+[data-theme="ink"] {
+	color-scheme: dark;
+
+	/* Surfaces (Readwise Reader warm literary dark, hue ~68°). */
+	--sidebar: oklch(17.8% 0.004 68);
+	--canvas: oklch(19.0% 0.004 68);
+	--paper: oklch(20.6% 0.004 68);
+	--paper-tail-far: oklch(22.0% 0.004 68);
+	--paper-tail-mid: oklch(22.9% 0.004 68);
+	--paper-tail: oklch(23.8% 0.005 68);
+	--paper-elevated: oklch(24.8% 0.005 68);
+	--raised: oklch(28.5% 0.006 68);
+	--scrim: oklch(10% 0.004 68);
+	--scrim-cover: oklch(10% 0.004 68 / 0.62);
+	--skeleton: oklch(27% 0.006 70);
+
+	--surface-hover: oklch(91% 0.01 82 / 0.055);
+	--surface-selected: oklch(72% 0.105 248 / 0.19);
+	--surface-sidebar-active: oklch(91% 0.01 82 / 0.08);
+	--hl-bg: oklch(86% 0.13 84 / 0.17);
+	--hl-bg-hover: oklch(86% 0.13 84 / 0.24);
+	--hl-bg-active: oklch(86% 0.13 84 / 0.3);
+	--hl-accent-edge: oklch(82% 0.14 82 / 0.7);
+	--word-selected-bg: color-mix(in oklab, currentColor 11%, transparent);
+
+	/* Warm parchment inks. */
+	--ink: oklch(90.8% 0.01 82);
+	--ink-soft: oklch(84.0% 0.012 80);
+	--ink-muted: oklch(69% 0.012 78);
+	--ink-placeholder: oklch(63% 0.012 76);
+	--ink-faint: oklch(54% 0.012 74);
+
+	--hairline: oklch(91% 0.01 82 / 0.09);
+	--line: oklch(31.5% 0.008 72);
+	--line-strong: oklch(44% 0.014 75);
+	--border-pill: oklch(91% 0.01 82 / 0.13);
+	--border-card-rest: oklch(91% 0.01 82 / 0.12);
+	--border-card-tail: oklch(91% 0.01 82 / 0.09);
+	--border-card-tail-mid: oklch(91% 0.01 82 / 0.075);
+	--border-card-tail-far: oklch(91% 0.01 82 / 0.065);
+	--border-cover: oklch(91% 0.01 82 / 0.1);
+
+	--shadow-card:
+		0 2px 6px -1px oklch(0 0 0 / 0.42), 0 10px 28px -4px oklch(0 0 0 / 0.52);
+	--shadow-popover:
+		0 4px 12px -2px oklch(0 0 0 / 0.48), 0 14px 36px -6px oklch(0 0 0 / 0.6);
+	--shadow-deck-front:
+		0 2px 6px -1px oklch(0 0 0 / 0.48), 0 12px 30px -4px oklch(0 0 0 / 0.56);
+	--shadow-deck-tail:
+		0 2px 6px -1px oklch(0 0 0 / 0.34), 0 6px 18px -4px oklch(0 0 0 / 0.42);
+	--shadow-card-rest: var(--shadow-deck-front);
+	--shadow-card-lift:
+		0 4px 12px -2px oklch(0 0 0 / 0.52),
+		0 18px 42px -6px oklch(0 0 0 / 0.64);
+	--shadow-card-tail: var(--shadow-deck-tail);
+	--shadow-card-tail-mid:
+		0 2px 5px -1px oklch(0 0 0 / 0.28), 0 4px 14px -4px oklch(0 0 0 / 0.34);
+	--shadow-card-tail-far:
+		0 1px 4px -1px oklch(0 0 0 / 0.24), 0 3px 10px -3px oklch(0 0 0 / 0.28);
+	--shadow-cover: 0 -10px 32px -8px oklch(0 0 0 / 0.58);
+
+	--blue-600: oklch(71% 0.085 248);
+	--blue-500: oklch(78% 0.095 248);
+	--blue-400: oklch(85% 0.06 248);
+	--amber-500: oklch(81% 0.125 80);
+	--red-500: oklch(72% 0.14 24);
+	--rose-500: oklch(78% 0.092 18);
+	--violet-500: oklch(78% 0.09 300);
+	--green-500: oklch(78% 0.09 148);
+	--teal-500: oklch(78% 0.082 194);
+
+	--gender-feminine: var(--rose-500);
+	--gender-masculine: var(--violet-500);
+	--gender-neuter: var(--green-500);
+	--gender-common: var(--teal-500);
+
+	--word-unknown: var(--ink-soft);
+	--word-resolving: var(--ink-muted);
+	--word-known: var(--blue-500);
+	--word-shadow: var(--blue-600);
+	--link: var(--word-known);
+	--link-shadow: var(--word-shadow);
+	--selection: var(--surface-selected);
+	--selection-foreground: var(--ink);
+
+	--accent-amber: var(--amber-500);
+	--accent-coral: var(--red-500);
+	--accent-emerald: oklch(76% 0.11 154);
+	--accent-teal: var(--teal-500);
+
+	--primary: oklch(74% 0.115 248);
+	--primary-foreground: oklch(16% 0.01 68);
+
+	--background: var(--canvas);
+	--foreground: var(--ink);
+	--card: var(--paper);
+	--card-foreground: var(--ink);
+	--popover: var(--paper-elevated);
+	--popover-foreground: var(--ink);
+	--secondary: var(--raised);
+	--secondary-foreground: var(--ink);
+	--muted: oklch(23.5% 0.006 68);
+	--muted-foreground: var(--ink-muted);
+	--accent: var(--raised);
+	--accent-foreground: var(--ink);
+	--destructive: var(--red-500);
+	--border: var(--line);
+	--input: var(--line);
+	--ring: var(--primary);
+	--chart-1: var(--blue-500);
+	--chart-2: var(--green-500);
+	--chart-3: var(--amber-500);
+	--chart-4: var(--rose-500);
+	--chart-5: var(--violet-500);
+	--sidebar-foreground: var(--ink);
+	--sidebar-primary: var(--primary);
+	--sidebar-primary-foreground: var(--primary-foreground);
+	--sidebar-accent: var(--surface-sidebar-active);
+	--sidebar-accent-foreground: var(--ink);
+	--sidebar-border: var(--hairline);
+	--sidebar-ring: var(--primary);
+}
+
+[data-theme="crisp"],
+.light {
+	color-scheme: light;
+
+	/* Surfaces (Things 3 crisp daylight). */
+	--sidebar: oklch(96.8% 0.004 250);
+	--canvas: oklch(97.1% 0.003 250);
+	--paper: oklch(99.4% 0.002 95);
+	--paper-tail-far: oklch(96.0% 0.004 250);
+	--paper-tail-mid: oklch(97.2% 0.003 250);
+	--paper-tail: oklch(98.3% 0.002 250);
+	--paper-elevated: oklch(100% 0 0);
+	--raised: oklch(94.2% 0.005 250);
+	--scrim: oklch(18% 0.012 245);
+	--scrim-cover: oklch(18% 0.012 245 / 0.2);
+	--skeleton: oklch(91.5% 0.006 250);
+
+	--surface-hover: oklch(0 0 0 / 0.04);
+	--surface-selected: oklch(90.5% 0.042 246);
+	--surface-sidebar-active: oklch(0 0 0 / 0.065);
+	--hl-bg: oklch(91% 0.115 88 / 0.38);
+	--hl-bg-hover: oklch(91% 0.115 88 / 0.54);
+	--hl-bg-active: oklch(90% 0.125 87 / 0.66);
+	--hl-accent-edge: oklch(74% 0.145 78 / 0.85);
+	--word-selected-bg: color-mix(in oklab, currentColor 9%, transparent);
+
+	/* Crisp slate inks (WCAG AA >= 4.5:1 verified on --paper and --paper-elevated). */
+	--ink: oklch(24.2% 0.012 248);
+	--ink-soft: oklch(34.5% 0.014 248);
+	--ink-muted: oklch(52% 0.014 248);
+	--ink-placeholder: oklch(53.5% 0.013 248);
+	--ink-faint: oklch(62% 0.012 248);
+
+	--hairline: oklch(0 0 0 / 0.07);
+	--line: oklch(88.5% 0.007 250);
+	--line-strong: oklch(75% 0.015 248);
+	--border-pill: oklch(0 0 0 / 0.11);
+	--border-card-rest: oklch(0 0 0 / 0.1);
+	--border-card-tail: oklch(0 0 0 / 0.085);
+	--border-card-tail-mid: oklch(0 0 0 / 0.075);
+	--border-card-tail-far: oklch(0 0 0 / 0.065);
+	--border-cover: oklch(0 0 0 / 0.09);
+
+	/* Crisp Things 3 light elevation (no duplicate 0 0 0 1px shadow rings). */
+	--shadow-card:
+		0 2px 6px oklch(0 0 0 / 0.05), 0 10px 26px -4px oklch(0 0 0 / 0.08);
+	--shadow-popover:
+		0 4px 12px oklch(0 0 0 / 0.06), 0 14px 32px -4px oklch(0 0 0 / 0.11);
+	--shadow-deck-front:
+		0 2px 8px oklch(0 0 0 / 0.05), 0 12px 28px -4px oklch(0 0 0 / 0.09);
+	--shadow-deck-tail:
+		0 1px 4px oklch(0 0 0 / 0.04), 0 6px 16px -4px oklch(0 0 0 / 0.06);
+	--shadow-card-rest: var(--shadow-deck-front);
+	--shadow-card-lift:
+		0 6px 16px oklch(0 0 0 / 0.07), 0 18px 40px -6px oklch(0 0 0 / 0.13);
+	--shadow-card-tail: var(--shadow-deck-tail);
+	--shadow-card-tail-mid:
+		0 1px 3px oklch(0 0 0 / 0.035), 0 4px 12px -4px oklch(0 0 0 / 0.05);
+	--shadow-card-tail-far:
+		0 1px 2px oklch(0 0 0 / 0.03), 0 3px 8px -3px oklch(0 0 0 / 0.04);
+	--shadow-cover: 0 -8px 28px -6px oklch(0 0 0 / 0.1);
+
+	/* Surgical Things Blue + AA-calibrated gender & status accents. */
+	--blue-600: oklch(54% 0.135 256);
+	--blue-500: oklch(48% 0.155 256);
+	--blue-400: oklch(42% 0.15 256);
+	--amber-500: oklch(52% 0.145 75);
+	--red-500: oklch(50% 0.185 24);
+	--rose-500: oklch(48% 0.145 15);
+	--violet-500: oklch(47% 0.145 296);
+	--green-500: oklch(46% 0.115 152);
+	--teal-500: oklch(46% 0.085 196);
+
+	--gender-feminine: var(--rose-500);
+	--gender-masculine: var(--violet-500);
+	--gender-neuter: var(--green-500);
+	--gender-common: var(--teal-500);
+
+	--word-unknown: var(--ink-soft);
+	--word-resolving: var(--ink-muted);
+	--word-known: var(--blue-500);
+	--word-shadow: var(--blue-600);
+	--link: var(--word-known);
+	--link-shadow: var(--word-shadow);
+	--selection: var(--surface-selected);
+	--selection-foreground: var(--ink);
+
+	--accent-amber: oklch(64% 0.16 74);
+	--accent-coral: oklch(56% 0.19 22);
+	--accent-emerald: oklch(52% 0.14 156);
+	--accent-teal: oklch(52% 0.1 198);
+
+	--primary: oklch(51% 0.165 256);
+	--primary-foreground: oklch(99% 0.003 256);
+
+	--background: var(--canvas);
+	--foreground: var(--ink);
+	--card: var(--paper);
+	--card-foreground: var(--ink);
+	--popover: var(--paper-elevated);
+	--popover-foreground: var(--ink);
+	--secondary: var(--raised);
+	--secondary-foreground: var(--ink);
+	--muted: oklch(94.8% 0.005 250);
+	--muted-foreground: var(--ink-muted);
+	--accent: var(--raised);
+	--accent-foreground: var(--ink);
+	--destructive: var(--red-500);
+	--border: var(--line);
+	--input: var(--line);
+	--ring: var(--primary);
+	--chart-1: var(--blue-500);
+	--chart-2: var(--green-500);
+	--chart-3: var(--amber-500);
+	--chart-4: var(--rose-500);
+	--chart-5: var(--violet-500);
+	--sidebar-foreground: var(--ink);
+	--sidebar-primary: var(--primary);
+	--sidebar-primary-foreground: var(--primary-foreground);
+	--sidebar-accent: var(--surface-sidebar-active);
+	--sidebar-accent-foreground: var(--ink);
+	--sidebar-border: var(--hairline);
+	--sidebar-ring: var(--primary);
+}
+
+[data-theme="paper"] {
+	color-scheme: light;
+
+	/* Surfaces (Readwise Reader warm sepia book paper, hue ~84°). */
+	--sidebar: oklch(92.4% 0.02 84);
+	--canvas: oklch(93.3% 0.019 84);
+	--paper: oklch(96.2% 0.015 85);
+	--paper-tail-far: oklch(92.5% 0.02 84);
+	--paper-tail-mid: oklch(93.8% 0.018 84);
+	--paper-tail: oklch(95.0% 0.016 85);
+	--paper-elevated: oklch(98.2% 0.01 85);
+	--raised: oklch(90.5% 0.022 83);
+	--scrim: oklch(20% 0.015 72);
+	--scrim-cover: oklch(20% 0.015 72 / 0.22);
+	--skeleton: oklch(88.5% 0.02 83);
+
+	--surface-hover: oklch(27% 0.018 72 / 0.05);
+	--surface-selected: oklch(86.5% 0.042 244);
+	--surface-sidebar-active: oklch(27% 0.018 72 / 0.08);
+	--hl-bg: oklch(88% 0.135 84 / 0.42);
+	--hl-bg-hover: oklch(88% 0.135 84 / 0.58);
+	--hl-bg-active: oklch(87% 0.145 83 / 0.72);
+	--hl-accent-edge: oklch(68% 0.14 75 / 0.85);
+	--word-selected-bg: color-mix(in oklab, currentColor 9%, transparent);
+
+	/* Archival sepia inks. */
+	--ink: oklch(26.8% 0.018 72);
+	--ink-soft: oklch(35.5% 0.02 72);
+	--ink-muted: oklch(50.5% 0.021 72);
+	--ink-placeholder: oklch(52% 0.02 72);
+	--ink-faint: oklch(61% 0.019 74);
+
+	--hairline: oklch(27% 0.018 72 / 0.1);
+	--line: oklch(84.5% 0.022 82);
+	--line-strong: oklch(71% 0.028 78);
+	--border-pill: oklch(27% 0.018 72 / 0.14);
+	--border-card-rest: oklch(27% 0.018 72 / 0.12);
+	--border-card-tail: oklch(27% 0.018 72 / 0.1);
+	--border-card-tail-mid: oklch(27% 0.018 72 / 0.085);
+	--border-card-tail-far: oklch(27% 0.018 72 / 0.075);
+	--border-cover: oklch(27% 0.018 72 / 0.11);
+
+	--shadow-card:
+		0 2px 6px oklch(27% 0.02 72 / 0.06),
+		0 10px 26px -4px oklch(27% 0.02 72 / 0.1);
+	--shadow-popover:
+		0 4px 12px oklch(27% 0.02 72 / 0.07),
+		0 14px 32px -4px oklch(27% 0.02 72 / 0.13);
+	--shadow-deck-front:
+		0 2px 8px oklch(27% 0.02 72 / 0.06),
+		0 12px 28px -4px oklch(27% 0.02 72 / 0.11);
+	--shadow-deck-tail:
+		0 1px 4px oklch(27% 0.02 72 / 0.05),
+		0 6px 16px -4px oklch(27% 0.02 72 / 0.075);
+	--shadow-card-rest: var(--shadow-deck-front);
+	--shadow-card-lift:
+		0 6px 16px oklch(27% 0.02 72 / 0.085),
+		0 18px 40px -6px oklch(27% 0.02 72 / 0.15);
+	--shadow-card-tail: var(--shadow-deck-tail);
+	--shadow-card-tail-mid:
+		0 1px 3px oklch(27% 0.02 72 / 0.04),
+		0 4px 12px -4px oklch(27% 0.02 72 / 0.06);
+	--shadow-card-tail-far:
+		0 1px 2px oklch(27% 0.02 72 / 0.035),
+		0 3px 8px -3px oklch(27% 0.02 72 / 0.05);
+	--shadow-cover: 0 -8px 28px -6px oklch(27% 0.02 72 / 0.12);
+
+	/* Warm archival inks. */
+	--blue-600: oklch(50% 0.115 248);
+	--blue-500: oklch(44% 0.13 248);
+	--blue-400: oklch(38% 0.13 248);
+	--amber-500: oklch(50% 0.135 72);
+	--red-500: oklch(48% 0.17 24);
+	--rose-500: oklch(45% 0.135 16);
+	--violet-500: oklch(44% 0.13 296);
+	--green-500: oklch(43% 0.11 150);
+	--teal-500: oklch(43% 0.08 194);
+
+	--gender-feminine: var(--rose-500);
+	--gender-masculine: var(--violet-500);
+	--gender-neuter: var(--green-500);
+	--gender-common: var(--teal-500);
+
+	--word-unknown: var(--ink-soft);
+	--word-resolving: var(--ink-muted);
+	--word-known: var(--blue-500);
+	--word-shadow: var(--blue-600);
+	--link: var(--word-known);
+	--link-shadow: var(--word-shadow);
+	--selection: var(--surface-selected);
+	--selection-foreground: var(--ink);
+
+	--accent-amber: oklch(60% 0.15 72);
+	--accent-coral: oklch(53% 0.175 24);
+	--accent-emerald: oklch(49% 0.125 154);
+	--accent-teal: oklch(48% 0.095 196);
+
+	--primary: oklch(46% 0.135 248);
+	--primary-foreground: oklch(98% 0.008 85);
+
+	--background: var(--canvas);
+	--foreground: var(--ink);
+	--card: var(--paper);
+	--card-foreground: var(--ink);
+	--popover: var(--paper-elevated);
+	--popover-foreground: var(--ink);
+	--secondary: var(--raised);
+	--secondary-foreground: var(--ink);
+	--muted: oklch(91.5% 0.02 84);
+	--muted-foreground: var(--ink-muted);
+	--accent: var(--raised);
+	--accent-foreground: var(--ink);
+	--destructive: var(--red-500);
+	--border: var(--line);
+	--input: var(--line);
+	--ring: var(--primary);
+	--chart-1: var(--blue-500);
+	--chart-2: var(--green-500);
+	--chart-3: var(--amber-500);
+	--chart-4: var(--rose-500);
+	--chart-5: var(--violet-500);
+	--sidebar-foreground: var(--ink);
+	--sidebar-primary: var(--primary);
+	--sidebar-primary-foreground: var(--primary-foreground);
+	--sidebar-accent: var(--surface-sidebar-active);
+	--sidebar-accent-foreground: var(--ink);
+	--sidebar-border: var(--hairline);
+	--sidebar-ring: var(--primary);
+}

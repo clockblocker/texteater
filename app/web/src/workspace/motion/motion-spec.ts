@@ -416,3 +416,20 @@ export const TEAR_CATCH_UP = spring(900, 55);
 export const SENTENCE_MENU = spring(560, 48);
 export const SENTENCE_MENU_EXIT = tween(110);
 export const SENTENCE_REDUCED = tween(110);
+
+/* ----------------------------------------------------- workspace rails */
+
+/**
+ * Collapsible Workspace Rails (Left Sidebar & Desktop Right Inspector) and the
+ * narrow-viewport sidebar drawer:
+ * - Docked rail toggle rides a 220 ms `EASE_OUT` glide with zero overshoot so
+ *   repeated keyboard toggles stay calm and immediate.
+ * - Narrow drawer enters in 240 ms and exits asymmetrically faster in 180 ms
+ *   alongside a 180 ms scrim fade.
+ * - Reduced motion replaces translation/width motion with a 100 ms opacity fade.
+ */
+export const RAIL_TOGGLE = tween(220);
+export const DRAWER_ENTER = tween(240);
+export const DRAWER_EXIT = tween(180);
+export const DRAWER_SCRIM = tween(180);
+export const RAIL_REDUCED = tween(100);

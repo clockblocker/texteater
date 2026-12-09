@@ -392,7 +392,7 @@ test("before the Session's first result, the Reading step is laid out by the cli
 	expect(markup).toContain('aria-label="Loading headword"');
 	expect(markup).toContain('aria-label="Loading icon"');
 	expect(markup).toMatch(
-		/<section[^>]*aria-busy="true"[^>]*>(?:(?!<\/section>).)*?>In context<\/h2>/,
+		/<section[^>]*aria-busy="true"[^>]*>(?:(?!<\/section>).)*?>Your contexts<\/h2>/,
 	);
 	// The route is named where the stored Note names it: in its tags.
 	expect(markup).toContain("<span>Noun</span>");
@@ -627,10 +627,10 @@ test("the resolving Reading Note is the real Reading Note with bones for what ha
 	expect(grammatical).not.toContain("word-sheen");
 	expect(grammatical).toContain('aria-label="Loading icon"');
 	expect(grammatical).not.toContain("open its Lemma");
-	expect(grammatical).toContain(">Definition</h2>");
-	expect(grammatical).toContain(">Translations</h2>");
+	expect(grammatical).toContain('aria-label="Definition"');
+	expect(grammatical).toContain('aria-label="Translations"');
 	expect(grammatical).toMatch(
-		/<section[^>]*aria-busy="true"[^>]*>(?:(?!<\/section>).)*?>Translations<\/h2>/,
+		/<section[^>]*aria-label="Translations"[^>]*aria-busy="true"/,
 	);
 	expect(grammatical).toMatch(
 		/<span data-slot="reader-plain-segment"[^>]*>Die <\/span><button data-slot="reader-segment"[^>]*>Banken<\/button><span data-slot="reader-plain-segment"[^>]*>\.<\/span>/,

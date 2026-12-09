@@ -122,6 +122,20 @@ function resolveHeadingHeightRem(
 		: headingRowRem(form, folded);
 }
 
+function resolveChromeControls(
+	chrome: {
+		readonly back: HeadingControl | null;
+		readonly clear: HeadingControl | null;
+		readonly dock?: HeadingControl | null;
+	} | null,
+) {
+	return {
+		back: chrome?.back ?? null,
+		clear: chrome?.clear ?? null,
+		dock: chrome?.dock ?? null,
+	};
+}
+
 /**
  * What a Presentation's box holds, in one of its forms (tf-demo ADR 0006):
  * ONE persistent Heading row and ONE Body scroller inside a single declarative
@@ -156,10 +170,11 @@ export function PresentationContent({
 	readonly heading: ReactNode | SplitHeading;
 	/** Every other Block, as `form` shows them. */
 	readonly body: ReactNode;
-	/** A Cover's ← and ×, drawn in its Heading. */
+	/** A Cover's ←, ×, and optional desktop Dock, drawn in its Heading. */
 	readonly chrome?: {
 		readonly back: HeadingControl | null;
 		readonly clear: HeadingControl | null;
+		readonly dock?: HeadingControl | null;
 	} | null;
 	/** The Heading row is the Cover's lift handle right now. */
 	readonly grab?: boolean;
@@ -213,6 +228,7 @@ export function PresentationContent({
 		(morph !== undefined && progress > 0 && progress < 1);
 	const foldTransition =
 		form === "cover" && morph === undefined && !isMorphing;
+	const controls = resolveChromeControls(chrome);
 	const headingElement =
 		face !== null ? (
 			<PresentationHeading
@@ -223,8 +239,9 @@ export function PresentationContent({
 				foldTransition={foldTransition}
 				resting={layout.resting}
 				chromeActive={chromeActive}
-				back={chrome?.back ?? null}
-				clear={chrome?.clear ?? null}
+				back={controls.back}
+				clear={controls.clear}
+				dock={controls.dock}
 			>
 				{headingNode}
 			</PresentationHeading>

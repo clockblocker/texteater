@@ -50,7 +50,11 @@ export function readingSourceContextsRenderer(
 		const lemmaKind = noteData.reading.lemma.kind;
 		if (noteData.pending?.sourceContexts) {
 			return (
-				<NoteSection label="In context" aria-busy="true">
+				<NoteSection
+					label="Your contexts"
+					data-block-kind="source-contexts"
+					aria-busy="true"
+				>
 					<NoteQuoteSkeleton />
 				</NoteSection>
 			);
@@ -67,7 +71,10 @@ export function readingSourceContextsRenderer(
 		);
 
 		return (
-			<NoteSection label="In context">
+			<NoteSection
+				label="Your contexts"
+				data-block-kind="source-contexts"
+			>
 				{encounterSummaryLine ? (
 					<NoteAside
 						as="p"

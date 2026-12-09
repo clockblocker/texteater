@@ -102,6 +102,8 @@ export type CompassProps<S> = {
 	 * change that comes from outside, such as the browser's Back.
 	 */
 	cancelGestureRef?: RefObject<(() => void) | null>;
+	/** Optional desktop action to dock an open Cover into an external Inspector rail. */
+	onDockCover?: (paneId: string, sheetId: string, subject: S) => void;
 };
 
 export function Compass<S>(props: CompassProps<S>) {
@@ -126,6 +128,7 @@ function CompassRuntime<S>({
 	zonesShown = false,
 	sweeps = true,
 	cancelGestureRef,
+	onDockCover,
 }: CompassProps<S>) {
 	const {
 		OPEN_SCALE,
@@ -452,6 +455,20 @@ function CompassRuntime<S>({
 											onPress: () =>
 												commands.clearCovers(pane.id),
 										}
+							}
+							dock={
+								!sheet.ground && onDockCover
+									? {
+											label: "Dock to inspector",
+											enabled: live,
+											onPress: () =>
+												onDockCover(
+													pane.id,
+													sheet.sheetId,
+													card.subject,
+												),
+										}
+									: null
 							}
 							keys={
 								sheet.ground || !grabs

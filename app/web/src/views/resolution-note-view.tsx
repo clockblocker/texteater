@@ -1,11 +1,10 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMutation as useConvexMutation } from "convex/react";
-import { Button, DensityScope } from "lego";
+import { Button, NoteFrame } from "lego";
 import { useEffect } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import {
-	CARD_BODY_UNDER_HEADING,
 	ResolvingReadingHeading,
 	resolvingAttestationCaption,
 	resolvingAttestationNoteParts,
@@ -221,41 +220,36 @@ function ResolutionFailure({
 	);
 	if (part === "heading") return heading;
 	return (
-		<DensityScope
-			density={presentation === "Card" ? "compact" : "comfortable"}
+		<NoteFrame
+			mode={presentation === "Card" ? "card" : "sheet"}
+			underHeading={part !== null}
+			frameAs={part === null ? "article" : "div"}
+			frameClassName="flex flex-col gap-3"
 			data-note-presentation={presentation}
-			className="min-h-full bg-paper text-base text-ink compact:text-sm"
 		>
-			<div
-				className={`mx-auto flex w-full max-w-note flex-col gap-3 px-note-gutter pt-note-top pb-note-top compact:p-3.5 ${part === null ? "" : CARD_BODY_UNDER_HEADING}`}
-			>
-				{part === null ? heading : null}
-				{lifecycle.state === "Terminal" &&
-				lifecycle.outcome === "PermanentFailure" ? (
-					<div className="flex flex-col items-start gap-3">
-						<p className="text-sm text-destructive" role="alert">
-							{lifecycle.message}
-						</p>
-						<p className="text-xs text-ink-muted">
-							Diagnostic reference: {lifecycle.diagnosticId}
-						</p>
-						{onRetry ? (
-							<Button
-								type="button"
-								onClick={() => void onRetry()}
-							>
-								Retry resolution
-							</Button>
-						) : null}
-					</div>
-				) : (
-					<p className="text-sm text-ink-muted" role="status">
-						{note.unit
-							? "This unit could not be resolved."
-							: "This Segment could not be resolved."}
+			{part === null ? heading : null}
+			{lifecycle.state === "Terminal" &&
+			lifecycle.outcome === "PermanentFailure" ? (
+				<div className="flex flex-col items-start gap-3">
+					<p className="text-sm text-destructive" role="alert">
+						{lifecycle.message}
 					</p>
-				)}
-			</div>
-		</DensityScope>
+					<p className="text-xs text-ink-muted">
+						Diagnostic reference: {lifecycle.diagnosticId}
+					</p>
+					{onRetry ? (
+						<Button type="button" onClick={() => void onRetry()}>
+							Retry resolution
+						</Button>
+					) : null}
+				</div>
+			) : (
+				<p className="text-sm text-ink-muted" role="status">
+					{note.unit
+						? "This unit could not be resolved."
+						: "This Segment could not be resolved."}
+				</p>
+			)}
+		</NoteFrame>
 	);
 }

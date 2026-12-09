@@ -73,8 +73,9 @@ History API with no router dependency.
 This supersedes:
 
 - [web ADR 0003]'s earlier single-URL model so the Address survives reloads
-  and wins over stored workspace state. The workspace still owns navigation,
-  has no Navigation Anchor, has no sidebar, and starts at the Library.
+  and wins over stored workspace state. The workspace still owns navigation
+  through Compass, has no Navigation Anchor, keeps flanking rails out of the
+  Address, and starts at the Library.
 - [web ADR 0008]'s no-forward-history rule so browser Forward follows the
   Address while the app itself keeps no Forward button and ← stays the back
   control.

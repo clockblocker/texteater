@@ -102,8 +102,8 @@
 	animation: note-arrive 180ms ease-out both;
 }
 
-/* Staggered, restrained arrival for Encyclopedia context beats (subject -> body -> aside). */
-@keyframes encyclopedia-settle {
+/* Staggered, restrained arrival for editorial context beats (subject -> body -> aside). */
+@keyframes context-settle {
 	from {
 		opacity: 0;
 		transform: translateY(3px);
@@ -113,13 +113,13 @@
 		transform: none;
 	}
 }
-.encyclopedia-beat {
-	animation: encyclopedia-settle 170ms cubic-bezier(0.23, 1, 0.32, 1) both;
+.context-beat {
+	animation: context-settle 170ms cubic-bezier(0.23, 1, 0.32, 1) both;
 }
-.encyclopedia-beat-2 {
+.context-beat-2 {
 	animation-delay: 35ms;
 }
-.encyclopedia-beat-3 {
+.context-beat-3 {
 	animation-delay: 70ms;
 }
 
@@ -209,111 +209,18 @@
 	-webkit-user-select: text;
 }
 
-/* Contextual selection translation gloss: tight shadow calibrated so nearby
-   reading prose stays bright, and a quiet pinned highlight mirroring
-   `--selection` while the gloss is open. */
-:root {
-	--shadow-gloss:
-		inset 0 1px 0 oklch(1 0 0 / 0.07), 0 8px 20px -4px oklch(0 0 0 / 0.44),
-		0 2px 6px oklch(0 0 0 / 0.28);
+/* Contextual glosses, floating pills, and timed transcript cue surfaces:
+   derived purely from Lego's 4-theme quartet tokens (`crisp`, `paper`,
+   `slate`, `ink`) so every theme stays visually coherent. */
+:root,
+[data-theme] {
+	--shadow-gloss: var(--shadow-popover);
 
-	/* Encyclopedia context card: Disco Elysium Intellect cerulean + rare archival gold (dark). */
-	--encyclopedia-accent: oklch(0.73 0.115 224);
-	--encyclopedia-failure: oklch(0.68 0.12 24);
-	--encyclopedia-rare: oklch(0.81 0.13 80);
-	--encyclopedia-surface: color-mix(
-		in oklab,
-		var(--encyclopedia-accent) 13%,
-		transparent
-	);
-	--encyclopedia-border: color-mix(
-		in oklab,
-		var(--encyclopedia-accent) 28%,
-		var(--border-card-rest)
-	);
-	--encyclopedia-rare-surface: color-mix(
-		in oklab,
-		var(--encyclopedia-rare) 14%,
-		transparent
-	);
-	--encyclopedia-rare-border: color-mix(
-		in oklab,
-		var(--encyclopedia-rare) 32%,
-		var(--border-card-rest)
-	);
-	--shadow-gloss-rare:
-		inset 0 1px 0
-		color-mix(in oklab, var(--encyclopedia-rare) 28%, transparent),
-		0 8px 20px -4px oklch(0 0 0 / 0.44), 0 2px 6px oklch(0 0 0 / 0.28);
-
-	/* Timed transcript cue surfaces & active-playback hierarchy (dark). */
-	--cue-playing-bg: color-mix(in oklab, var(--primary) 13%, var(--paper));
+	/* Timed transcript cue surfaces & active-playback hierarchy. */
+	--cue-playing-bg: color-mix(in oklab, var(--primary) 11%, var(--paper));
 	--cue-playing-selection: color-mix(
 		in oklab,
-		var(--primary) 34%,
-		var(--paper)
-	);
-	--cue-hover-bg: color-mix(in oklab, var(--ink) 3.5%, transparent);
-	--cue-charge-bg: color-mix(in oklab, var(--ink) 6%, transparent);
-	--cue-seek-hover-bg: color-mix(in oklab, var(--ink) 8%, transparent);
-	--cue-seek-active-hover-bg: color-mix(
-		in oklab,
-		var(--primary) 16%,
-		transparent
-	);
-
-	/* Quiet in-place lifted sentence & compact action capsule (dark — zero scrim). */
-	--cue-lifted-bg: oklch(28.2% 0.017 256.8);
-	--cue-lifted-playing-bg: color-mix(
-		in oklab,
-		var(--primary) 16%,
-		oklch(28.2% 0.017 256.8)
-	);
-	--shadow-lift-inline:
-		inset 0 1px 0 oklch(1 0 0 / 0.09), 0 0 0 1px oklch(1 0 0 / 0.11),
-		0 4px 14px -4px oklch(0 0 0 / 0.34), 0 1px 3px oklch(0 0 0 / 0.22);
-}
-
-.light {
-	--shadow-gloss:
-		0 6px 18px -4px oklch(20% 0.02 257 / 0.14),
-		0 2px 6px oklch(20% 0.02 257 / 0.08);
-
-	/* Encyclopedia context card: Disco Elysium Intellect cerulean + rare archival gold (light). */
-	--encyclopedia-accent: oklch(0.47 0.13 230);
-	--encyclopedia-failure: oklch(0.5 0.15 24);
-	--encyclopedia-rare: oklch(0.51 0.145 72);
-	--encyclopedia-surface: color-mix(
-		in oklab,
-		var(--encyclopedia-accent) 10%,
-		transparent
-	);
-	--encyclopedia-border: color-mix(
-		in oklab,
-		var(--encyclopedia-accent) 24%,
-		var(--border-card-rest)
-	);
-	--encyclopedia-rare-surface: color-mix(
-		in oklab,
-		var(--encyclopedia-rare) 11%,
-		transparent
-	);
-	--encyclopedia-rare-border: color-mix(
-		in oklab,
-		var(--encyclopedia-rare) 28%,
-		var(--border-card-rest)
-	);
-	--shadow-gloss-rare:
-		inset 0 1px 0
-		color-mix(in oklab, var(--encyclopedia-rare) 22%, transparent),
-		0 6px 18px -4px oklch(20% 0.02 257 / 0.14),
-		0 2px 6px oklch(20% 0.02 257 / 0.08);
-
-	/* Timed transcript cue surfaces & active-playback hierarchy (light). */
-	--cue-playing-bg: color-mix(in oklab, var(--primary) 9.5%, var(--paper));
-	--cue-playing-selection: color-mix(
-		in oklab,
-		var(--primary) 24%,
+		var(--primary) 28%,
 		var(--paper)
 	);
 	--cue-hover-bg: color-mix(in oklab, var(--ink) 3.5%, transparent);
@@ -321,29 +228,24 @@
 	--cue-seek-hover-bg: color-mix(in oklab, var(--ink) 7.5%, transparent);
 	--cue-seek-active-hover-bg: color-mix(
 		in oklab,
-		var(--primary) 13%,
+		var(--primary) 14%,
 		transparent
 	);
 
-	/* Quiet in-place lifted sentence & compact action capsule (light — zero scrim). */
-	--cue-lifted-bg: oklch(100% 0 0);
+	/* Quiet in-place lifted sentence & compact action capsule (zero scrim). */
+	--cue-lifted-bg: var(--paper-elevated);
 	--cue-lifted-playing-bg: color-mix(
 		in oklab,
-		var(--primary) 11%,
-		oklch(100% 0 0)
+		var(--primary) 13%,
+		var(--paper-elevated)
 	);
-	--shadow-lift-inline:
-		inset 0 1px 0 oklch(1 0 0 / 0.9), 0 0 0 1px oklch(0 0 0 / 0.08),
-		0 4px 14px -4px oklch(20% 0.02 256.8 / 0.11),
-		0 1px 3px oklch(20% 0.02 256.8 / 0.06);
+	--shadow-lift-inline: 0 0 0 1px var(--border-card-rest), var(--shadow-card);
 }
 
 @media (prefers-contrast: more) {
-	:root {
-		--shadow-lift-inline: 0 0 0 1px oklch(1 0 0 / 0.34);
-	}
-	.light {
-		--shadow-lift-inline: 0 0 0 1px oklch(0 0 0 / 0.32);
+	:root,
+	[data-theme] {
+		--shadow-lift-inline: 0 0 0 1px var(--border-card-rest);
 	}
 }
 

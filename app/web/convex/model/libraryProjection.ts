@@ -30,6 +30,7 @@ export const codexEntryValidator = v.union(
 		channelTitle: v.optional(v.string()),
 		durationMs: v.optional(v.number()),
 		scrollCount: v.optional(v.number()),
+		doneScrolls: v.optional(v.number()),
 	}),
 	v.object({
 		kind: v.literal("Scroll"),

@@ -1,7 +1,7 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
-import { Button, Skeleton } from "lego";
+import { Button, CircularProgress, Skeleton } from "lego";
 import { ArrowUpRightIcon, BookOpenIcon, PlayIcon } from "lucide-react";
 import { Fragment, type ReactNode, useId, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
@@ -21,13 +21,13 @@ import {
 	youtubeWatchUrl,
 } from "../../shared/youtube";
 import {
-	CodexTocList,
 	cleanChapterTitle,
 	entryTarget,
 	formatBookLanguageLabel,
 	splitBookTitleByline,
 	splitYoutubeBookHeading,
 } from "./codex-entries";
+import { CodexTocList } from "./codex-toc-list";
 
 type CodexData = NonNullable<FunctionReturnType<typeof api.library.codex>>;
 type ScrollPlace = NonNullable<CodexData["lastRead"]>;
@@ -91,6 +91,37 @@ function HeroMetaLine({ items }: { readonly items: readonly string[] }) {
 				</Fragment>
 			))}
 		</p>
+	);
+}
+
+function HeroProgress({
+	doneScrolls,
+	scrollCount,
+	status,
+}: {
+	readonly doneScrolls: number;
+	readonly scrollCount: number;
+	readonly status: CodexData["status"];
+}) {
+	if (scrollCount <= 0) return null;
+	const isDone = status === "Done";
+	const progressValue = isDone ? scrollCount : doneScrolls;
+	const summary = isDone
+		? `Completed · ${scrollCount} of ${scrollCount}`
+		: `${doneScrolls} of ${scrollCount} done`;
+
+	return (
+		<div className="mt-2.5 flex items-center gap-2 text-xs text-ink-muted tabular-nums">
+			<CircularProgress
+				value={progressValue}
+				max={scrollCount}
+				size={16}
+				label="Reading progress"
+			/>
+			<span className={isDone ? "font-medium text-ink-soft" : undefined}>
+				{summary}
+			</span>
+		</div>
 	);
 }
 
@@ -190,11 +221,16 @@ function VideoBookHero({
 					<bdi>{heading}</bdi>
 				</h1>
 				{byline ? (
-					<p className="mt-1 truncate text-sm leading-snug font-medium text-ink-soft">
+					<p className="mt-1 truncate text-sm leading-snug font-normal text-ink-soft">
 						<bdi>{byline}</bdi>
 					</p>
 				) : null}
 				<HeroMetaLine items={metaItems} />
+				<HeroProgress
+					doneScrolls={codex.doneScrolls}
+					scrollCount={codex.scrollCount}
+					status={codex.status}
+				/>
 			</div>
 
 			<div className="col-span-2 row-start-2 flex flex-wrap items-center gap-2 @min-[32rem]:col-span-1 @min-[32rem]:col-start-2 @min-[32rem]:mt-4">
@@ -209,7 +245,7 @@ function VideoBookHero({
 					target="_blank"
 					rel="noopener noreferrer"
 					aria-label="Watch on YouTube"
-					className="inline-flex h-10 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-lg border border-line/75 bg-transparent px-3.5 text-sm font-medium text-ink-muted transition-[background-color,color,border-color,transform] duration-150 ease-out active:scale-[0.96] active:bg-raised/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 motion-reduce:transition-none [@media(pointer:coarse)]:h-11 @min-[32rem]:h-9 @min-[32rem]:px-3 [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised/60 [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+					className="inline-flex h-10 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-lg border border-hairline bg-transparent px-3.5 text-sm font-medium text-ink-muted transition-[background-color,color,border-color,transform] duration-150 ease-out active:scale-[0.96] active:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 motion-reduce:transition-none [@media(pointer:coarse)]:h-11 @min-[32rem]:h-9 @min-[32rem]:px-3 [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 				>
 					<span>YouTube</span>
 					<ArrowUpRightIcon
@@ -240,17 +276,22 @@ function TextBookHero({
 	);
 
 	return (
-		<header className="flex flex-col gap-3.5">
+		<header className="flex flex-col gap-4">
 			<div>
 				<h1 className="text-[1.5rem] leading-[1.15] font-semibold tracking-[-0.025em] text-ink text-balance @min-[32rem]:text-[1.75rem]">
 					<bdi>{primary}</bdi>
 				</h1>
 				{byline ? (
-					<p className="mt-1 text-sm leading-snug font-medium text-ink-soft">
+					<p className="mt-1 text-sm leading-snug font-normal text-ink-soft">
 						<bdi>{byline}</bdi>
 					</p>
 				) : null}
 				<HeroMetaLine items={metaItems} />
+				<HeroProgress
+					doneScrolls={codex.doneScrolls}
+					scrollCount={codex.scrollCount}
+					status={codex.status}
+				/>
 			</div>
 			<PrimaryReadButton
 				codex={codex}
@@ -263,9 +304,9 @@ function TextBookHero({
 }
 
 /**
- * A Section's Codex: an editorial book hero and hairline-divided Table of
- * Contents. On a Rooted Ground a pick is the line's next rung, so ← returns
- * here; anywhere else it opens as a Cover.
+ * A Section's Codex: an editorial book hero with radial progress and a
+ * hairline-divided Table of Contents. On a Rooted Ground a pick is the line's
+ * next rung, so ← returns here; anywhere else it opens as a Cover.
  */
 export function CodexView({ target }: { target: SectionTarget }) {
 	const visitorId = useAnonymousVisitorId();
@@ -304,13 +345,6 @@ export function CodexView({ target }: { target: SectionTarget }) {
 
 	const youtubeMedia =
 		codex.media?.kind === "youtube" ? codex.media : undefined;
-	const showProgress = codex.scrollCount > 0 && codex.doneScrolls > 0;
-	const progressPct = showProgress
-		? Math.min(
-				100,
-				Math.round((codex.doneScrolls / codex.scrollCount) * 100),
-			)
-		: 0;
 	const activeEntryId =
 		codex.status === "Done"
 			? null
@@ -333,34 +367,19 @@ export function CodexView({ target }: { target: SectionTarget }) {
 			{codex.entries.length > 0 ? (
 				<section
 					aria-labelledby={tocHeadingId}
-					className="flex flex-col"
+					className="flex flex-col border-t border-hairline pt-6"
 				>
-					<div className="mb-2.5 flex items-baseline justify-between gap-4">
+					<div className="mb-2 flex items-baseline justify-between gap-4">
 						<h2
 							id={tocHeadingId}
 							className="text-[0.6875rem] leading-none font-semibold tracking-[0.08em] text-ink-faint uppercase select-none"
 						>
 							{youtubeMedia ? "Parts" : "Contents"}
 						</h2>
-						{showProgress ? (
-							<span className="font-mono text-xs tabular-nums text-ink-muted">
-								{codex.status === "Done"
-									? "Completed"
-									: `${codex.doneScrolls} of ${codex.scrollCount} done`}
-							</span>
-						) : null}
+						<span className="font-mono text-[0.6875rem] text-ink-faint tabular-nums">
+							{codex.entries.length}
+						</span>
 					</div>
-					{showProgress ? (
-						<div
-							aria-hidden="true"
-							className="mb-2 h-0.5 w-full overflow-hidden rounded-full bg-hairline"
-						>
-							<div
-								className="h-full rounded-full bg-link/75 transition-[width] duration-300 ease-out"
-								style={{ width: `${progressPct}%` }}
-							/>
-						</div>
-					) : null}
 					<CodexTocList
 						entries={codex.entries}
 						activeEntryId={activeEntryId}

@@ -62,6 +62,11 @@ describe("a dealt Deck's pile", () => {
 			rem: REM,
 		});
 		expect(slot?.width).toBeCloseTo((320 - 2 * REM) / OPEN_SCALE);
+		const [scaled] = pileSlotsIn({ width: 320, height: 900 }, 1, {
+			rem: REM,
+			openScale: 1.1,
+		});
+		expect(scaled?.width).toBeCloseTo((320 - 2 * REM) / 1.1);
 	});
 
 	test("starts where the surface says, for one with nothing above its Deck", () => {
@@ -81,8 +86,18 @@ describe("a dealt Deck's pile", () => {
 });
 
 describe("the open Card's scale", () => {
-	test("grows it downward from its top edge, for a renderer that scales about the centre", () => {
+	test("rests at native 1.0x so front Card text stays crisp", () => {
+		expect(OPEN_SCALE).toBe(1);
 		const front = pileSlotsIn(PANE, 4, { rem: REM }).at(-1);
+		if (!front) throw new Error("Missing the front slot");
+		expect(front.scale).toBe(1);
+		expect(centreScaledTop(front)).toBe(front.top);
+	});
+
+	test("grows it downward from its top edge, for a renderer that scales about the centre", () => {
+		const front = pileSlotsIn(PANE, 4, { rem: REM, openScale: 1.05 }).at(
+			-1,
+		);
 		if (!front) throw new Error("Missing the front slot");
 		const top = centreScaledTop(front);
 		/* drawn about its centre from `top`, its top edge is the slot's */

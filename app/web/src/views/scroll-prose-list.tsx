@@ -117,7 +117,7 @@ export function ProseSentenceList({
 
 	return (
 		<article
-			className={`space-y-7 @max-md:space-y-6 ${proseClassName} @max-md:text-base`}
+			className={`space-y-7 @max-md:space-y-6 ${proseClassName}`}
 			aria-label="Text"
 			lang={scrollLanguage}
 			dir={scrollLanguage ? dirOf(scrollLanguage) : undefined}
@@ -142,7 +142,12 @@ export function ProseSentenceList({
 							}
 						>
 							{paragraph[0].heading ? (
-								<h2 className="mb-2 text-base font-semibold tracking-normal">
+								<h2
+									data-scroll-heading={
+										paragraph[0].sentenceId
+									}
+									className="mt-2 mb-3 text-[1.35em] leading-[1.25] font-semibold tracking-[-0.02em] text-ink text-balance hyphens-none"
+								>
 									{paragraph[0].heading}
 								</h2>
 							) : null}

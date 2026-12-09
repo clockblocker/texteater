@@ -193,7 +193,7 @@ export function SelectionActionPill({
 			}
 			className="fixed z-50 select-none"
 		>
-			<div className="inline-flex items-center rounded-full border border-[var(--border-card-rest)] bg-popover p-0.5 shadow-[var(--shadow-gloss)]">
+			<div className="inline-flex items-center rounded-full border border-[var(--border-card-rest)] bg-popover p-0.5 shadow-[var(--shadow-popover)]">
 				<button
 					type="button"
 					data-slot="selection-translate-button"
@@ -215,7 +215,7 @@ export function SelectionActionPill({
 				>
 					<LanguagesIcon
 						aria-hidden="true"
-						className="size-3.5 shrink-0 stroke-[1.75] text-link"
+						className="size-3.5 shrink-0 stroke-[1.75] text-primary"
 					/>
 					<span>Translate</span>
 				</button>
@@ -246,7 +246,7 @@ export function SelectionActionPill({
 						>
 							<BookOpenIcon
 								aria-hidden="true"
-								className="size-3.5 shrink-0 stroke-[1.75] text-[var(--encyclopedia-accent)]"
+								className="size-3.5 shrink-0 stroke-[1.75] text-ink-soft"
 							/>
 							<span>Context</span>
 						</button>
@@ -303,7 +303,7 @@ export function AnchoredGlossPopover({
 							visibility: "hidden",
 						}
 			}
-			className="fixed z-50 w-max max-w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-[var(--border-card-rest)] bg-popover py-2.5 ps-3.5 pe-2.5 text-ink shadow-[var(--shadow-gloss)]"
+			className="fixed z-50 w-max max-w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-[var(--border-card-rest)] bg-popover py-2.5 ps-3.5 pe-2.5 text-ink shadow-[var(--shadow-popover)]"
 		>
 			{placement ? (
 				<span
@@ -351,7 +351,7 @@ export function AnchoredGlossPopover({
 						aria-label={copied ? "Copied" : "Copy translation"}
 						title={copied ? "Copied" : "Copy translation"}
 						className={`relative -mt-0.5 grid size-6 shrink-0 place-items-center rounded-md transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-2 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-3.5 [&_svg]:stroke-[1.65] ${
-							copied ? "text-gender-neuter" : "text-ink-faint"
+							copied ? "text-accent-emerald" : "text-ink-faint"
 						}`}
 					>
 						{copied ? (

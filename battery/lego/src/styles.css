@@ -2,6 +2,9 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/geist";
+@import "@fontsource-variable/newsreader/standard.css";
+@import "@fontsource-variable/newsreader/standard-italic.css";
+@import "./themes.css";
 @import "./note-morph.css";
 
 /* Utility classes used inside lego live next to this file, outside any
@@ -23,7 +26,12 @@
 }
 
 @theme inline {
+	/* 3-voice typography: Geist for UI chrome, Newsreader for literary reading
+	   prose, monospace for keycaps/morph codes, and IPA phonetic fallback. */
 	--font-sans: "Geist Variable", sans-serif;
+	--font-serif:
+		"Newsreader Variable", "Newsreader", "Iowan Old Style", "Charter",
+		"Palatino Linotype", Georgia, serif;
 	--font-heading: var(--font-sans);
 	--font-mono:
 		ui-monospace, "SFMono-Regular", "SF Mono", Menlo, Consolas, monospace;
@@ -72,7 +80,8 @@
 	--color-ink-placeholder: var(--ink-placeholder);
 
 	/* Surfaces: the canvas behind Panes, the paper a Sheet or Card rests on,
-	   the elevated paper plane for active floating Cards, and raised hover/popups. */
+	   the elevated paper plane for active floating Cards, interactive washes,
+	   and Readwise warm highlights. */
 	--color-canvas: var(--canvas);
 	--color-paper: var(--paper);
 	--color-paper-tail: var(--paper-tail);
@@ -82,13 +91,31 @@
 	--color-raised: var(--raised);
 	--color-scrim: var(--scrim);
 	--color-skeleton: var(--skeleton);
+	--color-surface-hover: var(--surface-hover);
+	--color-surface-selected: var(--surface-selected);
+	--color-surface-sidebar-active: var(--surface-sidebar-active);
+	--color-hl: var(--hl-bg);
+	--color-hl-hover: var(--hl-bg-hover);
+	--color-hl-active: var(--hl-bg-active);
+	--color-hl-edge: var(--hl-accent-edge);
 
-	/* Lines: whisper-quiet hairlines, structural borders, and stronger dividers. */
+	/* Lines: whisper-quiet hairlines, pill rings, and structural dividers. */
 	--color-hairline: var(--hairline);
 	--color-line: var(--line);
 	--color-line-strong: var(--line-strong);
+	--color-border-pill: var(--border-pill);
 
-	/* Elevation shadows for floating Cards, inactive tails, and rising Covers. */
+	/* Things-style scarce semantic accents. */
+	--color-accent-amber: var(--accent-amber);
+	--color-accent-coral: var(--accent-coral);
+	--color-accent-emerald: var(--accent-emerald);
+	--color-accent-teal: var(--accent-teal);
+
+	/* Elevation shadows for Cards, popovers, deck tails, and rising Covers. */
+	--shadow-card: var(--shadow-card);
+	--shadow-popover: var(--shadow-popover);
+	--shadow-deck-front: var(--shadow-deck-front);
+	--shadow-deck-tail: var(--shadow-deck-tail);
 	--shadow-card-rest: var(--shadow-card-rest);
 	--shadow-card-lift: var(--shadow-card-lift);
 	--shadow-card-tail: var(--shadow-card-tail);
@@ -104,11 +131,7 @@
 	--color-gender-neuter: var(--gender-neuter);
 	--color-gender-common: var(--gender-common);
 
-	/* Word knowledge states. Colour answers one question only: what does
-	   the dictionary know about this word? Blue means "a Unit"; the shadow
-	   step is a Unit that has no Note yet; everything else is ink. Hover,
-	   focus and selection never change the colour, only the underline (see
-	   ReaderSegment). */
+	/* Word knowledge states. */
 	--color-word-unknown: var(--word-unknown);
 	--color-word-resolving: var(--word-resolving);
 	--color-word-known: var(--word-known);
@@ -118,17 +141,20 @@
 	--color-link: var(--link);
 	--color-link-shadow: var(--link-shadow);
 
-	/* The browser text selection: the only background running text gets. */
+	/* Native browser text selection. */
 	--color-selection: var(--selection);
 	--color-selection-foreground: var(--selection-foreground);
 
-	--radius-sm: calc(var(--radius) * 0.6);
-	--radius-md: calc(var(--radius) * 0.8);
-	--radius-lg: var(--radius);
-	--radius-xl: calc(var(--radius) * 1.4);
-	--radius-2xl: calc(var(--radius) * 1.8);
-	--radius-3xl: calc(var(--radius) * 2.2);
-	--radius-4xl: calc(var(--radius) * 2.6);
+	/* Consolidated radii scale. */
+	--radius-xs: 0.25rem;
+	--radius-sm: 0.375rem;
+	--radius-md: 0.5rem;
+	--radius-lg: 0.75rem;
+	--radius-xl: 1rem;
+	--radius-2xl: 1.25rem;
+	--radius-3xl: 1.5rem;
+	--radius-4xl: 1.75rem;
+	--radius-pill: 9999px;
 
 	/* One reading column shared by Texts and Notes (38rem content + 5rem gutters). */
 	--container-note: 43rem;
@@ -180,229 +206,85 @@
 	animation: var(--animate-bone);
 }
 
-/* Dark appearance is the default on `:root`; `.light` overrides surfaces,
-   inks, borders, shadows, and accent primitives with WCAG AA contrast. */
-:root {
-	--canvas: oklch(21.2% 0.016 256.8);
-	--paper: oklch(24.6% 0.015 256.8);
-	--paper-tail-far: oklch(25.8% 0.015 256.8);
-	--paper-tail-mid: oklch(26.6% 0.015 256.8);
-	--paper-tail: oklch(27.5% 0.016 256.8);
-	--paper-elevated: oklch(29.6% 0.017 256.8);
-	--raised: oklch(33% 0.028 256.8);
-	--scrim: oklch(13.4% 0.01 260.6);
-	--scrim-cover: oklch(13.4% 0.01 260.6 / 0.56);
-	--word-selected-bg: color-mix(in oklab, currentColor 11%, transparent);
-	--ink: oklch(93.5% 0.006 255.5);
-	--ink-soft: oklch(85% 0.012 257);
-	--ink-muted: oklch(77% 0.016 256);
-	--ink-faint: oklch(60% 0.02 258);
-	--ink-placeholder: oklch(64% 0.018 258);
-	--line: oklch(36.2% 0.018 258.4);
-	--line-strong: oklch(50.2% 0.038 256.8);
-	--hairline: oklch(1 0 0 / 0.06);
-	--skeleton: oklch(32% 0.016 257);
-
-	--border-card-rest: oklch(1 0 0 / 0.14);
-	--border-card-tail: oklch(1 0 0 / 0.1);
-	--border-card-tail-mid: oklch(1 0 0 / 0.085);
-	--border-card-tail-far: oklch(1 0 0 / 0.075);
-	--border-cover: oklch(1 0 0 / 0.1);
-
-	/* 3-tier elevation shadows + top specular catch-light + gentle upward seam so
-	   opaque floating Cards separate cleanly over bright undimmed prose. */
-	--shadow-card-rest:
-		inset 0 1px 0 oklch(1 0 0 / 0.11), 0 -1px 5px 0 oklch(0 0 0 / 0.28),
-		0 2px 6px -1px oklch(0 0 0 / 0.52), 0 12px 28px -6px oklch(0 0 0 / 0.58),
-		0 28px 60px -12px oklch(0 0 0 / 0.5);
-	--shadow-card-lift:
-		inset 0 1px 0 oklch(1 0 0 / 0.15), 0 4px 12px -2px oklch(0 0 0 / 0.5),
-		0 20px 44px -8px oklch(0 0 0 / 0.64),
-		0 40px 80px -16px oklch(0 0 0 / 0.54);
-	--shadow-card-tail:
-		inset 0 1px 0 oklch(1 0 0 / 0.07), 0 2px 6px -1px oklch(0 0 0 / 0.36),
-		0 8px 20px -4px oklch(0 0 0 / 0.42),
-		0 16px 34px -10px oklch(0 0 0 / 0.3);
-	--shadow-card-tail-mid:
-		inset 0 1px 0 oklch(1 0 0 / 0.055), 0 2px 5px -1px oklch(0 0 0 / 0.3),
-		0 6px 16px -4px oklch(0 0 0 / 0.34),
-		0 12px 26px -10px oklch(0 0 0 / 0.24);
-	--shadow-card-tail-far:
-		inset 0 1px 0 oklch(1 0 0 / 0.045), 0 1px 4px -1px oklch(0 0 0 / 0.26),
-		0 4px 12px -3px oklch(0 0 0 / 0.28);
-	--shadow-cover:
-		inset 0 1px 0 oklch(1 0 0 / 0.08), 0 -10px 36px -8px oklch(0 0 0 / 0.55);
-
-	/* Primitives. One accent ramp on hue 257, plus one step per status hue.
-	   The link and the four gender hues share one lightness (82%) and
-	   chroma (0.08), the most any of those hues can carry at that
-	   lightness inside sRGB, so a gendered headword is exactly as bright as
-	   a link. Never used in a component; roles below point here. */
-	--blue-600: oklch(72% 0.075 257);
-	--blue-500: oklch(82% 0.08 257);
-	--blue-400: oklch(88% 0.05 257);
-	--amber-500: oklch(76% 0.09 80);
-	--red-500: oklch(71% 0.13 22);
-	--rose-500: oklch(82% 0.08 17);
-	--violet-500: oklch(82% 0.08 305);
-	--green-500: oklch(82% 0.08 142);
-	--teal-500: oklch(82% 0.08 195);
-
-	--gender-feminine: var(--rose-500);
-	--gender-masculine: var(--violet-500);
-	--gender-neuter: var(--green-500);
-	--gender-common: var(--teal-500);
-
-	/* Words the dictionary holds nothing about stay ink: a hovered unknown
-	   word and a word being resolved are not Units yet. A word that could
-	   not be resolved, whether retryable or final, is simply unknown too. */
-	--word-unknown: var(--ink-soft);
-	--word-resolving: var(--ink-muted);
-	--word-known: var(--blue-500);
-	--word-shadow: var(--blue-600);
-	--link: var(--word-known);
-	--link-shadow: var(--word-shadow);
-	--selection: var(--raised);
-	--selection-foreground: var(--ink);
-
-	--background: var(--canvas);
-	--foreground: var(--ink);
-	--card: var(--paper);
-	--card-foreground: var(--ink);
-	--popover: var(--paper);
-	--popover-foreground: var(--ink);
-	/* Primary UI control accent is independent of `--link` so grammatical
-	   tone overrides on `--link` never bleed into control chrome. */
-	--primary: oklch(78% 0.09 257);
-	--primary-foreground: oklch(20.8% 0.026 260.9);
-	--secondary: var(--raised);
-	--secondary-foreground: oklch(92.5% 0.036 256);
-	--muted: oklch(27.9% 0.019 258.4);
-	--muted-foreground: var(--ink-muted);
-	--accent: var(--raised);
-	--accent-foreground: oklch(92.5% 0.036 256);
-	--destructive: var(--red-500);
-	--border: var(--line);
-	--input: var(--line);
-	--ring: var(--primary);
-	--chart-1: var(--blue-500);
-	--chart-2: var(--green-500);
-	--chart-3: var(--amber-500);
-	--chart-4: var(--rose-500);
-	--chart-5: var(--violet-500);
-	--radius: 0.625rem;
-	--sidebar: oklch(18.6% 0.018 264);
-	--sidebar-foreground: var(--ink);
-	--sidebar-primary: var(--primary);
-	--sidebar-primary-foreground: var(--primary-foreground);
-	--sidebar-accent: var(--raised);
-	--sidebar-accent-foreground: oklch(92.5% 0.036 256);
-	--sidebar-border: var(--line);
-	--sidebar-ring: var(--primary);
-}
-
-.light {
-	color-scheme: light;
-	--canvas: oklch(95.5% 0.006 256.8);
-	--paper: oklch(99% 0.003 256.8);
-	--paper-tail-far: oklch(95.2% 0.008 256.8);
-	--paper-tail-mid: oklch(96.4% 0.006 256.8);
-	--paper-tail: oklch(97.7% 0.005 256.8);
-	--paper-elevated: oklch(100% 0 0);
-	--raised: oklch(92.5% 0.012 256.8);
-	--scrim: oklch(18% 0.015 260);
-	--scrim-cover: oklch(18% 0.015 260 / 0.24);
-	--word-selected-bg: color-mix(in oklab, currentColor 9%, transparent);
-	--ink: oklch(20% 0.015 256.8);
-	--ink-soft: oklch(34% 0.018 257);
-	--ink-muted: oklch(44% 0.02 256);
-	--ink-faint: oklch(55% 0.018 258);
-	--ink-placeholder: oklch(50% 0.018 258);
-	--line: oklch(86% 0.012 258);
-	--line-strong: oklch(72% 0.022 257);
-	--hairline: oklch(0 0 0 / 0.08);
-	--skeleton: oklch(90% 0.009 257);
-
-	--border-card-rest: oklch(0 0 0 / 0.11);
-	--border-card-tail: oklch(0 0 0 / 0.09);
-	--border-card-tail-mid: oklch(0 0 0 / 0.08);
-	--border-card-tail-far: oklch(0 0 0 / 0.075);
-	--border-cover: oklch(0 0 0 / 0.1);
-
-	--shadow-card-rest:
-		inset 0 1px 0 oklch(1 0 0 / 0.9),
-		0 -1px 4px 0 oklch(20% 0.02 257 / 0.06),
-		0 1px 3px 0 oklch(20% 0.02 257 / 0.09),
-		0 10px 26px -6px oklch(20% 0.02 257 / 0.16),
-		0 26px 56px -14px oklch(20% 0.02 257 / 0.14);
-	--shadow-card-lift:
-		inset 0 1px 0 oklch(1 0 0 / 0.95),
-		0 2px 6px 0 oklch(20% 0.02 257 / 0.1),
-		0 18px 40px -8px oklch(20% 0.02 257 / 0.22),
-		0 36px 72px -16px oklch(20% 0.02 257 / 0.18);
-	--shadow-card-tail:
-		inset 0 1px 0 oklch(1 0 0 / 0.7),
-		0 1px 3px 0 oklch(20% 0.02 257 / 0.06),
-		0 6px 16px -4px oklch(20% 0.02 257 / 0.09),
-		0 14px 28px -10px oklch(20% 0.02 257 / 0.07);
-	--shadow-card-tail-mid:
-		inset 0 1px 0 oklch(1 0 0 / 0.55),
-		0 1px 2px 0 oklch(20% 0.02 257 / 0.05),
-		0 4px 12px -4px oklch(20% 0.02 257 / 0.07);
-	--shadow-card-tail-far:
-		inset 0 1px 0 oklch(1 0 0 / 0.45),
-		0 1px 2px 0 oklch(20% 0.02 257 / 0.04),
-		0 3px 8px -3px oklch(20% 0.02 257 / 0.05);
-	--shadow-cover: 0 -8px 32px -8px oklch(20% 0.02 257 / 0.14);
-
-	--blue-600: oklch(48% 0.11 257);
-	--blue-500: oklch(42% 0.13 257);
-	--blue-400: oklch(36% 0.13 257);
-	--amber-500: oklch(48% 0.12 75);
-	--red-500: oklch(48% 0.18 24);
-	--rose-500: oklch(46% 0.14 15);
-	--violet-500: oklch(45% 0.14 295);
-	--green-500: oklch(44% 0.12 150);
-	--teal-500: oklch(44% 0.075 195);
-
-	--primary: oklch(44% 0.14 257);
-	--primary-foreground: oklch(98.5% 0.004 257);
-	--secondary: var(--raised);
-	--secondary-foreground: var(--ink);
-	--muted: oklch(93% 0.008 258);
-	--muted-foreground: var(--ink-muted);
-	--accent: var(--raised);
-	--accent-foreground: var(--ink);
-	--sidebar: oklch(93.5% 0.008 258);
-	--sidebar-accent-foreground: var(--ink);
+/* Literary reading canvas driven purely by CSS custom properties so the Aa
+   typography controls adjust font, size, leading, and measure with zero
+   React rerender jank. */
+@utility reader-prose {
+	font-family: var(--reader-font-family);
+	font-size: var(--reader-font-size);
+	line-height: var(--reader-line-height);
+	letter-spacing: var(--reader-tracking);
+	font-optical-sizing: auto;
+	max-width: var(--reader-measure);
 }
 
 @media (prefers-contrast: more) {
+	[data-theme="slate"],
+	.dark,
 	:root {
-		--paper-elevated: oklch(31.5% 0.015 256.8);
+		--paper-elevated: oklch(31.5% 0.013 240);
+		--hairline: oklch(1 0 0 / 0.22);
+		--border-pill: oklch(1 0 0 / 0.34);
 		--border-card-rest: oklch(1 0 0 / 0.36);
 		--border-card-tail: oklch(1 0 0 / 0.24);
 		--border-card-tail-mid: oklch(1 0 0 / 0.2);
 		--border-card-tail-far: oklch(1 0 0 / 0.18);
 		--border-cover: oklch(1 0 0 / 0.32);
 		--word-selected-bg: color-mix(in oklab, currentColor 20%, transparent);
+		--hl-bg-active: oklch(86% 0.13 85 / 0.38);
 	}
+	[data-theme="ink"] {
+		--paper-elevated: oklch(27% 0.006 68);
+		--hairline: oklch(91% 0.01 82 / 0.24);
+		--border-pill: oklch(91% 0.01 82 / 0.34);
+		--border-card-rest: oklch(91% 0.01 82 / 0.36);
+		--border-card-tail: oklch(91% 0.01 82 / 0.24);
+		--border-card-tail-mid: oklch(91% 0.01 82 / 0.2);
+		--border-card-tail-far: oklch(91% 0.01 82 / 0.18);
+		--border-cover: oklch(91% 0.01 82 / 0.32);
+		--word-selected-bg: color-mix(in oklab, currentColor 20%, transparent);
+		--hl-bg-active: oklch(86% 0.14 84 / 0.4);
+	}
+	[data-theme="crisp"],
 	.light {
+		--hairline: oklch(0 0 0 / 0.22);
+		--border-pill: oklch(0 0 0 / 0.34);
 		--border-card-rest: oklch(0 0 0 / 0.34);
 		--border-card-tail: oklch(0 0 0 / 0.24);
 		--border-card-tail-mid: oklch(0 0 0 / 0.2);
 		--border-card-tail-far: oklch(0 0 0 / 0.18);
 		--border-cover: oklch(0 0 0 / 0.3);
 		--word-selected-bg: color-mix(in oklab, currentColor 16%, transparent);
+		--hl-bg-active: oklch(88% 0.14 86 / 0.78);
+	}
+	[data-theme="paper"] {
+		--hairline: oklch(27% 0.018 72 / 0.24);
+		--border-pill: oklch(27% 0.018 72 / 0.36);
+		--border-card-rest: oklch(27% 0.018 72 / 0.36);
+		--border-card-tail: oklch(27% 0.018 72 / 0.26);
+		--border-card-tail-mid: oklch(27% 0.018 72 / 0.22);
+		--border-card-tail-far: oklch(27% 0.018 72 / 0.18);
+		--border-cover: oklch(27% 0.018 72 / 0.32);
+		--word-selected-bg: color-mix(in oklab, currentColor 16%, transparent);
+		--hl-bg-active: oklch(85% 0.15 82 / 0.82);
 	}
 }
 
 @media (prefers-reduced-transparency: reduce) {
+	[data-theme="slate"],
+	.dark,
 	:root {
-		--scrim-cover: oklch(13.4% 0.01 260.6 / 0.86);
+		--scrim-cover: oklch(14% 0.008 240 / 0.86);
 	}
+	[data-theme="ink"] {
+		--scrim-cover: oklch(10% 0.004 68 / 0.88);
+	}
+	[data-theme="crisp"],
 	.light {
-		--scrim-cover: oklch(18% 0.015 260 / 0.45);
+		--scrim-cover: oklch(18% 0.012 245 / 0.45);
+	}
+	[data-theme="paper"] {
+		--scrim-cover: oklch(20% 0.015 72 / 0.45);
 	}
 }
 

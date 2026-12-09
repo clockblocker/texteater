@@ -1,4 +1,3 @@
-import { Card, CardDescription, CardHeader, CardTitle } from "lego";
 import { useNotePart } from "@/workspace/note-part";
 
 /**
@@ -12,17 +11,18 @@ export function NotFoundView({
 	title?: string;
 	description?: string;
 }) {
-	if (useNotePart() === "heading")
+	if (useNotePart() === "heading") {
 		return <span className="min-w-0 truncate">{title}</span>;
+	}
 	return (
-		<div className="flex flex-1 items-center justify-center bg-muted/30 px-4 py-12">
-			<div className="flex w-full max-w-md flex-col">
-				<Card className="w-full max-w-md self-center">
-					<CardHeader>
-						<CardTitle>{title}</CardTitle>
-						<CardDescription>{description}</CardDescription>
-					</CardHeader>
-				</Card>
+		<div className="flex min-h-full flex-1 items-center justify-center bg-paper px-6 py-14 text-ink">
+			<div className="flex w-full max-w-sm flex-col gap-2 border-t border-hairline pt-6">
+				<h1 className="text-lg leading-snug font-semibold tracking-[-0.015em] text-ink text-balance">
+					{title}
+				</h1>
+				<p className="text-sm leading-relaxed text-ink-muted text-pretty">
+					{description}
+				</p>
 			</div>
 		</div>
 	);

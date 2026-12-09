@@ -52,8 +52,8 @@ export const CARD_WIDTH_REM = 26;
 export const PILE_HEIGHT_REM = 30;
 /** A Card's Heading row, which is all a folded Card shows. */
 export const HEADER_REM = 3;
-/** The Pane bar above a Ground: the trail and the ← or X control. */
-export const BAR_REM = 2.25;
+/** The Pane bar above a Ground: the trail and the ← or X control (44px). */
+export const BAR_REM = 2.75;
 /**
  * A Card lifted from a Link or a Segment, or a Text lifted off its Ground,
  * rests in no Deck; this is the height it is held at.

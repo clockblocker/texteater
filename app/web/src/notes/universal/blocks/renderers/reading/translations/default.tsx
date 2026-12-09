@@ -40,7 +40,12 @@ export const renderDefaultReadingTranslations = (({
 		// Translations are being generated: hold their rows so the block does
 		// not appear from nowhere once they land.
 		return (
-			<NoteSection label="Translations" aria-busy="true">
+			<NoteSection
+				label=""
+				aria-label="Translations"
+				data-block-kind="translations"
+				aria-busy="true"
+			>
 				<NoteTranslationList>
 					{enabled.map((language) => (
 						<NoteTranslationRow key={language} language={language}>
@@ -53,7 +58,11 @@ export const renderDefaultReadingTranslations = (({
 	}
 
 	return (
-		<NoteSection label="Translations">
+		<NoteSection
+			label=""
+			aria-label="Translations"
+			data-block-kind="translations"
+		>
 			<NoteTranslationList>
 				{rows.map(({ language, values }) => (
 					<NoteTranslationRow key={language} language={language}>

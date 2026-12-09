@@ -1,3 +1,4 @@
+export * from "./circular-progress";
 export { DensityScope } from "./density";
 export * from "./icon-swap";
 export * from "./ipa";
