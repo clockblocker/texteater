@@ -4,7 +4,7 @@
 	"description": "Source-aware Reading Knowledge validation and transformations over Dumling values.",
 	"type": "module",
 	"packageManager": "bun@1.4.2",
-	"license": "MIT",
+	"license": "FSL-1.1-MIT",
 	"sideEffects": false,
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",

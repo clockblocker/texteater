@@ -4,7 +4,7 @@
 	"description": "Zod-authored linguistic units with compiled validation and schema-free consumer types.",
 	"type": "module",
 	"packageManager": "bun@1.4.2",
-	"license": "MIT",
+	"license": "FSL-1.1-MIT",
 	"sideEffects": false,
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",

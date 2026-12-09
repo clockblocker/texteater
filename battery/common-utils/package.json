@@ -4,7 +4,7 @@
 	"description": "Shared TypeScript type helpers, the required() invariant, canonical JSON, and the compiled-validation runtime and compiler.",
 	"type": "module",
 	"packageManager": "bun@1.4.2",
-	"license": "MIT",
+	"license": "FSL-1.1-MIT",
 	"sideEffects": false,
 	"main": "./dist/index.js",
 	"types": "./dist/index.d.ts",

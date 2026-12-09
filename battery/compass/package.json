@@ -5,7 +5,7 @@
 	"description": "The Compass workspace's pure Pane model and geometry.",
 	"type": "module",
 	"packageManager": "bun@1.4.2",
-	"license": "MIT",
+	"license": "FSL-1.1-MIT",
 	"engines": {
 		"node": "24.x"
 	},

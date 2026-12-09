@@ -80,3 +80,7 @@ for Node, Vite, published consumers and the tests that measure the build.
 When implementation work needs library source, clone it under the ignored
 `repos-for-refrence/` directory. Treat those clones as read-only; application
 code still imports normal package dependencies.
+
+## License
+
+Licensed under the [Functional Source License, Version 1.1, MIT Future License](./LICENSE) (`FSL-1.1-MIT`). Each version automatically converts to the MIT License two years after it is made available.

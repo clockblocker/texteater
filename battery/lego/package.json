@@ -5,6 +5,7 @@
 	"description": "Shared Tailwind design tokens, theme machinery, and React atoms and molecules for Texteater applications.",
 	"type": "module",
 	"packageManager": "bun@1.4.2",
+	"license": "FSL-1.1-MIT",
 	"engines": {
 		"node": "24.x"
 	},
@@ -27,7 +28,8 @@
 		"dist",
 		"src/styles.css",
 		"src/note-morph.css",
-		"README.md"
+		"README.md",
+		"LICENSE"
 	],
 	"scripts": {
 		"build": "turbo run build:package",
