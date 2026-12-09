@@ -1,53 +1,182 @@
+import { v } from "convex/values";
 import { reflexiveSlotOf } from "../../../shared/reflexive-slot";
 import {
 	isSupportedTargetLanguage,
 	type SupportedTargetLanguage,
 } from "../../../shared/supported-target-language";
-import type { Doc, Id } from "../../_generated/dataModel";
+import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { convexAuthoredCatalogPort } from "../../model/authoredCatalog";
-import { findAccumulatedKnowledge } from "../../model/knowledgeCoverage";
 import {
-	lemmaValue,
+	familyValidator,
+	kindValidator,
+	supportedTargetLanguageValidator,
+} from "../../model/coreValidators";
+import {
 	loadOccurrenceAttestation,
 	surfaceValue,
 } from "../../model/occurrenceAttestations";
 import {
-	presentLemma,
+	presentedAttestationValidator,
+	presentedLemmaValidator,
+	presentedSurfaceValidator,
 	presentParsedAttestation,
 	presentSurface,
 } from "../../model/presentedDumling";
-import { loadFormations } from "./breakdown";
+import { formationsValidator } from "./breakdown";
 import {
 	loadConceptChipsForInput,
 	loadSurfaceAnchorStrip,
 	loadSurfaceSourceContexts,
+	projectedConceptChipValidator,
+	surfaceAnchorStripValidator,
+	surfaceSourceContextItemValidator,
 } from "./conceptChips";
-import { loadVisitorExplanationLanguage } from "./guideProjection";
 import {
-	collatorFor,
-	createReadingOwnerLoader,
-	encodePhasedCursor,
-	parsePhasedCursor,
-} from "./noteHelpers";
-import { loadExpletiveSlot, storedValencyPatterns } from "./readingExpletive";
-import { loadReadingFrame } from "./readingFrame";
-import { storedReflexiveSlot } from "./readingReflexive";
-import { loadParticipialAdjectives } from "./relations";
+	loadVisitorExplanationLanguage,
+	projectedGuideCueValidator,
+} from "./guideProjection";
+import { collatorFor } from "./noteHelpers";
+import { expletiveSlotValidator, loadExpletiveSlot } from "./readingExpletive";
+import { loadReadingFrame, readingFrameValidator } from "./readingFrame";
+import { reflexiveSlotValidator } from "./readingReflexive";
+import { participialAdjectiveValidator } from "./relations";
 import {
 	loadAttestationGuideField,
 	loadAuxiliaryDrillDowns,
 	loadExpletiveDrillDown,
-	loadLemmaGuideField,
 	loadSurfaceGuideField,
 } from "./routeNoteGuides";
-import { routeNoteValidator } from "./routeNoteValidators";
-import { projectOccurrenceSource } from "./sourceContext";
+import { loadLemmaRouteNote } from "./routeNoteLemma";
+import {
+	occurrenceSourceFields,
+	projectOccurrenceSource,
+} from "./sourceContext";
 import { isUnitReadingFamily } from "./unitReadingFamilies";
 
-export { routeNoteValidator };
+const attestationTargetValidator = v.object({
+	kind: v.literal("Attestation"),
+	attestationId: v.id("attestations"),
+});
 
-const ROUTE_CONNECTION_PAGE_SIZE = 25;
+const lemmaTargetValidator = v.object({
+	kind: v.literal("Lemma"),
+	lemmaId: v.id("lemmas"),
+});
+
+const surfaceTargetValidator = v.object({
+	kind: v.literal("Surface"),
+	language: supportedTargetLanguageValidator,
+	normalizedSurface: v.string(),
+});
+
+const readingTargetValidator = v.object({
+	kind: v.literal("Reading"),
+	readingId: v.id("readings"),
+});
+
+const grammaticalDrillDownValidator = v.object({
+	canonicalForm: v.string(),
+	emojiDescription: v.string(),
+	target: readingTargetValidator,
+});
+
+const attestationRouteNoteValidator = v.object({
+	kind: v.literal("Attestation"),
+	target: attestationTargetValidator,
+	source: v.object(occurrenceSourceFields),
+	presented: presentedAttestationValidator,
+	surfaceTarget: surfaceTargetValidator,
+	expletiveDrillDown: v.optional(grammaticalDrillDownValidator),
+	auxiliaryDrillDowns: v.optional(v.array(grammaticalDrillDownValidator)),
+	guides: v.optional(v.array(projectedGuideCueValidator)),
+	concepts: v.optional(v.array(projectedConceptChipValidator)),
+	reading: v.object({
+		emojiDescription: v.optional(v.string()),
+		reflexive: reflexiveSlotValidator,
+		expletive: v.optional(expletiveSlotValidator),
+		valency: readingFrameValidator,
+		target: readingTargetValidator,
+	}),
+});
+
+const surfaceRouteConnectionValidator = v.object({
+	surfaceId: v.id("surfaces"),
+	normalizedSurface: v.string(),
+	canonicalForm: v.string(),
+	family: familyValidator,
+	kind: kindValidator,
+	target: surfaceTargetValidator,
+});
+
+const surfaceRouteNoteValidator = v.object({
+	kind: v.literal("Surface"),
+	target: surfaceTargetValidator,
+	analyses: v.array(
+		v.object({
+			analysisKey: v.id("surfaces"),
+			surfaceId: v.id("surfaces"),
+			lemmaId: v.id("lemmas"),
+			presented: presentedSurfaceValidator,
+			lemmaTarget: lemmaTargetValidator,
+			concepts: v.optional(v.array(projectedConceptChipValidator)),
+		}),
+	),
+	anchorStrip: v.optional(surfaceAnchorStripValidator),
+	sourceContexts: v.optional(v.array(surfaceSourceContextItemValidator)),
+	activeReading: v.union(
+		v.null(),
+		v.object({
+			readingId: v.id("readings"),
+			lemmaId: v.id("lemmas"),
+			emojiDescription: v.optional(v.string()),
+			reflexive: reflexiveSlotValidator,
+			valency: readingFrameValidator,
+		}),
+	),
+	continueCursor: v.string(),
+	isDone: v.boolean(),
+	guides: v.optional(v.array(projectedGuideCueValidator)),
+});
+
+const lemmaRouteConnectionValidator = v.object({
+	lemmaId: v.id("lemmas"),
+	canonicalForm: v.string(),
+	family: familyValidator,
+	kind: kindValidator,
+	target: lemmaTargetValidator,
+});
+
+const lemmaRouteNoteValidator = v.object({
+	kind: v.literal("Lemma"),
+	target: lemmaTargetValidator,
+	presented: presentedLemmaValidator,
+	participialAdjectives: v.array(participialAdjectiveValidator),
+	formations: formationsValidator,
+	guides: v.optional(v.array(projectedGuideCueValidator)),
+	connections: v.object({
+		surfaces: v.array(surfaceRouteConnectionValidator),
+		readings: v.array(
+			v.object({
+				readingId: v.id("readings"),
+				emojiDescription: v.optional(v.string()),
+				reflexive: reflexiveSlotValidator,
+				expletive: v.optional(expletiveSlotValidator),
+				target: readingTargetValidator,
+			}),
+		),
+		sameWrittenForm: v.array(lemmaRouteConnectionValidator),
+		continueCursor: v.string(),
+		isDone: v.boolean(),
+	}),
+});
+
+export const routeNoteValidator = v.union(
+	attestationRouteNoteValidator,
+	surfaceRouteNoteValidator,
+	lemmaRouteNoteValidator,
+);
+
 const SURFACE_ANALYSIS_PAGE_SIZE = 100;
 
 type RouteNoteTarget =
@@ -398,264 +527,4 @@ async function loadSurfaceRouteNote(
 		isDone: page.isDone,
 		...guideField,
 	};
-}
-
-async function loadLemmaRouteNote(
-	ctx: QueryCtx,
-	lemmaId: Id<"lemmas">,
-	contextCursor?: string,
-	visitorId?: string,
-) {
-	const lemma = await ctx.db.get(lemmaId);
-	if (!lemma || !isUnitReadingFamily(lemma.family)) return null;
-
-	const ownerLoader =
-		contextCursor === undefined ? createReadingOwnerLoader(ctx) : undefined;
-	const participialAdjectivesPromise =
-		contextCursor === undefined
-			? loadParticipialAdjectives(ctx, lemma, ownerLoader)
-			: Promise.resolve([]);
-	const formationsPromise =
-		contextCursor === undefined
-			? loadFormations(ctx, lemma, { ownerLoader })
-			: Promise.resolve([]);
-
-	let cursor: {
-		readonly phase: RouteConnectionPhase["Lemma"];
-		readonly cursor: string | null;
-	};
-	let hasSurfaces: boolean | undefined;
-	if (contextCursor !== undefined) {
-		cursor = parseRouteConnectionCursor(contextCursor, "Lemma", "readings");
-	} else {
-		const [firstSurfaces, firstReadings] = await Promise.all([
-			ctx.db
-				.query("surfaces")
-				.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-				.take(1),
-			ctx.db
-				.query("readings")
-				.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-				.take(1),
-		]);
-		hasSurfaces = firstSurfaces.length > 0;
-		// Readings come first: they are what a Lemma Note is for, and a Card
-		// shows nothing else.
-		const initialPhase =
-			firstReadings.length > 0
-				? "readings"
-				: hasSurfaces
-					? "surfaces"
-					: "sameWrittenForm";
-		cursor = { phase: initialPhase, cursor: null };
-	}
-
-	let surfaces: Doc<"surfaces">[] = [];
-	let readings: Doc<"readings">[] = [];
-	let sameWritten: Doc<"lemmas">[] = [];
-	let continueCursor = "";
-	let isDone = false;
-
-	if (cursor.phase === "surfaces") {
-		const page = await ctx.db
-			.query("surfaces")
-			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-			.paginate({
-				cursor: cursor.cursor,
-				numItems: ROUTE_CONNECTION_PAGE_SIZE,
-			});
-		surfaces = page.page;
-		continueCursor = page.isDone
-			? routeConnectionCursor("Lemma", "sameWrittenForm", null)
-			: routeConnectionCursor("Lemma", "surfaces", page.continueCursor);
-	} else if (cursor.phase === "readings") {
-		const page = await ctx.db
-			.query("readings")
-			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-			.paginate({
-				cursor: cursor.cursor,
-				numItems: ROUTE_CONNECTION_PAGE_SIZE,
-			});
-		readings = page.page;
-		if (!page.isDone) {
-			continueCursor = routeConnectionCursor(
-				"Lemma",
-				"readings",
-				page.continueCursor,
-			);
-		} else {
-			const lemmaHasSurfaces =
-				hasSurfaces ??
-				(
-					await ctx.db
-						.query("surfaces")
-						.withIndex("by_lemma_id", (q) =>
-							q.eq("lemmaId", lemma._id),
-						)
-						.take(1)
-				).length > 0;
-			continueCursor = lemmaHasSurfaces
-				? routeConnectionCursor("Lemma", "surfaces", null)
-				: routeConnectionCursor("Lemma", "sameWrittenForm", null);
-		}
-	} else {
-		const page = await ctx.db
-			.query("lemmas")
-			.withIndex("by_shadow_descriptor", (q) =>
-				q
-					.eq("language", lemma.language)
-					.eq("foldedCanonicalForm", lemma.foldedCanonicalForm),
-			)
-			.paginate({
-				cursor: cursor.cursor,
-				numItems: ROUTE_CONNECTION_PAGE_SIZE,
-			});
-		sameWritten = page.page;
-		isDone = page.isDone;
-		continueCursor = page.isDone
-			? ""
-			: routeConnectionCursor(
-					"Lemma",
-					"sameWrittenForm",
-					page.continueCursor,
-				);
-	}
-
-	const [participialAdjectives, formations, projectedReadings] =
-		await Promise.all([
-			participialAdjectivesPromise,
-			formationsPromise,
-			Promise.all(
-				readings.map(async (reading) => {
-					const accumulated = await findAccumulatedKnowledge(
-						ctx,
-						reading.readingKey,
-					);
-					const [reflexive, expletive] = [
-						storedReflexiveSlot(
-							accumulated?.knowledge,
-							lemma.language,
-							reading.emojiDescription,
-						),
-						await loadExpletiveSlot(ctx, {
-							readingId: reading._id,
-							lemmaId: lemma._id,
-							language: lemma.language,
-							kind: lemma.kind,
-							canonicalForm: lemma.canonicalForm,
-							valency: storedValencyPatterns(
-								accumulated?.knowledge,
-							),
-						}),
-					];
-					return {
-						readingId: reading._id,
-						emojiDescription: reading.emojiDescription,
-						reflexive,
-						expletive,
-						target: {
-							kind: "Reading" as const,
-							readingId: reading._id,
-						},
-					};
-				}),
-			),
-		]);
-
-	const presentedLemma = presentLemma(lemmaValue(lemma));
-	const guideField = await loadLemmaGuideField(
-		ctx,
-		lemma.language,
-		presentedLemma,
-		visitorId,
-	);
-
-	return {
-		kind: "Lemma" as const,
-		target: {
-			kind: "Lemma" as const,
-			lemmaId: lemma._id,
-		},
-		presented: presentedLemma,
-		participialAdjectives,
-		formations,
-		...guideField,
-		connections: {
-			surfaces: surfaces.flatMap((surface) =>
-				isSupportedTargetLanguage(surface.language) &&
-				surface.language === lemma.language
-					? [
-							{
-								surfaceId: surface._id,
-								normalizedSurface: surface.normalizedSurface,
-								canonicalForm: lemma.canonicalForm,
-								family: lemma.family,
-								kind: lemma.kind,
-								target: {
-									kind: "Surface" as const,
-									language: surface.language,
-									normalizedSurface:
-										surface.normalizedSurface,
-								},
-							},
-						]
-					: [],
-			),
-			readings: projectedReadings,
-			sameWrittenForm: sameWritten.flatMap((candidate) =>
-				candidate._id !== lemma._id &&
-				isUnitReadingFamily(candidate.family)
-					? [
-							{
-								lemmaId: candidate._id,
-								canonicalForm: candidate.canonicalForm,
-								family: candidate.family,
-								kind: candidate.kind,
-								target: {
-									kind: "Lemma" as const,
-									lemmaId: candidate._id,
-								},
-							},
-						]
-					: [],
-			),
-			continueCursor,
-			isDone,
-		},
-	};
-}
-
-type RouteConnectionPhase = {
-	Lemma: "surfaces" | "readings" | "sameWrittenForm";
-};
-
-const LEMMA_CONNECTION_PHASES = [
-	"surfaces",
-	"readings",
-	"sameWrittenForm",
-] as const;
-
-function parseRouteConnectionCursor<Kind extends keyof RouteConnectionPhase>(
-	value: string | undefined,
-	kind: Kind,
-	initialPhase: RouteConnectionPhase[Kind],
-): {
-	readonly phase: RouteConnectionPhase[Kind];
-	readonly cursor: string | null;
-} {
-	return parsePhasedCursor(value, {
-		phaseField: "phase",
-		phases: LEMMA_CONNECTION_PHASES,
-		defaultPhase: initialPhase,
-		requiredKind: kind,
-		errorMessage: "Invalid Lemma Note connection cursor.",
-	});
-}
-
-function routeConnectionCursor<Kind extends keyof RouteConnectionPhase>(
-	kind: Kind,
-	phase: RouteConnectionPhase[Kind],
-	cursor: string | null,
-): string {
-	return encodePhasedCursor({ kind, phase, cursor });
 }

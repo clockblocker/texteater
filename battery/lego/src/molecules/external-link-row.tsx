@@ -3,7 +3,7 @@ import type * as React from "react";
 
 import { cn } from "../utils";
 
-export type ExternalLinkRowProps = {
+type ExternalLinkRowProps = {
 	readonly label: React.ReactNode;
 	readonly href: string;
 	readonly source: string;

@@ -1,8 +1,8 @@
 import {
+	adpositionReadingMeta,
 	extractEncounterFacets,
 	type GrammarConceptFusionLike,
 } from "dumcorpus/grammar-concepts";
-import { germanAdpositionEntry } from "dumcorpus/runtime";
 import { MAX_SEGMENTS_PER_SENTENCE } from "../../server/storedSegments";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
@@ -71,14 +71,14 @@ export async function loadFacetOccurrenceContext(
 }
 
 function isTwoWayAdpLemma(lemma: Doc<"lemmas">): boolean {
-	if (lemma.language !== "de" || lemma.kind !== "ADP") return false;
-	const entry = germanAdpositionEntry({
-		family: lemma.family,
-		canonicalForm: lemma.canonicalForm,
-	});
-	if (!entry) return false;
-	if (entry.family === "Locution") return entry.cases.twoWay;
-	return Object.values(entry.positions).some((pos) => pos?.twoWay === true);
+	return (
+		adpositionReadingMeta({
+			language: lemma.language,
+			family: lemma.family,
+			kind: lemma.kind,
+			canonicalForm: lemma.canonicalForm,
+		})?.isTwoWayAdp === true
+	);
 }
 
 function readAuxiliaryEvidence(attestation: Doc<"attestations">) {

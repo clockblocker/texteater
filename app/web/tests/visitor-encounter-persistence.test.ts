@@ -271,6 +271,7 @@ test("stores occurrence membership and a minimal resolved Click", async () => {
 			segmentId,
 			attestationId,
 			readingId,
+			surfaceId: expect.any(String),
 			encounteredAt: expect.any(Number),
 		},
 	]);

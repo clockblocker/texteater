@@ -17,10 +17,10 @@ type GuideNoteScope = "Reading" | "Surface" | "Attestation" | "Lemma";
 export type HighlightRole = "trigger" | "effect" | "contrast";
 
 /** Role of a guide node inside the Grammar Reference Graph (ADR 0060). */
-export type GuideTaxonomyRole = "category" | "group" | "feature";
+type GuideTaxonomyRole = "category" | "group" | "feature";
 
 /** Orthogonal reference-graph placement metadata on an Authored Guide (ADR 0060). */
-export type GuideTaxonomy = {
+type GuideTaxonomy = {
 	readonly role: GuideTaxonomyRole;
 	readonly parentId?: string;
 	readonly secondaryParentIds?: readonly string[];
@@ -31,7 +31,7 @@ export type GuideTaxonomy = {
 };
 
 /** Vetted adult external reference link attached to a Guide or Category Hub (ADR 0060). */
-export type GuideExternalLink = {
+type GuideExternalLink = {
 	readonly label: string;
 	readonly url: string;
 	readonly source: string;
@@ -110,14 +110,10 @@ export type AuthorGuideExample = {
 };
 
 /** Column semantic tone for a ReferenceTable header (ADR 0060). */
-export type ReferenceTableColumnTone =
-	| "neutral"
-	| "trigger"
-	| "effect"
-	| "contrast";
+type ReferenceTableColumnTone = "neutral" | "trigger" | "effect" | "contrast";
 
 /** Column specification for a ReferenceTable (CI-capped at 5 columns). */
-export type ReferenceTableColumn = {
+type ReferenceTableColumn = {
 	readonly label: string;
 	readonly shortHeader?: string;
 	readonly sublabel?: string;
@@ -125,17 +121,13 @@ export type ReferenceTableColumn = {
 };
 
 /** Optional grouped super-header spanning contiguous columns (no rowSpan). */
-export type ReferenceTableGroupHeader = {
+type ReferenceTableGroupHeader = {
 	readonly label: string;
 	readonly colSpan: number;
 };
 
 /** Visual emphasis for one ReferenceTable cell (ADR 0060). */
-export type ReferenceTableCellEmphasis =
-	| "baseline"
-	| "changed"
-	| "accent"
-	| "note";
+type ReferenceTableCellEmphasis = "baseline" | "changed" | "accent" | "note";
 
 /** Compiled cell inside a script-safe ReferenceTable (ADR 0060). */
 export type ReferenceTableCell = {
@@ -151,14 +143,22 @@ export type ReferenceTableCell = {
 };
 
 /** Authored cell input before build-time DSL compilation. */
-export type AuthorReferenceTableCell = Omit<ReferenceTableCell, "target"> & {
+export type AuthorReferenceTableCell = {
+	readonly text?: string;
 	readonly targetDsl?: string;
 	readonly morphHints?: Readonly<Record<string, MorphHint>>;
 	readonly pitches?: Readonly<Record<string, string>>;
+	readonly plain?: string;
+	readonly translit?: string;
+	readonly unvoweledVisibility?: "visible" | "hidden";
+	readonly sublabel?: string;
+	readonly emphasis?: ReferenceTableCellEmphasis;
+	readonly colSpan?: number;
+	readonly targetGuideId?: string;
 };
 
 /** Compiled row inside a ReferenceTable (ADR 0060). */
-export type ReferenceTableRow = {
+type ReferenceTableRow = {
 	readonly label?: string;
 	readonly sublabel?: string;
 	readonly rowGroup?: string;
@@ -167,7 +167,11 @@ export type ReferenceTableRow = {
 };
 
 /** Authored row input before build-time DSL compilation. */
-export type AuthorReferenceTableRow = Omit<ReferenceTableRow, "cells"> & {
+type AuthorReferenceTableRow = {
+	readonly label?: string;
+	readonly sublabel?: string;
+	readonly rowGroup?: string;
+	readonly targetGuideId?: string;
 	readonly cells: readonly AuthorReferenceTableCell[];
 };
 
@@ -188,11 +192,18 @@ export type ReferenceTable = {
 };
 
 /** Authored ReferenceTable input compiled at build time into `ReferenceTable`. */
-export type AuthorReferenceTable = Omit<
-	ReferenceTable,
-	"rows" | "calloutChips"
-> & {
+export type AuthorReferenceTable = {
+	readonly id?: string;
+	readonly caption?: string;
+	readonly scriptMode?: "pointed-toggle" | "dual-inline";
+	readonly collapsible?: {
+		readonly label: string;
+		readonly defaultOpen?: boolean;
+	};
+	readonly groupHeaders?: readonly ReferenceTableGroupHeader[];
+	readonly columns: readonly ReferenceTableColumn[];
 	readonly rows: readonly AuthorReferenceTableRow[];
+	readonly takeaway?: string;
 	readonly calloutChipsDsl?: readonly string[];
 };
 

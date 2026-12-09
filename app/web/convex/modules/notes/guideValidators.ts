@@ -113,7 +113,7 @@ const referenceTableRowValidator = v.object({
 	cells: v.array(referenceTableCellValidator),
 });
 
-export const referenceTableValidator = v.object({
+const referenceTableValidator = v.object({
 	id: v.optional(v.string()),
 	caption: v.optional(v.string()),
 	scriptMode: v.optional(
@@ -148,14 +148,14 @@ export const guideTaxonomyValidator = v.object({
 	shortCode: v.optional(v.string()),
 });
 
-export const guideExternalLinkValidator = v.object({
+const guideExternalLinkValidator = v.object({
 	label: v.string(),
 	url: v.string(),
 	source: v.string(),
 	language: v.optional(v.string()),
 });
 
-export const guideLevelValidator = v.union(
+const guideLevelValidator = v.union(
 	v.literal("A1"),
 	v.literal("A2"),
 	v.literal("B1"),
@@ -248,14 +248,24 @@ function cloneTokens(tokens: CompiledTargetSpan["tokens"]) {
 	}));
 }
 
-export function cloneTargetSpan(span: CompiledTargetSpan) {
+function cloneTargetSpan(span: CompiledTargetSpan) {
 	return {
 		tokens: cloneTokens(span.tokens),
 		...(span.plain !== undefined ? { plain: span.plain } : {}),
 	};
 }
 
-export function cloneGuideExampleBase(ex: Omit<GuideExample, "contrast">) {
+type GuideExampleBaseInput = {
+	readonly tokens: GuideExample["tokens"];
+	readonly plainTarget?: string;
+	readonly translit?: string;
+	readonly literal?: string;
+	readonly gloss: string;
+	readonly variety?: string;
+	readonly ungrammatical?: true;
+};
+
+export function cloneGuideExampleBase(ex: GuideExampleBaseInput) {
 	return {
 		tokens: cloneTokens(ex.tokens),
 		...(ex.plainTarget !== undefined

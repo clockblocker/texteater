@@ -1,11 +1,11 @@
 import { v } from "convex/values";
 import {
+	adpositionReadingMeta,
 	type GrammarConceptChip,
 	type GrammarConceptInput,
 	projectSurfaceAnchorStrip,
 	resolveGrammarConcepts,
 } from "dumcorpus/grammar-concepts";
-import { germanAdpositionEntry } from "dumcorpus/runtime";
 import type * as Dumrel from "dumrel/types";
 import { resolveGuideCopy } from "../../../shared/guide-matcher";
 import type { ProjectedConceptChip } from "../../../shared/guide-types";
@@ -74,7 +74,7 @@ function conciseConceptLabel(
  * chips via `AuthoredCatalogPort`. Never filtered by ADR 0058 proactive
  * dismissal, `Suppress`, or `supersedes` (ADR 0060).
  */
-export async function hydrateConceptChips(
+async function hydrateConceptChips(
 	ctx: QueryCtx,
 	rawChips: readonly GrammarConceptChip[],
 	explanationLanguage: Dumrel.TranslationLanguage,
@@ -325,33 +325,12 @@ export async function loadReadingConceptChips(
 		readonly explanationLanguage: Dumrel.TranslationLanguage;
 	},
 ): Promise<ProjectedConceptChip[]> {
-	let readingMeta: GrammarConceptInput["readingMeta"];
-	if (input.language === "de" && input.kind === "ADP") {
-		const entry = germanAdpositionEntry({
-			family: input.family,
-			canonicalForm: input.canonicalForm,
-		});
-		if (entry) {
-			readingMeta =
-				entry.family === "Locution"
-					? {
-							isTwoWayAdp: entry.cases.twoWay,
-							adpAllowedCases: entry.cases.allowed,
-						}
-					: {
-							isTwoWayAdp: Object.values(entry.positions).some(
-								(pos) => pos?.twoWay === true,
-							),
-							adpAllowedCases: [
-								...new Set(
-									Object.values(entry.positions).flatMap(
-										(pos) => pos?.allowed ?? [],
-									),
-								),
-							],
-						};
-		}
-	}
+	const readingMeta = adpositionReadingMeta({
+		language: input.language,
+		family: input.family,
+		kind: input.kind,
+		canonicalForm: input.canonicalForm,
+	});
 	return loadConceptChipsForInput(
 		ctx,
 		{

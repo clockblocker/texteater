@@ -8,7 +8,7 @@ export type GuideScope =
 	| "Contrast";
 
 /** CEFR-style learner level band. */
-export type GuideLevel = "A1" | "A2" | "B1" | "B2" | "C1";
+type GuideLevel = "A1" | "A2" | "B1" | "B2" | "C1";
 
 /** Per-L1 salience priority controlling promotion or suppression (ADR 0058). */
 export type GuidePriority = "High" | "Normal" | "Low" | "Suppress";
@@ -20,7 +20,7 @@ type GuideNoteScope = "Reading" | "Surface" | "Attestation" | "Lemma";
 export type HighlightRole = "trigger" | "effect" | "contrast";
 
 /** Role of a guide node inside the Grammar Reference Graph (ADR 0060). */
-export type GuideTaxonomyRole = "category" | "group" | "feature";
+type GuideTaxonomyRole = "category" | "group" | "feature";
 
 /** Orthogonal reference-graph placement metadata (ADR 0060). */
 export type GuideTaxonomy = {
@@ -34,7 +34,7 @@ export type GuideTaxonomy = {
 };
 
 /** Vetted adult external reference link (ADR 0060). */
-export type GuideExternalLink = {
+type GuideExternalLink = {
 	readonly label: string;
 	readonly url: string;
 	readonly source: string;
@@ -87,29 +87,21 @@ export type GuideExample = {
 	readonly contrast?: Omit<GuideExample, "contrast">;
 };
 
-export type ReferenceTableColumnTone =
-	| "neutral"
-	| "trigger"
-	| "effect"
-	| "contrast";
+type ReferenceTableColumnTone = "neutral" | "trigger" | "effect" | "contrast";
 
-export type ReferenceTableColumn = {
+type ReferenceTableColumn = {
 	readonly label: string;
 	readonly shortHeader?: string;
 	readonly sublabel?: string;
 	readonly tone?: ReferenceTableColumnTone;
 };
 
-export type ReferenceTableGroupHeader = {
+type ReferenceTableGroupHeader = {
 	readonly label: string;
 	readonly colSpan: number;
 };
 
-export type ReferenceTableCellEmphasis =
-	| "baseline"
-	| "changed"
-	| "accent"
-	| "note";
+type ReferenceTableCellEmphasis = "baseline" | "changed" | "accent" | "note";
 
 export type ReferenceTableCell = {
 	readonly text?: string;
@@ -123,7 +115,7 @@ export type ReferenceTableCell = {
 	readonly targetGuideId?: string;
 };
 
-export type ReferenceTableRow = {
+type ReferenceTableRow = {
 	readonly label?: string;
 	readonly sublabel?: string;
 	readonly rowGroup?: string;

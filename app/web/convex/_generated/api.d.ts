@@ -130,7 +130,7 @@ import type * as modules_notes_relationNeighborhood from "../modules/notes/relat
 import type * as modules_notes_relations from "../modules/notes/relations.js";
 import type * as modules_notes_resolutionNote from "../modules/notes/resolutionNote.js";
 import type * as modules_notes_routeNoteGuides from "../modules/notes/routeNoteGuides.js";
-import type * as modules_notes_routeNoteValidators from "../modules/notes/routeNoteValidators.js";
+import type * as modules_notes_routeNoteLemma from "../modules/notes/routeNoteLemma.js";
 import type * as modules_notes_routeNotes from "../modules/notes/routeNotes.js";
 import type * as modules_notes_selectionGuideMatch from "../modules/notes/selectionGuideMatch.js";
 import type * as modules_notes_shadowNote from "../modules/notes/shadowNote.js";
@@ -302,7 +302,7 @@ declare const fullApi: ApiFromModules<{
   "modules/notes/relations": typeof modules_notes_relations;
   "modules/notes/resolutionNote": typeof modules_notes_resolutionNote;
   "modules/notes/routeNoteGuides": typeof modules_notes_routeNoteGuides;
-  "modules/notes/routeNoteValidators": typeof modules_notes_routeNoteValidators;
+  "modules/notes/routeNoteLemma": typeof modules_notes_routeNoteLemma;
   "modules/notes/routeNotes": typeof modules_notes_routeNotes;
   "modules/notes/selectionGuideMatch": typeof modules_notes_selectionGuideMatch;
   "modules/notes/shadowNote": typeof modules_notes_shadowNote;

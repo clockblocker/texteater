@@ -2,12 +2,15 @@ import type * as React from "react";
 
 import { cn } from "../utils";
 
-export type RuleCalloutTone = "default" | "accent" | "contrast";
+type RuleCalloutTone = "default" | "accent" | "contrast";
 
-export type RuleCalloutProps = Omit<React.ComponentProps<"div">, "children"> & {
+type RuleCalloutProps = {
 	readonly tone?: RuleCalloutTone;
 	readonly eyebrow?: React.ReactNode;
+	readonly className?: string;
 	readonly children: React.ReactNode;
+	readonly id?: string;
+	readonly "data-slot"?: string;
 };
 
 const TONE_CLASS: Record<RuleCalloutTone, string> = {

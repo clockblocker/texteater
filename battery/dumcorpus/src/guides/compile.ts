@@ -32,7 +32,7 @@ function compileReferenceTableCell(
 }
 
 /** Compiles one authored `ReferenceTable` into static, script-safe tokens (ADR 0060). */
-export function compileReferenceTable(
+function compileReferenceTable(
 	language: string,
 	table: AuthorReferenceTable,
 ): ReferenceTable {

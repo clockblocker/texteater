@@ -1,3 +1,4 @@
+import { germanAdpositionEntry } from "../de/adposition-cases.js";
 import {
 	extractGermanEncounterFacets,
 	projectGermanSurfaceAnchorStrip,
@@ -13,13 +14,10 @@ import type {
 } from "./types.js";
 
 export type {
-	AnchorStripSibling,
 	EncounterFacetEmission,
 	GrammarConceptChip,
 	GrammarConceptFusionLike,
 	GrammarConceptInput,
-	GrammarConceptReason,
-	GrammarConceptValencyComplementLike,
 	SurfaceAnchorStrip,
 	SurfaceAnchorStripInput,
 } from "./types.js";
@@ -92,4 +90,45 @@ export function isGuideExplainLinkable(guide: {
 		return false;
 	}
 	return guide.copy.en.beats.length > 0;
+}
+
+/**
+ * Language-neutral adposition reading metadata (`isTwoWayAdp`,
+ * `adpAllowedCases`) resolved inside the language pack (ADR 0060).
+ */
+export function adpositionReadingMeta(input: {
+	readonly language: string;
+	readonly family: string;
+	readonly kind: string;
+	readonly canonicalForm: string;
+}):
+	| {
+			readonly isTwoWayAdp: boolean;
+			readonly adpAllowedCases: readonly string[];
+	  }
+	| undefined {
+	if (input.language !== "de" || input.kind !== "ADP") return undefined;
+	const entry = germanAdpositionEntry({
+		family: input.family,
+		canonicalForm: input.canonicalForm,
+	});
+	if (!entry) return undefined;
+	if (entry.family === "Locution") {
+		return {
+			isTwoWayAdp: entry.cases.twoWay,
+			adpAllowedCases: entry.cases.allowed,
+		};
+	}
+	return {
+		isTwoWayAdp: Object.values(entry.positions).some(
+			(pos) => pos?.twoWay === true,
+		),
+		adpAllowedCases: [
+			...new Set(
+				Object.values(entry.positions).flatMap(
+					(pos) => pos?.allowed ?? [],
+				),
+			),
+		],
+	};
 }

@@ -5,7 +5,7 @@
  * Convex isolates can import these via `dumcorpus/runtime`.
  */
 
-export type GrammarConceptReason =
+type GrammarConceptReason =
 	| "inflection"
 	| "core"
 	| "attestation"
@@ -28,7 +28,7 @@ export type GrammarConceptFusionLike = {
 	}[];
 };
 
-export type GrammarConceptValencyComplementLike = {
+type GrammarConceptValencyComplementLike = {
 	readonly kind: string;
 	readonly governedCase?: string;
 	readonly preposition?: { readonly canonicalForm: string };
@@ -83,7 +83,7 @@ export type EncounterFacetEmission = {
 };
 
 /** One already-met sibling Surface of the same Lemma shown in an Anchor Strip. */
-export type AnchorStripSibling = {
+type AnchorStripSibling = {
 	readonly surfaceKey: string;
 	readonly normalizedSurface: string;
 	readonly summary?: string;

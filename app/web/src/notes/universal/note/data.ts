@@ -36,11 +36,24 @@ export type ReadingNotePending = {
 	readonly sourceContexts?: boolean;
 };
 
+type LoadedReadingNoteData = Extract<
+	LoadedNoteData,
+	{ readonly kind: "Reading" }
+>;
+
+type ReadingNoteWithPending = {
+	readonly [K in keyof LoadedReadingNoteData]: LoadedReadingNoteData[K];
+} & {
+	readonly pending?: ReadingNotePending;
+};
+
+type FlattenedReadingNoteData = {
+	[K in keyof ReadingNoteWithPending]: ReadingNoteWithPending[K];
+};
+
 export type NoteData =
 	| Exclude<LoadedNoteData, { readonly kind: "Reading" }>
-	| (Extract<LoadedNoteData, { readonly kind: "Reading" }> & {
-			readonly pending?: ReadingNotePending;
-	  });
+	| FlattenedReadingNoteData;
 
 export type NoteDataFor<K extends NoteKind> = Extract<NoteData, { kind: K }>;
 

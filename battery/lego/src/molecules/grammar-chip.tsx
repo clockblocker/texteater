@@ -2,7 +2,7 @@ import type * as React from "react";
 
 import { cn } from "../utils";
 
-export type GrammarChipProps = {
+type GrammarChipProps = {
 	readonly label: React.ReactNode;
 	readonly secondary?: React.ReactNode;
 	readonly count?: number;

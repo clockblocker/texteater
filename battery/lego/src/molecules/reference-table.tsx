@@ -3,14 +3,14 @@ import * as React from "react";
 
 import { cn } from "../utils";
 
-export type ReferenceTableColumnView = {
+type ReferenceTableColumnView = {
 	readonly label: string;
 	readonly shortHeader?: string;
 	readonly sublabel?: string;
 	readonly tone?: "neutral" | "trigger" | "effect" | "contrast";
 };
 
-export type ReferenceTableGroupHeaderView = {
+type ReferenceTableGroupHeaderView = {
 	readonly label: string;
 	readonly colSpan: number;
 };
@@ -31,7 +31,7 @@ export type ReferenceTableRowView<TCell = unknown> = {
 	readonly cells: readonly ReferenceTableCellView<TCell>[];
 };
 
-export type ReferenceTableProps<TCell = unknown, TChip = unknown> = {
+type ReferenceTableProps<TCell = unknown, TChip = unknown> = {
 	readonly id?: string;
 	readonly caption?: string;
 	readonly scriptMode?: "pointed-toggle" | "dual-inline";
