@@ -37,15 +37,19 @@ import {
 const SCROLL_COLUMN_REM = 48;
 /** A Note's Blocks lay out on a wider column (accepted for real Notes). */
 const NOTE_COLUMN_REM = 50;
+/** Structural Lenses (2D matrices, comparative tables, faceted lists) breathe on a wider column. */
+const LENS_COLUMN_REM = 60;
 
 export const applicationRenderer: SubjectRenderer<WorkspaceSubject> = {
 	label: subjectLabel,
 	crumb: (subject) => <Crumb subject={subject} />,
 	isReading: (subject) => subject.kind === "Scroll",
 	columnRem: (subject) =>
-		subject.kind === "Note" || subject.kind === "Guide"
-			? NOTE_COLUMN_REM
-			: SCROLL_COLUMN_REM,
+		subject.kind === "Lens"
+			? LENS_COLUMN_REM
+			: subject.kind === "Note" || subject.kind === "Guide"
+				? NOTE_COLUMN_REM
+				: SCROLL_COLUMN_REM,
 	render: (subject, view, part) => (
 		<PlacedSubject subject={subject} view={view} part={part} />
 	),

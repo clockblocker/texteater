@@ -23,13 +23,20 @@ import {
 	useState,
 } from "react";
 import { useMotionPreference } from "@/lib/motion-preference";
+import { LensesHomeView } from "@/views/lenses/lenses-home-view";
 import { LibraryView } from "@/views/library-view";
 import { SettingsView } from "@/views/settings-view";
 import { Compass } from "@/workspace/compass/compass";
 import { topSheetOf } from "@/workspace/compass/sheets";
 import type { MenuItemView } from "@/workspace/compass/subject";
 import { useCompassWorkspace } from "@/workspace/compass/use-compass-workspace";
-import { initialWorkspace, LIBRARY, MENU, SETTINGS } from "./application-menu";
+import {
+	initialWorkspace,
+	LENSES,
+	LIBRARY,
+	MENU,
+	SETTINGS,
+} from "./application-menu";
 import { applicationRenderer } from "./application-renderer";
 import { ClipperHandoff } from "./clipper-handoff";
 import { connectWorkspaceHistory } from "./connect-workspace-history";
@@ -332,6 +339,20 @@ export function ApplicationWorkspace() {
 		() => ({ canCloseAllSheets, closeAllSheets }),
 		[canCloseAllSheets, closeAllSheets],
 	);
+	const renderWorkspaceMenuItem = useCallback(
+		(item: string, view: MenuItemView<WorkspaceSubject>) => (
+			<MenuItemRung>
+				{item === SETTINGS ? (
+					<SettingsView />
+				) : item === LENSES ? (
+					<LensesRung onOpenCover={openSubjectAsCover} />
+				) : (
+					<LibraryRung view={view} />
+				)}
+			</MenuItemRung>
+		),
+		[openSubjectAsCover],
+	);
 	return (
 		<MotionConfig
 			reducedMotion={preference === "ignore" ? "never" : "user"}
@@ -352,7 +373,7 @@ export function ApplicationWorkspace() {
 							workspace={workspace}
 							renderer={applicationRenderer}
 							menu={MENU}
-							renderMenuItem={renderMenuItem}
+							renderMenuItem={renderWorkspaceMenuItem}
 							cancelGestureRef={cancelGesture}
 							onDockCover={dockCoverToInspector}
 						/>
@@ -365,18 +386,11 @@ export function ApplicationWorkspace() {
 				<QuickFindDialog
 					onSelectMenuItem={selectMenuItem}
 					onNavigate={navigateToSubject}
+					onOpenCover={openSubjectAsCover}
 				/>
 				<ClipperHandoff cancelGestureRef={cancelGesture} />
 			</WorkspaceControllerProvider>
 		</MotionConfig>
-	);
-}
-
-function renderMenuItem(item: string, view: MenuItemView<WorkspaceSubject>) {
-	return (
-		<MenuItemRung>
-			{item === SETTINGS ? <SettingsView /> : <LibraryRung view={view} />}
-		</MenuItemRung>
 	);
 }
 
@@ -420,6 +434,27 @@ function LibraryRung({ view }: { view: MenuItemView<WorkspaceSubject> }) {
 	return (
 		<WorkspaceInteractionProvider interaction={interaction}>
 			<LibraryView />
+		</WorkspaceInteractionProvider>
+	);
+}
+
+/** Lenses catalog rung: opening any Lens pushes it as a Cover so Back returns to the catalog. */
+function LensesRung({
+	onOpenCover,
+}: {
+	readonly onOpenCover: (subject: WorkspaceSubject) => void;
+}) {
+	const interaction = useMemo<WorkspaceInteraction>(
+		() => ({
+			follow: (target, presentationContext) =>
+				onOpenCover(workspaceSubjectFor(target, presentationContext)),
+			presentCards: () => {},
+		}),
+		[onOpenCover],
+	);
+	return (
+		<WorkspaceInteractionProvider interaction={interaction}>
+			<LensesHomeView />
 		</WorkspaceInteractionProvider>
 	);
 }

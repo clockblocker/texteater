@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircularProgress, THEME_PRESETS, useTheme } from "lego";
 import {
 	BookOpenIcon,
+	LayersIcon,
 	PanelLeftCloseIcon,
 	SearchIcon,
 	SettingsIcon,
@@ -22,7 +23,7 @@ import {
 import { centerInScroller } from "@/views/scroll-prose-list";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { api } from "../../convex/_generated/api";
-import { LIBRARY, SETTINGS } from "./application-menu";
+import { LENSES, LIBRARY, SETTINGS } from "./application-menu";
 import { paneChapterMenuAtom } from "./compass/pane-header-meta";
 import {
 	DRAWER_ENTER,
@@ -159,6 +160,7 @@ function SidebarPrimaryNav({
 	readonly onSelectMenuItem: (item: string) => void;
 }) {
 	const libraryActive = isAtMenuItemRoot && activeMenuItem === LIBRARY;
+	const lensesActive = isAtMenuItemRoot && activeMenuItem === LENSES;
 	const settingsActive = isAtMenuItemRoot && activeMenuItem === SETTINGS;
 
 	return (
@@ -174,6 +176,18 @@ function SidebarPrimaryNav({
 					aria-hidden="true"
 				/>
 				<span className="min-w-0 truncate">Library</span>
+			</button>
+			<button
+				type="button"
+				aria-current={lensesActive ? "page" : undefined}
+				onClick={() => onSelectMenuItem(LENSES)}
+				className={`${ROW_BASE_CLASS} ${lensesActive ? ROW_ACTIVE_CLASS : ROW_IDLE_CLASS}`}
+			>
+				<LayersIcon
+					className="size-4 shrink-0 stroke-[1.75] text-ink-muted"
+					aria-hidden="true"
+				/>
+				<span className="min-w-0 truncate">Lenses</span>
 			</button>
 			<button
 				type="button"

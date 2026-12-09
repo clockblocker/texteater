@@ -10,8 +10,12 @@ import type { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type {
 	AttestationNoteTarget,
+	ComparativeLensAxis,
+	FacetedLensId,
 	GuideTarget,
 	LemmaNoteTarget,
+	LensTarget,
+	MatrixLensId,
 	ReadingNoteTarget,
 	ScrollTarget,
 	SectionTarget,
@@ -44,6 +48,7 @@ export type WorkspaceTarget =
 	| SectionTarget
 	| ScrollTarget
 	| GuideTarget
+	| LensTarget
 	| WorkspaceNoteTarget;
 
 type SurfaceNotePresentationContext = {
@@ -161,6 +166,7 @@ export type WorkspaceSubject =
 	| { readonly kind: "Section"; readonly target: SectionTarget }
 	| { readonly kind: "Scroll"; readonly target: ScrollSubjectTarget }
 	| { readonly kind: "Guide"; readonly target: GuideTarget }
+	| { readonly kind: "Lens"; readonly target: LensTarget }
 	| ContextualSurfaceNoteSubject
 	| ContextualAttestationNoteSubject
 	| ContextualLemmaNoteSubject
@@ -216,6 +222,7 @@ export function workspaceSubjectFor(
 	if (target.kind === "Section") return { kind: "Section", target };
 	if (target.kind === "Scroll") return { kind: "Scroll", target };
 	if (target.kind === "Guide") return { kind: "Guide", target };
+	if (target.kind === "Lens") return { kind: "Lens", target };
 	if (
 		target.kind === "Surface" &&
 		presentationContext &&
@@ -253,6 +260,19 @@ export function workspaceSubjectFor(
 	return { kind: "Note", target } as WorkspaceSubject;
 }
 
+function lensSubjectKey(target: LensTarget): string {
+	switch (target.lensKind) {
+		case "faceted":
+			return `Lens:faceted:${target.language}:${target.lensId}:${target.facetKey ?? ""}`;
+		case "matrix":
+			return `Lens:matrix:${target.language}:${target.lensId}`;
+		case "comparative":
+			return `Lens:comparative:${target.language}:${target.axis}`;
+		case "hub":
+			return `Lens:hub:${target.language}:${target.canonicalForm}:${target.family ?? ""}:${target.formKind ?? ""}`;
+	}
+}
+
 export function workspaceSubjectKey(subject: WorkspaceSubject): string {
 	const { target } = subject;
 	switch (target.kind) {
@@ -262,6 +282,8 @@ export function workspaceSubjectKey(subject: WorkspaceSubject): string {
 			return `Scroll:${target.scrollId}`;
 		case "Guide":
 			return `Guide:${target.guideId}`;
+		case "Lens":
+			return lensSubjectKey(target);
 		case "Reading":
 			return `Reading:${target.readingId}`;
 		case "Lemma":
@@ -301,6 +323,9 @@ export function isWorkspaceSubject(value: unknown): value is WorkspaceSubject {
 			target.guideId.length > 0 &&
 			value.presentationContext === undefined
 		);
+	}
+	if (value.kind === "Lens" && target.kind === "Lens") {
+		return value.presentationContext === undefined && isLensTarget(target);
 	}
 	if (value.kind !== "Note") return false;
 	switch (target.kind) {
@@ -435,4 +460,53 @@ export function activeAnalysisKeyOf(
 
 function isOptionalString(value: unknown): boolean {
 	return value === undefined || typeof value === "string";
+}
+
+const FACETED_LENS_IDS: ReadonlySet<string> = new Set<FacetedLensId>([
+	"konnektoren",
+	"modalpartikeln",
+	"adpositions",
+	"wh-adverbs",
+	"government",
+]);
+
+const MATRIX_LENS_IDS: ReadonlySet<string> = new Set<MatrixLensId>([
+	"pronominaladverbien",
+	"de-posture-motion",
+]);
+
+const COMPARATIVE_LENS_AXES: ReadonlySet<string> = new Set<ComparativeLensAxis>(
+	["causativeOf", "converse", "antonym"],
+);
+
+function isLensTarget(target: Record<string, unknown>): boolean {
+	if (!isSupportedTargetLanguage(target.language)) return false;
+	switch (target.lensKind) {
+		case "faceted":
+			return (
+				typeof target.lensId === "string" &&
+				FACETED_LENS_IDS.has(target.lensId) &&
+				isOptionalString(target.facetKey)
+			);
+		case "matrix":
+			return (
+				typeof target.lensId === "string" &&
+				MATRIX_LENS_IDS.has(target.lensId)
+			);
+		case "comparative":
+			return (
+				typeof target.axis === "string" &&
+				COMPARATIVE_LENS_AXES.has(target.axis)
+			);
+		case "hub":
+			return (
+				typeof target.canonicalForm === "string" &&
+				target.canonicalForm.length > 0 &&
+				isOptionalString(target.family) &&
+				isOptionalString(target.formKind) &&
+				isOptionalString(target.shadowId)
+			);
+		default:
+			return false;
+	}
 }

@@ -10,6 +10,7 @@ import {
 } from "../notes/knowledgeGloss";
 import { unitReadingEmojiDescription } from "../notes/unitReadingFamilies";
 import { loadAuthoredFacetEntries } from "./facetedLens";
+import type { MatrixLensView } from "./types";
 
 export type MatrixLensId = "pronominaladverbien" | "de-posture-motion";
 
@@ -503,7 +504,7 @@ export async function loadMatrixLens(
 		readonly explanationLanguage: Dumrel.TranslationLanguage;
 		readonly showUnmetGaps?: boolean;
 	},
-) {
+): Promise<MatrixLensView> {
 	if (input.lensId === "pronominaladverbien") {
 		return loadPronominalAdverbsMatrix(
 			ctx,

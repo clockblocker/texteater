@@ -10,6 +10,7 @@ import {
 	toPragmaticBadges,
 } from "../notes/knowledgeGloss";
 import { unitReadingEmojiDescription } from "../notes/unitReadingFamilies";
+import type { FacetedLensView } from "./types";
 
 export type FacetedLensId =
 	| "konnektoren"
@@ -354,7 +355,7 @@ export async function loadFacetedLens(
 		readonly explanationLanguage: Dumrel.TranslationLanguage;
 		readonly showUnmetGaps?: boolean;
 	},
-) {
+): Promise<FacetedLensView> {
 	if (input.lensId === "government") {
 		return loadGovernmentFacetedLens(
 			ctx,

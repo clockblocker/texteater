@@ -1,5 +1,6 @@
 import { LinkButton, NoteList, NoteSection } from "lego";
 import { useState } from "react";
+import { ValencyGovernmentPivots } from "../../../../universal/blocks/government-pivots";
 import type { ReadingDefaultRenderer } from "../../../../universal/blocks/renderer";
 import { RouteMark } from "../../../../universal/blocks/renderers/common/route-mark";
 import {
@@ -107,6 +108,11 @@ function ReadingValencyBlock({
 					</LinkButton>
 				</p>
 			) : null}
+			<ValencyGovernmentPivots
+				language={lemma.language}
+				valency={patterns}
+				follow={PresentationCapabilities.follow}
+			/>
 		</NoteSection>
 	);
 }

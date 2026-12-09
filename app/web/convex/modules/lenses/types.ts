@@ -1,4 +1,4 @@
-import { v } from "convex/values";
+import { type Infer, v } from "convex/values";
 import { attitudeValues, registerValues, varietyValues } from "dumrel";
 import {
 	explanationLanguageValidator,
@@ -213,3 +213,9 @@ export const hubSpokeLensViewValidator = v.object({
 	totalCount: v.number(),
 	encounteredCount: v.number(),
 });
+
+export type LensCatalog = Infer<typeof lensCatalogValidator>;
+export type FacetedLensView = Infer<typeof facetedLensViewValidator>;
+export type MatrixLensView = Infer<typeof matrixLensViewValidator>;
+export type ComparativeLensView = Infer<typeof comparativeLensViewValidator>;
+export type HubSpokeLensView = Infer<typeof hubSpokeLensViewValidator>;

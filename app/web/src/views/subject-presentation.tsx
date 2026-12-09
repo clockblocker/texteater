@@ -1,5 +1,6 @@
 import { CodexView } from "@/views/codex-view";
 import { GuideSheetView } from "@/views/guide-sheet-view";
+import { LensSheetView } from "@/views/lenses/lens-sheet-view";
 import { ResolutionStepNoteView } from "@/views/resolution-note-view";
 import { RouteNoteView } from "@/views/route-note-view";
 import { ScrollView } from "@/views/scroll-view";
@@ -29,6 +30,14 @@ export function renderApplicationSubject(
 			return (
 				<GuideSheetView
 					key={target.guideId}
+					target={target}
+					presentation={presentation}
+				/>
+			);
+		case "Lens":
+			return (
+				<LensSheetView
+					key={workspaceSubjectKey(subject)}
 					target={target}
 					presentation={presentation}
 				/>
@@ -111,6 +120,29 @@ function readingContextProps(subject: WorkspaceSubject) {
 	};
 }
 
+function lensLabel(
+	target: Extract<WorkspaceSubject, { readonly kind: "Lens" }>["target"],
+): string {
+	switch (target.lensKind) {
+		case "hub":
+			return `${target.canonicalForm} family`;
+		case "matrix":
+			return target.lensId === "pronominaladverbien"
+				? "da-/wo- Matrix"
+				: "Verb Matrix";
+		case "comparative":
+			return target.axis === "causativeOf"
+				? "Causative ↔ Base"
+				: target.axis === "converse"
+					? "Converses"
+					: "Antonyms";
+		case "faceted":
+			return target.lensId === "government"
+				? "Valency & Government"
+				: target.lensId;
+	}
+}
+
 /**
  * What a Subject is called where the workspace names it: its aria-labels and
  * the Pane bar's trail. A Scroll goes by what the Library called it.
@@ -124,6 +156,8 @@ export function subjectLabel(subject: WorkspaceSubject): string {
 			return target.title ?? "Text";
 		case "Guide":
 			return "Guide";
+		case "Lens":
+			return lensLabel(target);
 		case "Reading":
 			return "Reading";
 		case "Lemma":

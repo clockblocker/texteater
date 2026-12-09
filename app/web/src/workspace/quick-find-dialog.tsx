@@ -23,6 +23,7 @@ import { paneChapterMenuAtom } from "./compass/pane-header-meta";
 import {
 	buildCommandItems,
 	buildContentsItems,
+	buildLensItems,
 	buildLibraryItems,
 	buildNotebookItems,
 	buildThemeItems,
@@ -277,12 +278,14 @@ function QuickFindPanel({
 	onClose,
 	onSelectMenuItem,
 	onNavigate,
+	onOpenCover,
 }: {
 	readonly mode: ActiveQuickFindScope;
 	readonly onModeChange: (next: ActiveQuickFindScope) => void;
 	readonly onClose: () => void;
 	readonly onSelectMenuItem: (item: string) => void;
 	readonly onNavigate: (subject: WorkspaceSubject) => void;
+	readonly onOpenCover?: (subject: WorkspaceSubject) => void;
 }) {
 	const idPrefix = useId();
 	const visitorId = useAnonymousVisitorId();
@@ -365,6 +368,15 @@ function QuickFindPanel({
 					normalized,
 					limit: libraryLimit,
 					onNavigate,
+					onClose,
+				}),
+			},
+			{
+				id: "lenses",
+				label: "Lenses",
+				items: buildLensItems({
+					normalized,
+					onOpenCover,
 					onClose,
 				}),
 			},
@@ -484,9 +496,11 @@ function QuickFindPanel({
 export function QuickFindDialog({
 	onSelectMenuItem,
 	onNavigate,
+	onOpenCover,
 }: {
 	readonly onSelectMenuItem: (item: string) => void;
 	readonly onNavigate: (subject: WorkspaceSubject) => void;
+	readonly onOpenCover?: (subject: WorkspaceSubject) => void;
 }) {
 	const [mode, setMode] = useAtom(quickFindOpenAtom);
 	const isOpen = mode !== "closed";
@@ -518,6 +532,7 @@ export function QuickFindDialog({
 						onClose={close}
 						onSelectMenuItem={onSelectMenuItem}
 						onNavigate={onNavigate}
+						onOpenCover={onOpenCover}
 					/>
 				) : null}
 			</DialogContent>

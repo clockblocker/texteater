@@ -1,5 +1,6 @@
 import { NoteList, NoteSection } from "lego";
 import { useState } from "react";
+import { ValencyGovernmentPivots } from "../universal/blocks/government-pivots";
 import type { ReadingDefaultRenderer } from "../universal/blocks/renderer";
 import type { ValencyLinePart } from "../universal/blocks/valency-line";
 import { ValencyLineView } from "../universal/blocks/valency-line-view";
@@ -20,7 +21,7 @@ export const renderNlReadingValency = ((context) => (
 type ReadingContext = Parameters<ReadingDefaultRenderer>[0];
 
 function DutchReadingValencyBlock({
-	context: { noteData },
+	context: { noteData, PresentationCapabilities },
 }: {
 	readonly context: ReadingContext;
 }) {
@@ -71,6 +72,11 @@ function DutchReadingValencyBlock({
 					{open ? "Show less" : `Show ${folded} more`}
 				</button>
 			) : null}
+			<ValencyGovernmentPivots
+				language={lemma.language}
+				valency={patterns}
+				follow={PresentationCapabilities.follow}
+			/>
 		</NoteSection>
 	);
 }

@@ -13,6 +13,11 @@ import {
 	toPragmaticBadges,
 } from "../notes/knowledgeGloss";
 import { unitReadingEmojiDescription } from "../notes/unitReadingFamilies";
+import type {
+	ComparativeLensView,
+	HubSpokeLensView,
+	LensCatalog,
+} from "./types";
 
 export type ComparativeAxis = "causativeOf" | "converse" | "antonym";
 
@@ -138,7 +143,7 @@ export async function loadComparativeLens(
 		readonly explanationLanguage: Dumrel.TranslationLanguage;
 		readonly showUnmetGaps?: boolean;
 	},
-) {
+): Promise<ComparativeLensView> {
 	const meta = AXIS_META[input.axis];
 	const allEdges = await ctx.db
 		.query("semanticRelationEdges")
@@ -281,7 +286,7 @@ export async function loadHubSpokeLens(
 		readonly visitorId: string;
 		readonly explanationLanguage: Dumrel.TranslationLanguage;
 	},
-) {
+): Promise<HubSpokeLensView> {
 	const catalog = convexAuthoredCatalogPort(ctx);
 	const morpheme = catalog.morphemeByForm
 		? await catalog.morphemeByForm(input.language, input.canonicalForm)
@@ -344,7 +349,7 @@ export async function loadLensCatalog(
 		readonly visitorId: string;
 		readonly explanationLanguage: Dumrel.TranslationLanguage;
 	},
-) {
+): Promise<LensCatalog> {
 	const [authoredRows, govEdges, morphemes] = await Promise.all([
 		ctx.db
 			.query("authoredCatalogReadings")
