@@ -13,20 +13,13 @@ import {
 } from "../shared/supported-target-language";
 import { isValidYoutubeVideoId, youtubeWatchUrl } from "../shared/youtube";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-	internalMutation,
-	internalQuery,
-	type MutationCtx,
-	mutation,
-	type QueryCtx,
-} from "./_generated/server";
+import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
 import { insertSection, placeScroll } from "./model/codex";
 import { languageValidator } from "./model/coreValidators";
 import { requestFolio } from "./model/folios";
-import {
-	type scrollMediaValidator,
+import type {
+	scrollMediaValidator,
 	sectionMediaValidator,
-	sentenceTimeSpanValidator,
 } from "./model/tables/scrolls";
 import { consumeRateLimit } from "./rateLimits";
 
@@ -55,24 +48,6 @@ const youtubeCueValidator = v.object({
 const youtubeChapterValidator = v.object({
 	title: v.string(),
 	startMs: v.number(),
-});
-
-const timedSentenceInputValidator = v.object({
-	position: v.number(),
-	paragraph: v.number(),
-	stitchedText: v.string(),
-	timeSpan: sentenceTimeSpanValidator,
-});
-
-const plannedPartInputValidator = v.object({
-	order: v.number(),
-	title: v.string(),
-	sourceText: v.string(),
-	extractedText: v.any(),
-	sceneBreaks: v.array(v.number()),
-	sentences: v.array(timedSentenceInputValidator),
-	partStartMs: v.number(),
-	partEndMs: v.number(),
 });
 
 const submitYoutubeTranscriptResultValidator = v.union(
@@ -104,30 +79,14 @@ type SubmitYoutubeTranscriptResult = Infer<
 	typeof submitYoutubeTranscriptResultValidator
 >;
 
-const storedYoutubeResultValidator = v.union(
-	v.null(),
-	v.object({
-		kind: v.literal("Section"),
-		sectionId: v.id("sections"),
-		firstScrollId: v.id("scrolls"),
-		title: v.string(),
-		partCount: v.number(),
-	}),
-	v.object({
-		kind: v.literal("Scroll"),
-		scrollId: v.id("scrolls"),
-		title: v.string(),
-	}),
-);
-
-export function youtubeBookSubmissionKey(
+function youtubeBookSubmissionKey(
 	language: SupportedTargetLanguage,
 	videoId: string,
 ): string {
 	return `yt-book:v1:${language}:${videoId}`;
 }
 
-export function youtubeScrollSubmissionKey(
+function youtubeScrollSubmissionKey(
 	visitorId: string,
 	language: SupportedTargetLanguage,
 	videoId: string,
@@ -195,24 +154,6 @@ async function lookupStoredYoutube(
 	}
 	return null;
 }
-
-/** Checks whether this video has already been stored as a Book or Scroll. */
-export const findStoredYoutube = internalQuery({
-	args: {
-		visitorId: v.string(),
-		language: languageValidator,
-		videoId: v.string(),
-	},
-	returns: storedYoutubeResultValidator,
-	handler: async (ctx, args) => {
-		if (!isSupportedTargetLanguage(args.language)) return null;
-		return lookupStoredYoutube(ctx, {
-			visitorId: args.visitorId,
-			language: args.language,
-			videoId: args.videoId,
-		});
-	},
-});
 
 async function startFirstFolioIfAllowed(
 	ctx: MutationCtx,
@@ -300,145 +241,6 @@ async function insertTimedScrollPart(
 			: undefined;
 	return { scrollId, firstFolio };
 }
-
-/** Creates the top-level Book Section for a multi-part YouTube video. */
-export const writeYoutubeBookSection = internalMutation({
-	args: {
-		title: v.string(),
-		language: languageValidator,
-		submissionKey: v.optional(v.string()),
-		media: sectionMediaValidator,
-	},
-	returns: v.id("sections"),
-	handler: async (ctx, args) => {
-		return insertSection(ctx, {
-			title: args.title,
-			language: args.language,
-			...(args.submissionKey
-				? { submissionKey: args.submissionKey }
-				: {}),
-			media: args.media,
-		});
-	},
-});
-
-/** Writes one bounded batch of chapter Scrolls into a YouTube Book Section. */
-export const writeYoutubeBookScrollBatch = internalMutation({
-	args: {
-		visitorId: v.string(),
-		sectionId: v.id("sections"),
-		bookSubmissionKey: v.string(),
-		language: languageValidator,
-		media: sectionMediaValidator,
-		parts: v.array(plannedPartInputValidator),
-		autoStartFirstFolio: v.optional(v.boolean()),
-		finalizeSubmissionKey: v.optional(v.string()),
-	},
-	returns: v.array(v.id("scrolls")),
-	handler: async (ctx, args) => {
-		if (!isSupportedTargetLanguage(args.language)) {
-			throw new Error(UNSUPPORTED_LANGUAGE_MESSAGE);
-		}
-		const scrollIds: Id<"scrolls">[] = [];
-		let startedFirstFolio = false;
-		for (const part of args.parts) {
-			const { scrollId, firstFolio } = await insertTimedScrollPart(ctx, {
-				submissionKey: `${args.bookSubmissionKey}/${args.sectionId}#${part.order}`,
-				language: args.language,
-				sectionId: args.sectionId,
-				part,
-				media: {
-					...args.media,
-					partStartMs: part.partStartMs,
-					partEndMs: part.partEndMs,
-				},
-			});
-			scrollIds.push(scrollId);
-			if (part.order === 0 && args.autoStartFirstFolio !== false) {
-				await startFirstFolioIfAllowed(
-					ctx,
-					args.visitorId,
-					firstFolio,
-					true,
-				);
-				startedFirstFolio = true;
-			}
-		}
-		if (args.finalizeSubmissionKey) {
-			await ctx.db.patch(args.sectionId, {
-				submissionKey: args.finalizeSubmissionKey,
-			});
-			if (!startedFirstFolio && args.autoStartFirstFolio !== false) {
-				const firstScroll = await ctx.db
-					.query("scrolls")
-					.withIndex("by_placement", (q) =>
-						q.eq("placement.sectionId", args.sectionId),
-					)
-					.first();
-				const firstFolio = firstScroll
-					? await ctx.db
-							.query("folios")
-							.withIndex("by_scroll_id_and_start", (q) =>
-								q.eq("scrollId", firstScroll._id),
-							)
-							.first()
-					: null;
-				if (firstFolio) {
-					await startFirstFolioIfAllowed(
-						ctx,
-						args.visitorId,
-						firstFolio,
-						true,
-					);
-				}
-			}
-		}
-		return scrollIds;
-	},
-});
-
-/** Writes a short single-Scroll YouTube video from the Node `submitLink` action. */
-export const writeYoutubeSingleScroll = internalMutation({
-	args: {
-		visitorId: v.string(),
-		language: languageValidator,
-		media: sectionMediaValidator,
-		part: plannedPartInputValidator,
-		autoStartFirstFolio: v.optional(v.boolean()),
-	},
-	returns: v.id("scrolls"),
-	handler: async (ctx, args) => {
-		if (!isSupportedTargetLanguage(args.language)) {
-			throw new Error(UNSUPPORTED_LANGUAGE_MESSAGE);
-		}
-		const submissionKey = youtubeScrollSubmissionKey(
-			args.visitorId,
-			args.language,
-			args.media.videoId,
-		);
-		const { scrollId, firstFolio } = await insertTimedScrollPart(ctx, {
-			submissionKey,
-			language: args.language,
-			owner: args.visitorId,
-			part: {
-				...args.part,
-				sourceText: youtubeWatchUrl(args.media.videoId),
-			},
-			media: {
-				...args.media,
-				partStartMs: args.part.partStartMs,
-				partEndMs: args.part.partEndMs,
-			},
-		});
-		await startFirstFolioIfAllowed(
-			ctx,
-			args.visitorId,
-			firstFolio,
-			args.autoStartFirstFolio !== false,
-		);
-		return scrollId;
-	},
-});
 
 /**
  * Stores a clipped YouTube video's timed transcript (Browser Clipper handoff).
@@ -534,7 +336,7 @@ export const submitYoutubeTranscript = mutation({
 			return {
 				status: "Rejected",
 				message:
-					"This video is over 6,000 sentences; paste its YouTube URL directly in the Library to import it in batches.",
+					"This video transcript is over 6,000 sentences, which exceeds the current import limit.",
 			};
 		}
 

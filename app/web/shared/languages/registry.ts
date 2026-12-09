@@ -25,12 +25,3 @@ export function sharedLanguageAdapter(
 		? SHARED_LANGUAGE_ADAPTERS[language]
 		: undefined;
 }
-
-export function requireSharedLanguageAdapter<L extends SupportedTargetLanguage>(
-	language: L,
-): SharedLanguageAdapter<L> {
-	const adapters: {
-		readonly [K in SupportedTargetLanguage]: SharedLanguageAdapter<K>;
-	} = SHARED_LANGUAGE_ADAPTERS;
-	return adapters[language];
-}

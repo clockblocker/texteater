@@ -11,19 +11,12 @@ import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import { submittedLink } from "../../shared/submitted-link";
 
-/** A submission's outcome: a single Scroll, a multi-part Book Section, or a rejection. */
+/** A submission's outcome: a single Scroll or a rejection. */
 type TextOrLinkSubmissionResult =
 	| {
 			readonly status: "Accepted";
 			readonly scrollId: Id<"scrolls">;
 			readonly title?: string;
-	  }
-	| {
-			readonly status: "Accepted";
-			readonly sectionId: Id<"sections">;
-			readonly firstScrollId: Id<"scrolls">;
-			readonly title: string;
-			readonly partCount: number;
 	  }
 	| { readonly status: "Rejected"; readonly message: string };
 

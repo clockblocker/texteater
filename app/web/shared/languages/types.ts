@@ -43,10 +43,6 @@ export type SharedLanguageAdapter<
 		spelling: string,
 		componentsJoined: string,
 	) => string;
-	/** `Accept-Language` header sent when fetching YouTube watch pages for this language. */
-	readonly youtubeAcceptLanguage: string;
-	/** Two-letter YouTube Innertube `gl` country code (`DE`, `NL`, ...). */
-	readonly youtubeCountryCode: string;
 	/**
 	 * Optional pure key derivation for `AuthoredCatalogPort.deriveGrammaticalComponent`:
 	 * maps a Surface that implies a reviewed grammatical component (e.g. German

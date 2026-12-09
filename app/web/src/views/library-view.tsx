@@ -308,7 +308,7 @@ export function LibraryView() {
 			});
 	}, [ensureStarterShelf, needsStarterShelf]);
 
-	// Paste-anywhere convenience: pasting text or a YouTube URL in Library opens the Add dialog pre-filled.
+	// Paste-anywhere convenience: pasting text or an article link in Library opens the Add dialog pre-filled.
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- subscribes window paste listener while Library is mounted to open Add dialog with pasted URL/text
 	useEffect(() => {
 		const onPaste = (event: ClipboardEvent) => {
@@ -355,20 +355,11 @@ export function LibraryView() {
 				setInteractionError(result.message);
 				return;
 			}
-			if ("sectionId" in result) {
-				follow({
-					kind: "Section",
-					sectionId: result.sectionId,
-					title: result.title,
-				});
-			} else {
-				follow({
-					kind: "Scroll",
-					scrollId: result.scrollId,
-					title:
-						result.title ?? scrollTitle({ sourceText: normalized }),
-				});
-			}
+			follow({
+				kind: "Scroll",
+				scrollId: result.scrollId,
+				title: result.title ?? scrollTitle({ sourceText: normalized }),
+			});
 			setSourceText("");
 			setIsAddScrollOpen(false);
 		} catch (cause) {

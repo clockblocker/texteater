@@ -12,7 +12,12 @@ import {
 	FieldTitle,
 	Textarea,
 } from "lego";
-import { BookOpenIcon, FileTextIcon, GlobeIcon, PlayIcon } from "lucide-react";
+import {
+	BookOpenIcon,
+	ExternalLinkIcon,
+	FileTextIcon,
+	GlobeIcon,
+} from "lucide-react";
 import { type ChangeEvent, type FormEvent, useId, useRef } from "react";
 import { submittedLink } from "../../shared/submitted-link";
 import {
@@ -23,6 +28,7 @@ import {
 import {
 	extractYoutubeVideoId,
 	youtubeThumbnailUrl,
+	youtubeWatchUrl,
 } from "../../shared/youtube";
 
 export const LIBRARY_LANGUAGE_META: Readonly<
@@ -107,8 +113,8 @@ export function AddTextDialogContent({
 			<DialogHeader>
 				<DialogTitle>Add a text</DialogTitle>
 				<DialogDescription>
-					Paste prose, an article link, or a YouTube URL — or drop a
-					.txt or .epub book.
+					Paste prose or an article link — or drop a .txt or .epub
+					book. Use Textfresser Clipper for YouTube videos.
 				</DialogDescription>
 			</DialogHeader>
 			<form id={formId} className="grid gap-4" onSubmit={onSubmit}>
@@ -159,8 +165,8 @@ export function AddTextDialogContent({
 					<Field data-disabled={isSubmitting || undefined}>
 						<div className="flex items-baseline justify-between gap-2">
 							<FieldLabel htmlFor={sourceTextId}>
-								{LIBRARY_LANGUAGE_META[language].label} text,
-								article link, or YouTube video URL
+								{LIBRARY_LANGUAGE_META[language].label} text or
+								article link
 							</FieldLabel>
 							{sourceText.trim().length === 0 ? (
 								<button
@@ -194,7 +200,7 @@ export function AddTextDialogContent({
 							disabled={isSubmitting}
 						/>
 						{youtubeVideoId ? (
-							<div className="mt-1.5 flex items-center gap-3 rounded-lg bg-raised/50 p-2 ring-1 ring-hairline">
+							<div className="mt-1.5 flex items-start gap-3 rounded-lg bg-raised/50 p-2.5 ring-1 ring-hairline">
 								<img
 									src={youtubeThumbnailUrl(
 										youtubeVideoId,
@@ -205,12 +211,26 @@ export function AddTextDialogContent({
 								/>
 								<div className="min-w-0 text-xs">
 									<p className="font-medium text-ink">
-										YouTube video detected
+										Use Textfresser Clipper for YouTube
 									</p>
-									<p className="text-ink-muted">
-										Long videos open as a synced chapter
-										book.
+									<p className="mt-0.5 text-ink-muted">
+										Captions are read in your browser
+										instead of fetched from the server. Open
+										this video and send it with Textfresser
+										Clipper.
 									</p>
+									<a
+										href={youtubeWatchUrl(youtubeVideoId)}
+										target="_blank"
+										rel="noopener noreferrer"
+										className="mt-1.5 inline-flex items-center gap-1 font-medium text-link underline-offset-2 hover:underline"
+									>
+										<span>Open on YouTube</span>
+										<ExternalLinkIcon
+											className="size-3"
+											aria-hidden="true"
+										/>
+									</a>
 								</div>
 							</div>
 						) : articleHost ? (
@@ -260,39 +280,16 @@ export function AddTextDialogContent({
 					<Button
 						type="submit"
 						disabled={
-							isSubmitting || sourceText.trim().length === 0
+							isSubmitting ||
+							sourceText.trim().length === 0 ||
+							youtubeVideoId !== null
 						}
 					>
-						<SubmitButtonContent
-							isYoutube={youtubeVideoId !== null}
-							isPending={isTextPending}
-						/>
+						<BookOpenIcon data-icon="inline-start" />
+						{isTextPending ? "Analyzing…" : "Analyze text"}
 					</Button>
 				</DialogFooter>
 			</form>
 		</DialogContent>
-	);
-}
-
-function SubmitButtonContent({
-	isYoutube,
-	isPending,
-}: {
-	readonly isYoutube: boolean;
-	readonly isPending: boolean;
-}) {
-	if (isYoutube) {
-		return (
-			<>
-				<PlayIcon data-icon="inline-start" />
-				{isPending ? "Importing video…" : "Import video book"}
-			</>
-		);
-	}
-	return (
-		<>
-			<BookOpenIcon data-icon="inline-start" />
-			{isPending ? "Analyzing…" : "Analyze text"}
-		</>
 	);
 }

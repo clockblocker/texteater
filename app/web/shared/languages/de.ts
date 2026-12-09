@@ -39,8 +39,6 @@ export const germanSharedLanguageAdapter = defineSharedLanguageAdapter({
 	normalizeFusionForm: (spelling) => spelling.toLocaleLowerCase("de"),
 	formatFusionFallback: (spelling, componentsJoined) =>
 		`„${spelling}“ ist „${componentsJoined}“.`,
-	youtubeAcceptLanguage: "de-DE,de;q=0.9,en;q=0.8",
-	youtubeCountryCode: "DE",
 	grammaticalComponentKey(surface) {
 		if (surface.lemma.family !== "Lexeme") return null;
 		const bag = inflectionalBagOf(surface);

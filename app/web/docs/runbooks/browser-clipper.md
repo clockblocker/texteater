@@ -17,8 +17,8 @@ Works in Chrome, Arc, Brave, and Edge with no build step:
    Clipper** in the toolbar, confirm the detected language and **App URL**
    (defaults to `http://127.0.0.1:5173`), and click **Send**.
 
-Public YouTube URLs can also be pasted directly into the Library's **Add a
-text** dialog without installing the clipper.
+YouTube captions are always read client-side through Textfresser Clipper rather
+than fetched from the server.
 
 ## Verification
 

@@ -17,7 +17,6 @@ import {
 	replaceTtsSynthesizer,
 	resetTtsSynthesizer,
 } from "../convex/ttsActions";
-import { youtubeBookSubmissionKey } from "../convex/youtubeIntake";
 import type { StoredUnit } from "../server/storedSegments";
 import { actionContext, createTestConvex, submitText } from "./support/convex";
 import { insertReading, tableRows } from "./support/post-reset";
@@ -363,88 +362,9 @@ describe("Convex pipeline optimizations (#1410)", () => {
 		expect(await tableRows(t, "scrollPayloads")).toHaveLength(1);
 	});
 
-	test("youtubeIntake skips partial books until finalized and enforces textSubmission rate limit", async () => {
+	test("youtubeIntake enforces textSubmission rate limit and keeps duplicates free", async () => {
 		jest.useFakeTimers();
 		const t = createTestConvex();
-		const videoId = "dQw4w9WgXcQ";
-		const bookKey = youtubeBookSubmissionKey("de", videoId);
-		const media = { kind: "youtube" as const, videoId };
-
-		// Unfinalized partial book (no submissionKey) must NOT dedupe.
-		const sectionId = await t.mutation(
-			internal.youtubeIntake.writeYoutubeBookSection,
-			{ title: "Teilbuch", language: "de", media },
-		);
-		await t.mutation(internal.youtubeIntake.writeYoutubeBookScrollBatch, {
-			visitorId: "visitor-yt",
-			sectionId,
-			bookSubmissionKey: bookKey,
-			language: "de",
-			media,
-			autoStartFirstFolio: false,
-			parts: [
-				{
-					order: 0,
-					title: "Kapitel 1",
-					sourceText: "Hallo Welt.",
-					extractedText: { kind: "Scroll", blocks: [] },
-					sceneBreaks: [],
-					sentences: [
-						{
-							position: 0,
-							paragraph: 0,
-							stitchedText: "Hallo Welt.",
-							timeSpan: { startMs: 0, endMs: 2_000 },
-						},
-					],
-					partStartMs: 0,
-					partEndMs: 2_000,
-				},
-			],
-		});
-		expect(
-			await t.query(internal.youtubeIntake.findStoredYoutube, {
-				visitorId: "visitor-yt",
-				language: "de",
-				videoId,
-			}),
-		).toBeNull();
-
-		// Finalizing the last batch publishes submissionKey atomically.
-		await t.mutation(internal.youtubeIntake.writeYoutubeBookScrollBatch, {
-			visitorId: "visitor-yt",
-			sectionId,
-			bookSubmissionKey: bookKey,
-			language: "de",
-			media,
-			autoStartFirstFolio: false,
-			finalizeSubmissionKey: bookKey,
-			parts: [
-				{
-					order: 1,
-					title: "Kapitel 2",
-					sourceText: "Bis bald.",
-					extractedText: { kind: "Scroll", blocks: [] },
-					sceneBreaks: [],
-					sentences: [
-						{
-							position: 0,
-							paragraph: 0,
-							stitchedText: "Bis bald.",
-							timeSpan: { startMs: 2_000, endMs: 4_000 },
-						},
-					],
-					partStartMs: 2_000,
-					partEndMs: 4_000,
-				},
-			],
-		});
-		const found = await t.query(internal.youtubeIntake.findStoredYoutube, {
-			visitorId: "visitor-yt",
-			language: "de",
-			videoId,
-		});
-		expect(found?.kind).toBe("Section");
 
 		// submitYoutubeTranscript enforces textSubmission rate limit; duplicates stay free.
 		const visitorId = "visitor-yt-limit";

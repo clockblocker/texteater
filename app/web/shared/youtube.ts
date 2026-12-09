@@ -1,5 +1,9 @@
 /** Shared YouTube identity, URL, chapter, and playback-time helpers. */
 
+/** Returned when a Learner submits a YouTube URL directly instead of clipping from the browser. */
+export const YOUTUBE_CLIPPER_REQUIRED_MESSAGE =
+	"YouTube captions are read in your browser, not fetched from the server. Open the video on YouTube and use Textfresser Clipper to send it.";
+
 const YOUTUBE_VIDEO_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/u;
 
 export type SentenceTimeSpan = {

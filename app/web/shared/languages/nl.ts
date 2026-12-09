@@ -18,6 +18,4 @@ export const dutchSharedLanguageAdapter = defineSharedLanguageAdapter({
 		spelling.toLocaleLowerCase("nl").replace(/[’‘´`]/gu, "'"),
 	formatFusionFallback: (spelling, componentsJoined) =>
 		`‘${spelling}’ is ‘${componentsJoined}’.`,
-	youtubeAcceptLanguage: "nl-NL,nl;q=0.9,en;q=0.8",
-	youtubeCountryCode: "NL",
 });

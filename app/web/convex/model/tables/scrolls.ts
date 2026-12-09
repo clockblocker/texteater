@@ -37,7 +37,7 @@ export const scrollMediaValidator = sectionMediaValidator.extend({
 });
 
 /** Playback time span in milliseconds for a timed Sentence. */
-export const sentenceTimeSpanValidator = v.object({
+const sentenceTimeSpanValidator = v.object({
 	startMs: v.number(),
 	endMs: v.number(),
 });

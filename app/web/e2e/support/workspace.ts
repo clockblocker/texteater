@@ -54,9 +54,7 @@ export async function openBanken(page: Page) {
 	await page.goto("/");
 	await page.getByRole("button", { name: "Add a text" }).click();
 	const dialog = page.getByRole("dialog", { name: "Add a text" });
-	await dialog
-		.getByLabel("German text, article link, or YouTube video URL")
-		.fill(BANKEN_TEXT);
+	await dialog.getByLabel("German text or article link").fill(BANKEN_TEXT);
 	await dialog.getByRole("button", { name: "Analyze text" }).click();
 	await expect(dialog).toHaveCount(0, { timeout: 60_000 });
 	await expect(trail(page)).toContainText("Die Banken sind geöffnet.");

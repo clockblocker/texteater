@@ -2,12 +2,6 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { api } from "../convex/_generated/api";
 import { cleanCaptionCueText } from "../server/youtubeCaptionStitcher";
 import {
-	extractWatchPageChapters,
-	fetchYoutubeTranscript,
-	parseDescriptionChapters,
-	parseYoutubeCaptionPayload,
-} from "../server/youtubeFetch";
-import {
 	planYoutubeTranscript,
 	type RawYoutubeCue,
 } from "../server/youtubeTranscript";
@@ -18,6 +12,7 @@ import {
 	formatDurationMs,
 	formatTimeRangeMs,
 	formatTimestampMs,
+	YOUTUBE_CLIPPER_REQUIRED_MESSAGE,
 	youtubeWatchUrl,
 } from "../shared/youtube";
 import { createTestConvex } from "./support/convex";
@@ -97,53 +92,7 @@ describe("shared YouTube helpers", () => {
 	});
 });
 
-describe("YouTube caption parsing and book planning", () => {
-	test("parses json3, timedtext format 3 XML, and legacy XML payloads", () => {
-		const json3 = JSON.stringify({
-			events: [
-				{
-					tStartMs: 0,
-					dDurationMs: 2960,
-					segs: [{ utf8: "Es war einmal." }],
-				},
-			],
-		});
-		expect(parseYoutubeCaptionPayload(json3)).toEqual([
-			{ startMs: 0, endMs: 2960, text: "Es war einmal." },
-		]);
-
-		const xml3 =
-			'<?xml version="1.0"?><timedtext format="3"><body><p t="3320" d="5540">Die Deutschen\ntrinken Bier.</p></body></timedtext>';
-		expect(parseYoutubeCaptionPayload(xml3)).toEqual([
-			{ startMs: 3320, endMs: 8860, text: "Die Deutschen trinken Bier." },
-		]);
-
-		const xml1 =
-			'<transcript><text start="1.5" dur="2.5">Hallo Welt.</text></transcript>';
-		expect(parseYoutubeCaptionPayload(xml1)).toEqual([
-			{ startMs: 1500, endMs: 4000, text: "Hallo Welt." },
-		]);
-	});
-
-	test("extracts chapters from watch-page JSON and description timestamps", () => {
-		expect(
-			parseDescriptionChapters(
-				"Intro text\n0:00 Einleitung\n12:34 Deutsche Geschichte\n1:05:10 Fazit\n",
-			),
-		).toEqual([
-			{ title: "Einleitung", startMs: 0 },
-			{ title: "Deutsche Geschichte", startMs: 754_000 },
-			{ title: "Fazit", startMs: 3_910_000 },
-		]);
-
-		const html =
-			'{"chapterRenderer":{"title":{"simpleText":"Start"},"timeRangeStartMillis":0}},{"chapterRenderer":{"title":{"simpleText":"Ende"},"timeRangeStartMillis":120000}}';
-		expect(extractWatchPageChapters(html)).toEqual([
-			{ title: "Start", startMs: 0 },
-			{ title: "Ende", startMs: 120_000 },
-		]);
-	});
-
+describe("YouTube book planning", () => {
 	test("preserves Roman ordinals, abbreviations, and long German clauses without mid-sentence breaks", () => {
 		expect(cleanCaptionCueText("Hallo &amp; [Musik] ♪ Welt")).toBe(
 			"Hallo & Welt",
@@ -282,197 +231,100 @@ afterEach(() => {
 	restoreFetch = undefined;
 });
 
-function mockYoutubeNetwork(options: {
-	readonly videoId: string;
-	readonly title: string;
-	readonly author: string;
-	readonly lengthSeconds: number;
-	readonly tracks: ReadonlyArray<{
-		readonly languageCode: string;
-		readonly kind?: string;
-		readonly label: string;
-		readonly cues: readonly RawYoutubeCue[];
-	}>;
-	readonly chapters?: ReadonlyArray<{
-		readonly title: string;
-		readonly startMs: number;
-	}>;
-}) {
-	const previousFetch = globalThis.fetch;
-	const calls: string[] = [];
-	const chapterJson = (options.chapters ?? [])
-		.map(
-			(ch) =>
-				`{"chapterRenderer":{"title":{"simpleText":${JSON.stringify(ch.title)}},"timeRangeStartMillis":${ch.startMs}}}`,
-		)
-		.join(",");
-	const watchHtml = `<html><script>var x = {"INNERTUBE_API_KEY":"fake-key","visitorData":"fake-visitor"}; ${chapterJson}</script></html>`;
-
-	const trackByUrl = new Map<string, readonly RawYoutubeCue[]>();
-	const captionTracks = options.tracks.map((track, index) => {
-		const baseUrl = `https://www.youtube.com/api/timedtext?v=${options.videoId}&lang=${track.languageCode}&idx=${index}`;
-		trackByUrl.set(baseUrl, track.cues);
-		return {
-			baseUrl,
-			languageCode: track.languageCode,
-			...(track.kind ? { kind: track.kind } : {}),
-			name: { simpleText: track.label },
-		};
-	});
-
-	const fetchMock = (async (input: string | URL | Request) => {
-		const href =
-			typeof input === "string"
-				? input
-				: input instanceof URL
-					? input.toString()
-					: input.url;
-		calls.push(href);
-		if (href.startsWith("https://www.youtube.com/watch?v=")) {
-			return new Response(watchHtml, { status: 200 });
-		}
-		if (href.startsWith("https://www.youtube.com/youtubei/v1/player")) {
-			return new Response(
-				JSON.stringify({
-					playabilityStatus: { status: "OK" },
-					videoDetails: {
-						videoId: options.videoId,
-						title: options.title,
-						author: options.author,
-						lengthSeconds: String(options.lengthSeconds),
-					},
-					captions: {
-						playerCaptionsTracklistRenderer: { captionTracks },
-					},
-				}),
-				{ status: 200 },
+describe("YouTube Convex intake", () => {
+	test("submitLink rejects YouTube URLs without any server-side YouTube fetch", async () => {
+		const previousFetch = globalThis.fetch;
+		const calls: string[] = [];
+		globalThis.fetch = (async (input: string | URL | Request) => {
+			calls.push(
+				typeof input === "string"
+					? input
+					: input instanceof URL
+						? input.toString()
+						: input.url,
 			);
-		}
-		for (const [baseUrl, cues] of trackByUrl) {
-			if (href.startsWith(baseUrl)) {
-				return new Response(
-					JSON.stringify({
-						events: cues.map((cue) => ({
-							tStartMs: cue.startMs,
-							dDurationMs: cue.endMs - cue.startMs,
-							segs: [{ utf8: cue.text }],
-						})),
-					}),
-					{ status: 200 },
-				);
-			}
-		}
-		return new Response("not found", { status: 404 });
-	}) as typeof fetch;
-
-	globalThis.fetch = fetchMock;
-	restoreFetch = () => {
-		globalThis.fetch = previousFetch;
-	};
-	return { fetchMock, calls };
-}
-
-describe("fetchYoutubeTranscript and Convex intake", () => {
-	test("prefers manual captions over ASR and guides language switches", async () => {
-		const { fetchMock } = mockYoutubeNetwork({
-			videoId: "0XjRRKaMnWI",
-			title: "Ein Video über Deutschland",
-			author: "Jules",
-			lengthSeconds: 120,
-			tracks: [
-				{
-					languageCode: "de",
-					kind: "asr",
-					label: "Deutsch (auto)",
-					cues: [{ startMs: 0, endMs: 2000, text: "auto text" }],
-				},
-				{
-					languageCode: "de",
-					label: "Deutsch",
-					cues: [
-						{
-							startMs: 0,
-							endMs: 2000,
-							text: "Manuelle Untertitel.",
-						},
-					],
-				},
-			],
-		});
-
-		const de = await fetchYoutubeTranscript("0XjRRKaMnWI", "de", {
-			fetch: fetchMock,
-		});
-		expect(de.ok).toBe(true);
-		if (de.ok) {
-			expect(de.isAutoGenerated).toBe(false);
-			expect(de.captionTrack).toBe("Deutsch");
-			expect(de.cues[0]?.text).toBe("Manuelle Untertitel.");
-		}
-
-		const nl = await fetchYoutubeTranscript("0XjRRKaMnWI", "nl", {
-			fetch: fetchMock,
-		});
-		expect(nl.ok).toBe(false);
-		if (!nl.ok) {
-			expect(nl.message).toContain("German captions are available");
-		}
-	});
-
-	test("submitLink imports a chaptered YouTube video as a synced Book Section with Codex, siblingParts, and dedupe", async () => {
-		const { calls } = mockYoutubeNetwork({
-			videoId: "0XjRRKaMnWI",
-			title: "Ein Video über Deutschland",
-			author: "Jules",
-			lengthSeconds: 1800,
-			chapters: [
-				{ title: "Einleitung", startMs: 0 },
-				{ title: "Deutsche Kultur", startMs: 600_000 },
-			],
-			tracks: [
-				{
-					languageCode: "de",
-					label: "Deutsch",
-					cues: [
-						{
-							startMs: 0,
-							endMs: 3_000,
-							text: "Es war einmal vor langer Zeit.",
-						},
-						{
-							startMs: 3_500,
-							endMs: 7_000,
-							text: "Die Deutschen lieben Brot und Regeln.",
-						},
-						{
-							startMs: 600_000,
-							endMs: 605_000,
-							text: "Was ist eigentlich deutsche Kultur?",
-						},
-						{
-							startMs: 605_500,
-							endMs: 610_000,
-							text: "Sie besteht aus vielen kleinen Puzzleteilen.",
-						},
-					],
-				},
-			],
-		});
+			return new Response("unexpected", { status: 500 });
+		}) as typeof fetch;
+		restoreFetch = () => {
+			globalThis.fetch = previousFetch;
+		};
 
 		const t = createTestConvex();
-		const first = await t.action(api.orchestration.submitLink, {
+		const watch = await t.action(api.orchestration.submitLink, {
 			link: "https://www.youtube.com/watch?v=0XjRRKaMnWI",
 			visitorId: "visitor-1",
 			language: "de",
 		});
+		expect(watch).toEqual({
+			status: "Rejected",
+			message: YOUTUBE_CLIPPER_REQUIRED_MESSAGE,
+		});
+
+		const shortLink = await t.action(api.orchestration.submitLink, {
+			link: "https://youtu.be/0XjRRKaMnWI",
+			visitorId: "visitor-1",
+			language: "de",
+		});
+		expect(shortLink).toEqual({
+			status: "Rejected",
+			message: YOUTUBE_CLIPPER_REQUIRED_MESSAGE,
+		});
+		expect(calls).toHaveLength(0);
+	});
+
+	test("submitYoutubeTranscript imports a chaptered YouTube video as a synced Book Section with Codex, siblingParts, and dedupe", async () => {
+		const t = createTestConvex();
+		const cues: RawYoutubeCue[] = [
+			{
+				startMs: 0,
+				endMs: 3_000,
+				text: "Es war einmal vor langer Zeit.",
+			},
+			{
+				startMs: 3_500,
+				endMs: 7_000,
+				text: "Die Deutschen lieben Brot und Regeln.",
+			},
+			{
+				startMs: 600_000,
+				endMs: 605_000,
+				text: "Was ist eigentlich deutsche Kultur?",
+			},
+			{
+				startMs: 605_500,
+				endMs: 610_000,
+				text: "Sie besteht aus vielen kleinen Puzzleteilen.",
+			},
+		];
+		const chapters = [
+			{ title: "Einleitung", startMs: 0 },
+			{ title: "Deutsche Kultur", startMs: 600_000 },
+		];
+
+		const first = await t.mutation(
+			api.youtubeIntake.submitYoutubeTranscript,
+			{
+				visitorId: "visitor-1",
+				videoId: "0XjRRKaMnWI",
+				title: "Ein Video über Deutschland",
+				channelTitle: "Jules",
+				captionTrack: "Deutsch",
+				durationMs: 1_800_000,
+				chapters,
+				language: "de",
+				autoStartFirstFolio: false,
+				cues,
+			},
+		);
 		expect(first.status).toBe("Accepted");
-		if (first.status !== "Accepted" || !("sectionId" in first)) {
+		if (first.status !== "Accepted" || first.kind !== "Section") {
 			throw new Error(
 				`Expected Book Section result, got ${JSON.stringify(first)}`,
 			);
 		}
 		expect(first.title).toBe("Ein Video über Deutschland — Jules");
 		expect(first.partCount).toBe(2);
+		expect(first.deduplicated).toBe(false);
 
 		// Library lists the video book Section with YouTube metadata.
 		const library = await t.query(api.library.list, {
@@ -517,15 +369,28 @@ describe("fetchYoutubeTranscript and Convex intake", () => {
 			{ start: 0, end: 2, startMs: 0, endMs: 7_000 },
 		]);
 
-		// Re-submitting the same video deduplicates without hitting YouTube again.
-		const callCountBeforeDedupe = calls.length;
-		const second = await t.action(api.orchestration.submitLink, {
-			link: "https://youtu.be/0XjRRKaMnWI",
-			visitorId: "visitor-2",
-			language: "de",
+		// Re-submitting the same video for the same Visitor deduplicates cleanly.
+		const second = await t.mutation(
+			api.youtubeIntake.submitYoutubeTranscript,
+			{
+				visitorId: "visitor-1",
+				videoId: "0XjRRKaMnWI",
+				title: "Ein Video über Deutschland",
+				channelTitle: "Jules",
+				chapters,
+				language: "de",
+				autoStartFirstFolio: false,
+				cues,
+			},
+		);
+		expect(second).toMatchObject({
+			status: "Accepted",
+			kind: "Section",
+			sectionId: first.sectionId,
+			firstScrollId: first.firstScrollId,
+			partCount: 2,
+			deduplicated: true,
 		});
-		expect(second).toEqual(first);
-		expect(calls.length).toBe(callCountBeforeDedupe);
 	});
 
 	test("submitYoutubeTranscript supports short Scroll clips and deduplicates", async () => {
