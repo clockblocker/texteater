@@ -46,6 +46,7 @@ describe("the Address", () => {
 		"/section/a/section/b/scroll/s1",
 		"/section/a",
 		"/section/a/reading/r1",
+		"/scroll/s1/guide/de%2Fes-gibt",
 		"/scroll/s1/lemma/l1/surface/de/geh%C3%B6rt/attestation/a1",
 		"/scroll/s1/shadow/sh1/source/s2/a2/step/req-1/reading",
 		"/menu/lemma/l1",

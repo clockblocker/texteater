@@ -141,6 +141,8 @@ function coverSegments(subject: WorkspaceSubject): string[] {
 			return target.focusAttestationId === undefined
 				? ["source", target.scrollId]
 				: ["source", target.scrollId, target.focusAttestationId];
+		case "Guide":
+			return ["guide", target.guideId];
 		case "Reading":
 			return ["reading", target.readingId];
 		case "Lemma":
@@ -160,6 +162,7 @@ function coverSegments(subject: WorkspaceSubject): string[] {
 const COVERS = new Set([
 	"codex",
 	"source",
+	"guide",
 	"reading",
 	"lemma",
 	"surface",
@@ -270,6 +273,11 @@ function readCover(reader: SegmentReader): WorkspaceSubject | null {
 				},
 			});
 		}
+		case "guide":
+			return asSubject({
+				kind: "Guide",
+				target: { kind: "Guide", guideId: id },
+			});
 		case "reading":
 			return note({ kind: "Reading", readingId: id });
 		case "lemma":
