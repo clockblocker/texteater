@@ -1,0 +1,78 @@
+/* ============================================================================
+   Editorial Guide & ReferenceTable OKLCH Tokens across all 4 Themes (ADR 0060)
+   1. Slate (`:root` / `.dark` / `[data-theme="slate"]`)
+   2. Ink (`[data-theme="ink"]`)
+   3. Crisp (`.light` / `[data-theme="crisp"]`)
+   4. Paper (`[data-theme="paper"]`)
+   ============================================================================ */
+
+[data-theme="slate"],
+.dark,
+:root {
+	--guide-trigger-bg: oklch(80% 0.12 78 / 0.18);
+	--guide-trigger-ink: oklch(87% 0.115 78);
+	--guide-effect-bg: oklch(76% 0.115 154 / 0.17);
+	--guide-effect-ink: oklch(84% 0.11 154);
+	--guide-contrast-bg: oklch(74% 0.13 22 / 0.18);
+	--guide-contrast-ink: oklch(83% 0.12 22);
+	--cell-baseline-ink: var(--ink-muted);
+	--cell-changed-bg: oklch(76% 0.115 154 / 0.16);
+	--cell-changed-ink: oklch(86% 0.105 154);
+	--cell-accent-bg: oklch(80% 0.12 78 / 0.18);
+	--cell-accent-ink: oklch(88% 0.115 78);
+}
+
+[data-theme="ink"] {
+	--guide-trigger-bg: oklch(81% 0.125 80 / 0.19);
+	--guide-trigger-ink: oklch(88% 0.115 80);
+	--guide-effect-bg: oklch(76% 0.11 154 / 0.18);
+	--guide-effect-ink: oklch(84% 0.105 154);
+	--guide-contrast-bg: oklch(73% 0.135 24 / 0.19);
+	--guide-contrast-ink: oklch(83% 0.12 24);
+	--cell-baseline-ink: var(--ink-muted);
+	--cell-changed-bg: oklch(76% 0.11 154 / 0.17);
+	--cell-changed-ink: oklch(86% 0.105 154);
+	--cell-accent-bg: oklch(81% 0.125 80 / 0.19);
+	--cell-accent-ink: oklch(88% 0.115 80);
+}
+
+[data-theme="crisp"],
+.light {
+	--guide-trigger-bg: oklch(93% 0.065 82 / 0.72);
+	--guide-trigger-ink: oklch(40% 0.12 68);
+	--guide-effect-bg: oklch(93% 0.055 155 / 0.72);
+	--guide-effect-ink: oklch(37% 0.11 154);
+	--guide-contrast-bg: oklch(93% 0.055 22 / 0.72);
+	--guide-contrast-ink: oklch(42% 0.145 22);
+	--cell-baseline-ink: var(--ink-muted);
+	--cell-changed-bg: oklch(93% 0.055 155 / 0.65);
+	--cell-changed-ink: oklch(35% 0.115 154);
+	--cell-accent-bg: oklch(93% 0.065 82 / 0.7);
+	--cell-accent-ink: oklch(39% 0.125 68);
+}
+
+[data-theme="paper"] {
+	--guide-trigger-bg: oklch(88% 0.08 78 / 0.56);
+	--guide-trigger-ink: oklch(39% 0.12 66);
+	--guide-effect-bg: oklch(89% 0.06 154 / 0.56);
+	--guide-effect-ink: oklch(36% 0.105 152);
+	--guide-contrast-bg: oklch(89% 0.06 24 / 0.54);
+	--guide-contrast-ink: oklch(41% 0.14 24);
+	--cell-baseline-ink: var(--ink-muted);
+	--cell-changed-bg: oklch(89% 0.06 154 / 0.5);
+	--cell-changed-ink: oklch(34% 0.11 152);
+	--cell-accent-bg: oklch(88% 0.08 78 / 0.54);
+	--cell-accent-ink: oklch(38% 0.12 66);
+}
+
+@media (prefers-contrast: more) {
+	[data-theme="slate"],
+	[data-theme="ink"],
+	[data-theme="crisp"],
+	[data-theme="paper"],
+	.dark,
+	.light,
+	:root {
+		--cell-baseline-ink: var(--ink-soft);
+	}
+}

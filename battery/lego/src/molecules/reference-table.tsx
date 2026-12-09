@@ -1,0 +1,400 @@
+import { ChevronDown, ChevronRight } from "lucide-react";
+import * as React from "react";
+
+import { cn } from "../utils";
+
+export type ReferenceTableColumnView = {
+	readonly label: string;
+	readonly shortHeader?: string;
+	readonly sublabel?: string;
+	readonly tone?: "neutral" | "trigger" | "effect" | "contrast";
+};
+
+export type ReferenceTableGroupHeaderView = {
+	readonly label: string;
+	readonly colSpan: number;
+};
+
+export type ReferenceTableCellView<TCell = unknown> = {
+	readonly emphasis?: "baseline" | "changed" | "accent" | "note";
+	readonly sublabel?: string;
+	readonly colSpan?: number;
+	readonly targetGuideId?: string;
+	readonly payload: TCell;
+};
+
+export type ReferenceTableRowView<TCell = unknown> = {
+	readonly label?: string;
+	readonly sublabel?: string;
+	readonly rowGroup?: string;
+	readonly targetGuideId?: string;
+	readonly cells: readonly ReferenceTableCellView<TCell>[];
+};
+
+export type ReferenceTableProps<TCell = unknown, TChip = unknown> = {
+	readonly id?: string;
+	readonly caption?: string;
+	readonly scriptMode?: "pointed-toggle" | "dual-inline";
+	readonly collapsible?: {
+		readonly label: string;
+		readonly defaultOpen?: boolean;
+	};
+	readonly groupHeaders?: readonly ReferenceTableGroupHeaderView[];
+	readonly columns: readonly ReferenceTableColumnView[];
+	readonly rows: readonly ReferenceTableRowView<TCell>[];
+	readonly takeaway?: string;
+	readonly calloutChips?: readonly TChip[];
+	readonly language?: string;
+	readonly dir?: "ltr" | "rtl";
+	readonly pointedToggleLabels?: {
+		readonly pointed: string;
+		readonly plain: string;
+	};
+	readonly onNavigateGuide?: (guideId: string) => void;
+	readonly renderCell: (
+		cell: TCell,
+		options: { readonly showPointed: boolean },
+	) => React.ReactNode;
+	readonly renderCalloutChip?: (
+		chip: TChip,
+		options: { readonly showPointed: boolean },
+	) => React.ReactNode;
+	readonly className?: string;
+};
+
+const COLUMN_TONE_CLASS: Record<
+	NonNullable<ReferenceTableColumnView["tone"]>,
+	string
+> = {
+	neutral: "text-ink-muted",
+	trigger: "text-guide-trigger-ink",
+	effect: "text-guide-effect-ink",
+	contrast: "text-guide-contrast-ink",
+};
+
+const CELL_EMPHASIS_CLASS: Record<
+	NonNullable<ReferenceTableCellView["emphasis"]>,
+	string
+> = {
+	baseline: "text-cell-baseline-ink",
+	changed: "bg-cell-changed-bg text-cell-changed-ink font-medium",
+	accent: "bg-cell-accent-bg text-cell-accent-ink font-medium",
+	note: "text-ink-muted italic",
+};
+
+function renderHeaderLabel(column: ReferenceTableColumnView) {
+	if (!column.shortHeader) return column.label;
+	return (
+		<>
+			<span className="hidden sm:inline">{column.label}</span>
+			<span className="sm:hidden" title={column.label}>
+				{column.shortHeader}
+			</span>
+		</>
+	);
+}
+
+function renderRowHeader<TCell>(
+	row: ReferenceTableRowView<TCell>,
+	onNavigateGuide?: (guideId: string) => void,
+) {
+	if (!row.label) {
+		return (
+			<th
+				scope="row"
+				className="sticky left-0 z-[1] bg-paper px-2.5 py-2 text-left align-top text-xs font-medium text-ink-muted"
+			/>
+		);
+	}
+	const inner = (
+		<span className="inline-flex flex-col text-left">
+			<span className="inline-flex items-center gap-1">
+				<span>{row.label}</span>
+				{row.targetGuideId && onNavigateGuide ? (
+					<ChevronRight
+						aria-hidden="true"
+						className="size-3 shrink-0 text-ink-faint transition-transform group-hover/row-nav:translate-x-0.5 group-hover/row-nav:text-ink"
+					/>
+				) : null}
+			</span>
+			{row.sublabel ? (
+				<span className="text-[10.5px] font-normal text-ink-muted">
+					{row.sublabel}
+				</span>
+			) : null}
+		</span>
+	);
+	return (
+		<th
+			scope="row"
+			className="sticky left-0 z-[1] bg-paper px-2.5 py-2 text-left align-top text-xs font-medium whitespace-nowrap text-ink-soft"
+		>
+			{row.targetGuideId && onNavigateGuide ? (
+				<button
+					type="button"
+					onClick={() => onNavigateGuide(row.targetGuideId as string)}
+					className="group/row-nav inline-flex cursor-pointer items-center text-left text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+				>
+					{inner}
+				</button>
+			) : (
+				inner
+			)}
+		</th>
+	);
+}
+
+/**
+ * Editorial diff-table molecule for compact grammar paradigms (ADR 0060).
+ *
+ * Unchanged baseline cells stay quiet (`--cell-baseline-ink`) while changed
+ * and accent cells surface cleanly across all 4 themes. Supports stacked
+ * mini-tables, collapsible `<details>` disclosure, `rowGroup` banding,
+ * `groupHeaders`, `shortHeader`, `colSpan`, clickable rows/cells, Semitic
+ * `scriptMode` toggle, `calloutChips`, and a 1-line `takeaway`.
+ */
+export function ReferenceTable<TCell = unknown, TChip = unknown>({
+	id,
+	caption,
+	scriptMode,
+	collapsible,
+	groupHeaders,
+	columns,
+	rows,
+	takeaway,
+	calloutChips,
+	language,
+	dir,
+	pointedToggleLabels = { pointed: "Vowels", plain: "Plain" },
+	onNavigateGuide,
+	renderCell,
+	renderCalloutChip,
+	className,
+}: ReferenceTableProps<TCell, TChip>) {
+	const [showPointed, setShowPointed] = React.useState(true);
+	const captionId = React.useId();
+	const hasRowLabels = rows.some((row) => Boolean(row.label));
+
+	const tableBody = (
+		<div
+			data-slot="reference-table"
+			data-target-lang={language}
+			className={cn("space-y-2", className)}
+			id={id}
+		>
+			{caption || scriptMode === "pointed-toggle" ? (
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					{caption ? (
+						<p
+							id={captionId}
+							className="text-xs font-medium tracking-[0.02em] text-ink-soft"
+						>
+							{caption}
+						</p>
+					) : (
+						<span />
+					)}
+					{scriptMode === "pointed-toggle" ? (
+						<button
+							type="button"
+							data-slot="reference-table-script-toggle"
+							onClick={() => setShowPointed((prev) => !prev)}
+							aria-pressed={showPointed}
+							className="cursor-pointer rounded-full border border-border-pill px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
+						>
+							{showPointed
+								? pointedToggleLabels.pointed
+								: pointedToggleLabels.plain}
+						</button>
+					) : null}
+				</div>
+			) : null}
+
+			<section
+				// biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard-scrollable responsive table region per WAI-ARIA.
+				tabIndex={0}
+				aria-labelledby={caption ? captionId : undefined}
+				aria-label={caption ? undefined : "Grammar reference table"}
+				className="overflow-x-auto rounded-lg border border-hairline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+			>
+				<table
+					dir={dir}
+					className="w-full border-collapse text-left text-[13px] tabular-nums"
+				>
+					<thead>
+						{groupHeaders && groupHeaders.length > 0 ? (
+							<tr className="border-b border-hairline bg-muted/45">
+								{hasRowLabels ? (
+									<th className="px-2.5 py-1" />
+								) : null}
+								{groupHeaders.map((group) => (
+									<th
+										key={`${group.label}-${group.colSpan}`}
+										colSpan={group.colSpan}
+										scope="colgroup"
+										className="px-2.5 py-1 text-[10.5px] font-medium tracking-[0.05em] text-ink-muted uppercase"
+									>
+										{group.label}
+									</th>
+								))}
+							</tr>
+						) : null}
+						<tr className="border-b border-line bg-muted/30">
+							{hasRowLabels ? (
+								<th
+									scope="col"
+									className="sticky left-0 z-[1] bg-paper px-2.5 py-2 text-[11px] font-medium tracking-[0.04em] text-ink-faint uppercase"
+								>
+									<span className="sr-only">Row</span>
+								</th>
+							) : null}
+							{columns.map((column) => (
+								<th
+									key={column.label}
+									scope="col"
+									className={cn(
+										"px-2.5 py-2 align-bottom text-[11px] font-medium tracking-[0.04em] whitespace-nowrap uppercase",
+										COLUMN_TONE_CLASS[
+											column.tone ?? "neutral"
+										],
+									)}
+								>
+									<div>{renderHeaderLabel(column)}</div>
+									{column.sublabel ? (
+										<div className="mt-0.5 text-[10px] font-normal tracking-normal text-ink-faint normal-case">
+											{column.sublabel}
+										</div>
+									) : null}
+								</th>
+							))}
+						</tr>
+					</thead>
+					<tbody>
+						{rows.map((row, rowIndex) => {
+							const previousGroup =
+								rowIndex > 0
+									? rows[rowIndex - 1]?.rowGroup
+									: undefined;
+							const startsNewGroup =
+								rowIndex > 0 &&
+								row.rowGroup !== undefined &&
+								row.rowGroup !== previousGroup;
+							return (
+								<tr
+									key={`${row.label ?? "row"}-${rowIndex}`}
+									data-row-group={row.rowGroup}
+									className={cn(
+										"border-b border-hairline last:border-b-0",
+										startsNewGroup &&
+											"border-t-2 border-t-line",
+									)}
+								>
+									{hasRowLabels
+										? renderRowHeader(row, onNavigateGuide)
+										: null}
+									{row.cells.map((cell, cellIndex) => {
+										const cellContent = (
+											<span className="inline-flex flex-col gap-0.5">
+												<span className="target-script">
+													{renderCell(cell.payload, {
+														showPointed,
+													})}
+												</span>
+												{cell.sublabel ? (
+													<span className="font-sans text-[10.5px] leading-tight font-normal text-ink-muted">
+														{cell.sublabel}
+													</span>
+												) : null}
+											</span>
+										);
+										const cellGuideId = cell.targetGuideId;
+										return (
+											<td
+												key={`${rowIndex}-${cellIndex}`}
+												colSpan={cell.colSpan}
+												data-emphasis={
+													cell.emphasis ?? "default"
+												}
+												className={cn(
+													"px-2.5 py-2 align-top",
+													cell.emphasis
+														? CELL_EMPHASIS_CLASS[
+																cell.emphasis
+															]
+														: "text-ink",
+												)}
+											>
+												{cellGuideId &&
+												onNavigateGuide ? (
+													<button
+														type="button"
+														onClick={() =>
+															onNavigateGuide(
+																cellGuideId,
+															)
+														}
+														className="cursor-pointer text-left underline decoration-line-strong underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+													>
+														{cellContent}
+													</button>
+												) : (
+													cellContent
+												)}
+											</td>
+										);
+									})}
+								</tr>
+							);
+						})}
+					</tbody>
+				</table>
+			</section>
+
+			{calloutChips && calloutChips.length > 0 && renderCalloutChip ? (
+				<div
+					data-slot="reference-table-callout-chips"
+					className="flex flex-wrap items-center gap-1.5"
+				>
+					{calloutChips.map((chip, index) => (
+						<span
+							key={`chip-${index}`}
+							className="target-script inline-flex items-center rounded-md border border-hairline bg-muted/35 px-2 py-0.5 text-xs text-ink-soft"
+						>
+							{renderCalloutChip(chip, { showPointed })}
+						</span>
+					))}
+				</div>
+			) : null}
+
+			{takeaway ? (
+				<p
+					data-slot="reference-table-takeaway"
+					className="text-xs leading-relaxed text-ink-muted"
+				>
+					{takeaway}
+				</p>
+			) : null}
+		</div>
+	);
+
+	if (collapsible) {
+		return (
+			<details
+				data-slot="reference-table-disclosure"
+				open={collapsible.defaultOpen}
+				className="group/disclosure rounded-lg border border-hairline bg-paper px-3 py-2"
+			>
+				<summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-ink-soft hover:text-ink [&::-webkit-details-marker]:hidden">
+					<span>{collapsible.label}</span>
+					<ChevronDown
+						aria-hidden="true"
+						className="size-3.5 shrink-0 text-ink-muted transition-transform duration-150 group-open/disclosure:rotate-180"
+					/>
+				</summary>
+				<div className="mt-2.5">{tableBody}</div>
+			</details>
+		);
+	}
+
+	return tableBody;
+}

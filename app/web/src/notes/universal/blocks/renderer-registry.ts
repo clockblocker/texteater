@@ -33,6 +33,7 @@ import { renderDefaultShadowFormations } from "./renderers/shadow/formations/def
 import { renderDefaultShadowHeading } from "./renderers/shadow/heading/default";
 import { renderDefaultShadowRelations } from "./renderers/shadow/relations/default";
 import { renderDefaultSurfaceRoutes } from "./renderers/surface/routes/default";
+import { renderDefaultSurfaceSourceContexts } from "./renderers/surface/source-contexts/default";
 
 type BlockMap<
 	L extends SupportedTargetLanguage,
@@ -122,6 +123,7 @@ const UNIT_NOTE_FAMILIES: ReadonlySet<string> = new Set([
 ]);
 
 const DEFAULT_SURFACE_BLOCKS = {
+	SourceContexts: renderDefaultSurfaceSourceContexts,
 	Guide: renderDefaultSurfaceGuide,
 	Routes: renderDefaultSurfaceRoutes,
 } as AnyBlockMap;

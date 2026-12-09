@@ -13,6 +13,7 @@ import { type ReactNode, useId } from "react";
 import { ttsControlLabel, useTtsPlayer } from "@/hooks/use-tts-player";
 import type { Id } from "../../../../../../../convex/_generated/dataModel";
 import { coreGender } from "../../../../../../../shared/grammatical-gender";
+import type { ProjectedConceptChip } from "../../../../../../../shared/guide-types";
 import {
 	isTtsLanguage,
 	spokenCitationFor,
@@ -29,6 +30,7 @@ import {
 	citedNoteReading,
 } from "../../../citation";
 import type { ReadingDefaultRenderer } from "../../../renderer";
+import { ConceptChipRow } from "../../common/concept-chips";
 import { genderTone } from "../../common/feature-values";
 
 export const DefaultReadingHeadingRenderer = (({
@@ -59,6 +61,7 @@ type ReadingHeadingNote = {
 		readonly transcription?: string | null;
 		readonly displayForm?: string | null;
 	};
+	readonly concepts?: readonly ProjectedConceptChip[];
 	readonly pending?: ReadingNotePending;
 };
 
@@ -197,8 +200,21 @@ export function ReadingSubHeader({
 	);
 	const hasPronunciationRow = showIpa || showSpeaker || showYouglish;
 	const metadata = formatLemmaMetadata(lemma);
+	const subHeaderConcepts = (note.concepts ?? []).filter(
+		(chip) =>
+			chip.guideId !== "de/case-acc" &&
+			chip.guideId !== "de/case-dat" &&
+			chip.guideId !== "de/case-gen" &&
+			chip.guideId !== "de/lexical-reflexive-sich",
+	);
 
-	if (!hasPronunciationRow && metadata.length === 0 && !ttsError) return null;
+	if (
+		!hasPronunciationRow &&
+		metadata.length === 0 &&
+		subHeaderConcepts.length === 0 &&
+		!ttsError
+	)
+		return null;
 
 	return (
 		<NoteMorphReveal visibility="sheet">
@@ -232,6 +248,13 @@ export function ReadingSubHeader({
 							<span key={item}>{item}</span>
 						))}
 					</div>
+				) : null}
+				{subHeaderConcepts.length > 0 ? (
+					<ConceptChipRow
+						concepts={subHeaderConcepts}
+						follow={capabilities.follow}
+						dataSlot="reading-concept-chips"
+					/>
 				) : null}
 				{ttsError ? (
 					<p

@@ -225,7 +225,11 @@ function readLine(
 		return line;
 	}
 	if (MENU_ITEMS.has(first)) reader.take();
-	else if (first !== "section" && first !== "scroll") return null;
+	else if (first === "guide") {
+		/* Bare `/guide/<lang>/<slug>` deep-links open as a Cover over Library (ADR 0060). */
+		line.push({ kind: "MenuItem", item: LIBRARY });
+		return line;
+	} else if (first !== "section" && first !== "scroll") return null;
 	const item = MENU_ITEMS.has(first) ? first : LIBRARY;
 	line.push({ kind: "MenuItem", item });
 	if (item !== LIBRARY) return line;
@@ -273,11 +277,16 @@ function readCover(reader: SegmentReader): WorkspaceSubject | null {
 				},
 			});
 		}
-		case "guide":
+		case "guide": {
+			const next = reader.peek();
+			const hasUnencodedSlug =
+				!id.includes("/") && next !== undefined && !COVERS.has(next);
+			const guideId = hasUnencodedSlug ? `${id}/${reader.take()}` : id;
 			return asSubject({
 				kind: "Guide",
-				target: { kind: "Guide", guideId: id },
+				target: { kind: "Guide", guideId },
 			});
+		}
 		case "reading":
 			return note({ kind: "Reading", readingId: id });
 		case "lemma":

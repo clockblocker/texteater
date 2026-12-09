@@ -285,6 +285,108 @@ test("Surface capability objects remain accepted at the public seam", () => {
 	expect(sheet).not.toContain('role="alert"');
 });
 
+test("Surface Note glow-up renders clickable Grammar Chips, Anchor Strip, and Visitor SourceContexts (ADR 0060)", () => {
+	const enriched = {
+		kind: "Surface",
+		target: {
+			kind: "Surface",
+			language: "de",
+			normalizedSurface: "unterschiedlichen",
+		},
+		analyses: [
+			{
+				analysisKey: "surface-adj",
+				surfaceId: "surface-adj",
+				lemmaId: "lemma-adj",
+				presented: {
+					...presentedSurface(
+						"unterschiedlichen",
+						"unterschiedlich",
+						"ADJ",
+					),
+					inflectionalFeatures: {
+						case: "Dat",
+						gender: null,
+						number: "Plur",
+						degree: "Pos",
+					},
+				},
+				lemmaTarget: { kind: "Lemma", lemmaId: "lemma-adj" },
+				concepts: [
+					{
+						guideId: "de/case-dat",
+						title: "Dative",
+						shortLabel: "Dativ",
+						reason: "surface:case:Dat",
+					},
+					{
+						guideId: "de/adj-declension",
+						title: "Adjective endings",
+						shortLabel: "Adj endings",
+						reason: "surface:adj-declension",
+					},
+				],
+			},
+		],
+		anchorStrip: {
+			baseForm: "unterschiedlich",
+			currentForm: "unterschiedlichen",
+			stemDiff: { stem: "unterschiedlich", ending: "en" },
+			siblingSurfaces: [
+				{
+					surfaceKey:
+						"de:Lexeme:ADJ:unterschiedlich:unterschiedliche",
+					normalizedSurface: "unterschiedliche",
+				},
+			],
+		},
+		sourceContexts: [
+			{
+				attestationId: "att-1",
+				scrollId: "scroll-1",
+				sentencePosition: 0,
+				sentenceSnippet: "Mit unterschiedlichen Meinungen.",
+				segments: [
+					{ kind: "ResolvableText", text: "Mit" },
+					{ kind: "Whitespace", text: " " },
+					{ kind: "ResolvableText", text: "unterschiedlichen" },
+					{ kind: "Whitespace", text: " " },
+					{ kind: "ResolvableText", text: "Meinungen" },
+					{ kind: "Punctuation", text: "." },
+				],
+				memberSegmentIndices: [2],
+				origin: { kind: "Scroll" },
+				target: {
+					kind: "Scroll",
+					scrollId: "scroll-1",
+					focusAttestationId: "att-1",
+					title: "Mit unterschiedlichen Meinungen.",
+				},
+			},
+		],
+		continueCursor: "",
+		isDone: true,
+	} as unknown as NoteDataFor<"Surface">;
+
+	const markup = renderToStaticMarkup(
+		renderNote({
+			noteData: enriched,
+			capabilities: {
+				presentation: "Sheet",
+				activeAnalysisKey: "surface-adj" as Id<"surfaces">,
+				follow: () => {},
+			},
+		}),
+	);
+	expect(markup).toContain('data-slot="surface-concept-chips"');
+	expect(markup).toContain("Dativ");
+	expect(markup).toContain("Adj endings");
+	expect(markup).toContain('data-slot="surface-anchor-strip"');
+	expect(markup).toContain("unterschiedliche");
+	expect(markup).toContain('data-slot="surface-source-contexts"');
+	expect(markup).toContain("Your encounters");
+});
+
 function surfaceNote(): NoteDataFor<"Surface"> {
 	return {
 		kind: "Surface",

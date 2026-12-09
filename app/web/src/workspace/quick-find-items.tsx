@@ -1,5 +1,7 @@
+import type { FunctionReturnType } from "convex/server";
 import { CircularProgress, THEME_PRESETS, type ThemePreset } from "lego";
 import {
+	BookMarkedIcon,
 	BookmarkIcon,
 	BookOpenIcon,
 	CheckIcon,
@@ -20,6 +22,7 @@ import {
 	splitYoutubeBookHeading,
 } from "@/views/codex-entries";
 import { centerInScroller } from "@/views/scroll-prose-list";
+import type { api } from "../../convex/_generated/api";
 import { formatTimeRangeMs } from "../../shared/youtube";
 import { LIBRARY, SETTINGS } from "./application-menu";
 import type { PaneChapterMenu } from "./compass/pane-header-meta";
@@ -299,6 +302,85 @@ export function buildLibraryItems({
 					{entry.language}
 				</span>
 			) : undefined,
+			onSelect: () => {
+				onNavigate(subject);
+				onClose();
+			},
+		});
+		if (items.length >= limit) break;
+	}
+	return items;
+}
+
+export type QuickFindGuideEntry = FunctionReturnType<
+	typeof api.guides.listForLanguage
+>[number];
+
+export function buildGrammarItems({
+	guides,
+	normalized,
+	limit,
+	onNavigate,
+	onClose,
+}: {
+	readonly guides: readonly QuickFindGuideEntry[] | undefined;
+	readonly normalized: string;
+	readonly limit: number;
+	readonly onNavigate: (subject: WorkspaceSubject) => void;
+	readonly onClose: () => void;
+}): QuickFindItem[] {
+	if (!Array.isArray(guides)) return [];
+	const valid = guides.filter(
+		(entry): entry is QuickFindGuideEntry =>
+			typeof entry?.guideId === "string" &&
+			typeof entry?.title === "string",
+	);
+	const ordered =
+		normalized.length === 0
+			? [
+					...valid.filter((g) => g.taxonomy?.role === "category"),
+					...valid.filter((g) => g.taxonomy?.role !== "category"),
+				]
+			: valid;
+
+	const items: QuickFindItem[] = [];
+	for (const guide of ordered) {
+		if (
+			!matchesQuery(normalized, [
+				guide.title,
+				guide.taxonomy?.nativeTerm,
+				guide.taxonomy?.shortCode,
+				guide.oneLiner,
+				guide.guideId,
+			])
+		) {
+			continue;
+		}
+		const subject = workspaceSubjectFor({
+			kind: "Guide",
+			guideId: guide.guideId,
+			title: guide.title,
+		});
+		const trailingParts = [
+			guide.level,
+			guide.encounterCount > 0 ? String(guide.encounterCount) : undefined,
+		].filter(Boolean);
+		items.push({
+			id: `grammar:${guide.guideId}`,
+			label: guide.title,
+			subtitle: guide.oneLiner,
+			icon: (
+				<BookMarkedIcon
+					className="size-3.5 shrink-0 stroke-[1.65] text-ink-muted"
+					aria-hidden="true"
+				/>
+			),
+			trailing:
+				trailingParts.length > 0 ? (
+					<span className="font-mono text-[0.625rem] tracking-[0.04em] text-ink-faint tabular-nums">
+						{trailingParts.join(" · ")}
+					</span>
+				) : undefined,
 			onSelect: () => {
 				onNavigate(subject);
 				onClose();

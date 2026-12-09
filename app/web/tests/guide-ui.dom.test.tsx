@@ -405,6 +405,128 @@ describe("Guide Block & Guide Sheet DOM rendering (#1418)", () => {
 		expect(reopened).toBe(1);
 	});
 
+	test("Passive Feature & Category Hub sheets render breadcrumb, sibling bar, ReferenceTable, encounters, external links, personal notes, and omit Got it ✓ (ADR 0060)", () => {
+		const followed: string[] = [];
+		const filterChanges: (string | undefined)[] = [];
+
+		const categoryHub: GuideDetailData = {
+			guideId: "de/cat-case",
+			language: "de",
+			scope: "Grammar",
+			locale: "en",
+			hasAnchors: false,
+			taxonomy: { role: "category", order: 1, nativeTerm: "Kasus" },
+			title: "German Cases",
+			oneLiner: "Case marks who does what to whom — mostly on articles.",
+			beats: [],
+			tables: [
+				{
+					caption: "Definite article diff matrix",
+					columns: [
+						{ label: "Masc", shortHeader: "M" },
+						{ label: "Fem", shortHeader: "F" },
+					],
+					rows: [
+						{
+							label: "Accusative",
+							targetGuideId: "de/case-acc",
+							cells: [
+								{
+									target: {
+										tokens: [
+											{ text: "den", role: "effect" },
+										],
+									},
+									emphasis: "changed",
+								},
+								{
+									target: { tokens: [{ text: "die" }] },
+									emphasis: "baseline",
+								},
+							],
+						},
+					],
+					takeaway:
+						"Only masculine singular shifts from Nominative to Accusative.",
+				},
+			],
+			examples: [],
+			relatedGuides: [],
+			externalLinks: [
+				{
+					label: "Dartmouth: Cases Overview",
+					url: "https://german.dartmouth.edu/grammar/cases",
+					source: "Dartmouth",
+					language: "en",
+				},
+			],
+			breadcrumb: [],
+			siblings: [],
+			children: [
+				{
+					guideId: "de/case-acc",
+					title: "Accusative",
+					nativeTerm: "Akkusativ",
+					shortCode: "Akk",
+					oneLiner: "Direct object; only masculine singular changes.",
+					level: "A1",
+					isSecondary: false,
+					encounterCount: 3,
+					encounterFacet: "de:case:acc",
+				},
+				{
+					guideId: "de/case-dat",
+					title: "Dative",
+					nativeTerm: "Dativ",
+					shortCode: "Dat",
+					oneLiner: "Recipient & location.",
+					level: "A1",
+					isSecondary: false,
+					encounterCount: 2,
+					encounterFacet: "de:case:dat",
+				},
+			],
+			encounters: [],
+			personalAnnotation:
+				"Check the article before guessing the subject.",
+			status: "New",
+			seenCount: 0,
+		};
+
+		const hubView = render(
+			<GuideSheetContent
+				guide={categoryHub}
+				onFollowGuide={(id) => followed.push(id)}
+				onFacetFilterChange={(f) => filterChanges.push(f)}
+			/>,
+		);
+
+		// Passive guide never shows proactive mastery controls or raw Grammar badge
+		expect(
+			hubView.container.querySelector(
+				'[data-slot="guide-mastery-controls"]',
+			),
+		).toBeNull();
+		expect(hubView.getByText("Kasus")).toBeTruthy();
+		expect(hubView.getByText("Definite article diff matrix")).toBeTruthy();
+		expect(hubView.getByText("Dartmouth: Cases Overview")).toBeTruthy();
+		expect(hubView.getByText("Your notes & mental model")).toBeTruthy();
+
+		// Clicking linked table row navigates to child guide
+		fireEvent.click(hubView.getByRole("button", { name: "Accusative" }));
+		expect(followed).toContain("de/case-acc");
+
+		// Clicking encounter filter pill updates facet filter
+		const filterBar = hubView.container.querySelector(
+			'[data-slot="guide-encounter-filters"]',
+		);
+		expect(filterBar).not.toBeNull();
+		const datFilter = filterBar?.querySelectorAll("button")[2];
+		expect(datFilter?.textContent).toContain("Dat");
+		if (datFilter) fireEvent.click(datFilter);
+		expect(filterChanges).toEqual(["de:case:dat"]);
+	});
+
 	test("KnowledgeSettingsChecklist exposes explanationLanguage selector updating settings", () => {
 		const changes: unknown[] = [];
 		const view = render(

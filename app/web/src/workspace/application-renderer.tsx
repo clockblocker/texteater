@@ -9,7 +9,7 @@ import {
 } from "@/views/subject-presentation";
 import type { SubjectRenderer, SubjectView } from "@/workspace/compass/subject";
 import { api } from "../../convex/_generated/api";
-import type { SectionTarget } from "../../shared/navigation";
+import type { GuideTarget, SectionTarget } from "../../shared/navigation";
 import { HeadingSkeleton, type NotePart, NotePartProvider } from "./note-part";
 import {
 	type GroundPlace,
@@ -196,6 +196,23 @@ function useScrollTitle(target: ScrollSubjectTarget): string | undefined {
 	return target.title ?? titleQuery.data ?? undefined;
 }
 
+/** What the localized Guide catalog calls a Guide, loaded when its target came without a title. */
+function useGuideTitle(target: GuideTarget): string | undefined {
+	const visitorId = useAnonymousVisitorId();
+	const guideQuery = useQuery(
+		convexQuery(
+			api.guides.get,
+			target.title === undefined
+				? {
+						guideId: target.guideId,
+						visitorId,
+					}
+				: "skip",
+		),
+	);
+	return target.title ?? guideQuery.data?.title ?? undefined;
+}
+
 /** A Section's Heading: what the Library or its Codex calls it. */
 function SectionHeading({ target }: { target: SectionTarget }) {
 	const title = useSectionTitle(target);
@@ -219,7 +236,12 @@ function Crumb({ subject }: { subject: WorkspaceSubject }) {
 		return <SectionCrumb target={subject.target} />;
 	if (subject.kind === "Scroll")
 		return <ScrollCrumb target={subject.target} />;
+	if (subject.kind === "Guide") return <GuideCrumb target={subject.target} />;
 	return subjectLabel(subject);
+}
+
+function GuideCrumb({ target }: { target: GuideTarget }) {
+	return useGuideTitle(target) ?? subjectLabel({ kind: "Guide", target });
 }
 
 function SectionCrumb({ target }: { target: SectionTarget }) {

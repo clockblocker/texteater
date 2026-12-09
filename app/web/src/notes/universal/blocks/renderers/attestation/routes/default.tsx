@@ -3,6 +3,7 @@ import { LinkButton, NoteList, NoteSection } from "lego";
 import { formatLemmaClassLine } from "../../../../caption/metadata";
 import { citationText } from "../../../citation";
 import type { GrammaticalDefaultRenderer } from "../../../renderer";
+import { ConceptChipRow } from "../../common/concept-chips";
 import { featureSummary } from "../../common/feature-values";
 import { RouteAside } from "../../common/features";
 import { RouteMark } from "../../common/route-mark";
@@ -132,6 +133,14 @@ export const renderDefaultAttestationRoutes = (({
 					</li>
 				))}
 			</NoteList>
+			{noteData.concepts && noteData.concepts.length > 0 ? (
+				<ConceptChipRow
+					concepts={noteData.concepts}
+					follow={PresentationCapabilities.follow}
+					dataSlot="attestation-concept-chips"
+					className="mt-2.5"
+				/>
+			) : null}
 		</NoteSection>
 	);
 }) satisfies GrammaticalDefaultRenderer<"Attestation">;

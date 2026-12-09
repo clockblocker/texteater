@@ -273,20 +273,6 @@ export function ApplicationWorkspace() {
 		[applyNavigation],
 	);
 
-	const navigateToSubject = useCallback(
-		(subject: WorkspaceSubject) => {
-			applyNavigation({
-				line: [
-					{ kind: "Menu" },
-					{ kind: "MenuItem", item: LIBRARY },
-					{ kind: "Sheet", sheet: { subject } },
-				],
-				covers: [],
-			});
-		},
-		[applyNavigation],
-	);
-
 	const openSubjectAsCover = useCallback((subject: WorkspaceSubject) => {
 		const current = latestWorkspace.current.current();
 		const targetPane = addressedPane(current);
@@ -297,6 +283,24 @@ export function ApplicationWorkspace() {
 			subject,
 		});
 	}, []);
+
+	const navigateToSubject = useCallback(
+		(subject: WorkspaceSubject) => {
+			if (subject.kind === "Guide") {
+				openSubjectAsCover(subject);
+				return;
+			}
+			applyNavigation({
+				line: [
+					{ kind: "Menu" },
+					{ kind: "MenuItem", item: LIBRARY },
+					{ kind: "Sheet", sheet: { subject } },
+				],
+				covers: [],
+			});
+		},
+		[applyNavigation, openSubjectAsCover],
+	);
 
 	const dockCoverToInspector = useCallback(
 		(_paneId: string, sheetId: string, subject: WorkspaceSubject) => {

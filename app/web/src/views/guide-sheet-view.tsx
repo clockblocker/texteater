@@ -5,16 +5,19 @@ import type { FunctionReturnType } from "convex/server";
 import {
 	Badge,
 	Button,
+	GrammarChip,
 	NoteFrame,
 	NoteLinesSkeleton,
 	NoteSection,
 	NoteTags,
 	NoteTitle,
 	NoteTitleRow,
+	RuleCallout,
 } from "lego";
-import { useEffect, useRef } from "react";
+import { ChevronRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
-import { GuideExampleView } from "@/notes";
+import { GuideExampleView, PersonalAnnotationEditor } from "@/notes";
 import { NotFoundView } from "@/views/not-found-view";
 import {
 	HeadingSkeleton,
@@ -22,18 +25,26 @@ import {
 	useOwnsNoteEffects,
 } from "@/workspace/note-part";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
+import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
 import type { GuideTarget } from "../../shared/navigation";
+import {
+	GuideCategoryChildrenSection,
+	GuideEncountersSection,
+	GuideExternalLinksSection,
+	GuideReferenceTablesSection,
+} from "./guide-sheet-sections";
 
 export type GuideDetailData = NonNullable<
 	FunctionReturnType<typeof api.guides.get>
 >;
 
 /**
- * Full Authored Guide Sheet (ADR 0058), split cleanly into Heading + Body via
- * `useNotePart()` so Compass draws its title in the Cover handle and scrolls
- * the beats, script-safe examples, L1 contrast, related links, and mastery
- * toggle in the Body.
+ * Full 80/20 Authored Guide & Grammar Category Hub Sheet (ADR 0058 + ADR 0060),
+ * split cleanly into Heading + Body via `useNotePart()`.
+ *
+ * Strictly enforces the Proactive vs. Passive boundary: `recordSeen` and
+ * `"Got it ✓"` mastery controls run ONLY for anchored guides (`hasAnchors`).
  */
 export function GuideSheetView({
 	target,
@@ -46,20 +57,27 @@ export function GuideSheetView({
 	const part = useNotePart();
 	const ownsEffects = useOwnsNoteEffects();
 	const { follow } = useWorkspaceInteraction();
+	const [facetFilter, setFacetFilter] = useState<string | undefined>(
+		undefined,
+	);
 	const guideQuery = useQuery(
 		convexQuery(api.guides.get, {
 			guideId: target.guideId,
 			visitorId,
+			...(facetFilter ? { facetFilter } : {}),
 		}),
 	);
 	const recordSeen = useMutation(api.guides.recordSeen);
 	const dismissGuide = useMutation(api.guides.dismiss);
 	const reopenGuide = useMutation(api.guides.reopen);
+	const updateConceptAnnotation = useMutation(api.conceptAnnotations.update);
 	const recordedRef = useRef<string | null>(null);
 
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- records one Same-Scroll-Burn-proof impression when a Guide Sheet opens
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- records one Same-Scroll-Burn-proof impression when an anchored Guide Sheet opens
 	useEffect(() => {
-		if (!ownsEffects || !guideQuery.data) return;
+		if (!ownsEffects || !guideQuery.data?.hasAnchors) {
+			return;
+		}
 		const key = `${visitorId}:${guideQuery.data.guideId}`;
 		if (recordedRef.current === key) return;
 		recordedRef.current = key;
@@ -94,7 +112,9 @@ export function GuideSheetView({
 		if (part === "heading") {
 			return (
 				<NoteTitleRow>
-					<NoteTitle>Guide</NoteTitle>
+					<NoteTitle className="text-ink">
+						{target.title ?? "Guide"}
+					</NoteTitle>
 				</NoteTitleRow>
 			);
 		}
@@ -111,7 +131,19 @@ export function GuideSheetView({
 			guide={guide}
 			part={part}
 			presentation={presentation}
-			onFollowGuide={(guideId) => follow({ kind: "Guide", guideId })}
+			activeFacetFilter={facetFilter}
+			onFacetFilterChange={setFacetFilter}
+			onFollowGuide={(guideId, title) =>
+				follow({ kind: "Guide", guideId, ...(title ? { title } : {}) })
+			}
+			onFollowTarget={follow}
+			onSaveAnnotation={async (text) => {
+				await updateConceptAnnotation({
+					visitorId,
+					guideId: guide.guideId,
+					text,
+				});
+			}}
 			onDismiss={() =>
 				void dismissGuide({
 					guideId: guide.guideId,
@@ -128,35 +160,270 @@ export function GuideSheetView({
 	);
 }
 
+function GuideBreadcrumb({
+	guide,
+	onFollowGuide,
+}: {
+	readonly guide: GuideDetailData;
+	readonly onFollowGuide: (guideId: string, title?: string) => void;
+}) {
+	if (guide.breadcrumb.length === 0) return null;
+	return (
+		<nav
+			aria-label="Grammar breadcrumb"
+			data-slot="guide-breadcrumb"
+			className="flex flex-wrap items-center gap-1 text-xs text-ink-muted"
+		>
+			{guide.breadcrumb.map((crumb) => (
+				<span
+					key={crumb.guideId}
+					className="inline-flex items-center gap-1"
+				>
+					<button
+						type="button"
+						onClick={() =>
+							onFollowGuide(crumb.guideId, crumb.title)
+						}
+						className="cursor-pointer rounded-sm text-ink-muted transition-colors hover:text-ink hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					>
+						{crumb.nativeTerm ?? crumb.title}
+					</button>
+					<ChevronRight
+						aria-hidden="true"
+						className="size-3 text-ink-faint"
+					/>
+				</span>
+			))}
+			<span className="font-medium text-ink-soft">
+				{guide.taxonomy?.nativeTerm ?? guide.title}
+			</span>
+		</nav>
+	);
+}
+
+function GuideSiblingBar({
+	guide,
+	onFollowGuide,
+}: {
+	readonly guide: GuideDetailData;
+	readonly onFollowGuide: (guideId: string, title?: string) => void;
+}) {
+	if (guide.siblings.length <= 1) return null;
+	return (
+		<nav
+			aria-label="Related topics in group"
+			data-slot="guide-sibling-bar"
+			className="flex flex-wrap items-center gap-1.5"
+		>
+			{guide.siblings.map((sibling) => {
+				const isCurrent =
+					sibling.isCurrent || sibling.guideId === guide.guideId;
+				return (
+					<GrammarChip
+						key={sibling.guideId}
+						label={sibling.shortCode ?? sibling.title}
+						active={isCurrent}
+						title={sibling.title}
+						onClick={
+							isCurrent
+								? undefined
+								: () =>
+										onFollowGuide(
+											sibling.guideId,
+											sibling.title,
+										)
+						}
+					/>
+				);
+			})}
+		</nav>
+	);
+}
+
+function GuideBeatsSection({
+	beats,
+}: {
+	readonly beats: GuideDetailData["beats"];
+}) {
+	if (beats.length === 0) return null;
+	return (
+		<NoteSection label="How it works">
+			<ol className="flex flex-col gap-3.5">
+				{beats.map((beat, index) => (
+					<li key={`${index}:${beat.heading}`} className="flex gap-3">
+						<span
+							aria-hidden="true"
+							className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-border-pill text-[11px] font-medium text-ink-muted tabular-nums"
+						>
+							{index + 1}
+						</span>
+						<div className="min-w-0 flex-1 space-y-0.5">
+							<h3 className="text-sm font-semibold text-ink">
+								{beat.heading}
+							</h3>
+							<p className="text-sm leading-relaxed text-ink-soft">
+								{beat.body}
+							</p>
+						</div>
+					</li>
+				))}
+			</ol>
+		</NoteSection>
+	);
+}
+
+function GuideRelatedSection({
+	relatedGuides,
+	onFollowGuide,
+}: {
+	readonly relatedGuides: GuideDetailData["relatedGuides"];
+	readonly onFollowGuide: (guideId: string, title?: string) => void;
+}) {
+	if (relatedGuides.length === 0) return null;
+	return (
+		<NoteSection label="Related guides">
+			<ul
+				data-slot="guide-related-list"
+				className="flex flex-col gap-1.5"
+			>
+				{relatedGuides.map((related) => (
+					<li key={related.guideId}>
+						<button
+							type="button"
+							onClick={() =>
+								onFollowGuide(related.guideId, related.title)
+							}
+							className="group flex w-full cursor-pointer items-start justify-between gap-2.5 rounded-lg border border-hairline px-3 py-2 text-left transition-colors hover:border-line-strong hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+						>
+							<div className="min-w-0 flex-1">
+								<div className="flex flex-wrap items-baseline gap-1.5">
+									<span className="text-sm font-medium text-ink">
+										{related.title}
+									</span>
+									{related.level ? (
+										<span className="text-[11px] text-ink-faint">
+											{related.level}
+										</span>
+									) : null}
+								</div>
+								{related.oneLiner ? (
+									<p className="mt-0.5 line-clamp-1 text-xs text-ink-muted">
+										{related.oneLiner}
+									</p>
+								) : null}
+							</div>
+							<ChevronRight
+								aria-hidden="true"
+								className="mt-1 size-3.5 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+							/>
+						</button>
+					</li>
+				))}
+			</ul>
+		</NoteSection>
+	);
+}
+
+function GuideMasteryFooter({
+	hasAnchors,
+	isDismissed,
+	onDismiss,
+	onReopen,
+}: {
+	readonly hasAnchors: boolean;
+	readonly isDismissed: boolean;
+	readonly onDismiss?: () => void;
+	readonly onReopen?: () => void;
+}) {
+	if (!hasAnchors) return null;
+	return (
+		<div
+			data-slot="guide-mastery-controls"
+			className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3"
+		>
+			<span className="text-xs text-ink-faint">
+				{isDismissed
+					? "Marked as known — Card cues are tucked away."
+					: "Keep showing subtle Card cues until this clicks."}
+			</span>
+			{isDismissed ? (
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					onClick={onReopen}
+				>
+					Show cues again
+				</Button>
+			) : (
+				<Button
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={onDismiss}
+				>
+					Got it ✓
+				</Button>
+			)}
+		</div>
+	);
+}
+
 /** Pure presentational view of a loaded Guide Sheet, exported for DOM tests. */
 export function GuideSheetContent({
 	guide,
 	part = null,
 	presentation = "Sheet",
+	activeFacetFilter,
+	onFacetFilterChange,
 	onFollowGuide,
+	onFollowTarget,
+	onSaveAnnotation,
 	onDismiss,
 	onReopen,
 }: {
 	readonly guide: GuideDetailData;
 	readonly part?: "heading" | "body" | null;
 	readonly presentation?: "Card" | "Sheet";
-	readonly onFollowGuide: (guideId: string) => void;
+	readonly activeFacetFilter?: string;
+	readonly onFacetFilterChange?: (facetKey: string | undefined) => void;
+	readonly onFollowGuide: (guideId: string, title?: string) => void;
+	readonly onFollowTarget?: (target: WorkspaceTarget) => void;
+	readonly onSaveAnnotation?: (text: string) => Promise<void>;
 	readonly onDismiss?: () => void;
 	readonly onReopen?: () => void;
 }) {
+	const isTaxonomy = guide.taxonomy !== undefined;
+	const isCategory = guide.taxonomy?.role === "category";
+	const nativeTerm = guide.taxonomy?.nativeTerm;
+	const showNativeTerm = Boolean(nativeTerm && nativeTerm !== guide.title);
+
 	const heading = (
 		<NoteTitleRow>
-			<div className="flex flex-wrap items-center gap-2">
-				<NoteTitle>{guide.title}</NoteTitle>
-				<Badge variant="outline">{guide.level}</Badge>
-				<Badge variant="secondary">{guide.scope}</Badge>
+			<div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+				<NoteTitle className="text-ink">{guide.title}</NoteTitle>
+				{showNativeTerm ? (
+					<span
+						data-slot="guide-native-term"
+						className="text-sm font-normal text-ink-muted"
+					>
+						{nativeTerm}
+						{guide.taxonomy?.nativeTermTranslit
+							? ` (${guide.taxonomy.nativeTermTranslit})`
+							: ""}
+					</span>
+				) : null}
+				{guide.level ? (
+					<Badge variant="outline">{guide.level}</Badge>
+				) : null}
+				{!isTaxonomy ? (
+					<Badge variant="secondary">{guide.scope}</Badge>
+				) : null}
 			</div>
 		</NoteTitleRow>
 	);
 
 	if (part === "heading") return heading;
-
-	const isDismissed = guide.status === "Dismissed";
 
 	return (
 		<NoteFrame
@@ -164,36 +431,46 @@ export function GuideSheetContent({
 			underHeading={part === "body"}
 			frameAs={part === null ? "article" : "div"}
 			data-slot="guide-sheet"
+			data-guide-role={guide.taxonomy?.role ?? "guide"}
 			frameLabel={part === null ? `${guide.title} Guide` : undefined}
 		>
 			{part === null ? heading : null}
 
-			<div
+			{guide.breadcrumb.length > 0 || guide.siblings.length > 1 ? (
+				<div className="flex flex-col gap-2">
+					<GuideBreadcrumb
+						guide={guide}
+						onFollowGuide={onFollowGuide}
+					/>
+					<GuideSiblingBar
+						guide={guide}
+						onFollowGuide={onFollowGuide}
+					/>
+				</div>
+			) : null}
+
+			<RuleCallout
 				data-slot="guide-one-liner"
-				className="rounded-lg border border-border/70 bg-muted/30 px-3.5 py-2.5 text-sm font-medium leading-relaxed text-ink"
+				tone="accent"
+				className="text-[0.9375rem] font-medium text-ink"
 			>
 				{guide.oneLiner}
-			</div>
+			</RuleCallout>
 
-			{guide.beats.length > 0 ? (
-				<NoteSection label="How it works">
-					<ol className="flex flex-col gap-3">
-						{guide.beats.map((beat, index) => (
-							<li
-								key={`${index}:${beat.heading}`}
-								className="flex flex-col gap-0.5"
-							>
-								<h3 className="text-sm font-semibold text-ink">
-									{beat.heading}
-								</h3>
-								<p className="text-sm leading-relaxed text-ink-soft">
-									{beat.body}
-								</p>
-							</li>
-						))}
-					</ol>
-				</NoteSection>
+			{guide.tables && guide.tables.length > 0 ? (
+				<GuideReferenceTablesSection
+					tables={guide.tables}
+					language={guide.language}
+					onFollowGuide={onFollowGuide}
+				/>
 			) : null}
+
+			<GuideBeatsSection beats={guide.beats} />
+
+			<GuideCategoryChildrenSection
+				childrenList={guide.children}
+				onFollowGuide={onFollowGuide}
+			/>
 
 			{guide.examples.length > 0 ? (
 				<NoteSection label="Examples">
@@ -211,69 +488,53 @@ export function GuideSheetContent({
 
 			{guide.l1Contrast ? (
 				<NoteSection label="Compare with your language">
-					<p
-						data-slot="guide-l1-contrast"
-						className="rounded-lg border border-border/60 bg-muted/20 px-3.5 py-2.5 text-sm leading-relaxed text-ink-soft"
-					>
+					<RuleCallout data-slot="guide-l1-contrast" tone="contrast">
 						{guide.l1Contrast}
-					</p>
+					</RuleCallout>
 				</NoteSection>
 			) : null}
 
-			{guide.relatedGuides.length > 0 ? (
-				<NoteSection label="Related guides">
-					<div className="flex flex-wrap gap-2">
-						{guide.relatedGuides.map((related) => (
-							<button
-								key={related.guideId}
-								type="button"
-								onClick={() => onFollowGuide(related.guideId)}
-								className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/30 px-3 py-1 text-xs font-medium text-ink transition-colors hover:bg-muted"
-							>
-								<span>{related.title}</span>
-								<span className="text-ink-faint">
-									{related.level}
-								</span>
-							</button>
-						))}
-					</div>
-				</NoteSection>
-			) : null}
+			<GuideEncountersSection
+				guide={guide}
+				activeFacetFilter={activeFacetFilter}
+				onFacetFilterChange={onFacetFilterChange}
+				onFollowTarget={onFollowTarget}
+			/>
 
-			<div
-				data-slot="guide-mastery-controls"
-				className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3"
-			>
-				<span className="text-xs text-ink-faint">
-					{isDismissed
-						? "Marked as known — Card cues are tucked away."
-						: "Keep showing subtle Card cues until this clicks."}
-				</span>
-				{isDismissed ? (
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={onReopen}
-					>
-						Show cues again
-					</Button>
-				) : (
-					<Button
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={onDismiss}
-					>
-						Got it ✓
-					</Button>
-				)}
-			</div>
+			<GuideRelatedSection
+				relatedGuides={guide.relatedGuides}
+				onFollowGuide={onFollowGuide}
+			/>
+
+			<GuideExternalLinksSection links={guide.externalLinks} />
+
+			<PersonalAnnotationEditor
+				key={guide.guideId}
+				value={guide.personalAnnotation}
+				save={onSaveAnnotation ?? null}
+				sectionLabel={isCategory ? "Your notes & mental model" : ""}
+				ariaLabel={
+					isCategory ? "Your notes & mental model" : "Margin note"
+				}
+				placeholder={
+					isCategory
+						? "Your mental model, memory hooks, or tricky exceptions across this category…"
+						: "Margin note — your memory hook or own example…"
+				}
+				alwaysVisible={isCategory}
+			/>
+
+			<GuideMasteryFooter
+				hasAnchors={guide.hasAnchors}
+				isDismissed={guide.status === "Dismissed"}
+				onDismiss={onDismiss}
+				onReopen={onReopen}
+			/>
 
 			<NoteTags>
 				<span>{guide.language.toUpperCase()}</span>
-				<span>{guide.level}</span>
-				<span>{guide.scope}</span>
+				{guide.level ? <span>{guide.level}</span> : null}
+				{!isTaxonomy ? <span>{guide.scope}</span> : null}
 			</NoteTags>
 		</NoteFrame>
 	);

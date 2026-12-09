@@ -111,6 +111,15 @@ function readingContextProps(subject: WorkspaceSubject) {
 	};
 }
 
+function fallbackGuideLabel(guideId: string): string {
+	const slug = guideId.includes("/")
+		? (guideId.split("/").at(-1) ?? guideId)
+		: guideId;
+	const clean = slug.replace(/^cat-/, "").replaceAll("-", " ").trim();
+	if (!clean) return "Guide";
+	return clean[0] ? `${clean[0].toUpperCase()}${clean.slice(1)}` : "Guide";
+}
+
 /**
  * What a Subject is called where the workspace names it: its aria-labels and
  * the Pane bar's trail. A Scroll goes by what the Library called it.
@@ -123,13 +132,13 @@ export function subjectLabel(subject: WorkspaceSubject): string {
 		case "Scroll":
 			return target.title ?? "Text";
 		case "Guide":
-			return "Guide";
+			return target.title ?? fallbackGuideLabel(target.guideId);
 		case "Reading":
 			return "Reading";
 		case "Lemma":
 			return "Lemma";
 		case "Surface":
-			return "Surface";
+			return target.normalizedSurface || "Surface";
 		case "Attestation":
 			return "Attestation";
 		case "Shadow":

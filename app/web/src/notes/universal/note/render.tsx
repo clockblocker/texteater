@@ -7,6 +7,7 @@ import {
 	ReadingMetadata,
 	ReadingSubHeader,
 } from "../blocks/renderers/reading/heading/default";
+import { SurfaceSubHeader } from "../blocks/renderers/surface/sub-header/default";
 import {
 	formatAttestationMetadata,
 	formatShadowMetadata,
@@ -145,6 +146,15 @@ export function renderUniversalNoteBody({
 					)}
 				/>
 			) : null;
+		const surfaceSubHeader =
+			plan.heading && noteData.kind === "Surface" ? (
+				<SurfaceSubHeader
+					note={noteData}
+					capabilities={
+						renderCapabilities as SurfacePresentationCapabilities
+					}
+				/>
+			) : null;
 		return (
 			<NoteFrame
 				mode={presentation === "Card" ? "card" : "sheet"}
@@ -156,6 +166,7 @@ export function renderUniversalNoteBody({
 			>
 				{heading}
 				{readingSubHeader}
+				{surfaceSubHeader}
 				{blocks}
 				{plan.heading ? renderNoteMetadata(noteData) : null}
 			</NoteFrame>

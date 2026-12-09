@@ -1,0 +1,50 @@
+import type * as React from "react";
+
+import { cn } from "../utils";
+
+export type RuleCalloutTone = "default" | "accent" | "contrast";
+
+export type RuleCalloutProps = Omit<React.ComponentProps<"div">, "children"> & {
+	readonly tone?: RuleCalloutTone;
+	readonly eyebrow?: React.ReactNode;
+	readonly children: React.ReactNode;
+};
+
+const TONE_CLASS: Record<RuleCalloutTone, string> = {
+	default: "border-l-line-strong bg-transparent text-ink",
+	accent: "border-l-guide-trigger-ink bg-guide-trigger-bg/35 text-ink",
+	contrast: "border-l-guide-contrast-ink bg-guide-contrast-bg/30 text-ink",
+};
+
+/**
+ * Editorial left-accent rule callout (ADR 0060). Replaces boxed gray cards
+ * with a clean vertical accent rule so key grammar takeaways breathe alongside
+ * diff tables and examples.
+ */
+export function RuleCallout({
+	tone = "default",
+	eyebrow,
+	className,
+	children,
+	...props
+}: RuleCalloutProps) {
+	return (
+		<div
+			data-slot="rule-callout"
+			data-tone={tone}
+			className={cn(
+				"rounded-r-md border-l-2 py-2 pl-3.5 pr-3 text-sm leading-relaxed",
+				TONE_CLASS[tone],
+				className,
+			)}
+			{...props}
+		>
+			{eyebrow ? (
+				<div className="mb-1 text-[11px] font-medium tracking-[0.06em] text-ink-muted uppercase">
+					{eyebrow}
+				</div>
+			) : null}
+			<div className="text-ink-soft">{children}</div>
+		</div>
+	);
+}
