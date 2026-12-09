@@ -29,7 +29,7 @@ export const contrastQuoteValidator = v.object({
 	}),
 });
 
-export const contrastReadingSummaryValidator = v.object({
+const contrastReadingSummaryValidator = v.object({
 	readingId: v.id("readings"),
 	canonicalForm: v.string(),
 	emojiDescription: v.optional(v.string()),
@@ -40,7 +40,7 @@ export const contrastReadingSummaryValidator = v.object({
 	pragmatics: pragmaticBadgesValidator,
 });
 
-export const contrastItemViewValidator = v.object({
+const contrastItemViewValidator = v.object({
 	readingId: v.id("readings"),
 	canonicalForm: v.string(),
 	emojiDescription: v.optional(v.string()),
@@ -54,7 +54,7 @@ export const contrastItemViewValidator = v.object({
 	visitorQuotes: v.array(contrastQuoteValidator),
 });
 
-export const contrastMinimalPairViewValidator = v.object({
+const contrastMinimalPairViewValidator = v.object({
 	readingId: v.optional(v.id("readings")),
 	canonicalForm: v.optional(v.string()),
 	sentence: v.string(),
@@ -443,7 +443,7 @@ export function hydrateContrastView(
 	language: string,
 	explanationLanguage: Dumrel.TranslationLanguage,
 	cached: boolean,
-): Extract<ContrastView, { readonly kind: "Contrasted" }> {
+): ContrastView {
 	const byKey = new Map(readings.map((r) => [r.readingKey, r] as const));
 	const itemByKey = new Map(
 		payload.items.map((item) => [item.readingKey, item] as const),

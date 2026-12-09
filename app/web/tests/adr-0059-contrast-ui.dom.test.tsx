@@ -12,11 +12,13 @@ import { createWorkspace, findPane, workspaceReducer } from "compass";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
-import type { ContrastView } from "../convex/contrastExplanations";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../shared/knowledge-preferences";
 import { DEFAULT_DE_READING_LANGUAGE_LAYOUT } from "../shared/reading-block-layout";
 import { renderNote } from "../src/notes";
-import { ContrastSheetContent } from "../src/views/lenses/contrast-sheet-view";
+import {
+	ContrastSheetContent,
+	type ContrastView,
+} from "../src/views/lenses/contrast-sheet-view";
 import { LENSES } from "../src/workspace/application-menu";
 import {
 	addressOf,

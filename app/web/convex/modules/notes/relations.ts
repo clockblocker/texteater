@@ -92,10 +92,11 @@ export type GrammaticalAlternative = {
 	readonly canonicalForm: string;
 };
 
-export type LoadRelationProjectionsOptions = RelationProjectionOptions & {
+export interface LoadRelationProjectionsOptions
+	extends RelationProjectionOptions {
 	readonly visitorId?: string;
 	readonly preferredTranslationLanguages?: readonly Dumrel.TranslationLanguage[];
-};
+}
 
 function appendPresentedRelation(
 	knowledge: PresentedRelations,
@@ -431,16 +432,24 @@ export async function loadGrammaticalAlternatives(
 	return [...alternatives];
 }
 
+type LemmaPresentedRelations = {
+	targetKind?: "lemma";
+} & { [K in Dumrel.SemanticRelation]?: Dumling.Lemma[] };
+
+type ReadingPresentedRelations = {
+	targetKind: "reading";
+	endonym?: Dumling.Lemma[];
+} & {
+	[K in Exclude<Dumrel.SemanticRelation, "endonym">]?: Dumling.Reading[];
+};
+
+type MixedPresentedRelations = {
+	targetKind: "mixed";
+} & {
+	[K in Dumrel.SemanticRelation]?: (Dumling.Lemma | Dumling.Reading)[];
+};
+
 export type PresentedRelations =
-	| ({ targetKind?: "lemma" } & Partial<
-			Record<Dumrel.SemanticRelation, Dumling.Lemma[]>
-	  >)
-	| ({ targetKind: "reading"; endonym?: Dumling.Lemma[] } & Partial<
-			Record<
-				Exclude<Dumrel.SemanticRelation, "endonym">,
-				Dumling.Reading[]
-			>
-	  >)
-	| ({ targetKind: "mixed" } & Partial<
-			Record<Dumrel.SemanticRelation, (Dumling.Lemma | Dumling.Reading)[]>
-	  >);
+	| LemmaPresentedRelations
+	| ReadingPresentedRelations
+	| MixedPresentedRelations;

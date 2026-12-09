@@ -4,9 +4,9 @@ import type * as Dumrel from "dumrel/types";
  * Human-readable learner labels for every universal Semantic Relation
  * (ADR 0011, ADR 0059), replacing raw internal identifiers and bare math glyphs.
  */
-export const RELATION_GROUP_HEADINGS: Readonly<
-	Record<Dumrel.SemanticRelation, string>
-> = {
+const RELATION_GROUP_HEADINGS: {
+	readonly [K in Dumrel.SemanticRelation]: string;
+} = {
 	synonym: "Synonyms",
 	nearSynonym: "Near synonyms",
 	antonym: "Antonyms",
@@ -25,9 +25,9 @@ export const RELATION_GROUP_HEADINGS: Readonly<
 };
 
 /** Singular learner phrase used when a Shadow or badge describes one incoming edge. */
-export const RELATION_SINGULAR_LABELS: Readonly<
-	Record<Dumrel.SemanticRelation, string>
-> = {
+const RELATION_SINGULAR_LABELS: {
+	readonly [K in Dumrel.SemanticRelation]: string;
+} = {
 	synonym: "Synonym",
 	nearSynonym: "Near synonym",
 	antonym: "Antonym",
@@ -46,7 +46,7 @@ export const RELATION_SINGULAR_LABELS: Readonly<
 };
 
 /** Canonical display order of semantic relation groups on Reading Sheets. */
-export const RELATION_DISPLAY_ORDER: readonly Dumrel.SemanticRelation[] = [
+const RELATION_DISPLAY_ORDER: readonly Dumrel.SemanticRelation[] = [
 	"causativeOf",
 	"baseVerbOf",
 	"passiveOf",

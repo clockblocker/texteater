@@ -88,7 +88,7 @@ function parseShadowDescriptor(value: unknown): ParseResult<ShadowDescriptor> {
 		keys.some((k, i) => k !== descriptorKeys[i])
 	)
 		return parseFailure(
-			"Unit Shadow descriptor must have language, canonicalForm, family, and kind.",
+			"Unit Shadow descriptor must have exactly language, canonicalForm, family, and kind.",
 		);
 	const { language, family, kind } = value;
 	if (typeof language !== "string" || language.length === 0)

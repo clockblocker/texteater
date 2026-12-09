@@ -18,6 +18,11 @@ export type ShadowPromotionVerifier = (
 	input: VerifyShadowPromotionsInput,
 ) => Promise<readonly ShadowPromotionDecision[]>;
 
+type ShadowPromotionActionCtx = {
+	readonly runQuery: ActionCtx["runQuery"];
+	readonly runMutation: ActionCtx["runMutation"];
+};
+
 async function defaultVerifyShadowPromotions(
 	input: VerifyShadowPromotionsInput,
 ): Promise<readonly ShadowPromotionDecision[]> {
@@ -45,7 +50,7 @@ async function defaultVerifyShadowPromotions(
  *   committing `Promote` edges and persisting `Reject` readingKeys so rejects never re-run.
  */
 export async function runShadowPromotion(
-	ctx: Pick<ActionCtx, "runQuery" | "runMutation">,
+	ctx: ShadowPromotionActionCtx,
 	input: {
 		readonly readingId: Id<"readings">;
 		readonly visitorId?: string;

@@ -6,7 +6,7 @@ import {
 } from "../../model/coreValidators";
 import { formationsValidator } from "../notes/breakdown";
 
-export const lensKindValidator = v.union(
+const lensKindValidator = v.union(
 	v.literal("matrix"),
 	v.literal("faceted"),
 	v.literal("comparative"),
@@ -38,7 +38,7 @@ export const pragmaticBadgesValidator = v.object({
 	variety: v.optional(v.array(literalUnion(varietyValues))),
 });
 
-export const lensCatalogCardValidator = v.object({
+const lensCatalogCardValidator = v.object({
 	id: v.string(),
 	lensKind: lensKindValidator,
 	title: v.string(),
@@ -77,7 +77,7 @@ export const lensCatalogValidator = v.object({
 	comparativeAxes: v.array(lensCatalogCardValidator),
 });
 
-export const facetedLensRowValidator = v.object({
+const facetedLensRowValidator = v.object({
 	rowKey: v.string(),
 	readingKey: v.optional(v.string()),
 	readingId: v.optional(v.id("readings")),
@@ -114,7 +114,7 @@ export const facetedLensViewValidator = v.object({
 	totalCount: v.number(),
 });
 
-export const matrixCellChipValidator = v.object({
+const matrixCellChipValidator = v.object({
 	chipKey: v.string(),
 	readingKey: v.optional(v.string()),
 	readingId: v.optional(v.id("readings")),
@@ -160,7 +160,7 @@ export const matrixLensViewValidator = v.object({
 	totalCount: v.number(),
 });
 
-export const comparativeEndpointValidator = v.object({
+const comparativeEndpointValidator = v.object({
 	readingId: v.optional(v.id("readings")),
 	lemmaId: v.optional(v.id("lemmas")),
 	readingKey: v.optional(v.string()),

@@ -31,7 +31,7 @@ import {
  * the record stored under its locator, or a new one from the Lemma's Shadow,
  * resolved to the removed Lemma for as long as the plan evaluates it.
  */
-export type RemovedLemmaClaim<L extends Dumling.Language> = {
+type RemovedLemmaClaim<L extends Dumling.Language> = {
 	claim: PlannedRelationRemoval<L>;
 	record: PendingSemanticRelationRecord<L>;
 };

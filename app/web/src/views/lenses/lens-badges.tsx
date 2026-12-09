@@ -5,10 +5,11 @@ export type GenderLinkTone =
 	| "neuter"
 	| "common";
 
-export type PragmaticMeta = {
+type PragmaticPillsProps = {
 	readonly register?: string;
 	readonly attitude?: string;
 	readonly variety?: readonly string[];
+	readonly className?: string;
 };
 
 const GENDER_TO_TONE: Readonly<Record<string, GenderLinkTone>> = {
@@ -103,7 +104,7 @@ export function PragmaticPills({
 	attitude,
 	variety,
 	className = "",
-}: PragmaticMeta & { readonly className?: string }) {
+}: PragmaticPillsProps) {
 	const registerLabel =
 		register && register !== "Neutral"
 			? (REGISTER_LABELS[register] ?? register.toLowerCase())

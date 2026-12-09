@@ -10,8 +10,10 @@ export type MorphemeCatalogEntry = {
 	readonly canonicalForm: string;
 	readonly kind: "Prefix" | "Suffix" | "Suffixoid";
 	readonly separability?: "Inseparable" | "Separable" | "Dual" | "Nominal";
-	readonly gloss: Readonly<Record<Dumrel.TranslationLanguage, string>>;
-	readonly coreFunction: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	readonly gloss: { readonly [K in Dumrel.TranslationLanguage]: string };
+	readonly coreFunction: {
+		readonly [K in Dumrel.TranslationLanguage]: string;
+	};
 	readonly examples: readonly string[];
 };
 

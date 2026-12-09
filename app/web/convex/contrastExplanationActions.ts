@@ -23,6 +23,11 @@ export type ContrastGenerator = (
 	input: ExplainContrastInput,
 ) => Promise<ContrastExplanation>;
 
+type ContrastActionCtx = {
+	readonly runQuery: ActionCtx["runQuery"];
+	readonly runMutation: ActionCtx["runMutation"];
+};
+
 async function defaultGenerateContrast(
 	input: ExplainContrastInput,
 ): Promise<ContrastExplanation> {
@@ -47,7 +52,7 @@ async function defaultGenerateContrast(
  * 3. Calls `operations.explain.contrast` once, caches globally, and hydrates Visitor quotes.
  */
 export async function runContrastExplanation(
-	ctx: Pick<ActionCtx, "runQuery" | "runMutation">,
+	ctx: ContrastActionCtx,
 	input: {
 		readonly readingIds: readonly Id<"readings">[];
 		readonly visitorId: string;

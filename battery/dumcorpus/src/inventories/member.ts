@@ -115,18 +115,18 @@ export type AuthoredMember<L extends InventoryLanguage = InventoryLanguage> =
 				 * supported L1s when present; ADR 0058). Excluded from Dumrel's
 				 * Knowledge Policy and superseded when an Authored Guide matches.
 				 */
-				readonly usageTip?: Readonly<
-					Record<Dumrel.TranslationLanguage, string>
-				>;
+				readonly usageTip?: {
+					readonly [K in Dumrel.TranslationLanguage]: string;
+				};
 				/** Optional Authored Guide slug linked alongside `usageTip` (ADR 0058). */
 				readonly seeGuideId?: string;
 				readonly coverage: {
 					readonly transcription: string;
 					readonly definition: string;
-					readonly translations: Readonly<Record<string, string>>;
-					readonly semanticRelations: Readonly<
-						Record<string, string>
-					>;
+					readonly translations: { readonly [key: string]: string };
+					readonly semanticRelations: {
+						readonly [key: string]: string;
+					};
 					readonly semanticRelationTargetKind: string;
 					/** A Locution's Locution Type: Authored, or ReviewedEmpty when it has none (ADR 0039). */
 					readonly locutionType?: string;

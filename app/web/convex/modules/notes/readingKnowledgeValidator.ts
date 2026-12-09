@@ -121,11 +121,11 @@ export const valencyPatternValidator = v.array(
 	),
 );
 
-export const registerValidator = literalUnion(registerValues);
-export const attitudeValidator = literalUnion(attitudeValues);
-export const varietyValidator = literalUnion(varietyValues);
-export const lexicalStratumValidator = literalUnion(lexicalStratumValues);
-export const keigoLevelValidator = literalUnion(keigoLevelValues);
+const registerValidator = literalUnion(registerValues);
+const attitudeValidator = literalUnion(attitudeValues);
+const varietyValidator = literalUnion(varietyValues);
+const lexicalStratumValidator = literalUnion(lexicalStratumValues);
+const keigoLevelValidator = literalUnion(keigoLevelValues);
 
 function relationFieldsValidator<
 	T extends

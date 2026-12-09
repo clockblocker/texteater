@@ -52,7 +52,12 @@ export type WhAdverb = {
 };
 
 /** An adverb with a single use and one Reading. */
-export type OneReadingAdverb = Meaning & {
+export type OneReadingAdverb = {
+	readonly definition: string;
+	readonly en: readonly string[];
+	readonly ru: readonly string[];
+	readonly register?: Dumrel.Register;
+	readonly functionalFacets?: FunctionalFacets;
 	readonly text: string;
 	readonly ipa: string;
 	readonly emoji: string;
@@ -62,9 +67,10 @@ export type OneReadingAdverb = Meaning & {
 };
 
 /** An adverb with one Reading or several, each under its own emoji. */
-export type ManyReadingAdverb = Pick<
-	OneReadingAdverb,
-	"text" | "ipa" | "split" | "register"
-> & {
+export type ManyReadingAdverb = {
+	readonly text: string;
+	readonly ipa: string;
+	readonly split?: Split;
+	readonly register?: Dumrel.Register;
 	readonly readings: readonly EmojiMeaning[];
 };

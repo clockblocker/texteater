@@ -2,14 +2,14 @@ import { isRecord } from "common-utils";
 import { v } from "convex/values";
 import { foldedCanonicalForm } from "../server/linguisticIdentity";
 import { mutation, query } from "./_generated/server";
-import { completeAuthoredComponentKnowledge } from "./dumdictStorage/authoredKnowledge";
+import { requireMutationActorId, requireQueryActorId } from "./model/actor";
+import { convexAuthoredCatalogPort } from "./model/authoredCatalog";
 import {
+	completeAuthoredComponentKnowledge,
 	findCanonicalLemmaByKey,
 	findCanonicalReadingByKey,
 	findReadingRowByKey,
-} from "./dumdictStorage/storage";
-import { requireMutationActorId, requireQueryActorId } from "./model/actor";
-import { convexAuthoredCatalogPort } from "./model/authoredCatalog";
+} from "./model/dumdictTransaction";
 import {
 	loadComparativeLens,
 	loadHubSpokeLens,

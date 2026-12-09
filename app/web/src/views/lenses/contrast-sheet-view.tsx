@@ -1,6 +1,7 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useAction } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import {
 	Badge,
 	Button,
@@ -25,9 +26,12 @@ import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
-import type { ContrastView } from "../../../convex/contrastExplanations";
 import type { ContrastTarget } from "../../../shared/navigation";
 import { genderToLinkTone, PragmaticPills } from "./lens-badges";
+
+export type ContrastView = FunctionReturnType<
+	typeof api.contrastExplanations.getCachedContrast
+>;
 
 function HighlightedSentence({
 	sentence,

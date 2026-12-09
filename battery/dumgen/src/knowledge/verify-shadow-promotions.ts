@@ -23,7 +23,7 @@ import type {
 } from "./types.js";
 
 const stage = "shadow-promotion-verification";
-export const MAX_SHADOW_PROMOTION_BATCH = 10;
+const MAX_SHADOW_PROMOTION_BATCH = 10;
 
 const decisionCriteria = {
 	Promote:

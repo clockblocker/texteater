@@ -29,7 +29,9 @@ export type ConnectorSpec = {
 	readonly en: readonly string[];
 	readonly ru: readonly string[];
 	readonly register?: Dumrel.Register;
-	readonly usageTip?: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	readonly usageTip?: {
+		readonly [K in Dumrel.TranslationLanguage]: string;
+	};
 };
 
 import { adverbConnectorSpecs } from "./connectors-adverbs.js";

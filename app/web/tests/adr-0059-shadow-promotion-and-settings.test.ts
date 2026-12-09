@@ -6,7 +6,7 @@ import {
 import type * as Dumling from "dumling/types";
 import { renderToStaticMarkup } from "react-dom/server";
 import { api, internal } from "../convex/_generated/api";
-import { pendingLocatorKey } from "../convex/dumdictStorage/storage";
+import { pendingLocatorKey } from "../convex/model/dumdictTransaction";
 import {
 	attachPendingShadowReference,
 	replaceAccumulatedKnowledge,
