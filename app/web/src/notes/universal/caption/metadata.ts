@@ -72,6 +72,18 @@ const NUM_TYPE_LABELS: Readonly<Record<string, string>> = {
 	Frac: "fractional",
 };
 
+const PART_TYPE_LABELS: Readonly<Record<string, string>> = {
+	Inf: "infinitive",
+	Mod: "modal",
+	Res: "answer",
+	Vbp: "verbal",
+};
+
+const POLARITY_LABELS: Readonly<Record<string, string>> = {
+	Neg: "negative",
+	Pos: "positive",
+};
+
 const ORTHOGRAPHY_LABELS: Readonly<Record<string, string>> = {
 	Typo: "typo",
 	Shorthand: "shorthand",
@@ -147,6 +159,10 @@ function formatCoreFeature(
 			return PRON_TYPE_LABELS[value] ?? value.toLowerCase();
 		case "numType":
 			return NUM_TYPE_LABELS[value] ?? value.toLowerCase();
+		case "partType":
+			return PART_TYPE_LABELS[value] ?? value.toLowerCase();
+		case "polarity":
+			return POLARITY_LABELS[value] ?? value.toLowerCase();
 		case "number":
 			return value in ui.number
 				? ui.number[value as keyof typeof ui.number]

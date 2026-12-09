@@ -18,13 +18,14 @@ export const policy = {
 	),
 	orthography: paragraph(
 		"policy.orthography",
-		"A member is a Typo only for a real spelling or casing error; a sentence-initial capital, casing the word leaves free and a licensed variant are no Typo. A member is Shorthand when it is a standalone shortened spelling of a longer word: an abbreviation, an r- or dr- shortening of a her-, hin- or da- word, or a bare w-word standing for its irgend- word. A Surface is Variant only when this form is spelled other than the dictionary's main spelling of that same form, never for inflection, a typo or a shortening; an archaic form is about the form, not old spelling.",
+		"A member is a Typo only for a real spelling or casing error; a sentence-initial capital, casing the word leaves free and a licensed variant are no Typo. A member is Shorthand when it is a standalone shortened spelling of a longer word: an abbreviation, an r- or dr- shortening of a her-, hin- or da- word, a bare w-word standing for its irgend- word, or non-multiplicative adverbial mal standing for einmal. A Surface is Variant only when this form is spelled other than the dictionary's main spelling of that same form, never for inflection, a typo or a shortening; an archaic form is about the form, not old spelling.",
 		rules.orthography,
 		rules.variant,
 		rules.abbreviation,
 		rules.rShorthand,
 		rules.drShorthand,
 		rules.wShorthand,
+		rules.malShorthand,
 	),
 	inflection: paragraph(
 		"policy.inflection",

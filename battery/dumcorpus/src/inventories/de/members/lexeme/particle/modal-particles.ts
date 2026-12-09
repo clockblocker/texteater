@@ -263,6 +263,7 @@ const particles: readonly ModalParticle[] = [
 					"Verstärkt oder mildert Aussagen, Fragen und Aufforderungen: Es ist nun einmal geschehen. Darf ich auch einmal probieren? Komm doch einmal her! Sieh einmal!",
 				en: ["just"],
 				ru: ["-ка", "же"],
+				synonym: ["mal"],
 			},
 		],
 	},

@@ -56,6 +56,10 @@ German Authored Inventories in `dumcorpus` cover:
   and `wenig` are Canonical spellings with no cell; `vieles`, `vielem` and
   `weniges` stay Canonical in their cells.
 - AUX `hab` is Shorthand of `habe`; VERB `hab` is the Canonical imperative.
+- Non-multiplicative adverbial `mal` (temporal/indefinite, iterative,
+  sequential, scalar, alternating) is Shorthand of `ADV einmal`;
+  multiplicative `mal` (*drei mal vier*) is Standard `ADV mal`; modal `mal`
+  stays its own authored `PART` Lemma.
 - `selben` in `am selben` is no spelling of `derselbe`: `[m, selben]` attests
   `derselbe` Full with `m` standing for `dem-`, and the noun owns no article.
 

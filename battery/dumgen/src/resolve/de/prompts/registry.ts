@@ -44,6 +44,7 @@ export const rules = {
 	rShorthand: ["de/r-adverb-is-her-or-hin-shorthand", "41cf9da8689f34cb"],
 	drShorthand: ["de/dr-adverb-is-da-shorthand", "ccf47f0d9cfd6914"],
 	wShorthand: ["de/bare-w-word-is-shorthand", "7ae30cfdb910de05"],
+	malShorthand: ["de/mal-adverb-is-einmal-shorthand", "4187f4639727ccb9"],
 	suspended: ["de/suspended-compound-completion", "c86ab32a13fa94be"],
 	abbreviation: ["de/abbreviation-is-one-segment", "8b5d215a31ab7264"],
 	digits: ["de/digits-spell-the-numeral", "ae8bd58519856b20"],

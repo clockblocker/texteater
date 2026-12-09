@@ -245,3 +245,40 @@ test("a compared suppletive adverb cites its positive, and an ordinal its attrib
 	);
 	expect(attested(second.result).surface.lemma.canonicalForm).toBe("zweite");
 });
+
+test("adverbial mal resolves to Shorthand of einmal when judged Einmal and Standard mal when judged Multiplicative", async () => {
+	const temporalJev = fakeJev({ malUse: "Einmal", comparable: "No" });
+	const temporal = await resolveOnce(
+		{ jev: temporalJev.ask, luna: writes("mal", ["mal"]).ask },
+		{
+			sentence: sentenceOf("Ich war mal dort."),
+			unit: unitOf([4], "Lexeme/ADV"),
+		},
+	);
+	expect(temporalJev.questions("grammar")).toContain("malUse");
+	const temporalOrth = temporalJev.sent[0]?.questions.orthography;
+	expect(
+		temporalOrth?.type === "choice" && Object.keys(temporalOrth.criteria),
+	).not.toContain("s0");
+	const temporalAttestation = attested(temporal.result);
+	expect(temporalAttestation.surface.lemma.canonicalForm).toBe("einmal");
+	expect(temporalAttestation.surface.normalizedSurface).toBe("einmal");
+	expect(temporalAttestation.members).toEqual([
+		{ attested: "mal", orthography: "Shorthand" },
+	]);
+
+	const multJev = fakeJev({ malUse: "Multiplicative", comparable: "No" });
+	const mult = await resolveOnce(
+		{ jev: multJev.ask, luna: writes("mal", ["mal"]).ask },
+		{
+			sentence: sentenceOf("Drei mal vier ist zwölf."),
+			unit: unitOf([2], "Lexeme/ADV"),
+		},
+	);
+	const multAttestation = attested(mult.result);
+	expect(multAttestation.surface.lemma.canonicalForm).toBe("mal");
+	expect(multAttestation.surface.normalizedSurface).toBe("mal");
+	expect(multAttestation.members).toEqual([
+		{ attested: "mal", orthography: "Standard" },
+	]);
+});

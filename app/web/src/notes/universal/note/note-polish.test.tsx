@@ -171,6 +171,38 @@ test("formats plain learner metadata across families, kinds, and Note types", ()
 	expect(
 		formatLemmaMetadata({
 			language: "de",
+			family: "Lexeme",
+			kind: "PART",
+			coreFeatures: { partType: "Mod", polarity: null },
+		}),
+	).toEqual(["Particle", "modal"]);
+	expect(
+		formatLemmaMetadata({
+			language: "de",
+			family: "Lexeme",
+			kind: "PART",
+			coreFeatures: { partType: "Inf", polarity: null },
+		}),
+	).toEqual(["Particle", "infinitive"]);
+	expect(
+		formatLemmaMetadata({
+			language: "de",
+			family: "Lexeme",
+			kind: "PART",
+			coreFeatures: { partType: null, polarity: "Neg" },
+		}),
+	).toEqual(["Particle", "negative"]);
+	expect(
+		formatLemmaMetadata({
+			language: "de",
+			family: "Lexeme",
+			kind: "INTJ",
+			coreFeatures: { partType: "Res" },
+		}),
+	).toEqual(["Interjection", "answer"]);
+	expect(
+		formatLemmaMetadata({
+			language: "de",
 			family: "Locution",
 			kind: "VERB",
 			coreFeatures: {},

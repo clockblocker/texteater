@@ -230,6 +230,7 @@ export const readFirst = answerReader(function* (
 		planned.article,
 		planned,
 		planned.adverbial?.indefinite,
+		planned.adverbial?.malUse,
 		answered,
 	);
 	const read = yield* readShape(target, planned, answered, head.cited);

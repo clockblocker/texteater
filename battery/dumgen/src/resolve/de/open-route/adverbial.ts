@@ -48,6 +48,8 @@ export type AdverbialInflection = NonNullable<
 export type AdverbialPlan = {
 	/** Whether a bare w-word stands for its irgend- word. */
 	readonly indefinite: ChoiceOf<typeof options.indefinite> | undefined;
+	/** Whether adverbial mal is multiplicative or stands for einmal. */
+	readonly malUse: ChoiceOf<typeof options.malUse> | undefined;
 	readonly comparable: ChoiceOf<typeof options.comparable>;
 	readonly degree: ChoiceOf<typeof options.degree>;
 	/** An ADJ's: whether it is attributive, and its agreement. */
@@ -59,8 +61,9 @@ export type AdverbialPlan = {
 };
 
 /**
- * Asks an ADV's or ADJ's block: a bare w-word's reading, comparability and
- * degree, and whether an ADJ is attributive, with its agreement.
+ * Asks an ADV's or ADJ's block: a bare w-word's reading, adverbial mal's
+ * use, comparability and degree, and whether an ADJ is attributive, with
+ * its agreement.
  */
 export function askAdverbial(
 	questionnaire: Questionnaire,
@@ -70,17 +73,29 @@ export function askAdverbial(
 	// A bare w-word as an ADV asks, opens a clause or stands for its irgend-
 	// word (Rule de/bare-w-word-is-shorthand).
 	const [lone] = target.members;
-	const indefinite =
+	const singleOpenAdv =
 		shape.adverbial &&
 		shape.lexeme &&
 		target.members.length === 1 &&
-		lone &&
-		!lone.spelling &&
-		bareWWords.has(fold(lone.text))
+		lone !== undefined &&
+		!lone.spelling;
+	const indefinite =
+		singleOpenAdv && bareWWords.has(fold(lone.text))
 			? questionnaire.choice(
 					"indefinite",
 					fill(question.indefinite, { m: lone.ref }),
 					options.indefinite,
+					["orthography"],
+				)
+			: undefined;
+	// Non-multiplicative adverbial mal is the Shorthand of ADV einmal
+	// (Rule de/mal-adverb-is-einmal-shorthand).
+	const malUse =
+		singleOpenAdv && fold(lone.text) === "mal"
+			? questionnaire.choice(
+					"malUse",
+					fill(question.malUse, { m: lone.ref }),
+					options.malUse,
 					["orthography"],
 				)
 			: undefined;
@@ -105,7 +120,7 @@ export function askAdverbial(
 				...agreementQuestions(questionnaire, target),
 			}
 		: undefined;
-	return { indefinite, comparable, degree, attributive };
+	return { indefinite, malUse, comparable, degree, attributive };
 }
 
 /**
@@ -212,6 +227,8 @@ function adverbHeadword(
 		const word = `irgend${first}`;
 		return { canonicalForm: word, members: new Map([[0, word]]) };
 	}
+	if (orthographies[0] === "Shorthand" && first === "mal")
+		return { canonicalForm: "einmal", members: new Map([[0, "einmal"]]) };
 	const fixed =
 		member?.spelling?.orthography === "Shorthand" ? spelled[0] : undefined;
 	return fixed !== undefined &&

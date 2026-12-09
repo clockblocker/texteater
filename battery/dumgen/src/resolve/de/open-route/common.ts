@@ -33,7 +33,7 @@ import {
 	readGoverned,
 } from "./governed.js";
 import type { OpeningArticle } from "./nominal.js";
-import type { Shape, ValencyEvidence } from "./shape.js";
+import { fold, type Shape, type ValencyEvidence } from "./shape.js";
 
 /** A Surface's spelling: canonical, or a variant with its tags. */
 export type Spelling = Dumling.Surface<"de">["spelling"];
@@ -204,6 +204,12 @@ function askSpelling(
 			spelling: undefined,
 			archaic: undefined,
 		};
+	const malDedicated =
+		shape.adverbial &&
+		shape.lexeme &&
+		judgedMembers.length === 1 &&
+		judgedMembers[0] !== undefined &&
+		fold(judgedMembers[0].text) === "mal";
 	const orthography = questionnaire.choice(
 		"orthography",
 		question.orthography,
@@ -215,10 +221,16 @@ function askSpelling(
 						`t${member.position}`,
 						fill(question.typoMember, { m: member.ref }),
 					],
-					[
-						`s${member.position}`,
-						fill(question.shorthandMember, { m: member.ref }),
-					],
+					...(malDedicated
+						? []
+						: [
+								[
+									`s${member.position}`,
+									fill(question.shorthandMember, {
+										m: member.ref,
+									}),
+								] as const,
+							]),
 				]),
 			),
 		},
@@ -249,6 +261,7 @@ export const readHead = answerReader(function* (
 	article: OpeningArticle | undefined,
 	head: HeadPlan,
 	indefinite: ChoiceOf<typeof options.indefinite> | undefined,
+	malUse: ChoiceOf<typeof options.malUse> | undefined,
 	answered: Answered,
 ): ReaderBody<{
 	readonly orthographies: readonly MemberOrthography[];
@@ -260,8 +273,12 @@ export const readHead = answerReader(function* (
 	const irregular = head.orthography
 		? yield* answered.pick(head.orthography)
 		: "None";
+	const malShorthand =
+		malUse !== undefined && (yield* answered.pick(malUse)) === "Einmal";
 	const shorthand =
-		indefinite !== undefined && answered.peek(indefinite) === "Indefinite";
+		(indefinite !== undefined &&
+			answered.peek(indefinite) === "Indefinite") ||
+		malShorthand;
 	const orthographies = target.members.map(
 		(member): MemberOrthography =>
 			member.spelling?.orthography ??

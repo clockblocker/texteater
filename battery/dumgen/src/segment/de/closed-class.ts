@@ -110,10 +110,13 @@ export const uses: Readonly<Record<string, Readonly<Record<string, Use>>>> = {
 		),
 	},
 	mal: {
-		modal: modal("Sieh mal"),
-		adverb: adverb(
-			"'times, once' counting occurrences (drei mal, noch mal)",
+		modal: modal(
+			"Sieh mal; Komm mal her; Ich versuche es mal; Das ist nun mal so",
 		),
+		once: adverb(
+			"Short for einmal: 'once, formerly, at some time' (Ich war mal dort; die mal regiert haben; wenn du mal Zeit hast), 'again/ever/for now' (noch mal, schon mal, erst mal), 'not even' (nicht mal), or alternating 'sometimes … sometimes' (mal …, mal …)",
+		),
+		multiplicative: adverb("'times' in multiplication (drei mal vier)"),
 		noun: noun(
 			"The noun 'time, occasion, mark', capitalized (jedes Mal, zum ersten Mal, dieses Mal)",
 		),
@@ -122,8 +125,12 @@ export const uses: Readonly<Record<string, Readonly<Record<string, Use>>>> = {
 		),
 	},
 	einmal: {
-		modal: modal("Sieh einmal"),
-		adverb: adverb("'once, one time' (Ich war einmal dort)"),
+		modal: modal(
+			"Sieh einmal; Komm doch einmal her; Ich möchte euch einmal etwas zeigen; Es ist nun einmal so",
+		),
+		adverb: adverb(
+			"'once, one time, formerly, at some time' (Ich war einmal dort; noch einmal; schon einmal; erst einmal; nicht einmal)",
+		),
 	},
 	eben: {
 		modal: modal("Das ist eben so"),

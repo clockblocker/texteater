@@ -97,6 +97,10 @@ export const options = {
 		Asks: question.indefiniteAsks,
 		Indefinite: question.indefiniteIrgend,
 	},
+	malUse: {
+		Multiplicative: question.malUseMultiplicative,
+		Einmal: question.malUseEinmal,
+	},
 	comparable: { Yes: question.comparableYes, No: question.comparableNo },
 	degree: {
 		Pos: "Positive, uncompared",

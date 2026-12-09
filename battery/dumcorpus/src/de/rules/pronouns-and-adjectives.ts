@@ -131,6 +131,19 @@ export const pronounsAndAdjectives: Rule[] = [
 		],
 	},
 	{
+		id: "de/mal-adverb-is-einmal-shorthand",
+		statement:
+			"Non-multiplicative adverbial mal is the Shorthand of ADV einmal, never a Lemma of its own: the target is ADV einmal, and mal is its one member, in Shorthand orthography. This covers temporal or indefinite 'once, at some time' (Ich war mal dort; die unser Land mal regiert haben), iterative noch/schon/wieder mal, sequential erst mal, scalar nicht mal and alternating mal … mal. Multiplicative mal in arithmetic (drei mal vier) stays Standard ADV mal, and modal mal stays its own authored PART (de/modal-particle-is-part).",
+		adrs: ["ADR-0035", "de/ADR-0008"],
+		routes: lexeme("ADV"),
+		records: [
+			"de/ich-war-mal-dort",
+			"de/drei-mal-vier-ist-zwoelf",
+			"de/er-hat-nicht-mal-angerufen",
+			"de/wir-versuchen-es-noch-mal",
+		],
+	},
+	{
 		id: "de/adjective-stays-adj",
 		statement:
 			"A Reading's Kind is the part of speech DWDS gives its sense, in the entry or its etymology's labels, else en.wiktionary's (de/ADR-0003). A DWDS class that maps to no single Kind leaves it to UD's guidelines: answer ja, DWDS's Partikel, is INTJ, and desto, its Konjunktion, ADV. So an adjective used adverbially, compared, or as a sentence or degree adverb stays ADJ when DWDS files that sense under its Adjektiv: sie singt laut gives [laut] ADJ, as do wirklich 'in der Tat', offenbar 'apparently', früh 'in the morning' and ziemlich 'fairly'. A sense DWDS labels Adv. is ADV: ganz 'quite', lange 'for a long time'. Earlier rulings stand as named exceptions (de/ADR-0003): modal particles and nicht stay PART (de/modal-particle-is-part), focus auch ADV (de/focus-word-is-adv), adverbial viel and wenig ADV (de/quantifier-by-use), and gleichzeitig 'at the same time', genug in scharf genug and echt in Echt? ADV.",

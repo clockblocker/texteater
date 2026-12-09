@@ -15,13 +15,14 @@ export const canonicalForm = {
 	),
 	members: paragraph(
 		"canonical.members",
-		"Spell each member as the unit shows it, in the word's lexical casing, one entry per member in order, those in `outsideHeadword` and `auxiliaries` included. Correct a member judged Typo, and write a member judged Shorthand as the word it shortens: an r- word as its her- or hin- word, a dr- word as its da(r)- word, a bare w-word as its irgend- word. A member judged Standard keeps its letters and changes at most in casing. A member in `fixedMembers` keeps the spelling given there.",
+		"Spell each member as the unit shows it, in the word's lexical casing, one entry per member in order, those in `outsideHeadword` and `auxiliaries` included. Correct a member judged Typo, and write a member judged Shorthand as the word it shortens: an r- word as its her- or hin- word, a dr- word as its da(r)- word, a bare w-word as its irgend- word, non-multiplicative adverbial mal as einmal. A member judged Standard keeps its letters and changes at most in casing. A member in `fixedMembers` keeps the spelling given there.",
 		rules.orthography,
 		rules.fused,
 		rules.abbreviation,
 		rules.rShorthand,
 		rules.drShorthand,
 		rules.wShorthand,
+		rules.malShorthand,
 	),
 	suspended: paragraph(
 		"canonical.suspended",
@@ -86,6 +87,7 @@ export const routeGuidance: Readonly<Record<string, string>> = {
 		rules.rShorthand,
 		rules.drShorthand,
 		rules.wShorthand,
+		rules.malShorthand,
 	),
 	"Lexeme/ADP": paragraph(
 		"canonical.route.Lexeme/ADP",

@@ -318,6 +318,14 @@ const answeringOf: ReadonlyMap<string, Answering> = new Map<string, Answering>([
 		),
 	],
 	[
+		"malUse",
+		reads(({ members }) =>
+			members[0]?.orthography === "Shorthand"
+				? "Einmal"
+				: "Multiplicative",
+		),
+	],
+	[
 		"nounKind",
 		reads(({ core, goldCase }) =>
 			core.gender !== null && core.gender !== undefined

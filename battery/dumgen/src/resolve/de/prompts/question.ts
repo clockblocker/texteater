@@ -70,6 +70,21 @@ export const question = {
 		"It stands for its irgend- word: somewhere, somehow, at some time",
 		rules.wShorthand,
 	),
+	malUse: paragraph(
+		"question.malUse",
+		"Under `policy.orthography`, is adverbial {m} multiplication ('times') here, or a shortened spelling of einmal?",
+		rules.malShorthand,
+	),
+	malUseMultiplicative: paragraph(
+		"question.malUse.Multiplicative",
+		"Multiplication: 'times' between numbers, quantities or factors",
+		rules.malShorthand,
+	),
+	malUseEinmal: paragraph(
+		"question.malUse.Einmal",
+		"Short for einmal: temporal or indefinite ('once, formerly, at some time'), iterative (noch/schon/wieder), sequential (erst), scalar (nicht), or alternating",
+		rules.malShorthand,
+	),
 	nounGender: paragraph(
 		"question.noun.gender",
 		"Under `policy.noun`, what lexical gender does the noun's dictionary entry have: the gender of its nominative singular, whatever case, number or article this sentence shows?",
