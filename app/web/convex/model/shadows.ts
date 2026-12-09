@@ -596,22 +596,9 @@ export async function replaceAccumulatedKnowledge(
 	const content = knowledge ?? {};
 	const desired = collectStructuralShadowReferences(content);
 	const sourceLemmaKey = sourceLemmaKeyOf(content);
-	if (
-		existing &&
-		canonicalJson(existing.knowledge) === canonicalJson(content)
-	) {
-		if (
-			existing.status !== status ||
-			existing.sourceLemmaKey !== sourceLemmaKey
-		) {
-			await ctx.db.patch(existing._id, {
-				status,
-				sourceLemmaKey,
-				updatedAt: Date.now(),
-			});
-		}
-		return existing._id;
-	}
+	const sameKnowledge =
+		existing !== null &&
+		canonicalJson(existing.knowledge) === canonicalJson(content);
 	await Promise.all([
 		syncStructuralShadowReferences(ctx, ownerReadingKey, desired),
 		syncDefinitionText(
@@ -625,8 +612,15 @@ export async function replaceAccumulatedKnowledge(
 		syncBreakdownText(ctx, ownerReadingKey, content),
 	]);
 	if (existing) {
+		if (
+			sameKnowledge &&
+			existing.status === status &&
+			existing.sourceLemmaKey === sourceLemmaKey
+		) {
+			return existing._id;
+		}
 		await ctx.db.patch(existing._id, {
-			knowledge: content,
+			...(sameKnowledge ? {} : { knowledge: content }),
 			status,
 			sourceLemmaKey,
 			updatedAt: Date.now(),

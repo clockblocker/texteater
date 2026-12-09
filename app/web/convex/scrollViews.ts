@@ -5,6 +5,7 @@ import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import { youtubeWatchUrl } from "../shared/youtube";
 import type { Id } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
+import { isScrollVisibleToVisitor } from "./model/codex";
 import { languageValidator } from "./model/coreValidators";
 import { loadCompleteOccurrenceMembers } from "./model/occurrenceAttestations";
 import { scrollMediaValidator } from "./model/tables/scrolls";
@@ -105,9 +106,7 @@ export async function readableScroll(
 	const scrollId = ctx.db.normalizeId("scrolls", scrollIdValue);
 	const scroll = scrollId ? await ctx.db.get(scrollId) : null;
 	// A private Scroll, one from a link, opens only for its own Visitor.
-	if (!scroll || (scroll.owner !== undefined && scroll.owner !== visitorId))
-		return null;
-	return scroll;
+	return isScrollVisibleToVisitor(scroll, visitorId) ? scroll : null;
 }
 
 export const get = query({
@@ -119,46 +118,47 @@ export const get = query({
 	handler: async (ctx, { scrollId, visitorId }) => {
 		const scroll = await readableScroll(ctx, scrollId, visitorId);
 		if (!scroll) return null;
-		// A book Scroll's reader loads it by page.
-		const folios = await ctx.db
-			.query("folios")
-			.withIndex("by_scroll_id_and_start", (q) =>
-				q.eq("scrollId", scroll._id),
-			)
-			.take(MAX_SENTENCES_PER_SCROLL);
-		const sentences =
-			folios.length > 0
-				? []
-				: await ctx.db
-						.query("sentences")
-						.withIndex("by_scroll_id_and_position", (q) =>
-							q.eq("scrollId", scroll._id),
-						)
-						.take(MAX_SENTENCES_PER_SCROLL);
 		const scrollLanguage = scroll.language ?? SCROLL_TARGET_LANGUAGE;
-		const sentenceViews = await projectSentenceViews(
-			ctx,
-			sentences,
-			visitorId,
-			scrollLanguage,
-		);
-
+		// A book Scroll's reader loads it by page; load sibling YouTube parts alongside folios.
+		const [folios, siblingParts] = await Promise.all([
+			ctx.db
+				.query("folios")
+				.withIndex("by_scroll_id_and_start", (q) =>
+					q.eq("scrollId", scroll._id),
+				)
+				.take(MAX_SENTENCES_PER_SCROLL),
+			scroll.media?.kind === "youtube" && scroll.placement
+				? loadSiblingYoutubeParts(
+						ctx,
+						scroll.placement.sectionId,
+						scroll.media.videoId,
+					)
+				: Promise.resolve(undefined),
+		]);
 		const pages = folios.length > 0 ? readerPages(folios) : undefined;
-		const [pageTimeSpans, siblingParts] =
-			scroll.media?.kind === "youtube"
-				? await Promise.all([
-						pages && pages.length > 0
-							? loadPageTimeSpans(ctx, scroll._id, pages)
-							: Promise.resolve(undefined),
-						scroll.placement
-							? loadSiblingYoutubeParts(
-									ctx,
-									scroll.placement.sectionId,
-									scroll.media.videoId,
-								)
-							: Promise.resolve(undefined),
-					])
-				: [undefined, undefined];
+		let sentenceViews: Awaited<ReturnType<typeof projectSentenceViews>> =
+			[];
+		let pageTimeSpans:
+			| Awaited<ReturnType<typeof loadPageTimeSpans>>
+			| undefined;
+		if (folios.length > 0) {
+			if (scroll.media?.kind === "youtube" && pages && pages.length > 0) {
+				pageTimeSpans = await loadPageTimeSpans(ctx, scroll._id, pages);
+			}
+		} else {
+			const sentences = await ctx.db
+				.query("sentences")
+				.withIndex("by_scroll_id_and_position", (q) =>
+					q.eq("scrollId", scroll._id),
+				)
+				.take(MAX_SENTENCES_PER_SCROLL);
+			sentenceViews = await projectSentenceViews(
+				ctx,
+				sentences,
+				visitorId,
+				scrollLanguage,
+			);
+		}
 
 		return {
 			kind: "Scroll" as const,
@@ -180,7 +180,7 @@ export const get = query({
 						}
 					: {}),
 			...(scroll.media ? { media: scroll.media } : {}),
-			sourceText: scroll.sourceText,
+			sourceText: folios.length > 0 ? "" : scroll.sourceText,
 			createdAt: scroll._creationTime,
 			sentences: sentenceViews,
 			...(pages && folios.length > 0
@@ -356,12 +356,11 @@ export async function loadScrollFocus(
 	if (!attestationId) {
 		return { kind: "Missing" as const, requestedAttestationId };
 	}
-	const attestation = await ctx.db.get(attestationId);
-	if (!attestation) {
-		return { kind: "Missing" as const, requestedAttestationId };
-	}
-	const members = await loadCompleteOccurrenceMembers(ctx, attestationId);
-	if (!members) {
+	const [attestation, members] = await Promise.all([
+		ctx.db.get(attestationId),
+		loadCompleteOccurrenceMembers(ctx, attestationId),
+	]);
+	if (!attestation || !members) {
 		return { kind: "Missing" as const, requestedAttestationId };
 	}
 	const sentence = await ctx.db.get(members.sentenceId);

@@ -10,6 +10,7 @@ import {
 	type SerializedReadingBlockLayout,
 } from "../shared/reading-block-layout";
 import type { SupportedTargetLanguage } from "../shared/supported-target-language";
+import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
 import {
@@ -22,22 +23,20 @@ import {
 type LayoutCtx = QueryCtx | MutationCtx;
 const MAX_FAMILY_KIND_LAYOUTS_PER_LANGUAGE = 128;
 
+type MutableReadingBlockLayout = {
+	order: ReadingBlockKind[];
+	hidden: ReadingBlockKind[];
+};
+
 function availableLanguageBlocks(
 	targetLanguage: SupportedTargetLanguage,
 ): readonly ReadingBlockKind[] {
 	return DEFAULT_READING_LANGUAGE_LAYOUTS[targetLanguage].order;
 }
 
-function cloneLayout(layout: SerializedReadingBlockLayout): {
-	order: ReadingBlockKind[];
-	hidden: ReadingBlockKind[];
-} {
-	return { order: [...layout.order], hidden: [...layout.hidden] };
-}
-
 function defaultLanguageLayout(
 	targetLanguage: SupportedTargetLanguage,
-): SerializedReadingBlockLayout {
+): MutableReadingBlockLayout {
 	return reconcileReadingBlockLayout(
 		DEFAULT_READING_LANGUAGE_LAYOUTS[targetLanguage],
 		availableLanguageBlocks(targetLanguage),
@@ -48,7 +47,7 @@ function setBlockVisibility(
 	layout: SerializedReadingBlockLayout,
 	blockKind: ReadingBlockKind,
 	visible: boolean,
-): SerializedReadingBlockLayout {
+): MutableReadingBlockLayout {
 	const hidden = visible
 		? layout.hidden.filter((candidate) => candidate !== blockKind)
 		: layout.hidden.includes(blockKind)
@@ -70,18 +69,19 @@ async function findLanguageLayout(
 		.unique();
 }
 
-async function loadLanguageLayout(
+async function loadLanguageLayoutRecord(
 	ctx: LayoutCtx,
 	visitorId: string,
 	targetLanguage: SupportedTargetLanguage,
-): Promise<SerializedReadingBlockLayout> {
-	const stored = await findLanguageLayout(ctx, visitorId, targetLanguage);
-	return stored
+) {
+	const existing = await findLanguageLayout(ctx, visitorId, targetLanguage);
+	const layout = existing
 		? reconcileReadingBlockLayout(
-				stored,
+				existing,
 				availableLanguageBlocks(targetLanguage),
 			)
 		: defaultLanguageLayout(targetLanguage);
+	return { existing, layout };
 }
 
 async function findFamilyKindLayout(
@@ -103,16 +103,18 @@ async function findFamilyKindLayout(
 		.unique();
 }
 
-async function loadFamilyKindLayout(
+async function loadFamilyKindLayoutRecord(
 	ctx: LayoutCtx,
 	visitorId: string,
 	route: ReadingBlockRoute,
-): Promise<SerializedReadingBlockLayout> {
-	const stored = await findFamilyKindLayout(ctx, visitorId, route);
+) {
+	const existing = await findFamilyKindLayout(ctx, visitorId, route);
 	const preferred = availableLanguageBlocks(route.targetLanguage);
-	return stored
-		? reconcileReadingBlockLayout(stored, stored.order, preferred)
-		: loadLanguageLayout(ctx, visitorId, route.targetLanguage);
+	const layout = existing
+		? reconcileReadingBlockLayout(existing, existing.order, preferred)
+		: (await loadLanguageLayoutRecord(ctx, visitorId, route.targetLanguage))
+				.layout;
+	return { existing, layout };
 }
 
 async function loadStoredFamilyKindLayouts(
@@ -138,40 +140,40 @@ async function loadStoredFamilyKindLayouts(
 	return layouts;
 }
 
-async function storeLanguageLayout(
+async function saveLanguageLayout(
 	ctx: MutationCtx,
+	existing: Doc<"readingLanguageLayouts"> | null,
 	visitorId: string,
 	targetLanguage: SupportedTargetLanguage,
-	layout: SerializedReadingBlockLayout,
+	layout: MutableReadingBlockLayout,
 	updatedAt: number,
 ): Promise<void> {
-	const existing = await findLanguageLayout(ctx, visitorId, targetLanguage);
 	const value = {
 		visitorId,
 		targetLanguage,
-		order: [...layout.order],
-		hidden: [...layout.hidden],
+		order: layout.order,
+		hidden: layout.hidden,
 		updatedAt,
 	};
 	if (existing) await ctx.db.replace(existing._id, value);
 	else await ctx.db.insert("readingLanguageLayouts", value);
 }
 
-async function storeFamilyKindLayout(
+async function saveFamilyKindLayout(
 	ctx: MutationCtx,
+	existing: Doc<"readingFamilyKindLayouts"> | null,
 	visitorId: string,
 	route: ReadingBlockRoute,
-	layout: SerializedReadingBlockLayout,
+	layout: MutableReadingBlockLayout,
 	updatedAt: number,
 ): Promise<void> {
-	const existing = await findFamilyKindLayout(ctx, visitorId, route);
 	const value = {
 		visitorId,
 		targetLanguage: route.targetLanguage,
 		family: route.family,
 		kind: route.kind,
-		order: [...layout.order],
-		hidden: [...layout.hidden],
+		order: layout.order,
+		hidden: layout.hidden,
 		updatedAt,
 	};
 	if (existing) await ctx.db.replace(existing._id, value);
@@ -186,9 +188,8 @@ export const getLanguage = query({
 	returns: readingBlockLayoutValidator,
 	handler: async (ctx, { visitorId, targetLanguage }) => {
 		assertIdentifier(visitorId, "visitorId");
-		return cloneLayout(
-			await loadLanguageLayout(ctx, visitorId, targetLanguage),
-		);
+		return (await loadLanguageLayoutRecord(ctx, visitorId, targetLanguage))
+			.layout;
 	},
 });
 
@@ -197,8 +198,7 @@ export const getFamilyKind = query({
 	returns: readingBlockLayoutValidator,
 	handler: async (ctx, { visitorId, route }) => {
 		assertIdentifier(visitorId, "visitorId");
-		const layout = await loadFamilyKindLayout(ctx, visitorId, route);
-		return cloneLayout(layout);
+		return (await loadFamilyKindLayoutRecord(ctx, visitorId, route)).layout;
 	},
 });
 
@@ -212,37 +212,33 @@ export const setLanguageBlockOrder = mutation({
 	handler: async (ctx, { visitorId, targetLanguage, order }) => {
 		assertIdentifier(visitorId, "visitorId");
 		assertReadingBlockOrder(order, availableLanguageBlocks(targetLanguage));
-		const currentLanguage = await loadLanguageLayout(
-			ctx,
-			visitorId,
-			targetLanguage,
-		);
-		const nextLanguage = {
+		const [{ existing, layout: currentLanguage }, familyKindLayouts] =
+			await Promise.all([
+				loadLanguageLayoutRecord(ctx, visitorId, targetLanguage),
+				loadStoredFamilyKindLayouts(ctx, visitorId, targetLanguage),
+			]);
+		const nextLanguage: MutableReadingBlockLayout = {
 			order: [...order],
-			hidden: [...currentLanguage.hidden],
+			hidden: currentLanguage.hidden,
 		};
 		const updatedAt = Date.now();
-		await storeLanguageLayout(
-			ctx,
-			visitorId,
-			targetLanguage,
-			nextLanguage,
-			updatedAt,
-		);
-		const familyKindLayouts = await loadStoredFamilyKindLayouts(
-			ctx,
-			visitorId,
-			targetLanguage,
-		);
-		await Promise.all(
-			familyKindLayouts.map((current) =>
+		await Promise.all([
+			saveLanguageLayout(
+				ctx,
+				existing,
+				visitorId,
+				targetLanguage,
+				nextLanguage,
+				updatedAt,
+			),
+			...familyKindLayouts.map((current) =>
 				ctx.db.patch(current._id, {
-					order: [...nextLanguage.order],
+					order: nextLanguage.order,
 					updatedAt,
 				}),
 			),
-		);
-		return cloneLayout(nextLanguage);
+		]);
+		return nextLanguage;
 	},
 });
 
@@ -258,43 +254,39 @@ export const setLanguageBlockVisibility = mutation({
 		assertIdentifier(visitorId, "visitorId");
 		const available = availableLanguageBlocks(targetLanguage);
 		assertReadingBlockSupported(blockKind, available);
-		const currentLanguage = await loadLanguageLayout(
-			ctx,
-			visitorId,
-			targetLanguage,
-		);
+		const [{ existing, layout: currentLanguage }, familyKindLayouts] =
+			await Promise.all([
+				loadLanguageLayoutRecord(ctx, visitorId, targetLanguage),
+				loadStoredFamilyKindLayouts(ctx, visitorId, targetLanguage),
+			]);
 		const nextLanguage = setBlockVisibility(
 			currentLanguage,
 			blockKind,
 			visible,
 		);
 		const updatedAt = Date.now();
-		await storeLanguageLayout(
-			ctx,
-			visitorId,
-			targetLanguage,
-			nextLanguage,
-			updatedAt,
-		);
-		const familyKindLayouts = await loadStoredFamilyKindLayouts(
-			ctx,
-			visitorId,
-			targetLanguage,
-		);
-		await Promise.all(
-			familyKindLayouts.map((current) => {
+		await Promise.all([
+			saveLanguageLayout(
+				ctx,
+				existing,
+				visitorId,
+				targetLanguage,
+				nextLanguage,
+				updatedAt,
+			),
+			...familyKindLayouts.map((current) => {
 				const nextRoute = setBlockVisibility(
 					current,
 					blockKind,
 					visible,
 				);
 				return ctx.db.patch(current._id, {
-					hidden: [...nextRoute.hidden],
+					hidden: nextRoute.hidden,
 					updatedAt,
 				});
 			}),
-		);
-		return cloneLayout(nextLanguage);
+		]);
+		return nextLanguage;
 	},
 });
 
@@ -311,10 +303,24 @@ export const setFamilyKindBlockOrder = mutation({
 			order,
 			availableLanguageBlocks(route.targetLanguage),
 		);
-		const current = await loadFamilyKindLayout(ctx, visitorId, route);
-		const next = { order: [...order], hidden: [...current.hidden] };
-		await storeFamilyKindLayout(ctx, visitorId, route, next, Date.now());
-		return cloneLayout(next);
+		const { existing, layout: current } = await loadFamilyKindLayoutRecord(
+			ctx,
+			visitorId,
+			route,
+		);
+		const next: MutableReadingBlockLayout = {
+			order: [...order],
+			hidden: current.hidden,
+		};
+		await saveFamilyKindLayout(
+			ctx,
+			existing,
+			visitorId,
+			route,
+			next,
+			Date.now(),
+		);
+		return next;
 	},
 });
 
@@ -332,9 +338,20 @@ export const setFamilyKindBlockVisibility = mutation({
 			blockKind,
 			availableLanguageBlocks(route.targetLanguage),
 		);
-		const current = await loadFamilyKindLayout(ctx, visitorId, route);
+		const { existing, layout: current } = await loadFamilyKindLayoutRecord(
+			ctx,
+			visitorId,
+			route,
+		);
 		const next = setBlockVisibility(current, blockKind, visible);
-		await storeFamilyKindLayout(ctx, visitorId, route, next, Date.now());
-		return cloneLayout(next);
+		await saveFamilyKindLayout(
+			ctx,
+			existing,
+			visitorId,
+			route,
+			next,
+			Date.now(),
+		);
+		return next;
 	},
 });

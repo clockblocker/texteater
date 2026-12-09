@@ -18,14 +18,20 @@ import {
 	surfaceValue,
 } from "../../model/occurrenceAttestations";
 import {
-	presentAttestation,
 	presentedAttestationValidator,
 	presentedLemmaValidator,
 	presentedSurfaceValidator,
 	presentLemma,
+	presentParsedAttestation,
 	presentSurface,
 } from "../../model/presentedDumling";
 import { formationsValidator, loadFormations } from "./breakdown";
+import {
+	collatorFor,
+	createReadingOwnerLoader,
+	encodePhasedCursor,
+	parsePhasedCursor,
+} from "./noteHelpers";
 import { loadReadingFrame, readingFrameValidator } from "./readingFrame";
 import { loadReflexiveSlot, reflexiveSlotValidator } from "./readingReflexive";
 import {
@@ -214,16 +220,22 @@ async function loadAttestationRouteNote(
 		loadReadingFrame(ctx, occurrence.reading.readingKey),
 	]);
 	if (!scroll) return null;
-	const source = await projectOccurrenceSource(
-		ctx,
-		{
-			attestationId: occurrence.attestation._id,
-			sentence: occurrence.sentence,
-			scroll,
-			memberSegmentIndices: occurrence.memberSegmentIndices,
-		},
-		visitorId,
-	);
+	const [source, presented] = await Promise.all([
+		projectOccurrenceSource(
+			ctx,
+			{
+				attestationId: occurrence.attestation._id,
+				sentence: occurrence.sentence,
+				scroll,
+				memberSegmentIndices: occurrence.memberSegmentIndices,
+			},
+			visitorId,
+		),
+		presentParsedAttestation(
+			occurrence.publicAttestation,
+			convexAuthoredCatalogPort(ctx),
+		),
+	]);
 	if (!source) return null;
 	return {
 		kind: "Attestation" as const,
@@ -232,10 +244,7 @@ async function loadAttestationRouteNote(
 			attestationId: occurrence.attestation._id,
 		},
 		source,
-		presented: await presentAttestation(
-			occurrence.publicAttestation,
-			convexAuthoredCatalogPort(ctx),
-		),
+		presented,
 		surfaceTarget: {
 			kind: "Surface" as const,
 			language,
@@ -265,35 +274,51 @@ async function loadSurfaceRouteNote(
 	activeAnalysisKey?: Id<"surfaces">,
 	activeReadingId?: Id<"readings">,
 ) {
-	const page = await ctx.db
-		.query("surfaces")
-		.withIndex("by_language_and_normalized_surface", (q) =>
-			q
-				.eq("language", language)
-				.eq("normalizedSurface", normalizedSurface),
-		)
-		.paginate({
-			cursor: contextCursor ?? null,
-			numItems: SURFACE_ANALYSIS_PAGE_SIZE,
-		});
+	const [page, activeSurface, activeReadingDoc] = await Promise.all([
+		ctx.db
+			.query("surfaces")
+			.withIndex("by_language_and_normalized_surface", (q) =>
+				q
+					.eq("language", language)
+					.eq("normalizedSurface", normalizedSurface),
+			)
+			.paginate({
+				cursor: contextCursor ?? null,
+				numItems: SURFACE_ANALYSIS_PAGE_SIZE,
+			}),
+		activeAnalysisKey !== undefined && contextCursor === undefined
+			? ctx.db.get(activeAnalysisKey)
+			: Promise.resolve(null),
+		activeReadingId !== undefined
+			? ctx.db.get(activeReadingId)
+			: Promise.resolve(null),
+	]);
 	let surfaces = page.page;
 	// Only the first page adds the active analysis when its own page lacks it.
-	if (activeAnalysisKey !== undefined && contextCursor === undefined) {
-		const activeSurface = await ctx.db.get(activeAnalysisKey);
-		if (
-			activeSurface?.language === language &&
-			activeSurface.normalizedSurface === normalizedSurface &&
-			!surfaces.some((surface) => surface._id === activeSurface._id)
-		) {
-			surfaces = [...surfaces, activeSurface];
-		}
+	if (
+		activeSurface?.language === language &&
+		activeSurface.normalizedSurface === normalizedSurface &&
+		!surfaces.some((surface) => surface._id === activeSurface._id)
+	) {
+		surfaces = [...surfaces, activeSurface];
 	}
 	if (surfaces.length === 0) return null;
-	const lemmas = await Promise.all(
-		surfaces.map((surface) => ctx.db.get(surface.lemmaId)),
-	);
-	const analyses = surfaces.flatMap((surface, index) => {
-		const lemma = lemmas[index];
+	const uniqueLemmaIds = [
+		...new Set(surfaces.map((surface) => surface.lemmaId)),
+	];
+	const [loadedLemmas, activeValency] = await Promise.all([
+		Promise.all(
+			uniqueLemmaIds.map(
+				async (id) => [id, await ctx.db.get(id)] as const,
+			),
+		),
+		activeReadingDoc && uniqueLemmaIds.includes(activeReadingDoc.lemmaId)
+			? loadReadingFrame(ctx, activeReadingDoc.readingKey)
+			: Promise.resolve(null),
+	]);
+	const lemmasById = new Map(loadedLemmas);
+	const analyses = surfaces.flatMap((surface) => {
+		const lemma = lemmasById.get(surface.lemmaId);
 		if (
 			!lemma ||
 			surface.language !== language ||
@@ -313,52 +338,42 @@ async function loadSurfaceRouteNote(
 		];
 	});
 	if (analyses.length === 0) return null;
-	analyses.sort((left, right) =>
-		`${left.presented.lemma.family}\0${left.presented.lemma.kind}\0${left.presented.lemma.canonicalForm}\0${left.analysisKey}`.localeCompare(
-			`${right.presented.lemma.family}\0${right.presented.lemma.kind}\0${right.presented.lemma.canonicalForm}\0${right.analysisKey}`,
-			language,
-		),
-	);
+	const collator = collatorFor(language);
+	const keyed = analyses.map((analysis) => ({
+		analysis,
+		key: `${analysis.presented.lemma.family}\0${analysis.presented.lemma.kind}\0${analysis.presented.lemma.canonicalForm}\0${analysis.analysisKey}`,
+	}));
+	keyed.sort((left, right) => collator.compare(left.key, right.key));
+	const sortedAnalyses = keyed.map(({ analysis }) => analysis);
+	const activeReading =
+		activeReadingDoc &&
+		sortedAnalyses.some(
+			({ lemmaId }) => lemmaId === activeReadingDoc.lemmaId,
+		)
+			? {
+					readingId: activeReadingDoc._id,
+					lemmaId: activeReadingDoc.lemmaId,
+					...(activeReadingDoc.emojiDescription === undefined
+						? {}
+						: {
+								emojiDescription:
+									activeReadingDoc.emojiDescription,
+							}),
+					reflexive: reflexiveSlotOf(
+						activeValency ?? undefined,
+						activeReadingDoc.emojiDescription,
+						language,
+					),
+					valency: activeValency,
+				}
+			: null;
 	return {
 		kind: "Surface" as const,
 		target: { kind: "Surface" as const, language, normalizedSurface },
-		analyses,
-		activeReading:
-			activeReadingId === undefined
-				? null
-				: await loadActiveReading(
-						ctx,
-						activeReadingId,
-						analyses.map(({ lemmaId }) => lemmaId),
-						language,
-					),
+		analyses: sortedAnalyses,
+		activeReading,
 		continueCursor: page.continueCursor,
 		isDone: page.isDone,
-	};
-}
-
-/** The Reading in context, when it is a Reading of one of the analyses' Lemmas. */
-async function loadActiveReading(
-	ctx: QueryCtx,
-	readingId: Id<"readings">,
-	lemmaIds: readonly Id<"lemmas">[],
-	language: SupportedTargetLanguage,
-) {
-	const reading = await ctx.db.get(readingId);
-	if (!reading || !lemmaIds.includes(reading.lemmaId)) return null;
-	const valency = await loadReadingFrame(ctx, reading.readingKey);
-	return {
-		readingId: reading._id,
-		lemmaId: reading.lemmaId,
-		...(reading.emojiDescription === undefined
-			? {}
-			: { emojiDescription: reading.emojiDescription }),
-		reflexive: reflexiveSlotOf(
-			valency ?? undefined,
-			reading.emojiDescription,
-			language,
-		),
-		valency,
 	};
 }
 
@@ -370,40 +385,49 @@ async function loadLemmaRouteNote(
 	const lemma = await ctx.db.get(lemmaId);
 	if (!lemma || !isUnitReadingFamily(lemma.family)) return null;
 
+	const ownerLoader =
+		contextCursor === undefined ? createReadingOwnerLoader(ctx) : undefined;
 	const participialAdjectivesPromise =
 		contextCursor === undefined
-			? loadParticipialAdjectives(ctx, lemma)
+			? loadParticipialAdjectives(ctx, lemma, ownerLoader)
 			: Promise.resolve([]);
 	const formationsPromise =
 		contextCursor === undefined
-			? loadFormations(ctx, lemma)
+			? loadFormations(ctx, lemma, { ownerLoader })
 			: Promise.resolve([]);
 
-	const [firstSurfaces, firstReadings] = await Promise.all([
-		ctx.db
-			.query("surfaces")
-			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-			.take(1),
-		ctx.db
-			.query("readings")
-			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-			.take(1),
-	]);
-	// Readings come first: they are what a Lemma Note is for, and a Card
-	// shows nothing else.
-	const initialPhase =
-		firstReadings.length > 0
-			? "readings"
-			: firstSurfaces.length > 0
-				? "surfaces"
-				: "sameWrittenForm";
-	const cursor = parseRouteConnectionCursor(
-		contextCursor,
-		"Lemma",
-		initialPhase,
-	);
-	let surfaces: typeof firstSurfaces = [];
-	let readings: typeof firstReadings = [];
+	let cursor: {
+		readonly phase: RouteConnectionPhase["Lemma"];
+		readonly cursor: string | null;
+	};
+	let hasSurfaces: boolean | undefined;
+	if (contextCursor !== undefined) {
+		cursor = parseRouteConnectionCursor(contextCursor, "Lemma", "readings");
+	} else {
+		const [firstSurfaces, firstReadings] = await Promise.all([
+			ctx.db
+				.query("surfaces")
+				.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
+				.take(1),
+			ctx.db
+				.query("readings")
+				.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
+				.take(1),
+		]);
+		hasSurfaces = firstSurfaces.length > 0;
+		// Readings come first: they are what a Lemma Note is for, and a Card
+		// shows nothing else.
+		const initialPhase =
+			firstReadings.length > 0
+				? "readings"
+				: hasSurfaces
+					? "surfaces"
+					: "sameWrittenForm";
+		cursor = { phase: initialPhase, cursor: null };
+	}
+
+	let surfaces: Doc<"surfaces">[] = [];
+	let readings: Doc<"readings">[] = [];
 	let sameWritten: Doc<"lemmas">[] = [];
 	let continueCursor = "";
 	let isDone = false;
@@ -435,14 +459,20 @@ async function loadLemmaRouteNote(
 				"readings",
 				page.continueCursor,
 			);
-		} else if (firstSurfaces.length > 0) {
-			continueCursor = routeConnectionCursor("Lemma", "surfaces", null);
 		} else {
-			continueCursor = routeConnectionCursor(
-				"Lemma",
-				"sameWrittenForm",
-				null,
-			);
+			const lemmaHasSurfaces =
+				hasSurfaces ??
+				(
+					await ctx.db
+						.query("surfaces")
+						.withIndex("by_lemma_id", (q) =>
+							q.eq("lemmaId", lemma._id),
+						)
+						.take(1)
+				).length > 0;
+			continueCursor = lemmaHasSurfaces
+				? routeConnectionCursor("Lemma", "surfaces", null)
+				: routeConnectionCursor("Lemma", "sameWrittenForm", null);
 		}
 	} else {
 		const page = await ctx.db
@@ -547,6 +577,12 @@ type RouteConnectionPhase = {
 	Lemma: "surfaces" | "readings" | "sameWrittenForm";
 };
 
+const LEMMA_CONNECTION_PHASES = [
+	"surfaces",
+	"readings",
+	"sameWrittenForm",
+] as const;
+
 function parseRouteConnectionCursor<Kind extends keyof RouteConnectionPhase>(
 	value: string | undefined,
 	kind: Kind,
@@ -555,27 +591,13 @@ function parseRouteConnectionCursor<Kind extends keyof RouteConnectionPhase>(
 	readonly phase: RouteConnectionPhase[Kind];
 	readonly cursor: string | null;
 } {
-	if (!value) return { phase: initialPhase, cursor: null };
-	try {
-		const parsed = JSON.parse(value) as Record<string, unknown>;
-		const validPhase =
-			parsed.phase === "surfaces" ||
-			parsed.phase === "readings" ||
-			parsed.phase === "sameWrittenForm";
-		if (
-			parsed.kind === kind &&
-			validPhase &&
-			(parsed.cursor === null || typeof parsed.cursor === "string")
-		) {
-			return {
-				phase: parsed.phase as RouteConnectionPhase[Kind],
-				cursor: parsed.cursor,
-			};
-		}
-	} catch {
-		// Fall through to one stable invalid-cursor error.
-	}
-	throw new Error("Invalid Lemma Note connection cursor.");
+	return parsePhasedCursor(value, {
+		phaseField: "phase",
+		phases: LEMMA_CONNECTION_PHASES,
+		defaultPhase: initialPhase,
+		requiredKind: kind,
+		errorMessage: "Invalid Lemma Note connection cursor.",
+	});
 }
 
 function routeConnectionCursor<Kind extends keyof RouteConnectionPhase>(
@@ -583,5 +605,5 @@ function routeConnectionCursor<Kind extends keyof RouteConnectionPhase>(
 	phase: RouteConnectionPhase[Kind],
 	cursor: string | null,
 ): string {
-	return JSON.stringify({ kind, phase, cursor });
+	return encodePhasedCursor({ kind, phase, cursor });
 }

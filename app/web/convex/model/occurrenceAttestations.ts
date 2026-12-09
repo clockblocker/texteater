@@ -221,6 +221,7 @@ export async function buildOccurrenceFromCore(
 	ctx: ServerCtx,
 	core: AttestationCore,
 	knownSentence?: Doc<"sentences">,
+	knownSegments?: readonly Doc<"segments">[],
 ) {
 	const sentence = knownSentence ?? (await ctx.db.get(core.sentenceId));
 	if (!sentence) return null;
@@ -228,7 +229,8 @@ export async function buildOccurrenceFromCore(
 		throw new Error(
 			`Unsupported occurrence language: ${sentence.language ?? "unknown"}.`,
 		);
-	const sentenceSegments = await loadStoredSegments(ctx, core.sentenceId);
+	const sentenceSegments =
+		knownSegments ?? (await loadStoredSegments(ctx, core.sentenceId));
 	const orderedSentenceSegments = [...sentenceSegments].sort(
 		(left, right) => left.index - right.index,
 	);
@@ -275,9 +277,51 @@ export async function loadOccurrenceAttestation(
 	ctx: ServerCtx,
 	attestationId: Id<"attestations">,
 ) {
-	const core = await loadAttestationCore(ctx, attestationId);
-	if (!core) return null;
-	return buildOccurrenceFromCore(ctx, core);
+	const attestation = await ctx.db.get(attestationId);
+	if (!attestation) return null;
+
+	const [surface, reading, members] = await Promise.all([
+		ctx.db.get(attestation.surfaceId),
+		ctx.db.get(attestation.readingId),
+		ctx.db
+			.query("segments")
+			.withIndex("by_attestation_id", (q) =>
+				q.eq("attestationMembership.attestationId", attestationId),
+			)
+			.take(MAX_SEGMENTS_PER_SENTENCE + 1),
+	]);
+	if (!surface || !reading) return null;
+	if (surface.lemmaId !== reading.lemmaId) {
+		throw new Error(
+			"Attestation Surface and Reading must share one Lemma.",
+		);
+	}
+	const firstSentenceId =
+		members.length > 0 && members.length <= MAX_SEGMENTS_PER_SENTENCE
+			? members[0]?.sentenceId
+			: undefined;
+	const [lemma, prefetchedSentence, prefetchedSegments] = firstSentenceId
+		? await Promise.all([
+				ctx.db.get(surface.lemmaId),
+				ctx.db.get(firstSentenceId),
+				loadStoredSegments(ctx, firstSentenceId),
+			])
+		: [await ctx.db.get(surface.lemmaId), null, null];
+	if (!lemma) return null;
+	const core = assembleAttestationCore({
+		attestation,
+		surface,
+		reading,
+		lemma,
+		members,
+	});
+	const sameSentence = firstSentenceId === core.sentenceId;
+	return buildOccurrenceFromCore(
+		ctx,
+		core,
+		sameSentence && prefetchedSentence ? prefetchedSentence : undefined,
+		sameSentence && prefetchedSegments ? prefetchedSegments : undefined,
+	);
 }
 
 /**

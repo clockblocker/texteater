@@ -12,8 +12,13 @@ export const advanceMemberEncounters = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		// Analysis Stripping may have ended the occurrence since.
-		if (!(await ctx.db.get(args.attestationId))) return null;
-		await advance(ctx, args);
+		const attestation = await ctx.db.get(args.attestationId);
+		if (!attestation) return null;
+		await advance(ctx, {
+			segmentIds: args.segmentIds,
+			attestationId: args.attestationId,
+			readingId: attestation.readingId,
+		});
 		return null;
 	},
 });

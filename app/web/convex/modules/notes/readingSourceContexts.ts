@@ -1,14 +1,20 @@
 import { canonicalJson } from "common-utils";
 import { type Infer, v } from "convex/values";
 import type * as Dumrel from "dumrel/types";
-
-import type { Id } from "../../_generated/dataModel";
+import {
+	SCROLL_TARGET_LANGUAGE,
+	type ScrollLanguage,
+} from "../../../shared/supported-target-language";
+import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { loadCompleteOccurrenceMembers } from "../../model/occurrenceAttestations";
+import { projectSentenceViewBatch } from "../scroll/sentenceView";
+import { memoized } from "./noteHelpers";
 import { governedCaseValidator } from "./readingKnowledgeValidator";
 import {
+	assembleOccurrenceSource,
 	occurrenceSourceFields,
-	projectOccurrenceSource,
+	projectSourceOrigin,
 } from "./sourceContext";
 
 const MAX_VISITOR_ENCOUNTERS = 100;
@@ -39,6 +45,10 @@ type SourceContextProjection = Infer<
 	typeof sourceContextPageValidator
 >["page"][number];
 
+type AttestationGetter = (
+	id: Id<"attestations">,
+) => Promise<Doc<"attestations"> | null>;
+
 /**
  * This Visitor's encounter summary (deduplicated by occurrence) and realized
  * Valency Patterns (ADR 0034) for one Reading, read in one bounded scan.
@@ -47,6 +57,7 @@ export async function loadVisitorEncounterHistory(
 	ctx: QueryCtx,
 	readingId: Id<"readings">,
 	visitorId: string,
+	options?: { readonly getAttestation?: AttestationGetter },
 ) {
 	const encounters = await ctx.db
 		.query("visitorEncounters")
@@ -76,8 +87,10 @@ export async function loadVisitorEncounterHistory(
 	if (attestationIds.size === 0) {
 		return { encounterSummary, realizedValency: [] as unknown[] };
 	}
+	const getAttestation =
+		options?.getAttestation ?? ((id: Id<"attestations">) => ctx.db.get(id));
 	const attestations = await Promise.all(
-		[...attestationIds].map((id) => ctx.db.get(id)),
+		[...attestationIds].map((id) => getAttestation(id)),
 	);
 	const realizedValency: unknown[] = [];
 	const seen = new Set<string>();
@@ -92,6 +105,203 @@ export async function loadVisitorEncounterHistory(
 	return { encounterSummary, realizedValency };
 }
 
+export type PreparedSourceContextPage = Awaited<
+	ReturnType<typeof prepareSourceContextPage>
+>;
+
+/**
+ * Loads one page of Source Context metadata (members, sentences, scrolls,
+ * origins, attestations) in two parallel waves without projecting the
+ * sentence segments yet, so callers can batch sentence projections with
+ * other Sentences (e.g. Definition / Breakdown Texts).
+ */
+export async function prepareSourceContextPage(
+	ctx: QueryCtx,
+	readingId: Id<"readings">,
+	ownerReadingKey: string,
+	visitorId: string,
+	options?: {
+		readonly contextCursor?: string;
+		readonly getAttestation?: AttestationGetter;
+	},
+) {
+	const result = await ctx.db
+		.query("visitorEncounters")
+		.withIndex("by_visitor_id_and_reading_id", (q) =>
+			q.eq("visitorId", visitorId).eq("readingId", readingId),
+		)
+		.order("desc")
+		.paginate({
+			cursor: options?.contextCursor ?? null,
+			numItems: SOURCE_CONTEXT_PAGE_SIZE,
+		});
+	// Encounters of several members of one occurrence quote it once.
+	const seenAttestations = new Set<Id<"attestations">>();
+	const uniqueEncounters: Array<{
+		readonly attestationId: Id<"attestations">;
+		readonly sentenceId: Id<"sentences">;
+		readonly scrollId: Id<"scrolls">;
+	}> = [];
+	for (const encounter of result.page) {
+		const { attestationId } = encounter;
+		if (!attestationId || seenAttestations.has(attestationId)) continue;
+		seenAttestations.add(attestationId);
+		uniqueEncounters.push({
+			attestationId,
+			sentenceId: encounter.sentenceId,
+			scrollId: encounter.scrollId,
+		});
+	}
+	if (uniqueEncounters.length === 0) {
+		return {
+			entries: [] as Array<{
+				readonly attestationId: Id<"attestations">;
+				readonly members: NonNullable<
+					Awaited<ReturnType<typeof loadCompleteOccurrenceMembers>>
+				>;
+				readonly sentence: Doc<"sentences">;
+				readonly scroll: Doc<"scrolls">;
+				readonly scrollLanguage: ScrollLanguage;
+				readonly origin: NonNullable<
+					Awaited<ReturnType<typeof projectSourceOrigin>>
+				>;
+				readonly attestation: Doc<"attestations"> | null;
+			}>,
+			continueCursor: result.continueCursor,
+			isDone: result.isDone,
+		};
+	}
+
+	const getAttestation =
+		options?.getAttestation ?? ((id: Id<"attestations">) => ctx.db.get(id));
+	const uniqueSentenceIds = [
+		...new Set(uniqueEncounters.map(({ sentenceId }) => sentenceId)),
+	];
+	const uniqueScrollIds = [
+		...new Set(uniqueEncounters.map(({ scrollId }) => scrollId)),
+	];
+	const [
+		prefetchedSentences,
+		prefetchedScrolls,
+		loadedMembers,
+		loadedAttestations,
+	] = await Promise.all([
+		Promise.all(
+			uniqueSentenceIds.map(
+				async (id) => [id, await ctx.db.get(id)] as const,
+			),
+		),
+		Promise.all(
+			uniqueScrollIds.map(
+				async (id) => [id, await ctx.db.get(id)] as const,
+			),
+		),
+		Promise.all(
+			uniqueEncounters.map(({ attestationId }) =>
+				loadCompleteOccurrenceMembers(ctx, attestationId),
+			),
+		),
+		Promise.all(
+			uniqueEncounters.map(({ attestationId }) =>
+				getAttestation(attestationId),
+			),
+		),
+	]);
+	const sentencesById = new Map(prefetchedSentences);
+	const scrollsById = new Map(prefetchedScrolls);
+
+	const resolved = await Promise.all(
+		uniqueEncounters.map(async (entry, index) => {
+			const members = loadedMembers[index];
+			if (!members) return null;
+			const sentence =
+				members.sentenceId === entry.sentenceId
+					? (sentencesById.get(entry.sentenceId) ?? null)
+					: await ctx.db.get(members.sentenceId);
+			if (!sentence) return null;
+			const scroll =
+				sentence.scrollId === entry.scrollId
+					? (scrollsById.get(entry.scrollId) ?? null)
+					: await ctx.db.get(sentence.scrollId);
+			if (!scroll || scroll.origin?.readingKey === ownerReadingKey) {
+				return null;
+			}
+			return {
+				attestationId: entry.attestationId,
+				members,
+				sentence,
+				scroll,
+				scrollLanguage: scroll.language ?? SCROLL_TARGET_LANGUAGE,
+				attestation: loadedAttestations[index] ?? null,
+			};
+		}),
+	);
+	const surviving = resolved.filter((item) => item !== null);
+	const originScrolls = new Map<Id<"scrolls">, Doc<"scrolls">>();
+	for (const item of surviving) {
+		if (item.scroll.origin && !originScrolls.has(item.scroll._id)) {
+			originScrolls.set(item.scroll._id, item.scroll);
+		}
+	}
+	const originByScrollId = new Map(
+		await Promise.all(
+			[...originScrolls.entries()].map(
+				async ([scrollId, scroll]) =>
+					[scrollId, await projectSourceOrigin(ctx, scroll)] as const,
+			),
+		),
+	);
+	const entries = surviving.flatMap((item) => {
+		const origin = item.scroll.origin
+			? (originByScrollId.get(item.scroll._id) ?? null)
+			: ({ kind: "Scroll" } as const);
+		return origin ? [{ ...item, origin }] : [];
+	});
+	return {
+		entries,
+		continueCursor: result.continueCursor,
+		isDone: result.isDone,
+	};
+}
+
+export function finalizeSourceContextPage(
+	prepared: PreparedSourceContextPage,
+	sentenceViews: ReadonlyArray<
+		Awaited<ReturnType<typeof projectSentenceViewBatch>>[number]
+	>,
+) {
+	const page: SourceContextProjection[] = prepared.entries.map(
+		(entry, index) => {
+			const view = sentenceViews[index];
+			if (!view) throw new Error("Expected projected Source Sentence.");
+			const source = assembleOccurrenceSource(
+				{
+					attestationId: entry.attestationId,
+					sentence: entry.sentence,
+					scroll: entry.scroll,
+					memberSegmentIndices: entry.members.memberSegmentIndices,
+				},
+				entry.origin,
+				view.segments,
+			);
+			const realizedCase = occurrenceRealizedCase(
+				entry.attestation?.valencyEvidence,
+			);
+			return {
+				attestationId: entry.attestationId,
+				...source,
+				memberTexts: entry.members.memberTexts,
+				...(realizedCase ? { realizedCase } : {}),
+			};
+		},
+	);
+	return {
+		page,
+		continueCursor: prepared.continueCursor,
+		isDone: prepared.isDone,
+	};
+}
+
 /**
  * One page of the Source Contexts this Visitor has encountered, newest
  * Encounter first. It pages the Visitor's own Encounters of the Reading, so
@@ -104,75 +314,24 @@ export async function loadSourceContextPage(
 	visitorId: string,
 	contextCursor?: string,
 ) {
-	const result = await ctx.db
-		.query("visitorEncounters")
-		.withIndex("by_visitor_id_and_reading_id", (q) =>
-			q.eq("visitorId", visitorId).eq("readingId", readingId),
-		)
-		.order("desc")
-		.paginate({
-			cursor: contextCursor ?? null,
-			numItems: SOURCE_CONTEXT_PAGE_SIZE,
-		});
-	// Encounters of several members of one occurrence quote it once.
-	const attestationIds = [
-		...new Set(
-			result.page.flatMap(({ attestationId }) =>
-				attestationId ? [attestationId] : [],
-			),
-		),
-	];
-	const projected = await Promise.all(
-		attestationIds.map((attestationId) =>
-			projectSourceContext(ctx, attestationId, visitorId, readingKey),
-		),
+	const getAttestation = memoized((id: Id<"attestations">) => ctx.db.get(id));
+	const prepared = await prepareSourceContextPage(
+		ctx,
+		readingId,
+		readingKey,
+		visitorId,
+		{ contextCursor, getAttestation },
 	);
-	return {
-		page: projected.filter((context) => context !== null),
-		continueCursor: result.continueCursor,
-		isDone: result.isDone,
-	};
-}
-
-/**
- * One occurrence inside its source Sentence. A Reading's own Definition
- * Scroll never counts as a Source Context for that Reading, so a definition
- * that mentions its headword does not cite itself.
- */
-async function projectSourceContext(
-	ctx: QueryCtx,
-	attestationId: Id<"attestations">,
-	visitorId: string,
-	ownerReadingKey: string,
-): Promise<SourceContextProjection | null> {
-	const members = await loadCompleteOccurrenceMembers(ctx, attestationId);
-	if (!members) return null;
-	const sentence = await ctx.db.get(members.sentenceId);
-	if (!sentence) return null;
-	const scroll = await ctx.db.get(sentence.scrollId);
-	if (!scroll) return null;
-	if (scroll.origin?.readingKey === ownerReadingKey) return null;
-	const [source, attestation] = await Promise.all([
-		projectOccurrenceSource(
-			ctx,
-			{
-				attestationId,
-				sentence,
-				scroll,
-				memberSegmentIndices: members.memberSegmentIndices,
-			},
-			visitorId,
-		),
-		ctx.db.get(attestationId),
-	]);
-	if (!source) return null;
-	const realizedCase = occurrenceRealizedCase(attestation?.valencyEvidence);
-	return {
-		attestationId,
-		...source,
-		memberTexts: members.memberTexts,
-		...(realizedCase ? { realizedCase } : {}),
-	};
+	const sentenceViews = await projectSentenceViewBatch(
+		ctx,
+		prepared.entries.map(({ sentence, scrollLanguage }) => ({
+			sentence,
+			targetLanguage: scrollLanguage,
+		})),
+		visitorId,
+		{ getAttestation },
+	);
+	return finalizeSourceContextPage(prepared, sentenceViews);
 }
 
 /**

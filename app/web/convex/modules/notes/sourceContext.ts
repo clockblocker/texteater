@@ -7,18 +7,25 @@
 import { type Infer, v } from "convex/values";
 
 import type { SourceScrollTarget } from "../../../shared/navigation";
-import type { ReflexiveSlot } from "../../../shared/reflexive-slot";
+import {
+	type ReflexiveSlot,
+	supportsLexicalReflexive,
+} from "../../../shared/reflexive-slot";
 import { scrollTitle } from "../../../shared/scroll-title";
 import { SCROLL_TARGET_LANGUAGE } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { segmentKindValidator } from "../../model/coreValidators";
+import { findAccumulatedKnowledge } from "../../model/knowledgeCoverage";
 import { loadStoredSegments } from "../../model/storedSegments";
 import {
 	grammaticalGenderValidator,
 	projectSentenceView,
 } from "../scroll/sentenceView";
-import { loadReflexiveSlot, reflexiveSlotValidator } from "./readingReflexive";
+import {
+	reflexiveSlotValidator,
+	storedReflexiveSlot,
+} from "./readingReflexive";
 import { unitReadingEmojiDescription } from "./unitReadingFamilies";
 
 const readingOriginFields = {
@@ -110,7 +117,7 @@ export type SourceTarget =
  * Names the Reading a hidden Definition or Breakdown Text belongs to. Returns
  * null when the owning Reading no longer exists, so the caller drops it.
  */
-async function projectSourceOrigin(
+export async function projectSourceOrigin(
 	ctx: QueryCtx,
 	scroll: Doc<"scrolls">,
 ): Promise<SourceOrigin | null> {
@@ -122,18 +129,21 @@ async function projectSourceOrigin(
 		)
 		.unique();
 	if (!reading) return null;
-	const lemma = await ctx.db.get(reading.lemmaId);
+	const mayHaveReflexive =
+		!scroll.language || supportsLexicalReflexive(scroll.language);
+	const [lemma, accumulated] = await Promise.all([
+		ctx.db.get(reading.lemmaId),
+		mayHaveReflexive
+			? findAccumulatedKnowledge(ctx, reading.readingKey)
+			: Promise.resolve(null),
+	]);
 	if (!lemma) return null;
 	return {
 		kind: scroll.origin.kind,
 		readingId: reading._id,
 		emojiDescription: unitReadingEmojiDescription(reading),
 		canonicalForm: lemma.canonicalForm,
-		reflexive: await loadReflexiveSlot(
-			ctx,
-			reading.readingKey,
-			lemma.language,
-		),
+		reflexive: storedReflexiveSlot(accumulated?.knowledge, lemma.language),
 	};
 }
 
@@ -158,6 +168,43 @@ function sourceTargetFor(
 	};
 }
 
+export function assembleOccurrenceSource(
+	occurrence: {
+		readonly attestationId: Id<"attestations">;
+		readonly sentence: Doc<"sentences">;
+		readonly scroll: Doc<"scrolls">;
+		readonly memberSegmentIndices: readonly number[];
+	},
+	origin: SourceOrigin,
+	segments: readonly {
+		readonly kind: Infer<typeof segmentKindValidator>;
+		readonly text: string;
+		readonly gender?: Infer<typeof grammaticalGenderValidator>;
+		readonly fusionGroup?: number;
+	}[],
+) {
+	const { attestationId, sentence, scroll } = occurrence;
+	return {
+		scrollId: scroll._id,
+		...optionalSentenceId(sentence._id),
+		sentencePosition: sentence.position,
+		sentenceSnippet: sentence.stitchedText,
+		segments: segments.map(
+			(segment): Infer<typeof sourceSegmentValidator> => ({
+				kind: segment.kind,
+				text: segment.text,
+				...(segment.gender ? { gender: segment.gender } : {}),
+				...(segment.fusionGroup !== undefined
+					? { fusionGroup: segment.fusionGroup }
+					: {}),
+			}),
+		),
+		memberSegmentIndices: [...occurrence.memberSegmentIndices],
+		origin,
+		target: sourceTargetFor(scroll, attestationId, origin),
+	};
+}
+
 /**
  * The quote every Source Context shares: the Sentence's Segments, with the
  * grammatical gender the Visitor has encountered when one is given, the
@@ -174,7 +221,7 @@ export async function projectOccurrenceSource(
 	},
 	visitorId?: string,
 ) {
-	const { attestationId, sentence, scroll } = occurrence;
+	const { sentence, scroll } = occurrence;
 	const scrollLanguage = scroll.language ?? SCROLL_TARGET_LANGUAGE;
 	const [origin, segments] = await Promise.all([
 		projectSourceOrigin(ctx, scroll),
@@ -188,26 +235,5 @@ export async function projectOccurrenceSource(
 			: loadStoredSegments(ctx, sentence._id),
 	]);
 	if (!origin) return null;
-	return {
-		scrollId: scroll._id,
-		...optionalSentenceId(sentence._id),
-		sentencePosition: sentence.position,
-		sentenceSnippet: sentence.stitchedText,
-		segments: segments.map(
-			(segment): Infer<typeof sourceSegmentValidator> => ({
-				kind: segment.kind,
-				text: segment.text,
-				...("gender" in segment && segment.gender
-					? { gender: segment.gender }
-					: {}),
-				...("fusionGroup" in segment &&
-				segment.fusionGroup !== undefined
-					? { fusionGroup: segment.fusionGroup }
-					: {}),
-			}),
-		),
-		memberSegmentIndices: [...occurrence.memberSegmentIndices],
-		origin,
-		target: sourceTargetFor(scroll, attestationId, origin),
-	};
+	return assembleOccurrenceSource(occurrence, origin, segments);
 }

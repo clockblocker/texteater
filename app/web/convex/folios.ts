@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { assertIdentifier } from "../server/identifiers";
 import { internalMutation, mutation } from "./_generated/server";
+import { isScrollVisibleToVisitor } from "./model/codex";
 import {
 	supportedTargetLanguageValidator,
 	visitorError,
@@ -35,11 +36,7 @@ export const request = mutation({
 		const id = ctx.db.normalizeId("folios", folioId);
 		const folio = id ? await ctx.db.get(id) : null;
 		const scroll = folio ? await ctx.db.get(folio.scrollId) : null;
-		if (
-			!folio ||
-			!scroll ||
-			(scroll.owner !== undefined && scroll.owner !== visitorId)
-		)
+		if (!folio || !isScrollVisibleToVisitor(scroll, visitorId))
 			throw visitorError("InvalidInput", "This text does not exist.");
 		if (!requestStartsRun(folio)) return null;
 		const limit = await consumeRateLimit(ctx, "folioRequest", visitorId);

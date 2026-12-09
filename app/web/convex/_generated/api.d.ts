@@ -100,6 +100,7 @@ import type * as model_validators from "../model/validators.js";
 import type * as model_visitorEncounters from "../model/visitorEncounters.js";
 import type * as modules_notes_breakdown from "../modules/notes/breakdown.js";
 import type * as modules_notes_featurePresentation from "../modules/notes/featurePresentation.js";
+import type * as modules_notes_noteHelpers from "../modules/notes/noteHelpers.js";
 import type * as modules_notes_pendingRelations from "../modules/notes/pendingRelations.js";
 import type * as modules_notes_projections from "../modules/notes/projections.js";
 import type * as modules_notes_readingFrame from "../modules/notes/readingFrame.js";
@@ -248,6 +249,7 @@ declare const fullApi: ApiFromModules<{
   "model/visitorEncounters": typeof model_visitorEncounters;
   "modules/notes/breakdown": typeof modules_notes_breakdown;
   "modules/notes/featurePresentation": typeof modules_notes_featurePresentation;
+  "modules/notes/noteHelpers": typeof modules_notes_noteHelpers;
   "modules/notes/pendingRelations": typeof modules_notes_pendingRelations;
   "modules/notes/projections": typeof modules_notes_projections;
   "modules/notes/readingFrame": typeof modules_notes_readingFrame;

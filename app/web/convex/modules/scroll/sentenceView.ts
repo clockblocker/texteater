@@ -70,33 +70,54 @@ export const sentenceViewValidator = v.object({
 	segments: v.array(sentenceSegmentViewValidator),
 });
 
+export type SentenceViewRequest = {
+	readonly sentence: Doc<"sentences">;
+	readonly targetLanguage?: ScrollLanguage;
+};
+
+export type SentenceProjectionCache = {
+	readonly getAttestation?: (
+		id: Id<"attestations">,
+	) => Promise<Doc<"attestations"> | null>;
+	readonly readings?: ReadonlyMap<Id<"readings">, Doc<"readings"> | null>;
+	readonly lemmas?: ReadonlyMap<Id<"lemmas">, Doc<"lemmas"> | null>;
+};
+
 /**
- * Several Sentences as a Visitor sees them in the reader, batching and
- * deduplicating Attestation -> familiarity -> Reading -> Lemma gender lookups
- * across the whole batch in parallel waves.
+ * Projects a heterogeneous batch of Sentences (potentially with different
+ * target languages) sharing segment, encounter, attestation, familiarity, and
+ * Reading -> Lemma gender lookups across the entire batch.
  */
-export async function projectSentenceViews(
+export async function projectSentenceViewBatch(
 	ctx: QueryCtx,
-	sentences: readonly Doc<"sentences">[],
+	requests: readonly SentenceViewRequest[],
 	visitorId: string,
-	scrollTargetLanguage: ScrollLanguage = SCROLL_TARGET_LANGUAGE,
+	cache?: SentenceProjectionCache,
 ) {
-	if (sentences.length === 0) return [];
-	const prepared = await Promise.all(
-		sentences.map(async (sentence) => {
-			// A Plain Sentence, unprocessed ones included, has no Segments to load
-			// or encounter, so a long plain Scroll costs one read per Sentence.
-			const plain = isPlainSentence(
-				sentence.language,
-				scrollTargetLanguage,
-			);
+	if (requests.length === 0) return [];
+	const sentenceDataCache = new Map<
+		string,
+		Promise<{
+			readonly segments: Doc<"segments">[];
+			readonly encounteredSegmentIds: Set<Id<"segments">>;
+			readonly encounteredAttestationIds: Set<Id<"attestations">>;
+		}>
+	>();
+	const loadSentenceData = (sentenceId: Id<"sentences">, plain: boolean) => {
+		const cacheKey = `${sentenceId}:${plain ? "1" : "0"}`;
+		const existing = sentenceDataCache.get(cacheKey);
+		if (existing) return existing;
+		const promise = (async () => {
 			const [segments, encounteredSegmentIds] = plain
-				? [[], new Set<Id<"segments">>()]
+				? ([
+						[] as Doc<"segments">[],
+						new Set<Id<"segments">>(),
+					] as const)
 				: await Promise.all([
-						loadStoredSegments(ctx, sentence._id),
+						loadStoredSegments(ctx, sentenceId),
 						loadEncounteredSegmentIds(ctx, {
 							visitorId,
-							sentenceId: sentence._id,
+							sentenceId,
 						}),
 					]);
 			const encounteredAttestationIds = new Set<Id<"attestations">>();
@@ -108,12 +129,25 @@ export async function projectSentenceViews(
 				}
 			}
 			return {
-				sentence,
-				plain,
 				segments,
 				encounteredSegmentIds,
 				encounteredAttestationIds,
 			};
+		})();
+		sentenceDataCache.set(cacheKey, promise);
+		return promise;
+	};
+
+	const prepared = await Promise.all(
+		requests.map(async ({ sentence, targetLanguage }) => {
+			// A Plain Sentence, unprocessed ones included, has no Segments to load
+			// or encounter, so a long plain Scroll costs one read per Sentence.
+			const plain = isPlainSentence(
+				sentence.language,
+				targetLanguage ?? SCROLL_TARGET_LANGUAGE,
+			);
+			const data = await loadSentenceData(sentence._id, plain);
+			return { sentence, plain, ...data };
 		}),
 	);
 
@@ -128,10 +162,12 @@ export async function projectSentenceViews(
 			),
 		),
 	];
+	const getAttestation =
+		cache?.getAttestation ?? ((id: Id<"attestations">) => ctx.db.get(id));
 	const attestationsById = new Map(
 		await Promise.all(
 			allAttestationIds.map(
-				async (id) => [id, await ctx.db.get(id)] as const,
+				async (id) => [id, await getAttestation(id)] as const,
 			),
 		),
 	);
@@ -142,9 +178,11 @@ export async function projectSentenceViews(
 		attestationsById,
 		prepared,
 	);
-	const genderByReadingId = await loadGenderByReadingId(ctx, [
-		...familiarReadingIds,
-	]);
+	const genderByReadingId = await loadGenderByReadingId(
+		ctx,
+		[...familiarReadingIds],
+		cache,
+	);
 
 	return prepared.map(
 		({
@@ -181,6 +219,27 @@ export async function projectSentenceViews(
 				),
 			};
 		},
+	);
+}
+
+/**
+ * Several Sentences as a Visitor sees them in the reader, batching and
+ * deduplicating Attestation -> familiarity -> Reading -> Lemma gender lookups
+ * across the whole batch in parallel waves.
+ */
+export async function projectSentenceViews(
+	ctx: QueryCtx,
+	sentences: readonly Doc<"sentences">[],
+	visitorId: string,
+	scrollTargetLanguage: ScrollLanguage = SCROLL_TARGET_LANGUAGE,
+) {
+	return projectSentenceViewBatch(
+		ctx,
+		sentences.map((sentence) => ({
+			sentence,
+			targetLanguage: scrollTargetLanguage,
+		})),
+		visitorId,
 	);
 }
 
@@ -241,12 +300,16 @@ async function loadFamiliarReadingIds(
 async function loadGenderByReadingId(
 	ctx: QueryCtx,
 	metReadingIds: readonly Id<"readings">[],
+	cache?: SentenceProjectionCache,
 ): Promise<Map<Id<"readings">, GrammaticalGender | undefined>> {
 	const readingsById = new Map(
 		await Promise.all(
-			metReadingIds.map(
-				async (id) => [id, await ctx.db.get(id)] as const,
-			),
+			metReadingIds.map(async (id) => {
+				const doc = cache?.readings?.has(id)
+					? (cache.readings.get(id) ?? null)
+					: await ctx.db.get(id);
+				return [id, doc] as const;
+			}),
 		),
 	);
 	const uniqueLemmaIds = [
@@ -258,9 +321,12 @@ async function loadGenderByReadingId(
 	];
 	const lemmasById = new Map(
 		await Promise.all(
-			uniqueLemmaIds.map(
-				async (id) => [id, await ctx.db.get(id)] as const,
-			),
+			uniqueLemmaIds.map(async (id) => {
+				const doc = cache?.lemmas?.has(id)
+					? (cache.lemmas.get(id) ?? null)
+					: await ctx.db.get(id);
+				return [id, doc] as const;
+			}),
 		),
 	);
 	return new Map(

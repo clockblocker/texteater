@@ -8,7 +8,10 @@ import {
 	readingIdentityKey,
 } from "../../../server/linguisticIdentity";
 import type { ReflexiveSlot } from "../../../shared/reflexive-slot";
-import { isSupportedTargetLanguage } from "../../../shared/supported-target-language";
+import {
+	isSupportedTargetLanguage,
+	type SupportedTargetLanguage,
+} from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { convexAuthoredCatalogPort } from "../../model/authoredCatalog";
@@ -19,6 +22,10 @@ import {
 	warnMalformedStoredRow,
 } from "../../model/shadows";
 import { semanticRelationValidator } from "../../model/validators";
+import {
+	createReadingOwnerLoader,
+	type ReadingOwnerLoader,
+} from "./noteHelpers";
 import { projectReadingValue } from "./projections";
 import {
 	reflexiveSlotValidator,
@@ -28,6 +35,7 @@ import {
 	loadTargetedRelationProjections,
 	MAX_RELATIONS_PER_NOTE,
 	parseStoredLemma,
+	type RelationProjectionOptions,
 } from "./relationNeighborhood";
 import { unitReadingEmojiDescription } from "./unitReadingFamilies";
 
@@ -87,6 +95,7 @@ export async function loadRelationProjections(
 	ctx: QueryCtx,
 	readingOrId: Doc<"readings"> | Id<"readings">,
 	sourceLemma?: Doc<"lemmas">,
+	options?: RelationProjectionOptions,
 ) {
 	const source =
 		typeof readingOrId === "string"
@@ -102,6 +111,7 @@ export async function loadRelationProjections(
 		ctx,
 		source,
 		sourceLemma,
+		options,
 	);
 	const truncated =
 		loaded.truncated || loaded.projections.length > MAX_RELATIONS_PER_NOTE;
@@ -122,9 +132,11 @@ export async function loadRelationProjections(
 		: {};
 	for (const projection of projections) {
 		if (projection.targetKind === "reading") {
-			const targetDoc = loaded.readingsByKey.get(
-				readingIdentityKey(projection.targetReading),
-			);
+			const targetDoc =
+				loaded.readingDocsByUnit.get(projection.targetReading) ??
+				loaded.readingsByKey.get(
+					readingIdentityKey(projection.targetReading),
+				);
 			if (!targetDoc || knowledge.targetKind !== "reading") continue;
 			resolved.push({
 				relation: projection.relation,
@@ -146,11 +158,10 @@ export async function loadRelationProjections(
 			else knowledge[projection.relation] = [projection.targetReading];
 			continue;
 		}
-		const targetDoc = loaded.lemmasByKey.get(
-			lemmaIdentityKey(projection.targetLemma),
-		);
+		const targetDoc =
+			loaded.lemmaDocsByValue.get(projection.targetLemma) ??
+			loaded.lemmasByKey.get(lemmaIdentityKey(projection.targetLemma));
 		if (!targetDoc || knowledge.targetKind === "reading") continue;
-		const target = parseStoredLemma(targetDoc);
 		resolved.push({
 			relation: projection.relation,
 			targetCanonicalForm: targetDoc.canonicalForm,
@@ -162,8 +173,8 @@ export async function loadRelationProjections(
 			},
 		});
 		const bucket = knowledge[projection.relation];
-		if (bucket) bucket.push(target);
-		else knowledge[projection.relation] = [target];
+		if (bucket) bucket.push(projection.targetLemma);
+		else knowledge[projection.relation] = [projection.targetLemma];
 	}
 	return { knowledge, resolved, truncated };
 }
@@ -259,11 +270,12 @@ export async function loadSourceLinks(
 	sourceLemma: Doc<"lemmas">,
 	stored: Dumrel.Source | undefined,
 	loadedStructuralReferences?: readonly LoadedStructuralShadowReference[],
+	sourceReading?: Dumling.Reading<SupportedTargetLanguage>,
 ): Promise<Infer<typeof sourceLinkValidator>[]> {
 	if (!stored) return [];
 	const projected = projectSources([
 		{
-			reading: projectReadingValue(source, sourceLemma),
+			reading: sourceReading ?? projectReadingValue(source, sourceLemma),
 			knowledge: { source: stored },
 		},
 	]);
@@ -317,6 +329,7 @@ export const participialAdjectiveValidator = v.object({
 export async function loadParticipialAdjectives(
 	ctx: QueryCtx,
 	verb: Doc<"lemmas">,
+	ownerLoader?: ReadingOwnerLoader,
 ): Promise<Infer<typeof participialAdjectiveValidator>[]> {
 	if (
 		!isSupportedTargetLanguage(verb.language) ||
@@ -330,36 +343,19 @@ export async function loadParticipialAdjectives(
 			q.eq("sourceLemmaKey", verb.lemmaKey),
 		)
 		.take(MAX_PARTICIPIAL_ADJECTIVES_PER_NOTE);
-	const loadedReadings = await Promise.all(
-		rows.map((row) =>
-			ctx.db
-				.query("readings")
-				.withIndex("by_reading_key", (q) =>
-					q.eq("readingKey", row.ownerReadingKey),
-				)
-				.unique(),
-		),
-	);
-	const uniqueLemmaIds = [
-		...new Set(
-			loadedReadings.flatMap((reading) =>
-				reading ? [reading.lemmaId] : [],
-			),
-		),
-	];
-	const lemmasById = new Map(
-		await Promise.all(
-			uniqueLemmaIds.map(
-				async (lemmaId) =>
-					[lemmaId, await ctx.db.get(lemmaId)] as const,
-			),
-		),
+	if (rows.length === 0) return [];
+	const loader = ownerLoader ?? createReadingOwnerLoader(ctx);
+	for (const row of rows) loader.seedKnowledge(row.ownerReadingKey, row);
+	const owners = await loader.loadMany(
+		rows.map((row) => row.ownerReadingKey),
+		{ includeKnowledge: false },
 	);
 	const entries: Dumrel.ReadingWithKnowledge[] = [];
 	const readings = new Map<string, Doc<"readings">>();
-	for (const [index, row] of rows.entries()) {
-		const reading = loadedReadings[index];
-		const lemma = reading ? lemmasById.get(reading.lemmaId) : null;
+	for (const row of rows) {
+		const owner = owners.get(row.ownerReadingKey);
+		const reading = owner?.reading ?? null;
+		const lemma = owner?.lemma ?? null;
 		if (!reading || !lemma || !isSupportedTargetLanguage(lemma.language))
 			continue;
 		const value = projectReadingValue(reading, lemma);
@@ -410,6 +406,7 @@ export async function loadGrammaticalAlternatives(
 	ctx: QueryCtx,
 	readingOrId: Doc<"readings"> | Id<"readings">,
 	loadedLemma?: Doc<"lemmas">,
+	parsedLemma?: Dumling.Lemma<SupportedTargetLanguage>,
 ): Promise<GrammaticalAlternative[]> {
 	let lemmaDoc = loadedLemma ?? null;
 	if (!lemmaDoc) {
@@ -423,7 +420,7 @@ export async function loadGrammaticalAlternatives(
 	if (!lemmaDoc || !isSupportedTargetLanguage(lemmaDoc.language)) return [];
 	const alternatives = await convexAuthoredCatalogPort(
 		ctx,
-	).reviewedAlternativeSummaries(parseStoredLemma(lemmaDoc));
+	).reviewedAlternativeSummaries(parsedLemma ?? parseStoredLemma(lemmaDoc));
 	return [...alternatives];
 }
 

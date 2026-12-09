@@ -1,5 +1,6 @@
 import { type Infer, v } from "convex/values";
 import { checkIfGrundform } from "dumcorpus/runtime";
+import type * as Dumling from "dumling/types";
 import { attestationValencyMembers } from "../../server/attestationValencyMembers";
 import { parseUnitAs } from "../../server/operationalParsing";
 import type { AuthoredCatalogPort } from "./authoredCatalog";
@@ -67,10 +68,9 @@ export const presentedAttestationValidator = v.object({
 	fusions: v.array(presentedFusionValidator),
 });
 
-export function presentLemma(
-	value: unknown,
+function presentParsedLemma(
+	lemma: Dumling.Lemma,
 ): Infer<typeof presentedLemmaValidator> {
-	const lemma = parseUnitAs(value, "Lemma");
 	const { language, family, kind, canonicalForm, coreFeatures } = lemma;
 	return {
 		language,
@@ -81,10 +81,15 @@ export function presentLemma(
 	};
 }
 
-export function presentSurface(
+export function presentLemma(
 	value: unknown,
+): Infer<typeof presentedLemmaValidator> {
+	return presentParsedLemma(parseUnitAs(value, "Lemma"));
+}
+
+function presentParsedSurface(
+	surface: Dumling.Surface,
 ): Infer<typeof presentedSurfaceValidator> {
-	const surface = parseUnitAs(value, "Surface");
 	const assessment = checkIfGrundform(surface);
 	return {
 		language: surface.language,
@@ -98,17 +103,22 @@ export function presentSurface(
 			"inflectionalFeatures" in surface
 				? (surface.inflectionalFeatures ?? {})
 				: {},
-		lemma: presentLemma(surface.lemma),
+		lemma: presentParsedLemma(surface.lemma),
 	};
+}
+
+export function presentSurface(
+	value: unknown,
+): Infer<typeof presentedSurfaceValidator> {
+	return presentParsedSurface(parseUnitAs(value, "Surface"));
 }
 
 type FusionOneLinerPort = Pick<AuthoredCatalogPort, "fusionOneLiner">;
 
-export async function presentAttestation(
-	value: unknown,
+export async function presentParsedAttestation(
+	attestation: Dumling.Attestation,
 	catalog: FusionOneLinerPort,
 ): Promise<Infer<typeof presentedAttestationValidator>> {
-	const attestation = parseUnitAs(value, "Attestation");
 	return {
 		members: attestation.members.map((member) =>
 			member.orthography === "Fused"
@@ -125,9 +135,16 @@ export async function presentAttestation(
 		),
 		valencyMembers: attestationValencyMembers(attestation),
 		realizationCoverage: attestation.realizationCoverage,
-		surface: presentSurface(attestation.surface),
+		surface: presentParsedSurface(attestation.surface),
 		fusions: await reachedFusions(attestation, catalog),
 	};
+}
+
+export async function presentAttestation(
+	value: unknown,
+	catalog: FusionOneLinerPort,
+): Promise<Infer<typeof presentedAttestationValidator>> {
+	return presentParsedAttestation(parseUnitAs(value, "Attestation"), catalog);
 }
 
 type Fusion = Infer<typeof fusionValidator>;

@@ -69,7 +69,7 @@ export function reconcileReadingBlockLayout(
 	layout: SerializedReadingBlockLayout,
 	available: readonly ReadingBlockKind[] = DEFAULT_DE_READING_LANGUAGE_LAYOUT.order,
 	preferredOrder: readonly ReadingBlockKind[] = available,
-): SerializedReadingBlockLayout {
+): { order: ReadingBlockKind[]; hidden: ReadingBlockKind[] } {
 	return reconcileSerializedBlockLayout(layout, available, preferredOrder);
 }
 

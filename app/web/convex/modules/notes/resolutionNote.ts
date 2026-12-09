@@ -15,10 +15,7 @@ import { scrollTitle } from "../../../shared/scroll-title";
 import { isSupportedTargetLanguage } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
-import {
-	loadCompleteOccurrenceMembers,
-	surfaceValue,
-} from "../../model/occurrenceAttestations";
+import { surfaceValue } from "../../model/occurrenceAttestations";
 import { presentSurface } from "../../model/presentedDumling";
 import {
 	activeResolutionActivityValidator,
@@ -165,15 +162,38 @@ export async function loadResolutionNote(
 		.withIndex("by_request_id", (q) => q.eq("requestId", requestId))
 		.unique();
 	if (!session) return null;
+	const completeAttestationId =
+		session.lifecycle.state === "Terminal" &&
+		session.lifecycle.outcome === "Complete"
+			? session.attestationId
+			: undefined;
 	// The route is read from the rows, so a re-segmented Sentence (#861)
 	// shows the clicked Segment where it stands now.
-	const [sentence, clicked, segments] = await Promise.all([
+	const [sentence, segments, preloadedAttestation] = await Promise.all([
 		ctx.db.get(session.sentenceId),
-		ctx.db.get(session.segmentId),
 		loadStoredSegments(ctx, session.sentenceId),
+		completeAttestationId
+			? ctx.db.get(completeAttestationId)
+			: Promise.resolve(null),
 	]);
+	const clicked = segments.find(
+		(segment) => segment._id === session.segmentId,
+	);
 	if (!sentence || !clicked) return null;
-	const scroll = await ctx.db.get(sentence.scrollId);
+	const committedMembers = session.attestationId
+		? segments.filter(
+				(segment) =>
+					segment.attestationMembership?.attestationId ===
+					session.attestationId,
+			)
+		: [];
+	const [scroll, lifecycle] = await Promise.all([
+		ctx.db.get(sentence.scrollId),
+		resolutionNoteLifecycle(ctx, session, {
+			attestation: preloadedAttestation,
+			members: committedMembers,
+		}),
+	]);
 	const route = {
 		scrollId: sentence.scrollId,
 		sentenceId: sentence._id,
@@ -185,12 +205,13 @@ export async function loadResolutionNote(
 	return {
 		kind: "ResolutionNote",
 		target: { kind: "Resolution", requestId },
-		lifecycle: await resolutionNoteLifecycle(ctx, session),
+		lifecycle,
 		route,
-		source: await resolutionSource(ctx, {
+		source: resolutionSource({
 			session,
 			clicked,
 			segments,
+			committedMembers,
 			unit,
 			scrollTitle: scrollTitle(
 				scroll ?? { sourceText: sentence.stitchedText },
@@ -217,30 +238,26 @@ export async function loadResolutionNote(
  * Grammar chose while the run is pending, and before that the clicked
  * Segment's stored unit, or the clicked Segment alone without one.
  */
-async function resolutionSource(
-	ctx: QueryCtx,
-	{
-		session,
-		clicked,
-		segments,
-		unit,
-		scrollTitle,
-	}: {
-		readonly session: ResolutionSession;
-		readonly clicked: Doc<"segments">;
-		readonly segments: readonly Doc<"segments">[];
-		readonly unit: StoredUnit | undefined;
-		readonly scrollTitle: string;
-	},
-): Promise<ResolutionSource> {
-	const committed = session.attestationId
-		? await loadCompleteOccurrenceMembers(ctx, session.attestationId)
-		: null;
+function resolutionSource({
+	session,
+	clicked,
+	segments,
+	committedMembers,
+	unit,
+	scrollTitle,
+}: {
+	readonly session: ResolutionSession;
+	readonly clicked: Doc<"segments">;
+	readonly segments: readonly Doc<"segments">[];
+	readonly committedMembers: readonly Doc<"segments">[];
+	readonly unit: StoredUnit | undefined;
+	readonly scrollTitle: string;
+}): ResolutionSource {
 	const encounterMembers =
 		session.grammaticalCheckpoint?.encounter.target.memberSegmentIndices;
 	let memberSegmentIndices = unit ? [...unit.segments] : [clicked.index];
-	if (committed) {
-		memberSegmentIndices = committed.memberSegmentIndices;
+	if (committedMembers.length > 0) {
+		memberSegmentIndices = committedMembers.map(({ index }) => index);
 	} else if (encounterMembers) {
 		// Encounter indices are stored indices: both hold a fused word's pieces.
 		memberSegmentIndices = [...encounterMembers];
@@ -255,6 +272,10 @@ async function resolutionSource(
 async function resolutionNoteLifecycle(
 	ctx: QueryCtx,
 	session: ResolutionSession,
+	preloaded?: {
+		readonly attestation?: Doc<"attestations"> | null;
+		readonly members?: readonly Doc<"segments">[];
+	},
 ): Promise<ResolutionNoteLifecycle> {
 	const { lifecycle } = session;
 	if (lifecycle.state === "Active") return lifecycle;
@@ -265,7 +286,11 @@ async function resolutionNoteLifecycle(
 				throw new Error(
 					"A complete Resolution Session must name its Reading and Attestation.",
 				);
-			const canonical = await loadCanonicalOccurrence(ctx, attestationId);
+			const canonical = await loadCanonicalOccurrence(
+				ctx,
+				attestationId,
+				preloaded,
+			);
 			return {
 				state: "Terminal",
 				progress: "Committing",
@@ -304,8 +329,15 @@ async function resolutionNoteLifecycle(
 export async function loadCanonicalOccurrence(
 	ctx: QueryCtx,
 	attestationId: Id<"attestations">,
+	preloaded?: {
+		readonly attestation?: Doc<"attestations"> | null;
+		readonly members?: readonly Doc<"segments">[];
+	},
 ): Promise<Infer<typeof canonicalOccurrenceValidator> | null> {
-	const attestation = await ctx.db.get(attestationId);
+	const attestation =
+		preloaded?.attestation !== undefined
+			? preloaded.attestation
+			: await ctx.db.get(attestationId);
 	if (!attestation) return null;
 	const [reading, surface] = await Promise.all([
 		ctx.db.get(attestation.readingId),
@@ -320,12 +352,17 @@ export async function loadCanonicalOccurrence(
 		return null;
 	const [lemma, members, readings] = await Promise.all([
 		ctx.db.get(reading.lemmaId),
-		ctx.db
-			.query("segments")
-			.withIndex("by_attestation_id", (q) =>
-				q.eq("attestationMembership.attestationId", attestationId),
-			)
-			.take(2),
+		preloaded?.members !== undefined
+			? Promise.resolve(preloaded.members)
+			: ctx.db
+					.query("segments")
+					.withIndex("by_attestation_id", (q) =>
+						q.eq(
+							"attestationMembership.attestationId",
+							attestationId,
+						),
+					)
+					.take(2),
 		ctx.db
 			.query("readings")
 			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", reading.lemmaId))

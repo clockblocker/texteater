@@ -8,7 +8,7 @@ export function reconcileSerializedBlockLayout<B extends string>(
 	layout: SerializedBlockLayout<B>,
 	available: readonly B[],
 	preferredOrder: readonly B[],
-): SerializedBlockLayout<B> {
+): { order: B[]; hidden: B[] } {
 	const supported = new Set(available);
 	const seen = new Set<B>();
 	const order: B[] = [];

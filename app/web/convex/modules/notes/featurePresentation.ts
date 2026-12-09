@@ -1,5 +1,6 @@
 import { v } from "convex/values";
 import { featureValueText } from "../../../shared/feature-values";
+import { collatorFor } from "./noteHelpers";
 
 export const featureProjectionValidator = v.object({
 	name: v.string(),
@@ -18,8 +19,9 @@ export function projectFeaturesForPresentation(
 	if (value === null || typeof value !== "object" || Array.isArray(value)) {
 		return [];
 	}
+	const collator = collatorFor();
 	return Object.entries(value)
-		.sort(([left], [right]) => left.localeCompare(right))
+		.sort(([left], [right]) => collator.compare(left, right))
 		.map(([name, member]) => ({
 			name,
 			// Printed as Notes print it (`Masc/Neut`); `—` for no value.

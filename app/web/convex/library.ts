@@ -60,38 +60,59 @@ const SHELF_SUBMISSION_KEY_UPPER_BOUND = `${SHELF_SUBMISSION_KEY_PREFIX.slice(0,
 
 async function sectionLanguage(
 	ctx: QueryCtx,
-	section: Doc<"sections">,
-	depth = 0,
-	visited: Set<Id<"sections">> = new Set(),
+	root: Doc<"sections">,
 ): Promise<Doc<"sections">["language"]> {
-	if (section.language) return section.language;
-	if (
-		depth >= MAX_SECTION_LANGUAGE_DEPTH ||
-		visited.size >= MAX_SECTION_LANGUAGE_VISITS ||
-		visited.has(section._id)
+	if (root.language) return root.language;
+	const visited = new Set<Id<"sections">>([root._id]);
+	let frontier: Doc<"sections">[] = [root];
+	for (
+		let depth = 0;
+		depth < MAX_SECTION_LANGUAGE_DEPTH && frontier.length > 0;
+		depth += 1
 	) {
-		return undefined;
-	}
-	visited.add(section._id);
-	const firstScroll = await ctx.db
-		.query("scrolls")
-		.withIndex("by_placement", (q) =>
-			q.eq("placement.sectionId", section._id),
-		)
-		.first();
-	if (firstScroll?.language) return firstScroll.language;
-	const remaining = MAX_SECTION_LANGUAGE_VISITS - visited.size;
-	if (remaining <= 0) return undefined;
-	const childSections = await ctx.db
-		.query("sections")
-		.withIndex("by_placement", (q) =>
-			q.eq("placement.sectionId", section._id),
-		)
-		.take(remaining);
-	for (const child of childSections) {
-		const found = await sectionLanguage(ctx, child, depth + 1, visited);
-		if (found) return found;
-		if (visited.size >= MAX_SECTION_LANGUAGE_VISITS) break;
+		const canDescend =
+			depth + 1 < MAX_SECTION_LANGUAGE_DEPTH &&
+			visited.size < MAX_SECTION_LANGUAGE_VISITS;
+		const remaining = MAX_SECTION_LANGUAGE_VISITS - visited.size;
+		const level = await Promise.all(
+			frontier.map(async (section) => {
+				const [firstScroll, childSections] = await Promise.all([
+					ctx.db
+						.query("scrolls")
+						.withIndex("by_placement", (q) =>
+							q.eq("placement.sectionId", section._id),
+						)
+						.first(),
+					canDescend
+						? ctx.db
+								.query("sections")
+								.withIndex("by_placement", (q) =>
+									q.eq("placement.sectionId", section._id),
+								)
+								.take(remaining)
+						: Promise.resolve([] as Doc<"sections">[]),
+				]);
+				return { firstScroll, childSections };
+			}),
+		);
+		for (const { firstScroll } of level) {
+			if (firstScroll?.language) return firstScroll.language;
+		}
+		const nextFrontier: Doc<"sections">[] = [];
+		for (const { childSections } of level) {
+			for (const child of childSections) {
+				if (child.language) return child.language;
+				if (
+					visited.has(child._id) ||
+					visited.size >= MAX_SECTION_LANGUAGE_VISITS
+				) {
+					continue;
+				}
+				visited.add(child._id);
+				nextFrontier.push(child);
+			}
+		}
+		frontier = nextFrontier;
 	}
 	return undefined;
 }
@@ -148,12 +169,8 @@ async function sectionsDownTo(
 	scroll: Doc<"scrolls">,
 	below: Id<"sections"> | null,
 ) {
-	const chain = await sectionsAbove(ctx, scroll.placement);
-	const end = below
-		? chain.findIndex((section) => section._id === below)
-		: chain.length;
+	const chain = await sectionsAbove(ctx, scroll.placement, below);
 	return chain
-		.slice(0, end === -1 ? chain.length : end)
 		.reverse()
 		.map((section) => ({ sectionId: section._id, title: section.title }));
 }
@@ -311,10 +328,25 @@ export const title = query({
 	},
 });
 
+/** Next Codex sibling with `placement.order > 0` after `index`, or null. */
+function nextSiblingAfterOrderZero(
+	items: readonly CodexItem[],
+	index: number,
+): CodexItem | null {
+	for (let cursor = index + 1; cursor < items.length; cursor += 1) {
+		const candidate = items[cursor];
+		if (candidate && (candidate.doc.placement?.order ?? 0) > 0) {
+			return candidate;
+		}
+	}
+	return null;
+}
+
 /** Finds the first leaf Scroll inside `rootSectionId` in Codex order (for Start / Read again CTA). */
 async function firstScrollInSection(
 	ctx: QueryCtx,
 	rootSectionId: Id<"sections">,
+	rootItems?: readonly CodexItem[],
 ): Promise<Doc<"scrolls"> | null> {
 	let currentSectionId: Id<"sections"> | null = rootSectionId;
 	const visited = new Set<Id<"sections">>();
@@ -325,7 +357,10 @@ async function firstScrollInSection(
 	) {
 		if (visited.has(currentSectionId)) break;
 		visited.add(currentSectionId);
-		const children = await codexItems(ctx, currentSectionId, 16);
+		const children: readonly CodexItem[] =
+			depth === 0 && rootItems !== undefined
+				? rootItems
+				: await codexItems(ctx, currentSectionId, 16);
 		let nextSection: Id<"sections"> | null = null;
 		for (const child of children) {
 			if (child.kind === "Scroll") return child.doc;
@@ -367,26 +402,45 @@ export const codex = query({
 			findSectionProgress(ctx, visitorId, section._id),
 		]);
 		const status = sectionStatusFromProgress(section, progress);
-		const loadLastRead = async () => {
-			const last = progress
-				? await ctx.db.get(progress.lastScrollId)
-				: null;
-			if (!last) return null;
-			const [lastTitle, sections] = await Promise.all([
-				scrollLabel(ctx, last),
-				sectionsDownTo(ctx, last, section._id),
+		const itemIndexByScrollId = new Map<Id<"scrolls">, number>();
+		for (const [index, item] of items.entries()) {
+			if (item.kind === "Scroll")
+				itemIndexByScrollId.set(item.doc._id, index);
+		}
+		const projectPlace = async (scroll: Doc<"scrolls">) => {
+			const directIndex = itemIndexByScrollId.get(scroll._id);
+			if (directIndex !== undefined) {
+				const nextSibling =
+					scroll.placement?.order === 0
+						? nextSiblingAfterOrderZero(items, directIndex)
+						: undefined;
+				return {
+					scrollId: scroll._id,
+					title: await scrollLabel(ctx, scroll, nextSibling),
+					sections: [],
+				};
+			}
+			const [title, sections] = await Promise.all([
+				scrollLabel(ctx, scroll),
+				sectionsDownTo(ctx, scroll, section._id),
 			]);
-			return { scrollId: last._id, title: lastTitle, sections };
+			return { scrollId: scroll._id, title, sections };
+		};
+		const loadLastRead = async () => {
+			if (!progress) return null;
+			const directIndex = itemIndexByScrollId.get(progress.lastScrollId);
+			const directItem =
+				directIndex !== undefined ? items[directIndex] : undefined;
+			const last =
+				directItem?.kind === "Scroll"
+					? directItem.doc
+					: await ctx.db.get(progress.lastScrollId);
+			return last ? projectPlace(last) : null;
 		};
 		const loadFirstScroll = async () => {
 			if (progress && status !== "Done") return null;
-			const first = await firstScrollInSection(ctx, section._id);
-			if (!first) return null;
-			const [firstTitle, sections] = await Promise.all([
-				scrollLabel(ctx, first),
-				sectionsDownTo(ctx, first, section._id),
-			]);
-			return { scrollId: first._id, title: firstTitle, sections };
+			const first = await firstScrollInSection(ctx, section._id, items);
+			return first ? projectPlace(first) : null;
 		};
 		const [lastRead, firstScroll, entries] = await Promise.all([
 			loadLastRead(),
@@ -396,13 +450,7 @@ export const codex = query({
 					const nextSibling =
 						item.kind === "Scroll" &&
 						item.doc.placement?.order === 0
-							? (items
-									.slice(index + 1)
-									.find(
-										(candidate) =>
-											(candidate.doc.placement?.order ??
-												0) > 0,
-									) ?? null)
+							? nextSiblingAfterOrderZero(items, index)
 							: undefined;
 					return projectItem(ctx, visitorId, item, nextSibling);
 				}),
@@ -473,13 +521,8 @@ async function visitorScroll(
 	scrollIdValue: string,
 	visitorId: string,
 ) {
-	const scrollId = ctx.db.normalizeId("scrolls", scrollIdValue);
-	const scroll = scrollId ? await ctx.db.get(scrollId) : null;
-	if (
-		!scroll ||
-		scroll.origin ||
-		(scroll.owner !== undefined && scroll.owner !== visitorId)
-	)
+	const scroll = await readableScroll(ctx, scrollIdValue, visitorId);
+	if (!scroll || scroll.origin)
 		throw visitorError("InvalidInput", "This text does not exist.");
 	return scroll;
 }

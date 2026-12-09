@@ -145,7 +145,9 @@ export async function advanceMemberEncounters(
 		input.readingId,
 	);
 	let budget = ENCOUNTER_ADVANCE_BATCH;
-	for (const segmentId of input.segmentIds) {
+	for (let index = 0; index < input.segmentIds.length; index += 1) {
+		const segmentId = input.segmentIds[index];
+		if (!segmentId) continue;
 		const unadvanced = await ctx.db
 			.query("visitorEncounters")
 			.withIndex("by_segment_id_and_attestation_id", (q) =>
@@ -163,7 +165,7 @@ export async function advanceMemberEncounters(
 				0,
 				internal.visitorEncounters.advanceMemberEncounters,
 				{
-					segmentIds: [...input.segmentIds],
+					segmentIds: input.segmentIds.slice(index),
 					attestationId: input.attestationId,
 				},
 			);

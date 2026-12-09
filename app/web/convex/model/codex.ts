@@ -33,20 +33,36 @@ const titleCollator = new Intl.Collator(undefined, {
 	numeric: true,
 	sensitivity: "base",
 });
+const defaultCollator = new Intl.Collator();
+
+/** Whether a Visitor may read `scroll`: shared, or their own private one. */
+export function isScrollVisibleToVisitor(
+	scroll: Doc<"scrolls"> | null,
+	visitorId: string,
+): scroll is Doc<"scrolls"> {
+	return (
+		scroll !== null &&
+		(scroll.owner === undefined || scroll.owner === visitorId)
+	);
+}
 
 /** Titles in reading order: "Kapitel 2" before "Kapitel 10". */
 export function compareTitles(left: string, right: string): number {
-	return titleCollator.compare(left, right) || left.localeCompare(right);
+	return (
+		titleCollator.compare(left, right) ||
+		defaultCollator.compare(left, right)
+	);
 }
 
-/** The Sections above a placement, nearest first. */
+/** The Sections above a placement, nearest first, stopping before `stopBefore`. */
 export async function sectionsAbove(
 	ctx: QueryCtx,
 	placement: CodexPlacement | undefined,
+	stopBefore?: Id<"sections"> | null,
 ): Promise<Doc<"sections">[]> {
 	const chain: Doc<"sections">[] = [];
 	let sectionId = placement?.sectionId;
-	while (sectionId) {
+	while (sectionId && sectionId !== stopBefore) {
 		if (chain.length >= MAX_SECTION_DEPTH)
 			throw new Error("Sections nest deeper than a Codex allows.");
 		const section = await ctx.db.get(sectionId);
@@ -291,19 +307,14 @@ type OpenedProgress = {
 	}[];
 };
 
-/**
- * A Visitor opened a Scroll: it is in progress unless already done, and
- * each Section above it remembers it as the last Scroll read there.
- */
-export async function recordOpened(
+async function ensureOpened(
 	ctx: MutationCtx,
 	visitorId: string,
 	scroll: Doc<"scrolls">,
+	existingScroll: Doc<"scrollProgress"> | null,
+	initialPosition: number,
 ): Promise<OpenedProgress> {
-	const [existingScroll, ancestors] = await Promise.all([
-		findScrollProgress(ctx, visitorId, scroll._id),
-		sectionsAbove(ctx, scroll.placement),
-	]);
+	const ancestors = await sectionsAbove(ctx, scroll.placement);
 	const [scrollProgress, existingAncestors] = await Promise.all([
 		existingScroll
 			? Promise.resolve(existingScroll)
@@ -312,12 +323,12 @@ export async function recordOpened(
 						visitorId,
 						scrollId: scroll._id,
 						status: "InProgress",
-						position: 0,
+						position: initialPosition,
 					})
 					.then((_id) => ({
 						_id,
 						status: "InProgress" as const,
-						position: 0,
+						position: initialPosition,
 					})),
 		Promise.all(
 			ancestors.map((section) =>
@@ -343,6 +354,19 @@ export async function recordOpened(
 		}),
 	);
 	return { scrollProgress, ancestorProgress };
+}
+
+/**
+ * A Visitor opened a Scroll: it is in progress unless already done, and
+ * each Section above it remembers it as the last Scroll read there.
+ */
+export async function recordOpened(
+	ctx: MutationCtx,
+	visitorId: string,
+	scroll: Doc<"scrolls">,
+): Promise<OpenedProgress> {
+	const existingScroll = await findScrollProgress(ctx, visitorId, scroll._id);
+	return ensureOpened(ctx, visitorId, scroll, existingScroll, 0);
 }
 
 /** Marks a Scroll done or back in progress; the Sections above count it. */
@@ -380,7 +404,11 @@ export async function recordPosition(
 	scroll: Doc<"scrolls">,
 	position: number,
 ): Promise<void> {
-	const { scrollProgress } = await recordOpened(ctx, visitorId, scroll);
-	if (scrollProgress.position !== position)
-		await ctx.db.patch(scrollProgress._id, { position });
+	const existing = await findScrollProgress(ctx, visitorId, scroll._id);
+	if (existing) {
+		if (existing.position !== position)
+			await ctx.db.patch(existing._id, { position });
+		return;
+	}
+	await ensureOpened(ctx, visitorId, scroll, null, position);
 }

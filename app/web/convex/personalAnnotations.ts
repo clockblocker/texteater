@@ -52,14 +52,13 @@ export const update = mutation({
 	handler: async (ctx, { visitorId, readingId, text }) => {
 		assertIdentifier(visitorId, "visitorId");
 		assertPersonalAnnotation(text);
-		if (!(await ctx.db.get(readingId))) {
+		const [reading, existing] = await Promise.all([
+			ctx.db.get(readingId),
+			findPersonalAnnotation(ctx, visitorId, readingId),
+		]);
+		if (!reading) {
 			throw new Error("Reading does not exist.");
 		}
-		const existing = await findPersonalAnnotation(
-			ctx,
-			visitorId,
-			readingId,
-		);
 		if (text.trim().length === 0) {
 			if (existing) await ctx.db.delete(existing._id);
 			return "";

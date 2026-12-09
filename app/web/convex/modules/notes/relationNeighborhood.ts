@@ -10,13 +10,21 @@ import {
 import type { SupportedTargetLanguage } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
+import { memoized } from "./noteHelpers";
 import { projectReadingValue } from "./projections";
 
 export const MAX_RELATIONS_PER_NOTE = 50;
-const MAX_RELATION_NEIGHBORHOOD_READINGS = 50;
-const MAX_RELATION_NEIGHBORHOOD_EDGES = 250;
+const MAX_READINGS = 50;
+const MAX_EDGES = 250;
 
 type RelationEdge = Doc<"semanticRelationEdges">;
+type SupportedReading = Dumling.Reading<SupportedTargetLanguage>;
+type SupportedLemma = Dumling.Lemma<SupportedTargetLanguage>;
+type KnowledgeMap = Map<string, Doc<"accumulatedKnowledge"> | null>;
+type MaybeKnowledge =
+	| Promise<Doc<"accumulatedKnowledge"> | null>
+	| Doc<"accumulatedKnowledge">
+	| null;
 
 type RelationNeighborhood = {
 	readings: Map<Id<"readings">, Doc<"readings">>;
@@ -29,25 +37,22 @@ type ProjectedSemanticRelation = Extract<
 	{ success: true }
 >["value"][number];
 
-type RelationNeighborhoodLoader = ReturnType<
-	typeof createRelationNeighborhoodLoader
->;
+type NeighborhoodLoader = ReturnType<typeof createRelationNeighborhoodLoader>;
 
 type TargetedRelationProjection =
 	| {
 			relation: Dumrel.SemanticRelation;
 			targetKind: "lemma";
-			targetLemma: Dumling.Lemma<SupportedTargetLanguage>;
+			targetLemma: SupportedLemma;
 			provenance: "direct" | "inferred";
 	  }
 	| {
 			relation: Dumrel.SemanticRelation;
 			targetKind: "reading";
-			targetReading: Dumling.Reading<SupportedTargetLanguage>;
+			targetReading: SupportedReading;
 			provenance: "direct" | "inferred";
 	  };
 
-/** The stored Lemma fields its Dumling value is parsed from. */
 type StoredLemmaFields = {
 	readonly language: string;
 	readonly family: string;
@@ -56,7 +61,6 @@ type StoredLemmaFields = {
 	readonly coreFeatures: unknown;
 };
 
-/** The stored Semantic Relation edge fields a Reading's relations are built from. */
 type StoredRelationEdge<ReadingId extends string, LemmaId extends string> = {
 	readonly sourceReadingId: ReadingId;
 	readonly relation: string;
@@ -65,9 +69,7 @@ type StoredRelationEdge<ReadingId extends string, LemmaId extends string> = {
 	readonly targetReadingId?: ReadingId;
 };
 
-export function parseStoredLemma(
-	lemma: StoredLemmaFields,
-): Dumling.Lemma<SupportedTargetLanguage> {
+export function parseStoredLemma(lemma: StoredLemmaFields): SupportedLemma {
 	return parseSupportedLemma({
 		unitKind: "Lemma",
 		language: lemma.language,
@@ -78,60 +80,6 @@ export function parseStoredLemma(
 	});
 }
 
-/** A loader that loads each key once and answers repeats from its cache. */
-function memoized<Key, Value>(load: (key: Key) => Promise<Value>) {
-	const cache = new Map<Key, Promise<Value>>();
-	return (key: Key) => {
-		const known = cache.get(key);
-		if (known) return known;
-		const value = load(key);
-		cache.set(key, value);
-		return value;
-	};
-}
-
-function queryOutgoingEdges(ctx: QueryCtx, readingId: Id<"readings">) {
-	return (
-		ctx.db
-			.query("semanticRelationEdges")
-			.withIndex("by_source_reading_id_and_relation", (q) =>
-				q.eq("sourceReadingId", readingId),
-			)
-			.take(MAX_RELATIONS_PER_NOTE + 1)
-			// The index orders edges by relation first; keep insertion order.
-			.then((edges) =>
-				edges.sort((a, b) => a._creationTime - b._creationTime),
-			)
-	);
-}
-
-function queryIncomingReadingEdges(ctx: QueryCtx, readingId: Id<"readings">) {
-	return ctx.db
-		.query("semanticRelationEdges")
-		.withIndex("by_target_reading_id", (q) =>
-			q.eq("targetReadingId", readingId),
-		)
-		.take(MAX_RELATIONS_PER_NOTE + 1);
-}
-
-function queryIncomingLemmaEdges(ctx: QueryCtx, lemmaId: Id<"lemmas">) {
-	return ctx.db
-		.query("semanticRelationEdges")
-		.withIndex("by_target_lemma_id", (q) => q.eq("targetLemmaId", lemmaId))
-		.take(MAX_RELATIONS_PER_NOTE + 1);
-}
-
-function queryLemmaReadings(ctx: QueryCtx, lemmaId: Id<"lemmas">) {
-	return ctx.db
-		.query("readings")
-		.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemmaId))
-		.take(MAX_RELATION_NEIGHBORHOOD_READINGS + 1);
-}
-
-/**
- * The capped, cached loader for a Reading's relation neighbourhood. Past a cap
- * it stops adding and marks the neighbourhood truncated.
- */
 function createRelationNeighborhoodLoader(
 	ctx: QueryCtx,
 	source: Doc<"readings">,
@@ -145,11 +93,11 @@ function createRelationNeighborhoodLoader(
 			: new Map(),
 		edges: new Map(),
 	};
+	const lemmaReadingCounts = new Map<Id<"lemmas">, number>();
 
-	/** Whether the edge is in the neighbourhood; none is added past the cap. */
 	function rememberEdge(edge: RelationEdge): boolean {
 		if (neighborhood.edges.has(edge._id)) return true;
-		if (neighborhood.edges.size >= MAX_RELATION_NEIGHBORHOOD_EDGES) {
+		if (neighborhood.edges.size >= MAX_EDGES) {
 			truncated = true;
 			return false;
 		}
@@ -157,33 +105,9 @@ function createRelationNeighborhoodLoader(
 		return true;
 	}
 
-	/** The loaded Reading, or null when it is missing or past the cap. */
-	async function rememberReading(readingId: Id<"readings">) {
-		const known = neighborhood.readings.get(readingId);
-		if (known) return known;
-		if (neighborhood.readings.size >= MAX_RELATION_NEIGHBORHOOD_READINGS) {
-			truncated = true;
-			return null;
-		}
-		const reading = await ctx.db.get(readingId);
-		if (!reading) return null;
-		neighborhood.readings.set(readingId, reading);
-		return reading;
-	}
-
-	async function rememberLemma(lemmaId: Id<"lemmas">) {
-		const known = neighborhood.lemmas.get(lemmaId);
-		if (known) return known;
-		const lemma = await ctx.db.get(lemmaId);
-		if (!lemma) return null;
-		neighborhood.lemmas.set(lemmaId, lemma);
-		return lemma;
-	}
-
-	/** Whether a fetched Reading is in the neighbourhood; none is added past the cap. */
 	function admitReading(reading: Doc<"readings">): boolean {
 		if (neighborhood.readings.has(reading._id)) return true;
-		if (neighborhood.readings.size >= MAX_RELATION_NEIGHBORHOOD_READINGS) {
+		if (neighborhood.readings.size >= MAX_READINGS) {
 			truncated = true;
 			return false;
 		}
@@ -191,15 +115,52 @@ function createRelationNeighborhoodLoader(
 		return true;
 	}
 
-	const loadReadingsByLemma = memoized(async (lemmaId: Id<"lemmas">) => {
-		const rows = await queryLemmaReadings(ctx, lemmaId);
-		if (rows.length > MAX_RELATION_NEIGHBORHOOD_READINGS) truncated = true;
-		return rows
-			.slice(0, MAX_RELATION_NEIGHBORHOOD_READINGS)
-			.filter(admitReading);
+	const readingCache = new Map<
+		Id<"readings">,
+		Promise<Doc<"readings"> | null>
+	>([[source._id, Promise.resolve(source)]]);
+	const lemmaCache = new Map<Id<"lemmas">, Promise<Doc<"lemmas"> | null>>(
+		sourceLemma ? [[sourceLemma._id, Promise.resolve(sourceLemma)]] : [],
+	);
+
+	function fetchReading(readingId: Id<"readings">) {
+		let promise = readingCache.get(readingId);
+		if (promise === undefined) {
+			const known = neighborhood.readings.get(readingId);
+			promise = known ? Promise.resolve(known) : ctx.db.get(readingId);
+			readingCache.set(readingId, promise);
+		}
+		return promise;
+	}
+
+	function rememberLemma(lemmaId: Id<"lemmas">) {
+		let promise = lemmaCache.get(lemmaId);
+		if (promise === undefined) {
+			promise = ctx.db.get(lemmaId).then((lemma) => {
+				if (lemma) neighborhood.lemmas.set(lemmaId, lemma);
+				return lemma;
+			});
+			lemmaCache.set(lemmaId, promise);
+		}
+		return promise;
+	}
+
+	const fetchReadingsByLemma = memoized(async (lemmaId: Id<"lemmas">) => {
+		const rows = await ctx.db
+			.query("readings")
+			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemmaId))
+			.take(MAX_READINGS + 1);
+		lemmaReadingCounts.set(lemmaId, rows.length);
+		if (rows.length > MAX_READINGS) truncated = true;
+		const capped = rows.slice(0, MAX_READINGS);
+		for (const row of capped) {
+			if (!readingCache.has(row._id)) {
+				readingCache.set(row._id, Promise.resolve(row));
+			}
+		}
+		return capped;
 	});
 
-	/** At most one note's worth of a Reading's or Lemma's edges. */
 	function capIncident(rows: RelationEdge[]) {
 		if (rows.length <= MAX_RELATIONS_PER_NOTE) return rows;
 		truncated = true;
@@ -207,16 +168,37 @@ function createRelationNeighborhoodLoader(
 	}
 
 	const loadOutgoing = memoized((readingId: Id<"readings">) =>
-		queryOutgoingEdges(ctx, readingId).then(capIncident),
+		ctx.db
+			.query("semanticRelationEdges")
+			.withIndex("by_source_reading_id_and_relation", (q) =>
+				q.eq("sourceReadingId", readingId),
+			)
+			.take(MAX_RELATIONS_PER_NOTE + 1)
+			.then((edges) =>
+				capIncident(
+					edges.sort((a, b) => a._creationTime - b._creationTime),
+				),
+			),
 	);
 	const loadIncomingReading = memoized((readingId: Id<"readings">) =>
-		queryIncomingReadingEdges(ctx, readingId).then(capIncident),
+		ctx.db
+			.query("semanticRelationEdges")
+			.withIndex("by_target_reading_id", (q) =>
+				q.eq("targetReadingId", readingId),
+			)
+			.take(MAX_RELATIONS_PER_NOTE + 1)
+			.then(capIncident),
 	);
 	const loadIncomingLemma = memoized((lemmaId: Id<"lemmas">) =>
-		queryIncomingLemmaEdges(ctx, lemmaId).then(capIncident),
+		ctx.db
+			.query("semanticRelationEdges")
+			.withIndex("by_target_lemma_id", (q) =>
+				q.eq("targetLemmaId", lemmaId),
+			)
+			.take(MAX_RELATIONS_PER_NOTE + 1)
+			.then(capIncident),
 	);
 
-	/** The Reading's outgoing edges, then those into it and into its Lemma. */
 	async function loadIncident(reading: Doc<"readings">) {
 		const [outgoing, incomingReading, incomingLemma] = await Promise.all([
 			loadOutgoing(reading._id),
@@ -228,88 +210,145 @@ function createRelationNeighborhoodLoader(
 
 	return {
 		neighborhood,
+		lemmaReadingCounts,
 		truncated: () => truncated,
+		markTruncated: () => {
+			truncated = true;
+		},
 		rememberEdge,
-		rememberReading,
+		admitReading,
+		fetchReading,
 		rememberLemma,
-		loadReadingsByLemma,
+		fetchReadingsByLemma,
 		loadIncident,
 	};
 }
 
-/** The loaded Readings an edge targets: its Reading, or its Lemma's Readings. */
-async function targetReadings(
-	loader: RelationNeighborhoodLoader,
-	edge: RelationEdge,
-) {
-	if (edge.targetKind === "reading" || edge.targetReadingId) {
-		return edge.targetReadingId
-			? [await loader.rememberReading(edge.targetReadingId)].filter(
-					(reading): reading is Doc<"readings"> => reading !== null,
+async function resolveAdmittedEdgeTargets(
+	loader: NeighborhoodLoader,
+	edges: readonly RelationEdge[],
+	includeSources: boolean,
+): Promise<Id<"readings">[]> {
+	const [sources, targetsPerEdge] = await Promise.all([
+		includeSources
+			? Promise.all(
+					edges.map((e) => loader.fetchReading(e.sourceReadingId)),
 				)
-			: [];
-	}
-	if (!edge.targetLemmaId) return [];
-	const [, readings] = await Promise.all([
-		loader.rememberLemma(edge.targetLemmaId),
-		loader.loadReadingsByLemma(edge.targetLemmaId),
+			: Promise.resolve([] as (Doc<"readings"> | null)[]),
+		Promise.all(
+			edges.map(async (edge): Promise<readonly Doc<"readings">[]> => {
+				if (edge.targetKind === "reading" || edge.targetReadingId) {
+					if (!edge.targetReadingId) return [];
+					const target = await loader.fetchReading(
+						edge.targetReadingId,
+					);
+					return target ? [target] : [];
+				}
+				if (!edge.targetLemmaId) return [];
+				const [, readings] = await Promise.all([
+					loader.rememberLemma(edge.targetLemmaId),
+					loader.fetchReadingsByLemma(edge.targetLemmaId),
+				]);
+				return readings;
+			}),
+		),
 	]);
-	return readings;
+	const discovered: Id<"readings">[] = [];
+	for (const [index, edge] of edges.entries()) {
+		const src = sources[index];
+		if (includeSources && src) loader.admitReading(src);
+		discovered.push(edge.sourceReadingId);
+		for (const target of targetsPerEdge[index] ?? []) {
+			if (loader.admitReading(target)) discovered.push(target._id);
+		}
+	}
+	return discovered;
 }
 
 async function expandSynonymComponent(
-	loader: RelationNeighborhoodLoader,
+	loader: NeighborhoodLoader,
 	seedIds: readonly Id<"readings">[],
+	alreadyVisited?: ReadonlySet<Id<"readings">>,
 ) {
 	const component = new Set<Id<"readings">>();
-	const pending = [...seedIds];
-	while (pending.length > 0) {
-		const readingId = pending.pop();
-		if (!readingId || component.has(readingId)) continue;
-		const reading = await loader.rememberReading(readingId);
-		if (!reading) continue;
-		component.add(readingId);
-		await loader.rememberLemma(reading.lemmaId);
-		const incident = (await loader.loadIncident(reading)).filter(
-			(edge) => edge.relation === "synonym",
+	let frontier = [
+		...new Set(seedIds.filter((id) => !alreadyVisited?.has(id))),
+	];
+	while (frontier.length > 0) {
+		const fetched = await Promise.all(
+			frontier.map((readingId) => {
+				if (
+					!loader.neighborhood.readings.has(readingId) &&
+					loader.neighborhood.readings.size >= MAX_READINGS
+				) {
+					loader.markTruncated();
+					return Promise.resolve(null);
+				}
+				return loader.fetchReading(readingId);
+			}),
 		);
-		for (const edge of incident) {
-			if (!loader.rememberEdge(edge)) continue;
-			if (!component.has(edge.sourceReadingId)) {
-				pending.push(edge.sourceReadingId);
-			}
-			for (const target of await targetReadings(loader, edge)) {
-				if (!component.has(target._id)) pending.push(target._id);
+		const newlyAdded: Doc<"readings">[] = [];
+		for (const reading of fetched) {
+			if (!reading || component.has(reading._id)) continue;
+			if (!loader.admitReading(reading)) continue;
+			component.add(reading._id);
+			newlyAdded.push(reading);
+		}
+		if (newlyAdded.length === 0) break;
+		const waveIncidents = await Promise.all(
+			newlyAdded.map(async (reading) => {
+				const [, incident] = await Promise.all([
+					loader.rememberLemma(reading.lemmaId),
+					loader.loadIncident(reading),
+				]);
+				return incident.filter((edge) => edge.relation === "synonym");
+			}),
+		);
+		const admittedEdges: RelationEdge[] = [];
+		for (const edges of waveIncidents) {
+			for (const edge of edges) {
+				if (loader.rememberEdge(edge)) admittedEdges.push(edge);
 			}
 		}
+		const discovered = await resolveAdmittedEdgeTargets(
+			loader,
+			admittedEdges,
+			false,
+		);
+		frontier = [
+			...new Set(
+				discovered.filter(
+					(id) => !component.has(id) && !alreadyVisited?.has(id),
+				),
+			),
+		];
 	}
 	return component;
 }
 
-/**
- * Walks the neighbourhood: the synonym component around the source, its
- * direct targets, then their synonym components, and every loaded Reading's
- * Lemma.
- */
 async function walkRelationNeighborhood(
-	loader: RelationNeighborhoodLoader,
+	loader: NeighborhoodLoader,
 	source: Doc<"readings">,
 ) {
 	const sourceComponent = await expandSynonymComponent(loader, [source._id]);
-	const targetSeeds = new Set<Id<"readings">>();
-	for (const readingId of sourceComponent) {
-		const reading = loader.neighborhood.readings.get(readingId);
-		if (!reading) continue;
-		for (const edge of await loader.loadIncident(reading)) {
-			if (!loader.rememberEdge(edge)) continue;
-			await loader.rememberReading(edge.sourceReadingId);
-			targetSeeds.add(edge.sourceReadingId);
-			for (const target of await targetReadings(loader, edge)) {
-				targetSeeds.add(target._id);
-			}
+	const sourceReadings = [...sourceComponent]
+		.map((id) => loader.neighborhood.readings.get(id))
+		.filter((r): r is Doc<"readings"> => r !== undefined);
+	const incidents = await Promise.all(
+		sourceReadings.map((reading) => loader.loadIncident(reading)),
+	);
+	const admittedEdges: RelationEdge[] = [];
+	for (const edges of incidents) {
+		for (const edge of edges) {
+			if (loader.rememberEdge(edge)) admittedEdges.push(edge);
 		}
 	}
-	await expandSynonymComponent(loader, [...targetSeeds]);
+	const targetSeeds = await resolveAdmittedEdgeTargets(
+		loader,
+		admittedEdges,
+		true,
+	);
+	await expandSynonymComponent(loader, targetSeeds, sourceComponent);
 	await Promise.all(
 		[...loader.neighborhood.readings.values()].map((reading) =>
 			loader.rememberLemma(reading.lemmaId),
@@ -317,27 +356,20 @@ async function walkRelationNeighborhood(
 	);
 }
 
-/** The edge's target value, or undefined when the neighbourhood lacks it. */
 function relationTarget<ReadingId extends string, LemmaId extends string>(
 	edge: StoredRelationEdge<ReadingId, LemmaId>,
-	units: ReadonlyMap<ReadingId, Dumling.Reading<SupportedTargetLanguage>>,
+	units: ReadonlyMap<ReadingId, SupportedReading>,
 	lemmas: ReadonlyMap<LemmaId, StoredLemmaFields>,
-):
-	| Dumling.Reading<SupportedTargetLanguage>
-	| Dumling.Lemma<SupportedTargetLanguage>
-	| undefined {
+	parsedLemmas?: ReadonlyMap<LemmaId, SupportedLemma>,
+): SupportedReading | SupportedLemma | undefined {
 	if (edge.targetReadingId) return units.get(edge.targetReadingId);
-	const lemma = edge.targetLemmaId
-		? lemmas.get(edge.targetLemmaId)
-		: undefined;
+	if (!edge.targetLemmaId) return undefined;
+	const cached = parsedLemmas?.get(edge.targetLemmaId);
+	if (cached) return cached;
+	const lemma = lemmas.get(edge.targetLemmaId);
 	return lemma ? parseStoredLemma(lemma) : undefined;
 }
 
-/**
- * One Reading's `semanticRelations` record from the neighbourhood's edges,
- * grouped by relation in edge order. It targets Readings when the stored
- * Knowledge says so or any of its edges targets a Reading.
- */
 export function relationsOf<
 	ReadingId extends string,
 	LemmaId extends string,
@@ -345,11 +377,9 @@ export function relationsOf<
 	readonly readingId: ReadingId;
 	readonly storedTargetKind: "lemma" | "reading" | undefined;
 	readonly edges: readonly StoredRelationEdge<ReadingId, LemmaId>[];
-	readonly units: ReadonlyMap<
-		ReadingId,
-		Dumling.Reading<SupportedTargetLanguage>
-	>;
+	readonly units: ReadonlyMap<ReadingId, SupportedReading>;
 	readonly lemmas: ReadonlyMap<LemmaId, StoredLemmaFields>;
+	readonly parsedLemmas?: ReadonlyMap<LemmaId, SupportedLemma>;
 	readonly truncated: boolean;
 }): Record<string, unknown> {
 	const own = input.edges.filter(
@@ -362,9 +392,13 @@ export function relationsOf<
 		? { targetKind: "reading" }
 		: {};
 	for (const edge of own) {
-		const value = relationTarget(edge, input.units, input.lemmas);
+		const value = relationTarget(
+			edge,
+			input.units,
+			input.lemmas,
+			input.parsedLemmas,
+		);
 		if (!value) {
-			// A truncated neighbourhood may hold an edge without its target.
 			if (input.truncated) continue;
 			throw new Error("Relation neighborhood has a missing target.");
 		}
@@ -386,44 +420,49 @@ function storedSemanticRelationTargetKind(
 		: undefined;
 }
 
-/** Each loaded Reading with the Semantic Relations its gathered edges give it. */
 async function loadRelationEntries(
 	ctx: QueryCtx,
 	neighborhood: RelationNeighborhood,
-	units: ReadonlyMap<
-		Id<"readings">,
-		Dumling.Reading<SupportedTargetLanguage>
-	>,
+	units: ReadonlyMap<Id<"readings">, SupportedReading>,
+	parsedLemmas: ReadonlyMap<Id<"lemmas">, SupportedLemma>,
 	truncated: boolean,
+	sourceId: Id<"readings">,
+	sourceKnowledge?: MaybeKnowledge,
 ): Promise<{
 	entries: Dumrel.ReadingWithKnowledge[];
-	accumulatedKnowledge: Map<string, Doc<"accumulatedKnowledge"> | null>;
+	accumulatedKnowledge: KnowledgeMap;
 }> {
-	const edges = [...neighborhood.edges.values()];
-	const accumulatedKnowledge = new Map<
-		string,
-		Doc<"accumulatedKnowledge"> | null
-	>();
+	const edgesBySource = new Map<Id<"readings">, RelationEdge[]>();
+	for (const edge of neighborhood.edges.values()) {
+		const list = edgesBySource.get(edge.sourceReadingId);
+		if (list) list.push(edge);
+		else edgesBySource.set(edge.sourceReadingId, [edge]);
+	}
+	const accumulatedKnowledge: KnowledgeMap = new Map();
 	const entries = await Promise.all(
 		[...units].map(async ([readingId, reading]) => {
 			const ownerReadingKey =
 				neighborhood.readings.get(readingId)?.readingKey ??
 				readingIdentityKey(reading);
-			const accumulated = await ctx.db
-				.query("accumulatedKnowledge")
-				.withIndex("by_owner_reading_key", (q) =>
-					q.eq("ownerReadingKey", ownerReadingKey),
-				)
-				.unique();
+			const accumulated =
+				readingId === sourceId && sourceKnowledge !== undefined
+					? await sourceKnowledge
+					: await ctx.db
+							.query("accumulatedKnowledge")
+							.withIndex("by_owner_reading_key", (q) =>
+								q.eq("ownerReadingKey", ownerReadingKey),
+							)
+							.unique();
 			accumulatedKnowledge.set(ownerReadingKey, accumulated);
 			const relations = relationsOf({
 				readingId,
 				storedTargetKind: storedSemanticRelationTargetKind(
 					accumulated?.knowledge,
 				),
-				edges,
+				edges: edgesBySource.get(readingId) ?? [],
 				units,
 				lemmas: neighborhood.lemmas,
+				parsedLemmas,
 				truncated,
 			});
 			const knowledge = parseReadingKnowledge({
@@ -437,53 +476,65 @@ async function loadRelationEntries(
 	return { entries, accumulatedKnowledge };
 }
 
-/**
- * Dictionary-wide Reading counts for the neighbourhood's Lemmas that hold fewer
- * than two of their Readings here. Projection closes over a Lemma target only
- * when its Lemma has exactly one Reading (ADR 0011), and a Lemma with two
- * loaded Readings is already homonymous; a count of two means two or more.
- */
 async function countLemmaReadings(
 	ctx: QueryCtx,
-	neighborhood: RelationNeighborhood,
+	loader: NeighborhoodLoader,
+	parsedLemmas: ReadonlyMap<Id<"lemmas">, SupportedLemma>,
 ) {
+	const { neighborhood, lemmaReadingCounts } = loader;
 	const loaded = new Map<Id<"lemmas">, number>();
 	for (const reading of neighborhood.readings.values())
 		loaded.set(reading.lemmaId, (loaded.get(reading.lemmaId) ?? 0) + 1);
 	return Promise.all(
 		[...neighborhood.lemmas.values()]
 			.filter((lemma) => (loaded.get(lemma._id) ?? 0) < 2)
-			.map(async (lemma) => ({
-				lemma: parseStoredLemma(lemma),
-				readingCount: (
-					await ctx.db
-						.query("readings")
-						.withIndex("by_lemma_id", (q) =>
-							q.eq("lemmaId", lemma._id),
-						)
-						.take(2)
-				).length,
-			})),
+			.map(async (lemma) => {
+				const parsedLemma =
+					parsedLemmas.get(lemma._id) ?? parseStoredLemma(lemma);
+				const known = lemmaReadingCounts.get(lemma._id);
+				if (known !== undefined) {
+					return {
+						lemma: parsedLemma,
+						readingCount: Math.min(known, 2),
+					};
+				}
+				const rows = await ctx.db
+					.query("readings")
+					.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
+					.take(2);
+				return { lemma: parsedLemma, readingCount: rows.length };
+			}),
 	);
 }
 
 function toTargetedProjection(
 	item: ProjectedSemanticRelation,
+	readingDocsByUnit: ReadonlyMap<unknown, Doc<"readings">>,
+	lemmaDocsByValue: ReadonlyMap<unknown, Doc<"lemmas">>,
 ): TargetedRelationProjection {
 	return item.target.unitKind === "Reading"
 		? {
 				relation: item.relation,
 				targetKind: "reading",
-				targetReading: parseSupportedReading(item.target),
+				targetReading: readingDocsByUnit.has(item.target)
+					? (item.target as SupportedReading)
+					: parseSupportedReading(item.target),
 				provenance: item.provenance,
 			}
 		: {
 				relation: item.relation,
 				targetKind: "lemma",
-				targetLemma: parseSupportedLemma(item.target),
+				targetLemma: lemmaDocsByValue.has(item.target)
+					? (item.target as SupportedLemma)
+					: parseSupportedLemma(item.target),
 				provenance: item.provenance,
 			};
 }
+
+export type RelationProjectionOptions = {
+	readonly sourceReading?: SupportedReading;
+	readonly sourceKnowledge?: MaybeKnowledge;
+};
 
 /**
  * Loads the Reading's relation neighbourhood up to its caps. Past a cap it
@@ -494,11 +545,14 @@ export async function loadTargetedRelationProjections(
 	ctx: QueryCtx,
 	source: Doc<"readings">,
 	sourceLemma?: Doc<"lemmas">,
+	options?: RelationProjectionOptions,
 ): Promise<{
 	projections: TargetedRelationProjection[];
 	truncated: boolean;
 	readingsByKey: ReadonlyMap<string, Doc<"readings">>;
 	lemmasByKey: ReadonlyMap<string, Doc<"lemmas">>;
+	readingDocsByUnit: ReadonlyMap<unknown, Doc<"readings">>;
+	lemmaDocsByValue: ReadonlyMap<unknown, Doc<"lemmas">>;
 	accumulatedKnowledge: ReadonlyMap<
 		string,
 		Doc<"accumulatedKnowledge"> | null
@@ -508,18 +562,44 @@ export async function loadTargetedRelationProjections(
 	await walkRelationNeighborhood(loader, source);
 	const { neighborhood } = loader;
 	const truncated = loader.truncated();
-	const units = new Map(
-		[...neighborhood.readings.values()].map((reading) => {
-			const lemma = neighborhood.lemmas.get(reading.lemmaId);
-			if (!lemma)
-				throw new Error("Relation neighborhood has a missing Lemma.");
-			return [reading._id, projectReadingValue(reading, lemma)] as const;
-		}),
-	);
+
+	const parsedLemmas = new Map<Id<"lemmas">, SupportedLemma>();
+	const lemmaDocsByValue = new Map<unknown, Doc<"lemmas">>();
+	for (const lemma of neighborhood.lemmas.values()) {
+		const parsed =
+			options?.sourceReading && lemma._id === source.lemmaId
+				? options.sourceReading.lemma
+				: parseStoredLemma(lemma);
+		parsedLemmas.set(lemma._id, parsed);
+		lemmaDocsByValue.set(parsed, lemma);
+	}
+
+	const units = new Map<Id<"readings">, SupportedReading>();
+	const readingDocsByUnit = new Map<unknown, Doc<"readings">>();
+	for (const reading of neighborhood.readings.values()) {
+		const lemma = neighborhood.lemmas.get(reading.lemmaId);
+		if (!lemma)
+			throw new Error("Relation neighborhood has a missing Lemma.");
+		const unit =
+			options?.sourceReading && reading._id === source._id
+				? options.sourceReading
+				: projectReadingValue(reading, lemma);
+		units.set(reading._id, unit);
+		readingDocsByUnit.set(unit, reading);
+	}
+
 	const [{ entries, accumulatedKnowledge }, readingCounts] =
 		await Promise.all([
-			loadRelationEntries(ctx, neighborhood, units, truncated),
-			countLemmaReadings(ctx, neighborhood),
+			loadRelationEntries(
+				ctx,
+				neighborhood,
+				units,
+				parsedLemmas,
+				truncated,
+				source._id,
+				options?.sourceKnowledge,
+			),
+			countLemmaReadings(ctx, loader, parsedLemmas),
 		]);
 	const sourceReading = units.get(source._id);
 	if (!sourceReading)
@@ -530,20 +610,18 @@ export async function loadTargetedRelationProjections(
 	});
 	if (!projected.success) throw projected.error;
 	return {
-		projections: projected.value.map(toTargetedProjection),
+		projections: projected.value.map((item) =>
+			toTargetedProjection(item, readingDocsByUnit, lemmaDocsByValue),
+		),
 		truncated,
 		readingsByKey: new Map(
-			[...neighborhood.readings.values()].map((reading) => [
-				reading.readingKey,
-				reading,
-			]),
+			[...neighborhood.readings.values()].map((r) => [r.readingKey, r]),
 		),
 		lemmasByKey: new Map(
-			[...neighborhood.lemmas.values()].map((lemma) => [
-				lemma.lemmaKey,
-				lemma,
-			]),
+			[...neighborhood.lemmas.values()].map((l) => [l.lemmaKey, l]),
 		),
+		readingDocsByUnit,
+		lemmaDocsByValue,
 		accumulatedKnowledge,
 	};
 }

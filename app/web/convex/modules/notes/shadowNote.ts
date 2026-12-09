@@ -20,11 +20,21 @@ import {
 	semanticRelationValidator,
 	structuralShadowAspectValidator,
 } from "../../model/validators";
-import { formationsValidator, loadFormations } from "./breakdown";
+import {
+	formationsValidator,
+	loadFormations,
+	MAX_FORMATION_REFERENCES,
+} from "./breakdown";
 import {
 	featureProjectionValidator,
 	projectFeaturesForPresentation,
 } from "./featurePresentation";
+import {
+	collatorFor,
+	createReadingOwnerLoader,
+	encodePhasedCursor,
+	parsePhasedCursor,
+} from "./noteHelpers";
 import { projectPendingRelations } from "./pendingRelations";
 import {
 	reflexiveSlotValidator,
@@ -111,24 +121,20 @@ type ShadowReferenceCursor = {
 	readonly cursor: string | null;
 };
 
+const SHADOW_REFERENCE_KINDS = ["pending", "structural"] as const;
+
 function parseShadowReferenceCursor(value?: string): ShadowReferenceCursor {
-	if (!value) return { kind: "pending", cursor: null };
-	try {
-		const parsed = JSON.parse(value) as Record<string, unknown>;
-		if (
-			(parsed.kind === "pending" || parsed.kind === "structural") &&
-			(parsed.cursor === null || typeof parsed.cursor === "string")
-		) {
-			return { kind: parsed.kind, cursor: parsed.cursor };
-		}
-	} catch {
-		// Fall through to the stable invalid-cursor error.
-	}
-	throw new Error("Invalid Shadow reference cursor.");
+	const parsed = parsePhasedCursor(value, {
+		phaseField: "kind",
+		phases: SHADOW_REFERENCE_KINDS,
+		defaultPhase: "pending",
+		errorMessage: "Invalid Shadow reference cursor.",
+	});
+	return { kind: parsed.phase, cursor: parsed.cursor };
 }
 
 function shadowReferenceCursor(value: ShadowReferenceCursor): string {
-	return JSON.stringify(value);
+	return encodePhasedCursor(value);
 }
 
 async function loadShadowInspection(
@@ -197,13 +203,14 @@ async function loadShadowInspection(
 				: [],
 	);
 
+	const collator = collatorFor(descriptor.language);
+	const keyed = candidates.map((candidate) => ({
+		candidate,
+		key: `${candidate.canonicalForm}\0${candidate.family}\0${candidate.kind}\0${candidate.lemmaId}`,
+	}));
+	keyed.sort((left, right) => collator.compare(left.key, right.key));
 	return {
-		candidates: candidates.sort((left, right) =>
-			`${left.canonicalForm}\0${left.family}\0${left.kind}\0${left.lemmaId}`.localeCompare(
-				`${right.canonicalForm}\0${right.family}\0${right.kind}\0${right.lemmaId}`,
-				descriptor.language,
-			),
-		),
+		candidates: keyed.map(({ candidate }) => candidate),
 	};
 }
 
@@ -228,11 +235,85 @@ export async function loadShadowNote(ctx: QueryCtx, shadowIdValue: string) {
 	const compatible = await loadCompatibleShadow(ctx, shadowIdValue);
 	if (!compatible) return null;
 	const { shadow, descriptor } = compatible;
-	const [references, inspection, formations] = await Promise.all([
-		loadShadowReferencePage(ctx, shadow),
-		loadShadowInspection(ctx, descriptor),
-		loadFormations(ctx, { shadowId: shadow._id }),
+	const ownerLoader = createReadingOwnerLoader(ctx);
+	const inspectionPromise = loadShadowInspection(ctx, descriptor);
+	const firstPending = await ctx.db
+		.query("pendingSemanticRelations")
+		.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadow._id))
+		.take(1);
+
+	let rows: ShadowReferenceRows;
+	let preloadedStructural:
+		| readonly Doc<"structuralShadowReferences">[]
+		| undefined;
+
+	if (firstPending.length === 0) {
+		const result = await ctx.db
+			.query("structuralShadowReferences")
+			.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadow._id))
+			.paginate({ cursor: null, numItems: SHADOW_REFERENCE_PAGE_SIZE });
+		if (result.page.length === 0) return null;
+		if (result.isDone) preloadedStructural = result.page;
+		rows = {
+			pendingRows: [],
+			structuralRows: result.page,
+			continueCursor: result.isDone
+				? ""
+				: shadowReferenceCursor({
+						kind: "structural",
+						cursor: result.continueCursor,
+					}),
+			isDone: result.isDone,
+		};
+	} else {
+		const [pendingResult, structuralRefs] = await Promise.all([
+			ctx.db
+				.query("pendingSemanticRelations")
+				.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadow._id))
+				.paginate({
+					cursor: null,
+					numItems: SHADOW_REFERENCE_PAGE_SIZE,
+				}),
+			ctx.db
+				.query("structuralShadowReferences")
+				.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadow._id))
+				.take(MAX_FORMATION_REFERENCES),
+		]);
+		preloadedStructural = structuralRefs;
+		const hasStructural = structuralRefs.length > 0;
+		rows = {
+			pendingRows: pendingResult.page,
+			structuralRows: [],
+			continueCursor: !pendingResult.isDone
+				? shadowReferenceCursor({
+						kind: "pending",
+						cursor: pendingResult.continueCursor,
+					})
+				: hasStructural
+					? shadowReferenceCursor({
+							kind: "structural",
+							cursor: null,
+						})
+					: "",
+			isDone: pendingResult.isDone && !hasStructural,
+		};
+	}
+
+	const [owners, formations, inspection] = await Promise.all([
+		ownerLoader.loadMany(ownerReadingKeysOf(rows)),
+		loadFormations(
+			ctx,
+			{ shadowId: shadow._id, language: shadow.language },
+			{
+				ownerLoader,
+				...(preloadedStructural !== undefined
+					? { preloadedReferences: preloadedStructural }
+					: {}),
+			},
+		),
+		inspectionPromise,
 	]);
+	const references = buildShadowReferencePage(shadow, rows, owners);
 	if (!references) return null;
 	return {
 		kind: "Shadow" as const,
@@ -312,62 +393,75 @@ type WarnMalformedStoredRow = typeof warnMalformedStoredRow;
 /** The stored Shadow a page's references must fit. */
 type ShadowValue = Omit<Doc<"shadows">, "_creationTime">;
 
-/**
- * One page of the Shadow's reference rows: its pending rows first, then its
- * structural rows, each table paged in turn. Null when it has neither.
- */
-async function readShadowReferenceRows(
+async function hasPendingReferences(ctx: QueryCtx, shadowId: Id<"shadows">) {
+	const rows = await ctx.db
+		.query("pendingSemanticRelations")
+		.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowId))
+		.take(1);
+	return rows.length > 0;
+}
+
+async function hasStructuralReferences(ctx: QueryCtx, shadowId: Id<"shadows">) {
+	const rows = await ctx.db
+		.query("structuralShadowReferences")
+		.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowId))
+		.take(1);
+	return rows.length > 0;
+}
+
+async function readPendingReferencePage(
 	ctx: QueryCtx,
 	shadowId: Id<"shadows">,
-	contextCursor?: string,
+	cursor: string | null,
+	knownHasStructural?: boolean,
 ): Promise<ShadowReferenceRows | null> {
-	const [firstPending, firstStructural] = await Promise.all([
-		ctx.db
-			.query("pendingSemanticRelations")
-			.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowId))
-			.take(1),
-		ctx.db
-			.query("structuralShadowReferences")
-			.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowId))
-			.take(1),
-	]);
-	if (firstPending.length === 0 && firstStructural.length === 0) return null;
-
-	const cursor = contextCursor
-		? parseShadowReferenceCursor(contextCursor)
-		: firstPending.length > 0
-			? { kind: "pending" as const, cursor: null }
-			: { kind: "structural" as const, cursor: null };
-	if (cursor.kind === "pending") {
-		const result = await ctx.db
-			.query("pendingSemanticRelations")
-			.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowId))
-			.paginate({
-				cursor: cursor.cursor,
-				numItems: SHADOW_REFERENCE_PAGE_SIZE,
-			});
-		const continueCursor = !result.isDone
-			? shadowReferenceCursor({
-					kind: "pending",
-					cursor: result.continueCursor,
-				})
-			: firstStructural.length > 0
-				? shadowReferenceCursor({ kind: "structural", cursor: null })
-				: "";
+	const result = await ctx.db
+		.query("pendingSemanticRelations")
+		.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowId))
+		.paginate({ cursor, numItems: SHADOW_REFERENCE_PAGE_SIZE });
+	if (!result.isDone) {
 		return {
 			pendingRows: result.page,
 			structuralRows: [],
-			continueCursor,
-			isDone: result.isDone && firstStructural.length === 0,
+			continueCursor: shadowReferenceCursor({
+				kind: "pending",
+				cursor: result.continueCursor,
+			}),
+			isDone: false,
 		};
 	}
+	const hasStructural =
+		knownHasStructural ?? (await hasStructuralReferences(ctx, shadowId));
+	if (result.page.length === 0 && !hasStructural) {
+		if (!(await hasPendingReferences(ctx, shadowId))) return null;
+	}
+	return {
+		pendingRows: result.page,
+		structuralRows: [],
+		continueCursor: hasStructural
+			? shadowReferenceCursor({ kind: "structural", cursor: null })
+			: "",
+		isDone: !hasStructural,
+	};
+}
+
+async function readStructuralReferencePage(
+	ctx: QueryCtx,
+	shadowId: Id<"shadows">,
+	cursor: string | null,
+	checkExistenceWhenEmpty: boolean,
+): Promise<ShadowReferenceRows | null> {
 	const result = await ctx.db
 		.query("structuralShadowReferences")
 		.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowId))
-		.paginate({
-			cursor: cursor.cursor,
-			numItems: SHADOW_REFERENCE_PAGE_SIZE,
-		});
+		.paginate({ cursor, numItems: SHADOW_REFERENCE_PAGE_SIZE });
+	if (checkExistenceWhenEmpty && result.page.length === 0) {
+		const [hasPending, hasStructural] = await Promise.all([
+			hasPendingReferences(ctx, shadowId),
+			hasStructuralReferences(ctx, shadowId),
+		]);
+		if (!hasPending && !hasStructural) return null;
+	}
 	return {
 		pendingRows: [],
 		structuralRows: result.page,
@@ -381,6 +475,31 @@ async function readShadowReferenceRows(
 	};
 }
 
+/**
+ * One page of the Shadow's reference rows: its pending rows first, then its
+ * structural rows, each table paged in turn. Null when it has neither.
+ */
+async function readShadowReferenceRows(
+	ctx: QueryCtx,
+	shadowId: Id<"shadows">,
+	contextCursor?: string,
+): Promise<ShadowReferenceRows | null> {
+	if (contextCursor) {
+		const cursor = parseShadowReferenceCursor(contextCursor);
+		return cursor.kind === "pending"
+			? readPendingReferencePage(ctx, shadowId, cursor.cursor)
+			: readStructuralReferencePage(ctx, shadowId, cursor.cursor, true);
+	}
+	const [hasPending, hasStructural] = await Promise.all([
+		hasPendingReferences(ctx, shadowId),
+		hasStructuralReferences(ctx, shadowId),
+	]);
+	if (!hasPending && !hasStructural) return null;
+	return hasPending
+		? readPendingReferencePage(ctx, shadowId, null, hasStructural)
+		: readStructuralReferencePage(ctx, shadowId, null, false);
+}
+
 /** The Readings owning the page's rows, once each, in key order. */
 function ownerReadingKeysOf(rows: ShadowReferenceRows): string[] {
 	return [
@@ -391,50 +510,6 @@ function ownerReadingKeysOf(rows: ShadowReferenceRows): string[] {
 			),
 		]),
 	].sort();
-}
-
-/** Each owner Reading with its Lemma and Accumulated Knowledge, by Reading key. */
-async function loadShadowReferenceOwners(
-	ctx: QueryCtx,
-	ownerReadingKeys: readonly string[],
-): Promise<Map<string, ShadowReferenceOwner>> {
-	const readings = await Promise.all(
-		ownerReadingKeys.map((ownerReadingKey) =>
-			ctx.db
-				.query("readings")
-				.withIndex("by_reading_key", (q) =>
-					q.eq("readingKey", ownerReadingKey),
-				)
-				.unique(),
-		),
-	);
-	const [lemmas, accumulated] = await Promise.all([
-		Promise.all(
-			readings.map((reading) =>
-				reading ? ctx.db.get(reading.lemmaId) : Promise.resolve(null),
-			),
-		),
-		Promise.all(
-			ownerReadingKeys.map((ownerReadingKey) =>
-				ctx.db
-					.query("accumulatedKnowledge")
-					.withIndex("by_owner_reading_key", (q) =>
-						q.eq("ownerReadingKey", ownerReadingKey),
-					)
-					.unique(),
-			),
-		),
-	]);
-	return new Map(
-		ownerReadingKeys.map((ownerReadingKey, index) => [
-			ownerReadingKey,
-			{
-				reading: readings[index] ?? null,
-				lemma: lemmas[index] ?? null,
-				knowledge: accumulated[index] ?? null,
-			},
-		]),
-	);
 }
 
 /**
@@ -501,13 +576,15 @@ function checkStructuralRow(
 }
 
 function sortedGroup(group: ShadowReferenceGroup): ShadowReferenceGroup {
+	const collator = collatorFor();
 	return {
 		...group,
 		pendingRelations: group.pendingRelations.sort((left, right) =>
-			left.locatorKey.localeCompare(right.locatorKey),
+			collator.compare(left.locatorKey, right.locatorKey),
 		),
 		structuralReferences: group.structuralReferences.sort((left, right) =>
-			`${left.aspect}:${left.path}`.localeCompare(
+			collator.compare(
+				`${left.aspect}:${left.path}`,
 				`${right.aspect}:${right.path}`,
 			),
 		),
@@ -578,8 +655,7 @@ async function loadShadowReferencePage(
 ) {
 	const rows = await readShadowReferenceRows(ctx, shadow._id, contextCursor);
 	if (!rows) return null;
-	const owners = await loadShadowReferenceOwners(
-		ctx,
+	const owners = await createReadingOwnerLoader(ctx).loadMany(
 		ownerReadingKeysOf(rows),
 	);
 	return buildShadowReferencePage(shadow, rows, owners);

@@ -9,7 +9,7 @@ import {
 	SCROLL_TARGET_LANGUAGE,
 	type SupportedTargetLanguage,
 } from "../../../shared/supported-target-language";
-import type { Id } from "../../_generated/dataModel";
+import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import {
 	type BreakdownRoute,
@@ -19,13 +19,19 @@ import {
 } from "../../model/breakdownParts";
 import { shadowKeyFor } from "../../model/shadows";
 import {
+	collatorFor,
+	createReadingOwnerLoader,
+	memoized,
+	type ReadingOwnerLoader,
+} from "./noteHelpers";
+import {
 	reflexiveSlotValidator,
 	storedReflexiveSlot,
 } from "./readingReflexive";
 import { unitReadingEmojiDescription } from "./unitReadingFamilies";
 
 /** The Formations a base's Note lists at most; a learner meets few per base. */
-const MAX_FORMATION_REFERENCES = 200;
+export const MAX_FORMATION_REFERENCES = 200;
 /** Readings of one part's Lemma the walk looks through for a Breakdown. */
 const MAX_PART_READINGS = 20;
 
@@ -106,78 +112,82 @@ function asKnowledge(value: unknown): Dumrel.MorphemeSources {
 	return isRecord(value) ? (value as Dumrel.MorphemeSources) : {};
 }
 
-async function storedLemma(ctx: QueryCtx, target: Dumrel.LinkTarget) {
-	if (!("unitKind" in target)) return null;
-	return ctx.db
-		.query("lemmas")
-		.withIndex("by_lemma_key", (q) =>
-			q.eq("lemmaKey", lemmaIdentityKey(target)),
-		)
-		.unique();
-}
-
-/**
- * Where a piece leads: its stored Lemma, else the Unit Shadow interned for
- * it (every linked piece interns one, ADR 0050), so inherited pieces resolve
- * without their owner's locator.
- */
-async function resolveTarget(
-	ctx: QueryCtx,
-	target: Dumrel.LinkTarget,
-): Promise<BreakdownTarget> {
-	const route = {
-		canonicalForm: target.canonicalForm,
-		family: target.family,
-		kind: target.kind,
-	};
-	const lemma = await storedLemma(ctx, target);
-	if (lemma) return { ...route, link: { kind: "Lemma", lemmaId: lemma._id } };
-	const shadow = await ctx.db
-		.query("shadows")
-		.withIndex("by_shadow_key", (q) =>
-			q.eq(
-				"shadowKey",
-				shadowKeyFor({ ...route, language: target.language }),
-			),
-		)
-		.unique();
-	return {
-		...route,
-		link: shadow ? { kind: "Shadow", shadowId: shadow._id } : null,
-	};
-}
-
-/** Every stored Reading of a part's Lemma that holds a Breakdown or Source. */
-async function loadPartSources(
-	ctx: QueryCtx,
-	target: Dumrel.LinkTarget,
-): Promise<readonly Dumrel.MorphemeSources[]> {
-	const lemma = await storedLemma(ctx, target);
-	if (!lemma) return [];
-	const readings = await ctx.db
-		.query("readings")
-		.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-		.take(MAX_PART_READINGS);
-	const rows = await Promise.all(
-		readings.map((reading) =>
-			ctx.db
-				.query("accumulatedKnowledge")
-				.withIndex("by_owner_reading_key", (q) =>
-					q.eq("ownerReadingKey", reading.readingKey),
-				)
-				.unique(),
-		),
+function createBreakdownTargetResolver(ctx: QueryCtx) {
+	const lemmaByKey = memoized((lemmaKey: string) =>
+		ctx.db
+			.query("lemmas")
+			.withIndex("by_lemma_key", (q) => q.eq("lemmaKey", lemmaKey))
+			.unique(),
 	);
-	const found: Dumrel.MorphemeSources[] = [];
-	for (const row of rows) {
-		const knowledge = asKnowledge(row?.knowledge);
-		if (knowledge.breakdown || knowledge.source)
-			found.push({
-				breakdown: knowledge.breakdown,
-				source: knowledge.source,
-			});
+	const shadowByKey = memoized((shadowKey: string) =>
+		ctx.db
+			.query("shadows")
+			.withIndex("by_shadow_key", (q) => q.eq("shadowKey", shadowKey))
+			.unique(),
+	);
+	const storedLemma = (target: Dumrel.LinkTarget) =>
+		"unitKind" in target
+			? lemmaByKey(lemmaIdentityKey(target))
+			: Promise.resolve(null);
+
+	/**
+	 * Where a piece leads: its stored Lemma, else the Unit Shadow interned for
+	 * it (every linked piece interns one, ADR 0050), so inherited pieces resolve
+	 * without their owner's locator.
+	 */
+	async function resolveTarget(
+		target: Dumrel.LinkTarget,
+	): Promise<BreakdownTarget> {
+		const route = {
+			canonicalForm: target.canonicalForm,
+			family: target.family,
+			kind: target.kind,
+		};
+		const lemma = await storedLemma(target);
+		if (lemma)
+			return { ...route, link: { kind: "Lemma", lemmaId: lemma._id } };
+		const shadow = await shadowByKey(
+			shadowKeyFor({ ...route, language: target.language }),
+		);
+		return {
+			...route,
+			link: shadow ? { kind: "Shadow", shadowId: shadow._id } : null,
+		};
 	}
-	return found;
+
+	/** Every stored Reading of a part's Lemma that holds a Breakdown or Source. */
+	async function loadPartSources(
+		target: Dumrel.LinkTarget,
+	): Promise<readonly Dumrel.MorphemeSources[]> {
+		const lemma = await storedLemma(target);
+		if (!lemma) return [];
+		const readings = await ctx.db
+			.query("readings")
+			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
+			.take(MAX_PART_READINGS);
+		const rows = await Promise.all(
+			readings.map((reading) =>
+				ctx.db
+					.query("accumulatedKnowledge")
+					.withIndex("by_owner_reading_key", (q) =>
+						q.eq("ownerReadingKey", reading.readingKey),
+					)
+					.unique(),
+			),
+		);
+		const found: Dumrel.MorphemeSources[] = [];
+		for (const row of rows) {
+			const knowledge = asKnowledge(row?.knowledge);
+			if (knowledge.breakdown || knowledge.source)
+				found.push({
+					breakdown: knowledge.breakdown,
+					source: knowledge.source,
+				});
+		}
+		return found;
+	}
+
+	return { resolveTarget, loadPartSources };
 }
 
 /** A shown morpheme as the view carries it: its Kind, `Merge`, `Chunk` or `Filler`. */
@@ -215,63 +225,68 @@ export async function loadBreakdownView(
 	knowledge: Dumrel.ReadingKnowledge,
 ): Promise<BreakdownView | undefined> {
 	const stored = knowledge.breakdown?.constituents;
-	const constituents = stored
-		? await Promise.all(
-				stored.map(async (piece) =>
-					"target" in piece && piece.target
-						? {
-								letters: piece.letters,
-								target: await resolveTarget(ctx, piece.target),
-							}
-						: { letters: piece.letters },
-				),
-			)
-		: undefined;
 	const policy = MORPHEME_POLICIES[reading.lemma.language];
-	let morphemes: BreakdownView["morphemes"];
-	if (policy) {
+	const { resolveTarget, loadPartSources } =
+		createBreakdownTargetResolver(ctx);
+
+	const loadConstituents = async () =>
+		stored
+			? Promise.all(
+					stored.map(async (piece) =>
+						"target" in piece && piece.target
+							? {
+									letters: piece.letters,
+									target: await resolveTarget(piece.target),
+								}
+							: { letters: piece.letters },
+					),
+				)
+			: undefined;
+
+	const loadMorphemes = async (): Promise<BreakdownView["morphemes"]> => {
+		if (!policy) return undefined;
 		const owner = {
 			breakdown: knowledge.breakdown,
 			source: knowledge.source,
 		};
-		const lookup = await prefetchMorphemeSources(owner, (target) =>
-			loadPartSources(ctx, target),
-		);
+		const lookup = await prefetchMorphemeSources(owner, loadPartSources);
 		const shown = propagateMorphemes(
 			{ reading, knowledge: owner },
 			lookup,
 			policy,
 		);
-		morphemes = shown
-			? await Promise.all(
-					shown.map(async (piece) => {
-						const { kind, target, parts } =
-							shownKindAndTarget(piece);
-						const resolvedParts = parts
-							? await Promise.all(
-									parts.map((part) =>
-										resolveTarget(ctx, part),
-									),
-								)
-							: undefined;
-						return {
-							letters: piece.letters,
-							kind,
-							target: target
-								? await resolveTarget(ctx, target)
-								: null,
-							...(resolvedParts ? { parts: resolvedParts } : {}),
-						};
-					}),
-				)
-			: undefined;
-	}
+		if (!shown) return undefined;
+		return Promise.all(
+			shown.map(async (piece) => {
+				const { kind, target, parts } = shownKindAndTarget(piece);
+				const resolvedParts = parts
+					? await Promise.all(parts.map(resolveTarget))
+					: undefined;
+				return {
+					letters: piece.letters,
+					kind,
+					target: target ? await resolveTarget(target) : null,
+					...(resolvedParts ? { parts: resolvedParts } : {}),
+				};
+			}),
+		);
+	};
+
+	const [constituents, morphemes] = await Promise.all([
+		loadConstituents(),
+		loadMorphemes(),
+	]);
 	if (!constituents && !morphemes) return undefined;
 	return {
 		...(constituents ? { constituents } : {}),
 		...(morphemes ? { morphemes } : {}),
 	};
 }
+
+export type LoadFormationsOptions = {
+	readonly ownerLoader?: ReadingOwnerLoader;
+	readonly preloadedReferences?: readonly Doc<"structuralShadowReferences">[];
+};
 
 /**
  * The stored words built on a base (ADR 0050): those whose Constituents link
@@ -284,12 +299,17 @@ async function loadFormationsOfShadow(
 	ctx: QueryCtx,
 	shadowId: Id<"shadows">,
 	language?: string,
+	options?: LoadFormationsOptions,
 ): Promise<FormationsView> {
 	const [references, shadow] = await Promise.all([
-		ctx.db
-			.query("structuralShadowReferences")
-			.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadowId))
-			.take(MAX_FORMATION_REFERENCES),
+		options?.preloadedReferences !== undefined
+			? Promise.resolve(options.preloadedReferences)
+			: ctx.db
+					.query("structuralShadowReferences")
+					.withIndex("by_shadow_id", (q) =>
+						q.eq("shadowId", shadowId),
+					)
+					.take(MAX_FORMATION_REFERENCES),
 		language ? Promise.resolve(null) : ctx.db.get(shadowId),
 	]);
 	const sortLocale = language ?? shadow?.language ?? SCROLL_TARGET_LANGUAGE;
@@ -300,48 +320,19 @@ async function loadFormationsOfShadow(
 		else if (aspect === "source" && !owners.has(ownerReadingKey))
 			owners.set(ownerReadingKey, "Source");
 	}
-	const ownerEntries = [...owners];
-	const loadedOwners = await Promise.all(
-		ownerEntries.map(async ([ownerReadingKey, via]) => {
-			const [reading, row] = await Promise.all([
-				ctx.db
-					.query("readings")
-					.withIndex("by_reading_key", (q) =>
-						q.eq("readingKey", ownerReadingKey),
-					)
-					.unique(),
-				ctx.db
-					.query("accumulatedKnowledge")
-					.withIndex("by_owner_reading_key", (q) =>
-						q.eq("ownerReadingKey", ownerReadingKey),
-					)
-					.unique(),
-			]);
-			return { via, reading, row };
-		}),
-	);
-	const uniqueLemmaIds = [
-		...new Set(
-			loadedOwners.flatMap(({ reading }) =>
-				reading ? [reading.lemmaId] : [],
-			),
-		),
-	];
-	const lemmasById = new Map(
-		await Promise.all(
-			uniqueLemmaIds.map(
-				async (lemmaId) =>
-					[lemmaId, await ctx.db.get(lemmaId)] as const,
-			),
-		),
-	);
+	if (owners.size === 0) return [];
+	const ownerLoader = options?.ownerLoader ?? createReadingOwnerLoader(ctx);
+	const loadedByKey = await ownerLoader.loadMany([...owners.keys()]);
 	const groups = new Map<
 		FormationsView[number]["group"],
 		FormationsView[number]["formations"]
 	>();
-	for (const { via, reading, row } of loadedOwners) {
-		const lemma = reading ? lemmasById.get(reading.lemmaId) : null;
+	for (const [ownerReadingKey, via] of owners) {
+		const loaded = loadedByKey.get(ownerReadingKey);
+		const reading = loaded?.reading ?? null;
+		const lemma = loaded?.lemma ?? null;
 		if (!reading || !lemma) continue;
+		const row = loaded?.knowledge ?? null;
 		let group: FormationsView[number]["group"] = "Sourced";
 		if (via === "Constituents") {
 			const constituents = asKnowledge(row?.knowledge).breakdown
@@ -360,6 +351,7 @@ async function loadFormationsOfShadow(
 		});
 		groups.set(group, members);
 	}
+	const collator = collatorFor(sortLocale);
 	return formationGroupValues.flatMap((group) => {
 		const formations = groups.get(group);
 		return formations
@@ -367,9 +359,9 @@ async function loadFormationsOfShadow(
 					{
 						group,
 						formations: formations.sort((left, right) =>
-							left.canonicalForm.localeCompare(
+							collator.compare(
+								left.canonicalForm,
 								right.canonicalForm,
-								sortLocale,
 							),
 						),
 					},
@@ -382,13 +374,20 @@ async function loadFormationsOfShadow(
 export async function loadFormations(
 	ctx: QueryCtx,
 	base:
-		| { readonly shadowId: Id<"shadows"> }
+		| { readonly shadowId: Id<"shadows">; readonly language?: string }
 		| (BreakdownRoute & {
 				readonly language: string;
 				readonly canonicalForm: string;
 		  }),
+	options?: LoadFormationsOptions,
 ): Promise<FormationsView> {
-	if ("shadowId" in base) return loadFormationsOfShadow(ctx, base.shadowId);
+	if ("shadowId" in base)
+		return loadFormationsOfShadow(
+			ctx,
+			base.shadowId,
+			base.language,
+			options,
+		);
 	const shadow = await ctx.db
 		.query("shadows")
 		.withIndex("by_shadow_key", (q) =>
@@ -403,5 +402,7 @@ export async function loadFormations(
 			),
 		)
 		.unique();
-	return shadow ? loadFormationsOfShadow(ctx, shadow._id, base.language) : [];
+	return shadow
+		? loadFormationsOfShadow(ctx, shadow._id, base.language, options)
+		: [];
 }

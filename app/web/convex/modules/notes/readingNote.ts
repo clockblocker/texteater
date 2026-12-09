@@ -1,4 +1,4 @@
-import type { Prettify } from "common-utils";
+import { isRecord, type Prettify } from "common-utils";
 import { type Infer, v } from "convex/values";
 import { normalizeForm } from "dumling";
 import type * as Dumling from "dumling/types";
@@ -22,10 +22,12 @@ import {
 } from "../../model/shadows";
 import { loadPersonalAnnotation } from "../../personalAnnotations";
 import {
-	projectSentenceView,
+	projectSentenceViewBatch,
+	type SentenceViewRequest,
 	sentenceViewValidator,
 } from "../scroll/sentenceView";
 import { breakdownViewValidator, loadBreakdownView } from "./breakdown";
+import { memoized } from "./noteHelpers";
 import {
 	pendingRelationProjectionValidator,
 	projectPendingRelations,
@@ -38,8 +40,10 @@ import {
 import { readingKnowledgeValidator } from "./readingKnowledgeValidator";
 import {
 	encounterSummaryValidator,
+	finalizeSourceContextPage,
 	loadSourceContextPage,
 	loadVisitorEncounterHistory,
+	prepareSourceContextPage,
 	sourceContextPageValidator,
 } from "./readingSourceContexts";
 import type { PresentedRelations } from "./relations";
@@ -165,6 +169,14 @@ export async function loadUnitReadingNote(
 	const unit = await loadUnitReading(ctx, readingIdValue);
 	if (!unit) return null;
 	const { reading, lemma } = unit;
+	const readingValue = projectReadingValue(reading, lemma);
+	const getAttestation = memoized((id: Id<"attestations">) => ctx.db.get(id));
+	const readingKnowledgePromise = ctx.db
+		.query("accumulatedKnowledge")
+		.withIndex("by_owner_reading_key", (q) =>
+			q.eq("ownerReadingKey", reading.readingKey),
+		)
+		.unique();
 
 	const [
 		readingKnowledge,
@@ -172,21 +184,18 @@ export async function loadUnitReadingNote(
 		grammaticalAlternatives,
 		pendingRelations,
 		structuralReferencesResult,
-		sourceContexts,
-		attempts,
+		preparedSourceContexts,
 		personalAnnotation,
-		definitionTextRow,
-		breakdownTextRow,
+		definitionLoad,
+		breakdownLoad,
 		visitorHistory,
 	] = await Promise.all([
-		ctx.db
-			.query("accumulatedKnowledge")
-			.withIndex("by_owner_reading_key", (q) =>
-				q.eq("ownerReadingKey", reading.readingKey),
-			)
-			.unique(),
-		loadRelationProjections(ctx, reading, lemma),
-		loadGrammaticalAlternatives(ctx, reading, lemma),
+		readingKnowledgePromise,
+		loadRelationProjections(ctx, reading, lemma, {
+			sourceReading: readingValue,
+			sourceKnowledge: readingKnowledgePromise,
+		}),
+		loadGrammaticalAlternatives(ctx, reading, lemma, readingValue.lemma),
 		ctx.db
 			.query("pendingSemanticRelations")
 			.withIndex("by_source_reading_key", (q) =>
@@ -194,20 +203,35 @@ export async function loadUnitReadingNote(
 			)
 			.take(MAX_PENDING_RELATIONS + 1),
 		loadStructuralReferencesForReading(ctx, reading.readingKey),
-		loadSourceContextPage(ctx, reading._id, reading.readingKey, visitorId),
-		ctx.db
-			.query("knowledgeGenerationAttempts")
-			.withIndex("by_owner_reading_key_and_updated_at", (q) =>
-				q.eq("ownerReadingKey", reading.readingKey),
-			)
-			.order("desc")
-			.take(20),
+		prepareSourceContextPage(
+			ctx,
+			reading._id,
+			reading.readingKey,
+			visitorId,
+			{
+				getAttestation,
+			},
+		),
 		loadPersonalAnnotation(ctx, visitorId, reading._id),
-		findDefinitionText(ctx, reading.readingKey),
+		findDefinitionText(ctx, reading.readingKey).then(async (row) => ({
+			row,
+			sentence:
+				row?.state === "Ready" && row.sentenceId
+					? await ctx.db.get(row.sentenceId)
+					: null,
+		})),
 		isPhrasemeFamily(lemma.family)
-			? findBreakdownText(ctx, reading.readingKey)
-			: Promise.resolve(null),
-		loadVisitorEncounterHistory(ctx, reading._id, visitorId),
+			? findBreakdownText(ctx, reading.readingKey).then(async (row) => ({
+					row,
+					sentence:
+						row && row.pendingConstituentsKey === undefined
+							? await ctx.db.get(row.sentenceId)
+							: null,
+				}))
+			: Promise.resolve({ row: null, sentence: null }),
+		loadVisitorEncounterHistory(ctx, reading._id, visitorId, {
+			getAttestation,
+		}),
 	]);
 	if (pendingRelations.length > MAX_PENDING_RELATIONS) {
 		throw new Error(
@@ -215,46 +239,91 @@ export async function loadUnitReadingNote(
 		);
 	}
 
-	const readingValue = projectReadingValue(reading, lemma);
-	const storedKnowledge = projectReadingKnowledge(
-		readingValue,
-		readingKnowledge?.knowledge,
-	);
 	// Project only the Valency Patterns this Visitor has encountered when
 	// recorded on their Attestations, falling back to the Reading's stored
 	// patterns otherwise (ADR 0034).
-	const knowledge =
-		visitorHistory.realizedValency.length > 0
-			? projectReadingKnowledge(readingValue, {
-					...storedKnowledge,
+	const rawKnowledge =
+		visitorHistory.realizedValency.length > 0 &&
+		(readingKnowledge?.knowledge === undefined ||
+			isRecord(readingKnowledge.knowledge))
+			? {
+					...readingKnowledge?.knowledge,
 					valency: visitorHistory.realizedValency,
-				})
-			: storedKnowledge;
-	const [sourceLinks, breakdown, breakdownText, definitionText] =
-		await Promise.all([
+				}
+			: readingKnowledge?.knowledge;
+	const knowledge = projectReadingKnowledge(readingValue, rawKnowledge);
+
+	const sentenceBatch: SentenceViewRequest[] =
+		preparedSourceContexts.entries.map(({ sentence, scrollLanguage }) => ({
+			sentence,
+			targetLanguage: scrollLanguage,
+		}));
+	const definitionReadySentence = readyDefinitionSentence(
+		knowledge.definition,
+		definitionLoad.row,
+		definitionLoad.sentence,
+	);
+	const definitionSentenceIndex = definitionReadySentence
+		? sentenceBatch.push({
+				sentence: definitionReadySentence,
+				targetLanguage: readingValue.lemma.language,
+			}) - 1
+		: -1;
+	const breakdownReadySentence = readyBreakdownSentence(
+		knowledge,
+		breakdownLoad.row,
+		breakdownLoad.sentence,
+	);
+	const breakdownSentenceIndex = breakdownReadySentence
+		? sentenceBatch.push({
+				sentence: breakdownReadySentence,
+				targetLanguage: readingValue.lemma.language,
+			}) - 1
+		: -1;
+
+	const [sourceLinks, breakdown, sentenceViews, attempts] = await Promise.all(
+		[
 			loadSourceLinks(
 				ctx,
 				reading,
 				lemma,
 				knowledge.source,
 				structuralReferencesResult.raw,
+				readingValue,
 			),
 			loadBreakdownView(ctx, readingValue, knowledge),
-			projectBreakdownText(
-				ctx,
-				knowledge,
-				breakdownTextRow,
-				visitorId,
-				readingValue.lemma.language,
-			),
-			projectDefinitionText(
-				ctx,
-				knowledge.definition,
-				definitionTextRow,
-				visitorId,
-				readingValue.lemma.language,
-			),
-		]);
+			projectSentenceViewBatch(ctx, sentenceBatch, visitorId, {
+				getAttestation,
+				readings: new Map([[reading._id, reading]]),
+				lemmas: new Map([[lemma._id, lemma]]),
+			}),
+			readingKnowledge?.status === "Full"
+				? Promise.resolve([])
+				: ctx.db
+						.query("knowledgeGenerationAttempts")
+						.withIndex("by_owner_reading_key_and_updated_at", (q) =>
+							q.eq("ownerReadingKey", reading.readingKey),
+						)
+						.order("desc")
+						.take(20),
+		],
+	);
+	const sourceContexts = finalizeSourceContextPage(
+		preparedSourceContexts,
+		sentenceViews.slice(0, preparedSourceContexts.entries.length),
+	);
+	const definitionText = buildDefinitionTextView(
+		knowledge.definition,
+		definitionLoad.row,
+		definitionSentenceIndex >= 0
+			? sentenceViews[definitionSentenceIndex]
+			: undefined,
+	);
+	const breakdownText =
+		breakdownSentenceIndex >= 0
+			? sentenceViews[breakdownSentenceIndex]
+			: undefined;
+
 	const activeAttempt = attempts.find(
 		({ state }) =>
 			state === "Waiting" || state === "Scheduled" || state === "Running",
@@ -277,7 +346,7 @@ export async function loadUnitReadingNote(
 			kind: "Reading" as const,
 			readingId: reading._id,
 		},
-		reading: projectReadingIdentity(reading, lemma),
+		reading: projectReadingIdentity(reading, lemma, readingValue),
 		knowledgeState: {
 			status,
 			activity,
@@ -312,17 +381,29 @@ function optionalEncounterSummary(
 	return { encounterSummary: summary };
 }
 
-/**
- * The Definition block's data: the definition as a clickable Sentence once
- * its Definition Text exists, a pending state while it is generated or
- * segmented, and the bare string when segmentation failed or never ran.
- */
-async function projectDefinitionText(
-	ctx: QueryCtx,
+function readyDefinitionSentence(
 	definition: string | undefined,
 	row: Awaited<ReturnType<typeof findDefinitionText>>,
-	visitorId: string,
-	ownerLanguage: SupportedTargetLanguage,
+	sentence: Doc<"sentences"> | null,
+): Doc<"sentences"> | null {
+	if (
+		definition === undefined ||
+		!row ||
+		row.state !== "Ready" ||
+		row.materializedDefinition !== normalizeForm(definition) ||
+		!row.sentenceId
+	) {
+		return null;
+	}
+	return sentence;
+}
+
+function buildDefinitionTextView(
+	definition: string | undefined,
+	row: Awaited<ReturnType<typeof findDefinitionText>>,
+	projectedSentence:
+		| Awaited<ReturnType<typeof projectSentenceViewBatch>>[number]
+		| undefined,
 ) {
 	if (definition === undefined) return { state: "Absent" as const };
 	if (!row) return { state: "Plain" as const };
@@ -334,46 +415,22 @@ async function projectDefinitionText(
 				: {}),
 		};
 	}
-	if (
-		row.state !== "Ready" ||
-		row.materializedDefinition !== normalizeForm(definition) ||
-		!row.sentenceId
-	) {
-		return { state: "Pending" as const };
-	}
-	const sentence = await ctx.db.get(row.sentenceId);
-	if (!sentence) return { state: "Pending" as const };
-	return {
-		state: "Ready" as const,
-		sentence: await projectSentenceView(
-			ctx,
-			sentence,
-			visitorId,
-			ownerLanguage,
-		),
-	};
+	if (!projectedSentence) return { state: "Pending" as const };
+	return { state: "Ready" as const, sentence: projectedSentence };
 }
 
-/**
- * A phraseme Reading's Breakdown Text as a clickable Sentence once its
- * `breakdownTexts` row matches the stored Constituents; undefined otherwise.
- */
-async function projectBreakdownText(
-	ctx: QueryCtx,
+function readyBreakdownSentence(
 	knowledge: Dumrel.ReadingKnowledge,
 	row: Awaited<ReturnType<typeof findBreakdownText>>,
-	visitorId: string,
-	ownerLanguage: SupportedTargetLanguage,
-) {
-	if (!row || row.pendingConstituentsKey !== undefined) return undefined;
+	sentence: Doc<"sentences"> | null,
+): Doc<"sentences"> | null {
+	if (!row || row.pendingConstituentsKey !== undefined) return null;
 	const constituents = breakdownConstituentsOf(knowledge);
-	if (!constituents) return undefined;
+	if (!constituents) return null;
 	if (row.constituentsKey !== breakdownConstituentsKey(constituents)) {
-		return undefined;
+		return null;
 	}
-	const sentence = await ctx.db.get(row.sentenceId);
-	if (!sentence) return undefined;
-	return projectSentenceView(ctx, sentence, visitorId, ownerLanguage);
+	return sentence;
 }
 
 /** A later page of a Reading's Source Contexts; the body is not recomputed. */
@@ -424,11 +481,13 @@ type ReadingNoteIdentity<Value extends SupportedUnitReading> =
 function projectReadingIdentity(
 	reading: Doc<"readings">,
 	lemma: Doc<"lemmas">,
+	parsedValue?: Dumling.Reading<SupportedTargetLanguage>,
 ): ReadingNoteIdentity<SupportedUnitReading> {
 	if (!isUnitReadingFamily(lemma.family)) {
 		throw new Error(`Unsupported Unit Reading family: ${lemma.family}.`);
 	}
-	const value = projectReadingValue(reading, lemma) as SupportedUnitReading;
+	const value = (parsedValue ??
+		projectReadingValue(reading, lemma)) as SupportedUnitReading;
 	return {
 		ownerKind: "Reading",
 		ownerKey: reading.readingKey,
