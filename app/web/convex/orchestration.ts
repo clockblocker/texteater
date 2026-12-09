@@ -26,6 +26,7 @@ import { extractYoutubeVideoId } from "../shared/youtube";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, action, internalAction } from "./_generated/server";
+import { lunaAheadEnabled } from "./deploymentFlags";
 import { orchestratorFor } from "./model/clickOrchestrator";
 import { runConvexEffect } from "./model/convexEffect";
 import { clickDumgen } from "./model/deploymentDumgen";
@@ -405,13 +406,18 @@ export const runResolutionSession = internalAction({
 							),
 						),
 						Effect.provide(
-							clickDumgen(async (requestKey) => {
-								const answer = await ctx.runQuery(
-									internal.lunaAheadBatches.storedAnswer,
-									{ requestKey },
-								);
-								return answer ?? undefined;
-							}),
+							clickDumgen(
+								lunaAheadEnabled()
+									? async (requestKey) => {
+											const answer = await ctx.runQuery(
+												internal.lunaAheadBatches
+													.storedAnswer,
+												{ requestKey },
+											);
+											return answer ?? undefined;
+										}
+									: undefined,
+							),
 						),
 					),
 		}).pipe(

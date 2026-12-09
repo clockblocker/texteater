@@ -48,21 +48,34 @@ export function orchestratorFor(
 		resolution: dumgenClickResolution(
 			() => operations,
 			(lemma) =>
-				ctx.runQuery(
-					internal.dumdictStorage.queries
-						.findOptionallyReflexiveReadings,
-					{ lemmaKey: lemmaIdentityKey(lemma) },
-				),
+				ctx
+					.runQuery(
+						internal.dumdictStorage.queries.findReadingCandidates,
+						{
+							lemmaKey: lemmaIdentityKey(lemma),
+							includeOptionallyReflexive: true,
+						},
+					)
+					.then((loaded) => loaded.optionallyReflexive),
 			Effect.orDie(requireJev),
 		),
 		resegment,
-		findStoredReadings: async (lemma) =>
-			(
-				await ctx.runQuery(
-					internal.dumdictStorage.queries.findStoredReadings,
-					{ lemmaKey: lemmaIdentityKey(lemma) },
-				)
-			).map(parseSupportedReading),
+		findStoredReadings: async (lemma, opts) => {
+			const loaded = await ctx.runQuery(
+				internal.dumdictStorage.queries.findReadingCandidates,
+				{
+					lemmaKey: lemmaIdentityKey(lemma),
+					includeOptionallyReflexive:
+						opts?.includeOptionallyReflexive === true,
+				},
+			);
+			return {
+				readings: loaded.readings.map(parseSupportedReading),
+				...(opts?.includeOptionallyReflexive
+					? { optionallyReflexive: loaded.optionallyReflexive }
+					: {}),
+			};
+		},
 		persistence: createConvexPersistence(ctx, sessionGuard),
 		...(observer ? { observer } : {}),
 	});

@@ -1,6 +1,7 @@
 import { canonicalJson, isRecord } from "common-utils";
 import { normalizeForm } from "dumling";
 import type * as Dumling from "dumling/types";
+import type * as Dumrel from "dumrel/types";
 import {
 	foldedCanonicalForm,
 	lemmaIdentityKey,
@@ -9,7 +10,7 @@ import {
 	isScrollLanguage,
 	type ScrollLanguage,
 } from "../../shared/supported-target-language";
-import type { Id, TableNames } from "../_generated/dataModel";
+import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { syncBreakdownText } from "./breakdownTexts";
 import { syncDefinitionText } from "./definitionTexts";
@@ -32,31 +33,15 @@ export type StructuralShadowReference = {
 	readonly path: string;
 };
 
-/**
- * The outcome of parsing a stored value. Read paths skip a failure and report
- * it; mutation paths go through the throwing wrappers, so a malformed write
- * aborts its transaction.
- */
 type ParseResult<T> = { readonly ok: true; readonly value: T } | ParseFailure;
 type ParseFailure = { readonly ok: false; readonly error: string };
-
-function parsed<T>(value: T): ParseResult<T> {
-	return { ok: true, value };
-}
-
-function parseFailure(error: string): ParseFailure {
-	return { ok: false, error };
-}
-
+const parsed = <T>(value: T): ParseResult<T> => ({ ok: true, value });
+const parseFailure = (error: string): ParseFailure => ({ ok: false, error });
 function unwrap<T>(result: ParseResult<T>): T {
 	if (!result.ok) throw new Error(result.error);
 	return result.value;
 }
 
-/**
- * Reports one stored row a read path skipped because it no longer parses, as
- * a single JSON line. Maintenance audits count such rows instead.
- */
 export function warnMalformedStoredRow(
 	table: TableNames,
 	id: string,
@@ -94,45 +79,34 @@ function isShadowDescriptor(
 	return isLemmaRoute(candidate.language, candidate.family, candidate.kind);
 }
 
-/**
- * Compact storage-side check. The exhaustive Dumrel route validation happens
- * in the Node action adapter before a plan reaches Convex; this normalizes the
- * Canonical Form and checks the language, Family and Kind as the exact closed
- * names Dumdict's parser accepts.
- */
+/** Compact storage-side descriptor check (exhaustive validation runs in Node). */
 function parseShadowDescriptor(value: unknown): ParseResult<ShadowDescriptor> {
-	if (!isRecord(value)) {
+	if (!isRecord(value))
 		return parseFailure("Unit Shadow descriptor must be an object.");
-	}
 	const actualKeys = Object.keys(value).sort();
 	if (
 		actualKeys.length !== descriptorKeys.length ||
 		actualKeys.some((key, index) => key !== descriptorKeys[index])
-	) {
+	)
 		return parseFailure(
 			"Unit Shadow descriptor must contain exactly language, canonicalForm, family, and kind.",
 		);
-	}
 	const { language, family, kind } = value;
-	if (typeof language !== "string" || language.length === 0) {
+	if (typeof language !== "string" || language.length === 0)
 		return parseFailure(
 			"Unit Shadow language must be a non-empty exact string.",
 		);
-	}
-	if (!isScrollLanguage(language)) {
+	if (!isScrollLanguage(language))
 		return parseFailure(`Unsupported Unit Shadow language: ${language}`);
-	}
 	const canonicalForm = parseNormalizedString(
 		value.canonicalForm,
 		"Unit Shadow canonicalForm",
 	);
 	if (!canonicalForm.ok) return canonicalForm;
-	if (typeof family !== "string") {
+	if (typeof family !== "string")
 		return parseFailure("Unit Shadow family must be a string.");
-	}
-	if (typeof kind !== "string") {
+	if (typeof kind !== "string")
 		return parseFailure("Unit Shadow kind must be a string.");
-	}
 	const candidate: ShadowDescriptorCandidate = {
 		language,
 		canonicalForm: canonicalForm.value,
@@ -150,28 +124,14 @@ export function normalizeShadowDescriptor(value: unknown): ShadowDescriptor {
 	return unwrap(parseShadowDescriptor(value));
 }
 
-function shadowKeyWithFolded(
-	descriptor: ShadowDescriptor,
-	folded: string,
-): string {
-	return JSON.stringify([
-		descriptor.language,
-		folded,
-		descriptor.family,
-		descriptor.kind,
-	]);
+function shadowKeyWithFolded(d: ShadowDescriptor, folded: string): string {
+	return JSON.stringify([d.language, folded, d.family, d.kind]);
 }
 
-function shadowKeyOf(descriptor: ShadowDescriptor): string {
-	return shadowKeyWithFolded(descriptor, foldedCanonicalForm(descriptor));
-}
-
-/**
- * The Shadow row key: the descriptor with its Canonical Form case-folded, so
- * `LOL` and `lol` intern one Shadow, as they name one Lemma (system ADR 0002).
- */
+/** Case-folded Shadow row key (system ADR 0002). */
 export function shadowKeyFor(value: unknown): string {
-	return shadowKeyOf(normalizeShadowDescriptor(value));
+	const d = normalizeShadowDescriptor(value);
+	return shadowKeyWithFolded(d, foldedCanonicalForm(d));
 }
 
 export function parseStoredShadowDescriptor(
@@ -237,12 +197,6 @@ export function structuralShadowLocatorKey(
 	return JSON.stringify([ownerReadingKey, aspect, path]);
 }
 
-/**
- * The Unit Shadow a stored link target names (ADR 0050): a Shadow target as
- * it is, or a Lemma target's route and Canonical Form. The Lemma, not its
- * Shadow, stays the link's identity; the Shadow only lets the Shadow Note
- * list the link while no Lemma with that identity is stored.
- */
 function parseLinkTargetDescriptor(
 	value: unknown,
 	context: string,
@@ -572,10 +526,16 @@ export function sourceLemmaKeyOf(knowledge: unknown): string | undefined {
 		: undefined;
 }
 
-/**
- * The sole accumulated-Knowledge replacement seam. Reading writes and their
- * structural Shadow projection are committed in the same Convex transaction.
- */
+function sameStringArray(
+	left: readonly string[] | undefined,
+	right: readonly string[] | undefined,
+): boolean {
+	if (left === right) return true;
+	if (!left || !right || left.length !== right.length) return false;
+	return left.every((value, index) => value === right[index]);
+}
+
+/** Sole accumulated-Knowledge replacement seam (with structural Shadow sync). */
 export async function replaceAccumulatedKnowledge(
 	ctx: MutationCtx,
 	ownerReadingKey: string,
@@ -583,14 +543,22 @@ export async function replaceAccumulatedKnowledge(
 	options: {
 		readonly status?: "Partial" | "Full";
 		readonly inspectRequestId?: string;
+		readonly existing?: Doc<"accumulatedKnowledge"> | null;
+		readonly coverage?: {
+			readonly coveredTranslationLanguages?: Dumrel.TranslationLanguage[];
+			readonly checkedRelationKinds?: Dumrel.DirectSemanticRelation[];
+		};
 	} = {},
 ): Promise<Id<"accumulatedKnowledge"> | null> {
-	const existing = await ctx.db
-		.query("accumulatedKnowledge")
-		.withIndex("by_owner_reading_key", (q) =>
-			q.eq("ownerReadingKey", ownerReadingKey),
-		)
-		.unique();
+	const existing =
+		"existing" in options
+			? (options.existing ?? null)
+			: await ctx.db
+					.query("accumulatedKnowledge")
+					.withIndex("by_owner_reading_key", (q) =>
+						q.eq("ownerReadingKey", ownerReadingKey),
+					)
+					.unique();
 	const status = options.status ?? existing?.status ?? "Partial";
 	if (knowledge === undefined && !existing) return null;
 	const content = knowledge ?? {};
@@ -611,16 +579,37 @@ export async function replaceAccumulatedKnowledge(
 		),
 		syncBreakdownText(ctx, ownerReadingKey, content),
 	]);
+	const cov = options.coverage;
+	const coveragePatch = {
+		...(cov?.coveredTranslationLanguages !== undefined
+			? { coveredTranslationLanguages: cov.coveredTranslationLanguages }
+			: {}),
+		...(cov?.checkedRelationKinds !== undefined
+			? { checkedRelationKinds: cov.checkedRelationKinds }
+			: {}),
+	};
 	if (existing) {
+		const sameCov =
+			(!cov?.coveredTranslationLanguages ||
+				sameStringArray(
+					existing.coveredTranslationLanguages,
+					cov.coveredTranslationLanguages,
+				)) &&
+			(!cov?.checkedRelationKinds ||
+				sameStringArray(
+					existing.checkedRelationKinds,
+					cov.checkedRelationKinds,
+				));
 		if (
 			sameKnowledge &&
+			sameCov &&
 			existing.status === status &&
 			existing.sourceLemmaKey === sourceLemmaKey
-		) {
+		)
 			return existing._id;
-		}
 		await ctx.db.patch(existing._id, {
 			...(sameKnowledge ? {} : { knowledge: content }),
+			...coveragePatch,
 			status,
 			sourceLemmaKey,
 			updatedAt: Date.now(),
@@ -630,13 +619,13 @@ export async function replaceAccumulatedKnowledge(
 	return ctx.db.insert("accumulatedKnowledge", {
 		ownerReadingKey,
 		knowledge: content,
+		...coveragePatch,
 		status,
 		...(sourceLemmaKey ? { sourceLemmaKey } : {}),
 		updatedAt: Date.now(),
 	});
 }
 
-/** Create a status row for Knowledge stored outside the base-Knowledge column. */
 export async function ensureAccumulatedKnowledgeStatus(
 	ctx: MutationCtx,
 	ownerReadingKey: string,

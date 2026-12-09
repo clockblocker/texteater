@@ -61,6 +61,8 @@ export function createResolutionSessionLifecycle(
 	ctx: ActionCtx,
 	guard: ResolutionSessionGuard,
 ): ResolutionSessionLifecyclePort {
+	let pendingJudged: Promise<void> | undefined;
+	let grammarAdvanced = false;
 	return {
 		async begin() {
 			const input = await ctx.runMutation(
@@ -95,6 +97,11 @@ export function createResolutionSessionLifecycle(
 			return restored;
 		},
 		async advance(event) {
+			grammarAdvanced = true;
+			if (pendingJudged) {
+				await pendingJudged.catch(() => {});
+				pendingJudged = undefined;
+			}
 			await ctx.runMutation(internal.resolutionSessions.advance, {
 				guard,
 				progress: event.progress,
@@ -105,10 +112,19 @@ export function createResolutionSessionLifecycle(
 			});
 		},
 		async saveJudged(judged) {
-			await ctx.runMutation(internal.resolutionSessions.saveJudged, {
-				guard,
-				judged: projectJudgedGrammar(judged),
-			});
+			if (grammarAdvanced) return;
+			const run = ctx
+				.runMutation(internal.resolutionSessions.saveJudged, {
+					guard,
+					judged: projectJudgedGrammar(judged),
+				})
+				.then(() => undefined);
+			pendingJudged = run;
+			try {
+				await run;
+			} finally {
+				if (pendingJudged === run) pendingJudged = undefined;
+			}
 		},
 		async settle(result) {
 			await ctx.runMutation(

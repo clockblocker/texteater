@@ -46,17 +46,16 @@ import {
 	uniqueBoundedKeys,
 } from "./storage";
 
-/**
- * The Readings the Shared Demo Dictionary stores for a Lemma. A click reads
- * them before it resolves its Reading, and the commit reads them again to
- * refuse a stale New (ADR 0031).
- */
-export async function storedReadingsOf(ctx: ServerCtx, lemmaKey: string) {
+async function loadReadingCandidates(
+	ctx: ServerCtx,
+	lemmaKey: string,
+	includeOptionallyReflexive: boolean,
+) {
 	const lemma = await ctx.db
 		.query("lemmas")
 		.withIndex("by_lemma_key", (q) => q.eq("lemmaKey", lemmaKey))
 		.unique();
-	if (!lemma) return [];
+	if (!lemma) return { readings: [], optionallyReflexive: [] };
 	const [dictionaryLemma, readings] = await Promise.all([
 		ctx.db
 			.query("dictionaryLemmas")
@@ -67,73 +66,82 @@ export async function storedReadingsOf(ctx: ServerCtx, lemmaKey: string) {
 			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
 			.take(MAX_READING_CANDIDATES + 1),
 	]);
-	if (!dictionaryLemma) return [];
 	if (readings.length > MAX_READING_CANDIDATES) {
 		throw new Error(
 			`Stored Reading lookup supports at most ${MAX_READING_CANDIDATES} candidates.`,
 		);
 	}
-	const entries = await Promise.all(
-		readings.map((reading) =>
-			ctx.db
-				.query("readingEntries")
-				.withIndex("by_reading_id", (q) =>
-					q.eq("readingId", reading._id),
+	const [entries, slots] = await Promise.all([
+		dictionaryLemma
+			? Promise.all(
+					readings.map((reading) =>
+						ctx.db
+							.query("readingEntries")
+							.withIndex("by_reading_id", (q) =>
+								q.eq("readingId", reading._id),
+							)
+							.unique(),
+					),
 				)
-				.unique(),
-		),
-	);
-	return readings.flatMap((reading, index) =>
-		entries[index] ? [readingValue(reading, lemma)] : [],
-	);
+			: Promise.resolve([]),
+		includeOptionallyReflexive
+			? Promise.all(
+					readings.map(({ readingKey, emojiDescription }) =>
+						loadReflexiveSlot(
+							ctx,
+							readingKey,
+							lemma.language,
+							emojiDescription,
+						),
+					),
+				)
+			: Promise.resolve([]),
+	]);
+	return {
+		readings: dictionaryLemma
+			? readings.flatMap((reading, index) =>
+					entries[index] ? [readingValue(reading, lemma)] : [],
+				)
+			: [],
+		optionallyReflexive: includeOptionallyReflexive
+			? readings.flatMap(({ emojiDescription }, index) =>
+					emojiDescription !== undefined &&
+					slots[index]?.status === "Optional"
+						? [emojiDescription]
+						: [],
+				)
+			: [],
+	};
 }
 
-/**
- * The Readings the Shared Demo Dictionary stores for a Lemma: the one
- * dictionary read a click makes outside the commit transaction.
- */
+export async function storedReadingsOf(ctx: ServerCtx, lemmaKey: string) {
+	return (await loadReadingCandidates(ctx, lemmaKey, false)).readings;
+}
+
+export const findReadingCandidates = internalQuery({
+	args: {
+		lemmaKey: v.string(),
+		includeOptionallyReflexive: v.boolean(),
+	},
+	returns: v.object({
+		readings: v.array(readingValueValidator),
+		optionallyReflexive: v.array(v.string()),
+	}),
+	handler: (ctx, { lemmaKey, includeOptionallyReflexive }) =>
+		loadReadingCandidates(ctx, lemmaKey, includeOptionallyReflexive),
+});
+
 export const findStoredReadings = internalQuery({
 	args: { lemmaKey: v.string() },
 	returns: v.array(readingValueValidator),
 	handler: (ctx, { lemmaKey }) => storedReadingsOf(ctx, lemmaKey),
 });
 
-/**
- * The Emoji Descriptions of a Lemma's stored Readings whose accumulated
- * Knowledge gives an Optional Reflexive Slot, as `(sich) ausruhen` has (ADR
- * 0052). A click with a lexical reflexive offers them beside the 🪞
- * Readings; a Reading with no Knowledge yet is not among them.
- */
 export const findOptionallyReflexiveReadings = internalQuery({
 	args: { lemmaKey: v.string() },
 	returns: v.array(v.string()),
-	handler: async (ctx, { lemmaKey }) => {
-		const lemma = await ctx.db
-			.query("lemmas")
-			.withIndex("by_lemma_key", (q) => q.eq("lemmaKey", lemmaKey))
-			.unique();
-		if (!lemma) return [];
-		const readings = await ctx.db
-			.query("readings")
-			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-			.take(MAX_READING_CANDIDATES);
-		const slots = await Promise.all(
-			readings.map(({ readingKey, emojiDescription }) =>
-				loadReflexiveSlot(
-					ctx,
-					readingKey,
-					lemma.language,
-					emojiDescription,
-				),
-			),
-		);
-		return readings.flatMap(({ emojiDescription }, index) =>
-			emojiDescription !== undefined &&
-			slots[index]?.status === "Optional"
-				? [emojiDescription]
-				: [],
-		);
-	},
+	handler: async (ctx, { lemmaKey }) =>
+		(await loadReadingCandidates(ctx, lemmaKey, true)).optionallyReflexive,
 });
 
 /** The Readings pending relations start from and the Shadow forms they target. */

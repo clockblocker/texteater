@@ -363,3 +363,41 @@ export async function deleteOwnedRows<K extends OwnerKeyName>(
 	);
 	return rows.length;
 }
+
+export const RETENTION_CLEANUP_BATCH_SIZE = 200;
+const RETENTION_CLEANUP_MAX_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Deletes one bounded page of rows older than `cutoff` from the first table in
+ * `tables` that has expired rows. Performs at most one `.paginate()` call per
+ * mutation so Convex transaction limits are respected.
+ */
+export async function deleteExpiredTablesBatch(
+	ctx: MutationCtx,
+	tables: readonly TableNames[],
+	cutoff: number,
+): Promise<{ deleted: number; hasMore: boolean }> {
+	for (let index = 0; index < tables.length; index += 1) {
+		const table = tables[index];
+		if (!table) continue;
+		const oldest = await ctx.db.query(table).order("asc").first();
+		if (!oldest || oldest._creationTime > cutoff) continue;
+		const { page, isDone } = await ctx.db
+			.query(table)
+			.order("asc")
+			.paginate({
+				cursor: null,
+				numItems: RETENTION_CLEANUP_BATCH_SIZE,
+				maximumBytesRead: RETENTION_CLEANUP_MAX_BYTES,
+			});
+		const expired = page.filter((row) => row._creationTime <= cutoff);
+		await Promise.all(expired.map((row) => ctx.db.delete(row._id)));
+		return {
+			deleted: expired.length,
+			hasMore:
+				(expired.length === page.length && !isDone) ||
+				index < tables.length - 1,
+		};
+	}
+	return { deleted: 0, hasMore: false };
+}

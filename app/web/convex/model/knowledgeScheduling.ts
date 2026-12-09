@@ -1,4 +1,5 @@
 import { translationLanguageValues } from "dumrel";
+import type * as Dumrel from "dumrel/types";
 import { assertIdentifier } from "../../server/identifiers";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
@@ -12,7 +13,6 @@ import {
 	missingKnowledge,
 	nothingMissing,
 } from "./knowledgeCoverage";
-import { loadOccurrenceAttestation } from "./occurrenceAttestations";
 
 /**
  * Demands a Knowledge attempt for whatever an occurrence's Reading still
@@ -31,6 +31,7 @@ export async function scheduleKnowledgeGeneration(
 			readonly reading: Doc<"readings">;
 			readonly lemma: Doc<"lemmas">;
 			readonly inspectRequestId?: string;
+			readonly translationLanguages?: readonly Dumrel.TranslationLanguage[];
 		};
 	},
 ): Promise<void> {
@@ -47,17 +48,27 @@ export async function scheduleKnowledgeGeneration(
 		reading = input.known.reading;
 		lemma = input.known.lemma;
 	} else {
-		const occurrence = await loadOccurrenceAttestation(
-			ctx,
-			input.attestationId,
-		);
-		if (!occurrence || occurrence.reading._id !== input.readingId) {
+		const [attestation, storedReading] = await Promise.all([
+			ctx.db.get(input.attestationId),
+			ctx.db.get(input.readingId),
+		]);
+		if (
+			!attestation ||
+			!storedReading ||
+			attestation.readingId !== input.readingId
+		) {
 			throw new Error(
 				"Knowledge generation requires the exact saved occurrence.",
 			);
 		}
-		reading = occurrence.reading;
-		lemma = occurrence.lemma;
+		const storedLemma = await ctx.db.get(storedReading.lemmaId);
+		if (!storedLemma) {
+			throw new Error(
+				"Knowledge generation requires the exact saved occurrence.",
+			);
+		}
+		reading = storedReading;
+		lemma = storedLemma;
 	}
 	const ownerReadingKey = reading.readingKey;
 	const inspectRequestId =
@@ -71,13 +82,16 @@ export async function scheduleKnowledgeGeneration(
 		projectReadingValue(reading, lemma),
 		inspectRequestId ? { inspectRequestId } : undefined,
 	);
-	const [accumulated, settings] = await Promise.all([
+	const [accumulated, translationLanguages] = await Promise.all([
 		findAccumulatedKnowledge(ctx, ownerReadingKey),
-		loadKnowledgeSettings(ctx, input.visitorId),
+		input.known?.translationLanguages !== undefined
+			? Promise.resolve(input.known.translationLanguages)
+			: loadKnowledgeSettings(ctx, input.visitorId).then((settings) =>
+					translationLanguageValues.filter(
+						(language) => settings.translations[language],
+					),
+				),
 	]);
-	const translationLanguages = translationLanguageValues.filter(
-		(language) => settings.translations[language],
-	);
 	const missing = missingKnowledge(accumulated, { translationLanguages });
 	if (nothingMissing(missing)) return;
 	await demandKnowledgeAttempt(ctx, {

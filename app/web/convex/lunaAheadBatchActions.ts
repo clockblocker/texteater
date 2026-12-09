@@ -15,55 +15,33 @@ import {
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
+import * as Semaphore from "effect/Semaphore";
 import { clickGrammarInputOf } from "../server/clickGrammarInput";
 import { dumgenGrammarInput } from "../server/dumgenClickResolution";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { env, internalAction } from "./_generated/server";
+import { internalAction } from "./_generated/server";
+import { lunaAheadEnabled } from "./deploymentFlags";
 import { parsedResolutionContext } from "./model/clickOrchestrator";
 import { ConvexActionCtx, runConvexEffect } from "./model/convexEffect";
 import { modelTransports } from "./model/deploymentDumgen";
 
-/*
- * The Luna requests asked ahead of the clicks (#1351): once Intake has
- * processed a Folio, or a paste or link whole, `submit` builds the Luna
- * request a click on each unit there would send before jev answers (the
- * `canonical` guess, or the `emojiDescription` draft of a headword code
- * writes), from the Resolution Context the click would load. Those of the
- * first stretch a reader sees (`FIRST_STRETCH_CHARACTERS`) not answered
- * before are asked live at once, in reading order, each answer stored as
- * it comes; the rest not answered before go as one OpenAI batch, which
- * `poll` looks at on Convex's scheduler until it ends, storing a completed
- * batch's answers. Each request is asked once, live or batched, and its
- * answer stored by request key, where the click's Luna transport finds it.
- * Nothing waits on either: a click whose answer is not stored yet asks
- * Luna itself. A deployment without an OpenAI key skips both.
+/**
+ * Luna precomputation (#1351): first-stretch units run live in reading order
+ * (micro-batched into storeAnswers), remaining units go as OpenAI batch jobs
+ * polled on Convex's scheduler.
  */
-
-/** Contexts loaded at once while the requests are built. */
 const CONTEXT_CONCURRENCY = 8;
-/**
- * Requests of the first stretch asked live at once: at about a second
- * each, the first Sentence's are stored within a few seconds, and a
- * screenful's (some 150 requests) within half a minute.
- */
+const CONTEXT_SENTENCE_BATCH = 8;
+const CONTEXT_UNIT_BATCH = 80;
 const LIVE_CONCURRENCY = 8;
-/**
- * The most requests one batch file holds: about 8 KB a line, so a file
- * stays near 16 MB, well inside OpenAI's 200 MB and the action's memory. A
- * Folio or a paste fits in one; only a very long link is sent as several.
- */
+const LIVE_ANSWER_CHUNK = 20;
 const MAX_BATCH_REQUESTS = 2_000;
-/** Request keys checked for a stored answer per query. */
 const KEY_CHECK_CHUNK = 200;
-/** Answers stored per mutation: a body is a few KB. */
 const ANSWER_CHUNK = 50;
-/** Each OpenAI exchange's deadline. */
 const OPENAI_DEADLINE_MS = 120_000;
-/** The first poll, then each doubled up to the longest wait. */
 const FIRST_POLL_AFTER_MS = 60_000;
 const LONGEST_POLL_WAIT_MS = 10 * 60_000;
-/** Past OpenAI's 24-hour window, a batch still running is given up. */
 const GIVE_UP_AFTER_MS = 25 * 60 * 60_000;
 
 /** The wait before the poll after `polls` looks. */
@@ -121,10 +99,39 @@ const requestAheadFromContext = Effect.fn("LunaAhead.requestAheadFromContext")(
 	},
 );
 
+type SentenceSlot = {
+	readonly index: number;
+	readonly clickedSegmentIndex: number;
+};
+
+type SentenceGroup = readonly [Id<"sentences">, readonly SentenceSlot[]];
+
+function groupSentenceBatches(groups: readonly SentenceGroup[]) {
+	const batches: SentenceGroup[][] = [];
+	let current: SentenceGroup[] = [];
+	let unitCount = 0;
+	for (const group of groups) {
+		const size = group[1].length;
+		if (
+			current.length > 0 &&
+			(current.length >= CONTEXT_SENTENCE_BATCH ||
+				unitCount + size > CONTEXT_UNIT_BATCH)
+		) {
+			batches.push(current);
+			current = [];
+			unitCount = 0;
+		}
+		current.push(group);
+		unitCount += size;
+	}
+	if (current.length > 0) batches.push(current);
+	return batches;
+}
+
 /**
  * The requests the units send, in the units' order, each once: one that
  * several units send stands where the first sends it. `unitCount` counts
- * the units that send one. Contexts are fetched once per Sentence.
+ * the units that send one. Contexts are fetched in multi-Sentence batches.
  */
 const requestsOf = Effect.fn("LunaAhead.requestsOf")(function* (
 	units: readonly {
@@ -134,51 +141,85 @@ const requestsOf = Effect.fn("LunaAhead.requestsOf")(function* (
 ) {
 	const actionCtx = yield* ConvexActionCtx;
 	const built: (StagedBatchRequest | undefined)[] = [];
-	const bySentence = new Map<
-		Id<"sentences">,
-		{ readonly index: number; readonly clickedSegmentIndex: number }[]
-	>();
+	const bySentence = new Map<Id<"sentences">, SentenceSlot[]>();
 	for (const [index, unit] of units.entries()) {
 		const slots = bySentence.get(unit.sentenceId) ?? [];
 		slots.push({ index, clickedSegmentIndex: unit.clickedSegmentIndex });
 		bySentence.set(unit.sentenceId, slots);
 	}
+	const sentenceBatches = groupSentenceBatches([...bySentence.entries()]);
 	yield* Effect.forEach(
-		[...bySentence.entries()],
-		([sentenceId, slots]) =>
+		sentenceBatches,
+		(batch) =>
 			actionCtx
 				.runQuery(internal.lunaAheadBatches.sentenceUnitContexts, {
-					sentenceId,
-					clickedSegmentIndices: slots.map(
-						({ clickedSegmentIndex }) => clickedSegmentIndex,
-					),
+					sentences: batch.map(([sentenceId, slots]) => ({
+						sentenceId,
+						clickedSegmentIndices: slots.map(
+							({ clickedSegmentIndex }) => clickedSegmentIndex,
+						),
+					})),
 				})
 				.pipe(
-					Effect.flatMap((loaded) =>
+					Effect.flatMap((loadedSentences) =>
 						Effect.forEach(
-							slots,
-							({ index, clickedSegmentIndex }, slotAt) => {
-								const item = loaded[slotAt];
+							batch,
+							([sentenceId, slots], batchIndex) => {
+								const loadedSentence =
+									loadedSentences[batchIndex];
 								if (
-									!item ||
-									!("context" in item) ||
-									!item.context
+									!loadedSentence ||
+									loadedSentence.error ||
+									!loadedSentence.sentence
 								) {
-									console.warn(
-										`Luna ahead batch: no request for Segment ${clickedSegmentIndex} of ${sentenceId}: ${item && "error" in item ? item.error : "Missing context"}`,
-									);
+									const reason =
+										loadedSentence?.error ??
+										"Missing context";
+									for (const {
+										clickedSegmentIndex,
+									} of slots) {
+										console.warn(
+											`Luna ahead batch: no request for Segment ${clickedSegmentIndex} of ${sentenceId}: ${reason}`,
+										);
+									}
 									return Effect.void;
 								}
-								return requestAheadFromContext(
-									{ sentenceId, clickedSegmentIndex },
-									item.context,
-								).pipe(
-									Effect.tap((request) =>
-										Effect.sync(() => {
-											built[index] = request;
-										}),
-									),
-									Effect.asVoid,
+								const sentence = loadedSentence.sentence;
+								const neighbours = loadedSentence.neighbours;
+								return Effect.forEach(
+									slots,
+									(
+										{ index, clickedSegmentIndex },
+										slotAt,
+									) => {
+										const item =
+											loadedSentence.units[slotAt];
+										if (!item || item.error) {
+											console.warn(
+												`Luna ahead batch: no request for Segment ${clickedSegmentIndex} of ${sentenceId}: ${item?.error ?? "Missing context"}`,
+											);
+											return Effect.void;
+										}
+										if (item.reusable) return Effect.void;
+										return requestAheadFromContext(
+											{ sentenceId, clickedSegmentIndex },
+											{
+												reusable: null,
+												sentence,
+												lemmaCandidates:
+													item.lemmaCandidates,
+												neighbours,
+											},
+										).pipe(
+											Effect.tap((request) =>
+												Effect.sync(() => {
+													built[index] = request;
+												}),
+											),
+											Effect.asVoid,
+										);
+									},
+									{ concurrency: "unbounded", discard: true },
 								);
 							},
 							{ concurrency: "unbounded", discard: true },
@@ -188,10 +229,12 @@ const requestsOf = Effect.fn("LunaAhead.requestsOf")(function* (
 						if (Cause.hasInterruptsOnly(cause))
 							return Effect.interrupt;
 						const reason = messageOf(unwrapError(cause));
-						for (const { clickedSegmentIndex } of slots) {
-							console.warn(
-								`Luna ahead batch: no request for Segment ${clickedSegmentIndex} of ${sentenceId}: ${reason}`,
-							);
+						for (const [sentenceId, slots] of batch) {
+							for (const { clickedSegmentIndex } of slots) {
+								console.warn(
+									`Luna ahead batch: no request for Segment ${clickedSegmentIndex} of ${sentenceId}: ${reason}`,
+								);
+							}
 						}
 						return Effect.void;
 					}),
@@ -269,6 +312,38 @@ const askLive = Effect.fn("LunaAhead.askLive")(function* (
 		`Luna ahead: asking ${requests.length} requests (${describedStages(stageCounts)}) of the first stretch live for ${unitCount} units`,
 	);
 	const bodies: string[] = [];
+	const pending: { requestKey: string; body: string }[] = [];
+	const flushLock = yield* Semaphore.make(1);
+	const flush = (force: boolean) =>
+		flushLock.withPermit(
+			Effect.suspend(() => {
+				const batch =
+					force || pending.length >= LIVE_ANSWER_CHUNK
+						? pending.splice(0)
+						: [];
+				if (batch.length === 0) return Effect.void;
+				return actionCtx
+					.runMutation(internal.lunaAheadBatches.storeAnswers, {
+						batchId,
+						answers: batch,
+					})
+					.pipe(
+						Effect.tap(() =>
+							Effect.sync(() => {
+								for (const { body } of batch) bodies.push(body);
+							}),
+						),
+						Effect.catchCause((cause) => {
+							if (Cause.hasInterruptsOnly(cause))
+								return Effect.interrupt;
+							console.warn(
+								`Luna ahead: storing live answers of ${batchId} failed: ${messageOf(unwrapError(cause))}`,
+							);
+							return Effect.void;
+						}),
+					);
+			}),
+		);
 	yield* Effect.forEach(
 		requests,
 		({ customId, request, maxOutputTokens }) =>
@@ -281,18 +356,12 @@ const askLive = Effect.fn("LunaAhead.askLive")(function* (
 				}),
 			).pipe(
 				Effect.flatMap((body) =>
-					actionCtx
-						.runMutation(internal.lunaAheadBatches.storeAnswers, {
-							batchId,
-							answers: [{ requestKey: customId, body }],
-						})
-						.pipe(
-							Effect.tap(() =>
-								Effect.sync(() => {
-									bodies.push(body);
-								}),
-							),
-						),
+					Effect.suspend(() => {
+						pending.push({ requestKey: customId, body });
+						return pending.length >= LIVE_ANSWER_CHUNK
+							? flush(false)
+							: Effect.void;
+					}),
 				),
 				Effect.catchCause((cause) => {
 					if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
@@ -304,6 +373,7 @@ const askLive = Effect.fn("LunaAhead.askLive")(function* (
 			),
 		{ concurrency: LIVE_CONCURRENCY, discard: true },
 	);
+	yield* flush(true);
 	yield* actionCtx.runMutation(internal.lunaAheadBatches.recordSettled, {
 		batchId,
 		state: "Completed",
@@ -349,7 +419,7 @@ const submitBatches = Effect.fn("LunaAhead.submitBatches")(function* (
 });
 
 const submitAhead = Effect.fn("LunaAhead.submit")(function* (args: Submission) {
-	if (env.TF_LUNA_AHEAD === "0") return;
+	if (!lunaAheadEnabled()) return;
 	const { lunaBody, lunaBatch } = modelTransports();
 	// Without an OpenAI key there is no Luna to ask ahead.
 	if (!lunaBody && !lunaBatch) return;

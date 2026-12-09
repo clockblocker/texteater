@@ -161,6 +161,7 @@ type ApplyPlanOptions<
 > = {
 	readonly language?: L;
 	readonly inspectRequestId?: string;
+	readonly deferAccumulatedKnowledgeForReadingKey?: string;
 };
 
 async function applyCreateReading<L extends SupportedTargetLanguage>(
@@ -385,30 +386,33 @@ async function applyPatchReading<L extends SupportedTargetLanguage>(
 			);
 	const entryRecord = readingEntryRecord(entry);
 	await ctx.db.patch(entryId, { record: entryRecord });
-	const baseKnowledge = withoutSemanticRelationTargets(entry.knowledge);
-	if (baseKnowledge !== undefined) {
-		await replaceAccumulatedKnowledge(
-			ctx,
-			storedReadingKey,
-			baseKnowledge,
-			options,
-		);
-	} else if (
-		knowledgeChanges.some(
-			(knowledgeChange) => knowledgeChange.aspect !== "semanticRelations",
-		)
-	) {
-		const replaced = await replaceAccumulatedKnowledge(
-			ctx,
-			storedReadingKey,
-			undefined,
-			options,
-		);
-		if (!replaced) {
+	if (storedReadingKey !== options?.deferAccumulatedKnowledgeForReadingKey) {
+		const baseKnowledge = withoutSemanticRelationTargets(entry.knowledge);
+		if (baseKnowledge !== undefined) {
+			await replaceAccumulatedKnowledge(
+				ctx,
+				storedReadingKey,
+				baseKnowledge,
+				options,
+			);
+		} else if (
+			knowledgeChanges.some(
+				(knowledgeChange) =>
+					knowledgeChange.aspect !== "semanticRelations",
+			)
+		) {
+			const replaced = await replaceAccumulatedKnowledge(
+				ctx,
+				storedReadingKey,
+				undefined,
+				options,
+			);
+			if (!replaced) {
+				await ensureAccumulatedKnowledgeStatus(ctx, storedReadingKey);
+			}
+		} else if (knowledgeChanges.length > 0) {
 			await ensureAccumulatedKnowledgeStatus(ctx, storedReadingKey);
 		}
-	} else if (knowledgeChanges.length > 0) {
-		await ensureAccumulatedKnowledgeStatus(ctx, storedReadingKey);
 	}
 }
 
@@ -421,6 +425,7 @@ async function applyCreatePendingSemanticRelation<
 		{ type: "createPendingSemanticRelation" }
 	>,
 	preflight?: PreflightState<L>,
+	options?: ApplyPlanOptions<L>,
 ): Promise<void> {
 	const { record } = change;
 	const locatorKey = pendingLocatorKey(record);
@@ -453,7 +458,9 @@ async function applyCreatePendingSemanticRelation<
 		_creationTime: 0,
 		...fields,
 	});
-	await ensureAccumulatedKnowledgeStatus(ctx, sourceReadingKey);
+	if (sourceReadingKey !== options?.deferAccumulatedKnowledgeForReadingKey) {
+		await ensureAccumulatedKnowledgeStatus(ctx, sourceReadingKey);
+	}
 }
 
 async function applyDeletePendingSemanticRelation<
@@ -504,7 +511,12 @@ async function applyChange<L extends SupportedTargetLanguage>(
 		case "patchReading":
 			return applyPatchReading(ctx, change, preflight, options);
 		case "createPendingSemanticRelation":
-			return applyCreatePendingSemanticRelation(ctx, change, preflight);
+			return applyCreatePendingSemanticRelation(
+				ctx,
+				change,
+				preflight,
+				options,
+			);
 		case "deletePendingSemanticRelation":
 			return applyDeletePendingSemanticRelation(ctx, change, preflight);
 		case "setLemmaParadigm":
@@ -522,7 +534,10 @@ export async function applyParsedDumdictPlanInLanguage<
 	ctx: MutationCtx,
 	changes: readonly PlannedChange<L>[],
 	language: L,
-	options?: { readonly inspectRequestId?: string },
+	options?: {
+		readonly inspectRequestId?: string;
+		readonly deferAccumulatedKnowledgeForReadingKey?: string;
+	},
 ) {
 	if (changes.length > MAX_PLANNED_CHANGES) {
 		throw new Error(

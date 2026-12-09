@@ -52,7 +52,7 @@ export type EffectiveRelationPublicationPolicy = Readonly<{
 	invalidationReasons: readonly string[];
 }>;
 
-function sameFingerprints(
+export function sameFingerprints(
 	left: RelationPublicationFingerprints,
 	right: RelationPublicationFingerprints,
 ): boolean {
@@ -167,7 +167,7 @@ export function generatedKnowledgeAllowedForPublication<
 	};
 }
 
-function isSemanticRelationChange(change: unknown): change is {
+export function isSemanticRelationChange(change: unknown): change is {
 	readonly aspect: "semanticRelations";
 	readonly relation: unknown;
 } {

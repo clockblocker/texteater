@@ -9,7 +9,10 @@ import {
 } from "../shared/supported-target-language";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalQuery, type QueryCtx } from "./_generated/server";
-import { lemmaValue } from "./model/occurrenceAttestations";
+import {
+	lemmaValue,
+	loadCompleteOccurrenceMembers,
+} from "./model/occurrenceAttestations";
 import {
 	assertIndex,
 	loadNeighbourSentences,
@@ -26,37 +29,55 @@ import {
 	storedUnitValidator,
 } from "./model/validators";
 
+const projectedSentenceValidator = v.object({
+	sentenceId: v.id("sentences"),
+	scrollId: v.id("scrolls"),
+	/** The Detected Language; a click lands only on the target's. */
+	language: v.optional(detectedLanguageValidator),
+	stitchedText: v.string(),
+	segments: v.array(storedSegmentValidator),
+	/** The biggest units intake stored, absent after Analysis Stripping. */
+	units: v.optional(v.array(storedUnitValidator)),
+	/** Whether the Sentence belongs to a hidden Definition Text. */
+	definitionText: v.boolean(),
+	/** Present when intake's segmentation failed; a click segments it again. */
+	segmentationFailed: v.optional(v.literal(true)),
+});
+
+const lemmaCandidatesValidator = v.array(
+	v.object({
+		lemma: lemmaValueValidator,
+		foundUnder: v.array(v.string()),
+	}),
+);
+
+const neighboursValidator = v.object({
+	before: v.optional(v.string()),
+	after: v.optional(v.string()),
+});
+
 export const resolutionContextValidator = v.object({
 	reusable: v.union(v.null(), reusableAttestationValidator),
-	sentence: v.union(
-		v.null(),
-		v.object({
-			sentenceId: v.id("sentences"),
-			scrollId: v.id("scrolls"),
-			/** The Detected Language; a click lands only on the target's. */
-			language: v.optional(detectedLanguageValidator),
-			stitchedText: v.string(),
-			segments: v.array(storedSegmentValidator),
-			/** The biggest units intake stored, absent after Analysis Stripping. */
-			units: v.optional(v.array(storedUnitValidator)),
-			/** Whether the Sentence belongs to a hidden Definition Text. */
-			definitionText: v.boolean(),
-			/** Present when intake's segmentation failed; a click segments it again. */
-			segmentationFailed: v.optional(v.literal(true)),
-		}),
-	),
+	sentence: v.union(v.null(), projectedSentenceValidator),
 	/** Stored Lemmas and the Sentence texts they were found under. */
-	lemmaCandidates: v.array(
+	lemmaCandidates: lemmaCandidatesValidator,
+	/** The Sentences around this one, for a pronoun whose referent is outside it. */
+	neighbours: neighboursValidator,
+});
+
+export const sentenceBatchContextValidator = v.object({
+	sentenceId: v.id("sentences"),
+	sentence: v.union(v.null(), projectedSentenceValidator),
+	neighbours: neighboursValidator,
+	error: v.optional(v.string()),
+	units: v.array(
 		v.object({
-			lemma: lemmaValueValidator,
-			foundUnder: v.array(v.string()),
+			clickedSegmentIndex: v.number(),
+			reusable: v.boolean(),
+			lemmaCandidates: lemmaCandidatesValidator,
+			error: v.optional(v.string()),
 		}),
 	),
-	/** The Sentences around this one, for a pronoun whose referent is outside it. */
-	neighbours: v.object({
-		before: v.optional(v.string()),
-		after: v.optional(v.string()),
-	}),
 });
 
 type ProjectedResolutionSentence = ReturnType<
@@ -321,10 +342,15 @@ export async function loadResolutionContext(
 			};
 	}
 	// A resumed Grammar still needs the Sentence to commit stored membership.
+	// When segmentationFailed is set, resegmentIfFailed immediately re-segments
+	// and reloads context, so initial neighbours and dictionary hints are skipped.
 	const targetLanguage = isSupportedTargetLanguage(sentenceDoc.language)
 		? sentenceDoc.language
 		: null;
-	const needGrammar = loadGrammar && targetLanguage !== null;
+	const needGrammar =
+		loadGrammar &&
+		targetLanguage !== null &&
+		!sentenceDoc.segmentationFailed;
 	const [storedSegments, scroll, neighbours] = await Promise.all([
 		loadStoredSegments(ctx, sentenceDoc._id),
 		ctx.db.get(sentenceDoc.scrollId),
@@ -358,108 +384,226 @@ export async function loadResolutionContext(
 	};
 }
 
-/**
- * Loads the Resolution Context for every clicked Segment in one Sentence in a
- * single query, sharing the Sentence, Segments, Scroll, neighbour Sentences,
- * and dictionary hint lookups across all units in that Sentence.
- */
-export async function loadSentenceResolutionContexts(
+async function loadNeighboursWithBatch(
 	ctx: QueryCtx,
-	input: {
-		sentenceId: Id<"sentences">;
-		clickedSegmentIndices: readonly number[];
-	},
-) {
-	const sentenceDoc = await ctx.db.get(input.sentenceId);
-	if (!sentenceDoc) {
-		return input.clickedSegmentIndices.map((clickedSegmentIndex) => ({
-			clickedSegmentIndex,
-			error: "Sentence does not exist.",
-		}));
-	}
-	const targetLanguage = isSupportedTargetLanguage(sentenceDoc.language)
-		? sentenceDoc.language
-		: null;
-	const needGrammar = targetLanguage !== null;
-	const [storedSegments, scroll, neighbours] = await Promise.all([
-		loadStoredSegments(ctx, sentenceDoc._id),
-		ctx.db.get(sentenceDoc.scrollId),
-		needGrammar
-			? loadNeighbourSentences(ctx, sentenceDoc)
-			: Promise.resolve({}),
+	sentenceDoc: Doc<"sentences">,
+	positionsByScroll: ReadonlyMap<Id<"scrolls">, ReadonlyMap<number, string>>,
+): Promise<{ before?: string; after?: string }> {
+	const known = positionsByScroll.get(sentenceDoc.scrollId);
+	const knownBefore =
+		sentenceDoc.position > 0
+			? known?.get(sentenceDoc.position - 1)
+			: undefined;
+	const knownAfter = known?.get(sentenceDoc.position + 1);
+	const [before, after] = await Promise.all([
+		knownBefore !== undefined || sentenceDoc.position === 0
+			? Promise.resolve(knownBefore)
+			: ctx.db
+					.query("sentences")
+					.withIndex("by_scroll_id_and_position", (q) =>
+						q
+							.eq("scrollId", sentenceDoc.scrollId)
+							.lt("position", sentenceDoc.position),
+					)
+					.order("desc")
+					.first()
+					.then((row) => row?.stitchedText),
+		knownAfter !== undefined
+			? Promise.resolve(knownAfter)
+			: ctx.db
+					.query("sentences")
+					.withIndex("by_scroll_id_and_position", (q) =>
+						q
+							.eq("scrollId", sentenceDoc.scrollId)
+							.gt("position", sentenceDoc.position),
+					)
+					.order("asc")
+					.first()
+					.then((row) => row?.stitchedText),
 	]);
-	const segmentByIndex = new Map(
-		storedSegments.map((segment) => [segment.index, segment]),
+	return {
+		...(before === undefined ? {} : { before }),
+		...(after === undefined ? {} : { after }),
+	};
+}
+
+/**
+ * Loads batched Resolution Contexts across multiple Sentences in one query,
+ * sharing one DictionaryHintCache per language, deduplicating Scroll reads,
+ * reusing in-batch neighbour Sentences, and returning each Sentence once.
+ */
+export async function loadBatchedSentenceResolutionContexts(
+	ctx: QueryCtx,
+	sentences: readonly {
+		readonly sentenceId: Id<"sentences">;
+		readonly clickedSegmentIndices: readonly number[];
+	}[],
+) {
+	if (sentences.length === 0) return [];
+	const sentenceDocs = await Promise.all(
+		sentences.map(({ sentenceId }) => ctx.db.get(sentenceId)),
 	);
-	const sentence = projectSentenceForResolution(
-		sentenceDoc,
-		storedSegments,
-		scroll,
-	);
-	const cache = targetLanguage
-		? createDictionaryHintCache(ctx, targetLanguage)
-		: null;
+	const uniqueScrollIds = [
+		...new Set(sentenceDocs.flatMap((doc) => (doc ? [doc.scrollId] : []))),
+	];
+	const positionsByScroll = new Map<Id<"scrolls">, Map<number, string>>();
+	for (const doc of sentenceDocs) {
+		if (!doc) continue;
+		let byPosition = positionsByScroll.get(doc.scrollId);
+		if (!byPosition) {
+			byPosition = new Map();
+			positionsByScroll.set(doc.scrollId, byPosition);
+		}
+		byPosition.set(doc.position, doc.stitchedText);
+	}
+	const [scrollEntries, segmentsPerSentence] = await Promise.all([
+		Promise.all(
+			uniqueScrollIds.map(
+				async (scrollId) =>
+					[scrollId, await ctx.db.get(scrollId)] as const,
+			),
+		),
+		Promise.all(
+			sentenceDocs.map((doc) =>
+				doc ? loadStoredSegments(ctx, doc._id) : Promise.resolve([]),
+			),
+		),
+	]);
+	const scrollsById = new Map(scrollEntries);
+	const caches = new Map<SupportedTargetLanguage, DictionaryHintCache>();
+	const cacheFor = (language: SupportedTargetLanguage) => {
+		let cache = caches.get(language);
+		if (!cache) {
+			cache = createDictionaryHintCache(ctx, language);
+			caches.set(language, cache);
+		}
+		return cache;
+	};
 	return Promise.all(
-		input.clickedSegmentIndices.map(async (clickedSegmentIndex) => {
-			try {
-				assertIndex(clickedSegmentIndex, "clickedSegmentIndex");
-				const clickedSegment = segmentByIndex.get(clickedSegmentIndex);
-				if (clickedSegment?.kind !== "ResolvableText") {
-					throw new Error(
-						"Only a ResolvableText Segment can be clicked.",
-					);
-				}
-				const attestationId =
-					clickedSegment.attestationMembership?.attestationId;
-				if (attestationId) {
-					const reusable = await reconstructReusableAttestation(
-						ctx,
-						attestationId,
-					);
-					if (reusable.sentenceId === input.sentenceId) {
-						return {
+		sentences.map(async (input, index) => {
+			const sentenceDoc = sentenceDocs[index];
+			if (!sentenceDoc) {
+				return {
+					sentenceId: input.sentenceId,
+					sentence: null,
+					neighbours: {},
+					error: "Sentence does not exist.",
+					units: input.clickedSegmentIndices.map(
+						(clickedSegmentIndex) => ({
 							clickedSegmentIndex,
-							context: {
-								reusable: reusable.value,
-								sentence: null,
-								lemmaCandidates: [],
-								neighbours: {},
-							},
-						};
-					}
-				}
-				if (!cache || !targetLanguage) {
-					return {
-						clickedSegmentIndex,
-						context: {
-							reusable: null,
-							sentence,
+							reusable: false,
 							lemmaCandidates: [],
-							neighbours: {},
-						},
-					};
-				}
-				const lemmaCandidates = await lookupLemmaCandidates(
-					cache,
-					sentence,
-					clickedSegmentIndex,
-					targetLanguage,
-				);
-				return {
-					clickedSegmentIndex,
-					context: {
-						reusable: null,
-						sentence,
-						lemmaCandidates,
-						neighbours,
-					},
-				};
-			} catch (error) {
-				return {
-					clickedSegmentIndex,
-					error: messageOf(error),
+							error: "Sentence does not exist.",
+						}),
+					),
 				};
 			}
+			const storedSegments = segmentsPerSentence[index] ?? [];
+			const scroll = scrollsById.get(sentenceDoc.scrollId) ?? null;
+			const targetLanguage = isSupportedTargetLanguage(
+				sentenceDoc.language,
+			)
+				? sentenceDoc.language
+				: null;
+			const needGrammar =
+				targetLanguage !== null && !sentenceDoc.segmentationFailed;
+			const sentence = projectSentenceForResolution(
+				sentenceDoc,
+				storedSegments,
+				scroll,
+			);
+			const segmentByIndex = new Map(
+				storedSegments.map((segment) => [segment.index, segment]),
+			);
+			const cache =
+				needGrammar && targetLanguage ? cacheFor(targetLanguage) : null;
+			const [neighbours, units] = await Promise.all([
+				needGrammar
+					? loadNeighboursWithBatch(
+							ctx,
+							sentenceDoc,
+							positionsByScroll,
+						)
+					: Promise.resolve({}),
+				Promise.all(
+					input.clickedSegmentIndices.map(
+						async (clickedSegmentIndex) => {
+							try {
+								assertIndex(
+									clickedSegmentIndex,
+									"clickedSegmentIndex",
+								);
+								const clickedSegment =
+									segmentByIndex.get(clickedSegmentIndex);
+								if (clickedSegment?.kind !== "ResolvableText") {
+									throw new Error(
+										"Only a ResolvableText Segment can be clicked.",
+									);
+								}
+								const attestationId =
+									clickedSegment.attestationMembership
+										?.attestationId;
+								if (attestationId) {
+									const [attestation, members] =
+										await Promise.all([
+											ctx.db.get(attestationId),
+											loadCompleteOccurrenceMembers(
+												ctx,
+												attestationId,
+											),
+										]);
+									if (!attestation || !members) {
+										throw new Error(
+											"Click refers to an invalid Attestation.",
+										);
+									}
+									if (
+										members.sentenceId === sentenceDoc._id
+									) {
+										return {
+											clickedSegmentIndex,
+											reusable: true,
+											lemmaCandidates: [],
+										};
+									}
+								}
+								if (!cache || !targetLanguage) {
+									return {
+										clickedSegmentIndex,
+										reusable: false,
+										lemmaCandidates: [],
+									};
+								}
+								const lemmaCandidates =
+									await lookupLemmaCandidates(
+										cache,
+										sentence,
+										clickedSegmentIndex,
+										targetLanguage,
+									);
+								return {
+									clickedSegmentIndex,
+									reusable: false,
+									lemmaCandidates,
+								};
+							} catch (error) {
+								return {
+									clickedSegmentIndex,
+									reusable: false,
+									lemmaCandidates: [],
+									error: messageOf(error),
+								};
+							}
+						},
+					),
+				),
+			]);
+			return {
+				sentenceId: input.sentenceId,
+				sentence,
+				neighbours,
+				units,
+			};
 		}),
 	);
 }

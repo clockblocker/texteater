@@ -1,4 +1,4 @@
-import type { Id } from "../_generated/dataModel";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 
 /*
@@ -58,4 +58,30 @@ export async function finishSegmentResolution(
 		return;
 	}
 	await ctx.db.patch(segmentId, { resolutionState: { kind: outcome } });
+}
+
+/**
+ * Transitions a pre-loaded Segment directly to Unresolved without the
+ * Active -> Unresolved double patch when no Active session owns it.
+ */
+export async function settleUnresolvedSegmentResolution(
+	ctx: MutationCtx,
+	segment: Doc<"segments">,
+): Promise<void> {
+	if (segment.attestationMembership) {
+		if (segment.resolutionState) {
+			await ctx.db.patch(segment._id, { resolutionState: undefined });
+		}
+		return;
+	}
+	if (
+		(segment.resolutionState?.kind === "Active" &&
+			segment.resolutionState.activeSessionCount > 0) ||
+		segment.resolutionState?.kind === "Unresolved"
+	) {
+		return;
+	}
+	await ctx.db.patch(segment._id, {
+		resolutionState: { kind: "Unresolved" },
+	});
 }

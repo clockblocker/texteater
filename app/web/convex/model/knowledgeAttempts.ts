@@ -72,11 +72,11 @@ export function ownsKnowledgeRun(
 		: attempt.state === "Running" && claimedRun(attempt) === run;
 }
 
-async function hasActiveAttempt(
+async function findActiveAttempt(
 	ctx: MutationCtx,
 	ownerReadingKey: string,
-): Promise<boolean> {
-	const active = await Promise.all(
+): Promise<KnowledgeAttempt | null> {
+	const [scheduled, running] = await Promise.all(
 		(["Scheduled", "Running"] as const).map((state) =>
 			ctx.db
 				.query("knowledgeGenerationAttempts")
@@ -90,7 +90,15 @@ async function hasActiveAttempt(
 				.take(1),
 		),
 	);
-	return active.some((attempts) => attempts.length > 0);
+	return scheduled?.[0] ?? running?.[0] ?? null;
+}
+
+function coversTranslationLanguages(
+	existing: KnowledgeAttempt,
+	requested: readonly Dumrel.TranslationLanguage[],
+): boolean {
+	const covered = new Set(existing.translationLanguages ?? ["en"]);
+	return requested.every((language) => covered.has(language));
 }
 
 /**
@@ -146,7 +154,8 @@ async function retryFailedAttempt(
 	ctx: MutationCtx,
 	attempt: KnowledgeAttempt,
 ): Promise<void> {
-	const waiting = await hasActiveAttempt(ctx, attempt.ownerReadingKey);
+	const waiting =
+		(await findActiveAttempt(ctx, attempt.ownerReadingKey)) !== null;
 	await ctx.db.patch(attempt._id, {
 		state: waiting ? "Waiting" : "Scheduled",
 		failureCode: undefined,
@@ -170,7 +179,8 @@ export async function promoteNextWaiting(
 			q.eq("ownerReadingKey", ownerReadingKey).eq("state", "Waiting"),
 		)
 		.take(1);
-	if (!waiting || (await hasActiveAttempt(ctx, ownerReadingKey))) return;
+	if (!waiting || (await findActiveAttempt(ctx, ownerReadingKey)) !== null)
+		return;
 	const cooldown = await knowledgeCooldownRemaining(ctx, ownerReadingKey);
 	if (cooldown > 0) {
 		await ctx.scheduler.runAfter(
@@ -190,9 +200,10 @@ export async function promoteNextWaiting(
 /**
  * Records one occurrence's demand for Knowledge. A repeated demand is
  * idempotent, and one for a Failed attempt retries it. Only one attempt per
- * Reading is active, and later demands wait behind it. While the Reading
- * cools down after a failure, a demand starts nothing and records nothing;
- * the next one after the cooldown does.
+ * Reading is active, and later demands wait behind it unless an active or
+ * already-waiting attempt already covers the requested translation languages.
+ * While the Reading cools down after a failure, a demand starts nothing and
+ * records nothing; the next one after the cooldown does.
  */
 export async function demandKnowledgeAttempt(
 	ctx: MutationCtx,
@@ -229,16 +240,38 @@ export async function demandKnowledgeAttempt(
 	}
 	if ((await knowledgeCooldownRemaining(ctx, attemptRow.ownerReadingKey)) > 0)
 		return;
-	const waiting = await hasActiveAttempt(ctx, attemptRow.ownerReadingKey);
+	const active = await findActiveAttempt(ctx, attemptRow.ownerReadingKey);
+	if (active) {
+		if (coversTranslationLanguages(active, attemptRow.translationLanguages))
+			return;
+		const waitingRows = await ctx.db
+			.query("knowledgeGenerationAttempts")
+			.withIndex("by_owner_reading_key_and_state_and_updated_at", (q) =>
+				q
+					.eq("ownerReadingKey", attemptRow.ownerReadingKey)
+					.eq("state", "Waiting"),
+			)
+			.take(8);
+		if (
+			waitingRows.some((row) =>
+				coversTranslationLanguages(
+					row,
+					attemptRow.translationLanguages,
+				),
+			)
+		) {
+			return;
+		}
+	}
 	const now = Date.now();
 	await ctx.db.insert("knowledgeGenerationAttempts", {
 		...attemptRow,
 		translationLanguages: [...attemptRow.translationLanguages],
-		state: waiting ? "Waiting" : "Scheduled",
+		state: active ? "Waiting" : "Scheduled",
 		createdAt: now,
 		updatedAt: now,
 	});
-	if (!waiting) await startRun(ctx, attemptRow, inspect);
+	if (!active) await startRun(ctx, attemptRow, inspect);
 }
 
 /**
@@ -353,6 +386,60 @@ export async function recoverStaleKnowledgeRun(
 	});
 }
 
+const DELETE_ATTEMPTS_WAVE_SIZE = 32;
+const RUNS_PER_ATTEMPT_QUERY = 32;
+
+async function deleteAttemptWave(
+	ctx: MutationCtx,
+	wave: readonly KnowledgeAttempt[],
+	remainingBudget: number,
+	endedActiveOwners: Set<string>,
+): Promise<{ deleted: number; complete: boolean }> {
+	const runCap = Math.min(remainingBudget, RUNS_PER_ATTEMPT_QUERY);
+	const runsByAttempt = await Promise.all(
+		wave.map((attempt) =>
+			ctx.db
+				.query("knowledgeProductionRuns")
+				.withIndex("by_attempt_key_and_run", (q) =>
+					q.eq("attemptKey", attempt.attemptKey),
+				)
+				.take(runCap + 1),
+		),
+	);
+	let deleted = 0;
+	let complete = true;
+	const deletePromises: Promise<void>[] = [];
+	for (const [index, attempt] of wave.entries()) {
+		if (deleted >= remainingBudget) {
+			complete = false;
+			break;
+		}
+		const fetched = runsByAttempt[index] ?? [];
+		const runsToDelete = fetched.slice(
+			0,
+			Math.min(runCap, remainingBudget - deleted),
+		);
+		for (const run of runsToDelete)
+			deletePromises.push(ctx.db.delete(run._id));
+		deleted += runsToDelete.length;
+		if (
+			fetched.length > runCap ||
+			runsToDelete.length < fetched.length ||
+			deleted >= remainingBudget
+		) {
+			complete = false;
+			break;
+		}
+		deletePromises.push(ctx.db.delete(attempt._id));
+		deleted += 1;
+		if (attempt.state === "Scheduled" || attempt.state === "Running") {
+			endedActiveOwners.add(attempt.ownerReadingKey);
+		}
+	}
+	if (deletePromises.length > 0) await Promise.all(deletePromises);
+	return { deleted, complete };
+}
+
 /**
  * Deletes attempts with their production runs, spending at most `budget`
  * deletions, and starts the next Waiting demand of every Reading whose
@@ -363,29 +450,39 @@ export async function deleteKnowledgeAttempts(
 	attempts: readonly KnowledgeAttempt[],
 	budget: number,
 ): Promise<{ deleted: number; complete: boolean }> {
+	if (attempts.length === 0) return { deleted: 0, complete: true };
+	if (budget <= 0) return { deleted: 0, complete: false };
 	let deleted = 0;
 	let complete = true;
 	const endedActiveOwners = new Set<string>();
-	for (const attempt of attempts) {
-		const runs = await ctx.db
-			.query("knowledgeProductionRuns")
-			.withIndex("by_attempt_key_and_run", (q) =>
-				q.eq("attemptKey", attempt.attemptKey),
-			)
-			.take(budget - deleted);
-		await Promise.all(runs.map((run) => ctx.db.delete(run._id)));
-		deleted += runs.length;
+	for (
+		let offset = 0;
+		offset < attempts.length;
+		offset += DELETE_ATTEMPTS_WAVE_SIZE
+	) {
 		if (deleted >= budget) {
 			complete = false;
 			break;
 		}
-		await ctx.db.delete(attempt._id);
-		deleted += 1;
-		if (attempt.state === "Scheduled" || attempt.state === "Running") {
-			endedActiveOwners.add(attempt.ownerReadingKey);
+		const wave = attempts.slice(offset, offset + DELETE_ATTEMPTS_WAVE_SIZE);
+		const step = await deleteAttemptWave(
+			ctx,
+			wave,
+			budget - deleted,
+			endedActiveOwners,
+		);
+		deleted += step.deleted;
+		if (!step.complete) {
+			complete = false;
+			break;
 		}
 	}
-	for (const ownerReadingKey of endedActiveOwners)
-		await promoteNextWaiting(ctx, ownerReadingKey);
+	if (endedActiveOwners.size > 0) {
+		await Promise.all(
+			[...endedActiveOwners].map((ownerReadingKey) =>
+				promoteNextWaiting(ctx, ownerReadingKey),
+			),
+		);
+	}
 	return { deleted, complete };
 }

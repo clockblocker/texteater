@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, jest, test } from "bun:test";
-import { internal } from "../convex/_generated/api";
+import { api, internal } from "../convex/_generated/api";
 import {
 	KNOWLEDGE_RETRY_COOLDOWN_MS,
 	STALE_KNOWLEDGE_RUN_AFTER_MS,
@@ -194,17 +194,36 @@ test("a repeated demand reruns a Failed attempt only after its cooldown, unless 
 	});
 });
 
-test("a second Knowledge demand for the same Reading waits for the active attempt", async () => {
+test("a second Knowledge demand waits only when the active attempt does not cover its languages", async () => {
 	const t = createTestConvex();
 	const occurrence = await seedOccurrence(t);
-	const input = {
+	await t.mutation(api.knowledgeSettings.update, {
+		visitorId: "visitor-en-only",
+		settings: {
+			definition: true,
+			transcription: true,
+			semanticRelations: {},
+			translations: { en: true, ru: false },
+		},
+	});
+	const enOnlyInput = {
+		visitorId: "visitor-en-only",
+		readingId: occurrence.readingId,
+		attestationId: occurrence.attestationId,
+	};
+	const allLangInput = {
 		visitorId: "visitor-1",
 		readingId: occurrence.readingId,
 		attestationId: occurrence.attestationId,
 	};
 
-	await schedule(t, { ...input, attemptKey: "resolution-request" });
-	await schedule(t, { ...input, attemptKey: "coverage-request" });
+	await schedule(t, { ...enOnlyInput, attemptKey: "resolution-request" });
+	// Already covered by the active en-only attempt: deduplicated.
+	await schedule(t, { ...enOnlyInput, attemptKey: "duplicate-en-request" });
+	// Demands en+ru, which the active en-only attempt does not cover: waits.
+	await schedule(t, { ...allLangInput, attemptKey: "coverage-request" });
+	// Already covered by the waiting en+ru attempt: deduplicated.
+	await schedule(t, { ...allLangInput, attemptKey: "duplicate-all-request" });
 
 	expect(await scheduledAttempts(t)).toEqual(queued("resolution-request"));
 	expect(await attempts(t)).toEqual([
@@ -385,7 +404,10 @@ test("a run whose action died fails as interrupted, starts the next demand, and 
 		attestationId: occurrence.attestationId,
 	};
 	await schedule(t, { ...input, attemptKey: "stuck" });
-	await schedule(t, { ...input, attemptKey: "behind" });
+	await insertAttempt(t, occurrence, "behind", {
+		state: "Waiting",
+		createdAt: 2,
+	});
 	expect(await scheduledWatchdogs(t)).toEqual([
 		{ attemptKey: "stuck", runNumber: 1 },
 	]);

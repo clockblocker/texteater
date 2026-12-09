@@ -22,6 +22,7 @@ import { upsertResolutionRun } from "./resolutionRunRecords";
 import {
 	beginSegmentResolution,
 	finishSegmentResolution,
+	settleUnresolvedSegmentResolution,
 } from "./resolutionSegmentState";
 import {
 	completeResolutionSession,
@@ -312,16 +313,17 @@ export async function settleUnresolvedSelection(
 	ctx: MutationCtx,
 	input: SegmentSelection,
 ): Promise<void> {
-	await beginSegmentResolution(ctx, input.segment._id);
-	await ctx.db.insert("resolutionSessions", {
-		...selectedSession(input, Date.now()),
-		lifecycle: {
-			state: "Terminal",
-			progress: "RouteAvailable",
-			outcome: "Unresolved",
-		},
-	});
-	await finishSegmentResolution(ctx, input.segment._id, "Unresolved");
+	await Promise.all([
+		ctx.db.insert("resolutionSessions", {
+			...selectedSession(input, Date.now()),
+			lifecycle: {
+				state: "Terminal",
+				progress: "RouteAvailable",
+				outcome: "Unresolved",
+			},
+		}),
+		settleUnresolvedSegmentResolution(ctx, input.segment),
+	]);
 }
 
 /**
@@ -622,13 +624,15 @@ export async function deleteResolutionSessions(
 			(endedBySegment.get(session.segmentId) ?? 0) + 1,
 		);
 	}
-	for (const [segmentId, endedSessionCount] of endedBySegment) {
-		await finishSegmentResolution(
-			ctx,
-			segmentId,
-			"PermanentFailure",
-			endedSessionCount,
-		);
-	}
-	await Promise.all(sessions.map((session) => ctx.db.delete(session._id)));
+	await Promise.all([
+		...[...endedBySegment].map(([segmentId, endedSessionCount]) =>
+			finishSegmentResolution(
+				ctx,
+				segmentId,
+				"PermanentFailure",
+				endedSessionCount,
+			),
+		),
+		...sessions.map((session) => ctx.db.delete(session._id)),
+	]);
 }

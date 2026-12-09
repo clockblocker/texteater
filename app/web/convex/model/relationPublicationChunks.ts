@@ -1,4 +1,5 @@
 import { MAX_PLANNED_CHANGES } from "./dumdictTransaction";
+import { isSemanticRelationChange } from "./generatedKnowledgeContainment";
 
 /**
  * Relation targets and pending proposals one publication starts with. Each
@@ -16,19 +17,10 @@ type RelationContribution = {
 	readonly value: readonly unknown[];
 };
 
-function isRelationChange(change: unknown): boolean {
-	return (
-		typeof change === "object" &&
-		change !== null &&
-		"aspect" in change &&
-		change.aspect === "semanticRelations"
-	);
-}
-
 /** The targets of a relation Contribute, which adds only distinct targets. */
 function contributedTargets(change: unknown): readonly unknown[] | null {
-	if (!isRelationChange(change)) return null;
-	const { kind, value } = change as RelationContribution;
+	if (!isSemanticRelationChange(change)) return null;
+	const { kind, value } = change as unknown as RelationContribution;
 	return kind === "Contribute" && Array.isArray(value) ? value : null;
 }
 
@@ -67,7 +59,7 @@ function relationUnits<TChange, TPendingRelation>(publishable: {
 	const units: RelationUnit<TChange, TPendingRelation>[] = [];
 	const rest: { index: number; change: TChange }[] = [];
 	for (const [index, change] of publishable.changes.entries()) {
-		if (!isRelationChange(change)) {
+		if (!isSemanticRelationChange(change)) {
 			rest.push({ index, change });
 			continue;
 		}

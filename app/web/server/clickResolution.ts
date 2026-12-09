@@ -110,6 +110,8 @@ export type ClickReadingInput = {
 	readonly lemma: Dumling.Lemma<SupportedTargetLanguage>;
 	/** The Emoji Descriptions of the Lemma's stored Readings. */
 	readonly candidates: readonly string[];
+	/** Preloaded Optional Reflexive Emoji Descriptions for `lemma`, when already fetched. */
+	readonly optionallyReflexive?: readonly string[];
 	/**
 	 * The Emoji Description this click wrote before its commit refused the
 	 * New as stale: the judge runs again over `candidates`, and a second

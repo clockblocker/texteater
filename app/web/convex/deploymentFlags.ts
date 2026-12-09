@@ -17,6 +17,11 @@ export function inspectionEnabled(): boolean {
 	return env.TF_INSPECTION === "1";
 }
 
+/** Luna ahead precomputation runs unless `TF_LUNA_AHEAD=0`. */
+export function lunaAheadEnabled(): boolean {
+	return env.TF_LUNA_AHEAD !== "0";
+}
+
 export function requireAdmin(): void {
 	if (!adminEnabled())
 		throw new Error("Global wipes are disabled on this deployment.");

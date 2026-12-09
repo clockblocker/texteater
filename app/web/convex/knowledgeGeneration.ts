@@ -13,6 +13,7 @@ import type {
 	KnowledgeRequest,
 } from "../server/knowledgeProduction";
 import { parseSupportedReading } from "../server/operationalParsing";
+import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
 import { loadKnowledgeSettings } from "./knowledgeSettings";
 import { createDumdictTransaction } from "./model/dumdictTransaction";
@@ -29,15 +30,16 @@ import {
 	recoverStaleKnowledgeRun,
 } from "./model/knowledgeAttempts";
 import {
+	coverageEvidenceFields,
 	findAccumulatedKnowledge,
 	knowledgeCoverageOf,
 	missingKnowledge,
 	nothingMissing,
-	recordCoverageEvidence,
 } from "./model/knowledgeCoverage";
 import { recordKnowledgeProductionRun } from "./model/knowledgeProductionRuns";
 import { scheduleKnowledgeGeneration } from "./model/knowledgeScheduling";
 import { loadOccurrenceAttestation } from "./model/occurrenceAttestations";
+import { deleteExpiredTablesBatch } from "./model/ownedRowCleanup";
 import { withStoredLinkTargets } from "./model/pendingLinks";
 import { replaceAccumulatedKnowledge } from "./model/shadows";
 import {
@@ -96,16 +98,31 @@ export const ensureForReading = mutation({
 	returns: v.boolean(),
 	handler: async (ctx, { visitorId, readingId, attestationId }) => {
 		assertIdentifier(visitorId, "visitorId");
-		const attestation = await ctx.db.get(attestationId);
-		if (!attestation || attestation.readingId !== readingId) return false;
-		const encounter = await ctx.db
-			.query("visitorEncounters")
-			.withIndex("by_visitor_id_and_attestation_id", (q) =>
-				q.eq("visitorId", visitorId).eq("attestationId", attestationId),
-			)
-			.first();
-		if (!encounter) return false;
-		const settings = await loadKnowledgeSettings(ctx, visitorId);
+		const [attestation, reading, encounter] = await Promise.all([
+			ctx.db.get(attestationId),
+			ctx.db.get(readingId),
+			ctx.db
+				.query("visitorEncounters")
+				.withIndex("by_visitor_id_and_attestation_id", (q) =>
+					q
+						.eq("visitorId", visitorId)
+						.eq("attestationId", attestationId),
+				)
+				.first(),
+		]);
+		if (
+			!attestation ||
+			attestation.readingId !== readingId ||
+			!reading ||
+			!encounter
+		) {
+			return false;
+		}
+		const [lemma, settings] = await Promise.all([
+			ctx.db.get(reading.lemmaId),
+			loadKnowledgeSettings(ctx, visitorId),
+		]);
+		if (!lemma) return false;
 		const languages = translationLanguageValues.filter(
 			(language) => settings.translations[language],
 		);
@@ -114,6 +131,12 @@ export const ensureForReading = mutation({
 			visitorId,
 			readingId,
 			attestationId,
+			known: {
+				reading,
+				lemma,
+				translationLanguages: languages,
+				inspectRequestId: undefined,
+			},
 		});
 		return true;
 	},
@@ -182,12 +205,17 @@ export const begin = internalMutation({
 		const runNumber = await claimKnowledgeRun(ctx, attempt);
 		if (runNumber === null) return null;
 		const coverage = knowledgeCoverageOf(accumulated);
-		const first = await ctx.db
-			.query("attestations")
-			.withIndex("by_reading_id", (q) =>
-				q.eq("readingId", occurrence.reading._id),
-			)
-			.first();
+		const [first, authorization] = await Promise.all([
+			ctx.db
+				.query("attestations")
+				.withIndex("by_reading_id", (q) =>
+					q.eq("readingId", occurrence.reading._id),
+				)
+				.first(),
+			loadRelationPublicationAuthorization(ctx, {
+				skipControlWhenUnqualified: true,
+			}),
+		]);
 		return {
 			kind: "Generate",
 			reading: occurrence.publicReading,
@@ -202,7 +230,7 @@ export const begin = internalMutation({
 				first?._id === attempt.attestationId
 					? ("New" as const)
 					: ("TopUp" as const),
-			authorization: await loadRelationPublicationAuthorization(ctx),
+			authorization,
 		};
 	},
 });
@@ -408,34 +436,58 @@ export const publish = internalMutation({
 			),
 		);
 
-		// The changes arrive as v.any(); Dumdict parses them here, refusing
-		// another language as the planner would.
-		const inspectRequestId = changes.some(
-			(change) => change?.aspect === "definition",
-		)
-			? await inspectRequestIdFor(ctx, attempt.attemptKey)
-			: undefined;
-		const request = checkApplyGeneratedKnowledgeRequest(language, {
-			reading: ownerReading,
-			changes,
-			pendingRelations: publishable.pendingRelations,
-		});
-		const dictionary =
-			request.status === "ok"
-				? await createDumdictTransaction(ctx, {
-						language,
-						...(inspectRequestId ? { inspectRequestId } : {}),
-					}).applyGeneratedKnowledge(request.request)
-				: request;
-		// Nothing above wrote, so the action may split this batch and resend.
-		if (dictionary.status === "overBudget")
-			return { status: "OverBudget" as const };
-		if (dictionary.status !== "committed") {
-			const message =
-				dictionary.message ??
-				"Generated Knowledge could not be planned.";
-			// An incremental batch may retry with the final publication.
-			if (!args.final) return { status: "Rejected" as const, message };
+		const hasDictionaryChanges =
+			changes.length > 0 || publishable.pendingRelations.length > 0;
+		const inspectRequestId =
+			hasDictionaryChanges &&
+			changes.some((change) => change?.aspect === "definition")
+				? await inspectRequestIdFor(ctx, attempt.attemptKey)
+				: undefined;
+		let rejectedMessage: string | undefined;
+		if (hasDictionaryChanges) {
+			const request = checkApplyGeneratedKnowledgeRequest(language, {
+				reading: ownerReading,
+				changes,
+				pendingRelations: publishable.pendingRelations,
+			});
+			const dictionary =
+				request.status === "ok"
+					? await createDumdictTransaction(ctx, {
+							language,
+							deferAccumulatedKnowledgeForReadingKey:
+								attempt.ownerReadingKey,
+							...(inspectRequestId ? { inspectRequestId } : {}),
+						}).applyGeneratedKnowledge(request.request)
+					: request;
+			if (dictionary.status === "overBudget")
+				return { status: "OverBudget" as const };
+			if (dictionary.status !== "committed") {
+				rejectedMessage =
+					dictionary.message ??
+					"Generated Knowledge could not be planned.";
+			}
+		}
+		const [reading, entry] =
+			rejectedMessage !== undefined
+				? [null, null]
+				: await Promise.all([
+						ctx.db.get(attempt.readingId),
+						ctx.db
+							.query("readingEntries")
+							.withIndex("by_reading_id", (q) =>
+								q.eq("readingId", attempt.readingId),
+							)
+							.unique(),
+					]);
+		if (rejectedMessage === undefined && !hasDictionaryChanges && !entry) {
+			rejectedMessage = "Generated Knowledge could not be planned.";
+		}
+		if (rejectedMessage !== undefined) {
+			if (!args.final)
+				return {
+					status: "Rejected" as const,
+					message: rejectedMessage,
+				};
 			if (args.relationPublication.requestedKinds.length > 0)
 				await recordCommittedRelationRun(
 					ctx,
@@ -453,18 +505,13 @@ export const publish = internalMutation({
 				},
 				args.productionEvidence,
 			);
-			return { status: "Rejected" as const, message };
+			return { status: "Rejected" as const, message: rejectedMessage };
 		}
-		const reading = await ctx.db.get(attempt.readingId);
 		if (!reading || reading.readingKey !== attempt.ownerReadingKey) {
 			throw new Error(
 				"Generated plan changed the owning Reading identity.",
 			);
 		}
-		const entry = await ctx.db
-			.query("readingEntries")
-			.withIndex("by_reading_id", (q) => q.eq("readingId", reading._id))
-			.unique();
 		const record =
 			entry?.record &&
 			typeof entry.record === "object" &&
@@ -505,23 +552,19 @@ export const publish = internalMutation({
 			attempt.ownerReadingKey,
 			knowledge,
 			{
-				// A top-up that partly fails never downgrades a Full Reading; its
-				// content still shows the translations, government and plural it lacks.
+				existing: accumulated,
 				status:
 					(args.final && complete) || accumulated?.status === "Full"
 						? "Full"
 						: "Partial",
 				...(inspectRequestId ? { inspectRequestId } : {}),
+				coverage: coverageEvidenceFields(
+					accumulated,
+					knowledge,
+					answered,
+				),
 			},
 		);
-		const refreshed = await findAccumulatedKnowledge(
-			ctx,
-			attempt.ownerReadingKey,
-		);
-		if (refreshed) await recordCoverageEvidence(ctx, refreshed, answered);
-		// Record the concrete realized Valency Pattern on the creating
-		// Attestation so the Visitor's Reading Note shows what they met
-		// (ADR 0034).
 		const valencyContribution = changes.find(
 			(change) =>
 				change.aspect === "valency" &&
@@ -545,16 +588,18 @@ export const publish = internalMutation({
 				});
 			}
 		}
-		await Promise.all(
-			changes.map((change, index) =>
-				ctx.db.insert("knowledgeChanges", {
-					knowledgeChangeKey: `${attempt.attemptKey}:${runNumber}:${sequence}:${index}`,
-					ownerReadingKey: attempt.ownerReadingKey,
-					change,
-					createdAt: Date.now(),
-				}),
-			),
-		);
+		if (changes.length > 0) {
+			await Promise.all(
+				changes.map((change, index) =>
+					ctx.db.insert("knowledgeChanges", {
+						knowledgeChangeKey: `${attempt.attemptKey}:${runNumber}:${sequence}:${index}`,
+						ownerReadingKey: attempt.ownerReadingKey,
+						change,
+						createdAt: Date.now(),
+					}),
+				),
+			);
+		}
 		if (!args.final) {
 			await recordKnowledgePublication(ctx, attempt, sequence);
 			return { status: "Committed" as const };
@@ -580,5 +625,27 @@ export const publish = internalMutation({
 			{ publicationSequence: sequence },
 		);
 		return { status: "Committed" as const };
+	},
+});
+
+export const KNOWLEDGE_CHANGES_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
+
+export const cleanupExpiredChanges = internalMutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const { hasMore } = await deleteExpiredTablesBatch(
+			ctx,
+			["knowledgeChanges"],
+			Date.now() - KNOWLEDGE_CHANGES_RETENTION_MS,
+		);
+		if (hasMore) {
+			await ctx.scheduler.runAfter(
+				0,
+				internal.knowledgeGeneration.cleanupExpiredChanges,
+				{},
+			);
+		}
+		return null;
 	},
 });

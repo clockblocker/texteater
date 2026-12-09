@@ -76,14 +76,12 @@ describe("Resolution Session", () => {
 				attestationId: committed.attestationId,
 			}),
 		]);
+		// Active attempt already covers visitor-1's translation languages, so
+		// the second click does not enqueue a redundant Waiting attempt.
 		expect(await rows(t, "knowledgeGenerationAttempts")).toEqual([
 			expect.objectContaining({
 				attemptKey: "request-1",
 				state: "Scheduled",
-			}),
-			expect.objectContaining({
-				attemptKey: "request-2",
-				state: "Waiting",
 			}),
 		]);
 		expect(

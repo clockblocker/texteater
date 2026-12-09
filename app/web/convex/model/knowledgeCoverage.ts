@@ -31,7 +31,7 @@ export function findAccumulatedKnowledge(
 		.unique();
 }
 
-function coveredTranslationLanguages(
+export function coveredTranslationLanguages(
 	knowledge: unknown,
 ): Dumrel.TranslationLanguage[] {
 	if (!isRecord(knowledge)) return [];
@@ -41,6 +41,29 @@ function coveredTranslationLanguages(
 		const values = translations[language];
 		return Array.isArray(values) && values.length > 0;
 	});
+}
+
+export function coverageEvidenceFields(
+	existing: AccumulatedKnowledge | null,
+	knowledge: unknown,
+	answeredRelationKinds: readonly Dumrel.DirectSemanticRelation[],
+): {
+	readonly coveredTranslationLanguages: Dumrel.TranslationLanguage[];
+	readonly checkedRelationKinds?: Dumrel.DirectSemanticRelation[];
+} {
+	return {
+		coveredTranslationLanguages: coveredTranslationLanguages(knowledge),
+		...(answeredRelationKinds.length > 0
+			? {
+					checkedRelationKinds: [
+						...new Set([
+							...(existing?.checkedRelationKinds ?? []),
+							...answeredRelationKinds,
+						]),
+					],
+				}
+			: {}),
+	};
 }
 
 export function missingKnowledge(

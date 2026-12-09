@@ -11,12 +11,15 @@ import {
 	internalQuery,
 	type MutationCtx,
 } from "./_generated/server";
+import { lunaAheadEnabled } from "./deploymentFlags";
 import { literalUnion } from "./model/coreValidators";
+import { deleteExpiredTablesBatch } from "./model/ownedRowCleanup";
 import { lunaAheadBatchStates } from "./model/tables/lunaAheadBatches";
 import {
+	loadBatchedSentenceResolutionContexts,
 	loadResolutionContext,
-	loadSentenceResolutionContexts,
 	resolutionContextValidator,
+	sentenceBatchContextValidator,
 } from "./resolutionContext";
 
 /*
@@ -65,6 +68,7 @@ export async function scheduleLunaAheadBatch(
 	ctx: MutationCtx,
 	args: { scrollId: Id<"scrolls">; folioId?: Id<"folios"> },
 ): Promise<void> {
+	if (!lunaAheadEnabled()) return;
 	await ctx.scheduler.runAfter(
 		0,
 		internal.lunaAheadBatchActions.submit,
@@ -142,20 +146,19 @@ export const unitContext = internalQuery({
 	handler: (ctx, args) => loadResolutionContext(ctx, args),
 });
 
-/** The Resolution Contexts for several units of one Sentence, loaded together. */
+/** The Resolution Contexts for several Sentences' units, loaded together. */
 export const sentenceUnitContexts = internalQuery({
 	args: {
-		sentenceId: v.id("sentences"),
-		clickedSegmentIndices: v.array(v.number()),
+		sentences: v.array(
+			v.object({
+				sentenceId: v.id("sentences"),
+				clickedSegmentIndices: v.array(v.number()),
+			}),
+		),
 	},
-	returns: v.array(
-		v.object({
-			clickedSegmentIndex: v.number(),
-			context: v.optional(resolutionContextValidator),
-			error: v.optional(v.string()),
-		}),
-	),
-	handler: (ctx, args) => loadSentenceResolutionContexts(ctx, args),
+	returns: v.array(sentenceBatchContextValidator),
+	handler: (ctx, { sentences }) =>
+		loadBatchedSentenceResolutionContexts(ctx, sentences),
 });
 
 /** Of `requestKeys`, those that have a stored answer already. */
@@ -363,6 +366,28 @@ export const recordSettled = internalMutation({
 		const row = await ctx.db.get(batchId);
 		if (row?.state !== "Submitted") return null;
 		await ctx.db.patch(batchId, { ...settled, settledAt: Date.now() });
+		return null;
+	},
+});
+
+export const LUNA_AHEAD_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
+
+export const cleanupExpired = internalMutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const { hasMore } = await deleteExpiredTablesBatch(
+			ctx,
+			["lunaAheadAnswers", "lunaAheadBatches"],
+			Date.now() - LUNA_AHEAD_RETENTION_MS,
+		);
+		if (hasMore) {
+			await ctx.scheduler.runAfter(
+				0,
+				internal.lunaAheadBatches.cleanupExpired,
+				{},
+			);
+		}
 		return null;
 	},
 });

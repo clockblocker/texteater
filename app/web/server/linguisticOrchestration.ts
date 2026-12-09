@@ -14,6 +14,7 @@ import type {
 	ClickResolution,
 	ReadingResolution,
 } from "./clickResolution";
+import { holdsReflexive } from "./dumgenClickResolution";
 import { assertNonEmpty } from "./identifiers";
 import { annotateInspectionStep } from "./inspectionCapture";
 import { type JudgedGrammarSave, judgedGrammarSave } from "./judgedGrammarSave";
@@ -45,25 +46,25 @@ export type {
 	ReusableAttestation,
 } from "./orchestrationPorts";
 
-/** How often a click judges its Reading again after its New was refused as stale. */
 const MAX_STALE_REJUDGES = 2;
 
-/** `R` is what the model work needs: Dumgen's `Jev | Luna` in production. */
+type SupportedLemma = Dumling.Lemma<SupportedTargetLanguage>;
+type SupportedReading = Dumling.Reading<SupportedTargetLanguage>;
+
 type TfDemoOrchestratorOptions<R = never> = {
-	/** Grammar, then the Reading's Emoji Description; production runs `dumgenClickResolution`. */
 	readonly resolution: ClickResolution<R>;
-	/** The Readings the Shared Demo Dictionary already stores for a Lemma. */
 	readonly findStoredReadings: (
-		lemma: Dumling.Lemma<SupportedTargetLanguage>,
-	) => Promise<readonly Dumling.Reading<SupportedTargetLanguage>[]>;
+		lemma: SupportedLemma,
+		options?: { readonly includeOptionallyReflexive?: boolean },
+	) => Promise<
+		| readonly SupportedReading[]
+		| {
+				readonly readings: readonly SupportedReading[];
+				readonly optionallyReflexive?: readonly string[];
+		  }
+	>;
 	readonly persistence: OrchestrationPersistence;
 	readonly observer?: ResolutionProgressObserver;
-	/**
-	 * Segments a Sentence whose intake segmentation failed again, on the
-	 * first click on it (#861): Dumgen's `segment.inUnits` for that one
-	 * Sentence. A segmentation that fails again fails the click; the next
-	 * click is a fresh attempt.
-	 */
 	readonly resegment?: (
 		stitchedText: string,
 		language?: SupportedTargetLanguage,
@@ -116,6 +117,7 @@ export function createTfDemoOrchestrator<R = never>(
 					return { catalogMiss: grammatical };
 				}
 				if (grammatical.decision !== "Resolved") {
+					yield* judging.landed;
 					return yield* commitUnresolved(options, input, grammatical);
 				}
 				return yield* resolveAndCommitReading(
@@ -281,10 +283,27 @@ const resolveGrammatical = Effect.fn("Resolve grammar")(function* <R>(
 
 const findStoredReadings = Effect.fn("Find stored Readings")(function* <R>(
 	options: TfDemoOrchestratorOptions<R>,
-	lemma: Dumling.Lemma<SupportedTargetLanguage>,
+	lemma: SupportedLemma,
+	includeOptionallyReflexive: boolean,
 ) {
 	yield* annotateInspectionStep("battery/dumdict", { lemma });
-	return yield* Effect.tryPromise(() => options.findStoredReadings(lemma));
+	const result = yield* Effect.tryPromise(() =>
+		options.findStoredReadings(
+			lemma,
+			includeOptionallyReflexive
+				? { includeOptionallyReflexive: true }
+				: undefined,
+		),
+	);
+	return Array.isArray(result)
+		? {
+				readings: result as readonly SupportedReading[],
+				optionallyReflexive: undefined,
+			}
+		: (result as {
+				readonly readings: readonly SupportedReading[];
+				readonly optionallyReflexive?: readonly string[];
+			});
 });
 
 /**
@@ -332,16 +351,19 @@ const resolveReadingAndCommit = Effect.fn(
 	grammarSaved: Effect.Effect<void, Cause.UnknownError>,
 ) {
 	const { lemma } = grammatical.attestation.surface;
-	const storedReadings = checkpoints.reading
+	const includeOptionallyReflexive =
+		lemma.family !== "Foreign" && holdsReflexive(grammatical.attestation);
+	const loadedCandidates = checkpoints.reading
 		? null
-		: yield* findStoredReadings(options, lemma);
+		: yield* findStoredReadings(options, lemma, includeOptionallyReflexive);
 	const lemmaKey = lemmaIdentityKey(lemma);
 	const first = yield* firstReading(
 		options,
 		checkpoints,
 		grammatical,
 		lemma,
-		storedReadings,
+		loadedCandidates?.readings ?? null,
+		loadedCandidates?.optionallyReflexive,
 	);
 	if (first.decision === "CatalogMiss") {
 		return { catalogMiss: first };
@@ -443,13 +465,13 @@ function saveGrammar<R>(
 		: saveGrammarAvailable(observer, grammatical);
 }
 
-/** The Reading a checkpoint holds, a Foreign Lemma's one Reading, or the one judged over the stored candidates. */
 function firstReading<R>(
 	options: TfDemoOrchestratorOptions<R>,
 	checkpoints: ResolutionCheckpoints,
 	grammatical: ResolvedGrammatical,
-	lemma: Dumling.Lemma<SupportedTargetLanguage>,
-	storedReadings: readonly Dumling.Reading<SupportedTargetLanguage>[] | null,
+	lemma: SupportedLemma,
+	storedReadings: readonly SupportedReading[] | null,
+	optionallyReflexive?: readonly string[],
 ) {
 	if (checkpoints.reading) {
 		return Effect.succeed(checkpoints.reading.resolution);
@@ -462,15 +484,16 @@ function firstReading<R>(
 		grammatical,
 		lemma,
 		storedCandidates(storedReadings),
+		undefined,
+		optionallyReflexive,
 	);
 }
 
-/** The checkpointed Reading, which must name the Reading Grammar resolved. */
 function checkpointedReading(
-	checkpoint: Dumling.Reading<SupportedTargetLanguage>,
+	checkpoint: SupportedReading,
 	lemmaKey: string,
-	resolved: Dumling.Reading<SupportedTargetLanguage>,
-): Dumling.Reading<SupportedTargetLanguage> {
+	resolved: SupportedReading,
+): SupportedReading {
 	const checkpointed = parseSupportedReading(checkpoint);
 	if (
 		lemmaIdentityKey(checkpointed.lemma) !== lemmaKey ||
@@ -481,7 +504,6 @@ function checkpointedReading(
 	return checkpointed;
 }
 
-/** What every commit of one resolved click shares, whichever Reading it commits. */
 type ClickCommitScope = {
 	readonly input: ResolveSegmentInput;
 	readonly sentence: PersistedSentence | null;
@@ -490,10 +512,9 @@ type ClickCommitScope = {
 	readonly lemmaKey: string;
 };
 
-/** The commit of a resolved click with `reading`, before its progress. */
 export function resolvedClickCommit(
 	scope: ClickCommitScope,
-	reading: Dumling.Reading<SupportedTargetLanguage>,
+	reading: SupportedReading,
 	resolution: ReadingResolution,
 ): ResolvedClickPersistence {
 	return {
@@ -528,13 +549,12 @@ const persistResolvedOccurrence = Effect.fn("Commit resolved occurrence")(
 	},
 );
 
-/** Commits a resolved click; `announce` sends its Reading as the ReadingAvailable progress. */
 const commitResolvedClick = Effect.fn(
 	"LinguisticOrchestration.commitResolvedClick",
 )(function* <R>(
 	options: TfDemoOrchestratorOptions<R>,
 	scope: ClickCommitScope,
-	reading: Dumling.Reading<SupportedTargetLanguage>,
+	reading: SupportedReading,
 	resolution: ReadingResolution,
 	announce: boolean,
 ) {
@@ -559,13 +579,13 @@ const commitResolvedClick = Effect.fn(
 	return yield* persistResolvedOccurrence(options, commit);
 });
 
-/** The Reading over `candidates`; Grammar's draft stands in for a description not yet written. */
 const resolveReading = Effect.fn("Resolve Reading")(function* <R>(
 	options: TfDemoOrchestratorOptions<R>,
 	resolved: ResolvedGrammatical,
-	lemma: Dumling.Lemma<SupportedTargetLanguage>,
+	lemma: SupportedLemma,
 	candidates: readonly string[],
 	written?: string,
+	optionallyReflexive?: readonly string[],
 ) {
 	if (
 		resolved.encounter.target.family !== lemma.family ||
@@ -580,6 +600,7 @@ const resolveReading = Effect.fn("Resolve Reading")(function* <R>(
 		grammar: resolved,
 		lemma,
 		candidates,
+		...(optionallyReflexive === undefined ? {} : { optionallyReflexive }),
 		...(written === undefined ? {} : { written }),
 		...(written === undefined && resolved.drafted !== undefined
 			? { drafted: resolved.drafted }
@@ -587,11 +608,7 @@ const resolveReading = Effect.fn("Resolve Reading")(function* <R>(
 	});
 });
 
-/** The Reading a resolution names; both sides compare as Dumling parses them (ADR 0031). */
-function readingOf(
-	lemma: Dumling.Lemma<SupportedTargetLanguage>,
-	resolution: ReadingResolution,
-) {
+function readingOf(lemma: SupportedLemma, resolution: ReadingResolution) {
 	return parseSupportedReading({
 		unitKind: "Reading",
 		lemma,
@@ -601,18 +618,16 @@ function readingOf(
 	});
 }
 
-/** A Foreign Lemma's one Reading, which has no Emoji Description (ADR 0045). */
 function foreignReading(
-	storedReadings: readonly Dumling.Reading<SupportedTargetLanguage>[] | null,
+	storedReadings: readonly SupportedReading[] | null,
 ): ReadingResolution {
 	return {
 		decision: loadedReadings(storedReadings).length > 0 ? "Reuse" : "New",
 	};
 }
 
-/** The Emoji Descriptions of the Lemma's stored Readings. */
 function storedCandidates(
-	storedReadings: readonly Dumling.Reading<SupportedTargetLanguage>[] | null,
+	storedReadings: readonly SupportedReading[] | null,
 ): string[] {
 	return loadedReadings(storedReadings).flatMap(
 		(stored) => emojiDescriptionOf(stored) ?? [],
@@ -620,8 +635,8 @@ function storedCandidates(
 }
 
 function loadedReadings(
-	storedReadings: readonly Dumling.Reading<SupportedTargetLanguage>[] | null,
-): readonly Dumling.Reading<SupportedTargetLanguage>[] {
+	storedReadings: readonly SupportedReading[] | null,
+): readonly SupportedReading[] {
 	if (!storedReadings) throw new Error("Reading candidates were not loaded.");
 	return storedReadings;
 }

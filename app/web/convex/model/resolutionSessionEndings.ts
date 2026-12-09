@@ -90,6 +90,8 @@ async function completeSessionWithCore(
 		reading: projectResolutionReading(core.publicReading),
 		readingId,
 		attestationId,
+		grammaticalCheckpoint: undefined,
+		judged: undefined,
 		...(options.readingCheckpoint
 			? { readingCheckpoint: options.readingCheckpoint }
 			: {}),
@@ -233,6 +235,9 @@ export async function settleResolutionSession(
 		await ctx.db.patch(session._id, {
 			lifecycle: { state: "Terminal", progress, outcome: "Unresolved" },
 			...readingPatch,
+			grammaticalCheckpoint: undefined,
+			readingCheckpoint: undefined,
+			judged: undefined,
 			failureMessage: undefined,
 			updatedAt: Date.now(),
 		});

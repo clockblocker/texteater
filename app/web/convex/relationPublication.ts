@@ -16,6 +16,7 @@ import { pendingLocatorIndexKey } from "./model/dumdictPendingIndexes";
 import {
 	effectiveRelationPublicationPolicy,
 	type RelationPublicationFingerprints,
+	sameFingerprints,
 } from "./model/generatedKnowledgeContainment";
 import { isLemmaRoute } from "./model/lemmaRoutes";
 import { isResolvedPendingRecord } from "./model/shadows";
@@ -59,14 +60,27 @@ function findControl(ctx: QueryCtx | MutationCtx) {
 /**
  * Combines the compiled reviewed allowlist with the mutable server rollback
  * control. Callers receive copied arrays so they cannot mutate policy state.
+ * Callers that only check whether publication is permitted may pass
+ * `skipControlWhenUnqualified` to avoid a DB read when no kind is qualified.
  */
 export async function loadRelationPublicationAuthorization(
 	ctx: QueryCtx | MutationCtx,
+	options: { readonly skipControlWhenUnqualified?: boolean } = {},
 ) {
-	const [control, policy] = await Promise.all([
-		findControl(ctx),
-		Promise.resolve(effectiveRelationPublicationPolicy()),
-	]);
+	const policy = effectiveRelationPublicationPolicy();
+	if (
+		options.skipControlWhenUnqualified &&
+		policy.qualifiedKinds.length === 0
+	) {
+		return {
+			...policy,
+			qualifiedKinds: [] as Dumrel.DirectSemanticRelation[],
+			invalidationReasons: [...policy.invalidationReasons],
+			rollbackStopped: false,
+			rollbackReason: "",
+		};
+	}
+	const control = await findControl(ctx);
 	return {
 		...policy,
 		qualifiedKinds: [...policy.qualifiedKinds],
@@ -110,19 +124,6 @@ export const setRollback = internalMutation({
 	},
 });
 
-function sameFingerprints(
-	left: RelationPublicationFingerprints,
-	right: RelationPublicationFingerprints,
-): boolean {
-	return (
-		left.prompt === right.prompt &&
-		left.schema === right.schema &&
-		left.evaluator === right.evaluator &&
-		left.model === right.model &&
-		left.policy === right.policy
-	);
-}
-
 /**
  * Rechecks artifact identity, all five fingerprints, qualified kinds, and the
  * rollback control in the transaction that would create canonical edges.
@@ -133,7 +134,9 @@ export async function relationPublicationAllowedAtCommit(
 ): Promise<boolean> {
 	if (run.requestedKinds.length === 0 && run.proposals.length === 0)
 		return true;
-	const authorization = await loadRelationPublicationAuthorization(ctx);
+	const authorization = await loadRelationPublicationAuthorization(ctx, {
+		skipControlWhenUnqualified: true,
+	});
 	return relationPublicationRunAllowed(authorization, run);
 }
 
@@ -285,83 +288,104 @@ export async function recordCommittedRelationRun(
 ): Promise<void> {
 	assertRunNumber(run.runNumber);
 	const now = Date.now();
-	for (const relation of run.requestedKinds) {
-		const proposals = run.proposals.filter(
-			(proposal) => proposal.relation === relation,
-		);
-		let pendingShadows = 0;
-		let directMatches = 0;
-		for (const proposal of proposals) {
-			let outcome: Infer<typeof relationProposalOutcomeValidator> =
-				"PublicationFailed";
-			if (!publicationBlocked) {
-				const pending = await ctx.db
-					.query("pendingSemanticRelations")
-					.withIndex("by_locator_key", (q) =>
-						q.eq(
-							"locatorKey",
-							pendingLocatorKey(
-								attempt.ownerReadingKey,
-								relation,
-								proposal.targetShadow,
-							),
-						),
-					)
-					.unique();
-				// Resolution is only a structural storage outcome, never semantic
-				// proof. A resolved record keeps its Shadow beside its direct
-				// claim (system ADR 0011), so only an unresolved one is pending.
-				const stillPending =
-					pending !== null &&
-					!isResolvedPendingRecord(pending.record);
-				outcome = stillPending ? "PendingShadow" : "DirectMatch";
-				if (stillPending) pendingShadows += 1;
-				else directMatches += 1;
-			}
-			if (!run.artifactPath) continue;
-			const key = proposalKey(
-				attempt.attemptKey,
-				run.runNumber,
-				relation,
-				proposal.targetShadow,
+	const uniqueKinds = [...new Set(run.requestedKinds)];
+	await Promise.all(
+		uniqueKinds.map(async (relation) => {
+			const proposals = run.proposals.filter(
+				(proposal) => proposal.relation === relation,
 			);
-			await upsertProposal(ctx, {
-				proposalKey: key,
-				attemptKey: attempt.attemptKey,
-				runNumber: run.runNumber,
-				relation,
-				sourceReadingId: attempt.readingId,
-				sourceReadingKey: attempt.ownerReadingKey,
-				contextAttestationId: attempt.attestationId,
-				targetShadow: proposal.targetShadow,
-				verdictArtifactPath: run.artifactPath,
-				fingerprints: run.fingerprints,
-				outcome,
-				reviewStatus: sampledForReview(key) ? "Pending" : "NotSampled",
-				createdAt: now,
-				updatedAt: now,
-			});
-		}
-		await upsertRun(ctx, {
-			runKey: runKey(attempt.attemptKey, run.runNumber, relation),
-			attemptKey: attempt.attemptKey,
-			runNumber: run.runNumber,
-			relation,
-			sourceReadingId: attempt.readingId,
-			sourceReadingKey: attempt.ownerReadingKey,
-			contextAttestationId: attempt.attestationId,
-			verdictArtifactPath: run.artifactPath,
-			fingerprints: run.fingerprints,
-			generatedTargets: proposals.length,
-			nulls: proposals.length === 0 ? 1 : 0,
-			pendingShadows,
-			directMatches,
-			rejectedOutputs: 0,
-			publicationFailures: publicationBlocked ? proposals.length : 0,
-			createdAt: now,
-			updatedAt: now,
-		});
-	}
+			const pendingRows = publicationBlocked
+				? []
+				: await Promise.all(
+						proposals
+							.map((proposal) =>
+								pendingLocatorKey(
+									attempt.ownerReadingKey,
+									relation,
+									proposal.targetShadow,
+								),
+							)
+							.map((locatorKey) =>
+								ctx.db
+									.query("pendingSemanticRelations")
+									.withIndex("by_locator_key", (q) =>
+										q.eq("locatorKey", locatorKey),
+									)
+									.unique(),
+							),
+					);
+			let pendingShadows = 0;
+			let directMatches = 0;
+			const proposalMap = new Map<
+				string,
+				Omit<Doc<"generatedRelationProposals">, "_id" | "_creationTime">
+			>();
+			for (const [index, proposal] of proposals.entries()) {
+				let outcome: Infer<typeof relationProposalOutcomeValidator> =
+					"PublicationFailed";
+				if (!publicationBlocked) {
+					const pending = pendingRows[index] ?? null;
+					const stillPending =
+						pending !== null &&
+						!isResolvedPendingRecord(pending.record);
+					outcome = stillPending ? "PendingShadow" : "DirectMatch";
+					if (stillPending) pendingShadows += 1;
+					else directMatches += 1;
+				}
+				if (!run.artifactPath) continue;
+				const key = proposalKey(
+					attempt.attemptKey,
+					run.runNumber,
+					relation,
+					proposal.targetShadow,
+				);
+				proposalMap.set(key, {
+					proposalKey: key,
+					attemptKey: attempt.attemptKey,
+					runNumber: run.runNumber,
+					relation,
+					sourceReadingId: attempt.readingId,
+					sourceReadingKey: attempt.ownerReadingKey,
+					contextAttestationId: attempt.attestationId,
+					targetShadow: proposal.targetShadow,
+					verdictArtifactPath: run.artifactPath,
+					fingerprints: run.fingerprints,
+					outcome,
+					reviewStatus: sampledForReview(key)
+						? "Pending"
+						: "NotSampled",
+					createdAt: now,
+					updatedAt: now,
+				});
+			}
+			await Promise.all([
+				...[...proposalMap.values()].map((value) =>
+					upsertProposal(ctx, value),
+				),
+				upsertRun(ctx, {
+					runKey: runKey(attempt.attemptKey, run.runNumber, relation),
+					attemptKey: attempt.attemptKey,
+					runNumber: run.runNumber,
+					relation,
+					sourceReadingId: attempt.readingId,
+					sourceReadingKey: attempt.ownerReadingKey,
+					contextAttestationId: attempt.attestationId,
+					verdictArtifactPath: run.artifactPath,
+					fingerprints: run.fingerprints,
+					generatedTargets: proposals.length,
+					nulls: proposals.length === 0 ? 1 : 0,
+					pendingShadows,
+					directMatches,
+					rejectedOutputs: 0,
+					publicationFailures: publicationBlocked
+						? proposals.length
+						: 0,
+					createdAt: now,
+					updatedAt: now,
+				}),
+			]);
+		}),
+	);
 }
 
 /** Records a run whose model output was rejected before any publication. */
@@ -380,27 +404,29 @@ export async function recordRejectedRelationOutput(
 ): Promise<void> {
 	assertRunNumber(run.runNumber);
 	const now = Date.now();
-	for (const relation of run.requestedKinds) {
-		await upsertRun(ctx, {
-			runKey: runKey(attempt.attemptKey, run.runNumber, relation),
-			attemptKey: attempt.attemptKey,
-			runNumber: run.runNumber,
-			relation,
-			sourceReadingId: attempt.readingId,
-			sourceReadingKey: attempt.ownerReadingKey,
-			contextAttestationId: attempt.attestationId,
-			verdictArtifactPath: run.artifactPath,
-			fingerprints: run.fingerprints,
-			generatedTargets: 0,
-			nulls: 0,
-			pendingShadows: 0,
-			directMatches: 0,
-			rejectedOutputs: 1,
-			publicationFailures: 0,
-			createdAt: now,
-			updatedAt: now,
-		});
-	}
+	await Promise.all(
+		[...new Set(run.requestedKinds)].map((relation) =>
+			upsertRun(ctx, {
+				runKey: runKey(attempt.attemptKey, run.runNumber, relation),
+				attemptKey: attempt.attemptKey,
+				runNumber: run.runNumber,
+				relation,
+				sourceReadingId: attempt.readingId,
+				sourceReadingKey: attempt.ownerReadingKey,
+				contextAttestationId: attempt.attestationId,
+				verdictArtifactPath: run.artifactPath,
+				fingerprints: run.fingerprints,
+				generatedTargets: 0,
+				nulls: 0,
+				pendingShadows: 0,
+				directMatches: 0,
+				rejectedOutputs: 1,
+				publicationFailures: 0,
+				createdAt: now,
+				updatedAt: now,
+			}),
+		),
+	);
 }
 
 export const recordRejectedOutput = internalMutation({
@@ -520,6 +546,23 @@ const reviewProjectionValidator = v.object({
 	reviewStatus: relationReviewStatusValidator,
 });
 
+function projectRelationProposal(row: Doc<"generatedRelationProposals">) {
+	return {
+		proposalKey: row.proposalKey,
+		attemptKey: row.attemptKey,
+		runNumber: row.runNumber,
+		relation: row.relation,
+		sourceReadingId: row.sourceReadingId,
+		sourceReadingKey: row.sourceReadingKey,
+		contextAttestationId: row.contextAttestationId,
+		targetShadow: row.targetShadow,
+		verdictArtifactPath: row.verdictArtifactPath,
+		fingerprints: row.fingerprints,
+		outcome: row.outcome,
+		reviewStatus: row.reviewStatus,
+	};
+}
+
 export const listAttemptProvenance = internalQuery({
 	args: {
 		attemptKey: v.string(),
@@ -547,20 +590,7 @@ export const listAttemptProvenance = internalQuery({
 					.eq("runNumber", args.runNumber),
 			)
 			.take(limit);
-		return rows.map((row) => ({
-			proposalKey: row.proposalKey,
-			attemptKey: row.attemptKey,
-			runNumber: row.runNumber,
-			relation: row.relation,
-			sourceReadingId: row.sourceReadingId,
-			sourceReadingKey: row.sourceReadingKey,
-			contextAttestationId: row.contextAttestationId,
-			targetShadow: row.targetShadow,
-			verdictArtifactPath: row.verdictArtifactPath,
-			fingerprints: row.fingerprints,
-			outcome: row.outcome,
-			reviewStatus: row.reviewStatus,
-		}));
+		return rows.map(projectRelationProposal);
 	},
 });
 
@@ -584,20 +614,7 @@ export const listPendingReviews = internalQuery({
 				q.eq("reviewStatus", "Pending"),
 			)
 			.take(limit);
-		return rows.map((row) => ({
-			proposalKey: row.proposalKey,
-			attemptKey: row.attemptKey,
-			runNumber: row.runNumber,
-			relation: row.relation,
-			sourceReadingId: row.sourceReadingId,
-			sourceReadingKey: row.sourceReadingKey,
-			contextAttestationId: row.contextAttestationId,
-			targetShadow: row.targetShadow,
-			verdictArtifactPath: row.verdictArtifactPath,
-			fingerprints: row.fingerprints,
-			outcome: row.outcome,
-			reviewStatus: row.reviewStatus,
-		}));
+		return rows.map(projectRelationProposal);
 	},
 });
 

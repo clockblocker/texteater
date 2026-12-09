@@ -156,7 +156,8 @@ export function dumgenClickResolution<R>(
 		} as Unit;
 		if (ensureReady) yield* ensureReady;
 		const optional = holdsReflexive(attestation)
-			? yield* Effect.promise(() => optionallyReflexive(input.lemma))
+			? (input.optionallyReflexive ??
+				(yield* Effect.promise(() => optionallyReflexive(input.lemma))))
 			: [];
 		const result = yield* dumgen().resolve.reading({
 			attestation,
@@ -174,7 +175,7 @@ export function dumgenClickResolution<R>(
 }
 
 /** Whether an Attestation's valency evidence names a lexical reflexive (ADR 0052). */
-const holdsReflexive = (
+export const holdsReflexive = (
 	attestation: Dumling.Attestation<SupportedTargetLanguage>,
 ) =>
 	"valencyEvidence" in attestation &&

@@ -3,6 +3,7 @@ import {
 	paginationResultValidator,
 } from "convex/server";
 import { v } from "convex/values";
+import { internal } from "./_generated/api";
 import {
 	internalMutation,
 	type MutationCtx,
@@ -18,6 +19,7 @@ import {
 	inspectionScopeValidator,
 	inspectionStepValidator,
 } from "./model/inspection";
+import { deleteExpiredTablesBatch } from "./model/ownedRowCleanup";
 import {
 	inspectionClickDocValidator,
 	inspectionPayloadDocValidator,
@@ -62,9 +64,11 @@ export async function saveInspectionStep(
 		...summary,
 	});
 	const chunks = inspectionPayloadChunks(payloadJson);
-	for (const [part, text] of chunks.entries()) {
-		await ctx.db.insert("inspectionPayloads", { stepId, part, text });
-	}
+	await Promise.all(
+		chunks.map((text, part) =>
+			ctx.db.insert("inspectionPayloads", { stepId, part, text }),
+		),
+	);
 }
 
 export const beginAnalysis = internalMutation({
@@ -170,15 +174,23 @@ export const recordSteps = internalMutation({
 					: {}),
 			});
 		}
-		for (const step of steps) {
-			await saveInspectionStep(
-				ctx,
-				requestId,
-				!step.parentId && rootFailed
-					? { ...step, status: "Failure" }
-					: step,
-			);
-		}
+		const seenIds = new Set<string>();
+		const uniqueSteps = steps.filter((step) => {
+			if (seenIds.has(step.id)) return false;
+			seenIds.add(step.id);
+			return true;
+		});
+		await Promise.all(
+			uniqueSteps.map((step) =>
+				saveInspectionStep(
+					ctx,
+					requestId,
+					!step.parentId && rootFailed
+						? { ...step, status: "Failure" }
+						: step,
+				),
+			),
+		);
 		return null;
 	},
 });
@@ -379,6 +391,28 @@ export const recordSelectionTiming = mutation({
 				timing: undefined,
 			});
 			await ctx.db.patch(click._id, { startedAt: args.startedAt });
+		}
+		return null;
+	},
+});
+
+export const INSPECTION_RETENTION_MS = 7 * 24 * 60 * 60 * 1_000;
+
+export const cleanupExpired = internalMutation({
+	args: {},
+	returns: v.null(),
+	handler: async (ctx) => {
+		const { hasMore } = await deleteExpiredTablesBatch(
+			ctx,
+			["inspectionClicks", "inspectionSteps", "inspectionPayloads"],
+			Date.now() - INSPECTION_RETENTION_MS,
+		);
+		if (hasMore) {
+			await ctx.scheduler.runAfter(
+				0,
+				internal.resolutionInspection.cleanupExpired,
+				{},
+			);
 		}
 		return null;
 	},

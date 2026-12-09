@@ -11,28 +11,33 @@ export type ResolvedGrammaticalActionResult = Infer<
 	typeof resolvedGrammaticalValidator
 >;
 
-/** Re-validates a Grammar result and copies it into the mutable Convex transport shape. */
-export function resolvedGrammaticalActionResult(
-	input: ResolvedGrammar,
+function toTransportShape(
+	grammar: ResolvedGrammar,
 ): ResolvedGrammaticalActionResult {
-	const parsed = parseResolvedGrammar(input);
 	return {
-		...parsed,
+		...grammar,
 		encounter: {
 			sentence: {
-				...parsed.encounter.sentence,
-				segments: parsed.encounter.sentence.segments.map((segment) => ({
-					...segment,
-				})),
+				...grammar.encounter.sentence,
+				segments: grammar.encounter.sentence.segments.map(
+					(segment) => ({ ...segment }),
+				),
 			},
 			target: {
-				...parsed.encounter.target,
+				...grammar.encounter.target,
 				memberSegmentIndices: [
-					...parsed.encounter.target.memberSegmentIndices,
+					...grammar.encounter.target.memberSegmentIndices,
 				],
 			},
 		},
 	};
+}
+
+/** Re-validates a Grammar result and copies it into the mutable Convex transport shape. */
+export function resolvedGrammaticalActionResult(
+	input: ResolvedGrammar,
+): ResolvedGrammaticalActionResult {
+	return toTransportShape(parseResolvedGrammar(input));
 }
 
 export function resolvedGrammaticalCheckpoint(
@@ -61,22 +66,5 @@ export function restoreGrammaticalCheckpoint(
 		);
 		return undefined;
 	}
-	const restored = restoration.grammar;
-	return {
-		...restored,
-		encounter: {
-			sentence: {
-				...restored.encounter.sentence,
-				segments: restored.encounter.sentence.segments.map(
-					(segment) => ({ ...segment }),
-				),
-			},
-			target: {
-				...restored.encounter.target,
-				memberSegmentIndices: [
-					...restored.encounter.target.memberSegmentIndices,
-				],
-			},
-		},
-	};
+	return toTransportShape(restoration.grammar);
 }

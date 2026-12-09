@@ -148,7 +148,10 @@ export type DumdictTransaction<
 function createDumdictTransactionInLanguage<L extends SupportedTargetLanguage>(
 	ctx: MutationCtx,
 	language: L,
-	options?: { readonly inspectRequestId?: string },
+	options?: {
+		readonly inspectRequestId?: string;
+		readonly deferAccumulatedKnowledgeForReadingKey?: string;
+	},
 ): DumdictTransaction<L> {
 	const planner = createDumdictPlanner(language);
 	function contextArgs(load: ReadingEntryContextLoad<L>) {
@@ -290,18 +293,24 @@ export function createDumdictTransaction(
 	ctx: MutationCtx,
 	options?: {
 		readonly inspectRequestId?: string;
+		readonly deferAccumulatedKnowledgeForReadingKey?: string;
 		readonly language?: undefined;
 	},
 ): DumdictTransaction<typeof SCROLL_TARGET_LANGUAGE>;
 export function createDumdictTransaction<L extends SupportedTargetLanguage>(
 	ctx: MutationCtx,
-	options: { readonly language: L; readonly inspectRequestId?: string },
+	options: {
+		readonly language: L;
+		readonly inspectRequestId?: string;
+		readonly deferAccumulatedKnowledgeForReadingKey?: string;
+	},
 ): DumdictTransaction<L>;
 export function createDumdictTransaction(
 	ctx: MutationCtx,
 	options?: {
 		readonly language?: SupportedTargetLanguage;
 		readonly inspectRequestId?: string;
+		readonly deferAccumulatedKnowledgeForReadingKey?: string;
 	},
 ) {
 	return createDumdictTransactionInLanguage(
