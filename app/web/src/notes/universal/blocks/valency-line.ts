@@ -59,6 +59,11 @@ export type ValencyLinePart =
 			readonly prefix: string | null;
 	  }
 	| {
+			/** A grammatical subject expletive on a subjectless verb pattern (`es` in `es jN geben`). */
+			readonly part: "Expletive";
+			readonly text: string;
+	  }
+	| {
 			readonly part: "Reflexive";
 			readonly text: string;
 			/** The case the line names beside the reflexive, if the language and style name one. */
@@ -125,6 +130,7 @@ function complementText(complement: PatternComplementView): string {
 function partText(part: ValencyLinePart): string {
 	switch (part.part) {
 		case "Head":
+		case "Expletive":
 		case "Fixed":
 		case "Preposition":
 			return part.text;

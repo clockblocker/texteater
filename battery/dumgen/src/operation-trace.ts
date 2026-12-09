@@ -108,6 +108,7 @@ export type OperationTrace = {
 		| "translate.selection"
 		| "explain.pronoun"
 		| "explain.context"
+		| "explain.usage"
 		| "knowledge.produce"
 		| "knowledge.accumulateTranslations"
 		| "knowledge.accumulateValency";

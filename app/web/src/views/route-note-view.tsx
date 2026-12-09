@@ -1,7 +1,7 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useAtomSet } from "@effect/atom-react";
 import { useQuery } from "@tanstack/react-query";
-import { useConvex } from "convex/react";
+import { useConvex, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useCallback } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
@@ -47,6 +47,12 @@ export function RouteNoteView({
 		[requestPronounExplain],
 	);
 	const visitorId = useAnonymousVisitorId();
+	const dismissGuide = useMutation(api.guides.dismiss);
+	const reopenGuide = useMutation(api.guides.reopen);
+	const guides = {
+		dismiss: (guideId: string) => void dismissGuide({ guideId, visitorId }),
+		reopen: (guideId: string) => void reopenGuide({ guideId, visitorId }),
+	};
 	const noteQuery = useQuery(
 		convexQuery(api.routeNotes.get, {
 			...routeNoteQueryArgs(target, activeAnalysisKey, activeReadingId),
@@ -74,6 +80,7 @@ export function RouteNoteView({
 				initialNote={noteQuery.data}
 				presentation={presentation}
 				activeAnalysisKey={activeAnalysisKey}
+				guides={guides}
 			/>
 		);
 	}
@@ -83,6 +90,7 @@ export function RouteNoteView({
 				noteData: noteQuery.data,
 				capabilities: {
 					...routeNoteCapabilities(follow, presentation),
+					guides,
 					...(presentation === "Card" ? { explainPronoun } : {}),
 					...(clickedSegmentIndex === undefined
 						? {}
@@ -95,6 +103,7 @@ export function RouteNoteView({
 			initialNote={noteQuery.data}
 			presentation={presentation}
 			activeReadingId={activeReadingId}
+			guides={guides}
 		/>
 	);
 }
@@ -103,10 +112,15 @@ function PaginatedSurfaceNote({
 	initialNote,
 	presentation,
 	activeAnalysisKey,
+	guides,
 }: {
 	initialNote: PaginatedSurfaceNote;
 	presentation: "Card" | "Sheet";
 	activeAnalysisKey?: Id<"surfaces">;
+	guides: {
+		readonly dismiss: (guideId: string) => void;
+		readonly reopen: (guideId: string) => void;
+	};
 }) {
 	const { follow } = useWorkspaceInteraction();
 	const convex = useConvex();
@@ -142,6 +156,7 @@ function PaginatedSurfaceNote({
 		presentation,
 		activeAnalysisKey,
 		pagination,
+		guides,
 		follow,
 	};
 	return <PlacedNote input={{ noteData: note, capabilities }} />;
@@ -151,10 +166,15 @@ function PaginatedRouteNote({
 	initialNote,
 	presentation,
 	activeReadingId,
+	guides,
 }: {
 	initialNote: PaginatedRouteNote;
 	presentation: "Card" | "Sheet";
 	activeReadingId?: Id<"readings">;
+	guides: {
+		readonly dismiss: (guideId: string) => void;
+		readonly reopen: (guideId: string) => void;
+	};
 }) {
 	const { follow } = useWorkspaceInteraction();
 	const convex = useConvex();
@@ -182,6 +202,7 @@ function PaginatedRouteNote({
 				noteData: note,
 				capabilities: {
 					...routeNoteCapabilities(follow, presentation, pagination),
+					guides,
 					...(activeReadingId === undefined
 						? {}
 						: { activeReadingId }),

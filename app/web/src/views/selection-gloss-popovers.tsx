@@ -24,6 +24,8 @@ export type ContextEntry =
 			readonly subject: string;
 			readonly body: string;
 			readonly aside?: string;
+			/** Set when Tier-1 Authored Guide matching short-circuited in 0 ms / $0 (ADR 0058). */
+			readonly guideId?: string;
 	  }
 	| {
 			readonly kind: "Nothing";

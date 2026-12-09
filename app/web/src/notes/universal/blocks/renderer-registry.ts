@@ -13,6 +13,12 @@ import type {
 import { renderDefaultAttestationFusion } from "./renderers/attestation/fusion/default";
 import { renderDefaultAttestationRoutes } from "./renderers/attestation/routes/default";
 import { renderDefaultAttestationSource } from "./renderers/attestation/source-contexts/default";
+import {
+	renderDefaultAttestationGuide,
+	renderDefaultLemmaGuide,
+	renderDefaultReadingGuide,
+	renderDefaultSurfaceGuide,
+} from "./renderers/common/guide-block";
 import { renderDefaultLemmaFormations } from "./renderers/lemma/formations/default";
 import { renderDefaultLemmaHeading } from "./renderers/lemma/heading/default";
 import { renderDefaultLemmaRoutes } from "./renderers/lemma/routes/default";
@@ -116,17 +122,20 @@ const UNIT_NOTE_FAMILIES: ReadonlySet<string> = new Set([
 ]);
 
 const DEFAULT_SURFACE_BLOCKS = {
+	Guide: renderDefaultSurfaceGuide,
 	Routes: renderDefaultSurfaceRoutes,
 } as AnyBlockMap;
 
 const DEFAULT_LEMMA_BLOCKS = {
 	Heading: renderDefaultLemmaHeading,
+	Guide: renderDefaultLemmaGuide,
 	Routes: renderDefaultLemmaRoutes,
 	Formations: renderDefaultLemmaFormations,
 } as AnyBlockMap;
 
 const DEFAULT_ATTESTATION_BLOCKS = {
 	SourceContexts: renderDefaultAttestationSource,
+	Guide: renderDefaultAttestationGuide,
 	Fusion: renderDefaultAttestationFusion,
 	Routes: renderDefaultAttestationRoutes,
 } as AnyBlockMap;
@@ -143,6 +152,7 @@ const DEFAULT_READING_BASE_BLOCKS = {
 	Breakdown: renderDefaultReadingBreakdown,
 	Definition: renderReadingDefinition,
 	Translations: renderDefaultReadingTranslations,
+	Guide: renderDefaultReadingGuide,
 	PersonalAnnotation: renderReadingPersonalAnnotation,
 } as AnyBlockMap;
 

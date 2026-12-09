@@ -22,16 +22,20 @@ type SyncAuthoredCatalogResult = {
 	readonly counts: {
 		readonly readings: number;
 		readonly fusions: number;
+		readonly shorthands: number;
 		readonly components: number;
 		readonly alternatives: number;
+		readonly guides: number;
+		readonly guideTriggers: number;
 	};
 };
 
 /**
  * Idempotent `"use node"` action that syncs the reviewed Authored Catalog
- * from `dumcorpus/inventories` into Convex's indexed `authoredCatalog*`
- * tables (#1385). Stamped with a SHA-256 content hash so repeated runs are a
- * single indexed metadata read and a no-op when already current.
+ * from `dumcorpus/inventories` and `dumcorpus/guides` into Convex's indexed
+ * `authoredCatalog*` tables (#1385, #1417). Stamped with a SHA-256 content
+ * hash so repeated runs are a single indexed metadata read and a no-op when
+ * already current.
  */
 export const syncAuthoredCatalog = internalAction({
 	args: { force: v.optional(v.boolean()) },
@@ -41,8 +45,11 @@ export const syncAuthoredCatalog = internalAction({
 		counts: v.object({
 			readings: v.number(),
 			fusions: v.number(),
+			shorthands: v.number(),
 			components: v.number(),
 			alternatives: v.number(),
+			guides: v.number(),
+			guideTriggers: v.number(),
 		}),
 	}),
 	handler: async (ctx, { force }): Promise<SyncAuthoredCatalogResult> => {
@@ -50,8 +57,11 @@ export const syncAuthoredCatalog = internalAction({
 		const counts = {
 			readings: snapshot.readings.length,
 			fusions: snapshot.fusions.length,
+			shorthands: snapshot.shorthands.length,
 			components: snapshot.components.length,
 			alternatives: snapshot.alternatives.length,
+			guides: snapshot.guides.length,
+			guideTriggers: snapshot.guideTriggers.length,
 		};
 		const existing: { contentHash: string; syncedAt: number } | null =
 			await ctx.runQuery(
@@ -88,6 +98,12 @@ export const syncAuthoredCatalog = internalAction({
 						readingJson: JSON.stringify(row.reading),
 						lemmaJson: JSON.stringify(row.lemma),
 						knowledgeJson: JSON.stringify(row.knowledge),
+						...(row.usageTip
+							? { usageTipJson: JSON.stringify(row.usageTip) }
+							: {}),
+						...(row.seeGuideId
+							? { seeGuideId: row.seeGuideId }
+							: {}),
 					})),
 				},
 			);
@@ -99,6 +115,17 @@ export const syncAuthoredCatalog = internalAction({
 					rows: batch.map((row) => ({
 						...row,
 						components: [...row.components],
+					})),
+				},
+			);
+		}
+		for (const batch of chunks(snapshot.shorthands, INSERT_BATCH_SIZE)) {
+			await ctx.runMutation(
+				internal.authoredCatalogMutations.insertShorthandsBatch,
+				{
+					rows: batch.map((row) => ({
+						...row,
+						expansions: [...row.expansions],
 					})),
 				},
 			);
@@ -129,6 +156,42 @@ export const syncAuthoredCatalog = internalAction({
 							canonicalForm: alt.canonicalForm,
 							readingJson: JSON.stringify(alt.reading),
 						})),
+					})),
+				},
+			);
+		}
+		for (const batch of chunks(snapshot.guides, INSERT_BATCH_SIZE)) {
+			await ctx.runMutation(
+				internal.authoredCatalogMutations.insertGuidesBatch,
+				{
+					rows: batch.map((guide) => ({
+						guideId: guide.id,
+						language: guide.language,
+						scope: guide.scope,
+						level: guide.level,
+						guideJson: JSON.stringify(guide),
+					})),
+				},
+			);
+		}
+		for (const batch of chunks(snapshot.guideTriggers, INSERT_BATCH_SIZE)) {
+			await ctx.runMutation(
+				internal.authoredCatalogMutations.insertGuideTriggersBatch,
+				{
+					rows: batch.map((trigger) => ({
+						triggerKey: trigger.triggerKey,
+						guideId: trigger.guideId,
+						language: trigger.language,
+						noteScopes: [...trigger.noteScopes],
+						...(trigger.surfaceOnFront
+							? { surfaceOnFront: true }
+							: {}),
+						...(trigger.priority !== undefined
+							? { priority: trigger.priority }
+							: {}),
+						...(trigger.where !== undefined
+							? { whereJson: JSON.stringify(trigger.where) }
+							: {}),
 					})),
 				},
 			);

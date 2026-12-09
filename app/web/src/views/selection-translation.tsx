@@ -143,11 +143,13 @@ export function SelectionTranslation({
 	scrollId,
 	reader,
 	onGlossOpenChange,
+	onOpenGuide,
 	children,
 }: {
 	readonly scrollId: string;
 	readonly reader: RefObject<HTMLElement | null>;
 	readonly onGlossOpenChange?: (open: boolean) => void;
+	readonly onOpenGuide?: (guideId: string) => void;
 	readonly children: ReactNode;
 }) {
 	const translateSentenceRef = useRef<
@@ -172,6 +174,7 @@ export function SelectionTranslation({
 				key={scrollId}
 				reader={reader}
 				onGlossOpenChange={onGlossOpenChange}
+				onOpenGuide={onOpenGuide}
 				translateSentenceRef={translateSentenceRef}
 				contextSentenceRef={contextSentenceRef}
 			/>
@@ -182,11 +185,13 @@ export function SelectionTranslation({
 function SelectionGlossHost({
 	reader,
 	onGlossOpenChange,
+	onOpenGuide,
 	translateSentenceRef,
 	contextSentenceRef,
 }: {
 	readonly reader: RefObject<HTMLElement | null>;
 	readonly onGlossOpenChange?: (open: boolean) => void;
+	readonly onOpenGuide?: (guideId: string) => void;
 	readonly translateSentenceRef: RefObject<
 		((sentenceEl: HTMLElement) => void) | null
 	>;
@@ -346,6 +351,7 @@ function SelectionGlossHost({
 		(
 			selection: CapturedSelection,
 			requestedLanguage?: Dumrel.TranslationLanguage,
+			bypassGuideShortCircuit = false,
 		) => {
 			setPendingSelection(null);
 			notifyGlossOpen(true);
@@ -353,7 +359,9 @@ function SelectionGlossHost({
 			setCopied(false);
 			const language = requestedLanguage ?? enabledLanguages[0] ?? "en";
 			const key = contextCacheKeyOf(selection, language);
-			const cached = sessionContextCache.get(key);
+			const cached = bypassGuideShortCircuit
+				? undefined
+				: sessionContextCache.get(key);
 			if (cached) {
 				setGloss({
 					kind: "Context",
@@ -379,6 +387,9 @@ function SelectionGlossHost({
 				endOffset: selection.endOffset,
 				selectedText: selection.selectedText,
 				language,
+				...(bypassGuideShortCircuit
+					? { bypassGuideShortCircuit: true }
+					: {}),
 			})
 				.then((result) => {
 					if (requestSeqRef.current !== requestId) return;
@@ -410,12 +421,17 @@ function SelectionGlossHost({
 									...(result.aside === undefined
 										? {}
 										: { aside: result.aside }),
+									...(result.guideId === undefined
+										? {}
+										: { guideId: result.guideId }),
 								};
-					writeCache(
-						sessionContextCache,
-						contextCacheKeyOf(selection, result.language),
-						entry,
-					);
+					if (!bypassGuideShortCircuit) {
+						writeCache(
+							sessionContextCache,
+							contextCacheKeyOf(selection, result.language),
+							entry,
+						);
+					}
 					setGloss({
 						kind: "Context",
 						status: "Provided",
@@ -626,6 +642,10 @@ function SelectionGlossHost({
 
 	if (gloss) {
 		if (gloss.kind === "Context") {
+			const activeLanguage =
+				gloss.status === "Provided"
+					? gloss.entry.language
+					: gloss.language;
 			return (
 				<AnchoredContextPopover
 					context={gloss}
@@ -635,6 +655,17 @@ function SelectionGlossHost({
 					copied={copied}
 					onCopy={handleCopy}
 					onSelectLanguage={handleSelectContextLanguage}
+					onOpenGuide={
+						onOpenGuide
+							? (guideId) => {
+									dismiss();
+									onOpenGuide(guideId);
+								}
+							: undefined
+					}
+					onAskCulturalContext={() =>
+						triggerContext(gloss.selection, activeLanguage, true)
+					}
 				/>
 			);
 		}

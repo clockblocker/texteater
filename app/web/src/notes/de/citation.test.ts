@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
+import type { ExpletiveSlot } from "../../../shared/expletive-slot";
 import type { ReflexiveSlot } from "../../../shared/reflexive-slot";
-import { citationText } from "../universal/blocks/citation";
+import { citationText, citedNoteReading } from "../universal/blocks/citation";
 import { germanCitation } from "./citation";
 
 const reflexive = (
@@ -73,4 +74,87 @@ test("the reflexive is its own part, so a heading can style it", () => {
 		{ kind: "Reflexive", text: "sich", optional: false },
 		{ kind: "Words", text: "gemütlich machen" },
 	]);
+});
+
+test("a subject expletive prints before reflexive and words, parenthesised when optional", () => {
+	expect(
+		citationText(
+			germanCitation({
+				lemma: { canonicalForm: "geben" },
+				reflexive: null,
+				expletive: { status: "Required", pronoun: "es" },
+			}),
+		),
+	).toBe("es geben");
+	expect(
+		citationText(
+			germanCitation({
+				lemma: { canonicalForm: "fehlen" },
+				reflexive: null,
+				expletive: { status: "Optional", pronoun: "es" },
+			}),
+		),
+	).toBe("(es) fehlen");
+	expect(
+		citationText(
+			germanCitation({
+				lemma: { canonicalForm: "handeln" },
+				reflexive: reflexive("Acc"),
+				expletive: { status: "Required", pronoun: "es" },
+			}),
+		),
+	).toBe("es sich handeln");
+	// Never duplicates a leading fixed `es`.
+	expect(
+		citationText(
+			germanCitation({
+				lemma: { canonicalForm: "es eilig haben" },
+				reflexive: null,
+				expletive: { status: "Required", pronoun: "es" },
+			}),
+		),
+	).toBe("es eilig haben");
+});
+
+test("citedNoteReading derives Required and Optional expletive slots from valency", () => {
+	const esGeben = citedNoteReading({
+		reading: {
+			lemma: { canonicalForm: "geben", language: "de", kind: "VERB" },
+			emojiDescription: "🌍",
+		},
+		knowledge: {
+			valency: [[{ kind: "Case", governedCase: "Acc" }]],
+		},
+	});
+	expect(citationText(germanCitation(esGeben))).toBe("es geben");
+
+	const fehlen = citedNoteReading({
+		reading: {
+			lemma: { canonicalForm: "fehlen", language: "de", kind: "VERB" },
+			emojiDescription: "❓",
+		},
+		knowledge: {
+			valency: [
+				[
+					{ kind: "Case", governedCase: "Nom" },
+					{ kind: "Case", governedCase: "Dat" },
+				],
+				[{ kind: "Case", governedCase: "Dat" }],
+			],
+		},
+	});
+	expect(citationText(germanCitation(fehlen))).toBe("(es) fehlen");
+
+	const regnen = citedNoteReading({
+		reading: {
+			lemma: { canonicalForm: "regnen", language: "de", kind: "VERB" },
+			emojiDescription: "🌧️",
+		},
+		knowledge: { valency: [] },
+		expletive: {
+			status: "Required",
+			pronoun: "es",
+		} satisfies ExpletiveSlot,
+	});
+	expect(citationText(germanCitation(regnen))).toBe("es regnen");
 });

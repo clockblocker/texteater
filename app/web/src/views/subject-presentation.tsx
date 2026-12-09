@@ -1,4 +1,5 @@
 import { CodexView } from "@/views/codex-view";
+import { GuideSheetView } from "@/views/guide-sheet-view";
 import { ResolutionStepNoteView } from "@/views/resolution-note-view";
 import { RouteNoteView } from "@/views/route-note-view";
 import { ScrollView } from "@/views/scroll-view";
@@ -24,19 +25,21 @@ export function renderApplicationSubject(
 			return <CodexView key={target.sectionId} target={target} />;
 		case "Scroll":
 			return <ScrollView key={target.scrollId} target={target} />;
+		case "Guide":
+			return (
+				<GuideSheetView
+					key={target.guideId}
+					target={target}
+					presentation={presentation}
+				/>
+			);
 		case "Reading":
 			return (
 				<UnitReadingNoteView
 					key={target.readingId}
 					target={target}
 					presentation={presentation}
-					resolutionRequestId={
-						"presentationContext" in subject &&
-						subject.presentationContext &&
-						"resolutionRequestId" in subject.presentationContext
-							? subject.presentationContext.resolutionRequestId
-							: undefined
-					}
+					{...readingContextProps(subject)}
 				/>
 			);
 		case "Lemma":
@@ -92,6 +95,22 @@ export function renderApplicationSubject(
 	}
 }
 
+function readingContextProps(subject: WorkspaceSubject) {
+	if (!("presentationContext" in subject) || !subject.presentationContext) {
+		return {};
+	}
+	const ctx = subject.presentationContext;
+	return {
+		resolutionRequestId:
+			"resolutionRequestId" in ctx ? ctx.resolutionRequestId : undefined,
+		activeSurfaceId:
+			"activeSurfaceId" in ctx ? ctx.activeSurfaceId : undefined,
+		activeAttestationId:
+			"activeAttestationId" in ctx ? ctx.activeAttestationId : undefined,
+		hasDeckTail: "hasDeckTail" in ctx ? ctx.hasDeckTail : undefined,
+	};
+}
+
 /**
  * What a Subject is called where the workspace names it: its aria-labels and
  * the Pane bar's trail. A Scroll goes by what the Library called it.
@@ -103,6 +122,8 @@ export function subjectLabel(subject: WorkspaceSubject): string {
 			return target.title ?? "Section";
 		case "Scroll":
 			return target.title ?? "Text";
+		case "Guide":
+			return "Guide";
 		case "Reading":
 			return "Reading";
 		case "Lemma":

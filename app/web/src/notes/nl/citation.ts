@@ -1,4 +1,4 @@
-import { reflexiveMarker } from "dumcorpus/inventories";
+import { reflexiveMarker } from "dumcorpus/runtime";
 import type { ReflexiveSlot } from "../../../shared/reflexive-slot";
 import type {
 	CitationPart,

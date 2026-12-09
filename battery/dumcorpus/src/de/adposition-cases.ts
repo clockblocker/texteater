@@ -7,10 +7,10 @@ export type GermanAdpositionCase = "Acc" | "Dat" | "Gen";
  * labels: no Lemma or Attestation records the position, since the sentence
  * shows it (ADR 0032).
  */
-export type GermanAdpositionPosition = "Prep" | "Post";
+type GermanAdpositionPosition = "Prep" | "Post";
 
 /** The cases a German adposition takes in one position, or a Locution ADP's. */
-export type GermanAdpositionCases = {
+type GermanAdpositionCases = {
 	/** Every case it takes there, a colloquial one included. */
 	readonly allowed: readonly GermanAdpositionCase[];
 	/** The normative case when another allowed case is colloquial (`wegen` Gen), else null. */

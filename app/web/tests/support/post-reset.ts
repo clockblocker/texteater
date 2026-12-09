@@ -495,4 +495,15 @@ export const visitorOwnedRows: Record<
 				updatedAt: 1,
 			}),
 		]),
+	visitorGuideStates: async (t, visitorId) =>
+		t.run(async (ctx) => [
+			await ctx.db.insert("visitorGuideStates", {
+				visitorId,
+				guideId: "de/es-gibt",
+				status: "Seen",
+				seenCount: 1,
+				firstSeenAt: 1,
+				lastSeenAt: 1,
+			}),
+		]),
 };

@@ -321,12 +321,19 @@ export const knowledgeGenerationAttemptStateValidator = v.union(
 	v.literal("LostRace"),
 );
 
+export const explanationLanguageValidator = v.union(
+	v.literal("en"),
+	v.literal("ru"),
+);
+
 export const knowledgeSettingsValidator = v.object({
 	transcription: v.boolean(),
 	definition: v.boolean(),
 	translations: v.object({ en: v.boolean(), ru: v.boolean() }),
 	/** Open relation map so per-language RelationSpec extensions need no schema migration (#1395). */
 	semanticRelations: v.record(v.string(), v.boolean()),
+	/** Preferred language for Authored Guides, Usage Tips, and on-demand explanations (ADR 0058). */
+	explanationLanguage: v.optional(explanationLanguageValidator),
 });
 
 export const readingBlockKindValidator = literalUnion(

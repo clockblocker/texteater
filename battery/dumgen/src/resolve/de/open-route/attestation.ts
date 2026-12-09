@@ -18,7 +18,12 @@ import type { Agreement } from "./agreeing.js";
 import { baseOrderSurface, type SurfaceWord } from "./base-order.js";
 import type { Spelling, SurfaceFeatures } from "./common.js";
 import type { NounInflection, OpeningArticle } from "./nominal.js";
-import type { AdpCase, Shape, ValencyEvidence } from "./shape.js";
+import type {
+	AdpCase,
+	AuxiliaryEvidence,
+	Shape,
+	ValencyEvidence,
+} from "./shape.js";
 import type { VerbInflection } from "./verbal.js";
 
 /** The inflection an open route's Surface may take. */
@@ -50,6 +55,11 @@ type AttestationParts = {
 		"VERB"
 	>["expletiveEvidence"];
 	readonly valencyEvidence?: readonly ValencyEvidence[];
+	readonly auxiliaryEvidence?: Dumling.Attestation<
+		"de",
+		"Lexeme",
+		"VERB"
+	>["auxiliaryEvidence"];
 };
 
 /**
@@ -110,6 +120,8 @@ export type AttestationRead = {
 	readonly expletive: Member | undefined;
 	/** The members jev judged auxiliaries. */
 	readonly auxiliaries: ReadonlySet<number>;
+	/** The authored German AUX Readings realized on a verbal unit. */
+	readonly auxiliaryEvidence?: readonly AuxiliaryEvidence[];
 	readonly inflection: OpenInflection | null | undefined;
 };
 
@@ -214,19 +226,11 @@ export function openAttestation(
 					expletive: expletive !== undefined,
 				})
 			: joinMembers(normalized, target.glued, outsideHeadword);
-	// A member piece whose table names no word stands for its own word, in
-	// the spelling Luna wrote for it (geht of geht's).
-	const pieceReadings = new Map(read.readings);
-	for (const member of target.members)
-		if (
-			member.spelling?.orthography === "Fused" &&
-			member.spelling.surfaces.length === 0 &&
-			!pieceReadings.has(member.segment)
-		)
-			pieceReadings.set(
-				member.segment,
-				normalized[member.position] ?? member.text,
-			);
+	const pieceReadings = resolvedPieceReadings(
+		target,
+		normalized,
+		read.readings,
+	);
 	const members = target.members.map((member) =>
 		attestedMember(
 			target.segments,
@@ -242,6 +246,10 @@ export function openAttestation(
 		...read.governed,
 		...adpositionEvidence(shape, canonicalForm, read.realizedCase),
 	];
+	const auxiliaryField =
+		shape.verbal && (read.auxiliaryEvidence?.length ?? 0) > 0
+			? { auxiliaryEvidence: [...(read.auxiliaryEvidence ?? [])] }
+			: {};
 	return attestationOn(target.route, {
 		canonicalForm,
 		coreFeatures: headword.core,
@@ -260,6 +268,28 @@ export function openAttestation(
 				}
 			: {}),
 		...(shape.verbal ? { expletiveEvidence } : {}),
+		...auxiliaryField,
 		...(shape.governor || shape.adposition ? { valencyEvidence } : {}),
 	});
+}
+
+function resolvedPieceReadings(
+	target: Target,
+	normalized: readonly string[],
+	readings: ReadonlyMap<number, string>,
+): Map<number, string> {
+	const pieceReadings = new Map(readings);
+	for (const member of target.members) {
+		if (
+			member.spelling?.orthography === "Fused" &&
+			member.spelling.surfaces.length === 0 &&
+			!pieceReadings.has(member.segment)
+		) {
+			pieceReadings.set(
+				member.segment,
+				normalized[member.position] ?? member.text,
+			);
+		}
+	}
+	return pieceReadings;
 }

@@ -13,13 +13,23 @@ export const get = query({
 	args: {
 		readingId: v.string(),
 		visitorId: v.optional(v.string()),
+		/** Active Deck Surface/Attestation context for Click-1 Guide evaluation (ADR 0058). */
+		activeSurfaceId: v.optional(v.id("surfaces")),
+		activeAttestationId: v.optional(v.id("attestations")),
 	},
 	returns: v.union(v.null(), readingNoteValidator),
-	handler: async (ctx, { readingId, visitorId }) =>
+	handler: async (
+		ctx,
+		{ readingId, visitorId, activeSurfaceId, activeAttestationId },
+	) =>
 		loadUnitReadingNote(
 			ctx,
 			readingId,
 			await requireQueryActorId(ctx, visitorId),
+			{
+				...(activeSurfaceId ? { activeSurfaceId } : {}),
+				...(activeAttestationId ? { activeAttestationId } : {}),
+			},
 		),
 });
 

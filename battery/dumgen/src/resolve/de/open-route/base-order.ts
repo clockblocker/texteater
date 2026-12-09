@@ -97,6 +97,44 @@ function alignFixed(
 	return aligned;
 }
 
+function isAuxForm(text: string): boolean {
+	return AUXILIARY.test(fold(text));
+}
+
+function isStrictlyFiniteAux(text: string): boolean {
+	const word = fold(text);
+	return word !== "haben" && word !== "werden" && AUXILIARY.test(word);
+}
+
+/**
+ * Picks the finite auxiliary index inside a periphrastic verbal complex:
+ * - Restricts to judged auxiliaries when any word was judged an auxiliary so a
+ *   main-verb infinitive (`haben` in `würde damit zu tun haben`) is never
+ *   mistaken for the finite word.
+ * - Prefers strictly finite forms over infinitive homographs (`haben`, `werden`)
+ *   when stacked (`würde repariert werden`, `wird gegessen haben`).
+ */
+function finiteAuxiliaryIndex(
+	verbal: readonly SurfaceWord[],
+	hasAuxiliary: boolean,
+): number {
+	const candidates = hasAuxiliary
+		? (word: SurfaceWord) => word.auxiliary
+		: () => true;
+	const strict = verbal.findLastIndex(
+		(word) => candidates(word) && isStrictlyFiniteAux(word.text),
+	);
+	if (strict >= 0) return strict;
+	const spelled = verbal.findLastIndex(
+		(word) => candidates(word) && isAuxForm(word.text),
+	);
+	if (spelled >= 0) return spelled;
+	const judged = hasAuxiliary
+		? verbal.findLastIndex(({ auxiliary }) => auxiliary)
+		: -1;
+	return Math.max(judged, 0);
+}
+
 /**
  * The verbal complex in a subordinate clause's order: the finite word
  * last, or first before an Ersatzinfinitiv (`hat reparieren lassen`), and
@@ -109,25 +147,21 @@ function verbalComplex(
 	verb: string,
 	bag: Readonly<Record<string, unknown>>,
 ): string[] {
+	const hasAuxiliary = verbal.some(({ auxiliary }) => auxiliary);
 	const periphrastic =
 		verbal.length > 1 &&
-		["perfect", "future", "passive", "voice"].some(
-			(name) => bag[name] !== null && bag[name] !== undefined,
-		);
-	let finiteAt = -1;
-	if (bag.verbForm === "Fin") {
-		finiteAt = verbal.length > 1 ? 0 : verbal.length - 1;
-		// haben, sein or werden first, which a causative's lassen follows
-		// (`hat reparieren lassen`), then the auxiliary jev judged
-		// (`geliefert bekommt`).
-		if (periphrastic) {
-			const judged = verbal.findLastIndex(({ auxiliary }) => auxiliary);
-			const spelled = verbal.findLastIndex(({ text }) =>
-				AUXILIARY.test(fold(text)),
-			);
-			finiteAt = spelled >= 0 ? spelled : Math.max(judged, 0);
-		}
-	}
+		(hasAuxiliary ||
+			["perfect", "future", "passive", "voice"].some(
+				(name) => bag[name] !== null && bag[name] !== undefined,
+			));
+	const finiteAt =
+		bag.verbForm !== "Fin"
+			? -1
+			: periphrastic
+				? finiteAuxiliaryIndex(verbal, hasAuxiliary)
+				: verbal.length > 1
+					? 0
+					: verbal.length - 1;
 	const texts = verbal.map(({ text }) => text);
 	if (finiteAt < 0)
 		return particle === undefined ? texts : [particle, ...texts];

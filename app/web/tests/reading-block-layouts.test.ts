@@ -54,6 +54,7 @@ const LANGUAGE_ORDER: ReadingBlockKind[] = [
 	"Definition",
 	"Relations",
 	"Translations",
+	"Guide",
 	"Valency",
 	"PersonalAnnotation",
 	"Breakdown",
@@ -61,6 +62,7 @@ const LANGUAGE_ORDER: ReadingBlockKind[] = [
 const LOCAL_VERB_ORDER: ReadingBlockKind[] = [
 	"Translations",
 	"Definition",
+	"Guide",
 	"Valency",
 	"Relations",
 	"PersonalAnnotation",

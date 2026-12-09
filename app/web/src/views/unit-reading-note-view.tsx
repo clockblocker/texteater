@@ -34,6 +34,7 @@ import {
 } from "@/workspace/note-part";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import { api } from "../../convex/_generated/api";
+import type { Id } from "../../convex/_generated/dataModel";
 import type { KnowledgePreferences } from "../../shared/knowledge-preferences";
 import type { ReadingNoteTarget } from "../../shared/navigation";
 import {
@@ -90,17 +91,28 @@ export function UnitReadingNoteView({
 	target,
 	presentation = "Sheet",
 	resolutionRequestId,
+	activeSurfaceId,
+	activeAttestationId,
+	hasDeckTail,
 }: {
 	presentation?: "Card" | "Sheet";
 	target: ReadingNoteTarget;
 	/** The Resolution this Reading was just committed from; it stands in while the stored Note loads. */
 	resolutionRequestId?: string;
+	/** Active Deck Surface for Click-1 Authored Guide evaluation (ADR 0058). */
+	activeSurfaceId?: Id<"surfaces">;
+	/** Active Deck Attestation for Click-1 Authored Guide evaluation (ADR 0058). */
+	activeAttestationId?: Id<"attestations">;
+	/** Whether the current click's Deck also dealt a Surface or Attestation Tail Card. */
+	hasDeckTail?: boolean;
 }) {
 	const visitorId = useAnonymousVisitorId();
 	const noteQuery = useQuery(
 		convexQuery(api.readingNotes.get, {
 			readingId: target.readingId,
 			visitorId,
+			...(activeSurfaceId ? { activeSurfaceId } : {}),
+			...(activeAttestationId ? { activeAttestationId } : {}),
 		}),
 	);
 	const settingsQuery = useQuery(
@@ -133,6 +145,7 @@ export function UnitReadingNoteView({
 			presentation={presentation}
 			note={noteQuery.data}
 			knowledgeSettings={settingsQuery.data}
+			hasDeckTail={hasDeckTail}
 		/>
 	);
 }
@@ -172,13 +185,17 @@ function ReadingNoteContainer({
 	visitorId,
 	note,
 	knowledgeSettings,
+	hasDeckTail,
 }: {
 	presentation: "Card" | "Sheet";
 	visitorId: string;
 	note: UnitReadingNote;
 	knowledgeSettings: KnowledgePreferences;
+	hasDeckTail?: boolean;
 }) {
 	const { follow } = useWorkspaceInteraction();
+	const dismissGuide = useMutation(api.guides.dismiss);
+	const reopenGuide = useMutation(api.guides.reopen);
 	const requestPronounExplain = useAtomSet(explainPronounRequestAtom);
 	const explainPronoun = useCallback(
 		(explainTarget: PronounExplainTarget) => {
@@ -343,6 +360,13 @@ function ReadingNoteContainer({
 					},
 				}
 			: { explainPronoun }),
+		guides: {
+			hasDeckTail,
+			dismiss: (guideId: string) =>
+				void dismissGuide({ guideId, visitorId }),
+			reopen: (guideId: string) =>
+				void reopenGuide({ guideId, visitorId }),
+		},
 		follow,
 	};
 

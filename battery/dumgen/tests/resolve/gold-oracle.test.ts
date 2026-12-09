@@ -54,7 +54,16 @@ test("with gold's answers, resolve.grammar rebuilds nearly every gold Attestatio
 		)
 			lemmas++;
 		else misses.push(`${goldCase.id}: Lemma`);
-		if (canonicalJson(result.attestation) === canonicalJson(goldCase.ideal))
+		// Pre-#1415 gold records do not annotate optional `auxiliaryEvidence`;
+		// ignore it on comparison only when the gold ideal omits it.
+		const comparableActual =
+			!("auxiliaryEvidence" in goldCase.ideal) &&
+			"auxiliaryEvidence" in result.attestation
+				? (({ auxiliaryEvidence: _ignored, ...rest }) => rest)(
+						result.attestation,
+					)
+				: result.attestation;
+		if (canonicalJson(comparableActual) === canonicalJson(goldCase.ideal))
 			exact++;
 	}
 	expect(cases.length).toBeGreaterThan(2000);

@@ -1,4 +1,5 @@
 import type * as Dumling from "dumling/types";
+import type * as Dumrel from "dumrel/types";
 import {
 	lemmaIdentityKey,
 	readingIdentityKey,
@@ -8,9 +9,16 @@ import {
 	type AuthoredGrammaticalComponent,
 	closedRouteKey,
 	formatFusionFallback,
+	formatShorthandFormula,
 	grammaticalComponentKey,
 	normalizeFusionForm,
+	normalizeShorthandForm,
 } from "../../shared/authored-catalog";
+import type {
+	CompiledAuthoredGuide,
+	GuidePredicate,
+	GuideTriggerRow,
+} from "../../shared/guide-types";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 export type { AuthoredCatalogPort, AuthoredGrammaticalComponent };
@@ -53,6 +61,14 @@ function parseAuthoredReadingRow(
 		reading: JSON.parse(row.readingJson) as unknown,
 		lemma: JSON.parse(row.lemmaJson) as unknown,
 		knowledge: JSON.parse(row.knowledgeJson) as unknown,
+		...(row.usageTipJson
+			? {
+					usageTip: JSON.parse(row.usageTipJson) as Readonly<
+						Record<Dumrel.TranslationLanguage, string>
+					>,
+				}
+			: {}),
+		...(row.seeGuideId ? { seeGuideId: row.seeGuideId } : {}),
 	};
 }
 
@@ -68,9 +84,63 @@ export function convexAuthoredCatalogPort(ctx: ReadCtx): AuthoredCatalogPort {
 			return row ? parseAuthoredReadingRow(row) : null;
 		},
 
+		async authoredReadingByKey(readingKey) {
+			const row = await ctx.db
+				.query("authoredCatalogReadings")
+				.withIndex("by_reading_key", (q) =>
+					q.eq("readingKey", readingKey),
+				)
+				.unique();
+			return row ? parseAuthoredReadingRow(row) : null;
+		},
+
 		async selectAuthoredArticle(reading) {
 			const row = await findAuthoredReadingRow(ctx, reading);
 			return row?.isArticle ? parseAuthoredReadingRow(row) : null;
+		},
+
+		async guideById(guideId) {
+			const row = await ctx.db
+				.query("authoredCatalogGuides")
+				.withIndex("by_guide_id", (q) => q.eq("guideId", guideId))
+				.unique();
+			return row
+				? (JSON.parse(row.guideJson) as CompiledAuthoredGuide)
+				: null;
+		},
+
+		async guideTriggersByKey(triggerKey) {
+			const rows = await ctx.db
+				.query("authoredCatalogGuideTriggers")
+				.withIndex("by_trigger_key", (q) =>
+					q.eq("triggerKey", triggerKey),
+				)
+				.collect();
+			return rows.map(
+				(row): GuideTriggerRow => ({
+					triggerKey: row.triggerKey,
+					guideId: row.guideId,
+					language: row.language,
+					noteScopes: row.noteScopes,
+					...(row.surfaceOnFront ? { surfaceOnFront: true } : {}),
+					...(row.priority !== undefined
+						? { priority: row.priority }
+						: {}),
+					...(row.whereJson
+						? { where: JSON.parse(row.whereJson) as GuidePredicate }
+						: {}),
+				}),
+			);
+		},
+
+		async guidesForLanguage(language) {
+			const rows = await ctx.db
+				.query("authoredCatalogGuides")
+				.withIndex("by_language", (q) => q.eq("language", language))
+				.collect();
+			return rows.map(
+				(row) => JSON.parse(row.guideJson) as CompiledAuthoredGuide,
+			);
 		},
 
 		async fusionOneLiner(language, fusion) {
@@ -92,6 +162,24 @@ export function convexAuthoredCatalogPort(ctx: ReadCtx): AuthoredCatalogPort {
 			return match
 				? match.oneLiner
 				: formatFusionFallback(language, fusion);
+		},
+
+		async shorthandExpansion(language, text) {
+			const normalized = normalizeShorthandForm(language, text);
+			if (normalized.length === 0) return null;
+			const row = await ctx.db
+				.query("authoredCatalogShorthands")
+				.withIndex("by_language_form", (q) =>
+					q.eq("language", language).eq("normalizedForm", normalized),
+				)
+				.unique();
+			if (!row) return null;
+			return {
+				kind: row.kind,
+				form: row.form,
+				expansions: row.expansions,
+				formula: formatShorthandFormula(row.form, row.expansions),
+			};
 		},
 
 		async closedRoute(route) {

@@ -1,6 +1,12 @@
 export { renderNote, renderNoteParts } from "./render-note";
 export { citationFor } from "./renderer-registry";
 export { citationText, citedNoteReading } from "./universal/blocks/citation";
+export { GuideExampleView } from "./universal/blocks/guide/guide-example-view";
+export {
+	renderDefaultReadingGuide,
+	renderDefaultSurfaceGuide,
+	selectCardGuideDisplay,
+} from "./universal/blocks/renderers/common/guide-block";
 export { ResolvingReadingHeading } from "./universal/blocks/renderers/reading/heading/default";
 export {
 	attestationCaption,

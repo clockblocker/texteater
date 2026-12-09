@@ -41,4 +41,9 @@ export const member: AuthoredMember<"de"> = {
 			nearAntonym: "ReviewedEmpty",
 		},
 	},
+	usageTip: {
+		en: "Marks a passive action in progress (unlike static 'sein'). Drops 'ge-' in Perfekt: 'ist gebaut worden'.",
+		ru: "Образует пассив действия (в отличие от состояния с sein). В Perfekt всегда теряет ge-: ist gebaut worden.",
+	},
+	seeGuideId: "de/vorgangspassiv",
 };

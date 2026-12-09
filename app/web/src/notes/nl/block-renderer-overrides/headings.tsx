@@ -98,7 +98,9 @@ export const renderHeadingNlLexemeVerb = ((context) => {
 }) satisfies NoteBlockRenderer<"nl", "Reading", "Lexeme", "VERB">;
 
 function citedVerbPart(part: CitationPart, separablePrefix: string | null) {
-	if (part.kind === "Reflexive") return citationPartText(part);
+	if (part.kind === "Reflexive" || part.kind === "Expletive") {
+		return citationPartText(part);
+	}
 	const verb = part.text;
 	return separablePrefix &&
 		verb.startsWith(separablePrefix) &&

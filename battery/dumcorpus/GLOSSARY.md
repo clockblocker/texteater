@@ -16,6 +16,23 @@ the members on a Closed Route its Fixed Catalog, and those on an Open Route a
 Fixed Population. See [ADR 0021], [ADR 0041] and [ADR 0046].
 _Avoid_: Authored Content, closed set, catalog member
 
+**Authored Guide**:
+A pre-made, L1-localized learner explanation in `dumcorpus/guides` for a
+recurring non-obvious grammatical or pragmatic trap, or a Linkable Concept
+Guide deep-linked by on-demand tutoring. Decoupled from Reading Knowledge
+(Dumrel) and Definition Texts (Web), matched via serializable trigger keys
+and predicates, and synced into host storage via `AuthoredCatalogPort`. See
+[ADR 0058].
+_Avoid_: Grammar Essay, Explainer, Definition
+
+**Usage Tip**:
+An optional one-line L1 pragmatic hint (at most 140 characters, complete
+across supported L1s when present) co-located on an Authored Inventory
+member (`AuthoredMember.usageTip`), optionally linking an Authored Guide via
+`seeGuideId`. Excluded from Dumrel's Knowledge Policy and superseded when an
+Authored Guide matches the same encounter. See [ADR 0058] and [ADR 0021].
+_Avoid_: Gloss, Definition, Usage Note
+
 **Grammatical Navigation**:
 Selection of an Authored Inventory's reviewed members by preserving fixed
 Core Features and varying explicitly named coordinates. See [ADR 0019].
@@ -221,6 +238,7 @@ _Avoid_: expletive `es` (an expletive fills no Slot), placeholder
 [ADR 0051]: ../../docs/adr/0051-copy-school-morphemic-analysis-into-a-readings-morphemes.md
 [ADR 0052]: ../../docs/adr/0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md
 [ADR 0053]: ../../docs/adr/0053-list-each-adpositions-cases-in-an-authored-adp-case-table.md
+[ADR 0058]: ../../docs/adr/0058-author-pre-made-learner-guides-and-closed-class-usage-tips.md
 [de/ADR-0002]: ../../docs/adr/de/0002-treat-german-modals-as-verbs-and-confine-aux-to-grammar-readings.md
 [de/ADR-0003]: ../../docs/adr/de/0003-make-adjectival-german-participles-adj-linked-to-their-verb.md
 [de/ADR-0004]: ../../docs/adr/de/0004-store-german-plurals-and-principal-parts-as-forms-never-patterns.md

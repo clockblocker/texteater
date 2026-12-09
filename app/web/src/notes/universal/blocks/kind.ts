@@ -9,6 +9,7 @@ export const noteLayoutBlockKindSchema = z.enum([
 	"Breakdown",
 	"Definition",
 	"Translations",
+	"Guide",
 	"PersonalAnnotation",
 	"Relations",
 	"Fusion",
