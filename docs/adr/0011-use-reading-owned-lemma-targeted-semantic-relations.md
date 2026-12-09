@@ -2,69 +2,69 @@
 status: accepted
 ---
 
-# Use Reading-owned, Lemma-targeted Semantic Relations
+# Use Reading-owned Semantic Relations with Sense-Safe Targets
 
 A Semantic Relation is a direct claim stored on one exact source Reading. This
-keeps relation Knowledge Reading-owned. ADR 0012 owns storage orientation.
+keeps relation Knowledge Reading-owned. ADR 0012 owns storage orientation, and
+[ADR 0059](./0059-enrich-knowledge-relations-and-structural-lenses.md) owns the
+3-step Shadow Promotion Funnel and Structural Lenses built on top of these
+edges.
 
-**Target modes.** One Reading Knowledge value targets either Lemmas or exact
-Readings and never mixes them. Lemma Target Mode is the default, for open and
-generated relations: generated Unit Shadows resolve to Lemmas or stay pending.
-Reading Target Mode is explicit and reserved for reviewed closed inventories.
-Projections and navigation keep the chosen endpoint kind, so an exact target
-never expands by accident to every Reading of a Lemma.
+**Target modes.** A Reading's semantic relations may target exact **Readings**,
+unambiguous **Lemmas**, or pending **Unit Shadows**, and a single Reading may
+mix resolved exact Reading targets alongside pending Shadow targets in one
+relation bucket. Reading Target Mode applies to **all** direct relations (not
+only `synonym`) so polysemous targets never lose reciprocal or inferred edges
+when a second Reading arrives. Projections and navigation preserve the chosen
+endpoint kind, so an exact target never expands by accident to every Reading of
+a Lemma.
 
 **Projections close only over links that reach exactly one Reading**: an exact
 Reading target, or a Lemma target whose Lemma has exactly one Reading. The
 count covers every Reading of the Lemma, not only those one projection loads.
-On a homonymous Lemma, a Lemma target stays a direct edge with no inverse,
-synonym component or substitution, so `Burg` 🏰 synonym `Schloss` does not
-give `Burg` the hypernym of `Schloss` 🔒. Because a polysemous target Lemma
-ceases to close in Lemma Target Mode as soon as it acquires a second Reading,
-symmetric counterpart relations (`aspectPartner`, `motionPartner`) rely on
-direct claims on each side once generated, whereas asymmetric projection-only
-inverses (`neutral` from `honorific`/`humble`) require either exact Reading
-targets (issue 176) or paired direct storage (`transitivePair` ↔
-`intransitivePair`). Until 2026-09-27 (#641), all Readings of a target Lemma
-took part in projections.
+On a homonymous Lemma, a Lemma-targeted claim stays a direct edge with no
+inverse, synonym component or substitution, so `Burg` 🏰 synonym `Schloss` does
+not give `Burg` the hypernym of `Schloss` 🔒. Exact Reading targets bypass this
+polysemy cliff across all direct relations (`synonym`, `antonym`, `converse`,
+`causativeOf`, `passiveOf`, `hypernym`, `holonym`, and pack `RelationSpec`s),
+while `hypernym` remains 1-hop on Reading Cards.
 
-The target-mode rule was recorded apart as ADR 0016 and merged here on
-2026-09-28.
+**Narrowed Pending Shadows keep `shadows` core-free.** A generated relation
+whose target is not yet linked to a verified Reading stores a
+`PendingSemanticRelation` pointing to a core-free `UnitShadow` (language,
+Family, Kind, and Canonical Form, shared cleanly with Constituent Formations so
+`shadows` never fragments). Optional disambiguating hints —
+`coreFeaturesFilter`, `displayFormHint`, `senseGlossHint`, and
+`rejectedReadingKeys` — live on `PendingSemanticRelation`.
 
-**Shadow Relations resolve at write time and stay current.** A generated
-relation names its target as a Unit Shadow: language, Family, Kind and
-Canonical Form, with no Core Features. Its resolution is decided when it is
-written and kept current as Lemmas change. Nothing is decided at read time.
+**The match and promotion rules.** Synchronous `resolveShadow(shadow, lemmas)`
+remains pure and sense-free for Lemma-targeted links and Constituent Shadows:
+it returns a `Lemma` Link Target when exactly one stored Lemma matches
+`(language, family, kind, canonicalFormKey)` and the Shadow's `Spelling` Link
+Target otherwise. Open Tier-2 Pending Semantic Relations never auto-close into
+an exact `Reading` on `readingCount === 1` alone; instead they promote through
+the bounded 3-step funnel in
+[ADR 0059](./0059-enrich-knowledge-relations-and-structural-lenses.md) (closed-
+class $0 exact resolution → $0 `coreFeaturesFilter` + pack
+`displayFormCompatible` pre-filter → batched `jev` sense verification capped at
+`K = 10` per arrival, recording rejects in `rejectedReadingKeys`).
 
-**The match rule.** A Shadow resolves to a Lemma when exactly one stored
-Lemma matches it: same language, Family and Kind, and the same
-`canonicalFormKey` (`shadowMatchesLemma`). If no Lemma matches, or several
-do, it stays pending. Uniqueness is judged on whatever the Shadow carries, so
-no language, Family or Kind gets a "precise enough" table. Dumdict exports
-the rule as the pure, total function `resolveShadow(shadow, lemmas)`. It
-returns a `Lemma` Link Target for one match and the Shadow's `Spelling` Link
-Target otherwise, and never a `Reading` or a `Surface`.
+**The relation keeps its Shadow until promoted.** While pending, the record has
+no `resolvedLemma` or `resolvedReading` and the source holds no direct claim.
+When resolved to a Lemma (or promoted to a Reading), the source Reading's
+Knowledge holds the direct claim to that target and hosts listing pending
+Shadow references skip resolved records.
 
-**The relation keeps its Shadow.** Dumdict stores a Shadow relation as a
-Pending Semantic Relation record for as long as the relation lives. When the
-Shadow resolves, the record keeps the Shadow and gains `resolvedLemma`, and
-the source Reading's Knowledge holds the plain direct claim to that Lemma.
-While it is pending, the record has no `resolvedLemma` and the source holds no
-claim. Dumrel's relation schema and the claim are unchanged. The resolution
-is one optional field on a record kind hosts already store, and it changes by
-deleting and recreating the record under its one locator. Hosts that list
-pending relations or Shadow references, such as tf-demo's Reading and Shadow
-Notes, skip resolved records.
+**Lemma changes re-evaluate Lemma-mode Shadows in the same plan.**
+Re-evaluation reads only the record's Shadow (plus any `coreFeaturesFilter`),
+never its previous resolution. A unique match resolves to that Lemma, and
+anything else goes back to pending. The source's claim moves with the record:
 
-**Lemma changes re-evaluate every Shadow they match, in the same plan.**
-Re-evaluation reads only the record's Shadow, never its previous resolution.
-A unique match resolves to that Lemma, and anything else goes back to
-pending. The source's claim moves with the record:
-
-- der See alone: a relation to some `See` resolves to der See;
-- die See added: the plan that adds it retracts the claim on der See, and the
-  record goes back to pending;
-- die See removed: the claim on der See comes back.
+- der See alone: an unfiltered relation to `See` resolves to der See;
+- die See added: an unfiltered Shadow retracts its claim on der See and goes
+  back to pending, whereas a Shadow carrying `coreFeaturesFilter: { gender:
+  "Masc" }` or an exact Reading target stays resolved;
+- die See removed: an unfiltered Shadow's claim on der See comes back.
 
 Every plan that creates a Lemma re-evaluates the stored Shadows it matches:
 `addNewNote`, and `ensureReadingEntry` when it creates its Reading's Lemma.
@@ -78,20 +78,27 @@ plans `reevaluateShadows` with them from a slice it loads then. The removed
 Lemmas are never candidates. Re-evaluation is deterministic and idempotent:
 planning it again after its commit plans nothing.
 
-**A removal moves the claims on what it removes, in its own plan.** No
-claim outlives its target:
+**Removals distinguish Merge/Relabel Moves from Pure Deletion.** No claim
+outlives its target:
 
-- A Lemma-mode claim on a removed Lemma becomes that Lemma's Shadow
-  relation: the Lemma's Unit Shadow (`unitShadowOf`), with the claim's
-  source Reading and relation. From then on it is a Shadow relation like any
-  other. It resolves when exactly one Lemma matches its Shadow, as when the
-  removed Lemma comes back, and its link falls back to the Spelling
-  Crossroad while it is pending. A Shadow relation already stored under the
-  same locator takes the claim in, so the source keeps one record.
-- A Reading-mode claim on a removed Reading is retracted, whether or not
-  the Reading's Lemma stays. A Unit Shadow can't name a sense, so a claim
-  on a deleted sense has nothing sound to fall back to.
-- The claims a removed Reading holds go with it.
+- **Merge / Relabel Move (`Reading A → Reading B`):** When occurrences move
+  from `Reading A` to `Reading B` under
+  [ADR 0043](./0043-correct-identity-by-moving-occurrences.md) (e.g., merging
+  duplicate emoji senses), incoming Reading-mode claims targeting `A` re-target
+  to `B` in the same plan, deduplicating any resulting self-edge or duplicate
+  claim instead of wiping the graph.
+- **Pure Deletion of a Reading:** When a Reading is deleted with no replacement
+  Reading, incoming open semantic Reading-mode claims are retracted, while
+  incoming **paired structural claims** (`causativeOf`, `passiveOf`,
+  `aspectPartner`, `motionPartner`, `honorific`, `humble`, `mimeticCounterpart`,
+  `msaEquivalent`) downgrade back to enriched `PendingSemanticRelation` records
+  carrying the deleted Reading's `UnitShadow`, `coreFeaturesFilter`, and
+  `displayFormHint` so they self-heal if the sense returns.
+- **Lemma-mode claim on a removed Lemma:** Becomes that Lemma's Shadow relation
+  (`unitShadowOf`, keeping source Reading and relation), resolving again when a
+  unique match returns.
+- **Outgoing claims:** The claims a removed Reading owns go with it (or move
+  with it during a Merge/Relabel Move, deduplicated against `B`).
 
 `reevaluateShadows` makes these moves and re-evaluates each new Shadow
 relation in one plan. So the plan that sends the claims on a host-removed
@@ -122,7 +129,10 @@ Retracting a Shadow's claim retracts its relation: while its Lemma stays,
 the next re-evaluation deletes the record instead of restoring the claim,
 unless a proposal names the Shadow again. Two cases can't resolve:
 
-- the match is the source Reading's own Lemma, which no relation targets;
+- the match is the source Reading's own Lemma in Lemma Target Mode (whereas
+  Reading Target Mode allows linking two distinct Readings on the same Lemma,
+  such as intransitive vs. transitive `hängen` or `erinnern` vs. `sich
+  erinnern`, while still forbidding a Reading from targeting itself);
 - the source already claims the match under another relation.
 
 A stored Shadow in either case stays pending when it is re-evaluated, so one

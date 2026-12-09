@@ -125,6 +125,21 @@ and Split Mastery Decay. It renders static script-safe examples rather than
 Definition Texts. See [ADR 0058] and [web ADR 0006].
 _Avoid_: Explainer, Grammar Block, Tip Box
 
+**Structural Lens**:
+A cross-word Sheet that groups encountered Readings (and optional dimmed unmet
+gaps) along one structural axis using one of four polymorphic renderers —
+Faceted Filterable Table, Dense Compact 2D Matrix, Fixed Comparative Table, or
+Grouped Hub-Spoke Tree. Replaces manual *Wortlisten*. See [ADR 0059].
+_Avoid_: Wordlist, Matrix View (for all four renderers)
+
+**Lexicon Comparator**:
+An explicit on-demand Contrast Sheet (`explain.contrast`) comparing 2–4
+confusable Readings in the Learner's Explanation Language, short-circuiting at
+$0 to a matching Authored Guide when present, cached globally by sorted Reading
+keys and Knowledge fingerprint, and enriched at render time with the Visitor's
+own encountered quotes. See [ADR 0059] and [ADR 0058].
+_Avoid_: Synonym Diff, Auto Contrast
+
 **Anchor Blocks**:
 The Heading and Source Contexts, which stay visible across every form. See
 [web ADR 0006].
@@ -399,6 +414,7 @@ _Avoid_: bubble, Caption, Region
 [ADR 0052]: ../../docs/adr/0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md
 [ADR 0053]: ../../docs/adr/0053-list-each-adpositions-cases-in-an-authored-adp-case-table.md
 [ADR 0058]: ../../docs/adr/0058-author-pre-made-learner-guides-and-closed-class-usage-tips.md
+[ADR 0059]: ../../docs/adr/0059-enrich-knowledge-relations-and-structural-lenses.md
 [Dumgen ADR 0001]: ../../battery/dumgen/docs/adr/0001-judge-each-sentence-before-conditional-stitching-and-local-segmentation.md
 [Dumgen ADR 0004]: ../../battery/dumgen/docs/adr/0004-make-segment-the-one-clickable-dto-produced-at-intake.md
 [Dumgen ADR 0007]: ../../battery/dumgen/docs/adr/0007-segment-text-into-biggest-units-and-break-multiword-lemmas-down-apart.md
