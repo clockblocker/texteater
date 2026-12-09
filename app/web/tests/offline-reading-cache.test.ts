@@ -346,9 +346,7 @@ describe("connectOfflineReadingCache", () => {
 			now: createTestClock(),
 		});
 		const queryClient = new QueryClient();
-		const connection = connectOfflineReadingCache(queryClient, cache, {
-			isOnline: () => true,
-		});
+		const connection = connectOfflineReadingCache(queryClient, cache);
 		await connection.ready;
 
 		const libraryKey = ["convexQuery", "library:list", { visitorId: "v1" }];
@@ -373,7 +371,7 @@ describe("connectOfflineReadingCache", () => {
 		queryClient.clear();
 	});
 
-	test("hydrates snapshots on startup when offline without overwriting live data or re-writing store", async () => {
+	test("hydrates mounted empty queries on startup without overwriting live data, creating unmounted entries, or triggering a write-back loop", async () => {
 		const listKey = [
 			"convexQuery",
 			"library:list",
@@ -384,13 +382,18 @@ describe("connectOfflineReadingCache", () => {
 			"scrollViews:get",
 			{ scrollId: "s-1", visitorId: "v1" },
 		] as const;
+		const unmountedKey = [
+			"convexQuery",
+			"scrollViews:get",
+			{ scrollId: "s-unmounted", visitorId: "v1" },
+		] as const;
 
-		let putCalls = 0;
+		const writtenSnapshots: OfflineReadingSnapshot[] = [];
 		const memory = createMemoryBackingStore();
 		const spyStore: OfflineReadingBackingStore = {
 			getAll: () => memory.getAll(),
 			put: async (snapshot: OfflineReadingSnapshot) => {
-				putCalls += 1;
+				writtenSnapshots.push(snapshot);
 				await memory.put(snapshot);
 			},
 			delete: (key) => memory.delete(key),
@@ -403,6 +406,13 @@ describe("connectOfflineReadingCache", () => {
 		});
 		await seedCache.set(listKey, [{ scrollId: "s-1" }]);
 		await seedCache.set(scrollKey, { title: "Cached scroll" });
+		await seedCache.set(unmountedKey, { title: "Never mounted" });
+		const seededScroll = (await memory.getAll()).find(
+			(snapshot) =>
+				(snapshot.data as { title?: string })?.title ===
+				"Cached scroll",
+		);
+		if (!seededScroll) throw new Error("Expected seeded scroll snapshot.");
 
 		const freshCache = createOfflineReadingCache({
 			store: spyStore,
@@ -411,10 +421,10 @@ describe("connectOfflineReadingCache", () => {
 		const queryClient = new QueryClient();
 		// Pre-existing live data for library:list must never be overwritten.
 		queryClient.setQueryData(listKey, [{ scrollId: "s-live" }]);
+		// Mounted empty scrollKey should hydrate once ready; unmountedKey stays out of QueryCache.
+		queryClient.getQueryCache().build(queryClient, { queryKey: scrollKey });
 
-		const connection = connectOfflineReadingCache(queryClient, freshCache, {
-			isOnline: () => false,
-		});
+		const connection = connectOfflineReadingCache(queryClient, freshCache);
 		await connection.ready;
 		await flushMicrotasks();
 
@@ -424,8 +434,14 @@ describe("connectOfflineReadingCache", () => {
 		expect(queryClient.getQueryData<unknown>(scrollKey)).toEqual({
 			title: "Cached scroll",
 		});
-		// Hydration must not trigger a write-back loop into the backing store.
-		expect(putCalls).toBe(0);
+		expect(
+			queryClient
+				.getQueryCache()
+				.find({ queryKey: unmountedKey, exact: true }),
+		).toBeUndefined();
+		// Hydration only bumps LRU access recency (preserving original updatedAt), never writing back.
+		expect(writtenSnapshots).toHaveLength(1);
+		expect(writtenSnapshots[0]?.updatedAt).toBe(seededScroll.updatedAt);
 
 		connection.disconnect();
 		queryClient.clear();
@@ -452,13 +468,10 @@ describe("connectOfflineReadingCache", () => {
 		const connection = connectOfflineReadingCache(
 			queryClient,
 			runtimeCache,
-			{
-				isOnline: () => true,
-			},
 		);
 		await connection.ready;
 
-		// While online, unused queries are not eagerly hydrated into QueryCache.
+		// Unused queries are never eagerly hydrated into QueryCache.
 		expect(queryClient.getQueryData(scrollKey)).toBeUndefined();
 
 		// Mounting a query (simulating opening a text after gcTime) hydrates it.
@@ -482,9 +495,14 @@ describe("connectOfflineReadingCache", () => {
 		queryClient.clear();
 	});
 
-	test("hydrates cached snapshots when browser transitions offline", async () => {
+	test("hydrates mounted empty queries on offline transition without eagerly inserting unmounted keys", async () => {
 		const store = createMemoryBackingStore();
-		const scrollKey = [
+		const mountedKey = [
+			"convexQuery",
+			"scrollViews:get",
+			{ scrollId: "s-mounted", visitorId: "v1" },
+		] as const;
+		const unmountedKey = [
 			"convexQuery",
 			"scrollViews:get",
 			{ scrollId: "s-offline", visitorId: "v1" },
@@ -493,7 +511,8 @@ describe("connectOfflineReadingCache", () => {
 			store,
 			now: createTestClock(),
 		});
-		await cache.set(scrollKey, { title: "Saved for flight" });
+		await cache.set(mountedKey, { title: "Already open" });
+		await cache.set(unmountedKey, { title: "Saved for flight" });
 
 		const listeners = new Map<
 			string,
@@ -521,11 +540,21 @@ describe("connectOfflineReadingCache", () => {
 
 		const queryClient = new QueryClient();
 		const connection = connectOfflineReadingCache(queryClient, cache, {
-			isOnline: () => true,
 			eventTarget: fakeTarget as unknown as Window,
 		});
 		await connection.ready;
-		expect(queryClient.getQueryData(scrollKey)).toBeUndefined();
+		// Simulate a query present in QueryCache whose data was cleared before going offline.
+		queryClient
+			.getQueryCache()
+			.build(queryClient, { queryKey: mountedKey });
+		await flushMicrotasks();
+		queryClient.resetQueries({ queryKey: mountedKey, exact: true });
+		expect(queryClient.getQueryData(mountedKey)).toBeUndefined();
+		expect(
+			queryClient
+				.getQueryCache()
+				.find({ queryKey: unmountedKey, exact: true }),
+		).toBeUndefined();
 
 		for (const listener of listeners.get("offline") ?? []) {
 			if (typeof listener === "function") {
@@ -534,7 +563,22 @@ describe("connectOfflineReadingCache", () => {
 		}
 		await flushMicrotasks();
 
-		expect(queryClient.getQueryData<unknown>(scrollKey)).toEqual({
+		expect(queryClient.getQueryData<unknown>(mountedKey)).toEqual({
+			title: "Already open",
+		});
+		// Unmounted snapshot must NOT be eagerly added to QueryCache (avoids Convex watchQuery bursts).
+		expect(
+			queryClient
+				.getQueryCache()
+				.find({ queryKey: unmountedKey, exact: true }),
+		).toBeUndefined();
+
+		// Mounting it on demand while offline hydrates it immediately.
+		queryClient
+			.getQueryCache()
+			.build(queryClient, { queryKey: unmountedKey });
+		await flushMicrotasks();
+		expect(queryClient.getQueryData<unknown>(unmountedKey)).toEqual({
 			title: "Saved for flight",
 		});
 

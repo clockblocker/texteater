@@ -434,4 +434,57 @@ describe("scheduleSegmentSelection", () => {
 		expect(presented).toEqual([]);
 		registry.dispose();
 	});
+
+	test("skips recordSelectionTiming unless inspect is explicitly enabled", async () => {
+		const registry = AtomRegistry.make();
+		const recorded: string[] = [];
+
+		await runCommandEffect(
+			scheduleSegmentSelection(
+				registry,
+				{
+					visitorId: "visitor-1",
+					sentenceId,
+					clickedSegmentIndex: 1,
+					anchorElement: { id: "anchor-1" },
+				},
+				{
+					selectSegment: async () => availableFor("1"),
+					prefetchNotes: async () => {},
+					presentCards: () => {},
+					createRequestId: () => "req-default",
+					recordSelectionTiming: async (args) => {
+						recorded.push(args.requestId);
+					},
+				},
+			),
+		);
+
+		expect(recorded).toEqual([]);
+
+		await runCommandEffect(
+			scheduleSegmentSelection(
+				registry,
+				{
+					visitorId: "visitor-1",
+					sentenceId,
+					clickedSegmentIndex: 2,
+					anchorElement: { id: "anchor-2" },
+				},
+				{
+					selectSegment: async () => availableFor("2"),
+					prefetchNotes: async () => {},
+					presentCards: () => {},
+					createRequestId: () => "req-inspect",
+					inspect: true,
+					recordSelectionTiming: async (args) => {
+						recorded.push(args.requestId);
+					},
+				},
+			),
+		);
+
+		expect(recorded).toEqual(["req-inspect"]);
+		registry.dispose();
+	});
 });

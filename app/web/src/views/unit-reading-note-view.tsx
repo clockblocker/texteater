@@ -6,6 +6,8 @@ import {
 } from "@tanstack/react-query";
 import { useConvex, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { translationLanguageValues } from "dumrel";
+import type * as Dumrel from "dumrel/types";
 import { useCallback, useEffect, useRef } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { useSegmentSelection } from "@/hooks/use-segment-selection";
@@ -44,6 +46,17 @@ type UnitReadingNote = Extract<
 	NonNullable<FunctionReturnType<typeof api.readingNotes.get>>,
 	{ readonly kind: "Reading" }
 >;
+
+/** Enabled translation languages missing from a Reading Note's stored Knowledge. */
+export function missingEnabledTranslationLanguages(
+	translations: UnitReadingNote["knowledge"]["translations"],
+	enabled: KnowledgePreferences["translations"],
+): readonly Dumrel.TranslationLanguage[] {
+	return translationLanguageValues.filter(
+		(language) =>
+			enabled[language] && (translations?.[language]?.length ?? 0) === 0,
+	);
+}
 
 /** Computes the citation text spoken on mount when speak-on-click is enabled (#1393). */
 export function autoSpokenCitationForNote(note: {
@@ -214,8 +227,49 @@ function ReadingNoteContainer({
 	const { speakOnClick } = useAudioPreferences();
 	const { available: ttsAvailable, play: playTts } = useTtsPlayer();
 	const autoSpokenRef = useRef(false);
+	const missingTranslationLanguages = missingEnabledTranslationLanguages(
+		note.knowledge.translations,
+		knowledgeSettings.translations,
+	);
+	const missingTranslationKey = missingTranslationLanguages.join(",");
+	const needsBaseKnowledge = note.knowledgeState.status !== "Full";
+	const knowledgeActivity = note.knowledgeState.activity;
+	const sawLoadingRef = useRef(false);
+	const ensuredRef = useRef<{
+		readonly scopeKey: string;
+		readonly base: boolean;
+		readonly languages: ReadonlySet<Dumrel.TranslationLanguage>;
+	} | null>(null);
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- demands missing Knowledge once per Note mount or newly enabled uncovered translation while no run is active
 	useEffect(() => {
 		if (!attestationId || !ownsEffects) return;
+		if (knowledgeActivity === "Loading") {
+			sawLoadingRef.current = true;
+			return;
+		}
+		if (knowledgeActivity === "Failed" && sawLoadingRef.current) return;
+		const missing = missingTranslationKey
+			? (missingTranslationKey.split(",") as Dumrel.TranslationLanguage[])
+			: [];
+		if (!needsBaseKnowledge && missing.length === 0) return;
+
+		const scopeKey = `${visitorId}:${note.target.readingId}:${attestationId}`;
+		const prev =
+			ensuredRef.current?.scopeKey === scopeKey
+				? ensuredRef.current
+				: null;
+		const hasNewBase = needsBaseKnowledge && !prev?.base;
+		const hasNewLanguage = missing.some(
+			(language) => !prev?.languages.has(language),
+		);
+		if (prev && !hasNewBase && !hasNewLanguage) return;
+
+		ensuredRef.current = {
+			scopeKey,
+			base: (prev?.base ?? false) || needsBaseKnowledge,
+			languages: new Set([...(prev?.languages ?? []), ...missing]),
+		};
 		void ensureKnowledge({
 			visitorId,
 			readingId: note.target.readingId,
@@ -224,8 +278,9 @@ function ReadingNoteContainer({
 	}, [
 		attestationId,
 		ensureKnowledge,
-		knowledgeSettings.translations.en,
-		knowledgeSettings.translations.ru,
+		knowledgeActivity,
+		missingTranslationKey,
+		needsBaseKnowledge,
 		note.target.readingId,
 		ownsEffects,
 		visitorId,

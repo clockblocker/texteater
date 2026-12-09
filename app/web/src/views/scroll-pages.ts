@@ -1,6 +1,9 @@
 import { convexQuery } from "@convex-dev/react-query";
-import { type UseQueryResult, useQueries } from "@tanstack/react-query";
-import { useConvex } from "convex/react";
+import {
+	type UseQueryResult,
+	useQueries,
+	useQuery,
+} from "@tanstack/react-query";
 import type { FunctionReturnType } from "convex/server";
 import {
 	type RefObject,
@@ -34,8 +37,8 @@ const LOAD_MARGIN_PX = 1_600;
 /**
  * Where a Scroll opens, by Sentence position: where Go to source lands
  * when `focusing`, else, on a Ground, where this Visitor left it, else its
- * start. Null until known. The saved position is asked of the server,
- * since a cached answer may predate the last save.
+ * start. Null until known. Shares the reactive `library.progress` query
+ * with `ScrollEnd` and latches the opening position once per Scroll.
  */
 export function useStartPosition({
 	scrollId,
@@ -52,33 +55,40 @@ export function useStartPosition({
 	/** Where it lands: undefined while looked up, null when it lands nowhere. */
 	readonly focusPosition: number | null | undefined;
 }): number | null {
-	const convex = useConvex();
 	const online = useOnlineStatus();
-	const asksSaved = ground && !focusing && online;
 	const [saved, setSaved] = useState<{
 		readonly scrollId: string;
+		readonly visitorId: string;
 		readonly position: number;
 	} | null>(null);
-	useEffect(() => {
-		if (!asksSaved) return;
-		let cancelled = false;
-		convex.query(api.library.progress, { scrollId, visitorId }).then(
-			({ position }) => {
-				if (!cancelled) setSaved({ scrollId, position });
-			},
-			() => {
-				// Reading starts at the top when the position cannot be read.
-				if (!cancelled) setSaved({ scrollId, position: 0 });
-			},
-		);
-		return () => {
-			cancelled = true;
-		};
-	}, [convex, asksSaved, scrollId, visitorId]);
+	const hasSaved =
+		saved?.scrollId === scrollId && saved.visitorId === visitorId;
+	const asksSaved = ground && !focusing && online && !hasSaved;
+	const progressQuery = useQuery({
+		...convexQuery(
+			api.library.progress,
+			asksSaved ? { scrollId, visitorId } : "skip",
+		),
+		retry: false,
+	});
+	if (asksSaved) {
+		if (progressQuery.data !== undefined) {
+			setSaved({
+				scrollId,
+				visitorId,
+				position: progressQuery.data.position,
+			});
+		} else if (progressQuery.isError) {
+			// Reading starts at the top when the position cannot be read.
+			setSaved({ scrollId, visitorId, position: 0 });
+		}
+	}
 	if (focusing)
 		return focusPosition === undefined ? null : (focusPosition ?? 0);
 	if (!ground) return 0;
-	if (saved?.scrollId === scrollId) return saved.position;
+	if (hasSaved) return saved.position;
+	if (progressQuery.data !== undefined) return progressQuery.data.position;
+	if (progressQuery.isError) return 0;
 	if (!online) return 0;
 	return null;
 }

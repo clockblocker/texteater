@@ -6,7 +6,7 @@
 import { usePaginatedQuery } from "convex/react";
 import { Button } from "lego";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
 import { layoutFlamegraph } from "./resolution-flamegraph";
@@ -79,21 +79,25 @@ export function DetailedTraces({
 			current[id] === text ? current : { ...current, [id]: text },
 		);
 	}, []);
-	const graphSteps = steps.flatMap((step) => {
-		const phases =
-			transportBreakdown(payloads[step.id] ?? "")?.phases ?? [];
-		return [
-			step,
-			...phases.map((phase, index) => ({
-				...step,
-				id: `${step.id}:transport:${index}`,
-				parentId: step.id,
-				name: phase.name,
-				startedAt: step.startedAt + phase.offsetMs,
-				durationMs: phase.durationMs,
-			})),
-		];
-	});
+	const graphSteps = useMemo(
+		() =>
+			steps.flatMap((step) => {
+				const phases =
+					transportBreakdown(payloads[step.id] ?? "")?.phases ?? [];
+				return [
+					step,
+					...phases.map((phase, index) => ({
+						...step,
+						id: `${step.id}:transport:${index}`,
+						parentId: step.id,
+						name: phase.name,
+						startedAt: step.startedAt + phase.offsetMs,
+						durationMs: phase.durationMs,
+					})),
+				];
+			}),
+		[payloads, steps],
+	);
 	const selected =
 		graphSteps.find((step) => step.id === selectedId) ?? steps[0];
 	const selectedCall = steps.find((step) => step._id === selected?._id);
@@ -101,10 +105,14 @@ export function DetailedTraces({
 	const focused = steps.find((step) => step.id === focusedId);
 	const graphStart = focused?.startedAt ?? start;
 	const graphTotal = Math.max(1, focused?.durationMs ?? total);
-	const spans = layoutFlamegraph(
-		focused
-			? graphSteps.filter((step) => step._id === focused._id)
-			: graphSteps,
+	const spans = useMemo(
+		() =>
+			layoutFlamegraph(
+				focused
+					? graphSteps.filter((step) => step._id === focused._id)
+					: graphSteps,
+			),
+		[focused, graphSteps],
 	);
 	const rows = Math.max(1, ...spans.map((span) => span.row + 1));
 	return (
@@ -225,6 +233,11 @@ export function DetailedTraces({
 						step={selectedCall ?? selected}
 						visitorId={visitorId}
 						start={start}
+						{...(selectedCall &&
+						(selectedCall.kind === "LLM" ||
+							selectedCall.kind === "TypeSafe")
+							? { preloaded: { text: payloads[selectedCall.id] } }
+							: {})}
 					/>
 				</section>
 			) : (
@@ -240,12 +253,18 @@ export function StepPayload({
 	step,
 	visitorId,
 	start,
+	preloaded,
 }: {
 	step: Step;
 	visitorId: string;
 	start: number;
+	/** Provided when a parent (`TracePayloadLoader`) already subscribes to this step's payload. */
+	preloaded?: { readonly text: string | undefined };
 }) {
-	const { text, complete } = useInspectionPayload(step, visitorId);
+	const skip = preloaded !== undefined;
+	const queried = useInspectionPayload(step, visitorId, skip);
+	const text = skip ? (preloaded.text ?? "") : queried.text;
+	const complete = skip ? preloaded.text !== undefined : queried.complete;
 	const [copied, setCopied] = useState(false);
 	return (
 		<div className="inspection-payload">
@@ -283,17 +302,17 @@ export function StepPayload({
 	);
 }
 
-function useInspectionPayload(step: Step, visitorId: string) {
+function useInspectionPayload(step: Step, visitorId: string, skip = false) {
 	const payload = usePaginatedQuery(
 		api.resolutionInspection.payload,
-		{ visitorId, stepId: step._id },
+		skip ? "skip" : { visitorId, stepId: step._id },
 		{ initialNumItems: 20 },
 	);
 	useEffect(() => {
-		if (payload.status === "CanLoadMore") payload.loadMore(20);
-	}, [payload.status, payload.loadMore]);
+		if (!skip && payload.status === "CanLoadMore") payload.loadMore(20);
+	}, [skip, payload.status, payload.loadMore]);
 	const text = payload.results.map((part) => part.text).join("");
-	const complete = payload.status === "Exhausted";
+	const complete = !skip && payload.status === "Exhausted";
 	return { text, complete };
 }
 

@@ -17,6 +17,7 @@ import {
 	useState,
 } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
+import { useInspectionEnabled } from "@/hooks/use-inspection-enabled";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { PenMarks } from "@/views/pen-marks";
 import {
@@ -94,6 +95,7 @@ export function PronounExplainer({
 	readonly children: ReactNode;
 }) {
 	const visitorId = useAnonymousVisitorId();
+	const inspect = useInspectionEnabled();
 	const { data } = useQuery(
 		convexQuery(api.pronounExplanations.forScroll, { scrollId, visitorId }),
 	);
@@ -160,7 +162,6 @@ export function PronounExplainer({
 				const key = keyOf(target.sentenceId, target.pronoun);
 				if (stored.get(key)?.state === "Resolved") return;
 				refuse(key, null);
-				const inspect = import.meta.env.DEV;
 				const requestId = inspect ? crypto.randomUUID() : undefined;
 				const startedAt = Date.now();
 				const clock = performance.now();
@@ -196,6 +197,7 @@ export function PronounExplainer({
 			},
 		};
 	}, [
+		inspect,
 		pin,
 		reader,
 		recordSelectionTiming,

@@ -20,7 +20,7 @@ import {
 	FilterIcon,
 	XIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { api } from "../../convex/_generated/api";
 import type { Doc } from "../../convex/_generated/dataModel";
@@ -223,43 +223,59 @@ function InspectionDetail({
 		{ requestId, visitorId },
 		{ initialNumItems: 100 },
 	);
-	const orderedSteps = [...steps.results].sort(
-		(a, b) => a.startedAt - b.startedAt || b.durationMs - a.durationMs,
+	const orderedSteps = useMemo(
+		() =>
+			[...steps.results].sort(
+				(a, b) =>
+					a.startedAt - b.startedAt || b.durationMs - a.durationMs,
+			),
+		[steps.results],
 	);
-	const parentIds = new Set(orderedSteps.map((step) => step.parentId));
-	const isTotal = (step: Step) =>
-		parentIds.has(step.id) ||
-		// This wrapper shares the session parent with its internal steps.
-		(step.name === "Resolve selected segment" &&
-			step.owner === "app/web · linguisticOrchestration");
-	const stepGroups = [
-		{
-			title: "Individual steps",
-			steps: orderedSteps.filter((step) => !isTotal(step)),
-			totals: false,
-		},
-		{
-			title: "Operation totals",
-			steps: orderedSteps.filter(isTotal),
-			totals: true,
-		},
-	] as const;
+	const stepGroups = useMemo(() => {
+		const parentIds = new Set(orderedSteps.map((step) => step.parentId));
+		const isTotal = (step: Step) =>
+			parentIds.has(step.id) ||
+			// This wrapper shares the session parent with its internal steps.
+			(step.name === "Resolve selected segment" &&
+				step.owner === "app/web · linguisticOrchestration");
+		return [
+			{
+				title: "Individual steps",
+				steps: orderedSteps.filter((step) => !isTotal(step)),
+				totals: false,
+			},
+			{
+				title: "Operation totals",
+				steps: orderedSteps.filter(isTotal),
+				totals: true,
+			},
+		] as const;
+	}, [orderedSteps]);
+	const lastStepEnd = useMemo(
+		() =>
+			orderedSteps.reduce(
+				(max, step) => Math.max(max, step.startedAt + step.durationMs),
+				0,
+			),
+		[orderedSteps],
+	);
 	const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
 	const [showDetailedTraces, setShowDetailedTraces] = useState(false);
 	const [now, setNow] = useState(Date.now);
-	const running =
+	const running = Boolean(
 		detail &&
-		(detail.knowledgeState === "Running" ||
-			detail.knowledgeState === "Scheduled" ||
-			detail.definitionTextState === "Running" ||
-			detail.definitionTextState === "Scheduled" ||
-			![
-				"Complete",
-				"Unresolved",
-				"PermanentFailure",
-				"Reused",
-				"Session removed",
-			].includes(detail.state));
+			(detail.knowledgeState === "Running" ||
+				detail.knowledgeState === "Scheduled" ||
+				detail.definitionTextState === "Running" ||
+				detail.definitionTextState === "Scheduled" ||
+				![
+					"Complete",
+					"Unresolved",
+					"PermanentFailure",
+					"Reused",
+					"Session removed",
+				].includes(detail.state)),
+	);
 	useEffect(() => {
 		if (!running) return;
 		const timer = setInterval(() => setNow(Date.now()), 100);
@@ -300,10 +316,7 @@ function InspectionDetail({
 			</>
 		);
 	const start = detail.click.startedAt;
-	const lastEnd = Math.max(
-		start + 1,
-		...orderedSteps.map((step) => step.startedAt + step.durationMs),
-	);
+	const lastEnd = Math.max(start + 1, lastStepEnd);
 	const end = Math.max(
 		lastEnd,
 		detail.finishedAt ?? start,

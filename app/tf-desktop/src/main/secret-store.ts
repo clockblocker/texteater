@@ -83,6 +83,8 @@ export class DesktopSecretStore {
 				return {};
 			}
 			const { encrypted, entries } = parsed.data;
+			const canDecrypt =
+				encrypted && this.#safeStorage.isEncryptionAvailable();
 			const decoded: Partial<Record<ConvexEnvKey, string>> = {};
 			for (const key of CONVEX_ENV_KEYS) {
 				const rawValue =
@@ -90,7 +92,7 @@ export class DesktopSecretStore {
 					(key === "TF_ADMIN" ? entries.TF_DEMO_ADMIN : undefined);
 				if (rawValue === undefined) continue;
 				if (encrypted && SECRET_ENV_KEYS.has(key)) {
-					if (!this.#safeStorage.isEncryptionAvailable()) continue;
+					if (!canDecrypt) continue;
 					try {
 						decoded[key] = this.#safeStorage.decryptString(
 							Buffer.from(rawValue, "base64"),
@@ -162,9 +164,10 @@ export class DesktopSecretStore {
 		return resolved;
 	}
 
-	resolveEffectiveEnv(): Partial<Record<ConvexEnvKey, string>> {
-		const fallback = this.readFallbackEnv();
-		const stored = this.readStoredEntries();
+	private computeEffectiveEnv(
+		stored: Partial<Record<ConvexEnvKey, string>>,
+		fallback: Partial<Record<ConvexEnvKey, string>>,
+	): Partial<Record<ConvexEnvKey, string>> {
 		const effective: Partial<Record<ConvexEnvKey, string>> = {};
 
 		for (const key of CONVEX_ENV_KEYS) {
@@ -184,6 +187,13 @@ export class DesktopSecretStore {
 			}
 		}
 		return effective;
+	}
+
+	resolveEffectiveEnv(): Partial<Record<ConvexEnvKey, string>> {
+		return this.computeEffectiveEnv(
+			this.readStoredEntries(),
+			this.readFallbackEnv(),
+		);
 	}
 
 	buildConvexEnvChanges(): ConvexEnvChange[] {
@@ -229,7 +239,7 @@ export class DesktopSecretStore {
 	buildSnapshot(convexUrl: string): DesktopSettingsSnapshot {
 		const stored = this.readStoredEntries();
 		const fallback = this.readFallbackEnv();
-		const effective = this.resolveEffectiveEnv();
+		const effective = this.computeEffectiveEnv(stored, fallback);
 
 		const keySource = (key: ConvexEnvKey): "stored" | "env" | "missing" => {
 			if (stored[key] !== undefined && stored[key] !== "")

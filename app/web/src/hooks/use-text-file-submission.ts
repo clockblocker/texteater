@@ -1,22 +1,12 @@
-import { RegistryContext } from "@effect/atom-react";
 import { useAction, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import {
-	useCallback,
-	useContext,
-	useEffect,
-	useId,
-	useRef,
-	useState,
-} from "react";
+import { useCallback } from "react";
+import { useCommandRunner } from "@/hooks/use-command-runner";
 import {
 	createCommandScheduler,
-	runCommandEffect,
-	squashCommandFailure,
 	tryCommandPromise,
 } from "@/lib/command-scheduler";
 import { api } from "../../convex/_generated/api";
@@ -142,27 +132,9 @@ export function scheduleTextFileSubmission(
  * Scrolls. A file over its format's size limit is turned away before upload.
  */
 export function useTextFileSubmission(visitorId: string) {
-	const registry = useContext(RegistryContext);
-	const laneKey = useId();
 	const generateUploadUrl = useMutation(api.textFiles.generateUploadUrl);
 	const submitTextFile = useAction(api.textFileIntake.submitTextFile);
-	const [pendingCount, setPendingCount] = useState(0);
-	const isMountedRef = useRef(true);
-	const unmountAbortRef = useRef<AbortController | null>(null);
-
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- owns the unmount AbortController and mounted flag for in-flight HTTP uploads
-	useEffect(() => {
-		isMountedRef.current = true;
-		const controller = new AbortController();
-		unmountAbortRef.current = controller;
-		return () => {
-			isMountedRef.current = false;
-			controller.abort();
-			if (unmountAbortRef.current === controller) {
-				unmountAbortRef.current = null;
-			}
-		};
-	}, []);
+	const { execute, isPending } = useCommandRunner({ abortOnUnmount: true });
 
 	const run = useCallback(
 		async (
@@ -180,32 +152,20 @@ export function useTextFileSubmission(visitorId: string) {
 					message: sizeViolation,
 				};
 			}
-			setPendingCount((count) => count + 1);
-			try {
-				const outcome = await runCommandEffect(
-					scheduleTextFileSubmission(
-						registry,
-						laneKey,
-						{
-							visitorId,
-							file,
-							...(language === undefined ? {} : { language }),
-						},
-						{ generateUploadUrl, submitTextFile },
-					),
-					{ signal: unmountAbortRef.current?.signal },
-				);
-				if (AsyncResult.isFailure(outcome)) {
-					throw squashCommandFailure(outcome);
-				}
-				return outcome.value;
-			} finally {
-				if (isMountedRef.current) {
-					setPendingCount((count) => Math.max(0, count - 1));
-				}
-			}
+			return execute((registry, laneKey) =>
+				scheduleTextFileSubmission(
+					registry,
+					laneKey,
+					{
+						visitorId,
+						file,
+						...(language === undefined ? {} : { language }),
+					},
+					{ generateUploadUrl, submitTextFile },
+				),
+			);
 		},
-		[generateUploadUrl, laneKey, registry, submitTextFile, visitorId],
+		[execute, generateUploadUrl, submitTextFile, visitorId],
 	);
-	return { run, isPending: pendingCount > 0 } as const;
+	return { run, isPending } as const;
 }

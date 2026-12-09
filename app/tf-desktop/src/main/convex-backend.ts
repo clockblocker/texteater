@@ -109,7 +109,7 @@ export interface RunningLocalConvex {
 	readonly siteUrl: string;
 	readonly adminKey: string;
 	readonly stop: () => Promise<void>;
-	readonly syncEnv: () => Promise<void>;
+	readonly syncEnv: (syncSignal?: AbortSignal) => Promise<void>;
 }
 
 async function allocateFreeLoopbackPort(): Promise<number> {
@@ -421,7 +421,7 @@ export async function startLocalConvexBackend(options: {
 			signal,
 		);
 
-		const syncEnv = async (): Promise<void> => {
+		const syncEnv = async (syncSignal?: AbortSignal): Promise<void> => {
 			const changes = secretStore.buildConvexEnvChanges();
 			const summary = changes
 				.map((c) => `${c.name}=${c.value === null ? "unset" : "set"}`)
@@ -433,13 +433,14 @@ export async function startLocalConvexBackend(options: {
 				deploymentUrl: cloudUrl,
 				adminKey: state.adminKey,
 				changes,
+				signal: syncSignal,
 			});
 		};
 
 		// Sync env vars BEFORE pushing modules: start_push initializes the local
 		// Node action executor, which snapshots deployment env vars on first boot.
 		onProgress?.("Syncing API keys and flags...");
-		await syncEnv();
+		await syncEnv(signal);
 		if (signal?.aborted) {
 			throw new Error("Local Convex backend startup cancelled.");
 		}
@@ -451,7 +452,11 @@ export async function startLocalConvexBackend(options: {
 			manifestPath: paths.manifestPath,
 			lastPushedSha256: state.pushedBundleSha256,
 			onProgress,
+			signal,
 		});
+		if (signal?.aborted) {
+			throw new Error("Local Convex backend startup cancelled.");
+		}
 		if (pushResult.pushed) {
 			writeDeploymentState(paths.userDataDir, {
 				...state,

@@ -12,6 +12,7 @@ const brotliCompressAsync = promisify(brotliCompress);
 const brotliDecompressAsync = promisify(brotliDecompress);
 
 const SCHEMA_POLL_TIMEOUT_MS = 10_000;
+const DEFAULT_SCHEMA_WAIT_DEADLINE_MS = 120_000;
 
 interface StartPushResponse {
 	readonly schemaChange: unknown;
@@ -36,6 +37,8 @@ export interface PushCompiledBundleOptions {
 	readonly lastPushedSha256?: string;
 	readonly fetchImpl?: typeof fetch;
 	readonly onProgress?: (message: string) => void;
+	readonly signal?: AbortSignal;
+	readonly schemaWaitTimeoutMs?: number;
 }
 
 export interface PushCompiledBundleResult {
@@ -60,7 +63,11 @@ async function postConvexJson<T>(input: {
 	readonly endpoint: string;
 	readonly body: unknown;
 	readonly brotli: boolean;
+	readonly signal?: AbortSignal;
 }): Promise<T> {
+	if (input.signal?.aborted) {
+		throw new Error(`Convex ${input.endpoint} cancelled.`);
+	}
 	const url = `${input.deploymentUrl.replace(/\/+$/u, "")}${input.endpoint}`;
 	const headers: Record<string, string> = {
 		Authorization: `Convex ${input.adminKey}`,
@@ -79,6 +86,7 @@ async function postConvexJson<T>(input: {
 		method: "POST",
 		headers,
 		body,
+		...(input.signal ? { signal: input.signal } : {}),
 	});
 	if (!response.ok) {
 		const errorBody = await response.text().catch(() => "");
@@ -117,6 +125,10 @@ export async function pushCompiledBundle(
 	startPushPayload.adminKey = options.adminKey;
 	startPushPayload.dryRun = false;
 
+	if (options.signal?.aborted) {
+		throw new Error("Convex bundle push cancelled.");
+	}
+
 	options.onProgress?.("Uploading Convex functions to local backend...");
 	const startPushResponse = await postConvexJson<StartPushResponse>({
 		fetchImpl,
@@ -125,10 +137,23 @@ export async function pushCompiledBundle(
 		endpoint: "/api/deploy2/start_push",
 		body: startPushPayload,
 		brotli: true,
+		signal: options.signal,
 	});
 
 	options.onProgress?.("Waiting for local Convex schema validation...");
+	const schemaWaitTimeoutMs =
+		options.schemaWaitTimeoutMs ?? DEFAULT_SCHEMA_WAIT_DEADLINE_MS;
+	const schemaDeadline = Date.now() + schemaWaitTimeoutMs;
 	while (true) {
+		if (options.signal?.aborted) {
+			throw new Error("Convex schema push cancelled.");
+		}
+		const remainingMs = schemaDeadline - Date.now();
+		if (remainingMs <= 0) {
+			throw new Error(
+				`Timed out waiting ${schemaWaitTimeoutMs}ms for local Convex schema validation.`,
+			);
+		}
 		const status = await postConvexJson<SchemaStatusResponse>({
 			fetchImpl,
 			deploymentUrl: options.deploymentUrl,
@@ -137,10 +162,11 @@ export async function pushCompiledBundle(
 			body: {
 				adminKey: options.adminKey,
 				schemaChange: startPushResponse.schemaChange,
-				timeoutMs: SCHEMA_POLL_TIMEOUT_MS,
+				timeoutMs: Math.min(SCHEMA_POLL_TIMEOUT_MS, remainingMs),
 				dryRun: false,
 			},
 			brotli: false,
+			signal: options.signal,
 		});
 
 		if (status.type === "complete") {
@@ -170,7 +196,8 @@ export async function pushCompiledBundle(
 			dryRun: false,
 			message: null,
 		},
-		brotli: true,
+		brotli: false,
+		signal: options.signal,
 	});
 
 	options.onProgress?.("Local Convex backend ready.");
@@ -182,8 +209,12 @@ export async function syncConvexEnvironmentVariables(options: {
 	readonly adminKey: string;
 	readonly changes: readonly ConvexEnvChange[];
 	readonly fetchImpl?: typeof fetch;
+	readonly signal?: AbortSignal;
 }): Promise<void> {
 	if (options.changes.length === 0) return;
+	if (options.signal?.aborted) {
+		throw new Error("Convex env sync cancelled.");
+	}
 	await postConvexJson<void>({
 		fetchImpl: options.fetchImpl ?? fetch,
 		deploymentUrl: options.deploymentUrl,
@@ -191,5 +222,6 @@ export async function syncConvexEnvironmentVariables(options: {
 		endpoint: "/api/update_environment_variables",
 		body: { changes: options.changes },
 		brotli: false,
+		signal: options.signal,
 	});
 }

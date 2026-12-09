@@ -160,28 +160,36 @@ function dealtCard({ key, target, presentationContext }: WorkspaceCardTarget) {
 /** What the Library or a Codex calls a Section, loaded when its target came without it. */
 function useSectionTitle(target: SectionTarget): string | undefined {
 	const visitorId = useAnonymousVisitorId();
-	const titleQuery = useQuery({
-		...convexQuery(api.library.title, {
-			kind: "Section",
-			id: target.sectionId,
-			visitorId,
-		}),
-		enabled: target.title === undefined,
-	});
+	const titleQuery = useQuery(
+		convexQuery(
+			api.library.title,
+			target.title === undefined
+				? {
+						kind: "Section",
+						id: target.sectionId,
+						visitorId,
+					}
+				: "skip",
+		),
+	);
 	return target.title ?? titleQuery.data ?? undefined;
 }
 
 /** What the Library calls a Scroll, loaded when its target came without it. */
 function useScrollTitle(target: ScrollSubjectTarget): string | undefined {
 	const visitorId = useAnonymousVisitorId();
-	const titleQuery = useQuery({
-		...convexQuery(api.library.title, {
-			kind: "Scroll",
-			id: target.scrollId,
-			visitorId,
-		}),
-		enabled: target.title === undefined,
-	});
+	const titleQuery = useQuery(
+		convexQuery(
+			api.library.title,
+			target.title === undefined
+				? {
+						kind: "Scroll",
+						id: target.scrollId,
+						visitorId,
+					}
+				: "skip",
+		),
+	);
 	return target.title ?? titleQuery.data ?? undefined;
 }
 

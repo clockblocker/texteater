@@ -139,6 +139,9 @@ let runningBackend: RunningLocalConvex | null = null;
 let quitPhase: QuitPhase = "running";
 let quitStartedAt = 0;
 let isRestartingBackend = false;
+let initialStartupComplete = false;
+let restartPromise: Promise<void> | null = null;
+let restartQueued = false;
 const shutdownController = new AbortController();
 
 function isShuttingDown(): boolean {
@@ -364,47 +367,77 @@ if (!singleInstanceLock) {
 			void Electron.shell.openPath(runtimePaths.convexPaths.userDataDir);
 		};
 
-		const restartBackendAndReload = async () => {
+		const runRestartOnce = async (): Promise<void> => {
 			if (isShuttingDown()) {
 				return;
 			}
-			isRestartingBackend = true;
-			try {
-				const previous = runningBackend;
-				runningBackend = null;
-				if (previous) {
-					await previous.stop();
-				}
-				const nextBackend = await startLocalConvexBackend({
-					paths: runtimePaths.convexPaths,
-					secretStore,
-					signal: shutdownController.signal,
-				});
-				if (isShuttingDown()) {
-					await nextBackend.stop();
-					return;
-				}
-				runningBackend = nextBackend;
-				const previousWindow = mainWindow;
-				const nextWindow = createMainWindow({
-					distDir: runtimePaths.distDir,
-					convexUrl: nextBackend.cloudUrl,
-					startUrl,
-				});
-				mainWindow = nextWindow;
-				if (previousWindow && !previousWindow.isDestroyed()) {
-					previousWindow.close();
-				}
-			} finally {
-				isRestartingBackend = false;
+			const previous = runningBackend;
+			runningBackend = null;
+			if (previous) {
+				await previous.stop();
 			}
+			if (isShuttingDown()) {
+				return;
+			}
+			const nextBackend = await startLocalConvexBackend({
+				paths: runtimePaths.convexPaths,
+				secretStore,
+				signal: shutdownController.signal,
+			});
+			if (isShuttingDown()) {
+				await nextBackend.stop();
+				return;
+			}
+			runningBackend = nextBackend;
+			const previousWindow = mainWindow;
+			const nextWindow = createMainWindow({
+				distDir: runtimePaths.distDir,
+				convexUrl: nextBackend.cloudUrl,
+				startUrl,
+			});
+			mainWindow = nextWindow;
+			if (previousWindow && !previousWindow.isDestroyed()) {
+				previousWindow.close();
+			}
+		};
+
+		const restartBackendAndReload = (options?: {
+			readonly forceRerunIfInFlight?: boolean;
+		}): Promise<void> => {
+			if (isShuttingDown() || !initialStartupComplete) {
+				return Promise.resolve();
+			}
+			if (restartPromise) {
+				if (options?.forceRerunIfInFlight) {
+					restartQueued = true;
+				}
+				return restartPromise;
+			}
+			isRestartingBackend = true;
+			restartPromise = (async () => {
+				try {
+					do {
+						restartQueued = false;
+						await runRestartOnce();
+					} while (restartQueued && !isShuttingDown());
+				} finally {
+					restartQueued = false;
+					restartPromise = null;
+					isRestartingBackend = false;
+				}
+			})();
+			return restartPromise;
 		};
 
 		installApplicationMenu({
 			openSettings,
 			openDataDir,
 			restartBackend: () => {
-				void restartBackendAndReload();
+				void restartBackendAndReload().catch((error) => {
+					process.stderr.write(
+						`[tf-desktop] Failed to restart local Convex backend: ${error instanceof Error ? error.message : String(error)}\n`,
+					);
+				});
 			},
 			toggleDevTools: () => {
 				mainWindow?.webContents.toggleDevTools();
@@ -440,7 +473,9 @@ if (!singleInstanceLock) {
 				secretStore.applySettingsUpdate(parsed.data);
 				try {
 					// Restart local Convex so "use node" actions observe updated env vars.
-					await restartBackendAndReload();
+					await restartBackendAndReload({
+						forceRerunIfInFlight: true,
+					});
 					return {
 						ok: true,
 						restarted: true,
@@ -489,6 +524,7 @@ if (!singleInstanceLock) {
 				return;
 			}
 			runningBackend = startedBackend;
+			initialStartupComplete = true;
 
 			mainWindow = createMainWindow({
 				distDir: runtimePaths.distDir,

@@ -110,7 +110,7 @@ describe("pushCompiledBundle", () => {
 			}
 
 			if (url.pathname === "/api/deploy2/finish_push") {
-				expect(headers["Content-Encoding"]).toBe("br");
+				expect(headers["Content-Encoding"]).toBeUndefined();
 				return new Response(JSON.stringify({ diff: "ok" }), {
 					status: 200,
 				});
@@ -166,5 +166,76 @@ describe("pushCompiledBundle", () => {
 				{ name: "TF_INSPECTION", value: null },
 			],
 		});
+	});
+
+	test("times out wait_for_schema when schemaWaitTimeoutMs elapses", async () => {
+		const fixture = makeBundleFixture();
+		const mockFetch = (async (input: string | URL) => {
+			const url = new URL(String(input));
+			if (url.pathname === "/api/deploy2/start_push") {
+				return new Response(
+					JSON.stringify({ schemaChange: { id: "change-1" } }),
+					{ status: 200 },
+				);
+			}
+			if (url.pathname === "/api/deploy2/wait_for_schema") {
+				await new Promise((resolve) => setTimeout(resolve, 10));
+				return new Response(JSON.stringify({ type: "inProgress" }), {
+					status: 200,
+				});
+			}
+			return new Response("unexpected", { status: 404 });
+		}) as unknown as typeof fetch;
+
+		try {
+			await expect(
+				pushCompiledBundle({
+					deploymentUrl: "http://127.0.0.1:42000",
+					adminKey: "local|key",
+					bundlePath: fixture.bundlePath,
+					manifestPath: fixture.manifestPath,
+					fetchImpl: mockFetch,
+					schemaWaitTimeoutMs: 5,
+				}),
+			).rejects.toThrow("Timed out waiting 5ms");
+		} finally {
+			fixture.cleanup();
+		}
+	});
+
+	test("aborts bundle push and env sync when AbortSignal is aborted", async () => {
+		const fixture = makeBundleFixture();
+		const controller = new AbortController();
+		controller.abort();
+		let fetchCalls = 0;
+		const mockFetch = (async () => {
+			fetchCalls++;
+			return new Response("{}", { status: 200 });
+		}) as unknown as typeof fetch;
+
+		try {
+			await expect(
+				pushCompiledBundle({
+					deploymentUrl: "http://127.0.0.1:42000",
+					adminKey: "local|key",
+					bundlePath: fixture.bundlePath,
+					manifestPath: fixture.manifestPath,
+					fetchImpl: mockFetch,
+					signal: controller.signal,
+				}),
+			).rejects.toThrow("cancelled");
+			await expect(
+				syncConvexEnvironmentVariables({
+					deploymentUrl: "http://127.0.0.1:42000",
+					adminKey: "local|key",
+					changes: [{ name: "TF_ADMIN", value: "1" }],
+					fetchImpl: mockFetch,
+					signal: controller.signal,
+				}),
+			).rejects.toThrow("cancelled");
+			expect(fetchCalls).toBe(0);
+		} finally {
+			fixture.cleanup();
+		}
 	});
 });

@@ -7,6 +7,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useContext, useEffect, useRef, useState } from "react";
 
+import { useInspectionEnabled } from "@/hooks/use-inspection-enabled";
 import {
 	createCommandScheduler,
 	isCommandInterrupted,
@@ -94,7 +95,7 @@ export function scheduleSegmentSelection<Anchor = HTMLElement>(
 	const createRequestId = deps.createRequestId ?? (() => crypto.randomUUID());
 	const now = deps.now ?? (() => Date.now());
 	const clock = deps.clock ?? (() => performance.now());
-	const inspect = deps.inspect ?? import.meta.env.DEV;
+	const inspect = deps.inspect ?? false;
 	const storedDealWaitMs = deps.storedDealWaitMs ?? STORED_DEAL_WAIT_MS;
 
 	return segmentSelectionScheduler.schedule(
@@ -160,6 +161,7 @@ export function scheduleSegmentSelection<Anchor = HTMLElement>(
  */
 export function useSegmentSelection(visitorId: string) {
 	const registry = useContext(RegistryContext);
+	const inspect = useInspectionEnabled();
 	const recordSelectionTiming = useMutation(
 		api.resolutionInspection.recordSelectionTiming,
 	);
@@ -212,6 +214,7 @@ export function useSegmentSelection(visitorId: string) {
 					prefetchNotes: (cards) =>
 						prefetchCardNotes(queryClient, visitorId, cards),
 					presentCards,
+					inspect,
 				},
 			),
 			{ signal: unmountAbortRef.current?.signal },

@@ -65,7 +65,6 @@ export type OfflineReadingCache = {
 };
 
 export type ConnectOfflineReadingCacheOptions = {
-	readonly isOnline?: () => boolean;
 	readonly eventTarget?: Pick<
 		Window,
 		"addEventListener" | "removeEventListener"
@@ -74,7 +73,6 @@ export type ConnectOfflineReadingCacheOptions = {
 
 export type OfflineReadingCacheConnection = {
 	readonly ready: Promise<void>;
-	readonly hydrateAll: () => Promise<number>;
 	readonly disconnect: () => void;
 };
 
@@ -460,15 +458,16 @@ export function createOfflineReadingCache(
 /**
  * Connects an `OfflineReadingCache` to a TanStack `QueryClient`:
  * - Persists cacheable Convex queries when fresh results succeed.
- * - Hydrates empty cacheable queries on startup, on mount (`added` / `observerAdded`),
- *   and when transitioning offline, never clobbering live server data.
+ * - Hydrates only empty cacheable queries already present in `QueryCache` (on
+ *   startup, on mount `added` / `observerAdded`, and on transitioning offline),
+ *   never inserting unmounted snapshots into `QueryCache` or clobbering live
+ *   server data.
  */
 export function connectOfflineReadingCache(
 	queryClient: QueryClient,
 	cache: OfflineReadingCache,
 	options: ConnectOfflineReadingCacheOptions = {},
 ): OfflineReadingCacheConnection {
-	const isOnline = options.isOnline ?? getOnlineStatusSnapshot;
 	const eventTarget =
 		options.eventTarget ??
 		(typeof window !== "undefined" ? window : undefined);
@@ -482,11 +481,9 @@ export function connectOfflineReadingCache(
 	function applySnapshot(
 		targetQueryKey: CacheableConvexQueryKey,
 		snapshot: OfflineReadingSnapshot,
-		requireExistingQuery: boolean,
 	): boolean {
 		if (disposed) return false;
 		if (
-			requireExistingQuery &&
 			queryClient
 				.getQueryCache()
 				.find({ queryKey: targetQueryKey, exact: true }) === undefined
@@ -506,17 +503,17 @@ export function connectOfflineReadingCache(
 		return true;
 	}
 
-	async function hydrateAll(): Promise<number> {
-		if (disposed) return 0;
-		const snapshots = await cache.list();
-		if (disposed) return 0;
-		let hydrated = 0;
-		for (const snapshot of snapshots) {
-			if (applySnapshot(snapshot.queryKey, snapshot, false)) {
-				hydrated += 1;
+	function hydrateExistingEmptyQueries(): void {
+		if (disposed) return;
+		for (const query of queryClient.getQueryCache().getAll()) {
+			if (query.state.data !== undefined) continue;
+			const parsed = parseCacheableConvexQueryKey(query.queryKey);
+			if (!parsed) continue;
+			const snapshot = cache.peek(parsed);
+			if (snapshot && applySnapshot(parsed, snapshot)) {
+				void cache.get(parsed);
 			}
 		}
-		return hydrated;
 	}
 
 	function hydrateQueryIfCached(queryKey: QueryKey): void {
@@ -525,7 +522,7 @@ export function connectOfflineReadingCache(
 		const snapshot = cache.peek(parsed);
 		if (snapshot) {
 			queueMicrotask(() => {
-				if (applySnapshot(parsed, snapshot, true)) {
+				if (applySnapshot(parsed, snapshot)) {
 					void cache.get(parsed);
 				}
 			});
@@ -534,26 +531,14 @@ export function connectOfflineReadingCache(
 		void ready.then(() => {
 			if (disposed) return;
 			const loadedSnapshot = cache.peek(parsed);
-			if (loadedSnapshot && applySnapshot(parsed, loadedSnapshot, true)) {
+			if (loadedSnapshot && applySnapshot(parsed, loadedSnapshot)) {
 				void cache.get(parsed);
 			}
 		});
 	}
 
-	const ready = cache.load().then(async () => {
-		if (disposed) return;
-		for (const query of queryClient.getQueryCache().getAll()) {
-			if (query.state.data !== undefined) continue;
-			const parsed = parseCacheableConvexQueryKey(query.queryKey);
-			if (!parsed) continue;
-			const snapshot = cache.peek(parsed);
-			if (snapshot && applySnapshot(parsed, snapshot, true)) {
-				void cache.get(parsed);
-			}
-		}
-		if (!isOnline()) {
-			await hydrateAll();
-		}
+	const ready = cache.load().then(() => {
+		hydrateExistingEmptyQueries();
 	});
 
 	const unsubscribeCache = queryClient.getQueryCache().subscribe((event) => {
@@ -596,13 +581,14 @@ export function connectOfflineReadingCache(
 	});
 
 	const handleOffline = () => {
-		void hydrateAll();
+		void ready.then(() => {
+			hydrateExistingEmptyQueries();
+		});
 	};
 	eventTarget?.addEventListener("offline", handleOffline);
 
 	return {
 		ready,
-		hydrateAll,
 		disconnect: () => {
 			disposed = true;
 			unsubscribeCache();

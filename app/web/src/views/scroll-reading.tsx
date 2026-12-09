@@ -160,14 +160,15 @@ export function ScrollEnd({
 	const place = useGroundPlace();
 	const visitorId = useAnonymousVisitorId();
 	const setDone = useMutation(api.library.setDone);
-	const progressQuery = useQuery({
-		...convexQuery(api.library.progress, { scrollId, visitorId }),
-		enabled: place.ground,
-	});
-	const nextQuery = useQuery({
-		...convexQuery(api.library.next, { scrollId }),
-		enabled: place.ground,
-	});
+	const progressQuery = useQuery(
+		convexQuery(
+			api.library.progress,
+			place.ground ? { scrollId, visitorId } : "skip",
+		),
+	);
+	const nextQuery = useQuery(
+		convexQuery(api.library.next, place.ground ? { scrollId } : "skip"),
+	);
 	if (!place.ground || !progressQuery.data) return null;
 	const done = progressQuery.data.status === "Done";
 	const next = nextQuery.data ?? null;

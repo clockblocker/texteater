@@ -178,4 +178,40 @@ describe("DesktopSecretStore", () => {
 			rmSync(bundleDir, { recursive: true, force: true });
 		}
 	});
+
+	test("buildSnapshot decrypts each stored secret only once", () => {
+		const userDataDir = mkdtempSync(
+			join(tmpdir(), "tf-desktop-secrets-decrypt-"),
+		);
+		let decryptCalls = 0;
+		const baseStorage = makeMockSafeStorage(true);
+		const spyStorage: SafeStorageAdapter = {
+			...baseStorage,
+			decryptString: (encrypted) => {
+				decryptCalls += 1;
+				return baseStorage.decryptString(encrypted);
+			},
+		};
+		try {
+			const store = new DesktopSecretStore({
+				userDataDir,
+				safeStorage: spyStorage,
+				processEnv: {},
+			});
+			store.applySettingsUpdate({
+				typesafeApiKey: "ts_1",
+				openaiApiKey: "sk_2",
+				knowledgeProduction: false,
+				localAdmin: true,
+				inspection: false,
+			});
+			decryptCalls = 0;
+			const snapshot = store.buildSnapshot("http://127.0.0.1:41234");
+			expect(snapshot.hasTypesafeApiKey).toBe(true);
+			expect(snapshot.hasOpenaiApiKey).toBe(true);
+			expect(decryptCalls).toBe(2);
+		} finally {
+			rmSync(userDataDir, { recursive: true, force: true });
+		}
+	});
 });

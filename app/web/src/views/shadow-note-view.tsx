@@ -43,7 +43,6 @@ export function ShadowNoteView({
 			key={noteQuery.data.target.shadowId}
 			note={noteQuery.data}
 			presentation={presentation}
-			onRefresh={() => noteQuery.refetch().then(() => undefined)}
 		/>
 	);
 }
@@ -51,11 +50,9 @@ export function ShadowNoteView({
 function ShadowNoteContainer({
 	note,
 	presentation,
-	onRefresh,
 }: {
 	note: ShadowNote;
 	presentation: "Card" | "Sheet";
-	onRefresh: () => Promise<void>;
 }) {
 	const { follow } = useWorkspaceInteraction();
 	const convex = useConvex();
@@ -91,8 +88,6 @@ function ShadowNoteContainer({
 				shadowId: note.target.shadowId,
 				locatorKey,
 			});
-			if (attempt !== actionEpoch.current) return;
-			await onRefresh();
 			if (attempt !== actionEpoch.current) return;
 			dispatchControls({ type: "settled", result });
 		} catch (cause) {

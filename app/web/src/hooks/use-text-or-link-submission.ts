@@ -1,20 +1,10 @@
-import { RegistryContext } from "@effect/atom-react";
 import { useAction } from "convex/react";
 import type { FunctionArgs } from "convex/server";
-import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
-import {
-	useCallback,
-	useContext,
-	useEffect,
-	useId,
-	useRef,
-	useState,
-} from "react";
+import { useCallback } from "react";
+import { useCommandRunner } from "@/hooks/use-command-runner";
 import {
 	createCommandScheduler,
-	runCommandEffect,
-	squashCommandFailure,
 	tryCommandPromise,
 } from "@/lib/command-scheduler";
 import { api } from "../../convex/_generated/api";
@@ -84,42 +74,19 @@ export function scheduleTextOrLinkSubmission(
  * `submitText`. An accepted link carries its article's title.
  */
 export function useTextOrLinkSubmission() {
-	const registry = useContext(RegistryContext);
-	const laneKey = useId();
 	const submitText = useAction(api.orchestration.submitText);
 	const submitLink = useAction(api.orchestration.submitLink);
-	const [pendingCount, setPendingCount] = useState(0);
-	const isMountedRef = useRef(true);
-
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- tracks mounted lifetime to guard async completion state updates
-	useEffect(() => {
-		isMountedRef.current = true;
-		return () => {
-			isMountedRef.current = false;
-		};
-	}, []);
+	const { execute, isPending } = useCommandRunner();
 
 	const run = useCallback(
-		async (args: TextSubmissionArgs): Promise<Submitted> => {
-			setPendingCount((count) => count + 1);
-			try {
-				const outcome = await runCommandEffect(
-					scheduleTextOrLinkSubmission(registry, laneKey, args, {
-						submitText,
-						submitLink,
-					}),
-				);
-				if (AsyncResult.isFailure(outcome)) {
-					throw squashCommandFailure(outcome);
-				}
-				return outcome.value;
-			} finally {
-				if (isMountedRef.current) {
-					setPendingCount((count) => Math.max(0, count - 1));
-				}
-			}
-		},
-		[laneKey, registry, submitLink, submitText],
+		(args: TextSubmissionArgs): Promise<Submitted> =>
+			execute((registry, laneKey) =>
+				scheduleTextOrLinkSubmission(registry, laneKey, args, {
+					submitText,
+					submitLink,
+				}),
+			),
+		[execute, submitLink, submitText],
 	);
-	return { run, isPending: pendingCount > 0 } as const;
+	return { run, isPending } as const;
 }
