@@ -32,6 +32,10 @@ import {
 } from "../scroll/sentenceView";
 import { breakdownViewValidator, loadBreakdownView } from "./breakdown";
 import {
+	loadReadingConceptChips,
+	projectedConceptChipValidator,
+} from "./conceptChips";
+import {
 	projectedGuideCueValidator,
 	projectedUsageTipValidator,
 } from "./guideProjection";
@@ -181,6 +185,8 @@ export const readingNoteValidator = v.object({
 	usageTip: v.optional(projectedUsageTipValidator),
 	/** Layer-2b matched Authored Guides for this Reading & active Deck context (ADR 0058). */
 	guides: v.optional(v.array(projectedGuideCueValidator)),
+	/** Passive Grammar Reference Graph concept chips for Reading metadata, Valency, and ADP cases (ADR 0060). */
+	concepts: v.optional(v.array(projectedConceptChipValidator)),
 });
 
 async function loadUnitReading(ctx: QueryCtx, readingIdValue: string) {
@@ -406,6 +412,18 @@ export async function loadUnitReadingNote(
 					? "Failed"
 					: "Idle";
 
+	const readingConcepts = await loadReadingConceptChips(ctx, {
+		language: readingValue.lemma.language,
+		family: readingValue.lemma.family,
+		kind: readingValue.lemma.kind,
+		canonicalForm: readingValue.lemma.canonicalForm,
+		coreFeatures: readingValue.lemma.coreFeatures as Readonly<
+			Record<string, unknown>
+		>,
+		valency: knowledge.valency,
+		explanationLanguage: guideProjection.explanationLanguage,
+	});
+
 	return {
 		kind: "Reading" as const,
 		target: {
@@ -440,6 +458,7 @@ export async function loadUnitReadingNote(
 		...optionalExpletiveSlot(expletive),
 		...(reflexiveDrillDown ? { reflexiveDrillDown } : {}),
 		...formatGuideProjectionFields(guideProjection),
+		...(readingConcepts.length > 0 ? { concepts: readingConcepts } : {}),
 	};
 }
 

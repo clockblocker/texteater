@@ -8,7 +8,7 @@ export type GuideScope =
 	| "Contrast";
 
 /** CEFR-style learner level band. */
-type GuideLevel = "A1" | "A2" | "B1" | "B2" | "C1";
+export type GuideLevel = "A1" | "A2" | "B1" | "B2" | "C1";
 
 /** Per-L1 salience priority controlling promotion or suppression (ADR 0058). */
 export type GuidePriority = "High" | "Normal" | "Low" | "Suppress";
@@ -16,8 +16,30 @@ export type GuidePriority = "High" | "Normal" | "Low" | "Suppress";
 /** Which Note kinds a Guide anchor may surface on. */
 type GuideNoteScope = "Reading" | "Surface" | "Attestation" | "Lemma";
 
-/** Semantic highlight role inside a static GuideExample. */
+/** Semantic highlight role inside a static GuideExample or ReferenceTable. */
 export type HighlightRole = "trigger" | "effect" | "contrast";
+
+/** Role of a guide node inside the Grammar Reference Graph (ADR 0060). */
+export type GuideTaxonomyRole = "category" | "group" | "feature";
+
+/** Orthogonal reference-graph placement metadata (ADR 0060). */
+export type GuideTaxonomy = {
+	readonly role: GuideTaxonomyRole;
+	readonly parentId?: string;
+	readonly secondaryParentIds?: readonly string[];
+	readonly order: number;
+	readonly nativeTerm?: string;
+	readonly nativeTermTranslit?: string;
+	readonly shortCode?: string;
+};
+
+/** Vetted adult external reference link (ADR 0060). */
+export type GuideExternalLink = {
+	readonly label: string;
+	readonly url: string;
+	readonly source: string;
+	readonly language?: string;
+};
 
 export type ExampleSegment = {
 	readonly text: string;
@@ -49,6 +71,11 @@ export type ExampleToken = {
 	readonly pitch?: string;
 };
 
+export type CompiledTargetSpan = {
+	readonly tokens: readonly ExampleToken[];
+	readonly plain?: string;
+};
+
 export type GuideExample = {
 	readonly tokens: readonly ExampleToken[];
 	readonly plainTarget?: string;
@@ -60,6 +87,65 @@ export type GuideExample = {
 	readonly contrast?: Omit<GuideExample, "contrast">;
 };
 
+export type ReferenceTableColumnTone =
+	| "neutral"
+	| "trigger"
+	| "effect"
+	| "contrast";
+
+export type ReferenceTableColumn = {
+	readonly label: string;
+	readonly shortHeader?: string;
+	readonly sublabel?: string;
+	readonly tone?: ReferenceTableColumnTone;
+};
+
+export type ReferenceTableGroupHeader = {
+	readonly label: string;
+	readonly colSpan: number;
+};
+
+export type ReferenceTableCellEmphasis =
+	| "baseline"
+	| "changed"
+	| "accent"
+	| "note";
+
+export type ReferenceTableCell = {
+	readonly text?: string;
+	readonly target?: CompiledTargetSpan;
+	readonly plain?: string;
+	readonly translit?: string;
+	readonly unvoweledVisibility?: "visible" | "hidden";
+	readonly sublabel?: string;
+	readonly emphasis?: ReferenceTableCellEmphasis;
+	readonly colSpan?: number;
+	readonly targetGuideId?: string;
+};
+
+export type ReferenceTableRow = {
+	readonly label?: string;
+	readonly sublabel?: string;
+	readonly rowGroup?: string;
+	readonly targetGuideId?: string;
+	readonly cells: readonly ReferenceTableCell[];
+};
+
+export type ReferenceTable = {
+	readonly id?: string;
+	readonly caption?: string;
+	readonly scriptMode?: "pointed-toggle" | "dual-inline";
+	readonly collapsible?: {
+		readonly label: string;
+		readonly defaultOpen?: boolean;
+	};
+	readonly groupHeaders?: readonly ReferenceTableGroupHeader[];
+	readonly columns: readonly ReferenceTableColumn[];
+	readonly rows: readonly ReferenceTableRow[];
+	readonly takeaway?: string;
+	readonly calloutChips?: readonly CompiledTargetSpan[];
+};
+
 type GuideBeat = {
 	readonly heading: string;
 	readonly body: string;
@@ -69,6 +155,7 @@ export type CompiledLocalizedGuideCopy = {
 	readonly title: string;
 	readonly oneLiner: string;
 	readonly beats: readonly GuideBeat[];
+	readonly tables?: readonly ReferenceTable[];
 	readonly examples: readonly GuideExample[];
 	readonly l1Contrast?: string;
 };
@@ -144,8 +231,12 @@ export type CompiledAuthoredGuide = {
 	readonly id: string;
 	readonly language: string;
 	readonly scope: GuideScope;
-	readonly level: GuideLevel;
+	readonly level?: GuideLevel;
 	readonly anchors: readonly GuideAnchor[];
+	readonly taxonomy?: GuideTaxonomy;
+	readonly externalLinks?: readonly GuideExternalLink[];
+	readonly encounterFacets?: readonly string[];
+	readonly explainLinkable?: boolean;
 	readonly supersedes?: readonly string[];
 	readonly relatedGuides?: readonly string[];
 	readonly relatedUnitKeys?: readonly string[];
@@ -261,4 +352,13 @@ export type ProjectedUsageTip = {
 	readonly tip: string;
 	readonly locale: Dumrel.TranslationLanguage;
 	readonly seeGuideId?: string;
+};
+
+/** One clickable Grammar Reference Chip projected on a Note (ADR 0060). */
+export type ProjectedConceptChip = {
+	readonly guideId: string;
+	readonly title: string;
+	readonly shortLabel: string;
+	readonly reason: string;
+	readonly nativeTerm?: string;
 };

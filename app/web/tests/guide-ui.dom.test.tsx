@@ -337,8 +337,14 @@ describe("Guide Block & Guide Sheet DOM rendering (#1418)", () => {
 			scope: "LexicalUsage",
 			level: "A1",
 			locale: "en",
+			hasAnchors: true,
 			title: "es gibt — 'there is / there are'",
 			oneLiner: "Always singular es gibt + Accusative.",
+			breadcrumb: [],
+			siblings: [],
+			children: [],
+			encounters: [],
+			personalAnnotation: "",
 			beats: [
 				{
 					heading: "Fixed dummy subject",

@@ -25,6 +25,20 @@ export const visitorTables = {
 		.index("by_visitor_id_and_reading_id", ["visitorId", "readingId"])
 		.index("by_reading_id", ["readingId"]),
 
+	/**
+	 * Per-Visitor freeform personal notes on Authored Guides and Grammar
+	 * Reference Category Hubs (ADR 0060). Kept in a sibling table so Reading
+	 * deletion cascades stay untouched.
+	 */
+	conceptAnnotations: defineTable({
+		visitorId: v.string(),
+		guideId: v.string(),
+		text: v.string(),
+		updatedAt: v.number(),
+	})
+		.index("by_visitor_id_and_guide_id", ["visitorId", "guideId"])
+		.index("by_visitor_id", ["visitorId"]),
+
 	readingLanguageLayouts: defineTable({
 		visitorId: v.string(),
 		targetLanguage: supportedTargetLanguageValidator,
@@ -83,6 +97,8 @@ export const visitorTables = {
 		attestationId: v.optional(v.id("attestations")),
 		/** The Reading of `attestationId`, copied beside it; an Attestation never changes Reading. */
 		readingId: v.optional(v.id("readings")),
+		/** The Surface of `attestationId`, copied beside it for O(k) Surface Note Source Contexts (ADR 0060). */
+		surfaceId: v.optional(v.id("surfaces")),
 		encounteredAt: v.number(),
 	})
 		.index("by_request_id", ["requestId"])
@@ -99,7 +115,38 @@ export const visitorTables = {
 			"sentenceId",
 			"segmentId",
 		])
-		.index("by_visitor_id_and_reading_id", ["visitorId", "readingId"]),
+		.index("by_visitor_id_and_reading_id", ["visitorId", "readingId"])
+		.index("by_visitor_id_and_surface_id", ["visitorId", "surfaceId"]),
+
+	/**
+	 * Bounded inverse index (`<= 8` facets per Visitor Encounter) powering
+	 * salient-first `"Your encounters"` on Grammar Reference & Category Sheets
+	 * without scanning opaque `v.any()` feature blobs (ADR 0060).
+	 */
+	visitorEncounterFacets: defineTable({
+		visitorId: v.string(),
+		language: v.string(),
+		facetKey: v.string(),
+		salient: v.boolean(),
+		encounteredAt: v.number(),
+		encounterId: v.id("visitorEncounters"),
+		attestationId: v.id("attestations"),
+		sentenceId: v.id("sentences"),
+		scrollId: v.id("scrolls"),
+		readingId: v.id("readings"),
+		readingKey: v.string(),
+		surfaceId: v.id("surfaces"),
+	})
+		.index("by_visitor_lang_facet_salient_time", [
+			"visitorId",
+			"language",
+			"facetKey",
+			"salient",
+			"encounteredAt",
+		])
+		.index("by_encounter_id", ["encounterId"])
+		.index("by_scroll_id", ["scrollId"])
+		.index("by_visitor_id", ["visitorId"]),
 
 	/**
 	 * Per-Visitor Authored Guide mastery state (ADR 0058): tracks seen count

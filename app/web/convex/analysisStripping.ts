@@ -187,6 +187,19 @@ export const stripScrollAnalysisGraphBatch = internalMutation({
 				return { deleted: totalDeleted, hasMore: true, nextPosition };
 			}
 		}
+		const remainingFacets = await ctx.db
+			.query("visitorEncounterFacets")
+			.withIndex("by_scroll_id", (q) => q.eq("scrollId", scrollId))
+			.take(Math.max(1, STRIP_DELETE_BUDGET - totalDeleted));
+		if (remainingFacets.length > 0) {
+			await Promise.all(
+				remainingFacets.map((row) => ctx.db.delete(row._id)),
+			);
+			totalDeleted += remainingFacets.length;
+			if (totalDeleted >= STRIP_DELETE_BUDGET) {
+				return { deleted: totalDeleted, hasMore: true, nextPosition };
+			}
+		}
 		return { deleted: totalDeleted, hasMore: false, nextPosition };
 	},
 });

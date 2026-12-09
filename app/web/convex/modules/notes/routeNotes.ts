@@ -1,4 +1,3 @@
-import { v } from "convex/values";
 import { reflexiveSlotOf } from "../../../shared/reflexive-slot";
 import {
 	isSupportedTargetLanguage,
@@ -7,11 +6,6 @@ import {
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { convexAuthoredCatalogPort } from "../../model/authoredCatalog";
-import {
-	familyValidator,
-	kindValidator,
-	supportedTargetLanguageValidator,
-} from "../../model/coreValidators";
 import { findAccumulatedKnowledge } from "../../model/knowledgeCoverage";
 import {
 	lemmaValue,
@@ -19,38 +13,27 @@ import {
 	surfaceValue,
 } from "../../model/occurrenceAttestations";
 import {
-	presentedAttestationValidator,
-	presentedLemmaValidator,
-	presentedSurfaceValidator,
 	presentLemma,
 	presentParsedAttestation,
 	presentSurface,
 } from "../../model/presentedDumling";
-import { formationsValidator, loadFormations } from "./breakdown";
+import { loadFormations } from "./breakdown";
 import {
-	loadVisitorExplanationLanguage,
-	projectedGuideCueValidator,
-} from "./guideProjection";
+	loadConceptChipsForInput,
+	loadSurfaceAnchorStrip,
+	loadSurfaceSourceContexts,
+} from "./conceptChips";
+import { loadVisitorExplanationLanguage } from "./guideProjection";
 import {
 	collatorFor,
 	createReadingOwnerLoader,
 	encodePhasedCursor,
 	parsePhasedCursor,
 } from "./noteHelpers";
-import {
-	expletiveSlotValidator,
-	loadExpletiveSlot,
-	storedValencyPatterns,
-} from "./readingExpletive";
-import { loadReadingFrame, readingFrameValidator } from "./readingFrame";
-import {
-	reflexiveSlotValidator,
-	storedReflexiveSlot,
-} from "./readingReflexive";
-import {
-	loadParticipialAdjectives,
-	participialAdjectiveValidator,
-} from "./relations";
+import { loadExpletiveSlot, storedValencyPatterns } from "./readingExpletive";
+import { loadReadingFrame } from "./readingFrame";
+import { storedReflexiveSlot } from "./readingReflexive";
+import { loadParticipialAdjectives } from "./relations";
 import {
 	loadAttestationGuideField,
 	loadAuxiliaryDrillDowns,
@@ -58,146 +41,14 @@ import {
 	loadLemmaGuideField,
 	loadSurfaceGuideField,
 } from "./routeNoteGuides";
-import {
-	occurrenceSourceFields,
-	projectOccurrenceSource,
-} from "./sourceContext";
+import { routeNoteValidator } from "./routeNoteValidators";
+import { projectOccurrenceSource } from "./sourceContext";
 import { isUnitReadingFamily } from "./unitReadingFamilies";
+
+export { routeNoteValidator };
 
 const ROUTE_CONNECTION_PAGE_SIZE = 25;
 const SURFACE_ANALYSIS_PAGE_SIZE = 100;
-
-const attestationTargetValidator = v.object({
-	kind: v.literal("Attestation"),
-	attestationId: v.id("attestations"),
-});
-
-const lemmaTargetValidator = v.object({
-	kind: v.literal("Lemma"),
-	lemmaId: v.id("lemmas"),
-});
-
-const surfaceTargetValidator = v.object({
-	kind: v.literal("Surface"),
-	language: supportedTargetLanguageValidator,
-	normalizedSurface: v.string(),
-});
-
-const readingTargetValidator = v.object({
-	kind: v.literal("Reading"),
-	readingId: v.id("readings"),
-});
-
-const grammaticalDrillDownValidator = v.object({
-	canonicalForm: v.string(),
-	emojiDescription: v.string(),
-	target: readingTargetValidator,
-});
-
-const attestationRouteNoteValidator = v.object({
-	kind: v.literal("Attestation"),
-	target: attestationTargetValidator,
-	source: v.object(occurrenceSourceFields),
-	presented: presentedAttestationValidator,
-	surfaceTarget: surfaceTargetValidator,
-	expletiveDrillDown: v.optional(grammaticalDrillDownValidator),
-	auxiliaryDrillDowns: v.optional(v.array(grammaticalDrillDownValidator)),
-	guides: v.optional(v.array(projectedGuideCueValidator)),
-	reading: v.object({
-		/** A Foreign Reading has none (ADR 0045). */
-		emojiDescription: v.optional(v.string()),
-		/** The Reading's Reflexive Slot, for its Citation (ADR 0052). */
-		reflexive: reflexiveSlotValidator,
-		/** The Reading's Expletive Slot, for its Citation (`es geben`, `(es) fehlen`). */
-		expletive: v.optional(expletiveSlotValidator),
-		/** The Reading's Valency Frame, for its Surface's slotted line (#1293). */
-		valency: readingFrameValidator,
-		target: readingTargetValidator,
-	}),
-});
-
-const surfaceRouteConnectionValidator = v.object({
-	surfaceId: v.id("surfaces"),
-	normalizedSurface: v.string(),
-	canonicalForm: v.string(),
-	family: familyValidator,
-	kind: kindValidator,
-	target: surfaceTargetValidator,
-});
-
-const surfaceRouteNoteValidator = v.object({
-	kind: v.literal("Surface"),
-	target: surfaceTargetValidator,
-	analyses: v.array(
-		v.object({
-			analysisKey: v.id("surfaces"),
-			surfaceId: v.id("surfaces"),
-			lemmaId: v.id("lemmas"),
-			presented: presentedSurfaceValidator,
-			lemmaTarget: lemmaTargetValidator,
-		}),
-	),
-	/**
-	 * The Reading the Deck that dealt this Note leads to, with its reflexive
-	 * marker and accumulated patterns. Null when no Reading is in context.
-	 */
-	activeReading: v.union(
-		v.null(),
-		v.object({
-			readingId: v.id("readings"),
-			lemmaId: v.id("lemmas"),
-			emojiDescription: v.optional(v.string()),
-			reflexive: reflexiveSlotValidator,
-			valency: readingFrameValidator,
-		}),
-	),
-	continueCursor: v.string(),
-	isDone: v.boolean(),
-	guides: v.optional(v.array(projectedGuideCueValidator)),
-});
-
-const lemmaRouteConnectionValidator = v.object({
-	lemmaId: v.id("lemmas"),
-	canonicalForm: v.string(),
-	family: familyValidator,
-	kind: kindValidator,
-	target: lemmaTargetValidator,
-});
-
-const lemmaRouteNoteValidator = v.object({
-	kind: v.literal("Lemma"),
-	target: lemmaTargetValidator,
-	presented: presentedLemmaValidator,
-	/** A VERB's participial adjectives (ADR 0036); only the first page loads them. */
-	participialAdjectives: v.array(participialAdjectiveValidator),
-	/** The stored words built on this Lemma (ADR 0050); only the first page loads them. */
-	formations: formationsValidator,
-	guides: v.optional(v.array(projectedGuideCueValidator)),
-	connections: v.object({
-		surfaces: v.array(surfaceRouteConnectionValidator),
-		readings: v.array(
-			v.object({
-				readingId: v.id("readings"),
-				/** A Foreign Reading has none (ADR 0045). */
-				emojiDescription: v.optional(v.string()),
-				/** The Reading's Reflexive Slot, for its Citation (ADR 0052). */
-				reflexive: reflexiveSlotValidator,
-				/** The Reading's Expletive Slot, for its Citation (`es geben`, `(es) fehlen`). */
-				expletive: v.optional(expletiveSlotValidator),
-				target: readingTargetValidator,
-			}),
-		),
-		sameWrittenForm: v.array(lemmaRouteConnectionValidator),
-		continueCursor: v.string(),
-		isDone: v.boolean(),
-	}),
-});
-
-export const routeNoteValidator = v.union(
-	attestationRouteNoteValidator,
-	surfaceRouteNoteValidator,
-	lemmaRouteNoteValidator,
-);
 
 type RouteNoteTarget =
 	| {
@@ -293,14 +144,38 @@ async function loadAttestationRouteNote(
 		loadVisitorExplanationLanguage(ctx, visitorId),
 	]);
 	if (!source) return null;
-	const guideField = await loadAttestationGuideField(ctx, {
-		language,
-		explanationLanguage,
-		readingEmojiDescription: occurrence.reading.emojiDescription,
-		presented,
-		valency,
-		visitorId,
-	});
+	const [guideField, concepts] = await Promise.all([
+		loadAttestationGuideField(ctx, {
+			language,
+			explanationLanguage,
+			readingEmojiDescription: occurrence.reading.emojiDescription,
+			presented,
+			valency,
+			visitorId,
+		}),
+		loadConceptChipsForInput(
+			ctx,
+			{
+				language,
+				family: presented.surface.lemma.family,
+				kind: presented.surface.lemma.kind,
+				canonicalForm: presented.surface.lemma.canonicalForm,
+				surface: {
+					normalizedSurface: presented.surface.normalizedSurface,
+					spelling: presented.surface.spelling,
+				},
+				coreFeatures: presented.surface.lemma.coreFeatures,
+				inflectionalFeatures: presented.surface.inflectionalFeatures,
+				attestation: {
+					members: presented.members,
+					fusions: presented.fusions,
+					auxiliaryEvidence: presented.auxiliaryEvidence,
+				},
+				...(valency ? { valency } : {}),
+			},
+			explanationLanguage,
+		),
+	]);
 	return {
 		kind: "Attestation" as const,
 		target: {
@@ -317,6 +192,7 @@ async function loadAttestationRouteNote(
 		...(expletiveDrillDown ? { expletiveDrillDown } : {}),
 		...(auxiliaryDrillDowns.length > 0 ? { auxiliaryDrillDowns } : {}),
 		...guideField,
+		...(concepts.length > 0 ? { concepts } : {}),
 		reading: {
 			emojiDescription: occurrence.reading.emojiDescription,
 			reflexive: reflexiveSlotOf(
@@ -442,16 +318,81 @@ async function loadSurfaceRouteNote(
 					(item) => item.analysisKey === activeAnalysisKey,
 				)
 			: undefined) ?? sortedAnalyses[0];
-	const guideField = await loadSurfaceGuideField(ctx, {
-		language,
-		primaryPresented: primaryAnalysis?.presented,
-		activeReading,
+	const explanationLanguage = await loadVisitorExplanationLanguage(
+		ctx,
 		visitorId,
-	});
+	);
+	const [
+		guideField,
+		analysesWithConcepts,
+		anchorStrip,
+		surfaceSourceContexts,
+	] = await Promise.all([
+		loadSurfaceGuideField(ctx, {
+			language,
+			primaryPresented: primaryAnalysis?.presented,
+			activeReading,
+			visitorId,
+		}),
+		Promise.all(
+			sortedAnalyses.map(async (analysis) => {
+				const concepts = await loadConceptChipsForInput(
+					ctx,
+					{
+						language,
+						family: analysis.presented.lemma.family,
+						kind: analysis.presented.lemma.kind,
+						canonicalForm: analysis.presented.lemma.canonicalForm,
+						surface: {
+							normalizedSurface:
+								analysis.presented.normalizedSurface,
+							spelling: analysis.presented.spelling,
+						},
+						coreFeatures: analysis.presented.lemma.coreFeatures,
+						inflectionalFeatures:
+							analysis.presented.inflectionalFeatures,
+						...(activeReading &&
+						activeReading.lemmaId === analysis.lemmaId &&
+						activeReading.valency
+							? { valency: activeReading.valency }
+							: {}),
+					},
+					explanationLanguage,
+				);
+				return {
+					...analysis,
+					...(concepts.length > 0 ? { concepts } : {}),
+				};
+			}),
+		),
+		primaryAnalysis
+			? loadSurfaceAnchorStrip(ctx, {
+					language,
+					kind: primaryAnalysis.presented.lemma.kind,
+					canonicalForm:
+						primaryAnalysis.presented.lemma.canonicalForm,
+					normalizedSurface:
+						primaryAnalysis.presented.normalizedSurface,
+					lemmaId: primaryAnalysis.lemmaId,
+					visitorId,
+				})
+			: Promise.resolve(null),
+		contextCursor === undefined
+			? loadSurfaceSourceContexts(
+					ctx,
+					sortedAnalyses.map((item) => item.surfaceId),
+					visitorId,
+				)
+			: Promise.resolve([]),
+	]);
 	return {
 		kind: "Surface" as const,
 		target: { kind: "Surface" as const, language, normalizedSurface },
-		analyses: sortedAnalyses,
+		analyses: analysesWithConcepts,
+		...(anchorStrip ? { anchorStrip } : {}),
+		...(surfaceSourceContexts.length > 0
+			? { sourceContexts: surfaceSourceContexts }
+			: {}),
 		activeReading,
 		continueCursor: page.continueCursor,
 		isDone: page.isDone,

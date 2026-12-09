@@ -128,7 +128,7 @@ export async function insertReading(t: TestConvexDb, readingKey: string) {
 			readingId,
 			realizationCoverage: "Full",
 		});
-		return { lemmaId, readingId, readingKey, attestationId };
+		return { lemmaId, readingId, surfaceId, readingKey, attestationId };
 	});
 }
 
@@ -473,6 +473,47 @@ export const visitorOwnedRows: Record<
 				updatedAt: 1,
 			}),
 		]),
+	conceptAnnotations: (t, visitorId) =>
+		t.run(async (ctx) => [
+			await ctx.db.insert("conceptAnnotations", {
+				visitorId,
+				guideId: "de/case-acc",
+				text: "concept note",
+				updatedAt: 1,
+			}),
+		]),
+	visitorEncounterFacets: (t, visitorId, reading, sentenceId) =>
+		t.run(async (ctx) => {
+			const sentence = await ctx.db.get(sentenceId);
+			if (!sentence) throw new Error("The seeded Sentence is gone.");
+			const encounters = await ctx.db
+				.query("visitorEncounters")
+				.withIndex(
+					"by_visitor_id_and_sentence_id_and_segment_id",
+					(q) => q.eq("visitorId", visitorId),
+				)
+				.take(1);
+			const encounter = encounters[0];
+			if (!encounter) {
+				throw new Error("Expected a seeded Visitor Encounter.");
+			}
+			return [
+				await ctx.db.insert("visitorEncounterFacets", {
+					visitorId,
+					language: "de",
+					facetKey: "de:case:acc",
+					salient: true,
+					encounteredAt: 1,
+					encounterId: encounter._id,
+					attestationId: reading.attestationId,
+					sentenceId,
+					scrollId: sentence.scrollId,
+					readingId: reading.readingId,
+					readingKey: reading.readingKey,
+					surfaceId: reading.surfaceId,
+				}),
+			];
+		}),
 	readingLanguageLayouts: (t, visitorId) =>
 		t.run(async (ctx) => [
 			await ctx.db.insert("readingLanguageLayouts", {
