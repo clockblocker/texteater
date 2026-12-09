@@ -8,8 +8,10 @@ import {
 	type AuthoredGrammaticalComponent,
 	closedRouteKey,
 	formatFusionFallback,
+	formatShorthandFormula,
 	grammaticalComponentKey,
 	normalizeFusionForm,
+	normalizeShorthandForm,
 } from "../../shared/authored-catalog";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
@@ -92,6 +94,24 @@ export function convexAuthoredCatalogPort(ctx: ReadCtx): AuthoredCatalogPort {
 			return match
 				? match.oneLiner
 				: formatFusionFallback(language, fusion);
+		},
+
+		async shorthandExpansion(language, text) {
+			const normalized = normalizeShorthandForm(language, text);
+			if (normalized.length === 0) return null;
+			const row = await ctx.db
+				.query("authoredCatalogShorthands")
+				.withIndex("by_language_form", (q) =>
+					q.eq("language", language).eq("normalizedForm", normalized),
+				)
+				.unique();
+			if (!row) return null;
+			return {
+				kind: row.kind,
+				form: row.form,
+				expansions: row.expansions,
+				formula: formatShorthandFormula(row.form, row.expansions),
+			};
 		},
 
 		async closedRoute(route) {

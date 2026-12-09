@@ -39,12 +39,15 @@ export type SpokenCitationLemma = {
 	readonly coreFeatures: unknown;
 };
 
-const REFLEXIVE_PRONOUNS = Object.values(SHARED_LANGUAGE_ADAPTERS).flatMap(
-	(adapter) => (adapter.reflexivePronoun ? [adapter.reflexivePronoun] : []),
+const OPTIONAL_SLOT_PRONOUNS = Object.values(SHARED_LANGUAGE_ADAPTERS).flatMap(
+	(adapter) => [
+		...(adapter.reflexivePronoun ? [adapter.reflexivePronoun] : []),
+		...(adapter.expletivePronoun ? [adapter.expletivePronoun] : []),
+	],
 );
 
 const OPTIONAL_REFLEXIVE_PARENS = new RegExp(
-	`\\(\\s*(${REFLEXIVE_PRONOUNS.join("|")})\\s*\\)`,
+	`\\(\\s*(${OPTIONAL_SLOT_PRONOUNS.join("|")})\\s*\\)`,
 	"gi",
 );
 

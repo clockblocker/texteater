@@ -59,6 +59,13 @@ const presentedFusionValidator = v.object({
 	oneLiner: v.union(v.null(), v.string()),
 });
 
+const presentedShorthandValidator = v.object({
+	kind: v.union(v.literal("Clitic"), v.literal("Abbreviation")),
+	form: v.string(),
+	expansions: v.array(v.string()),
+	formula: v.string(),
+});
+
 export const presentedAttestationValidator = v.object({
 	members: v.array(attestationMemberValidator),
 	/** Members realizing a valency marker, such as a governed preposition. */
@@ -66,6 +73,10 @@ export const presentedAttestationValidator = v.object({
 	realizationCoverage: realizationCoverageValidator,
 	surface: presentedSurfaceValidator,
 	fusions: v.array(presentedFusionValidator),
+	/** Attested subject expletive member (`es` / `'s`), when present on the occurrence. */
+	expletiveEvidence: v.optional(attestationMemberValidator),
+	/** Structural expansions of any `Shorthand` members (`'ne = eine`, `z.B. = zum Beispiel`). */
+	shorthands: v.optional(v.array(presentedShorthandValidator)),
 });
 
 function presentParsedLemma(
@@ -113,38 +124,99 @@ export function presentSurface(
 	return presentParsedSurface(parseUnitAs(value, "Surface"));
 }
 
-type FusionOneLinerPort = Pick<AuthoredCatalogPort, "fusionOneLiner">;
+type PresentedAttestationCatalogPort = Pick<
+	AuthoredCatalogPort,
+	"fusionOneLiner"
+> &
+	Partial<Pick<AuthoredCatalogPort, "shorthandExpansion">>;
+
+function cloneAttestationMember(
+	member: Dumling.Attestation["members"][number],
+): Infer<typeof attestationMemberValidator> {
+	return member.orthography === "Fused"
+		? {
+				attested: member.attested,
+				orthography: member.orthography,
+				fusion: cloneFusion(member.fusion),
+				component: member.component,
+			}
+		: {
+				attested: member.attested,
+				orthography: member.orthography,
+			};
+}
 
 export async function presentParsedAttestation(
 	attestation: Dumling.Attestation,
-	catalog: FusionOneLinerPort,
+	catalog: PresentedAttestationCatalogPort,
 ): Promise<Infer<typeof presentedAttestationValidator>> {
+	const rawExpletive =
+		"expletiveEvidence" in attestation
+			? attestation.expletiveEvidence
+			: null;
+	const expletiveEvidence =
+		rawExpletive !== null && rawExpletive !== undefined
+			? cloneAttestationMember(rawExpletive)
+			: undefined;
+	const [fusions, shorthands] = await Promise.all([
+		reachedFusions(attestation, catalog),
+		reachedShorthands(attestation, catalog),
+	]);
 	return {
-		members: attestation.members.map((member) =>
-			member.orthography === "Fused"
-				? {
-						attested: member.attested,
-						orthography: member.orthography,
-						fusion: cloneFusion(member.fusion),
-						component: member.component,
-					}
-				: {
-						attested: member.attested,
-						orthography: member.orthography,
-					},
-		),
+		members: attestation.members.map(cloneAttestationMember),
 		valencyMembers: attestationValencyMembers(attestation),
 		realizationCoverage: attestation.realizationCoverage,
 		surface: presentParsedSurface(attestation.surface),
-		fusions: await reachedFusions(attestation, catalog),
+		fusions,
+		...(expletiveEvidence !== undefined ? { expletiveEvidence } : {}),
+		...(shorthands.length > 0 ? { shorthands } : {}),
 	};
 }
 
 export async function presentAttestation(
 	value: unknown,
-	catalog: FusionOneLinerPort,
+	catalog: PresentedAttestationCatalogPort,
 ): Promise<Infer<typeof presentedAttestationValidator>> {
 	return presentParsedAttestation(parseUnitAs(value, "Attestation"), catalog);
+}
+
+async function reachedShorthands(
+	attestation: {
+		readonly members: readonly {
+			readonly attested: string;
+			readonly orthography: string;
+		}[];
+		readonly surface: { readonly language: string };
+	},
+	catalog: PresentedAttestationCatalogPort,
+): Promise<Infer<typeof presentedShorthandValidator>[]> {
+	if (!catalog.shorthandExpansion) return [];
+	const seen = new Set<string>();
+	const shorthandTexts: string[] = [];
+	for (const member of attestation.members) {
+		if (member.orthography !== "Shorthand") continue;
+		if (seen.has(member.attested)) continue;
+		seen.add(member.attested);
+		shorthandTexts.push(member.attested);
+	}
+	if (shorthandTexts.length === 0) return [];
+	const resolved = await Promise.all(
+		shorthandTexts.map((text) =>
+			catalog.shorthandExpansion?.(attestation.surface.language, text),
+		),
+	);
+	return resolved.flatMap((entry) =>
+		entry
+			? [
+					{
+						kind: entry.kind,
+						form: entry.form,
+						expansions: [...entry.expansions],
+						formula: entry.formula,
+					},
+				]
+			: [],
+	);
 }
 
 type Fusion = Infer<typeof fusionValidator>;
@@ -179,7 +251,7 @@ async function reachedFusions(
 		readonly articleEvidence?: unknown;
 		readonly surface: { readonly language: string };
 	},
-	catalog: FusionOneLinerPort,
+	catalog: PresentedAttestationCatalogPort,
 ): Promise<Infer<typeof presentedFusionValidator>[]> {
 	const evidence = attestation.articleEvidence as
 		| { kind: "Hidden"; fusion: Fusion; component: number }

@@ -7,6 +7,7 @@ import {
 	authoredCatalogDataTableNames,
 	authoredCatalogFusionRowValidator,
 	authoredCatalogReadingRowValidator,
+	authoredCatalogShorthandRowValidator,
 } from "./model/tables/authoredCatalog";
 
 const CLEAR_BATCH_SIZE = 250;
@@ -68,6 +69,19 @@ export const insertFusionsBatch = internalMutation({
 	handler: async (ctx, { rows }) => {
 		await Promise.all(
 			rows.map((row) => ctx.db.insert("authoredCatalogFusions", row)),
+		);
+		return null;
+	},
+});
+
+export const insertShorthandsBatch = internalMutation({
+	args: {
+		rows: v.array(authoredCatalogShorthandRowValidator),
+	},
+	returns: v.null(),
+	handler: async (ctx, { rows }) => {
+		await Promise.all(
+			rows.map((row) => ctx.db.insert("authoredCatalogShorthands", row)),
 		);
 		return null;
 	},

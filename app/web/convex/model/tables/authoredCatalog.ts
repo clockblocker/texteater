@@ -18,6 +18,14 @@ export const authoredCatalogFusionRowValidator = v.object({
 	oneLiner: v.string(),
 });
 
+export const authoredCatalogShorthandRowValidator = v.object({
+	language: v.string(),
+	normalizedForm: v.string(),
+	form: v.string(),
+	kind: v.union(v.literal("Clitic"), v.literal("Abbreviation")),
+	expansions: v.array(v.string()),
+});
+
 export const authoredCatalogComponentRowValidator = v.object({
 	componentKey: v.string(),
 	language: v.string(),
@@ -70,6 +78,10 @@ export const authoredCatalogTables = {
 		authoredCatalogFusionRowValidator,
 	).index("by_language_form", ["language", "form"]),
 
+	authoredCatalogShorthands: defineTable(
+		authoredCatalogShorthandRowValidator,
+	).index("by_language_form", ["language", "normalizedForm"]),
+
 	authoredCatalogComponents: defineTable(
 		authoredCatalogComponentRowValidator,
 	).index("by_component_key", ["componentKey"]),
@@ -85,6 +97,7 @@ export const authoredCatalogTables = {
 export const authoredCatalogDataTableNames = [
 	"authoredCatalogReadings",
 	"authoredCatalogFusions",
+	"authoredCatalogShorthands",
 	"authoredCatalogComponents",
 	"authoredCatalogAlternatives",
 ] as const;

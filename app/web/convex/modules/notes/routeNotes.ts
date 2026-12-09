@@ -1,4 +1,11 @@
 import { v } from "convex/values";
+import type * as Dumling from "dumling/types";
+import { readingIdentityKey } from "../../../server/linguisticIdentity";
+import {
+	type AuthoredCatalogPort,
+	grammaticalComponentKey,
+} from "../../../shared/authored-catalog";
+import { SUBJECT_EXPLETIVE_ES_COMPONENT_KEY } from "../../../shared/languages/de";
 import { reflexiveSlotOf } from "../../../shared/reflexive-slot";
 import {
 	isSupportedTargetLanguage,
@@ -12,6 +19,7 @@ import {
 	kindValidator,
 	supportedTargetLanguageValidator,
 } from "../../model/coreValidators";
+import { findAccumulatedKnowledge } from "../../model/knowledgeCoverage";
 import {
 	lemmaValue,
 	loadOccurrenceAttestation,
@@ -32,8 +40,16 @@ import {
 	encodePhasedCursor,
 	parsePhasedCursor,
 } from "./noteHelpers";
+import {
+	expletiveSlotValidator,
+	loadExpletiveSlot,
+	storedValencyPatterns,
+} from "./readingExpletive";
 import { loadReadingFrame, readingFrameValidator } from "./readingFrame";
-import { loadReflexiveSlot, reflexiveSlotValidator } from "./readingReflexive";
+import {
+	reflexiveSlotValidator,
+	storedReflexiveSlot,
+} from "./readingReflexive";
 import {
 	loadParticipialAdjectives,
 	participialAdjectiveValidator,
@@ -68,17 +84,26 @@ const readingTargetValidator = v.object({
 	readingId: v.id("readings"),
 });
 
+const grammaticalDrillDownValidator = v.object({
+	canonicalForm: v.string(),
+	emojiDescription: v.string(),
+	target: readingTargetValidator,
+});
+
 const attestationRouteNoteValidator = v.object({
 	kind: v.literal("Attestation"),
 	target: attestationTargetValidator,
 	source: v.object(occurrenceSourceFields),
 	presented: presentedAttestationValidator,
 	surfaceTarget: surfaceTargetValidator,
+	expletiveDrillDown: v.optional(grammaticalDrillDownValidator),
 	reading: v.object({
 		/** A Foreign Reading has none (ADR 0045). */
 		emojiDescription: v.optional(v.string()),
 		/** The Reading's Reflexive Slot, for its Citation (ADR 0052). */
 		reflexive: reflexiveSlotValidator,
+		/** The Reading's Expletive Slot, for its Citation (`es geben`, `(es) fehlen`). */
+		expletive: v.optional(expletiveSlotValidator),
 		/** The Reading's Valency Frame, for its Surface's slotted line (#1293). */
 		valency: readingFrameValidator,
 		target: readingTargetValidator,
@@ -149,6 +174,8 @@ const lemmaRouteNoteValidator = v.object({
 				emojiDescription: v.optional(v.string()),
 				/** The Reading's Reflexive Slot, for its Citation (ADR 0052). */
 				reflexive: reflexiveSlotValidator,
+				/** The Reading's Expletive Slot, for its Citation (`es geben`, `(es) fehlen`). */
+				expletive: v.optional(expletiveSlotValidator),
 				target: readingTargetValidator,
 			}),
 		),
@@ -220,22 +247,34 @@ async function loadAttestationRouteNote(
 		loadReadingFrame(ctx, occurrence.reading.readingKey),
 	]);
 	if (!scroll) return null;
-	const [source, presented] = await Promise.all([
-		projectOccurrenceSource(
-			ctx,
-			{
-				attestationId: occurrence.attestation._id,
-				sentence: occurrence.sentence,
-				scroll,
-				memberSegmentIndices: occurrence.memberSegmentIndices,
-			},
-			visitorId,
-		),
-		presentParsedAttestation(
-			occurrence.publicAttestation,
-			convexAuthoredCatalogPort(ctx),
-		),
-	]);
+	const catalog = convexAuthoredCatalogPort(ctx);
+	const [source, presented, expletive, expletiveDrillDown] =
+		await Promise.all([
+			projectOccurrenceSource(
+				ctx,
+				{
+					attestationId: occurrence.attestation._id,
+					sentence: occurrence.sentence,
+					scroll,
+					memberSegmentIndices: occurrence.memberSegmentIndices,
+				},
+				visitorId,
+			),
+			presentParsedAttestation(occurrence.publicAttestation, catalog),
+			loadExpletiveSlot(ctx, {
+				readingId: occurrence.reading._id,
+				lemmaId: occurrence.lemma._id,
+				language,
+				kind: occurrence.lemma.kind,
+				canonicalForm: occurrence.lemma.canonicalForm,
+				valency,
+			}),
+			loadExpletiveDrillDown(
+				ctx,
+				occurrence.publicAttestation.surface,
+				catalog,
+			),
+		]);
 	if (!source) return null;
 	return {
 		kind: "Attestation" as const,
@@ -250,6 +289,7 @@ async function loadAttestationRouteNote(
 			language,
 			normalizedSurface: occurrence.surface.normalizedSurface,
 		},
+		...(expletiveDrillDown ? { expletiveDrillDown } : {}),
 		reading: {
 			emojiDescription: occurrence.reading.emojiDescription,
 			reflexive: reflexiveSlotOf(
@@ -257,11 +297,41 @@ async function loadAttestationRouteNote(
 				occurrence.reading.emojiDescription,
 				language,
 			),
+			expletive,
 			valency,
 			target: {
 				kind: "Reading" as const,
 				readingId: occurrence.reading._id,
 			},
+		},
+	};
+}
+
+async function loadExpletiveDrillDown(
+	ctx: QueryCtx,
+	surface: Dumling.Surface,
+	catalog: AuthoredCatalogPort,
+) {
+	if (
+		grammaticalComponentKey(surface) !== SUBJECT_EXPLETIVE_ES_COMPONENT_KEY
+	) {
+		return undefined;
+	}
+	const derived = await catalog.deriveGrammaticalComponent(surface);
+	if (derived?.reading.lemma.kind !== "PRON") return undefined;
+	const readingKey = readingIdentityKey(derived.reading);
+	const stored = await ctx.db
+		.query("readings")
+		.withIndex("by_reading_key", (q) => q.eq("readingKey", readingKey))
+		.unique();
+	if (!stored) return undefined;
+	return {
+		canonicalForm: derived.reading.lemma.canonicalForm,
+		emojiDescription:
+			stored.emojiDescription ?? derived.reading.emojiDescription,
+		target: {
+			kind: "Reading" as const,
+			readingId: stored._id,
 		},
 	};
 }
@@ -502,20 +572,39 @@ async function loadLemmaRouteNote(
 			participialAdjectivesPromise,
 			formationsPromise,
 			Promise.all(
-				readings.map(async (reading) => ({
-					readingId: reading._id,
-					emojiDescription: reading.emojiDescription,
-					reflexive: await loadReflexiveSlot(
+				readings.map(async (reading) => {
+					const accumulated = await findAccumulatedKnowledge(
 						ctx,
 						reading.readingKey,
-						lemma.language,
-						reading.emojiDescription,
-					),
-					target: {
-						kind: "Reading" as const,
+					);
+					const [reflexive, expletive] = [
+						storedReflexiveSlot(
+							accumulated?.knowledge,
+							lemma.language,
+							reading.emojiDescription,
+						),
+						await loadExpletiveSlot(ctx, {
+							readingId: reading._id,
+							lemmaId: lemma._id,
+							language: lemma.language,
+							kind: lemma.kind,
+							canonicalForm: lemma.canonicalForm,
+							valency: storedValencyPatterns(
+								accumulated?.knowledge,
+							),
+						}),
+					];
+					return {
 						readingId: reading._id,
-					},
-				})),
+						emojiDescription: reading.emojiDescription,
+						reflexive,
+						expletive,
+						target: {
+							kind: "Reading" as const,
+							readingId: reading._id,
+						},
+					};
+				}),
 			),
 		]);
 

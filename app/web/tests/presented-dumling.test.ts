@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { germanFusions } from "dumcorpus/inventories";
+import { presentAttestation } from "../convex/model/presentedDumling";
 import { inMemoryAuthoredCatalogPort } from "../server/inMemoryAuthoredCatalog";
 
 const catalog = inMemoryAuthoredCatalogPort();
@@ -73,4 +74,89 @@ test("every closed fusion entry is found by its own form and components", async 
 				})),
 			}),
 		).toBe(entry.oneLiner);
+});
+
+test("presentAttestation projects expletiveEvidence when present and structural shorthands", async () => {
+	const esGab = {
+		unitKind: "Attestation",
+		members: [
+			{ attested: "Es", orthography: "Standard" },
+			{ attested: "gab", orthography: "Standard" },
+		],
+		realizationCoverage: "Full",
+		expletiveEvidence: { attested: "Es", orthography: "Standard" },
+		valencyEvidence: [],
+		surface: {
+			unitKind: "Surface",
+			language: "de",
+			lemma: {
+				unitKind: "Lemma",
+				language: "de",
+				family: "Lexeme",
+				kind: "VERB",
+				canonicalForm: "geben",
+				coreFeatures: { hasSepPrefix: null },
+			},
+			normalizedSurface: "es gab",
+			spelling: { kind: "Canonical" },
+			surfaceFeatures: null,
+			inflectionalFeatures: {
+				verbForm: "Fin",
+				mood: "Ind",
+				tense: "Past",
+				person: "3",
+				number: "Sing",
+				perfect: null,
+				future: null,
+				voice: null,
+				passive: null,
+				expletive: "Subject",
+			},
+		},
+	};
+	const presented = await presentAttestation(esGab, catalog);
+	expect(presented.expletiveEvidence).toEqual({
+		attested: "Es",
+		orthography: "Standard",
+	});
+	expect(presented.shorthands).toBeUndefined();
+
+	const withShorthand = {
+		unitKind: "Attestation",
+		members: [{ attested: "'ne", orthography: "Shorthand" }],
+		realizationCoverage: "Full",
+		surface: {
+			unitKind: "Surface",
+			language: "de",
+			lemma: {
+				unitKind: "Lemma",
+				language: "de",
+				family: "Lexeme",
+				kind: "DET",
+				canonicalForm: "eine",
+				coreFeatures: {
+					case: "Acc",
+					gender: "Fem",
+					number: "Sing",
+					person: null,
+					polite: null,
+					pronType: "Art",
+					poss: null,
+				},
+			},
+			normalizedSurface: "eine",
+			spelling: { kind: "Canonical" },
+			surfaceFeatures: null,
+			inflectionalFeatures: null,
+		},
+	};
+	const presentedShorthand = await presentAttestation(withShorthand, catalog);
+	expect(presentedShorthand.shorthands).toEqual([
+		{
+			kind: "Clitic",
+			form: "'ne",
+			expansions: ["eine"],
+			formula: "'ne = eine",
+		},
+	]);
 });

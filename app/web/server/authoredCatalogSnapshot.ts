@@ -5,15 +5,21 @@ import {
 	authoredMembers,
 	closedRoute,
 	deriveGrammaticalComponent,
+	dutchAbbreviations,
+	dutchClitics,
 	dutchFusions,
+	germanAbbreviations,
+	germanClitics,
 	germanFusions,
 	selectGrammaticalAlternatives,
 } from "dumcorpus/inventories";
 import type * as Dumling from "dumling/types";
 import {
 	type AuthoredGrammaticalAlternative,
+	type AuthoredShorthandKind,
 	closedRouteKey,
 	normalizeFusionForm,
+	normalizeShorthandForm,
 } from "../shared/authored-catalog";
 import {
 	definiteArticleComponentKey,
@@ -51,11 +57,20 @@ type AuthoredCatalogAlternativeRow = {
 	readonly alternatives: readonly AuthoredGrammaticalAlternative[];
 };
 
+type AuthoredCatalogShorthandRow = {
+	readonly language: string;
+	readonly normalizedForm: string;
+	readonly form: string;
+	readonly kind: AuthoredShorthandKind;
+	readonly expansions: readonly string[];
+};
+
 export type AuthoredCatalogSnapshot = {
 	readonly contentHash: string;
 	readonly closedRoutes: readonly string[];
 	readonly readings: readonly AuthoredCatalogReadingRow[];
 	readonly fusions: readonly AuthoredCatalogFusionRow[];
+	readonly shorthands: readonly AuthoredCatalogShorthandRow[];
 	readonly components: readonly AuthoredCatalogComponentRow[];
 	readonly alternatives: readonly AuthoredCatalogAlternativeRow[];
 };
@@ -270,6 +285,50 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 		})),
 	];
 
+	const shorthandByKey = new Map<string, AuthoredCatalogShorthandRow>();
+	const addShorthand = (
+		language: string,
+		form: string,
+		kind: AuthoredShorthandKind,
+		surface: string | readonly string[],
+	) => {
+		const normalizedForm = normalizeShorthandForm(language, form);
+		const key = `${language}:${normalizedForm}`;
+		if (shorthandByKey.has(key)) return;
+		shorthandByKey.set(key, {
+			language,
+			normalizedForm,
+			form,
+			kind,
+			expansions: typeof surface === "string" ? [surface] : [...surface],
+		});
+	};
+	for (const entry of germanClitics) {
+		addShorthand("de", entry.clitic, "Clitic", entry.surface);
+	}
+	for (const entry of germanAbbreviations) {
+		addShorthand("de", entry.text, "Abbreviation", entry.surface);
+		if (entry.dotOptional && entry.text.endsWith(".")) {
+			addShorthand(
+				"de",
+				entry.text.slice(0, -1),
+				"Abbreviation",
+				entry.surface,
+			);
+		}
+	}
+	for (const [clitic, surfaces] of Object.entries(dutchClitics)) {
+		addShorthand("nl", clitic, "Clitic", surfaces);
+	}
+	for (const [abbr, expansion] of Object.entries(dutchAbbreviations)) {
+		addShorthand("nl", abbr, "Abbreviation", expansion);
+	}
+	const shorthands = [...shorthandByKey.values()].sort((a, b) =>
+		`${a.language}:${a.normalizedForm}`.localeCompare(
+			`${b.language}:${b.normalizedForm}`,
+		),
+	);
+
 	const closedRoutes = [...closedRouteSet].sort();
 	const components = [...componentByKey.values()].sort((a, b) =>
 		a.componentKey.localeCompare(b.componentKey),
@@ -278,6 +337,7 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 		closedRoutes,
 		readings,
 		fusions,
+		shorthands,
 		components,
 		alternatives,
 	};

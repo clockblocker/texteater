@@ -22,6 +22,7 @@ type SyncAuthoredCatalogResult = {
 	readonly counts: {
 		readonly readings: number;
 		readonly fusions: number;
+		readonly shorthands: number;
 		readonly components: number;
 		readonly alternatives: number;
 	};
@@ -41,6 +42,7 @@ export const syncAuthoredCatalog = internalAction({
 		counts: v.object({
 			readings: v.number(),
 			fusions: v.number(),
+			shorthands: v.number(),
 			components: v.number(),
 			alternatives: v.number(),
 		}),
@@ -50,6 +52,7 @@ export const syncAuthoredCatalog = internalAction({
 		const counts = {
 			readings: snapshot.readings.length,
 			fusions: snapshot.fusions.length,
+			shorthands: snapshot.shorthands.length,
 			components: snapshot.components.length,
 			alternatives: snapshot.alternatives.length,
 		};
@@ -99,6 +102,17 @@ export const syncAuthoredCatalog = internalAction({
 					rows: batch.map((row) => ({
 						...row,
 						components: [...row.components],
+					})),
+				},
+			);
+		}
+		for (const batch of chunks(snapshot.shorthands, INSERT_BATCH_SIZE)) {
+			await ctx.runMutation(
+				internal.authoredCatalogMutations.insertShorthandsBatch,
+				{
+					rows: batch.map((row) => ({
+						...row,
+						expansions: [...row.expansions],
 					})),
 				},
 			);

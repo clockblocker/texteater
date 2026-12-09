@@ -112,6 +112,15 @@ export function germanValencyPatternLine(
 		({ complement }) => complement.kind === "Placeholder",
 	);
 
+	const hasNom = pattern.some(
+		(item) => item.kind === "Case" && item.governedCase === "Nom",
+	);
+	const expletive: ValencyLinePart | null =
+		lemma.kind === "VERB" &&
+		fixed[0]?.toLocaleLowerCase("de") !== "es" &&
+		!hasNom
+			? { part: "Expletive", text: "es" }
+			: null;
 	const sich = reflexive ? reflexivePart(reflexive, style) : null;
 	const governor = reflexive?.preposition ?? null;
 	const governed = inFixed(governor);
@@ -121,6 +130,7 @@ export function germanValencyPatternLine(
 		...fixedInserts,
 	]);
 	const complements: ValencyLinePart[] = [
+		...(expletive ? [expletive] : []),
 		...fixedPart(lead),
 		...(sich && !governed ? [sich] : []),
 		...caseComplements,

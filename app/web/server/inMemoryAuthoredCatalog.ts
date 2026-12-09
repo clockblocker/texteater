@@ -3,8 +3,10 @@ import {
 	type AuthoredGrammaticalComponent,
 	closedRouteKey,
 	formatFusionFallback,
+	formatShorthandFormula,
 	grammaticalComponentKey,
 	normalizeFusionForm,
+	normalizeShorthandForm,
 } from "../shared/authored-catalog";
 import { buildAuthoredCatalogSnapshot } from "./authoredCatalogSnapshot";
 import { lemmaIdentityKey, readingIdentityKey } from "./linguisticIdentity";
@@ -26,6 +28,11 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 		if (bucket) bucket.push(row);
 		else fusionsByKey.set(key, [row]);
 	}
+	const shorthandsByKey = new Map(
+		snapshot.shorthands.map(
+			(row) => [`${row.language}:${row.normalizedForm}`, row] as const,
+		),
+	);
 	const componentsByKey = new Map(
 		snapshot.components.map((row) => [row.componentKey, row] as const),
 	);
@@ -69,6 +76,18 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 			return match
 				? match.oneLiner
 				: formatFusionFallback(language, fusion);
+		},
+		async shorthandExpansion(language, text) {
+			const normalized = normalizeShorthandForm(language, text);
+			if (normalized.length === 0) return null;
+			const row = shorthandsByKey.get(`${language}:${normalized}`);
+			if (!row) return null;
+			return {
+				kind: row.kind,
+				form: row.form,
+				expansions: row.expansions,
+				formula: formatShorthandFormula(row.form, row.expansions),
+			};
 		},
 		async closedRoute(route) {
 			return closedRoutes.has(closedRouteKey(route));

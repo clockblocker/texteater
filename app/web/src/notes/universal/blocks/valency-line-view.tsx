@@ -28,6 +28,15 @@ function renderPart(part: ValencyLinePart): ReactNode {
 			) : (
 				part.text
 			);
+		case "Expletive":
+			return (
+				<span
+					data-slot="valency-expletive"
+					className="font-normal text-ink-soft"
+				>
+					{part.text}
+				</span>
+			);
 		case "Reflexive":
 			return (
 				<>

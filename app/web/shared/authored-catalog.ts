@@ -19,6 +19,16 @@ export type AuthoredFusionInput = {
 	}[];
 };
 
+export type AuthoredShorthandKind = "Clitic" | "Abbreviation";
+
+/** Compact Layer-1 structural expansion for a clitic or abbreviation (`'ne = eine`, `z.B. = zum Beispiel`). */
+export type AuthoredShorthandExpansion = {
+	readonly kind: AuthoredShorthandKind;
+	readonly form: string;
+	readonly expansions: readonly string[];
+	readonly formula: string;
+};
+
 export type AuthoredGrammaticalComponent = {
 	readonly surface: Dumling.Surface<"de", "Lexeme", "DET" | "PRON">;
 	readonly reading: Dumling.Reading<"de", "Lexeme", "DET" | "PRON">;
@@ -52,6 +62,10 @@ export type AuthoredCatalogPort = {
 		language: string,
 		fusion: AuthoredFusionInput,
 	): Promise<string | null>;
+	shorthandExpansion(
+		language: string,
+		text: string,
+	): Promise<AuthoredShorthandExpansion | null>;
 	closedRoute(route: {
 		readonly language: string;
 		readonly family: string;
@@ -109,4 +123,18 @@ export function grammaticalComponentKey(
 			surface,
 		) ?? null
 	);
+}
+
+export function normalizeShorthandForm(language: string, text: string): string {
+	return text
+		.trim()
+		.replace(/[’‘´`]/gu, "'")
+		.toLocaleLowerCase(language);
+}
+
+export function formatShorthandFormula(
+	form: string,
+	expansions: readonly string[],
+): string {
+	return `${form} = ${expansions.join(" / ")}`;
 }

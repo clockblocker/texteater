@@ -57,6 +57,7 @@ describe("AuthoredCatalogPort & idempotent Convex sync (#1385)", () => {
 		expect(first.synced).toBe(true);
 		expect(first.counts.readings).toBeGreaterThan(500);
 		expect(first.counts.fusions).toBeGreaterThan(30);
+		expect(first.counts.shorthands).toBeGreaterThan(30);
 		expect(first.counts.components).toBeGreaterThan(10);
 		expect(first.counts.alternatives).toBeGreaterThan(30);
 
@@ -184,5 +185,27 @@ describe("AuthoredCatalogPort & idempotent Convex sync (#1385)", () => {
 		expect(dbAlts.length).toBeGreaterThan(0);
 		expect(dbAltSummaries).toEqual(memAltSummaries);
 		expect(dbAltSummaries.length).toBe(dbAlts.length);
+
+		const shorthandChecks = [
+			["de", "'ne", "'ne = eine"],
+			["de", "’ne", "'ne = eine"],
+			["de", "'s", "'s = es / das"],
+			["de", "z.B.", "z.B. = zum Beispiel"],
+			["de", "bzw.", "bzw. = beziehungsweise"],
+			["nl", "'t", "'t = het"],
+		] as const;
+		await t.run(async (ctx) => {
+			const db = convexAuthoredCatalogPort(ctx);
+			for (const [lang, text, expectedFormula] of shorthandChecks) {
+				const [dbRes, memRes] = await Promise.all([
+					db.shorthandExpansion(lang, text),
+					mem.shorthandExpansion(lang, text),
+				]);
+				expect(dbRes).toEqual(memRes);
+				expect(dbRes?.formula).toBe(expectedFormula);
+			}
+			expect(await db.shorthandExpansion("de", "unbekannt")).toBeNull();
+			expect(await mem.shorthandExpansion("de", "unbekannt")).toBeNull();
+		});
 	});
 });
