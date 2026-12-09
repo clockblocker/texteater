@@ -14,6 +14,7 @@ import type { Doc, Id, TableNames } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { syncBreakdownText } from "./breakdownTexts";
 import { syncDefinitionText } from "./definitionTexts";
+import { syncGovernmentEdges } from "./governmentEdges";
 import { isLemmaRoute } from "./lemmaRoutes";
 import type { StructuralShadowAspect } from "./validators";
 
@@ -72,30 +73,26 @@ type ShadowDescriptorCandidate = {
 	readonly kind: string;
 };
 
-/** A descriptor whose Family and Kind name a Dumling Lemma route is a Unit Shadow descriptor. */
 function isShadowDescriptor(
-	candidate: ShadowDescriptorCandidate,
-): candidate is ShadowDescriptor {
-	return isLemmaRoute(candidate.language, candidate.family, candidate.kind);
+	c: ShadowDescriptorCandidate,
+): c is ShadowDescriptor {
+	return isLemmaRoute(c.language, c.family, c.kind);
 }
 
-/** Compact storage-side descriptor check (exhaustive validation runs in Node). */
 function parseShadowDescriptor(value: unknown): ParseResult<ShadowDescriptor> {
 	if (!isRecord(value))
 		return parseFailure("Unit Shadow descriptor must be an object.");
-	const actualKeys = Object.keys(value).sort();
+	const keys = Object.keys(value).sort();
 	if (
-		actualKeys.length !== descriptorKeys.length ||
-		actualKeys.some((key, index) => key !== descriptorKeys[index])
+		keys.length !== descriptorKeys.length ||
+		keys.some((k, i) => k !== descriptorKeys[i])
 	)
 		return parseFailure(
-			"Unit Shadow descriptor must contain exactly language, canonicalForm, family, and kind.",
+			"Unit Shadow descriptor must have language, canonicalForm, family, and kind.",
 		);
 	const { language, family, kind } = value;
 	if (typeof language !== "string" || language.length === 0)
-		return parseFailure(
-			"Unit Shadow language must be a non-empty exact string.",
-		);
+		return parseFailure("Unit Shadow language must be non-empty.");
 	if (!isScrollLanguage(language))
 		return parseFailure(`Unsupported Unit Shadow language: ${language}`);
 	const canonicalForm = parseNormalizedString(
@@ -535,6 +532,15 @@ function sameStringArray(
 	return left.every((value, index) => value === right[index]);
 }
 
+function findAccumulatedByKey(ctx: MutationCtx, ownerReadingKey: string) {
+	return ctx.db
+		.query("accumulatedKnowledge")
+		.withIndex("by_owner_reading_key", (q) =>
+			q.eq("ownerReadingKey", ownerReadingKey),
+		)
+		.unique();
+}
+
 /** Sole accumulated-Knowledge replacement seam (with structural Shadow sync). */
 export async function replaceAccumulatedKnowledge(
 	ctx: MutationCtx,
@@ -553,12 +559,7 @@ export async function replaceAccumulatedKnowledge(
 	const existing =
 		"existing" in options
 			? (options.existing ?? null)
-			: await ctx.db
-					.query("accumulatedKnowledge")
-					.withIndex("by_owner_reading_key", (q) =>
-						q.eq("ownerReadingKey", ownerReadingKey),
-					)
-					.unique();
+			: await findAccumulatedByKey(ctx, ownerReadingKey);
 	const status = options.status ?? existing?.status ?? "Partial";
 	if (knowledge === undefined && !existing) return null;
 	const content = knowledge ?? {};
@@ -569,6 +570,7 @@ export async function replaceAccumulatedKnowledge(
 		canonicalJson(existing.knowledge) === canonicalJson(content);
 	await Promise.all([
 		syncStructuralShadowReferences(ctx, ownerReadingKey, desired),
+		syncGovernmentEdges(ctx, ownerReadingKey, content),
 		syncDefinitionText(
 			ctx,
 			ownerReadingKey,
@@ -588,18 +590,18 @@ export async function replaceAccumulatedKnowledge(
 			? { checkedRelationKinds: cov.checkedRelationKinds }
 			: {}),
 	};
+	const sameCov =
+		(!cov?.coveredTranslationLanguages ||
+			sameStringArray(
+				existing?.coveredTranslationLanguages,
+				cov.coveredTranslationLanguages,
+			)) &&
+		(!cov?.checkedRelationKinds ||
+			sameStringArray(
+				existing?.checkedRelationKinds,
+				cov.checkedRelationKinds,
+			));
 	if (existing) {
-		const sameCov =
-			(!cov?.coveredTranslationLanguages ||
-				sameStringArray(
-					existing.coveredTranslationLanguages,
-					cov.coveredTranslationLanguages,
-				)) &&
-			(!cov?.checkedRelationKinds ||
-				sameStringArray(
-					existing.checkedRelationKinds,
-					cov.checkedRelationKinds,
-				));
 		if (
 			sameKnowledge &&
 			sameCov &&
@@ -631,12 +633,7 @@ export async function ensureAccumulatedKnowledgeStatus(
 	ownerReadingKey: string,
 	requestedStatus: "Partial" | "Full" = "Partial",
 ): Promise<Id<"accumulatedKnowledge">> {
-	const existing = await ctx.db
-		.query("accumulatedKnowledge")
-		.withIndex("by_owner_reading_key", (q) =>
-			q.eq("ownerReadingKey", ownerReadingKey),
-		)
-		.unique();
+	const existing = await findAccumulatedByKey(ctx, ownerReadingKey);
 	if (existing) {
 		if (existing.status !== "Full" && requestedStatus === "Full") {
 			await ctx.db.patch(existing._id, {

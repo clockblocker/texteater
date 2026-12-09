@@ -9,6 +9,9 @@ export const DEFAULT_KNOWLEDGE_SETTINGS = {
 		nearSynonym: true,
 		antonym: true,
 		nearAntonym: true,
+		converse: true,
+		causativeOf: true,
+		passiveOf: false,
 		hypernym: true,
 		holonym: true,
 		endonym: true,
@@ -46,6 +49,10 @@ export function relationPreference(
 			return "holonym";
 		case "exonym":
 			return "endonym";
+		case "baseVerbOf":
+			return "causativeOf";
+		case "activeOf":
+			return "passiveOf";
 		default:
 			return relation;
 	}

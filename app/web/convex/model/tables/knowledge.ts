@@ -81,4 +81,34 @@ export const knowledgeTables = {
 			"state",
 			"updatedAt",
 		]),
+
+	/**
+	 * Inverse Valency / Government Index (ADR 0059): maps governed facets
+	 * (`auf + Acc`, `+ Dat`, `zu + Inf`, etc.) back to the Readings that take
+	 * them, enabling O(k) Valency / Rektio Structural Lenses and verb pivots.
+	 */
+	governmentEdges: defineTable({
+		language: v.string(),
+		facetKey: v.string(),
+		facetKind: v.union(
+			v.literal("PrepositionCase"),
+			v.literal("Preposition"),
+			v.literal("Case"),
+			v.literal("Reflexive"),
+			v.literal("Clause"),
+		),
+		prepositionForm: v.optional(v.string()),
+		governedCase: v.optional(v.string()),
+		clauseForm: v.optional(v.string()),
+		label: v.string(),
+		ownerReadingKey: v.string(),
+		ownerLemmaKey: v.string(),
+		ownerCanonicalForm: v.string(),
+		ownerKind: v.string(),
+		patternCount: v.number(),
+	})
+		.index("by_language_and_facet_key", ["language", "facetKey"])
+		.index("by_language", ["language"])
+		.index("by_owner_reading_key", ["ownerReadingKey"])
+		.index("by_owner_lemma_key", ["ownerLemmaKey"]),
 };

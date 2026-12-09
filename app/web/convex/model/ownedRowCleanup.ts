@@ -104,6 +104,13 @@ export const READING_CLEANUP_PHASES = [
 		"ownerReadingKey",
 		"by_owner_reading_key",
 	),
+	ownedRows(
+		"GovernmentEdges",
+		"readingKey",
+		"governmentEdges",
+		"ownerReadingKey",
+		"by_owner_reading_key",
+	),
 	{ phase: "AccumulatedKnowledge", tables: ["accumulatedKnowledge"] },
 	ownedRows(
 		"GeneratedRelationRuns",
