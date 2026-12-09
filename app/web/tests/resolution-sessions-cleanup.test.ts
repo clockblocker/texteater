@@ -352,8 +352,8 @@ describe("Resolution Session", () => {
 			}),
 		).toEqual({
 			deleted: 8,
-			hasMore: false,
-			nextTableIndex: resetTableNames.length,
+			hasMore: true,
+			nextTableIndex: resetTableNames.indexOf("scrolls") + 1,
 		});
 		expect(await rows(t, "resolutionSessions")).toEqual([]);
 	});

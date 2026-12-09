@@ -1,3 +1,4 @@
+import { messageOf } from "common-utils";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -23,11 +24,32 @@ export const sync = internalAction({
 		await stripScrollAnalysisGraph(ctx, claimed.scrollId, {
 			protectedReadingKeys: [ownerReadingKey],
 		});
-		await ctx.runMutation(internal.breakdownTexts.finishSync, {
+		const finishArgs = {
 			ownerReadingKey,
 			expectedScrollId: claimed.scrollId,
 			runNumber: claimed.runNumber,
-		});
+		};
+		try {
+			await ctx.runMutation(
+				internal.breakdownTexts.finishSync,
+				finishArgs,
+			);
+		} catch (error) {
+			if (
+				!messageOf(error).includes(
+					"Strip the Breakdown Text's analysis",
+				)
+			) {
+				throw error;
+			}
+			await stripScrollAnalysisGraph(ctx, claimed.scrollId, {
+				protectedReadingKeys: [ownerReadingKey],
+			});
+			await ctx.runMutation(
+				internal.breakdownTexts.finishSync,
+				finishArgs,
+			);
+		}
 		return null;
 	},
 });

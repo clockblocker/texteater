@@ -413,8 +413,21 @@ export async function commitResolvedClick(
 		const stale = await staleNewReading(ctx, args, {
 			readingExists: false,
 		});
-		if (stale)
+		if (stale) {
+			if (readingPatch) {
+				await ctx.db.patch(session._id, {
+					lifecycle: {
+						state: "Active",
+						progress: "ReadingAvailable",
+						activity: "Running",
+					},
+					reading: readingPatch.reading,
+					readingCheckpoint: undefined,
+					updatedAt: Date.now(),
+				});
+			}
 			return { status: "StaleReading" as const, candidates: [...stale] };
+		}
 	}
 
 	// The dictionary plan is built and applied here, against the state this

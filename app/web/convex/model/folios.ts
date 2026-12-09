@@ -39,18 +39,6 @@ export async function writeFolios(
 	);
 }
 
-/** Deletes a Scroll's Folios. */
-export async function discardFolios(
-	ctx: MutationCtx,
-	scrollId: Id<"scrolls">,
-): Promise<void> {
-	const folios = await ctx.db
-		.query("folios")
-		.withIndex("by_scroll_id_and_start", (q) => q.eq("scrollId", scrollId))
-		.collect();
-	await Promise.all(folios.map((folio) => ctx.db.delete(folio._id)));
-}
-
 /** Whether a request for the Folio starts a run: unless it is processing or processed. */
 export function requestStartsRun(folio: Doc<"folios">): boolean {
 	return folio.state !== "Processing" && folio.state !== "Processed";

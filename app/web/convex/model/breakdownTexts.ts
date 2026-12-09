@@ -156,13 +156,13 @@ export async function syncBreakdownText(
 				pendingConstituentsKey: "",
 				updatedAt: now,
 			});
-			if (shouldScheduleSync(existing, now)) {
-				await ctx.scheduler.runAfter(
-					0,
-					internal.breakdownTextActions.sync,
-					{ ownerReadingKey },
-				);
-			}
+		}
+		if (shouldScheduleSync(existing, now)) {
+			await ctx.scheduler.runAfter(
+				0,
+				internal.breakdownTextActions.sync,
+				{ ownerReadingKey },
+			);
 		}
 		return false;
 	}
@@ -176,11 +176,12 @@ export async function syncBreakdownText(
 		) {
 			return false;
 		}
-		if (existing.pendingConstituentsKey === constituentsKey) return false;
-		await ctx.db.patch(existing._id, {
-			pendingConstituentsKey: constituentsKey,
-			updatedAt: now,
-		});
+		if (existing.pendingConstituentsKey !== constituentsKey) {
+			await ctx.db.patch(existing._id, {
+				pendingConstituentsKey: constituentsKey,
+				updatedAt: now,
+			});
+		}
 		if (shouldScheduleSync(existing, now)) {
 			await ctx.scheduler.runAfter(
 				0,

@@ -61,7 +61,6 @@ export {
 export {
 	DICTIONARY_REVISION,
 	findReadingByKey,
-	findSurface,
 	MAX_PLANNED_CHANGES,
 	ownedSurfaceExists,
 	readingEntryExistsByKey,

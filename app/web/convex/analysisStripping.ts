@@ -51,6 +51,7 @@ const CLEANUP_DELETE_BUDGET = 399;
 const MAX_CLEANUP_PHASE_STEPS = 64;
 const CANDIDATE_SENTENCE_WAVE = 16;
 const CANDIDATE_DOC_BUDGET = 2_000;
+const STRIP_SENTENCE_SCAN_BUDGET = 128;
 
 const scrollAnalysisCandidatesValidator = v.object({
 	readingIds: v.array(v.id("readings")),
@@ -161,8 +162,10 @@ export const stripScrollAnalysisGraphBatch = internalMutation({
 				q.eq("scrollId", scrollId).gte("position", fromPosition),
 			);
 		let totalDeleted = 0;
+		let scanned = 0;
 		let nextPosition = fromPosition;
 		for await (const sentence of sentences) {
+			scanned += 1;
 			const step = await stripSentenceAnalysisBatch(
 				ctx,
 				sentence,
@@ -177,7 +180,10 @@ export const stripScrollAnalysisGraphBatch = internalMutation({
 				};
 			}
 			nextPosition = sentence.position + 1;
-			if (totalDeleted >= STRIP_DELETE_BUDGET) {
+			if (
+				totalDeleted >= STRIP_DELETE_BUDGET ||
+				scanned >= STRIP_SENTENCE_SCAN_BUDGET
+			) {
 				return { deleted: totalDeleted, hasMore: true, nextPosition };
 			}
 		}

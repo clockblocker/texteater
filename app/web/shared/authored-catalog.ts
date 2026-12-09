@@ -31,7 +31,7 @@ export type AuthoredGrammaticalAlternative = {
 	readonly reading: Dumling.Reading<"de">;
 };
 
-export type AuthoredGrammaticalAlternativeSummary = Omit<
+type AuthoredGrammaticalAlternativeSummary = Omit<
 	AuthoredGrammaticalAlternative,
 	"reading"
 >;

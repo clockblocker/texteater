@@ -8,13 +8,17 @@ import {
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { loadCompleteOccurrenceMembers } from "../../model/occurrenceAttestations";
-import { projectSentenceViewBatch } from "../scroll/sentenceView";
+import {
+	projectSentenceViewBatch,
+	type SentenceView,
+} from "../scroll/sentenceView";
 import { memoized } from "./noteHelpers";
 import { governedCaseValidator } from "./readingKnowledgeValidator";
 import {
 	assembleOccurrenceSource,
 	occurrenceSourceFields,
 	projectSourceOrigin,
+	type SourceOrigin,
 } from "./sourceContext";
 
 const MAX_VISITOR_ENCOUNTERS = 100;
@@ -105,9 +109,25 @@ export async function loadVisitorEncounterHistory(
 	return { encounterSummary, realizedValency };
 }
 
-export type PreparedSourceContextPage = Awaited<
-	ReturnType<typeof prepareSourceContextPage>
->;
+type PreparedSourceContextEntry = {
+	readonly attestationId: Id<"attestations">;
+	readonly members: {
+		readonly sentenceId: Id<"sentences">;
+		readonly memberSegmentIndices: number[];
+		readonly memberTexts: string[];
+	};
+	readonly sentence: Doc<"sentences">;
+	readonly scroll: Doc<"scrolls">;
+	readonly scrollLanguage: ScrollLanguage;
+	readonly origin: SourceOrigin;
+	readonly attestation: Doc<"attestations"> | null;
+};
+
+export type PreparedSourceContextPage = {
+	readonly entries: PreparedSourceContextEntry[];
+	readonly continueCursor: string;
+	readonly isDone: boolean;
+};
 
 /**
  * Loads one page of Source Context metadata (members, sentences, scrolls,
@@ -124,7 +144,7 @@ export async function prepareSourceContextPage(
 		readonly contextCursor?: string;
 		readonly getAttestation?: AttestationGetter;
 	},
-) {
+): Promise<PreparedSourceContextPage> {
 	const result = await ctx.db
 		.query("visitorEncounters")
 		.withIndex("by_visitor_id_and_reading_id", (q) =>
@@ -154,19 +174,7 @@ export async function prepareSourceContextPage(
 	}
 	if (uniqueEncounters.length === 0) {
 		return {
-			entries: [] as Array<{
-				readonly attestationId: Id<"attestations">;
-				readonly members: NonNullable<
-					Awaited<ReturnType<typeof loadCompleteOccurrenceMembers>>
-				>;
-				readonly sentence: Doc<"sentences">;
-				readonly scroll: Doc<"scrolls">;
-				readonly scrollLanguage: ScrollLanguage;
-				readonly origin: NonNullable<
-					Awaited<ReturnType<typeof projectSourceOrigin>>
-				>;
-				readonly attestation: Doc<"attestations"> | null;
-			}>,
+			entries: [],
 			continueCursor: result.continueCursor,
 			isDone: result.isDone,
 		};
@@ -266,9 +274,7 @@ export async function prepareSourceContextPage(
 
 export function finalizeSourceContextPage(
 	prepared: PreparedSourceContextPage,
-	sentenceViews: ReadonlyArray<
-		Awaited<ReturnType<typeof projectSentenceViewBatch>>[number]
-	>,
+	sentenceViews: readonly SentenceView[],
 ) {
 	const page: SourceContextProjection[] = prepared.entries.map(
 		(entry, index) => {

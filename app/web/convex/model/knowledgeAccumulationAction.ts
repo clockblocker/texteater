@@ -18,8 +18,12 @@ import {
 } from "../../server/resolutionGrammar";
 import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
 import type { Id } from "../_generated/dataModel";
-import { type ActionCtx, env } from "../_generated/server";
-import { type ConvexActionCtx, runConvexEffect } from "./convexEffect";
+import { env } from "../_generated/server";
+import {
+	type ConvexActionContext,
+	type ConvexActionCtx,
+	runConvexEffect,
+} from "./convexEffect";
 import { deploymentDumgen, modelTransports } from "./deploymentDumgen";
 import { inspectionFor } from "./inspectionAction";
 
@@ -57,7 +61,7 @@ export async function runKnowledgeAccumulationAction<
 	Result extends AccumulationOutcome,
 	E = never,
 >(
-	ctx: Pick<ActionCtx, "runQuery" | "runMutation">,
+	ctx: ConvexActionContext,
 	config: {
 		readonly owner: string;
 		readonly rootSpanName: string;

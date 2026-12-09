@@ -20,7 +20,7 @@ export type KnownAccumulationTarget = {
 };
 
 /** The Reading's stored Knowledge: its note's, else its accumulated row's. */
-export function storedKnowledge(
+function storedKnowledge(
 	record: unknown,
 	accumulated: { readonly knowledge?: unknown } | null,
 ): unknown {

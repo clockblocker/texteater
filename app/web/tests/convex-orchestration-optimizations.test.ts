@@ -15,6 +15,7 @@ import { insertAttempt, seedOccurrence } from "./support/knowledge-generation";
 import { bankGrammar } from "./support/resolution-sessions";
 
 const originalLunaAhead = process.env.TF_LUNA_AHEAD;
+const FIXED_EPOCH_MS = Date.parse("2026-01-01T12:00:00Z");
 
 beforeEach(() => {
 	jest.useFakeTimers();
@@ -193,7 +194,7 @@ describe("#1409 orchestration, batching, and retention optimizations", () => {
 					valency: [[{ kind: "Reflexive", governedCase: "Acc" }]],
 				},
 				status: "Full",
-				updatedAt: Date.now(),
+				updatedAt: FIXED_EPOCH_MS,
 			});
 		});
 
@@ -234,7 +235,7 @@ describe("#1409 orchestration, batching, and retention optimizations", () => {
 						operationTraces: [],
 						failures: [],
 					},
-					createdAt: Date.now(),
+					createdAt: FIXED_EPOCH_MS,
 				});
 			}
 		});
@@ -254,10 +255,11 @@ describe("#1409 orchestration, batching, and retention optimizations", () => {
 	});
 
 	test("retention cleanup crons delete expired rows while keeping fresh rows", async () => {
+		jest.setSystemTime(FIXED_EPOCH_MS);
 		const t = createTestConvex({ transactionLimits: true });
 		const submitted = await submitText(t, [["Hallo"]]);
 
-		// Insert old rows at t = 0
+		// Insert old rows at FIXED_EPOCH_MS
 		const oldBatchId = await t.run(async (ctx) => {
 			const batchId = await ctx.db.insert("lunaAheadBatches", {
 				scrollId: submitted.scrollId,
@@ -265,7 +267,7 @@ describe("#1409 orchestration, batching, and retention optimizations", () => {
 				requestCount: 1,
 				stageCounts: {},
 				state: "Completed",
-				submittedAt: Date.now(),
+				submittedAt: FIXED_EPOCH_MS,
 				polls: 0,
 			});
 			await ctx.db.insert("lunaAheadAnswers", {
@@ -277,7 +279,7 @@ describe("#1409 orchestration, batching, and retention optimizations", () => {
 				knowledgeChangeKey: "old:1:1:0",
 				ownerReadingKey: "rk",
 				change: {},
-				createdAt: Date.now(),
+				createdAt: FIXED_EPOCH_MS,
 			});
 			await ctx.db.insert("inspectionClicks", {
 				requestId: "old-click",
@@ -285,7 +287,7 @@ describe("#1409 orchestration, batching, and retention optimizations", () => {
 				selectedSegment: "Hallo",
 				sentence: "Hallo",
 				selectionKind: "Resolving",
-				startedAt: Date.now(),
+				startedAt: FIXED_EPOCH_MS,
 				resolutionState: "Complete",
 			});
 			const stepId = await ctx.db.insert("inspectionSteps", {
@@ -295,7 +297,7 @@ describe("#1409 orchestration, batching, and retention optimizations", () => {
 				owner: "app/web",
 				kind: "Code",
 				status: "Success",
-				startedAt: Date.now(),
+				startedAt: FIXED_EPOCH_MS,
 				durationMs: 1,
 			});
 			await ctx.db.insert("inspectionPayloads", {
@@ -313,7 +315,8 @@ describe("#1409 orchestration, batching, and retention optimizations", () => {
 				KNOWLEDGE_CHANGES_RETENTION_MS,
 				INSPECTION_RETENTION_MS,
 			) + 60_000;
-		jest.setSystemTime(Date.now() + advanceMs);
+		const freshEpochMs = FIXED_EPOCH_MS + advanceMs;
+		jest.setSystemTime(freshEpochMs);
 
 		await t.run(async (ctx) => {
 			await ctx.db.insert("lunaAheadAnswers", {
@@ -325,7 +328,7 @@ describe("#1409 orchestration, batching, and retention optimizations", () => {
 				knowledgeChangeKey: "fresh:1:1:0",
 				ownerReadingKey: "rk",
 				change: {},
-				createdAt: Date.now(),
+				createdAt: freshEpochMs,
 			});
 			await ctx.db.insert("inspectionClicks", {
 				requestId: "fresh-click",
@@ -333,7 +336,7 @@ describe("#1409 orchestration, batching, and retention optimizations", () => {
 				selectedSegment: "Hallo",
 				sentence: "Hallo",
 				selectionKind: "Resolving",
-				startedAt: Date.now(),
+				startedAt: freshEpochMs,
 				resolutionState: "Complete",
 			});
 		});

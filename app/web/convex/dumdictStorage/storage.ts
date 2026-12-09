@@ -118,10 +118,6 @@ export async function findCanonicalLemma(ctx: ServerCtx, lemma: unknown) {
 	return findCanonicalLemmaByKey(ctx, lemmaIdentityKey(lemma));
 }
 
-export async function findLemma(ctx: ServerCtx, lemma: unknown) {
-	return findLemmaByKey(ctx, lemmaIdentityKey(lemma));
-}
-
 export async function findLemmaByKey(ctx: ServerCtx, lemmaKey: string) {
 	const canonical = await findCanonicalLemmaByKey(ctx, lemmaKey);
 	if (!canonical) return null;
@@ -142,13 +138,6 @@ export async function findCanonicalReadingByKey(
 		.unique();
 }
 
-export async function findCanonicalReading(
-	ctx: ServerCtx,
-	readingInput: unknown,
-) {
-	return findCanonicalReadingByKey(ctx, readingIdentityKey(readingInput));
-}
-
 export async function findReadingRowByKey(ctx: ServerCtx, readingKey: string) {
 	const canonical = await findCanonicalReadingByKey(ctx, readingKey);
 	if (!canonical) return null;
@@ -162,22 +151,11 @@ export async function findReadingRowByKey(ctx: ServerCtx, readingKey: string) {
 	return entry && lemma ? { canonical, entry, lemma } : null;
 }
 
-export async function findReadingRow(ctx: ServerCtx, readingInput: unknown) {
-	return findReadingRowByKey(ctx, readingIdentityKey(readingInput));
-}
-
 export async function readingEntryExistsByKey(
 	ctx: ServerCtx,
 	readingKey: string,
 ): Promise<boolean> {
 	return (await findReadingRowByKey(ctx, readingKey)) !== null;
-}
-
-export async function readingEntryExists(
-	ctx: ServerCtx,
-	readingInput: unknown,
-): Promise<boolean> {
-	return readingEntryExistsByKey(ctx, readingIdentityKey(readingInput));
 }
 
 export async function findReadingEntryWithoutRelationsByKey(
@@ -206,7 +184,10 @@ export async function findReadingEntryWithoutRelationsByKey(
 }
 
 export async function findReading(ctx: ServerCtx, readingInput: unknown) {
-	const canonical = await findCanonicalReading(ctx, readingInput);
+	const canonical = await findCanonicalReadingByKey(
+		ctx,
+		readingIdentityKey(readingInput),
+	);
 	return canonical ? loadReading(ctx, canonical) : null;
 }
 
@@ -254,9 +235,10 @@ async function loadReading(ctx: ServerCtx, canonical: Doc<"readings">) {
 	return assembleReadingEntry(ctx, canonical, entry, lemma);
 }
 
-export function edgeTargetKind(
-	edge: Pick<Doc<"semanticRelationEdges">, "targetKind" | "targetReadingId">,
-): "reading" | "lemma" {
+export function edgeTargetKind(edge: {
+	readonly targetKind?: "lemma" | "reading";
+	readonly targetReadingId?: Id<"readings">;
+}): "reading" | "lemma" {
 	return edge.targetKind === "reading" || edge.targetReadingId !== undefined
 		? "reading"
 		: "lemma";
@@ -540,8 +522,4 @@ export async function findPendingByLocatorKey(
 		.query("pendingSemanticRelations")
 		.withIndex("by_locator_key", (q) => q.eq("locatorKey", locatorKey))
 		.unique();
-}
-
-export async function findPending(ctx: ServerCtx, record: unknown) {
-	return findPendingByLocatorKey(ctx, pendingLocatorKey(record));
 }

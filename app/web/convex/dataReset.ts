@@ -104,6 +104,8 @@ const tableResetResultValidator = v.object({
 const HEAVY_ROW_TABLES = new Set<TableNames>([
 	"inspectionPayloads",
 	"scrollPayloads",
+	"scrolls",
+	"resolutionRuns",
 	"lunaAheadAnswers",
 	"knowledgeProductionRuns",
 ]);

@@ -247,6 +247,7 @@ async function importYoutubeLink(
 	try {
 		const batches = batchYoutubeParts(planned.parts);
 		for (const [index, batch] of batches.entries()) {
+			const isLast = index === batches.length - 1;
 			const ids: Id<"scrolls">[] = await ctx.runMutation(
 				internal.youtubeIntake.writeYoutubeBookScrollBatch,
 				{
@@ -256,7 +257,8 @@ async function importYoutubeLink(
 					language: args.language,
 					media: baseMedia,
 					parts: batch.map(serializePlannedPart),
-					...(index === batches.length - 1
+					...(!isLast ? { autoStartFirstFolio: false } : {}),
+					...(isLast
 						? { finalizeSubmissionKey: bookSubmissionKey }
 						: {}),
 				},

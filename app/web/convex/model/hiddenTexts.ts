@@ -2,7 +2,7 @@ import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { loadStoredSegments } from "./storedSegments";
 
-export const MAX_SENTENCES_PER_HIDDEN_TEXT = 8;
+const MAX_SENTENCES_PER_HIDDEN_TEXT = 8;
 
 /**
  * Deletes a hidden Definition or Breakdown Text's Segments, Sentences, and
@@ -22,14 +22,33 @@ export async function deleteHiddenTextScrollRows(
 	if (sentences.length > MAX_SENTENCES_PER_HIDDEN_TEXT) {
 		throw new Error(`A ${label} Text holds at most one Sentence.`);
 	}
-	const [segmentsBySentence, scroll] = await Promise.all([
+	const [sentenceChecks, scroll] = await Promise.all([
 		Promise.all(
-			sentences.map((sentence) => loadStoredSegments(ctx, sentence._id)),
+			sentences.map(async (sentence) => {
+				const [segments, session, explanation] = await Promise.all([
+					loadStoredSegments(ctx, sentence._id),
+					ctx.db
+						.query("resolutionSessions")
+						.withIndex("by_sentence_id", (q) =>
+							q.eq("sentenceId", sentence._id),
+						)
+						.first(),
+					ctx.db
+						.query("pronounExplanations")
+						.withIndex("by_sentence_id_and_pronoun_key", (q) =>
+							q.eq("sentenceId", sentence._id),
+						)
+						.first(),
+				]);
+				return { segments, session, explanation };
+			}),
 		),
 		ctx.db.get(scrollId),
 	]);
-	for (const segments of segmentsBySentence) {
+	for (const { segments, session, explanation } of sentenceChecks) {
 		if (
+			session !== null ||
+			explanation !== null ||
 			segments.some(
 				(segment) =>
 					segment.attestationMembership !== undefined ||
@@ -42,7 +61,7 @@ export async function deleteHiddenTextScrollRows(
 		}
 	}
 	await Promise.all([
-		...segmentsBySentence.flatMap((segments) =>
+		...sentenceChecks.flatMap(({ segments }) =>
 			segments.map((segment) => ctx.db.delete(segment._id)),
 		),
 		...sentences.map((sentence) => ctx.db.delete(sentence._id)),

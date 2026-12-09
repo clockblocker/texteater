@@ -495,32 +495,39 @@ describe("Convex pipeline optimizations (#1410)", () => {
 	});
 
 	test("ttsActions.synthesize coalesces concurrent cold calls via in-flight singleflight", async () => {
-		const t = createTestConvex();
+		const t1 = createTestConvex();
+		const t2 = createTestConvex();
 		let calls = 0;
+		let enteredSynthesis: (() => void) | undefined;
+		const entered = new Promise<void>((resolve) => {
+			enteredSynthesis = resolve;
+		});
 		let release: (() => void) | undefined;
 		const gate = new Promise<void>((resolve) => {
 			release = resolve;
 		});
 		replaceTtsSynthesizer(async () => {
 			calls += 1;
+			enteredSynthesis?.();
 			await gate;
 			return { bytes: FAKE_MP3, mimeType: "audio/mpeg" };
 		});
 
-		const p1 = t.action(api.ttsActions.synthesize, {
+		const p1 = t1.action(api.ttsActions.synthesize, {
 			visitorId: "visitor-tts-1",
 			language: "de",
 			scope: "citation",
 			text: "Gleichzeitigkeit",
 		});
-		const p2 = t.action(api.ttsActions.synthesize, {
+		await entered;
+		const p2 = t2.action(api.ttsActions.synthesize, {
 			visitorId: "visitor-tts-2",
 			language: "de",
 			scope: "citation",
 			text: "Gleichzeitigkeit",
 		});
-		// Let both actions reach the singleflight barrier before releasing synthesis.
-		await new Promise((resolve) => setTimeout(resolve, 25));
+		// Flush t2's lookupCached so p2 attaches to p1's in-flight promise before release.
+		await t2.run(async () => {});
 		release?.();
 		const [r1, r2] = await Promise.all([p1, p2]);
 
@@ -529,12 +536,15 @@ describe("Convex pipeline optimizations (#1410)", () => {
 		expect(r2.kind).toBe("Ready");
 		if (r1.kind === "Ready" && r2.kind === "Ready") {
 			expect(r1.url).toBe(r2.url);
-			expect([r1.cached, r2.cached].sort()).toEqual([false, true]);
+			expect(
+				[r1.cached, r2.cached].sort((a, b) => Number(a) - Number(b)),
+			).toEqual([false, true]);
 		}
 	});
 
 	test("pronounExplanations.forScroll projects stale Pending rows as Failed", async () => {
-		setSystemTime(new Date("2026-01-01T12:00:00Z"));
+		const fixedNow = Date.parse("2026-01-01T12:00:00Z");
+		setSystemTime(new Date(fixedNow));
 		const t = createTestConvex();
 		const route = (kind: string) =>
 			({ language: "de", family: "Lexeme", kind }) as StoredUnit["route"];
@@ -561,7 +571,6 @@ describe("Convex pipeline optimizations (#1410)", () => {
 		if (!firstSentence || !secondSentence) {
 			throw new Error("Expected two sentences.");
 		}
-		const now = Date.now();
 		await t.run(async (ctx) => {
 			await ctx.db.insert("pronounExplanations", {
 				scrollId: submitted.scrollId,
@@ -571,7 +580,7 @@ describe("Convex pipeline optimizations (#1410)", () => {
 				state: {
 					kind: "Pending",
 					run: 1,
-					startedAt: now - STALE_PENDING_MS - 1_000,
+					startedAt: fixedNow - STALE_PENDING_MS - 1_000,
 				},
 			});
 			await ctx.db.insert("pronounExplanations", {
@@ -582,7 +591,7 @@ describe("Convex pipeline optimizations (#1410)", () => {
 				state: {
 					kind: "Pending",
 					run: 1,
-					startedAt: now - 1_000,
+					startedAt: fixedNow - 1_000,
 				},
 			});
 		});

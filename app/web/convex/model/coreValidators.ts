@@ -377,7 +377,7 @@ export const knowledgeProductionEvidenceValidator = v.object({
 	operationTraces: v.array(v.string()),
 });
 
-export const VISITOR_ERROR_CODES = [
+const VISITOR_ERROR_CODES = [
 	"Conflict",
 	"InvalidInput",
 	"NotConfigured",
@@ -385,7 +385,7 @@ export const VISITOR_ERROR_CODES = [
 	"Unauthenticated",
 ] as const;
 
-export type VisitorErrorCodeValue = (typeof VISITOR_ERROR_CODES)[number];
+type VisitorErrorCodeValue = (typeof VISITOR_ERROR_CODES)[number];
 
 /**
  * The data of a condition the Visitor can act on: retry after a conflict, fix

@@ -59,7 +59,7 @@ export function divergedFromPreflight(): Error {
 	return new Error("Dumdict preflight and transactional apply diverged.");
 }
 
-export type CachedLemma = {
+type CachedLemma = {
 	readonly canonical: Doc<"lemmas"> | null;
 	readonly dictionary: Doc<"dictionaryLemmas"> | null;
 };

@@ -136,7 +136,7 @@ test("a New stored by another commit since is reused rather than refused", async
 	expect(await rows(t, "readings")).toHaveLength(1);
 });
 
-test("StaleReading writes neither ReadingAvailable progress nor a Succeeded run record", async () => {
+test("StaleReading saves ReadingAvailable progress while leaving the run record Running and dictionary untouched", async () => {
 	const t = createTestConvex();
 	const { selection, guard } = await selectBanken(t);
 	await t.mutation(internal.resolutionSessions.beginRun, { guard });
@@ -161,11 +161,11 @@ test("StaleReading writes neither ReadingAvailable progress nor a Succeeded run 
 	const session = await resolutionSessionRow(t, "request-1");
 	expect(session?.lifecycle).toEqual({
 		state: "Active",
-		progress: "GrammarAvailable",
+		progress: "ReadingAvailable",
 		activity: "Running",
 	});
-	expect(session).not.toHaveProperty("reading");
-	expect(session).not.toHaveProperty("readingCheckpoint");
+	expect(await rows(t, "readings")).toHaveLength(1);
+	expect(await rows(t, "attestations")).toEqual([]);
 
 	const runs = await t.run((ctx) => ctx.db.query("resolutionRuns").collect());
 	expect(runs).toEqual([

@@ -286,23 +286,29 @@ async function removeHiddenText(
 			ownerReadingKey: item.ownerReadingKey,
 		});
 	} catch (error) {
-		// Race safety: if a click landed between candidate check and deletion,
-		// fall back to stripping the hidden Scroll and retrying deletion.
-		if (
-			item.scrollId &&
-			!item.hasAnalysis &&
-			messageOf(error).includes("Strip the")
-		) {
-			stripped = await stripScrollAnalysisGraph(ctx, item.scrollId, {
-				protectedReadingKeys: [item.ownerReadingKey],
-				removeDefinitionTexts: false,
-			});
-			await ctx.runMutation(deleteMutation, {
-				ownerReadingKey: item.ownerReadingKey,
-			});
-		} else {
+		// Race safety: if a click landed (or a pending Definition Text finished
+		// materializing and was clicked) between candidate check and deletion,
+		// resolve the current Scroll, strip it, and retry deletion once.
+		if (!messageOf(error).includes("Strip the")) {
 			throw error;
 		}
+		const liveScrollId =
+			item.scrollId ??
+			(item.kind === "Definition"
+				? (
+						await ctx.runQuery(internal.definitionTexts.loadSync, {
+							ownerReadingKey: item.ownerReadingKey,
+						})
+					)?.scrollId
+				: undefined);
+		if (!liveScrollId) throw error;
+		stripped = await stripScrollAnalysisGraph(ctx, liveScrollId, {
+			protectedReadingKeys: [item.ownerReadingKey],
+			removeDefinitionTexts: false,
+		});
+		await ctx.runMutation(deleteMutation, {
+			ownerReadingKey: item.ownerReadingKey,
+		});
 	}
 	return stripped?.prunedHiddenTexts ?? [];
 }

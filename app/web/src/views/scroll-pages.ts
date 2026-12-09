@@ -82,6 +82,9 @@ export function useStartPosition({
 			// Reading starts at the top when the position cannot be read.
 			setSaved({ scrollId, visitorId, position: 0 });
 		}
+	} else if (ground && !focusing && !online && !hasSaved) {
+		// Latch page 0 when opened offline so reconnecting mid-read doesn't jump pages.
+		setSaved({ scrollId, visitorId, position: 0 });
 	}
 	if (focusing)
 		return focusPosition === undefined ? null : (focusPosition ?? 0);

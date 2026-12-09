@@ -364,7 +364,7 @@ export async function deleteOwnedRows<K extends OwnerKeyName>(
 	return rows.length;
 }
 
-export const RETENTION_CLEANUP_BATCH_SIZE = 200;
+const RETENTION_CLEANUP_BATCH_SIZE = 200;
 const RETENTION_CLEANUP_MAX_BYTES = 4 * 1024 * 1024;
 
 /**

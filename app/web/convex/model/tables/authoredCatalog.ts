@@ -25,7 +25,7 @@ export const authoredCatalogComponentRowValidator = v.object({
 	surfaceJson: v.string(),
 });
 
-export const authoredCatalogAlternativeFeatureValidator = v.union(
+const authoredCatalogAlternativeFeatureValidator = v.union(
 	v.literal("case"),
 	v.literal("person"),
 	v.literal("number"),

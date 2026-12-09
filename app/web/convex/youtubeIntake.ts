@@ -340,6 +340,7 @@ export const writeYoutubeBookScrollBatch = internalMutation({
 			throw new Error(UNSUPPORTED_LANGUAGE_MESSAGE);
 		}
 		const scrollIds: Id<"scrolls">[] = [];
+		let startedFirstFolio = false;
 		for (const part of args.parts) {
 			const { scrollId, firstFolio } = await insertTimedScrollPart(ctx, {
 				submissionKey: `${args.bookSubmissionKey}/${args.sectionId}#${part.order}`,
@@ -353,19 +354,44 @@ export const writeYoutubeBookScrollBatch = internalMutation({
 				},
 			});
 			scrollIds.push(scrollId);
-			if (part.order === 0) {
+			if (part.order === 0 && args.autoStartFirstFolio !== false) {
 				await startFirstFolioIfAllowed(
 					ctx,
 					args.visitorId,
 					firstFolio,
-					args.autoStartFirstFolio !== false,
+					true,
 				);
+				startedFirstFolio = true;
 			}
 		}
 		if (args.finalizeSubmissionKey) {
 			await ctx.db.patch(args.sectionId, {
 				submissionKey: args.finalizeSubmissionKey,
 			});
+			if (!startedFirstFolio && args.autoStartFirstFolio !== false) {
+				const firstScroll = await ctx.db
+					.query("scrolls")
+					.withIndex("by_placement", (q) =>
+						q.eq("placement.sectionId", args.sectionId),
+					)
+					.first();
+				const firstFolio = firstScroll
+					? await ctx.db
+							.query("folios")
+							.withIndex("by_scroll_id_and_start", (q) =>
+								q.eq("scrollId", firstScroll._id),
+							)
+							.first()
+					: null;
+				if (firstFolio) {
+					await startFirstFolioIfAllowed(
+						ctx,
+						args.visitorId,
+						firstFolio,
+						true,
+					);
+				}
+			}
 		}
 		return scrollIds;
 	},

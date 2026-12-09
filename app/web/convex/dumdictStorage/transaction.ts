@@ -101,7 +101,7 @@ async function applyCreateLemma<L extends SupportedTargetLanguage>(
 	ctx: MutationCtx,
 	change: Extract<PlannedChange<L>, { type: "createLemma" }>,
 	preflight?: PreflightState<L>,
-): Promise<void> {
+): Promise<readonly string[]> {
 	const { lemma } = change.record;
 	const lemmaKey = lemmaIdentityKey(lemma);
 	const cached = preflight?.lemmaDocs.get(lemmaKey);
@@ -154,6 +154,7 @@ async function applyCreateLemma<L extends SupportedTargetLanguage>(
 			preflight.readingDocs.delete(ownerKey);
 		}
 	}
+	return [...movedOwners];
 }
 
 type ApplyPlanOptions<
@@ -286,8 +287,28 @@ async function applyCreateOwnedSurface<L extends SupportedTargetLanguage>(
 		await convexAuthoredCatalogPort(ctx).deriveGrammaticalComponent(
 			surface,
 		);
-	if (reference)
-		await materializeGrammaticalComponent(ctx, reference, options);
+	if (reference) {
+		const movedOwners = await materializeGrammaticalComponent(
+			ctx,
+			reference,
+			options,
+		);
+		if (preflight) {
+			const componentReadingKey = readingIdentityKey(reference.reading);
+			preflight.lemmaDocs.delete(
+				lemmaIdentityKey(reference.reading.lemma),
+			);
+			preflight.readingDocs.delete(componentReadingKey);
+			preflight.mutatedReadingKeys.add(componentReadingKey);
+			preflight.surfaceDocs.delete(
+				makeSurfaceId(reference.surface.language, reference.surface),
+			);
+			for (const ownerKey of movedOwners) {
+				preflight.mutatedReadingKeys.add(ownerKey);
+				preflight.readingDocs.delete(ownerKey);
+			}
+		}
+	}
 	if (canonical && canonical.lemmaId !== lemmaId) {
 		throw new Error(
 			"Canonical Surface does not match its dictionary proposal.",
@@ -491,7 +512,8 @@ async function applyChange<L extends SupportedTargetLanguage>(
 ): Promise<void> {
 	switch (change.type) {
 		case "createLemma":
-			return applyCreateLemma(ctx, change, preflight);
+			await applyCreateLemma(ctx, change, preflight);
+			return;
 		case "createReading":
 			return applyCreateReading(
 				ctx,
@@ -633,20 +655,20 @@ export async function materializeGrammaticalComponent(
 	ctx: MutationCtx,
 	reference: AuthoredGrammaticalComponent,
 	options?: ApplyPlanOptions,
-) {
+): Promise<readonly string[]> {
 	const { reading, surface } = reference;
 	const language = surface.language;
 	const note = { notes: "", attestedTranslations: [] };
-	if (!(await findLemmaByKey(ctx, lemmaIdentityKey(reading.lemma))))
-		await applyChange(
-			ctx,
-			{
+	const movedOwners = !(await findLemmaByKey(
+		ctx,
+		lemmaIdentityKey(reading.lemma),
+	))
+		? await applyCreateLemma(ctx, {
 				type: "createLemma",
 				record: { lemma: reading.lemma },
 				preconditions: [],
-			},
-			language,
-		);
+			})
+		: [];
 	if (!(await readingEntryExistsByKey(ctx, readingIdentityKey(reading))))
 		await applyChange(
 			ctx,
@@ -677,4 +699,5 @@ export async function materializeGrammaticalComponent(
 			},
 			language,
 		);
+	return [...movedOwners];
 }

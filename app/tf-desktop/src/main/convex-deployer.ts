@@ -154,6 +154,11 @@ export async function pushCompiledBundle(
 				`Timed out waiting ${schemaWaitTimeoutMs}ms for local Convex schema validation.`,
 			);
 		}
+		const pollTimeoutMs = Math.min(SCHEMA_POLL_TIMEOUT_MS, remainingMs);
+		const requestTimeout = AbortSignal.timeout(pollTimeoutMs + 5_000);
+		const requestSignal = options.signal
+			? AbortSignal.any([options.signal, requestTimeout])
+			: requestTimeout;
 		const status = await postConvexJson<SchemaStatusResponse>({
 			fetchImpl,
 			deploymentUrl: options.deploymentUrl,
@@ -162,11 +167,11 @@ export async function pushCompiledBundle(
 			body: {
 				adminKey: options.adminKey,
 				schemaChange: startPushResponse.schemaChange,
-				timeoutMs: Math.min(SCHEMA_POLL_TIMEOUT_MS, remainingMs),
+				timeoutMs: pollTimeoutMs,
 				dryRun: false,
 			},
 			brotli: false,
-			signal: options.signal,
+			signal: requestSignal,
 		});
 
 		if (status.type === "complete") {

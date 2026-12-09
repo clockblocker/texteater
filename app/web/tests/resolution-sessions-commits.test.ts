@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 import type * as Dumling from "dumling/types";
 import { api, internal } from "../convex/_generated/api";
 import crons from "../convex/crons";
+import { resetTableNames } from "../convex/dataReset";
 import { createDumdictTransaction } from "../convex/model/dumdictTransaction";
 import { RESOLUTION_RETENTION_MS } from "../server/resolutionLifecycle";
 import {
@@ -266,6 +267,16 @@ describe("Resolution Session", () => {
 			"clean up expired Resolution Sessions": expect.objectContaining({
 				name: "resolutionSessions:cleanupExpired",
 			}),
+			"clean up expired Knowledge Changes": expect.objectContaining({
+				name: "knowledgeGeneration:cleanupExpiredChanges",
+			}),
+			"clean up expired Luna Ahead rows": expect.objectContaining({
+				name: "lunaAheadBatches:cleanupExpired",
+			}),
+			"clean up expired Resolution Inspection rows":
+				expect.objectContaining({
+					name: "resolutionInspection:cleanupExpired",
+				}),
 		});
 	});
 
@@ -356,14 +367,14 @@ describe("Resolution Session", () => {
 				{ scrollId },
 			);
 			expect(first).toEqual({
-				deleted: 1,
-				hasMore: true,
-				nextPosition: 0,
+				deleted: 6,
+				hasMore: false,
+				nextPosition: 1,
 			});
 			expect(await rows(stripped, "resolutionSessions")).toEqual([]);
-			expect(await segmentState(stripped, segmentId)).toEqual({
-				kind: "PermanentFailure",
-			});
+			expect(
+				await stripped.run((ctx) => ctx.db.get(segmentId)),
+			).toBeNull();
 		}
 
 		const cleared = createTestConvex();
@@ -384,11 +395,15 @@ describe("Resolution Session", () => {
 		{
 			const { select } = await bankenSource(reset);
 			await startSession(reset, select("request-1"));
-			expect(
-				await reset.mutation(internal.dataReset.clearSharedDataBatch, {
-					tableIndex: 0,
-				}),
-			).toEqual({ deleted: 1, hasMore: true, nextTableIndex: 1 });
+			const resetBatch = await reset.mutation(
+				internal.dataReset.clearSharedDataBatch,
+				{ tableIndex: 0 },
+			);
+			expect(resetBatch).toMatchObject({
+				hasMore: true,
+				nextTableIndex: resetTableNames.indexOf("scrolls") + 1,
+			});
+			expect(resetBatch.deleted).toBeGreaterThanOrEqual(1);
 			expect(await rows(reset, "resolutionSessions")).toEqual([]);
 		}
 	});

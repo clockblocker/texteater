@@ -70,6 +70,8 @@ export const sentenceViewValidator = v.object({
 	segments: v.array(sentenceSegmentViewValidator),
 });
 
+export type SentenceView = Infer<typeof sentenceViewValidator>;
+
 export type SentenceViewRequest = {
 	readonly sentence: Doc<"sentences">;
 	readonly targetLanguage?: ScrollLanguage;

@@ -108,10 +108,8 @@ export function readingAvailableProgressPatch(
 ): ReadingAvailableUpdate | undefined {
 	if (!readingAvailable) return undefined;
 	const { progress } = session.lifecycle;
-	if (
-		progress === "ReadingAvailable" ||
-		resolutionProgressHasReached(progress, "ReadingAvailable")
-	) {
+	if (progress === "ReadingAvailable") return readingAvailable;
+	if (resolutionProgressHasReached(progress, "ReadingAvailable")) {
 		return undefined;
 	}
 	assertResolutionProgressTransition(progress, "ReadingAvailable");

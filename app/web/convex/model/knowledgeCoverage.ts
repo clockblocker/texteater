@@ -31,7 +31,7 @@ export function findAccumulatedKnowledge(
 		.unique();
 }
 
-export function coveredTranslationLanguages(
+function coveredTranslationLanguages(
 	knowledge: unknown,
 ): Dumrel.TranslationLanguage[] {
 	if (!isRecord(knowledge)) return [];
@@ -96,27 +96,4 @@ export function knowledgeCoverageOf(
 		knowledge: knowledge ?? {},
 		checkedRelationKinds: accumulated?.checkedRelationKinds ?? [],
 	};
-}
-
-/** Records what a final publication covered beside the content it wrote. */
-export async function recordCoverageEvidence(
-	ctx: MutationCtx,
-	accumulated: AccumulatedKnowledge,
-	answeredRelationKinds: readonly Dumrel.DirectSemanticRelation[],
-): Promise<void> {
-	await ctx.db.patch(accumulated._id, {
-		coveredTranslationLanguages: coveredTranslationLanguages(
-			accumulated.knowledge,
-		),
-		...(answeredRelationKinds.length
-			? {
-					checkedRelationKinds: [
-						...new Set([
-							...(accumulated.checkedRelationKinds ?? []),
-							...answeredRelationKinds,
-						]),
-					],
-				}
-			: {}),
-	});
 }
