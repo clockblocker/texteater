@@ -1,7 +1,5 @@
 import { v } from "convex/values";
-import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
-import { foldedCanonicalForm } from "../../../server/linguisticIdentity";
 import type { ReflexiveSlot } from "../../../shared/reflexive-slot";
 
 import type { Doc, Id } from "../../_generated/dataModel";
@@ -10,7 +8,6 @@ import {
 	parsePendingShadowDescriptor,
 	parseStoredShadowDescriptor,
 	parseStructuralShadowReferences,
-	type ShadowDescriptor,
 	shadowIsCompatible,
 	structuralShadowLocatorKey,
 	warnMalformedStoredRow,
@@ -25,29 +22,28 @@ import {
 	loadFormations,
 	MAX_FORMATION_REFERENCES,
 } from "./breakdown";
-import {
-	featureProjectionValidator,
-	projectFeaturesForPresentation,
-} from "./featurePresentation";
+import { featureProjectionValidator } from "./featurePresentation";
+import { extractOneLineGloss } from "./knowledgeGloss";
 import {
 	collatorFor,
 	createReadingOwnerLoader,
 	encodePhasedCursor,
 	parsePhasedCursor,
 } from "./noteHelpers";
-import { projectPendingRelations } from "./pendingRelations";
+import {
+	loadShadowInspection,
+	projectPendingRelations,
+} from "./pendingRelations";
 import {
 	reflexiveSlotValidator,
 	storedReflexiveSlot,
 } from "./readingReflexive";
 import {
 	isUnitReadingFamily,
-	type UnitReadingFamily,
 	unitReadingEmojiDescription,
 } from "./unitReadingFamilies";
 
 const SHADOW_REFERENCE_PAGE_SIZE = 50;
-const MAX_SHADOW_CANDIDATE_LEMMAS = 100;
 
 export const unitShadowProjectionValidator = v.object({
 	language: v.string(),
@@ -64,6 +60,8 @@ export const shadowReferencePageValidator = v.object({
 				readingId: v.id("readings"),
 				canonicalForm: v.string(),
 				emojiDescription: v.string(),
+				/** Concise 1-line translation gloss for learner scanning (ADR 0059). */
+				gloss: v.optional(v.string()),
 				/** The Reading's Reflexive Slot, for its Citation (ADR 0052). */
 				reflexive: reflexiveSlotValidator,
 				target: v.object({
@@ -75,6 +73,8 @@ export const shadowReferencePageValidator = v.object({
 				v.object({
 					locatorKey: v.string(),
 					relation: semanticRelationValidator,
+					displayFormHint: v.optional(v.string()),
+					senseGlossHint: v.optional(v.string()),
 				}),
 			),
 			structuralReferences: v.array(
@@ -96,6 +96,9 @@ export const shadowNoteValidator = v.object({
 		shadowId: v.id("shadows"),
 	}),
 	descriptor: unitShadowProjectionValidator,
+	/** Enriched display form / sense hint from pending references (ADR 0059). */
+	displayFormHint: v.optional(v.string()),
+	senseGlossHint: v.optional(v.string()),
 	inspection: v.object({
 		candidates: v.array(
 			v.object({
@@ -135,83 +138,6 @@ function parseShadowReferenceCursor(value?: string): ShadowReferenceCursor {
 
 function shadowReferenceCursor(value: ShadowReferenceCursor): string {
 	return encodePhasedCursor(value);
-}
-
-async function loadShadowInspection(
-	ctx: QueryCtx,
-	descriptor: ShadowDescriptor,
-) {
-	const { family } = descriptor;
-	if (!isUnitReadingFamily(family)) return { candidates: [] };
-	const lemmas = await ctx.db
-		.query("lemmas")
-		.withIndex("by_shadow_descriptor", (q) =>
-			q
-				.eq("language", descriptor.language)
-				.eq("foldedCanonicalForm", foldedCanonicalForm(descriptor))
-				.eq("family", family)
-				.eq("kind", descriptor.kind),
-		)
-		.take(MAX_SHADOW_CANDIDATE_LEMMAS + 1);
-	if (lemmas.length > MAX_SHADOW_CANDIDATE_LEMMAS) {
-		throw new Error(
-			`Shadow inspection supports at most ${MAX_SHADOW_CANDIDATE_LEMMAS} matching Lemmas.`,
-		);
-	}
-
-	const candidates = (
-		await Promise.all(
-			lemmas.map(async (lemma) => {
-				const dictionaryLemma = await ctx.db
-					.query("dictionaryLemmas")
-					.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-					.unique();
-				return dictionaryLemma ? lemma : null;
-			}),
-		)
-	).flatMap(
-		(
-			lemma,
-		): {
-			lemmaId: Id<"lemmas">;
-			canonicalForm: string;
-			family: UnitReadingFamily;
-			kind: Dumling.Kind;
-			coreFeatures: { name: string; value: string }[];
-			target: {
-				kind: "Lemma";
-				lemmaId: Id<"lemmas">;
-			};
-		}[] =>
-			lemma
-				? [
-						{
-							lemmaId: lemma._id,
-							canonicalForm: lemma.canonicalForm,
-							// The index matched these exactly.
-							family,
-							kind: descriptor.kind,
-							coreFeatures: projectFeaturesForPresentation(
-								lemma.coreFeatures,
-							),
-							target: {
-								kind: "Lemma",
-								lemmaId: lemma._id,
-							},
-						},
-					]
-				: [],
-	);
-
-	const collator = collatorFor(descriptor.language);
-	const keyed = candidates.map((candidate) => ({
-		candidate,
-		key: `${candidate.canonicalForm}\0${candidate.family}\0${candidate.kind}\0${candidate.lemmaId}`,
-	}));
-	keyed.sort((left, right) => collator.compare(left.key, right.key));
-	return {
-		candidates: keyed.map(({ candidate }) => candidate),
-	};
 }
 
 async function loadCompatibleShadow(ctx: QueryCtx, shadowIdValue: string) {
@@ -315,10 +241,17 @@ export async function loadShadowNote(ctx: QueryCtx, shadowIdValue: string) {
 	]);
 	const references = buildShadowReferencePage(shadow, rows, owners);
 	if (!references) return null;
+	const hints = extractShadowHints(references.page);
 	return {
 		kind: "Shadow" as const,
 		target: { kind: "Shadow" as const, shadowId: shadow._id },
 		descriptor,
+		...(hints.displayFormHint
+			? { displayFormHint: hints.displayFormHint }
+			: {}),
+		...(hints.senseGlossHint
+			? { senseGlossHint: hints.senseGlossHint }
+			: {}),
 		inspection,
 		references,
 		formations,
@@ -378,15 +311,37 @@ type ShadowReferenceGroup = {
 		readingId: Id<"readings">;
 		canonicalForm: string;
 		emojiDescription: string;
+		gloss?: string;
 		reflexive: ReflexiveSlot | null;
 		target: { kind: "Reading"; readingId: Id<"readings"> };
 	};
 	pendingRelations: {
 		locatorKey: string;
 		relation: Dumrel.SemanticRelation;
+		displayFormHint?: string;
+		senseGlossHint?: string;
 	}[];
 	structuralReferences: { aspect: StructuralShadowAspect; path: string }[];
 };
+
+function extractShadowHints(page: readonly ShadowReferenceGroup[]): {
+	displayFormHint?: string;
+	senseGlossHint?: string;
+} {
+	let displayFormHint: string | undefined;
+	let senseGlossHint: string | undefined;
+	for (const group of page) {
+		for (const pending of group.pendingRelations) {
+			if (!displayFormHint && pending.displayFormHint) {
+				displayFormHint = pending.displayFormHint;
+			}
+			if (!senseGlossHint && pending.senseGlossHint) {
+				senseGlossHint = pending.senseGlossHint;
+			}
+		}
+	}
+	return { displayFormHint, senseGlossHint };
+}
 
 type WarnMalformedStoredRow = typeof warnMalformedStoredRow;
 
@@ -536,7 +491,16 @@ function checkPendingRow(
 	) {
 		return null;
 	}
-	return { locatorKey: pending.locatorKey, relation: pending.relation };
+	return {
+		locatorKey: pending.locatorKey,
+		relation: pending.relation,
+		...(pending.displayFormHint
+			? { displayFormHint: pending.displayFormHint }
+			: {}),
+		...(pending.senseGlossHint
+			? { senseGlossHint: pending.senseGlossHint }
+			: {}),
+	};
 }
 
 /**
@@ -608,11 +572,13 @@ export function buildShadowReferencePage(
 		if (!reading || !lemma || !isUnitReadingFamily(lemma.family)) {
 			return null;
 		}
+		const gloss = extractOneLineGloss(knowledge?.knowledge);
 		groups.set(ownerReadingKey, {
 			reading: {
 				readingId: reading._id,
 				canonicalForm: lemma.canonicalForm,
 				emojiDescription: unitReadingEmojiDescription(reading),
+				...(gloss ? { gloss } : {}),
 				reflexive: storedReflexiveSlot(
 					knowledge?.knowledge,
 					lemma.language ?? shadow.language,

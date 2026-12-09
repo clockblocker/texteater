@@ -159,6 +159,8 @@ import type * as scrollViews from "../scrollViews.js";
 import type * as selectionTranslation from "../selectionTranslation.js";
 import type * as selectionTranslationActions from "../selectionTranslationActions.js";
 import type * as shadowNotes from "../shadowNotes.js";
+import type * as shadowPromotion from "../shadowPromotion.js";
+import type * as shadowPromotionActions from "../shadowPromotionActions.js";
 import type * as shadowResolution from "../shadowResolution.js";
 import type * as starterShelf from "../starterShelf.js";
 import type * as starterShelfData from "../starterShelfData.js";
@@ -333,6 +335,8 @@ declare const fullApi: ApiFromModules<{
   selectionTranslation: typeof selectionTranslation;
   selectionTranslationActions: typeof selectionTranslationActions;
   shadowNotes: typeof shadowNotes;
+  shadowPromotion: typeof shadowPromotion;
+  shadowPromotionActions: typeof shadowPromotionActions;
   shadowResolution: typeof shadowResolution;
   starterShelf: typeof starterShelf;
   starterShelfData: typeof starterShelfData;

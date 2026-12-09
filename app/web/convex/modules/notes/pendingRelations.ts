@@ -14,14 +14,22 @@ import type { QueryCtx } from "../../_generated/server";
 import {
 	isResolvedPendingRecord,
 	parseStoredShadowDescriptor,
+	type ShadowDescriptor,
 	shadowIsCompatible,
 	shadowKeyFor,
 	structuralShadowLocatorKey,
 	warnMalformedStoredRow,
 } from "../../model/shadows";
 import { semanticRelationValidator } from "../../model/validators";
+import { projectFeaturesForPresentation } from "./featurePresentation";
+import { collatorFor } from "./noteHelpers";
+import {
+	isUnitReadingFamily,
+	type UnitReadingFamily,
+} from "./unitReadingFamilies";
 
 const MAX_STRUCTURAL_REFERENCES = 200;
+const MAX_SHADOW_CANDIDATE_LEMMAS = 100;
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -236,4 +244,70 @@ export async function loadStructuralReferencesForReading(
 		];
 	});
 	return { projected, raw };
+}
+
+export async function loadShadowInspection(
+	ctx: QueryCtx,
+	descriptor: ShadowDescriptor,
+) {
+	const { family } = descriptor;
+	if (!isUnitReadingFamily(family)) return { candidates: [] };
+	const lemmas = await ctx.db
+		.query("lemmas")
+		.withIndex("by_shadow_descriptor", (q) =>
+			q
+				.eq("language", descriptor.language)
+				.eq("foldedCanonicalForm", foldedCanonicalForm(descriptor))
+				.eq("family", family)
+				.eq("kind", descriptor.kind),
+		)
+		.take(MAX_SHADOW_CANDIDATE_LEMMAS + 1);
+	if (lemmas.length > MAX_SHADOW_CANDIDATE_LEMMAS) {
+		throw new Error(
+			`Shadow inspection supports at most ${MAX_SHADOW_CANDIDATE_LEMMAS} matching Lemmas.`,
+		);
+	}
+	const candidates = (
+		await Promise.all(
+			lemmas.map(async (lemma) => {
+				const dictionaryLemma = await ctx.db
+					.query("dictionaryLemmas")
+					.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
+					.unique();
+				return dictionaryLemma ? lemma : null;
+			}),
+		)
+	).flatMap(
+		(
+			lemma,
+		): {
+			lemmaId: Id<"lemmas">;
+			canonicalForm: string;
+			family: UnitReadingFamily;
+			kind: Dumling.Kind;
+			coreFeatures: { name: string; value: string }[];
+			target: { kind: "Lemma"; lemmaId: Id<"lemmas"> };
+		}[] =>
+			lemma
+				? [
+						{
+							lemmaId: lemma._id,
+							canonicalForm: lemma.canonicalForm,
+							family,
+							kind: descriptor.kind,
+							coreFeatures: projectFeaturesForPresentation(
+								lemma.coreFeatures,
+							),
+							target: { kind: "Lemma", lemmaId: lemma._id },
+						},
+					]
+				: [],
+	);
+	const collator = collatorFor(descriptor.language);
+	const keyed = candidates.map((candidate) => ({
+		candidate,
+		key: `${candidate.canonicalForm}\0${candidate.family}\0${candidate.kind}\0${candidate.lemmaId}`,
+	}));
+	keyed.sort((left, right) => collator.compare(left.key, right.key));
+	return { candidates: keyed.map(({ candidate }) => candidate) };
 }
