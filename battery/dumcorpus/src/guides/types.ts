@@ -13,8 +13,30 @@ type GuidePriority = "High" | "Normal" | "Low" | "Suppress";
 /** Which Note kinds a Guide anchor may surface on. */
 type GuideNoteScope = "Reading" | "Surface" | "Attestation" | "Lemma";
 
-/** Semantic highlight role inside a static GuideExample. */
+/** Semantic highlight role inside a static GuideExample or ReferenceTable. */
 export type HighlightRole = "trigger" | "effect" | "contrast";
+
+/** Role of a guide node inside the Grammar Reference Graph (ADR 0060). */
+export type GuideTaxonomyRole = "category" | "group" | "feature";
+
+/** Orthogonal reference-graph placement metadata on an Authored Guide (ADR 0060). */
+export type GuideTaxonomy = {
+	readonly role: GuideTaxonomyRole;
+	readonly parentId?: string;
+	readonly secondaryParentIds?: readonly string[];
+	readonly order: number;
+	readonly nativeTerm?: string;
+	readonly nativeTermTranslit?: string;
+	readonly shortCode?: string;
+};
+
+/** Vetted adult external reference link attached to a Guide or Category Hub (ADR 0060). */
+export type GuideExternalLink = {
+	readonly label: string;
+	readonly url: string;
+	readonly source: string;
+	readonly language?: string;
+};
 
 /**
  * Sub-word segment inside a non-joining-script `ExampleToken` (ja, fi, de, nl,
@@ -35,7 +57,7 @@ export type ExampleSegment = {
  * Semitic morphological callout rendered cleanly beside an unbroken cursive
  * word without splitting its Arabic/Hebrew spans (ADR 0058).
  */
-type MorphHint =
+export type MorphHint =
 	| {
 			readonly kind: "root";
 			readonly root: string;
@@ -46,13 +68,19 @@ type MorphHint =
 			readonly expr: string;
 	  };
 
-/** Whole-word outer token inside a static GuideExample (ADR 0058). */
+/** Whole-word outer token inside a static GuideExample or ReferenceTable (ADR 0058). */
 export type ExampleToken = {
 	readonly text: string;
 	readonly role?: HighlightRole;
 	readonly segments?: readonly ExampleSegment[];
 	readonly morphHint?: MorphHint;
 	readonly pitch?: string;
+};
+
+/** Gloss-free compiled target-language span for ReferenceTable cells and calloutChips (ADR 0060). */
+export type CompiledTargetSpan = {
+	readonly tokens: readonly ExampleToken[];
+	readonly plain?: string;
 };
 
 /** Compiled, static, script-safe example stored in the catalog snapshot. */
@@ -81,6 +109,93 @@ export type AuthorGuideExample = {
 	readonly contrast?: Omit<AuthorGuideExample, "contrast">;
 };
 
+/** Column semantic tone for a ReferenceTable header (ADR 0060). */
+export type ReferenceTableColumnTone =
+	| "neutral"
+	| "trigger"
+	| "effect"
+	| "contrast";
+
+/** Column specification for a ReferenceTable (CI-capped at 5 columns). */
+export type ReferenceTableColumn = {
+	readonly label: string;
+	readonly shortHeader?: string;
+	readonly sublabel?: string;
+	readonly tone?: ReferenceTableColumnTone;
+};
+
+/** Optional grouped super-header spanning contiguous columns (no rowSpan). */
+export type ReferenceTableGroupHeader = {
+	readonly label: string;
+	readonly colSpan: number;
+};
+
+/** Visual emphasis for one ReferenceTable cell (ADR 0060). */
+export type ReferenceTableCellEmphasis =
+	| "baseline"
+	| "changed"
+	| "accent"
+	| "note";
+
+/** Compiled cell inside a script-safe ReferenceTable (ADR 0060). */
+export type ReferenceTableCell = {
+	readonly text?: string;
+	readonly target?: CompiledTargetSpan;
+	readonly plain?: string;
+	readonly translit?: string;
+	readonly unvoweledVisibility?: "visible" | "hidden";
+	readonly sublabel?: string;
+	readonly emphasis?: ReferenceTableCellEmphasis;
+	readonly colSpan?: number;
+	readonly targetGuideId?: string;
+};
+
+/** Authored cell input before build-time DSL compilation. */
+export type AuthorReferenceTableCell = Omit<ReferenceTableCell, "target"> & {
+	readonly targetDsl?: string;
+	readonly morphHints?: Readonly<Record<string, MorphHint>>;
+	readonly pitches?: Readonly<Record<string, string>>;
+};
+
+/** Compiled row inside a ReferenceTable (ADR 0060). */
+export type ReferenceTableRow = {
+	readonly label?: string;
+	readonly sublabel?: string;
+	readonly rowGroup?: string;
+	readonly targetGuideId?: string;
+	readonly cells: readonly ReferenceTableCell[];
+};
+
+/** Authored row input before build-time DSL compilation. */
+export type AuthorReferenceTableRow = Omit<ReferenceTableRow, "cells"> & {
+	readonly cells: readonly AuthorReferenceTableCell[];
+};
+
+/** Compiled script-safe diff table on localized Guide copy (ADR 0060). */
+export type ReferenceTable = {
+	readonly id?: string;
+	readonly caption?: string;
+	readonly scriptMode?: "pointed-toggle" | "dual-inline";
+	readonly collapsible?: {
+		readonly label: string;
+		readonly defaultOpen?: boolean;
+	};
+	readonly groupHeaders?: readonly ReferenceTableGroupHeader[];
+	readonly columns: readonly ReferenceTableColumn[];
+	readonly rows: readonly ReferenceTableRow[];
+	readonly takeaway?: string;
+	readonly calloutChips?: readonly CompiledTargetSpan[];
+};
+
+/** Authored ReferenceTable input compiled at build time into `ReferenceTable`. */
+export type AuthorReferenceTable = Omit<
+	ReferenceTable,
+	"rows" | "calloutChips"
+> & {
+	readonly rows: readonly AuthorReferenceTableRow[];
+	readonly calloutChipsDsl?: readonly string[];
+};
+
 /** One concise scannable beat inside a Guide Sheet (ADR 0058). */
 type GuideBeat = {
 	readonly heading: string;
@@ -92,15 +207,17 @@ type AuthoredLocalizedGuideCopy = {
 	readonly title: string;
 	readonly oneLiner: string;
 	readonly beats: readonly GuideBeat[];
+	readonly tables?: readonly AuthorReferenceTable[];
 	readonly examples: readonly AuthorGuideExample[];
 	readonly l1Contrast?: string;
 };
 
-/** Localized copy of a Guide after build-time example DSL compilation. */
+/** Localized copy of a Guide after build-time example & table DSL compilation. */
 export type CompiledLocalizedGuideCopy = {
 	readonly title: string;
 	readonly oneLiner: string;
 	readonly beats: readonly GuideBeat[];
+	readonly tables?: readonly ReferenceTable[];
 	readonly examples: readonly GuideExample[];
 	readonly l1Contrast?: string;
 };
@@ -192,14 +309,20 @@ export type GuideAnchor = {
 	readonly where?: GuidePredicate;
 };
 
-/** Pre-made learner Guide as authored in `dumcorpus/guides/<lang>/` (ADR 0058). */
-export type AuthoredGuide<L extends Dumling.Language = Dumling.Language> = {
+/** Pre-made learner Guide as authored in `dumcorpus/guides/<lang>/` (ADR 0058 / ADR 0060). */
+export type AuthoredGuide<L extends string = Dumling.Language> = {
 	readonly id: string;
 	readonly language: L;
 	readonly scope: GuideScope;
-	readonly level: GuideLevel;
-	/** Empty array marks a Linkable Concept Guide (reached via `relatedGuides` or `explain.usage`). */
+	/** Optional on multi-level Category/Group hubs; required on feature and anchored guides (ADR 0060). */
+	readonly level?: GuideLevel;
+	/** Empty array marks a passive Linkable Concept Guide or Category Hub. */
 	readonly anchors: readonly GuideAnchor[];
+	readonly taxonomy?: GuideTaxonomy;
+	readonly externalLinks?: readonly GuideExternalLink[];
+	readonly encounterFacets?: readonly string[];
+	/** Explicitly opt in/out of `explain.usage` LLM context; category/group hubs & 0-beat stubs default false. */
+	readonly explainLinkable?: boolean;
 	readonly supersedes?: readonly string[];
 	readonly relatedGuides?: readonly string[];
 	readonly relatedUnitKeys?: readonly string[];
@@ -213,10 +336,11 @@ export type AuthoredGuide<L extends Dumling.Language = Dumling.Language> = {
 	>;
 };
 
-/** Pre-made learner Guide after compiling its example DSL into static tokens. */
-export type CompiledAuthoredGuide<
-	L extends Dumling.Language = Dumling.Language,
-> = Omit<AuthoredGuide<L>, "copy"> & {
+/** Pre-made learner Guide after compiling its example & table DSL into static tokens. */
+export type CompiledAuthoredGuide<L extends string = Dumling.Language> = Omit<
+	AuthoredGuide<L>,
+	"copy"
+> & {
 	readonly copy: Readonly<
 		{ readonly en: CompiledLocalizedGuideCopy } & Partial<
 			Record<Dumrel.TranslationLanguage, CompiledLocalizedGuideCopy>

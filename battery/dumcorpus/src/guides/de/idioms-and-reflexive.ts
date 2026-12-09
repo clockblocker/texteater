@@ -213,7 +213,28 @@ export const germanIdiomsAndReflexiveGuides: readonly AuthoredGuide<"de">[] = [
 				noteScopes: ["Reading"],
 			},
 		],
-		relatedGuides: ["de/sich-lassen"],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-verbs-voice",
+			order: 9,
+			nativeTerm: "Reflexivverben",
+		},
+		encounterFacets: ["de:verb:reflexive"],
+		externalLinks: [
+			{
+				label: "Reflexive Verbs & Pronouns (Dartmouth)",
+				url: "https://german.dartmouth.edu/grammar/verbs.html#reflexive",
+				source: "Dartmouth",
+				language: "en",
+			},
+			{
+				label: "Reflexivpronomen (LEO Grammatik)",
+				url: "https://dict.leo.org/grammatik/deutsch/Wort/Pronomen/Funktionsklassen/Reflexiv.html",
+				source: "LEO Grammatik",
+				language: "de",
+			},
+		],
+		relatedGuides: ["de/sich-lassen", "de/case-acc", "de/case-dat"],
 		priorityByL1: {
 			en: "High",
 			ru: "Normal",

@@ -17,7 +17,32 @@ export const germanPassiveGuides: readonly AuthoredGuide<"de">[] = [
 				noteScopes: ["Reading"],
 			},
 		],
-		relatedGuides: ["de/rezipientenpassiv", "de/haben-sein-zu"],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-verbs-voice",
+			order: 3,
+			nativeTerm: "Vorgangspassiv",
+		},
+		encounterFacets: ["de:passive:process"],
+		externalLinks: [
+			{
+				label: "The Passive Voice (Dartmouth)",
+				url: "https://german.dartmouth.edu/grammar/passive.html",
+				source: "Dartmouth",
+				language: "en",
+			},
+			{
+				label: "Vorgangspassiv (LEO Grammatik)",
+				url: "https://dict.leo.org/grammatik/deutsch/Wort/Verb/Kategorien/Genus/Vorgangspassiv.html",
+				source: "LEO Grammatik",
+				language: "de",
+			},
+		],
+		relatedGuides: [
+			"de/zustandspassiv",
+			"de/rezipientenpassiv",
+			"de/haben-sein-zu",
+		],
 		priorityByL1: {
 			en: "High",
 			ru: "High",
@@ -111,7 +136,22 @@ export const germanPassiveGuides: readonly AuthoredGuide<"de">[] = [
 				noteScopes: ["Reading"],
 			},
 		],
-		relatedGuides: ["de/vorgangspassiv"],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-verbs-voice",
+			order: 4,
+			nativeTerm: "Rezipientenpassiv",
+		},
+		encounterFacets: ["de:passive:recipient"],
+		externalLinks: [
+			{
+				label: "Rezipientenpassiv (Grammis IDS)",
+				url: "https://grammis.ids-mannheim.de/systematische-grammatik/1744",
+				source: "Grammis IDS",
+				language: "de",
+			},
+		],
+		relatedGuides: ["de/vorgangspassiv", "de/case-dat"],
 		priorityByL1: {
 			en: "High",
 			ru: "High",

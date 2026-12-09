@@ -26,7 +26,27 @@ export const germanPeriphrasticGuides: readonly AuthoredGuide<"de">[] = [
 				noteScopes: ["Reading"],
 			},
 		],
-		relatedGuides: ["de/sich-lassen", "de/vorgangspassiv"],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-verbs-voice",
+			secondaryParentIds: ["de/cat-mood"],
+			order: 8,
+			nativeTerm: "Modalinfinitiv",
+		},
+		encounterFacets: ["de:aux:haben-sein-zu"],
+		externalLinks: [
+			{
+				label: "Passiversatzformen (LEO Grammatik)",
+				url: "https://dict.leo.org/grammatik/deutsch/Wort/Verb/Kategorien/Genus/Passiversatz.html",
+				source: "LEO Grammatik",
+				language: "de",
+			},
+		],
+		relatedGuides: [
+			"de/sich-lassen",
+			"de/vorgangspassiv",
+			"de/zu-infinitive",
+		],
 		priorityByL1: {
 			en: "High",
 			ru: "High",
@@ -112,6 +132,22 @@ export const germanPeriphrasticGuides: readonly AuthoredGuide<"de">[] = [
 				noteScopes: ["Reading"],
 			},
 		],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-tense",
+			order: 6,
+			nativeTerm: "am-Progressiv",
+		},
+		encounterFacets: ["de:aux:sein-am"],
+		externalLinks: [
+			{
+				label: "am-Progressiv (Grammis IDS)",
+				url: "https://grammis.ids-mannheim.de/fragen/3036",
+				source: "Grammis IDS",
+				language: "de",
+			},
+		],
+		relatedGuides: ["de/tense-praesens"],
 		priorityByL1: {
 			en: "Normal",
 			ru: "High",
@@ -186,6 +222,29 @@ export const germanPeriphrasticGuides: readonly AuthoredGuide<"de">[] = [
 				surfaceOnFront: true,
 			},
 		],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-tense",
+			secondaryParentIds: ["de/cat-verbs-voice"],
+			order: 7,
+			nativeTerm: "Ersatzinfinitiv",
+		},
+		encounterFacets: ["de:verb:ersatzinfinitiv"],
+		externalLinks: [
+			{
+				label: "Ersatzinfinitiv (LEO Grammatik)",
+				url: "https://dict.leo.org/grammatik/deutsch/Wort/Verb/Kategorien/Finit-Infinit/Part2.html",
+				source: "LEO Grammatik",
+				language: "de",
+			},
+			{
+				label: "Double Infinitive (Dartmouth)",
+				url: "https://german.dartmouth.edu/grammar/verbs.html#modals",
+				source: "Dartmouth",
+				language: "en",
+			},
+		],
+		relatedGuides: ["de/tense-perfekt", "de/word-order"],
 		priorityByL1: {
 			en: "High",
 			ru: "High",

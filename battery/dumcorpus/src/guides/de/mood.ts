@@ -20,7 +20,28 @@ export const germanMoodGuides: readonly AuthoredGuide<"de">[] = [
 				},
 			},
 		],
-		relatedGuides: ["de/wuerde-konjunktiv"],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-mood",
+			order: 3,
+			nativeTerm: "Konjunktiv I",
+		},
+		encounterFacets: ["de:mood:konjunktiv-1"],
+		externalLinks: [
+			{
+				label: "Subjunctive I — Indirect Discourse (Dartmouth)",
+				url: "https://german.dartmouth.edu/grammar/subjunctive.html",
+				source: "Dartmouth",
+				language: "en",
+			},
+			{
+				label: "Konjunktiv I (LEO Grammatik)",
+				url: "https://dict.leo.org/grammatik/deutsch/Wort/Verb/Kategorien/Modus/Konjunktiv1.html",
+				source: "LEO Grammatik",
+				language: "de",
+			},
+		],
+		relatedGuides: ["de/konjunktiv-2", "de/wuerde-konjunktiv"],
 		priorityByL1: {
 			en: "High",
 			ru: "High",
@@ -119,7 +140,28 @@ export const germanMoodGuides: readonly AuthoredGuide<"de">[] = [
 				noteScopes: ["Reading"],
 			},
 		],
-		relatedGuides: ["de/konjunktiv-1"],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-mood",
+			order: 2,
+			nativeTerm: "würde-Form",
+		},
+		encounterFacets: ["de:aux:wuerde"],
+		externalLinks: [
+			{
+				label: "würde-Form im Konjunktiv II (LEO Grammatik)",
+				url: "https://dict.leo.org/grammatik/deutsch/Wort/Verb/Kategorien/Modus/Konjunktiv2.html",
+				source: "LEO Grammatik",
+				language: "de",
+			},
+			{
+				label: "Subjunctive II (Dartmouth)",
+				url: "https://german.dartmouth.edu/grammar/subjunctive.html",
+				source: "Dartmouth",
+				language: "en",
+			},
+		],
+		relatedGuides: ["de/konjunktiv-2", "de/konjunktiv-1"],
 		priorityByL1: {
 			en: "Normal",
 			ru: "High",

@@ -13,7 +13,32 @@ export const germanPrepositionsAndParticlesGuides: readonly AuthoredGuide<"de">[
 					noteScopes: ["Reading", "Lemma"],
 				},
 			],
-			relatedGuides: ["de/preposition-article-fusions"],
+			taxonomy: {
+				role: "feature",
+				parentId: "de/cat-case",
+				order: 5,
+				nativeTerm: "Wechselpräpositionen",
+			},
+			encounterFacets: ["de:adp:two-way"],
+			externalLinks: [
+				{
+					label: "Two-Way Prepositions (Dartmouth)",
+					url: "https://german.dartmouth.edu/grammar/prepositions.html",
+					source: "Dartmouth",
+					language: "en",
+				},
+				{
+					label: "Präpositionen mit Dativ und Akkusativ (LEO)",
+					url: "https://dict.leo.org/grammatik/deutsch/Wort/Praeposition/Kasus/DativAkkusativ.html",
+					source: "LEO Grammatik",
+					language: "de",
+				},
+			],
+			relatedGuides: [
+				"de/case-acc",
+				"de/case-dat",
+				"de/preposition-article-fusions",
+			],
 			priorityByL1: {
 				en: "High",
 				ru: "Normal",

@@ -1,9 +1,11 @@
 import type {
 	AuthorGuideExample,
+	CompiledTargetSpan,
 	ExampleSegment,
 	ExampleToken,
 	GuideExample,
 	HighlightRole,
+	MorphHint,
 } from "./types.js";
 
 /** Cursive / abjad scripts where sub-word `segments` are CI-banned (ADR 0058). */
@@ -17,6 +19,8 @@ const MARKER_TO_ROLE: Readonly<Record<string, HighlightRole>> = {
 	"~~": "effect",
 	"^^": "contrast",
 };
+
+const COMBINING_MARK_START_RE = /^\p{Mn}/u;
 
 /**
  * Strips Arabic vocalization diacritics (`harakāt` + dagger alif) while
@@ -32,6 +36,57 @@ function normalizePieceText(text: string, language: string): string {
 	return language === "ru" ? text.normalize("NFC") : text;
 }
 
+/**
+ * Parses an optional inline highlight inside a Japanese furigana reading
+ * (`三[さん]本[==ぼ==ん]` -> `{ reading: "ぼん", readingMark: { start: 0, end: 1, role: "trigger" } }`).
+ */
+function parseRubyReading(rawReading: string): {
+	readonly reading: string;
+	readonly readingMark?: ExampleSegment["readingMark"];
+} {
+	const match = /(==|~~|\^\^)([\s\S]*?)\1/u.exec(rawReading);
+	if (!match || match.index === undefined) {
+		return { reading: rawReading };
+	}
+	const marker = match[1];
+	const inner = match[2] ?? "";
+	const role = marker ? MARKER_TO_ROLE[marker] : undefined;
+	const prefix = rawReading.slice(0, match.index);
+	const suffix = rawReading.slice(match.index + match[0].length);
+	const reading = `${prefix}${inner}${suffix}`;
+	if (!role || inner.length === 0) {
+		return { reading };
+	}
+	return {
+		reading,
+		readingMark: {
+			start: prefix.length,
+			end: prefix.length + inner.length,
+			role,
+		},
+	};
+}
+
+function buildRubySegment(
+	base: string,
+	rawReading: string,
+	role: HighlightRole | undefined,
+): ExampleSegment {
+	const parsed = parseRubyReading(rawReading);
+	return {
+		text: base,
+		...(parsed.reading ? { reading: parsed.reading } : {}),
+		...(parsed.readingMark ? { readingMark: parsed.readingMark } : {}),
+		...(role ? { role } : {}),
+	};
+}
+
+/**
+ * Splits a Japanese chunk into furigana-annotated segments.
+ * Default ruby base matches Han/iteration chars (`[\p{Script=Han}々〆ヶ]+`) so
+ * preceding kana (`お水[みず]`) stay plain; an explicit `|` delimiter overrides
+ * the base (`お|兄さん[にいさん]`, `食|べ[た]`).
+ */
 function appendChunkPieces(
 	pieces: ExampleSegment[],
 	chunk: string,
@@ -46,7 +101,7 @@ function appendChunkPieces(
 		});
 		return false;
 	}
-	const rubyRe = /([^\s[\]]+)\[([^\]]+)\]/gu;
+	const rubyRe = /(?:\|([^\s|[\]]+)|([\p{Script=Han}々〆ヶ]+))\[([^\]]+)\]/gu;
 	let last = 0;
 	let foundRuby = false;
 	for (const match of chunk.matchAll(rubyRe)) {
@@ -57,15 +112,10 @@ function appendChunkPieces(
 				...(role ? { role } : {}),
 			});
 		}
-		const base = match[1] ?? "";
-		const reading = match[2] ?? "";
+		const base = match[1] ?? match[2] ?? "";
 		if (base) {
 			foundRuby = true;
-			pieces.push({
-				text: base,
-				...(reading ? { reading } : {}),
-				...(role ? { role } : {}),
-			});
+			pieces.push(buildRubySegment(base, match[3] ?? "", role));
 		}
 		last = start + match[0].length;
 	}
@@ -104,8 +154,97 @@ function tryWholeWordMatch(
 }
 
 /**
+ * Finds the next outer highlight marker (`==`, `~~`, `^^`) outside `[...]`
+ * furigana brackets in Japanese so `readingMark` inside `[==ぼ==ん]` never
+ * breaks outer scanning.
+ */
+function findClosingMarker(
+	rawWord: string,
+	marker: string,
+	fromIndex: number,
+	skipBrackets: boolean,
+): number {
+	let bracketDepth = 0;
+	for (let i = fromIndex; i < rawWord.length; i++) {
+		const ch = rawWord[i];
+		if (skipBrackets) {
+			if (ch === "[") {
+				bracketDepth++;
+				continue;
+			}
+			if (ch === "]" && bracketDepth > 0) {
+				bracketDepth--;
+				continue;
+			}
+		}
+		if (bracketDepth === 0 && rawWord.startsWith(marker, i)) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+function scanOuterHighlights(
+	rawWord: string,
+	skipBrackets: boolean,
+): readonly { readonly text: string; readonly role?: HighlightRole }[] {
+	const chunks: { readonly text: string; readonly role?: HighlightRole }[] =
+		[];
+	let cursor = 0;
+	let plainStart = 0;
+	let bracketDepth = 0;
+	while (cursor < rawWord.length) {
+		const ch = rawWord[cursor];
+		if (skipBrackets) {
+			if (ch === "[") {
+				bracketDepth++;
+				cursor++;
+				continue;
+			}
+			if (ch === "]" && bracketDepth > 0) {
+				bracketDepth--;
+				cursor++;
+				continue;
+			}
+		}
+		if (bracketDepth === 0) {
+			const two = rawWord.slice(cursor, cursor + 2);
+			const role = MARKER_TO_ROLE[two];
+			if (role !== undefined) {
+				const close = findClosingMarker(
+					rawWord,
+					two,
+					cursor + 2,
+					skipBrackets,
+				);
+				if (close !== -1) {
+					if (cursor > plainStart) {
+						chunks.push({
+							text: rawWord.slice(plainStart, cursor),
+						});
+					}
+					chunks.push({
+						text: rawWord.slice(cursor + 2, close),
+						role,
+					});
+					cursor = close + 2;
+					plainStart = cursor;
+					continue;
+				}
+			}
+		}
+		cursor++;
+	}
+	if (plainStart < rawWord.length) {
+		chunks.push({ text: rawWord.slice(plainStart) });
+	}
+	return chunks;
+}
+
+/**
  * Parses inline highlight markers (`==...==`, `~~...~~`, `^^...^^`) and
- * optional Japanese kanji furigana (`漢字[かな]`) inside one word token.
+ * optional Japanese kanji furigana (`漢字[かな]`, `|任意[かな]`,
+ * `本[==ぼ==ん]`) inside one word token.
  */
 function parseInlineSegments(
 	rawWord: string,
@@ -119,34 +258,21 @@ function parseInlineSegments(
 	if (whole) return whole;
 
 	const pieces: ExampleSegment[] = [];
-	let index = 0;
+	const chunks = scanOuterHighlights(rawWord, language === "ja");
 	let hasAnyMarkup = false;
-	const markerRe = /(==|~~|\^\^)([\s\S]*?)\1/gu;
-	for (const match of rawWord.matchAll(markerRe)) {
-		const start = match.index ?? 0;
-		if (start > index) {
-			hasAnyMarkup =
-				appendChunkPieces(
-					pieces,
-					rawWord.slice(index, start),
-					language,
-					undefined,
-				) || hasAnyMarkup;
+	for (const chunk of chunks) {
+		if (chunk.role !== undefined) {
+			hasAnyMarkup = true;
 		}
-		const marker = match[1];
-		const role = marker ? MARKER_TO_ROLE[marker] : undefined;
-		hasAnyMarkup = true;
-		appendChunkPieces(pieces, match[2] ?? "", language, role);
-		index = start + match[0].length;
-	}
-	if (index < rawWord.length) {
-		hasAnyMarkup =
-			appendChunkPieces(
-				pieces,
-				rawWord.slice(index),
-				language,
-				undefined,
-			) || hasAnyMarkup;
+		const foundRuby = appendChunkPieces(
+			pieces,
+			chunk.text,
+			language,
+			chunk.role,
+		);
+		if (foundRuby) {
+			hasAnyMarkup = true;
+		}
 	}
 
 	const plain = pieces.map((piece) => piece.text).join("");
@@ -170,27 +296,40 @@ function parseInlineSegments(
 		);
 	}
 
+	for (const piece of pieces) {
+		if (COMBINING_MARK_START_RE.test(piece.text)) {
+			throw new Error(
+				`Sub-word segment cannot start with a combining mark (${JSON.stringify(piece.text)}) in ${JSON.stringify(rawWord)} (ADR 0060)`,
+			);
+		}
+	}
+
 	return { plain, segments: pieces };
 }
 
 /**
- * Compiles one authored DSL example into a static, script-safe `GuideExample`
- * (ADR 0058). Runs at build/snapshot time; Convex V8 isolates receive pre-parsed
- * JSON tokens and never execute this parser.
+ * Gloss-free target-language DSL compiler shared by `GuideExample` and
+ * `ReferenceTable` cells / `calloutChips` (ADR 0060). Supports dash/placeholder
+ * cells (`—`) without requiring a dummy gloss string.
  */
-export function compileGuideExample(
+export function compileTargetTokens(
 	language: string,
-	example: AuthorGuideExample,
-): GuideExample {
-	const rawDsl = example.dsl.trim();
+	dsl: string,
+	options?: {
+		readonly plain?: string;
+		readonly morphHints?: Readonly<Record<string, MorphHint>>;
+		readonly pitches?: Readonly<Record<string, string>>;
+	},
+): CompiledTargetSpan {
+	const rawDsl = dsl.trim();
 	if (rawDsl.length === 0) {
-		throw new Error("GuideExample DSL cannot be empty.");
+		throw new Error("Target DSL cannot be empty.");
 	}
 	const rawWords = rawDsl.split(/\s+/u);
 	const tokens: ExampleToken[] = rawWords.map((rawWord) => {
 		const parsed = parseInlineSegments(rawWord, language);
-		const morphHint = example.morphHints?.[parsed.plain];
-		const pitch = example.pitches?.[parsed.plain];
+		const morphHint = options?.morphHints?.[parsed.plain];
+		const pitch = options?.pitches?.[parsed.plain];
 		return {
 			text: parsed.plain,
 			...(parsed.wholeRole ? { role: parsed.wholeRole } : {}),
@@ -204,14 +343,41 @@ export function compileGuideExample(
 		.map((token) => token.text)
 		.join(NO_SPACE_LANGUAGES.has(language) ? "" : " ");
 
-	let plainTarget = example.plainTarget;
-	if (language === "ar" && plainTarget === undefined) {
-		plainTarget = stripArabicDiacritics(joined);
+	let plain = options?.plain;
+	if (language === "ar" && plain === undefined) {
+		plain = stripArabicDiacritics(joined);
 	}
 
 	return {
 		tokens,
-		...(plainTarget !== undefined ? { plainTarget } : {}),
+		...(plain !== undefined ? { plain } : {}),
+	};
+}
+
+/**
+ * Compiles one authored DSL example into a static, script-safe `GuideExample`
+ * (ADR 0058). Runs at build/snapshot time; Convex V8 isolates receive pre-parsed
+ * JSON tokens and never execute this parser.
+ */
+export function compileGuideExample(
+	language: string,
+	example: AuthorGuideExample,
+): GuideExample {
+	const compiled = compileTargetTokens(language, example.dsl, {
+		...(example.plainTarget !== undefined
+			? { plain: example.plainTarget }
+			: {}),
+		...(example.morphHints !== undefined
+			? { morphHints: example.morphHints }
+			: {}),
+		...(example.pitches !== undefined ? { pitches: example.pitches } : {}),
+	});
+
+	return {
+		tokens: compiled.tokens,
+		...(compiled.plain !== undefined
+			? { plainTarget: compiled.plain }
+			: {}),
 		...(example.translit !== undefined
 			? { translit: example.translit }
 			: {}),
