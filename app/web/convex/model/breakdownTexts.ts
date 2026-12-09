@@ -1,6 +1,3 @@
-import type { FunctionReference } from "convex/server";
-import { makeFunctionReference } from "convex/server";
-
 import {
 	type BreakdownSentence,
 	breakdownConstituentsKey,
@@ -17,22 +14,13 @@ import {
 	isScrollLanguage,
 	type ScrollLanguage,
 } from "../../shared/supported-target-language";
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { loadStoredSegments } from "./storedSegments";
+import { deleteHiddenTextScrollRows } from "./hiddenTexts";
 
-const syncBreakdownTextAction = makeFunctionReference<
-	"action",
-	{ ownerReadingKey: string },
-	null
->("breakdownTextActions:sync") as unknown as FunctionReference<
-	"action",
-	"internal",
-	{ ownerReadingKey: string },
-	null
->;
-
-const MAX_SENTENCES_PER_BREAKDOWN = 8;
+/** Longer than a Convex action may run, so an older in-flight claim is stale. */
+export const STALE_BREAKDOWN_SYNC_MS = 11 * 60 * 1_000;
 
 export function findBreakdownText(
 	ctx: QueryCtx | MutationCtx,
@@ -60,11 +48,11 @@ async function loadFusions(
 				.withIndex("by_language_form", (q) =>
 					q.eq("language", language).eq("form", form),
 				)
-				.collect(),
+				.first(),
 		),
 	);
 	forms.forEach((form, index) => {
-		const row = rowsByForm[index]?.[0];
+		const row = rowsByForm[index];
 		if (row) map.set(form, row.components);
 	});
 	return map;
@@ -124,6 +112,13 @@ async function writeBreakdownText(
 	return { scrollId, sentenceId };
 }
 
+function shouldScheduleSync(existing: Doc<"breakdownTexts">, now: number) {
+	return (
+		existing.syncStartedAt === undefined ||
+		now - existing.syncStartedAt >= STALE_BREAKDOWN_SYNC_MS
+	);
+}
+
 /**
  * Keeps at most one live Breakdown Text per phraseme Reading (Locution or
  * Saying) in step with its stored Constituents. First-time creation runs
@@ -153,16 +148,21 @@ export async function syncBreakdownText(
 		isPhrasemeFamily(lemma.family) &&
 		isScrollLanguage(lemma.language);
 
+	const now = Date.now();
 	if (!eligible) {
 		if (!existing) return false;
 		if (existing.pendingConstituentsKey !== "") {
 			await ctx.db.patch(existing._id, {
 				pendingConstituentsKey: "",
-				updatedAt: Date.now(),
+				updatedAt: now,
 			});
-			await ctx.scheduler.runAfter(0, syncBreakdownTextAction, {
-				ownerReadingKey,
-			});
+			if (shouldScheduleSync(existing, now)) {
+				await ctx.scheduler.runAfter(
+					0,
+					internal.breakdownTextActions.sync,
+					{ ownerReadingKey },
+				);
+			}
 		}
 		return false;
 	}
@@ -179,11 +179,17 @@ export async function syncBreakdownText(
 		if (existing.pendingConstituentsKey === constituentsKey) return false;
 		await ctx.db.patch(existing._id, {
 			pendingConstituentsKey: constituentsKey,
-			updatedAt: Date.now(),
+			updatedAt: now,
 		});
-		await ctx.scheduler.runAfter(0, syncBreakdownTextAction, {
-			ownerReadingKey,
-		});
+		if (shouldScheduleSync(existing, now)) {
+			await ctx.scheduler.runAfter(
+				0,
+				internal.breakdownTextActions.sync,
+				{
+					ownerReadingKey,
+				},
+			);
+		}
 		return false;
 	}
 
@@ -208,36 +214,9 @@ export async function syncBreakdownText(
 }
 
 /** Deletes a Breakdown Text's Sentence, Segments, and Scroll once stripped. */
-export async function deleteBreakdownTextRows(
+export function deleteBreakdownTextRows(
 	ctx: MutationCtx,
 	scrollId: Id<"scrolls">,
 ): Promise<void> {
-	const sentences = await ctx.db
-		.query("sentences")
-		.withIndex("by_scroll_id_and_position", (q) =>
-			q.eq("scrollId", scrollId),
-		)
-		.take(MAX_SENTENCES_PER_BREAKDOWN + 1);
-	if (sentences.length > MAX_SENTENCES_PER_BREAKDOWN) {
-		throw new Error("A Breakdown Text holds at most one Sentence.");
-	}
-	for (const sentence of sentences) {
-		const segments = await loadStoredSegments(ctx, sentence._id);
-		if (
-			segments.some(
-				(segment) =>
-					segment.attestationMembership !== undefined ||
-					segment.resolutionState !== undefined,
-			)
-		) {
-			throw new Error(
-				"Strip the Breakdown Text's analysis before deleting its rows.",
-			);
-		}
-		await Promise.all(
-			segments.map((segment) => ctx.db.delete(segment._id)),
-		);
-		await ctx.db.delete(sentence._id);
-	}
-	if (await ctx.db.get(scrollId)) await ctx.db.delete(scrollId);
+	return deleteHiddenTextScrollRows(ctx, scrollId, "Breakdown");
 }

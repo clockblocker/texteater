@@ -11,13 +11,11 @@ import {
 } from "./relationPublication";
 
 export function defaultKnowledgeSettings(): KnowledgePreferences {
-	return cloneKnowledgeSettings(DEFAULT_KNOWLEDGE_SETTINGS);
-}
-
-function cloneKnowledgeSettings(
-	settings: KnowledgePreferences,
-): KnowledgePreferences {
-	return structuredClone(settings);
+	return {
+		...DEFAULT_KNOWLEDGE_SETTINGS,
+		translations: { ...DEFAULT_KNOWLEDGE_SETTINGS.translations },
+		semanticRelations: { ...DEFAULT_KNOWLEDGE_SETTINGS.semanticRelations },
+	};
 }
 
 export async function loadKnowledgeSettings(
@@ -29,9 +27,7 @@ export async function loadKnowledgeSettings(
 		.query("knowledgeSettings")
 		.withIndex("by_visitor_id", (q) => q.eq("visitorId", visitorId))
 		.unique();
-	return stored
-		? cloneKnowledgeSettings(stored.settings)
-		: defaultKnowledgeSettings();
+	return stored ? stored.settings : defaultKnowledgeSettings();
 }
 
 export const get = query({
@@ -50,10 +46,13 @@ export const getDraftContext = internalQuery({
 		settings: knowledgeSettingsValidator,
 		authorization: publicationAuthorizationValidator,
 	}),
-	handler: async (ctx, { visitorId }) => ({
-		settings: await loadKnowledgeSettings(ctx, visitorId),
-		authorization: await loadRelationPublicationAuthorization(ctx),
-	}),
+	handler: async (ctx, { visitorId }) => {
+		const [settings, authorization] = await Promise.all([
+			loadKnowledgeSettings(ctx, visitorId),
+			loadRelationPublicationAuthorization(ctx),
+		]);
+		return { settings, authorization };
+	},
 });
 
 export const update = mutation({
@@ -61,14 +60,13 @@ export const update = mutation({
 	returns: knowledgeSettingsValidator,
 	handler: async (ctx, { visitorId, settings }) => {
 		assertIdentifier(visitorId, "visitorId");
-		const parsed = settings;
 		const existing = await ctx.db
 			.query("knowledgeSettings")
 			.withIndex("by_visitor_id", (q) => q.eq("visitorId", visitorId))
 			.unique();
-		const value = { visitorId, settings: parsed, updatedAt: Date.now() };
+		const value = { visitorId, settings, updatedAt: Date.now() };
 		if (existing) await ctx.db.replace(existing._id, value);
 		else await ctx.db.insert("knowledgeSettings", value);
-		return cloneKnowledgeSettings(parsed);
+		return settings;
 	},
 });

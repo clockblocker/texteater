@@ -120,30 +120,22 @@ export const submitClippedHtml = action({
 			},
 		});
 		if (read.status === "Rejected") return read;
-		const original = await ctx.storage.store(
-			new Blob([body], { type: "text/html; charset=utf-8" }),
-		);
 		const title = read.title ?? fallbackTitle;
-		try {
-			const result = await analyzeScroll(ctx, {
-				...submission,
-				extractedText: read.scroll,
-				link: {
-					...(title === undefined ? {} : { title }),
-					url: link,
-					original,
-					owner: args.visitorId,
-				},
-			});
-			if (result.status === "Rejected") {
-				await ctx.storage.delete(original);
-			}
-			return result.status === "Accepted"
-				? { ...result, title: title ?? link }
-				: result;
-		} catch (error) {
-			await ctx.storage.delete(original);
-			throw error;
-		}
+		const result = await analyzeScroll(ctx, {
+			...submission,
+			extractedText: read.scroll,
+			link: {
+				...(title === undefined ? {} : { title }),
+				url: link,
+				storeOriginal: () =>
+					ctx.storage.store(
+						new Blob([body], { type: "text/html; charset=utf-8" }),
+					),
+				owner: args.visitorId,
+			},
+		});
+		return result.status === "Accepted"
+			? { ...result, title: title ?? link }
+			: result;
 	},
 });

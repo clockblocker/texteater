@@ -4,7 +4,10 @@ import { parseSupportedReading } from "../../server/operationalParsing";
 import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import { convexAuthoredCatalogPort } from "./authoredCatalog";
+import {
+	type KnownAccumulationTarget,
+	shouldScheduleAccumulation,
+} from "./knowledgeAccumulation";
 import { readingValue } from "./occurrenceAttestations";
 
 /**
@@ -23,12 +26,7 @@ export async function scheduleValencyAccumulation(
 	input: {
 		readonly attestationId: Id<"attestations">;
 		readonly inspectRequestId?: string;
-		readonly known?: {
-			readonly reading: Doc<"readings">;
-			readonly lemma: Doc<"lemmas">;
-			readonly isFirstAttestation: boolean;
-			readonly isAuthored?: boolean;
-		};
+		readonly known?: KnownAccumulationTarget;
 	},
 ): Promise<void> {
 	let reading: Doc<"readings"> | null;
@@ -40,7 +38,7 @@ export async function scheduleValencyAccumulation(
 		const attestation = await ctx.db.get(input.attestationId);
 		if (!attestation) return;
 		reading = await ctx.db.get(attestation.readingId);
-		lemma = reading && (await ctx.db.get(reading.lemmaId));
+		lemma = reading ? await ctx.db.get(reading.lemmaId) : null;
 	}
 	if (!reading || !lemma) return;
 	const readingVal = parseSupportedReading(readingValue(reading, lemma));
@@ -51,24 +49,7 @@ export async function scheduleValencyAccumulation(
 		allowedComplementKinds(readingVal.lemma).length === 0
 	)
 		return;
-	const isFirstAttestation =
-		input.known?.isFirstAttestation ??
-		(
-			await ctx.db
-				.query("attestations")
-				.withIndex("by_reading_id", (q) =>
-					q.eq("readingId", reading._id),
-				)
-				.first()
-		)?._id === input.attestationId;
-	if (isFirstAttestation) {
-		const isAuthored =
-			input.known?.isAuthored ??
-			(await convexAuthoredCatalogPort(ctx).hasAuthoredReading(
-				readingVal,
-			));
-		if (!isAuthored) return;
-	}
+	if (!(await shouldScheduleAccumulation(ctx, input))) return;
 	await ctx.scheduler.runAfter(
 		0,
 		internal.valencyAccumulationActions.accumulate,

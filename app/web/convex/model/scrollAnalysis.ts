@@ -37,11 +37,11 @@ export const submitTextResultValidator = v.union(
 
 export type SubmitTextActionResult = Infer<typeof submitTextResultValidator>;
 
-/** A Scroll from a link, as `persistSubmittedScroll` stores it. */
+/** A Scroll from a link, storing its Original lazily once analysis succeeds. */
 type LinkedScroll = {
 	readonly title?: string;
 	readonly url: string;
-	readonly original: Id<"_storage">;
+	readonly storeOriginal: () => Promise<Id<"_storage">>;
 	readonly owner: string;
 };
 
@@ -140,27 +140,55 @@ export async function analyzeScroll(
 			dumgen: operations,
 			observer: run.observer,
 			persistence: {
-				persistSubmittedScroll: (input) =>
-					ctx.runMutation(
-						internal.persistence.persistSubmittedScroll,
-						{
-							...input,
-							...(link === undefined ? {} : { link }),
-							sentences: input.sentences.map((sentence) => ({
-								...sentence,
-								segments: sentence.segments.map((segment) => ({
-									...segment,
+				persistSubmittedScroll: async (input) => {
+					const original = link
+						? await link.storeOriginal()
+						: undefined;
+					try {
+						const persisted = await ctx.runMutation(
+							internal.persistence.persistSubmittedScroll,
+							{
+								...input,
+								...(link === undefined || original === undefined
+									? {}
+									: {
+											link: {
+												...(link.title === undefined
+													? {}
+													: { title: link.title }),
+												url: link.url,
+												original,
+												owner: link.owner,
+											},
+										}),
+								sentences: input.sentences.map((sentence) => ({
+									...sentence,
+									segments: sentence.segments.map(
+										(segment) => ({
+											...segment,
+										}),
+									),
+									units: sentence.units.map((unit) => ({
+										...unit,
+										segments: [...unit.segments],
+										...(unit.variants
+											? { variants: [...unit.variants] }
+											: {}),
+									})),
 								})),
-								units: sentence.units.map((unit) => ({
-									...unit,
-									segments: [...unit.segments],
-									...(unit.variants
-										? { variants: [...unit.variants] }
-										: {}),
-								})),
-							})),
-						},
-					),
+							},
+						);
+						if (original !== undefined && persisted.deduplicated) {
+							await ctx.storage.delete(original);
+						}
+						return persisted;
+					} catch (error) {
+						if (original !== undefined) {
+							await ctx.storage.delete(original);
+						}
+						throw error;
+					}
+				},
 			},
 		});
 		const result = await runConvexEffect(

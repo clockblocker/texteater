@@ -84,12 +84,19 @@ export async function findAnalyzedSubmission(
 		)
 		.take(MAX_SENTENCES_PER_SCROLL);
 	if (sentences.length === 0) return null;
-	for (const sentence of sentences) {
-		if (isPlainSentence(sentence.language, scrollLanguage)) continue;
-		const segments = await loadStoredSegments(ctx, sentence._id);
+	const nonPlain = sentences.filter(
+		(sentence) => !isPlainSentence(sentence.language, scrollLanguage),
+	);
+	const segmentGroups = await Promise.all(
+		nonPlain.map((sentence) => loadStoredSegments(ctx, sentence._id)),
+	);
+	for (const [index, sentence] of nonPlain.entries()) {
+		const segments = segmentGroups[index] ?? [];
 		if (
 			segments.length === 0 ||
-			segments.some(({ index }, position) => index !== position) ||
+			segments.some(
+				({ index: segIndex }, position) => segIndex !== position,
+			) ||
 			segments.map(({ text }) => text).join("") !== sentence.stitchedText
 		)
 			return null;
@@ -117,10 +124,17 @@ export async function findStoredExtractedText(
 		.unique();
 	const expectedLanguage = input.language ?? SCROLL_TARGET_LANGUAGE;
 	const scrollLanguage = scroll?.language ?? SCROLL_TARGET_LANGUAGE;
-	return scroll?.sourceText === input.sourceText &&
-		scrollLanguage === expectedLanguage
-		? (scroll.extractedText ?? null)
-		: null;
+	if (
+		!scroll ||
+		scroll.sourceText !== input.sourceText ||
+		scrollLanguage !== expectedLanguage
+	)
+		return null;
+	const payload = await ctx.db
+		.query("scrollPayloads")
+		.withIndex("by_scroll_id", (q) => q.eq("scrollId", scroll._id))
+		.unique();
+	return payload?.extractedText ?? scroll.extractedText ?? null;
 }
 
 type SubmittedSentence = SubmittedScroll["sentences"][number];
@@ -437,9 +451,6 @@ async function insertSubmittedScroll(
 		language: input.language ?? SCROLL_TARGET_LANGUAGE,
 		submissionKey: input.submissionKey,
 		sourceText: input.sourceText,
-		...(input.extractedText === undefined
-			? {}
-			: { extractedText: input.extractedText }),
 		...(input.link === undefined
 			? {}
 			: {
@@ -451,11 +462,21 @@ async function insertSubmittedScroll(
 					},
 				}),
 	});
-	const sentenceIds = await Promise.all(
-		bySentencePosition(input.sentences).map((sentence) =>
-			writeSentence(ctx, scrollId, sentence),
+	const [sentenceIds] = await Promise.all([
+		Promise.all(
+			bySentencePosition(input.sentences).map((sentence) =>
+				writeSentence(ctx, scrollId, sentence),
+			),
 		),
-	);
+		...(input.extractedText === undefined
+			? []
+			: [
+					ctx.db.insert("scrollPayloads", {
+						scrollId,
+						extractedText: input.extractedText,
+					}),
+				]),
+	]);
 	return { scrollId, sentenceIds, deduplicated: false };
 }
 

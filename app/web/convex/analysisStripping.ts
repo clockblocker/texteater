@@ -10,12 +10,16 @@ import {
 	internalMutation,
 	internalQuery,
 	type MutationCtx,
+	type QueryCtx,
 } from "./_generated/server";
+import { findBreakdownText } from "./model/breakdownTexts";
+import { findDefinitionText } from "./model/definitionTexts";
 import {
 	createDumdictTransaction,
 	DICTIONARY_REVISION,
 	MAX_PLANNED_CHANGES,
 } from "./model/dumdictTransaction";
+import { hiddenTextScrollHasAnalysis } from "./model/hiddenTexts";
 import { deleteKnowledgeAttempts } from "./model/knowledgeAttempts";
 import { lemmaValue } from "./model/occurrenceAttestations";
 import {
@@ -31,22 +35,26 @@ import {
 	type ReadingCleanupCursor,
 	readingCleanupCursorValidator,
 } from "./model/ownedRowCleanup";
-import { deleteResolutionSessions } from "./model/resolutionSessions";
 import { DESCRIPTOR_PAGE_SIZE } from "./model/scrollAnalysisStripping";
+import {
+	STRIP_DELETE_BUDGET,
+	STRIP_SEGMENT_BATCH,
+	stripSentenceAnalysisBatch,
+} from "./model/sentenceStripping";
 import { warnMalformedStoredRow } from "./model/shadows";
 import { loadStoredSegments } from "./model/storedSegments";
 
-/** Segments one strip step deletes, each with its Encounters and emptied Attestation. */
-export const STRIP_SEGMENT_BATCH = 128;
-/** Encounters and Segments one strip step may delete, far below the write limit. */
-const STRIP_DELETE_BUDGET = 1_000;
+export { STRIP_DELETE_BUDGET, STRIP_SEGMENT_BATCH };
+
 /** Rows one Reading or Lemma cleanup step may delete. */
 const CLEANUP_DELETE_BUDGET = 399;
 const MAX_CLEANUP_PHASE_STEPS = 64;
-const MAX_SENTENCES_PER_SCROLL = 256;
+const CANDIDATE_SENTENCE_WAVE = 16;
+const CANDIDATE_DOC_BUDGET = 2_000;
 
 const scrollAnalysisCandidatesValidator = v.object({
 	readingIds: v.array(v.id("readings")),
+	nextPosition: v.union(v.null(), v.number()),
 });
 
 const readingDescriptorValidator = v.object({
@@ -55,35 +63,67 @@ const readingDescriptorValidator = v.object({
 	lemmaId: v.id("lemmas"),
 	lemmaKey: v.string(),
 	hasRemainingSource: v.boolean(),
+	definitionText: v.optional(
+		v.object({
+			scrollId: v.optional(v.id("scrolls")),
+			hasAnalysis: v.boolean(),
+		}),
+	),
+	breakdownText: v.optional(
+		v.object({
+			scrollId: v.id("scrolls"),
+			hasAnalysis: v.boolean(),
+		}),
+	),
 });
 
 export const getScrollAnalysisCandidates = internalQuery({
-	args: { scrollId: v.id("scrolls") },
+	args: {
+		scrollId: v.id("scrolls"),
+		fromPosition: v.optional(v.number()),
+	},
 	returns: v.union(v.null(), scrollAnalysisCandidatesValidator),
-	handler: async (ctx, { scrollId }) => {
-		if (!(await ctx.db.get(scrollId))) return null;
-		const sentences = await ctx.db
-			.query("sentences")
-			.withIndex("by_scroll_id_and_position", (q) =>
-				q.eq("scrollId", scrollId),
-			)
-			.take(MAX_SENTENCES_PER_SCROLL + 1);
-		if (sentences.length > MAX_SENTENCES_PER_SCROLL) {
-			throw new Error(
-				`Analysis stripping supports at most ${MAX_SENTENCES_PER_SCROLL} Sentences per Scroll.`,
-			);
-		}
-		const segmentsBySentence = await Promise.all(
-			sentences.map((sentence) => loadStoredSegments(ctx, sentence._id)),
-		);
+	handler: async (ctx, { scrollId, fromPosition = 0 }) => {
+		if (fromPosition === 0 && !(await ctx.db.get(scrollId))) return null;
 		const attestationIds = new Set<Id<"attestations">>();
-		for (const segments of segmentsBySentence) {
-			for (const segment of segments) {
-				if (segment.attestationMembership) {
-					attestationIds.add(
-						segment.attestationMembership.attestationId,
-					);
+		let cursorPosition = fromPosition;
+		let docsRead = fromPosition === 0 ? 1 : 0;
+		let nextPosition: number | null = null;
+		for (;;) {
+			const wave = await ctx.db
+				.query("sentences")
+				.withIndex("by_scroll_id_and_position", (q) =>
+					q.eq("scrollId", scrollId).gte("position", cursorPosition),
+				)
+				.take(CANDIDATE_SENTENCE_WAVE);
+			if (wave.length === 0) {
+				nextPosition = null;
+				break;
+			}
+			const segmentsBySentence = await Promise.all(
+				wave.map((sentence) => loadStoredSegments(ctx, sentence._id)),
+			);
+			let waveSegments = 0;
+			for (const segments of segmentsBySentence) {
+				waveSegments += segments.length;
+				for (const segment of segments) {
+					if (segment.attestationMembership) {
+						attestationIds.add(
+							segment.attestationMembership.attestationId,
+						);
+					}
 				}
+			}
+			docsRead += wave.length + waveSegments;
+			const last = wave.at(-1);
+			cursorPosition = (last ? last.position : cursorPosition) + 1;
+			if (wave.length < CANDIDATE_SENTENCE_WAVE) {
+				nextPosition = null;
+				break;
+			}
+			if (docsRead + attestationIds.size >= CANDIDATE_DOC_BUDGET) {
+				nextPosition = cursorPosition;
+				break;
 			}
 		}
 		const attestations = await Promise.all(
@@ -95,17 +135,14 @@ export const getScrollAnalysisCandidates = internalQuery({
 					attestations.flatMap((row) => (row ? [row.readingId] : [])),
 				),
 			],
+			nextPosition,
 		};
 	},
 });
 
 /**
- * One bounded step of stripping a Scroll: from the first Sentence at or after
- * `fromPosition` that still has analysis, it deletes its Resolution
- * Sessions, then clears its units and deletes up to `STRIP_SEGMENT_BATCH`
- * Segments with their Visitor Encounters and the Attestations they leave
- * memberless.
- * `nextPosition` is where the next step resumes.
+ * One bounded step of stripping a Scroll: advances across Sentences from
+ * `fromPosition` up to `STRIP_DELETE_BUDGET` deletions per transaction.
  */
 export const stripScrollAnalysisGraphBatch = internalMutation({
 	args: { scrollId: v.id("scrolls"), fromPosition: v.optional(v.number()) },
@@ -115,101 +152,72 @@ export const stripScrollAnalysisGraphBatch = internalMutation({
 		nextPosition: v.number(),
 	}),
 	handler: async (ctx, { scrollId, fromPosition = 0 }) => {
-		const done = { deleted: 0, hasMore: false, nextPosition: fromPosition };
-		if (!(await ctx.db.get(scrollId))) return done;
+		if (!(await ctx.db.get(scrollId))) {
+			return { deleted: 0, hasMore: false, nextPosition: fromPosition };
+		}
 		const sentences = ctx.db
 			.query("sentences")
 			.withIndex("by_scroll_id_and_position", (q) =>
 				q.eq("scrollId", scrollId).gte("position", fromPosition),
 			);
+		let totalDeleted = 0;
+		let nextPosition = fromPosition;
 		for await (const sentence of sentences) {
-			const deleted = await stripSentenceAnalysisBatch(ctx, sentence);
-			if (deleted > 0) {
+			const step = await stripSentenceAnalysisBatch(
+				ctx,
+				sentence,
+				STRIP_DELETE_BUDGET - totalDeleted,
+			);
+			totalDeleted += step.deleted;
+			if (!step.complete) {
 				return {
-					deleted,
+					deleted: totalDeleted,
 					hasMore: true,
 					nextPosition: sentence.position,
 				};
 			}
+			nextPosition = sentence.position + 1;
+			if (totalDeleted >= STRIP_DELETE_BUDGET) {
+				return { deleted: totalDeleted, hasMore: true, nextPosition };
+			}
 		}
-		return done;
+		return { deleted: totalDeleted, hasMore: false, nextPosition };
 	},
 });
 
-/** Deletes one bounded step of a Sentence's analysis; 0 when none is left. */
-async function stripSentenceAnalysisBatch(
-	ctx: MutationCtx,
-	sentence: Doc<"sentences">,
-): Promise<number> {
-	const sentenceId = sentence._id;
-	const sessions = await ctx.db
-		.query("resolutionSessions")
-		.withIndex("by_sentence_id", (q) => q.eq("sentenceId", sentenceId))
-		.take(STRIP_SEGMENT_BATCH);
-	if (sessions.length > 0) {
-		await deleteResolutionSessions(ctx, sessions);
-		return sessions.length;
-	}
-	// A Pronoun Explanation names the units that go below, so it goes first.
-	const explanations = await ctx.db
-		.query("pronounExplanations")
-		.withIndex("by_sentence_id_and_pronoun_key", (q) =>
-			q.eq("sentenceId", sentenceId),
-		)
-		.take(STRIP_SEGMENT_BATCH);
-	if (explanations.length > 0) {
-		await Promise.all(explanations.map(({ _id }) => ctx.db.delete(_id)));
-		return explanations.length;
-	}
-	// The units index into the Segments below, so they go with them, and
-	// so does a failed segmentation's mark; fields, not rows, they are not
-	// counted.
-	if (sentence.units !== undefined || sentence.segmentationFailed)
-		await ctx.db.patch(sentenceId, {
-			units: undefined,
-			segmentationFailed: undefined,
-		});
-
-	const segments = await ctx.db
-		.query("segments")
-		.withIndex("by_sentence_id_and_index", (q) =>
-			q.eq("sentenceId", sentenceId),
-		)
-		.take(STRIP_SEGMENT_BATCH);
-	let deleted = 0;
-	const leftAttestationIds = new Set<Id<"attestations">>();
-	for (const segment of segments) {
-		const encounterBudget = STRIP_DELETE_BUDGET - deleted;
-		const encounters = await ctx.db
-			.query("visitorEncounters")
-			.withIndex("by_segment_id_and_attestation_id", (q) =>
-				q.eq("segmentId", segment._id),
-			)
-			.take(encounterBudget);
-		await Promise.all(
-			encounters.map((encounter) => ctx.db.delete(encounter._id)),
-		);
-		deleted += encounters.length;
-		// A Segment goes only after its last Encounter; the rest wait a step.
-		if (encounters.length === encounterBudget) break;
-		const attestationId = segment.attestationMembership?.attestationId;
-		if (attestationId) leftAttestationIds.add(attestationId);
-		await ctx.db.delete(segment._id);
-		deleted += 1;
-	}
-	for (const attestationId of leftAttestationIds) {
-		const survivor = await ctx.db
-			.query("segments")
-			.withIndex("by_attestation_id", (q) =>
-				q.eq("attestationMembership.attestationId", attestationId),
-			)
-			.first();
-		if (!survivor && (await ctx.db.get(attestationId))) {
-			await ctx.db.delete(attestationId);
-			deleted += 1;
-		}
-	}
-	return deleted;
+async function describeReadingHiddenTexts(ctx: QueryCtx, readingKey: string) {
+	const [defRow, brkRow] = await Promise.all([
+		findDefinitionText(ctx, readingKey),
+		findBreakdownText(ctx, readingKey),
+	]);
+	const [defAnalysis, brkAnalysis] = await Promise.all([
+		defRow?.scrollId
+			? hiddenTextScrollHasAnalysis(ctx, defRow.scrollId)
+			: Promise.resolve(false),
+		brkRow
+			? hiddenTextScrollHasAnalysis(ctx, brkRow.scrollId)
+			: Promise.resolve(false),
+	]);
+	return {
+		...(defRow
+			? {
+					definitionText: {
+						...(defRow.scrollId
+							? { scrollId: defRow.scrollId }
+							: {}),
+						hasAnalysis: defAnalysis,
+					},
+				}
+			: {}),
+		...(brkRow
+			? {
+					breakdownText: {
+						scrollId: brkRow.scrollId,
+						hasAnalysis: brkAnalysis,
+					},
+				}
+			: {}),
+	};
 }
 
 export const describeReadingCleanupCandidates = internalQuery({
@@ -235,12 +243,17 @@ export const describeReadingCleanupCandidates = internalQuery({
 						.first(),
 				]);
 				if (!lemma) return null;
+				const hasRemainingSource = Boolean(attestation);
+				const hiddenTexts = hasRemainingSource
+					? {}
+					: await describeReadingHiddenTexts(ctx, reading.readingKey);
 				return {
 					readingId,
 					readingKey: reading.readingKey,
 					lemmaId: lemma._id,
 					lemmaKey: lemma.lemmaKey,
-					hasRemainingSource: Boolean(attestation),
+					hasRemainingSource,
+					...hiddenTexts,
 				};
 			}),
 		);
@@ -282,6 +295,15 @@ export const clearReadingDataBatch = internalMutation({
 		let deleted = 0;
 		let deletedReadings = 0;
 		let steps = 0;
+		let cachedKey: string | undefined;
+		let cachedReading: Doc<"readings"> | null = null;
+		const getReading = async (key: string) => {
+			if (key !== cachedKey) {
+				cachedKey = key;
+				cachedReading = await findReading(ctx, key);
+			}
+			return cachedReading;
+		};
 		while (
 			cursor.itemIndex < readingKeys.length &&
 			deleted < CLEANUP_DELETE_BUDGET &&
@@ -297,7 +319,7 @@ export const clearReadingDataBatch = internalMutation({
 				const key =
 					phase.keyedBy === "readingKey"
 						? readingKey
-						: (await findReading(ctx, readingKey))?._id;
+						: (await getReading(readingKey))?._id;
 				if (key) {
 					const removed = await deleteOwnedRows(
 						ctx,
@@ -344,7 +366,7 @@ export const clearReadingDataBatch = internalMutation({
 						break;
 					}
 					case "Reading": {
-						const reading = await findReading(ctx, readingKey);
+						const reading = await getReading(readingKey);
 						if (!reading) break;
 						const entry = await ctx.db
 							.query("readingEntries")
@@ -361,6 +383,7 @@ export const clearReadingDataBatch = internalMutation({
 							...(entry ? [ctx.db.delete(entry._id)] : []),
 							ctx.db.delete(reading._id),
 						]);
+						cachedReading = null;
 						deleted += required;
 						deletedReadings += 1;
 						break;
@@ -406,6 +429,9 @@ export const clearLemmaDataBatch = internalMutation({
 		let deleted = 0;
 		let deletedLemmas = 0;
 		let steps = 0;
+		let cachedLemmaId: Id<"lemmas"> | undefined;
+		let cachedLemma: Doc<"lemmas"> | null = null;
+		let cachedHasReading = false;
 		while (
 			cursor.itemIndex < lemmaIds.length &&
 			deleted < CLEANUP_DELETE_BUDGET &&
@@ -414,16 +440,22 @@ export const clearLemmaDataBatch = internalMutation({
 			steps += 1;
 			const lemmaId = lemmaIds[cursor.itemIndex];
 			if (!lemmaId) break;
-			const lemma = await ctx.db.get(lemmaId);
-			const reading = lemma
-				? await ctx.db
+			if (lemmaId !== cachedLemmaId) {
+				cachedLemmaId = lemmaId;
+				const [loadedLemma, existingReading] = await Promise.all([
+					ctx.db.get(lemmaId),
+					ctx.db
 						.query("readings")
 						.withIndex("by_lemma_id", (q) =>
 							q.eq("lemmaId", lemmaId),
 						)
-						.first()
-				: null;
-			if (!lemma || reading) {
+						.first(),
+				]);
+				cachedLemma = loadedLemma;
+				cachedHasReading = Boolean(existingReading);
+			}
+			const lemma = cachedLemma;
+			if (!lemma || cachedHasReading) {
 				cursor = nextItem(LEMMA_CLEANUP_PHASES, cursor);
 				continue;
 			}
@@ -521,6 +553,7 @@ export const clearLemmaDataBatch = internalMutation({
 								: []),
 							ctx.db.delete(lemmaId),
 						]);
+						cachedLemma = null;
 						deleted += required;
 						deletedLemmas += 1;
 						break;

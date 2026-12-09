@@ -7,27 +7,26 @@ import { stripScrollAnalysisGraph } from "./model/scrollAnalysisStripping";
 const MAX_BACKFILL_BATCHES = 500;
 
 /**
- * Replaces or removes a Reading's live Breakdown Text after safely stripping
- * its hidden Scroll's analysis graph (protecting the owning Reading itself).
+ * Replaces or removes a Reading's live Breakdown Text. Unclicked Breakdown
+ * Texts settle atomically inside `beginSync`; clicked ones strip their old
+ * hidden Scroll first, then replace under `finishSync`'s run-claim guard.
  */
 export const sync = internalAction({
 	args: { ownerReadingKey: v.string() },
 	returns: v.null(),
 	handler: async (ctx, { ownerReadingKey }) => {
-		const current = await ctx.runQuery(internal.breakdownTexts.loadSync, {
-			ownerReadingKey,
-		});
-		if (!current || current.pendingConstituentsKey === undefined) {
-			return null;
-		}
-		await stripScrollAnalysisGraph(ctx, current.scrollId, {
+		const claimed = await ctx.runMutation(
+			internal.breakdownTexts.beginSync,
+			{ ownerReadingKey },
+		);
+		if (!claimed || claimed.kind === "Done") return null;
+		await stripScrollAnalysisGraph(ctx, claimed.scrollId, {
 			protectedReadingKeys: [ownerReadingKey],
 		});
-		await ctx.runMutation(internal.breakdownTexts.deleteRows, {
+		await ctx.runMutation(internal.breakdownTexts.finishSync, {
 			ownerReadingKey,
-		});
-		await ctx.runMutation(internal.breakdownTexts.resyncFromKnowledge, {
-			ownerReadingKey,
+			expectedScrollId: claimed.scrollId,
+			runNumber: claimed.runNumber,
 		});
 		return null;
 	},

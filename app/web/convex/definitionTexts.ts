@@ -2,7 +2,7 @@ import { v } from "convex/values";
 
 import { isScrollLanguage } from "../shared/supported-target-language";
 import { internal } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc } from "./_generated/dataModel";
 import {
 	internalMutation,
 	internalQuery,
@@ -24,15 +24,17 @@ import {
 	scheduleDefinitionTextRun,
 	writeDefinitionText,
 } from "./model/definitionTexts";
-import { loadStoredSegments } from "./model/storedSegments";
-
-const MAX_SENTENCES_PER_DEFINITION = 8;
+import {
+	deleteHiddenTextScrollRows,
+	hiddenTextScrollHasAnalysis,
+} from "./model/hiddenTexts";
 
 const syncSnapshotValidator = v.object({
 	state: definitionTextStateValidator,
 	definition: v.optional(v.string()),
 	materializedDefinition: v.optional(v.string()),
 	scrollId: v.optional(v.id("scrolls")),
+	hasAnalysis: v.optional(v.boolean()),
 	language: v.union(v.null(), languageValidator),
 });
 
@@ -41,12 +43,32 @@ async function readSyncSnapshot(
 	ownerReadingKey: string,
 	row: Doc<"definitionTexts">,
 ) {
-	const reading = await ctx.db
-		.query("readings")
-		.withIndex("by_reading_key", (q) => q.eq("readingKey", ownerReadingKey))
-		.unique();
-	const lemma = reading ? await ctx.db.get(reading.lemmaId) : null;
-	const language = lemma?.language;
+	const needsSegmentation =
+		row.definition !== undefined &&
+		!(
+			row.scrollId !== undefined &&
+			row.materializedDefinition === row.definition
+		);
+	const needsReplace =
+		row.scrollId !== undefined &&
+		row.materializedDefinition !== row.definition;
+	const [language, hasAnalysis] = await Promise.all([
+		needsSegmentation
+			? ctx.db
+					.query("readings")
+					.withIndex("by_reading_key", (q) =>
+						q.eq("readingKey", ownerReadingKey),
+					)
+					.unique()
+					.then((reading) =>
+						reading ? ctx.db.get(reading.lemmaId) : null,
+					)
+					.then((lemma) => lemma?.language)
+			: Promise.resolve(undefined),
+		needsReplace && row.scrollId
+			? hiddenTextScrollHasAnalysis(ctx, row.scrollId)
+			: Promise.resolve(undefined),
+	]);
 	return {
 		state: row.state,
 		...(row.definition !== undefined ? { definition: row.definition } : {}),
@@ -54,6 +76,7 @@ async function readSyncSnapshot(
 			? { materializedDefinition: row.materializedDefinition }
 			: {}),
 		...(row.scrollId ? { scrollId: row.scrollId } : {}),
+		...(hasAnalysis !== undefined ? { hasAnalysis } : {}),
 		language: isScrollLanguage(language) ? language : null,
 	};
 }
@@ -173,7 +196,7 @@ export const deleteScrollRows = internalMutation({
 	args: { ownerReadingKey: v.string(), scrollId: v.id("scrolls") },
 	returns: v.null(),
 	handler: async (ctx, { ownerReadingKey, scrollId }) => {
-		await deleteDefinitionTextRows(ctx, scrollId);
+		await deleteHiddenTextScrollRows(ctx, scrollId, "Definition");
 		const row = await findDefinitionText(ctx, ownerReadingKey);
 		if (row?.scrollId === scrollId) {
 			await ctx.db.patch(row._id, {
@@ -194,7 +217,9 @@ export const deleteRows = internalMutation({
 	handler: async (ctx, { ownerReadingKey }) => {
 		const row = await findDefinitionText(ctx, ownerReadingKey);
 		if (!row) return null;
-		if (row.scrollId) await deleteDefinitionTextRows(ctx, row.scrollId);
+		if (row.scrollId) {
+			await deleteHiddenTextScrollRows(ctx, row.scrollId, "Definition");
+		}
 		await ctx.db.delete(row._id);
 		return null;
 	},
@@ -309,37 +334,3 @@ export const settle = internalMutation({
 		return "Settled";
 	},
 });
-
-async function deleteDefinitionTextRows(
-	ctx: MutationCtx,
-	scrollId: Id<"scrolls">,
-) {
-	const sentences = await ctx.db
-		.query("sentences")
-		.withIndex("by_scroll_id_and_position", (q) =>
-			q.eq("scrollId", scrollId),
-		)
-		.take(MAX_SENTENCES_PER_DEFINITION + 1);
-	if (sentences.length > MAX_SENTENCES_PER_DEFINITION) {
-		throw new Error("A Definition Text holds at most one Sentence.");
-	}
-	for (const sentence of sentences) {
-		const segments = await loadStoredSegments(ctx, sentence._id);
-		if (
-			segments.some(
-				(segment) =>
-					segment.attestationMembership !== undefined ||
-					segment.resolutionState !== undefined,
-			)
-		) {
-			throw new Error(
-				"Strip the Definition Text's analysis before deleting its rows.",
-			);
-		}
-		await Promise.all(
-			segments.map((segment) => ctx.db.delete(segment._id)),
-		);
-		await ctx.db.delete(sentence._id);
-	}
-	if (await ctx.db.get(scrollId)) await ctx.db.delete(scrollId);
-}

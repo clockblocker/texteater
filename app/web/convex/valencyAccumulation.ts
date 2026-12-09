@@ -1,16 +1,10 @@
 import { isRecord } from "common-utils";
 import { v } from "convex/values";
-import { checkApplyGeneratedKnowledgeRequest } from "dumdict/planning";
-import { readingIdentityKey } from "../server/linguisticIdentity";
-import { parseSupportedReading } from "../server/operationalParsing";
 import { internalMutation, internalQuery } from "./_generated/server";
-import { createDumdictTransaction } from "./model/dumdictTransaction";
 import {
-	findAccumulatedKnowledge,
-	recordCoverageEvidence,
-} from "./model/knowledgeCoverage";
-import { loadOccurrenceAttestation } from "./model/occurrenceAttestations";
-import { replaceAccumulatedKnowledge } from "./model/shadows";
+	loadOccurrenceKnowledge,
+	publishAccumulatedContribution,
+} from "./model/knowledgeAccumulation";
 
 /**
  * Valency accumulation (ADR 0034): a Reading's concrete Valency Patterns
@@ -18,15 +12,6 @@ import { replaceAccumulatedKnowledge } from "./model/shadows";
  * realized (`realizedValencyPattern`) so each Visitor sees only the
  * patterns they have met.
  */
-
-function storedKnowledge(
-	record: unknown,
-	accumulated: { readonly knowledge?: unknown } | null,
-): unknown {
-	return isRecord(record) && record.knowledge !== undefined
-		? record.knowledge
-		: accumulated?.knowledge;
-}
 
 function isValencyPattern(value: unknown): boolean {
 	return (
@@ -54,21 +39,9 @@ export const begin = internalQuery({
 		}),
 	),
 	handler: async (ctx, args) => {
-		const occurrence = await loadOccurrenceAttestation(
-			ctx,
-			args.attestationId,
-		);
-		if (!occurrence) return null;
-		const [entry, accumulated] = await Promise.all([
-			ctx.db
-				.query("readingEntries")
-				.withIndex("by_reading_id", (q) =>
-					q.eq("readingId", occurrence.reading._id),
-				)
-				.unique(),
-			findAccumulatedKnowledge(ctx, occurrence.reading.readingKey),
-		]);
-		const knowledge = storedKnowledge(entry?.record, accumulated);
+		const loaded = await loadOccurrenceKnowledge(ctx, args.attestationId);
+		if (!loaded) return null;
+		const { occurrence, knowledge } = loaded;
 		const storedValency =
 			isRecord(knowledge) && Array.isArray(knowledge.valency)
 				? knowledge.valency.filter(isValencyPattern)
@@ -101,67 +74,17 @@ export const publish = internalMutation({
 		v.object({ status: v.literal("Rejected"), message: v.string() }),
 	),
 	handler: async (ctx, args) => {
-		if (
-			args.changes.some(
-				(change) =>
-					!isRecord(change) ||
-					change.kind !== "Contribute" ||
-					change.aspect !== "valency",
-			)
-		)
-			throw new Error(
+		const committed = await publishAccumulatedContribution(ctx, {
+			readingId: args.readingId,
+			reading: args.reading,
+			changes: args.changes,
+			aspect: "valency",
+			requireNonEmpty: false,
+			invalidChangesMessage:
 				"Valency accumulation publishes valency Contributes only.",
-			);
-		const stored = await ctx.db.get(args.readingId);
-		if (!stored)
-			return { status: "Rejected" as const, message: "No such Reading." };
-		const reading = parseSupportedReading(args.reading);
-		if (readingIdentityKey(reading) !== stored.readingKey)
-			throw new Error("The Reading does not match its stored identity.");
-
-		if (args.changes.length > 0) {
-			const language = reading.lemma.language;
-			const request = checkApplyGeneratedKnowledgeRequest(language, {
-				reading,
-				changes: args.changes,
-				pendingRelations: [],
-			});
-			const dictionary =
-				request.status === "ok"
-					? await createDumdictTransaction(ctx, {
-							language,
-						}).applyGeneratedKnowledge(request.request)
-					: request;
-			if (dictionary.status !== "committed")
-				return {
-					status: "Rejected" as const,
-					message:
-						("message" in dictionary
-							? dictionary.message
-							: undefined) ??
-						"The valency pattern could not be planned.",
-				};
-			const [entry, accumulated] = await Promise.all([
-				ctx.db
-					.query("readingEntries")
-					.withIndex("by_reading_id", (q) =>
-						q.eq("readingId", args.readingId),
-					)
-					.unique(),
-				findAccumulatedKnowledge(ctx, stored.readingKey),
-			]);
-			await replaceAccumulatedKnowledge(
-				ctx,
-				stored.readingKey,
-				storedKnowledge(entry?.record, accumulated) ?? {},
-			);
-			const refreshed = await findAccumulatedKnowledge(
-				ctx,
-				stored.readingKey,
-			);
-			if (refreshed) await recordCoverageEvidence(ctx, refreshed, []);
-		}
-
+			rejectedMessage: "The valency pattern could not be planned.",
+		});
+		if (committed.status !== "Committed") return committed;
 		if (
 			args.realizedPattern !== null &&
 			isValencyPattern(args.realizedPattern)
@@ -173,7 +96,6 @@ export const publish = internalMutation({
 				});
 			}
 		}
-
-		return { status: "Committed" as const };
+		return committed;
 	},
 });

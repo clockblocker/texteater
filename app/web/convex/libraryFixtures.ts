@@ -134,15 +134,12 @@ export const seedNestedBook = internalMutation({
 	args: {},
 	returns: v.id("sections"),
 	handler: async (ctx) => {
-		const stored = await ctx.db
+		const existing = await ctx.db
 			.query("sections")
-			.withIndex("by_placement", (q) =>
-				q.eq("placement.sectionId", undefined),
+			.withIndex("by_submission_key", (q) =>
+				q.eq("submissionKey", NESTED_BOOK_KEY),
 			)
-			.take(100);
-		const existing = stored.find(
-			(row) => row.submissionKey === NESTED_BOOK_KEY,
-		);
+			.first();
 		if (existing) return existing._id;
 		const bookId = await insertSection(ctx, {
 			title: NESTED_BOOK.title,

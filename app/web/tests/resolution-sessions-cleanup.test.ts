@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, jest, test } from "bun:test";
 import { api, internal } from "../convex/_generated/api";
+import { resetTableNames } from "../convex/dataReset";
 import { advanceResolutionSession } from "../convex/model/resolutionSessions";
 import { createTestConvex } from "./support/convex";
 import { enableDeploymentFlags } from "./support/deploymentFlags";
@@ -349,7 +350,11 @@ describe("Resolution Session", () => {
 			await t.mutation(internal.dataReset.clearSharedDataBatch, {
 				tableIndex: 0,
 			}),
-		).toEqual({ deleted: 1, hasMore: true, nextTableIndex: 1 });
+		).toEqual({
+			deleted: 8,
+			hasMore: false,
+			nextTableIndex: resetTableNames.length,
+		});
 		expect(await rows(t, "resolutionSessions")).toEqual([]);
 	});
 });

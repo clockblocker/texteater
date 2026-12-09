@@ -239,14 +239,14 @@ async function importYoutubeLink(
 		{
 			title: planned.title,
 			language: args.language,
-			submissionKey: bookSubmissionKey,
 			media: baseMedia,
 		},
 	);
 
 	let firstScrollId: Id<"scrolls"> | undefined;
 	try {
-		for (const batch of batchYoutubeParts(planned.parts)) {
+		const batches = batchYoutubeParts(planned.parts);
+		for (const [index, batch] of batches.entries()) {
 			const ids: Id<"scrolls">[] = await ctx.runMutation(
 				internal.youtubeIntake.writeYoutubeBookScrollBatch,
 				{
@@ -256,6 +256,9 @@ async function importYoutubeLink(
 					language: args.language,
 					media: baseMedia,
 					parts: batch.map(serializePlannedPart),
+					...(index === batches.length - 1
+						? { finalizeSubmissionKey: bookSubmissionKey }
+						: {}),
 				},
 			);
 			if (firstScrollId === undefined && ids[0] !== undefined) {
@@ -349,29 +352,24 @@ export const submitLink = action({
 			return { status: "Rejected", message: LINK_REJECTED_MESSAGE };
 		const read = readPage(page);
 		if (read.status === "Rejected") return read;
-		const original = await ctx.storage.store(
-			new Blob([page.received.body], { type: page.contentType }),
-		);
-		try {
-			const result = await analyzeScroll(ctx, {
-				...submission,
-				extractedText: read.scroll,
-				link: {
-					...(read.title === undefined ? {} : { title: read.title }),
-					url: page.received.url,
-					original,
-					owner: args.visitorId,
-				},
-			});
-			if (result.status === "Rejected")
-				await ctx.storage.delete(original);
-			return result.status === "Accepted"
-				? { ...result, title: read.title ?? link }
-				: result;
-		} catch (error) {
-			await ctx.storage.delete(original);
-			throw error;
-		}
+		const result = await analyzeScroll(ctx, {
+			...submission,
+			extractedText: read.scroll,
+			link: {
+				...(read.title === undefined ? {} : { title: read.title }),
+				url: page.received.url,
+				storeOriginal: () =>
+					ctx.storage.store(
+						new Blob([page.received.body], {
+							type: page.contentType,
+						}),
+					),
+				owner: args.visitorId,
+			},
+		});
+		return result.status === "Accepted"
+			? { ...result, title: read.title ?? link }
+			: result;
 	},
 });
 

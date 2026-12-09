@@ -66,6 +66,7 @@ type TtsSynthesizer = (
 ) => Promise<TtsSynthesisResponse>;
 
 let customSynthesizer: TtsSynthesizer | null = null;
+const inFlightSyntheses = new Map<string, Promise<SynthesizeResult>>();
 
 /** Replaces the OpenAI TTS call for offline tests; returns a restore callback. */
 export function replaceTtsSynthesizer(synthesizer: TtsSynthesizer): () => void {
@@ -79,6 +80,7 @@ export function replaceTtsSynthesizer(synthesizer: TtsSynthesizer): () => void {
 /** Restores the default OpenAI TTS synthesizer. */
 export function resetTtsSynthesizer(): void {
 	customSynthesizer = null;
+	inFlightSyntheses.clear();
 }
 
 const synthesizeResultValidator = v.union(
@@ -165,6 +167,7 @@ export const synthesize = action({
 				message: `Audio pronunciation is not supported for language "${args.language}".`,
 			};
 		}
+		const language = args.language;
 
 		const spokenText = normalizeTtsText(args.text);
 		if (spokenText.length === 0) {
@@ -182,7 +185,7 @@ export const synthesize = action({
 			};
 		}
 
-		const cacheKey = ttsCacheKey(args.language, args.scope, spokenText);
+		const cacheKey = ttsCacheKey(language, args.scope, spokenText);
 		const cached = await ctx.runQuery(internal.tts.lookupCached, {
 			cacheKey,
 		});
@@ -193,6 +196,14 @@ export const synthesize = action({
 				mimeType: cached.mimeType,
 				cached: true,
 			};
+		}
+
+		const pendingBeforeLimit = inFlightSyntheses.get(cacheKey);
+		if (pendingBeforeLimit) {
+			const result = await pendingBeforeLimit;
+			return result.kind === "Ready"
+				? { ...result, cached: true }
+				: result;
 		}
 
 		const apiKey = env.OPENAI_API_KEY?.trim();
@@ -213,67 +224,87 @@ export const synthesize = action({
 			return { kind: "Rejected", message: limit.message };
 		}
 
+		const pendingAfterLimit = inFlightSyntheses.get(cacheKey);
+		if (pendingAfterLimit) {
+			const result = await pendingAfterLimit;
+			return result.kind === "Ready"
+				? { ...result, cached: true }
+				: result;
+		}
+
 		const request: TtsSynthesisRequest = {
-			language: args.language,
+			language,
 			scope: args.scope,
 			spokenText,
 			voice: TTS_VOICE,
 			model: TTS_MODEL,
-			instructions: TTS_INSTRUCTIONS[args.language][args.scope],
+			instructions: TTS_INSTRUCTIONS[language][args.scope],
 		};
 
-		let synthesized: TtsSynthesisResponse;
-		try {
-			synthesized = await synthesizer(request);
-		} catch (cause) {
-			console.warn(`TTS synthesis failed: ${messageOf(cause)}`);
-			return {
-				kind: "Rejected",
-				message:
-					"Audio pronunciation could not be generated right now.",
-			};
-		}
-
-		if (synthesized.bytes.byteLength === 0) {
-			return {
-				kind: "Rejected",
-				message:
-					"Audio pronunciation could not be generated right now.",
-			};
-		}
-
-		const mimeType = synthesized.mimeType || DEFAULT_MIME_TYPE;
-		let storageId: Id<"_storage"> | null = null;
-		try {
-			const blob = new Blob([Uint8Array.from(synthesized.bytes)], {
-				type: mimeType,
-			});
-			storageId = await ctx.storage.store(blob);
-			const stored = await ctx.runMutation(internal.tts.storeCached, {
-				cacheKey,
-				language: args.language,
-				scope: args.scope,
-				spokenText,
-				voice: TTS_VOICE,
-				model: TTS_MODEL,
-				storageId,
-				mimeType,
-			});
-			return {
-				kind: "Ready",
-				url: stored.url,
-				mimeType: stored.mimeType,
-				cached: false,
-			};
-		} catch (cause) {
-			if (storageId) {
-				await ctx.storage.delete(storageId).catch(() => undefined);
+		const work: Promise<SynthesizeResult> = (async () => {
+			let synthesized: TtsSynthesisResponse;
+			try {
+				synthesized = await synthesizer(request);
+			} catch (cause) {
+				console.warn(`TTS synthesis failed: ${messageOf(cause)}`);
+				return {
+					kind: "Rejected" as const,
+					message:
+						"Audio pronunciation could not be generated right now.",
+				};
 			}
-			console.warn(`TTS storage failed: ${messageOf(cause)}`);
-			return {
-				kind: "Rejected",
-				message: "Audio pronunciation could not be saved right now.",
-			};
+
+			if (synthesized.bytes.byteLength === 0) {
+				return {
+					kind: "Rejected" as const,
+					message:
+						"Audio pronunciation could not be generated right now.",
+				};
+			}
+
+			const mimeType = synthesized.mimeType || DEFAULT_MIME_TYPE;
+			let storageId: Id<"_storage"> | null = null;
+			try {
+				const bytes =
+					synthesized.bytes.buffer instanceof ArrayBuffer
+						? (synthesized.bytes as Uint8Array<ArrayBuffer>)
+						: Uint8Array.from(synthesized.bytes);
+				const blob = new Blob([bytes], { type: mimeType });
+				storageId = await ctx.storage.store(blob);
+				const stored = await ctx.runMutation(internal.tts.storeCached, {
+					cacheKey,
+					language,
+					scope: args.scope,
+					spokenText,
+					voice: TTS_VOICE,
+					model: TTS_MODEL,
+					storageId,
+					mimeType,
+				});
+				return {
+					kind: "Ready" as const,
+					url: stored.url,
+					mimeType: stored.mimeType,
+					cached: false,
+				};
+			} catch (cause) {
+				if (storageId) {
+					await ctx.storage.delete(storageId).catch(() => undefined);
+				}
+				console.warn(`TTS storage failed: ${messageOf(cause)}`);
+				return {
+					kind: "Rejected" as const,
+					message:
+						"Audio pronunciation could not be saved right now.",
+				};
+			}
+		})();
+
+		inFlightSyntheses.set(cacheKey, work);
+		try {
+			return await work;
+		} finally {
+			inFlightSyntheses.delete(cacheKey);
 		}
 	},
 });

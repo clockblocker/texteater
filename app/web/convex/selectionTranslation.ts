@@ -13,7 +13,7 @@ import {
 	isSupportedTargetLanguage,
 	SCROLL_TARGET_LANGUAGE,
 } from "../shared/supported-target-language";
-import { internalQuery } from "./_generated/server";
+import { internalQuery, type QueryCtx } from "./_generated/server";
 import { loadKnowledgeSettings } from "./knowledgeSettings";
 import {
 	supportedTargetLanguageValidator,
@@ -36,6 +36,23 @@ const selectionContextResultValidator = v.union(
 		message: v.string(),
 	}),
 );
+
+async function loadEndpointSentences(
+	ctx: QueryCtx,
+	startRaw: string,
+	endRaw: string,
+) {
+	const startId = ctx.db.normalizeId("sentences", startRaw);
+	const endId = ctx.db.normalizeId("sentences", endRaw);
+	if (startId && startId === endId) {
+		const sentence = await ctx.db.get(startId);
+		return [sentence, sentence] as const;
+	}
+	return Promise.all([
+		startId ? ctx.db.get(startId) : null,
+		endId ? ctx.db.get(endId) : null,
+	]);
+}
 
 /**
  * Loads the containing Sentence(s), neighbouring context Sentences, and the
@@ -75,12 +92,11 @@ export const loadContext = internalQuery({
 				message: `Select up to ${MAX_SELECTION_CHARS.toLocaleString("en-US")} characters to translate.`,
 			};
 
-		const startId = ctx.db.normalizeId("sentences", startRaw);
-		const endId = ctx.db.normalizeId("sentences", endRaw);
-		const [startSentence, endSentence] = await Promise.all([
-			startId ? ctx.db.get(startId) : null,
-			endId ? ctx.db.get(endId) : null,
-		]);
+		const [startSentence, endSentence] = await loadEndpointSentences(
+			ctx,
+			startRaw,
+			endRaw,
+		);
 		if (
 			!startSentence ||
 			!endSentence ||
@@ -131,15 +147,17 @@ export const loadContext = internalQuery({
 
 		const [containing, precedingDesc, following, settings] =
 			await Promise.all([
-				ctx.db
-					.query("sentences")
-					.withIndex("by_scroll_id_and_position", (q) =>
-						q
-							.eq("scrollId", scroll._id)
-							.gte("position", firstSentence.position)
-							.lte("position", lastSentence.position),
-					)
-					.collect(),
+				firstSentence._id === lastSentence._id
+					? Promise.resolve([firstSentence])
+					: ctx.db
+							.query("sentences")
+							.withIndex("by_scroll_id_and_position", (q) =>
+								q
+									.eq("scrollId", scroll._id)
+									.gte("position", firstSentence.position)
+									.lte("position", lastSentence.position),
+							)
+							.collect(),
 				ctx.db
 					.query("sentences")
 					.withIndex("by_scroll_id_and_position", (q) =>

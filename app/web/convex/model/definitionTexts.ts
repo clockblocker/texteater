@@ -1,6 +1,4 @@
 import { isRecord } from "common-utils";
-import type { FunctionReference } from "convex/server";
-import { makeFunctionReference } from "convex/server";
 import { normalizeForm } from "dumling";
 
 import {
@@ -11,30 +9,9 @@ import {
 	unresolvedUnits,
 } from "../../server/storedSegments";
 import type { ScrollLanguage } from "../../shared/supported-target-language";
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-
-const materializeDefinitionText = makeFunctionReference<
-	"action",
-	{ ownerReadingKey: string; inspectRequestId?: string },
-	null
->("definitionTextActions:materialize") as unknown as FunctionReference<
-	"action",
-	"internal",
-	{ ownerReadingKey: string; inspectRequestId?: string },
-	null
->;
-
-const recoverStaleDefinitionTextRun = makeFunctionReference<
-	"mutation",
-	{ ownerReadingKey: string; runNumber: number },
-	boolean
->("definitionTexts:recoverStaleRun") as unknown as FunctionReference<
-	"mutation",
-	"internal",
-	{ ownerReadingKey: string; runNumber: number },
-	boolean
->;
 
 /** Longer than a Convex action may run, so a quiet run is a dead one. */
 export const STALE_DEFINITION_TEXT_RUN_AFTER_MS = 11 * 60 * 1_000;
@@ -139,13 +116,17 @@ export async function scheduleDefinitionTextRun(
 	row: Pick<Doc<"definitionTexts">, "ownerReadingKey" | "runNumber">,
 	inspectRequestId?: string,
 ): Promise<void> {
-	await ctx.scheduler.runAfter(0, materializeDefinitionText, {
-		ownerReadingKey: row.ownerReadingKey,
-		...(inspectRequestId ? { inspectRequestId } : {}),
-	});
+	await ctx.scheduler.runAfter(
+		0,
+		internal.definitionTextActions.materialize,
+		{
+			ownerReadingKey: row.ownerReadingKey,
+			...(inspectRequestId ? { inspectRequestId } : {}),
+		},
+	);
 	await ctx.scheduler.runAfter(
 		STALE_DEFINITION_TEXT_RUN_AFTER_MS,
-		recoverStaleDefinitionTextRun,
+		internal.definitionTexts.recoverStaleRun,
 		{
 			ownerReadingKey: row.ownerReadingKey,
 			runNumber: (row.runNumber ?? 0) + 1,

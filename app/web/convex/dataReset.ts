@@ -101,13 +101,20 @@ const tableResetResultValidator = v.object({
 	nextTableIndex: v.number(),
 });
 
+const HEAVY_ROW_TABLES = new Set<TableNames>([
+	"inspectionPayloads",
+	"scrollPayloads",
+	"lunaAheadAnswers",
+	"knowledgeProductionRuns",
+]);
+
 async function clearTableBatch(
 	ctx: MutationCtx,
 	tableNames: readonly TableNames[],
 	tableIndexValue: number | undefined,
 	invalidIndexMessage: string,
 ) {
-	const tableIndex = tableIndexValue ?? 0;
+	let tableIndex = tableIndexValue ?? 0;
 	if (
 		!Number.isSafeInteger(tableIndex) ||
 		tableIndex < 0 ||
@@ -115,59 +122,99 @@ async function clearTableBatch(
 	) {
 		throw new Error(invalidIndexMessage);
 	}
-	if (tableIndex === tableNames.length) {
-		return { deleted: 0, hasMore: false, nextTableIndex: tableIndex };
+	let deleted = 0;
+	while (tableIndex < tableNames.length && deleted < BATCH_SIZE) {
+		const tableName = tableNames[tableIndex];
+		if (!tableName) throw new Error(invalidIndexMessage);
+		const remaining = BATCH_SIZE - deleted;
+		const { deleted: removed, cleared } = await deleteTableBatch(
+			ctx,
+			tableName,
+			remaining,
+		);
+		deleted += removed;
+		if (!cleared) break;
+		tableIndex += 1;
+		// Keep a fresh 4 MiB read budget after clearing a non-empty heavy table.
+		if (removed > 0 && HEAVY_ROW_TABLES.has(tableName)) break;
 	}
-	const tableName = tableNames[tableIndex];
-	if (!tableName) throw new Error(invalidIndexMessage);
-	const { deleted, cleared } = await deleteTableBatch(ctx, tableName);
-	const nextTableIndex = cleared ? tableIndex + 1 : tableIndex;
 	return {
 		deleted,
-		hasMore: nextTableIndex < tableNames.length,
-		nextTableIndex,
+		hasMore: tableIndex < tableNames.length,
+		nextTableIndex: tableIndex,
 	};
 }
 
+function storageDeletesFor(
+	ctx: MutationCtx,
+	tableName: TableNames,
+	page: readonly Record<string, unknown>[],
+): Promise<void>[] {
+	if (tableName === "scrolls") {
+		return page.flatMap((doc) => {
+			const link = doc.link as
+				| { originalId?: Id<"_storage"> }
+				| undefined;
+			return link?.originalId
+				? [ctx.storage.delete(link.originalId)]
+				: [];
+		});
+	}
+	if (tableName === "sections") {
+		return page.flatMap((doc) =>
+			doc.originalId
+				? [ctx.storage.delete(doc.originalId as Id<"_storage">)]
+				: [],
+		);
+	}
+	if (tableName === "ttsAudio") {
+		return page.flatMap((doc) =>
+			doc.storageId
+				? [ctx.storage.delete(doc.storageId as Id<"_storage">)]
+				: [],
+		);
+	}
+	return [];
+}
+
 /**
- * Deletes up to `BATCH_SIZE` rows of one table, stopping early once the
- * batch has read `TABLE_BATCH_MAX_BYTES`, so tables of large rows such as
- * `inspectionPayloads` stay inside the transaction limits.
+ * Deletes up to `numItems` rows of one table. Heavy-row tables (whose rows can
+ * be tens to hundreds of KiB) use a single `.paginate({ maximumBytesRead })`
+ * after a `.first()` check so empty tables burn zero paginate slots and the
+ * mutation never issues more than one `.paginate()` call (Convex requirement).
  */
-async function deleteTableBatch(ctx: MutationCtx, tableName: TableNames) {
-	const { page, isDone } = await ctx.db.query(tableName).paginate({
-		cursor: null,
-		numItems: BATCH_SIZE,
-		maximumBytesRead: TABLE_BATCH_MAX_BYTES,
-	});
-	await Promise.all(page.map((document) => ctx.db.delete(document._id)));
-	// A Scroll from a link keeps its fetched page as the Original (#1196).
-	if (tableName === "scrolls")
-		await Promise.all(
-			page.flatMap((document) =>
-				"link" in document && document.link
-					? [ctx.storage.delete(document.link.originalId)]
-					: [],
+async function deleteTableBatch(
+	ctx: MutationCtx,
+	tableName: TableNames,
+	numItems: number = BATCH_SIZE,
+) {
+	let page: { readonly _id: Id<TableNames> }[];
+	let isDone: boolean;
+	if (HEAVY_ROW_TABLES.has(tableName)) {
+		const oldest = await ctx.db.query(tableName).first();
+		if (!oldest) return { deleted: 0, cleared: true };
+		const result = await ctx.db.query(tableName).paginate({
+			cursor: null,
+			numItems,
+			maximumBytesRead: TABLE_BATCH_MAX_BYTES,
+		});
+		page = result.page;
+		isDone = result.isDone;
+	} else {
+		const fetched = await ctx.db.query(tableName).take(numItems + 1);
+		isDone = fetched.length <= numItems;
+		page = isDone ? fetched : fetched.slice(0, numItems);
+	}
+	if (page.length > 0) {
+		await Promise.all([
+			...page.map((document) => ctx.db.delete(document._id)),
+			...storageDeletesFor(
+				ctx,
+				tableName,
+				page as unknown as readonly Record<string, unknown>[],
 			),
-		);
-	// A top Section keeps its Submission's file as the Original (#1191).
-	if (tableName === "sections")
-		await Promise.all(
-			page.flatMap((document) =>
-				"originalId" in document && document.originalId
-					? [ctx.storage.delete(document.originalId)]
-					: [],
-			),
-		);
-	// Cached TTS rows each own a synthesized audio blob (#1374).
-	if (tableName === "ttsAudio")
-		await Promise.all(
-			page.flatMap((document) =>
-				"storageId" in document && document.storageId
-					? [ctx.storage.delete(document.storageId)]
-					: [],
-			),
-		);
+		]);
+	}
 	return { deleted: page.length, cleared: isDone };
 }
 
@@ -218,9 +265,60 @@ const visitorResetResultValidator = v.object({
 	nextPhase: v.union(v.null(), visitorCleanupPhaseValidator),
 });
 
+async function clearVisitorPhase(
+	ctx: MutationCtx,
+	visitorId: string,
+	phaseName: VisitorCleanupPhase,
+	remaining: number,
+): Promise<{ deleted: number; complete: boolean }> {
+	const phase = cleanupPhase(VISITOR_CLEANUP_PHASES, phaseName);
+	if ("table" in phase) {
+		const deleted = await deleteOwnedRows(ctx, phase, visitorId, remaining);
+		return { deleted, complete: deleted < remaining };
+	}
+	switch (phase.phase) {
+		case "ResolutionSessions": {
+			const rows = await ctx.db
+				.query("resolutionSessions")
+				.withIndex("by_visitor_id_and_segment_id", (q) =>
+					q.eq("visitorId", visitorId),
+				)
+				.take(remaining);
+			await deleteResolutionSessions(ctx, rows);
+			return { deleted: rows.length, complete: rows.length < remaining };
+		}
+		case "GenerationAttempts": {
+			const attempts = await ctx.db
+				.query("knowledgeGenerationAttempts")
+				.withIndex("by_visitor_id", (q) => q.eq("visitorId", visitorId))
+				.take(remaining);
+			const removed = await deleteKnowledgeAttempts(
+				ctx,
+				attempts,
+				remaining,
+			);
+			return {
+				deleted: removed.deleted,
+				complete: removed.complete && attempts.length < remaining,
+			};
+		}
+		case "KnowledgeSettings": {
+			const row = await ctx.db
+				.query("knowledgeSettings")
+				.withIndex("by_visitor_id", (q) => q.eq("visitorId", visitorId))
+				.unique();
+			if (row) {
+				await ctx.db.delete(row._id);
+				return { deleted: 1, complete: true };
+			}
+			return { deleted: 0, complete: true };
+		}
+	}
+}
+
 /**
- * Clears one batch of `visitorId`'s rows from one phase of
- * `VISITOR_CLEANUP_PHASES`; `nextPhase` is `null` once the last is done.
+ * Clears one bounded batch of `visitorId`'s rows, advancing across empty or
+ * small phases of `VISITOR_CLEANUP_PHASES` until `BATCH_SIZE` is reached.
  */
 export const clearVisitorDataBatch = internalMutation({
 	args: {
@@ -230,65 +328,21 @@ export const clearVisitorDataBatch = internalMutation({
 	returns: visitorResetResultValidator,
 	handler: async (ctx, { visitorId, phase: phaseValue }) => {
 		assertIdentifier(visitorId, "visitorId");
-		const phase = cleanupPhase(
-			VISITOR_CLEANUP_PHASES,
-			phaseValue ?? firstPhase(VISITOR_CLEANUP_PHASES),
-		);
+		let phase: VisitorCleanupPhase | null =
+			phaseValue ?? firstPhase(VISITOR_CLEANUP_PHASES);
 		let deleted = 0;
-		let phaseComplete = true;
-		if ("table" in phase) {
-			deleted = await deleteOwnedRows(ctx, phase, visitorId, BATCH_SIZE);
-			phaseComplete = deleted < BATCH_SIZE;
-		} else {
-			switch (phase.phase) {
-				case "ResolutionSessions": {
-					const rows = await ctx.db
-						.query("resolutionSessions")
-						.withIndex("by_visitor_id_and_segment_id", (q) =>
-							q.eq("visitorId", visitorId),
-						)
-						.take(BATCH_SIZE);
-					await deleteResolutionSessions(ctx, rows);
-					deleted = rows.length;
-					phaseComplete = rows.length < BATCH_SIZE;
-					break;
-				}
-				case "GenerationAttempts": {
-					const attempts = await ctx.db
-						.query("knowledgeGenerationAttempts")
-						.withIndex("by_visitor_id", (q) =>
-							q.eq("visitorId", visitorId),
-						)
-						.take(BATCH_SIZE);
-					const removed = await deleteKnowledgeAttempts(
-						ctx,
-						attempts,
-						BATCH_SIZE,
-					);
-					deleted = removed.deleted;
-					phaseComplete =
-						removed.complete && attempts.length < BATCH_SIZE;
-					break;
-				}
-				case "KnowledgeSettings": {
-					const row = await ctx.db
-						.query("knowledgeSettings")
-						.withIndex("by_visitor_id", (q) =>
-							q.eq("visitorId", visitorId),
-						)
-						.unique();
-					if (row) {
-						await ctx.db.delete(row._id);
-						deleted = 1;
-					}
-					break;
-				}
-			}
+		while (phase !== null && deleted < BATCH_SIZE) {
+			const step = await clearVisitorPhase(
+				ctx,
+				visitorId,
+				phase,
+				BATCH_SIZE - deleted,
+			);
+			deleted += step.deleted;
+			if (!step.complete) break;
+			phase = phaseAfter(VISITOR_CLEANUP_PHASES, phase);
 		}
-		const nextPhase = phaseComplete
-			? phaseAfter(VISITOR_CLEANUP_PHASES, phase.phase)
-			: phase.phase;
-		return { deleted, hasMore: nextPhase !== null, nextPhase };
+		return { deleted, hasMore: phase !== null, nextPhase: phase };
 	},
 });
 

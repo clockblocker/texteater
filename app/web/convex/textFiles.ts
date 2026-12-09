@@ -5,7 +5,7 @@ import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
 import { insertSection, placeScroll } from "./model/codex";
 import { languageValidator } from "./model/coreValidators";
-import { discardFolios, writeFolios } from "./model/folios";
+import { writeFolios } from "./model/folios";
 
 /**
  * The writes behind a `.txt` Submission (#1191). The browser uploads the
@@ -153,13 +153,19 @@ export const writeScrolls = internalMutation({
 	returns: v.null(),
 	handler: async (ctx, { language, scrolls }) => {
 		const scrollLanguage = language ?? SCROLL_TARGET_LANGUAGE;
+		const placed: Array<{
+			scroll: (typeof scrolls)[number];
+			scrollId: Id<"scrolls">;
+		}> = [];
 		for (const scroll of scrolls) {
 			assertNonEmpty(scroll.submissionKey, "submissionKey");
+			for (const sentence of scroll.sentences) {
+				assertNonEmpty(sentence.stitchedText, "stitchedText");
+			}
 			const scrollId = await ctx.db.insert("scrolls", {
 				language: scrollLanguage,
 				submissionKey: scroll.submissionKey,
 				sourceText: scroll.sourceText,
-				extractedText: scroll.extractedText,
 				...(scroll.title ? { title: scroll.title } : {}),
 				...(scroll.sceneBreaks.length > 0
 					? { sceneBreaks: scroll.sceneBreaks }
@@ -169,18 +175,30 @@ export const writeScrolls = internalMutation({
 				sectionId: scroll.sectionId,
 				order: scroll.order,
 			});
-			for (const sentence of scroll.sentences) {
-				assertNonEmpty(sentence.stitchedText, "stitchedText");
-				await ctx.db.insert("sentences", {
-					segmentedSentenceId: `${scroll.submissionKey}#${sentence.position}`,
-					scrollId,
-					position: sentence.position,
-					paragraph: sentence.paragraph,
-					stitchedText: sentence.stitchedText,
-				});
-			}
-			await writeFolios(ctx, scrollId, scroll.sentences);
+			placed.push({ scroll, scrollId });
 		}
+		await Promise.all(
+			placed.flatMap(({ scroll, scrollId }) => [
+				...(scroll.extractedText === undefined
+					? []
+					: [
+							ctx.db.insert("scrollPayloads", {
+								scrollId,
+								extractedText: scroll.extractedText,
+							}),
+						]),
+				...scroll.sentences.map((sentence) =>
+					ctx.db.insert("sentences", {
+						segmentedSentenceId: `${scroll.submissionKey}#${sentence.position}`,
+						scrollId,
+						position: sentence.position,
+						paragraph: sentence.paragraph,
+						stitchedText: sentence.stitchedText,
+					}),
+				),
+				writeFolios(ctx, scrollId, scroll.sentences),
+			]),
+		);
 		return null;
 	},
 });
@@ -205,23 +223,48 @@ export const discardSectionBatch = internalMutation({
 				q.eq("placement.sectionId", sectionId),
 			)
 			.take(DISCARD_SCROLLS_PER_BATCH);
-		for (const scroll of scrolls) {
-			const sentences = await ctx.db
-				.query("sentences")
-				.withIndex("by_scroll_id_and_position", (q) =>
-					q.eq("scrollId", scroll._id),
-				)
-				.collect();
-			for (const sentence of sentences) await ctx.db.delete(sentence._id);
-			await discardFolios(ctx, scroll._id);
-			await ctx.db.delete(scroll._id);
-		}
+		const perScroll = await Promise.all(
+			scrolls.map(async (scroll) => {
+				const [sentences, folios, payload] = await Promise.all([
+					ctx.db
+						.query("sentences")
+						.withIndex("by_scroll_id_and_position", (q) =>
+							q.eq("scrollId", scroll._id),
+						)
+						.collect(),
+					ctx.db
+						.query("folios")
+						.withIndex("by_scroll_id_and_start", (q) =>
+							q.eq("scrollId", scroll._id),
+						)
+						.collect(),
+					ctx.db
+						.query("scrollPayloads")
+						.withIndex("by_scroll_id", (q) =>
+							q.eq("scrollId", scroll._id),
+						)
+						.unique(),
+				]);
+				return { scroll, sentences, folios, payload };
+			}),
+		);
+		await Promise.all(
+			perScroll.flatMap(({ scroll, sentences, folios, payload }) => [
+				...sentences.map((sentence) => ctx.db.delete(sentence._id)),
+				...folios.map((folio) => ctx.db.delete(folio._id)),
+				...(payload ? [ctx.db.delete(payload._id)] : []),
+				ctx.db.delete(scroll._id),
+			]),
+		);
 		if (scrolls.length === DISCARD_SCROLLS_PER_BATCH) return true;
 		const section = await ctx.db.get(sectionId);
 		if (section) {
-			if (section.originalId)
-				await ctx.storage.delete(section.originalId);
-			await ctx.db.delete(sectionId);
+			await Promise.all([
+				...(section.originalId
+					? [ctx.storage.delete(section.originalId)]
+					: []),
+				ctx.db.delete(sectionId),
+			]);
 		}
 		return false;
 	},

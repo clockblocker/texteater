@@ -189,6 +189,9 @@ export const scrollTables = {
 		constituentsKey: v.string(),
 		/** Set while a replacement or retraction waits on Analysis Stripping. */
 		pendingConstituentsKey: v.optional(v.string()),
+		/** The last sync run claimed; a late runner cannot delete a newer row. */
+		syncRunNumber: v.optional(v.number()),
+		syncStartedAt: v.optional(v.number()),
 		scrollId: v.id("scrolls"),
 		sentenceId: v.id("sentences"),
 		updatedAt: v.number(),

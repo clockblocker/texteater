@@ -6,7 +6,7 @@ import {
 } from "convex/server";
 import { api, internal } from "../convex/_generated/api";
 import type { ActionCtx } from "../convex/_generated/server";
-import { STRIP_SEGMENT_BATCH } from "../convex/analysisStripping";
+import { STRIP_DELETE_BUDGET } from "../convex/analysisStripping";
 import { resetTableNames } from "../convex/dataReset";
 import { inspectionPayloadChunks } from "../convex/model/inspection";
 import {
@@ -176,8 +176,8 @@ describe("Textfresser post-reset contract", () => {
 
 		// 1,280 Segments, 640 Encounters, and 640 Attestations.
 		expect(result.removed).toBe(2_560);
-		// One more step finds nothing left.
-		expect(batches).toBe(Math.ceil(segmentCount / STRIP_SEGMENT_BATCH) + 1);
+		// Multi-sentence batching fills STRIP_DELETE_BUDGET per mutation instead of stopping after one chunk.
+		expect(batches).toBe(Math.ceil(result.removed / STRIP_DELETE_BUDGET));
 		expect(await tableRows(t, "segments")).toEqual([]);
 		expect(await tableRows(t, "visitorEncounters")).toEqual([]);
 		expect(

@@ -107,6 +107,7 @@ export async function storeResegmentation(
 			others.filter((row) => row.resolutionState !== undefined),
 		);
 		const spare = others.filter((row) => row.resolutionState === undefined);
+		const segmentWrites: Promise<unknown>[] = [];
 		for (const { index, segment } of placed) {
 			const fields = {
 				index,
@@ -116,22 +117,32 @@ export async function storeResegmentation(
 				fusionGroup: segment.fusionGroup,
 			};
 			const row = index === clickedSegmentIndex ? clicked : spare.shift();
-			if (row) await ctx.db.patch(row._id, fields);
-			else
-				await ctx.db.insert("segments", {
-					sentenceId: args.sentenceId,
-					index,
-					kind: segment.kind,
-					text: segment.text,
-					...(segment.surface === undefined
-						? {}
-						: { surface: segment.surface }),
-					...(segment.fusionGroup === undefined
-						? {}
-						: { fusionGroup: segment.fusionGroup }),
-				});
+			segmentWrites.push(
+				row
+					? ctx.db.patch(row._id, fields)
+					: ctx.db.insert("segments", {
+							sentenceId: args.sentenceId,
+							index,
+							kind: segment.kind,
+							text: segment.text,
+							...(segment.surface === undefined
+								? {}
+								: { surface: segment.surface }),
+							...(segment.fusionGroup === undefined
+								? {}
+								: { fusionGroup: segment.fusionGroup }),
+						}),
+			);
 		}
-		for (const row of spare) await ctx.db.delete(row._id);
+		await Promise.all([
+			...segmentWrites,
+			...spare.map((row) => ctx.db.delete(row._id)),
+			ctx.db.patch(args.sentenceId, {
+				units: args.units,
+				segmentationFailed: undefined,
+			}),
+		]);
+		return { clickedSegmentIndex };
 	}
 	await ctx.db.patch(args.sentenceId, {
 		units: args.units,
@@ -155,21 +166,30 @@ async function removeEndedSegments(
 ): Promise<void> {
 	if (ended.length === 0) return;
 	const endedIds = new Set(ended.map(({ _id }) => _id));
-	const sessions: Doc<"resolutionSessions">[] = [];
-	for await (const session of ctx.db
-		.query("resolutionSessions")
-		.withIndex("by_sentence_id", (q) => q.eq("sentenceId", sentenceId)))
-		if (endedIds.has(session.segmentId)) sessions.push(session);
+	const [allSessions, encounterGroups] = await Promise.all([
+		ctx.db
+			.query("resolutionSessions")
+			.withIndex("by_sentence_id", (q) => q.eq("sentenceId", sentenceId))
+			.collect(),
+		Promise.all(
+			ended.map(({ _id }) =>
+				ctx.db
+					.query("visitorEncounters")
+					.withIndex("by_segment_id_and_attestation_id", (q) =>
+						q.eq("segmentId", _id),
+					)
+					.collect(),
+			),
+		),
+	]);
+	const sessions = allSessions.filter((session) =>
+		endedIds.has(session.segmentId),
+	);
 	await deleteResolutionSessions(ctx, sessions);
-	for (const { _id } of ended) {
-		const encounters: Id<"visitorEncounters">[] = [];
-		for await (const encounter of ctx.db
-			.query("visitorEncounters")
-			.withIndex("by_segment_id_and_attestation_id", (q) =>
-				q.eq("segmentId", _id),
-			))
-			encounters.push(encounter._id);
-		for (const encounterId of encounters) await ctx.db.delete(encounterId);
-		await ctx.db.delete(_id);
-	}
+	await Promise.all([
+		...encounterGroups.flatMap((encounters) =>
+			encounters.map((encounter) => ctx.db.delete(encounter._id)),
+		),
+		...ended.map(({ _id }) => ctx.db.delete(_id)),
+	]);
 }

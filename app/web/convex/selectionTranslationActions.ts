@@ -74,17 +74,44 @@ const selectionContextResultValidator = v.union(
 
 type SelectionContextResult = Infer<typeof selectionContextResultValidator>;
 
-const runSelectionTranslation = Effect.fn("Translate selection", {
-	root: true,
-})(function* (args: {
+const selectionArgsValidator = {
+	visitorId: v.string(),
+	startSentenceId: v.string(),
+	endSentenceId: v.string(),
+	startOffset: v.number(),
+	endOffset: v.number(),
+	selectedText: v.string(),
+};
+
+type SelectionArgs = {
 	readonly visitorId: string;
 	readonly startSentenceId: string;
 	readonly endSentenceId: string;
 	readonly startOffset: number;
 	readonly endOffset: number;
 	readonly selectedText: string;
-}): Effect.fn.Return<SelectionTranslationResult, never, ConvexActionCtx> {
-	const context = yield* ConvexActionCtx.use((ctx) =>
+};
+
+function neighboursOf(context: {
+	readonly before?: string;
+	readonly after?: string;
+}) {
+	return context.before !== undefined || context.after !== undefined
+		? {
+				neighbours: {
+					...(context.before === undefined
+						? {}
+						: { before: context.before }),
+					...(context.after === undefined
+						? {}
+						: { after: context.after }),
+				},
+			}
+		: {};
+}
+
+const loadSelectionContext = (args: SelectionArgs) =>
+	ConvexActionCtx.use((ctx) =>
 		ctx.runQuery(internal.selectionTranslation.loadContext, args),
 	).pipe(
 		Effect.catchCause((cause) => {
@@ -95,6 +122,41 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
 			});
 		}),
 	);
+
+const consumeSelectionLimit = (
+	mutation:
+		| typeof internal.rateLimits.consumeSelectionTranslation
+		| typeof internal.rateLimits.consumeSelectionContext,
+	visitorId: string,
+) =>
+	ConvexActionCtx.use((ctx) => ctx.runMutation(mutation, { visitorId })).pipe(
+		Effect.catchCause((cause) => {
+			if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
+			return Effect.succeed({
+				ok: false as const,
+				message: messageOf(Cause.squash(cause)),
+			});
+		}),
+	);
+
+const selectionDumgen = () =>
+	deploymentDumgen({
+		timeoutMs: clickCallDeadlineMs(),
+		promptCaching: true,
+	});
+
+const runSelectionTranslation = Effect.fn("Translate selection", {
+	root: true,
+})(function* (
+	args: SelectionArgs,
+): Effect.fn.Return<SelectionTranslationResult, never, ConvexActionCtx> {
+	if (!modelTransports().luna)
+		return {
+			kind: "Rejected" as const,
+			message: NOT_CONFIGURED_MESSAGE,
+		};
+
+	const context = yield* loadSelectionContext(args);
 	if (context.kind === "Rejected") return context;
 
 	const [firstLanguage, ...restLanguages] = context.into;
@@ -104,24 +166,9 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
 			message: "No translation language is enabled.",
 		};
 
-	if (!modelTransports().luna)
-		return {
-			kind: "Rejected" as const,
-			message: NOT_CONFIGURED_MESSAGE,
-		};
-
-	const limit = yield* ConvexActionCtx.use((ctx) =>
-		ctx.runMutation(internal.rateLimits.consumeSelectionTranslation, {
-			visitorId: args.visitorId,
-		}),
-	).pipe(
-		Effect.catchCause((cause) => {
-			if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
-			return Effect.succeed({
-				ok: false as const,
-				message: messageOf(Cause.squash(cause)),
-			});
-		}),
+	const limit = yield* consumeSelectionLimit(
+		internal.rateLimits.consumeSelectionTranslation,
+		args.visitorId,
 	);
 	if (!limit.ok) return { kind: "Rejected" as const, message: limit.message };
 
@@ -135,26 +182,10 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
 			language: context.language,
 			markedPassage: context.markedPassage,
 			into,
-			...(context.before !== undefined || context.after !== undefined
-				? {
-						neighbours: {
-							...(context.before === undefined
-								? {}
-								: { before: context.before }),
-							...(context.after === undefined
-								? {}
-								: { after: context.after }),
-						},
-					}
-				: {}),
+			...neighboursOf(context),
 		})
 		.pipe(
-			Effect.provide(
-				deploymentDumgen({
-					timeoutMs: clickCallDeadlineMs(),
-					promptCaching: true,
-				}),
-			),
+			Effect.provide(selectionDumgen()),
 			Effect.map(
 				(translations): SelectionTranslationResult => ({
 					kind: "Translated",
@@ -182,14 +213,7 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
  * languages, and asks Luna in one prompt-cached call without storing Knowledge.
  */
 export const translate = action({
-	args: {
-		visitorId: v.string(),
-		startSentenceId: v.string(),
-		endSentenceId: v.string(),
-		startOffset: v.number(),
-		endOffset: v.number(),
-		selectedText: v.string(),
-	},
+	args: selectionArgsValidator,
 	returns: selectionTranslationResultValidator,
 	handler: async (ctx, args): Promise<SelectionTranslationResult> =>
 		runConvexEffect(ctx, runSelectionTranslation(args)),
@@ -197,32 +221,11 @@ export const translate = action({
 
 const runSelectionContext = Effect.fn("Provide selection context", {
 	root: true,
-})(function* (args: {
-	readonly visitorId: string;
-	readonly startSentenceId: string;
-	readonly endSentenceId: string;
-	readonly startOffset: number;
-	readonly endOffset: number;
-	readonly selectedText: string;
-	readonly language?: Dumrel.TranslationLanguage;
-}): Effect.fn.Return<SelectionContextResult, never, ConvexActionCtx> {
-	const { language: requestedLanguage, ...contextArgs } = args;
-	const context = yield* ConvexActionCtx.use((ctx) =>
-		ctx.runQuery(internal.selectionTranslation.loadContext, contextArgs),
-	).pipe(
-		Effect.catchCause((cause) => {
-			if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
-			return Effect.succeed({
-				kind: "Rejected" as const,
-				message: messageOf(Cause.squash(cause)),
-			});
-		}),
-	);
-	if (context.kind === "Rejected") return context;
-
-	const into: Dumrel.TranslationLanguage =
-		requestedLanguage ?? context.into[0] ?? "en";
-
+})(function* (
+	args: SelectionArgs & {
+		readonly language?: Dumrel.TranslationLanguage;
+	},
+): Effect.fn.Return<SelectionContextResult, never, ConvexActionCtx> {
 	const transports = modelTransports();
 	if (!transports.luna)
 		return {
@@ -235,18 +238,16 @@ const runSelectionContext = Effect.fn("Provide selection context", {
 			message: CONTEXT_JEV_NOT_CONFIGURED_MESSAGE,
 		};
 
-	const limit = yield* ConvexActionCtx.use((ctx) =>
-		ctx.runMutation(internal.rateLimits.consumeSelectionContext, {
-			visitorId: args.visitorId,
-		}),
-	).pipe(
-		Effect.catchCause((cause) => {
-			if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
-			return Effect.succeed({
-				ok: false as const,
-				message: messageOf(Cause.squash(cause)),
-			});
-		}),
+	const { language: requestedLanguage, ...contextArgs } = args;
+	const context = yield* loadSelectionContext(contextArgs);
+	if (context.kind === "Rejected") return context;
+
+	const into: Dumrel.TranslationLanguage =
+		requestedLanguage ?? context.into[0] ?? "en";
+
+	const limit = yield* consumeSelectionLimit(
+		internal.rateLimits.consumeSelectionContext,
+		args.visitorId,
 	);
 	if (!limit.ok) return { kind: "Rejected" as const, message: limit.message };
 
@@ -258,26 +259,10 @@ const runSelectionContext = Effect.fn("Provide selection context", {
 			...(context.scrollTitle === undefined
 				? {}
 				: { title: context.scrollTitle }),
-			...(context.before !== undefined || context.after !== undefined
-				? {
-						neighbours: {
-							...(context.before === undefined
-								? {}
-								: { before: context.before }),
-							...(context.after === undefined
-								? {}
-								: { after: context.after }),
-						},
-					}
-				: {}),
+			...neighboursOf(context),
 		})
 		.pipe(
-			Effect.provide(
-				deploymentDumgen({
-					timeoutMs: clickCallDeadlineMs(),
-					promptCaching: true,
-				}),
-			),
+			Effect.provide(selectionDumgen()),
 			Effect.map((entry): SelectionContextResult => {
 				if (entry.kind === "Nothing") {
 					return {
@@ -319,12 +304,7 @@ const runSelectionContext = Effect.fn("Provide selection context", {
  */
 export const provideContext = action({
 	args: {
-		visitorId: v.string(),
-		startSentenceId: v.string(),
-		endSentenceId: v.string(),
-		startOffset: v.number(),
-		endOffset: v.number(),
-		selectedText: v.string(),
+		...selectionArgsValidator,
 		language: v.optional(translationLanguageValidator),
 	},
 	returns: selectionContextResultValidator,

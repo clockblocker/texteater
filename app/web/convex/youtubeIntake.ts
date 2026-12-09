@@ -12,7 +12,7 @@ import {
 	type SupportedTargetLanguage,
 } from "../shared/supported-target-language";
 import { isValidYoutubeVideoId, youtubeWatchUrl } from "../shared/youtube";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
 	internalMutation,
 	internalQuery,
@@ -144,10 +144,25 @@ async function lookupStoredYoutube(
 	},
 ) {
 	const bookKey = youtubeBookSubmissionKey(args.language, args.videoId);
-	const bookSections = await ctx.db
-		.query("sections")
-		.withIndex("by_submission_key", (q) => q.eq("submissionKey", bookKey))
-		.take(10);
+	const scrollKey = youtubeScrollSubmissionKey(
+		args.visitorId,
+		args.language,
+		args.videoId,
+	);
+	const [bookSections, existingScroll] = await Promise.all([
+		ctx.db
+			.query("sections")
+			.withIndex("by_submission_key", (q) =>
+				q.eq("submissionKey", bookKey),
+			)
+			.take(10),
+		ctx.db
+			.query("scrolls")
+			.withIndex("by_submission_key", (q) =>
+				q.eq("submissionKey", scrollKey),
+			)
+			.unique(),
+	]);
 	const existingBook = bookSections.find(
 		(section) =>
 			section.placement === undefined &&
@@ -171,16 +186,6 @@ async function lookupStoredYoutube(
 			};
 		}
 	}
-
-	const scrollKey = youtubeScrollSubmissionKey(
-		args.visitorId,
-		args.language,
-		args.videoId,
-	);
-	const existingScroll = await ctx.db
-		.query("scrolls")
-		.withIndex("by_submission_key", (q) => q.eq("submissionKey", scrollKey))
-		.unique();
 	if (existingScroll) {
 		return {
 			kind: "Scroll" as const,
@@ -212,16 +217,13 @@ export const findStoredYoutube = internalQuery({
 async function startFirstFolioIfAllowed(
 	ctx: MutationCtx,
 	visitorId: string,
-	firstFolioId: Id<"folios"> | undefined,
+	firstFolio: Doc<"folios"> | undefined,
 	autoStart: boolean,
 ): Promise<void> {
-	if (!autoStart || !firstFolioId) return;
+	if (!autoStart || !firstFolio) return;
 	const limit = await consumeRateLimit(ctx, "folioRequest", visitorId);
 	if (!limit.ok) return;
-	const firstFolio = await ctx.db.get(firstFolioId);
-	if (firstFolio) {
-		await requestFolio(ctx, firstFolio);
-	}
+	await requestFolio(ctx, firstFolio);
 }
 
 async function insertTimedScrollPart(
@@ -236,7 +238,7 @@ async function insertTimedScrollPart(
 	},
 ): Promise<{
 	readonly scrollId: Id<"scrolls">;
-	readonly firstFolioId: Id<"folios"> | undefined;
+	readonly firstFolio: Doc<"folios"> | undefined;
 }> {
 	const scrollId = await ctx.db.insert("scrolls", {
 		title: input.part.title,
@@ -245,35 +247,58 @@ async function insertTimedScrollPart(
 		sourceText: input.part.sourceText,
 		...(input.owner ? { owner: input.owner } : {}),
 		media: input.media,
-		extractedText: input.part.extractedText,
 		...(input.part.sceneBreaks.length > 0
 			? { sceneBreaks: [...input.part.sceneBreaks] }
 			: {}),
 	});
 
-	if (input.sectionId !== undefined) {
-		await placeScroll(ctx, scrollId, {
-			sectionId: input.sectionId,
-			order: input.part.order,
-		});
-	}
+	const folioDefs = cutFolios(input.part.sentences);
+	const [folioIds] = await Promise.all([
+		Promise.all(
+			folioDefs.map((folio) =>
+				ctx.db.insert("folios", { scrollId, ...folio }),
+			),
+		),
+		...(input.sectionId !== undefined
+			? [
+					placeScroll(ctx, scrollId, {
+						sectionId: input.sectionId,
+						order: input.part.order,
+					}),
+				]
+			: []),
+		...(input.part.extractedText === undefined
+			? []
+			: [
+					ctx.db.insert("scrollPayloads", {
+						scrollId,
+						extractedText: input.part.extractedText,
+					}),
+				]),
+		...input.part.sentences.map((sentence) =>
+			ctx.db.insert("sentences", {
+				segmentedSentenceId: `${input.submissionKey}#${sentence.position}`,
+				scrollId,
+				position: sentence.position,
+				paragraph: sentence.paragraph,
+				stitchedText: sentence.stitchedText,
+				timeSpan: sentence.timeSpan,
+			}),
+		),
+	]);
 
-	for (const sentence of input.part.sentences) {
-		await ctx.db.insert("sentences", {
-			segmentedSentenceId: `${input.submissionKey}#${sentence.position}`,
-			scrollId,
-			position: sentence.position,
-			paragraph: sentence.paragraph,
-			stitchedText: sentence.stitchedText,
-			timeSpan: sentence.timeSpan,
-		});
-	}
-
-	const folioIds: Id<"folios">[] = [];
-	for (const folio of cutFolios(input.part.sentences)) {
-		folioIds.push(await ctx.db.insert("folios", { scrollId, ...folio }));
-	}
-	return { scrollId, firstFolioId: folioIds[0] };
+	const firstFolioId = folioIds[0];
+	const firstFolioDef = folioDefs[0];
+	const firstFolio: Doc<"folios"> | undefined =
+		firstFolioId && firstFolioDef
+			? {
+					_id: firstFolioId,
+					_creationTime: Date.now(),
+					scrollId,
+					...firstFolioDef,
+				}
+			: undefined;
+	return { scrollId, firstFolio };
 }
 
 /** Creates the top-level Book Section for a multi-part YouTube video. */
@@ -281,7 +306,7 @@ export const writeYoutubeBookSection = internalMutation({
 	args: {
 		title: v.string(),
 		language: languageValidator,
-		submissionKey: v.string(),
+		submissionKey: v.optional(v.string()),
 		media: sectionMediaValidator,
 	},
 	returns: v.id("sections"),
@@ -289,7 +314,9 @@ export const writeYoutubeBookSection = internalMutation({
 		return insertSection(ctx, {
 			title: args.title,
 			language: args.language,
-			submissionKey: args.submissionKey,
+			...(args.submissionKey
+				? { submissionKey: args.submissionKey }
+				: {}),
 			media: args.media,
 		});
 	},
@@ -305,6 +332,7 @@ export const writeYoutubeBookScrollBatch = internalMutation({
 		media: sectionMediaValidator,
 		parts: v.array(plannedPartInputValidator),
 		autoStartFirstFolio: v.optional(v.boolean()),
+		finalizeSubmissionKey: v.optional(v.string()),
 	},
 	returns: v.array(v.id("scrolls")),
 	handler: async (ctx, args) => {
@@ -313,29 +341,31 @@ export const writeYoutubeBookScrollBatch = internalMutation({
 		}
 		const scrollIds: Id<"scrolls">[] = [];
 		for (const part of args.parts) {
-			const { scrollId, firstFolioId } = await insertTimedScrollPart(
-				ctx,
-				{
-					submissionKey: `${args.bookSubmissionKey}/${args.sectionId}#${part.order}`,
-					language: args.language,
-					sectionId: args.sectionId,
-					part,
-					media: {
-						...args.media,
-						partStartMs: part.partStartMs,
-						partEndMs: part.partEndMs,
-					},
+			const { scrollId, firstFolio } = await insertTimedScrollPart(ctx, {
+				submissionKey: `${args.bookSubmissionKey}/${args.sectionId}#${part.order}`,
+				language: args.language,
+				sectionId: args.sectionId,
+				part,
+				media: {
+					...args.media,
+					partStartMs: part.partStartMs,
+					partEndMs: part.partEndMs,
 				},
-			);
+			});
 			scrollIds.push(scrollId);
 			if (part.order === 0) {
 				await startFirstFolioIfAllowed(
 					ctx,
 					args.visitorId,
-					firstFolioId,
+					firstFolio,
 					args.autoStartFirstFolio !== false,
 				);
 			}
+		}
+		if (args.finalizeSubmissionKey) {
+			await ctx.db.patch(args.sectionId, {
+				submissionKey: args.finalizeSubmissionKey,
+			});
 		}
 		return scrollIds;
 	},
@@ -360,7 +390,7 @@ export const writeYoutubeSingleScroll = internalMutation({
 			args.language,
 			args.media.videoId,
 		);
-		const { scrollId, firstFolioId } = await insertTimedScrollPart(ctx, {
+		const { scrollId, firstFolio } = await insertTimedScrollPart(ctx, {
 			submissionKey,
 			language: args.language,
 			owner: args.visitorId,
@@ -377,7 +407,7 @@ export const writeYoutubeSingleScroll = internalMutation({
 		await startFirstFolioIfAllowed(
 			ctx,
 			args.visitorId,
-			firstFolioId,
+			firstFolio,
 			args.autoStartFirstFolio !== false,
 		);
 		return scrollId;
@@ -482,6 +512,15 @@ export const submitYoutubeTranscript = mutation({
 			};
 		}
 
+		const limit = await consumeRateLimit(
+			ctx,
+			"textSubmission",
+			args.visitorId,
+		);
+		if (!limit.ok) {
+			return { status: "Rejected", message: limit.message };
+		}
+
 		const channelTitle = args.channelTitle?.trim() || undefined;
 		const captionTrack = args.captionTrack?.trim() || undefined;
 		const baseMedia: Infer<typeof sectionMediaValidator> = {
@@ -500,27 +539,24 @@ export const submitYoutubeTranscript = mutation({
 				language,
 				videoId,
 			);
-			const { scrollId, firstFolioId } = await insertTimedScrollPart(
-				ctx,
-				{
-					submissionKey,
-					language,
-					owner: args.visitorId,
-					part: {
-						...planned.part,
-						sourceText: youtubeWatchUrl(videoId),
-					},
-					media: {
-						...baseMedia,
-						partStartMs: planned.part.partStartMs,
-						partEndMs: planned.part.partEndMs,
-					},
+			const { scrollId, firstFolio } = await insertTimedScrollPart(ctx, {
+				submissionKey,
+				language,
+				owner: args.visitorId,
+				part: {
+					...planned.part,
+					sourceText: youtubeWatchUrl(videoId),
 				},
-			);
+				media: {
+					...baseMedia,
+					partStartMs: planned.part.partStartMs,
+					partEndMs: planned.part.partEndMs,
+				},
+			});
 			await startFirstFolioIfAllowed(
 				ctx,
 				args.visitorId,
-				firstFolioId,
+				firstFolio,
 				args.autoStartFirstFolio !== false,
 			);
 			return {
@@ -542,7 +578,7 @@ export const submitYoutubeTranscript = mutation({
 		});
 
 		let firstScrollId: Id<"scrolls"> | undefined;
-		let firstFolioId: Id<"folios"> | undefined;
+		let firstFolio: Doc<"folios"> | undefined;
 		for (const part of planned.parts) {
 			const inserted = await insertTimedScrollPart(ctx, {
 				submissionKey: `${bookSubmissionKey}/${sectionId}#${part.order}`,
@@ -557,7 +593,7 @@ export const submitYoutubeTranscript = mutation({
 			});
 			if (part.order === 0) {
 				firstScrollId = inserted.scrollId;
-				firstFolioId = inserted.firstFolioId;
+				firstFolio = inserted.firstFolio;
 			}
 		}
 		if (!firstScrollId) {
@@ -566,7 +602,7 @@ export const submitYoutubeTranscript = mutation({
 		await startFirstFolioIfAllowed(
 			ctx,
 			args.visitorId,
-			firstFolioId,
+			firstFolio,
 			args.autoStartFirstFolio !== false,
 		);
 		return {

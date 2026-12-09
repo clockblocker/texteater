@@ -32,8 +32,11 @@ export async function writeFolios(
 		readonly stitchedText: string;
 	}[],
 ): Promise<void> {
-	for (const folio of cutFolios(sentences))
-		await ctx.db.insert("folios", { scrollId, ...folio });
+	await Promise.all(
+		cutFolios(sentences).map((folio) =>
+			ctx.db.insert("folios", { scrollId, ...folio }),
+		),
+	);
 }
 
 /** Deletes a Scroll's Folios. */
@@ -45,7 +48,7 @@ export async function discardFolios(
 		.query("folios")
 		.withIndex("by_scroll_id_and_start", (q) => q.eq("scrollId", scrollId))
 		.collect();
-	for (const folio of folios) await ctx.db.delete(folio._id);
+	await Promise.all(folios.map((folio) => ctx.db.delete(folio._id)));
 }
 
 /** Whether a request for the Folio starts a run: unless it is processing or processed. */
@@ -124,8 +127,10 @@ export async function nextFolioWindow(
 		});
 		return null;
 	}
-	await ctx.db.patch(folio._id, { updatedAt: Date.now() });
-	const scroll = await ctx.db.get(folio.scrollId);
+	const [, scroll] = await Promise.all([
+		ctx.db.patch(folio._id, { updatedAt: Date.now() }),
+		ctx.db.get(folio.scrollId),
+	]);
 	const language = scroll?.language ?? SCROLL_TARGET_LANGUAGE;
 	if (!isSupportedTargetLanguage(language)) {
 		throw new Error(
@@ -174,9 +179,18 @@ export async function storeFolioSave(
 	shares: readonly Infer<typeof savedShareValidator>[],
 ): Promise<void> {
 	const folio = await heldFolio(ctx, folioId, run);
-	if (!folio) return;
-	for (const { sentenceId, from, segments, analysis } of shares) {
-		const sentence = await ctx.db.get(sentenceId);
+	if (!folio || shares.length === 0) return;
+	const uniqueSentenceIds = [
+		...new Set(shares.map(({ sentenceId }) => sentenceId)),
+	];
+	const loaded = await Promise.all(
+		uniqueSentenceIds.map((sentenceId) => ctx.db.get(sentenceId)),
+	);
+	const sentenceById = new Map(
+		uniqueSentenceIds.map((id, index) => [id, loaded[index]]),
+	);
+	const activeShares = shares.filter(({ sentenceId }) => {
+		const sentence = sentenceById.get(sentenceId);
 		if (
 			!sentence ||
 			sentence.scrollId !== folio.scrollId ||
@@ -184,34 +198,53 @@ export async function storeFolioSave(
 			sentence.position >= folio.end
 		)
 			throw new Error("A save's Sentences are its Folio's.");
-		if (sentence.units !== undefined) continue;
-		const end = analysis
-			? Number.POSITIVE_INFINITY
-			: from + segments.length;
-		const left = await ctx.db
-			.query("segments")
-			.withIndex("by_sentence_id_and_index", (q) =>
-				q
-					.eq("sentenceId", sentenceId)
-					.gte("index", from)
-					.lt("index", end),
-			)
-			.collect();
-		for (const segment of left) await ctx.db.delete(segment._id);
-		for (const [offset, segment] of segments.entries())
-			await ctx.db.insert("segments", {
-				sentenceId,
-				index: from + offset,
-				...segment,
-			});
-		if (analysis)
-			await ctx.db.patch(sentenceId, {
-				language: analysis.language,
-				stitchedText: analysis.stitchedText,
-				units: analysis.units,
-				segmentationFailed: analysis.segmentationFailed,
-			});
+		return sentence.units === undefined;
+	});
+	if (activeShares.length === 0) return;
+	const leftGroups = await Promise.all(
+		activeShares.map(({ sentenceId, from, segments, analysis }) => {
+			const end = analysis
+				? Number.POSITIVE_INFINITY
+				: from + segments.length;
+			return ctx.db
+				.query("segments")
+				.withIndex("by_sentence_id_and_index", (q) =>
+					q
+						.eq("sentenceId", sentenceId)
+						.gte("index", from)
+						.lt("index", end),
+				)
+				.collect();
+		}),
+	);
+	const toDelete = new Set<Id<"segments">>();
+	for (const group of leftGroups) {
+		for (const segment of group) toDelete.add(segment._id);
 	}
+	if (toDelete.size > 0) {
+		await Promise.all([...toDelete].map((id) => ctx.db.delete(id)));
+	}
+	await Promise.all(
+		activeShares.flatMap(({ sentenceId, from, segments, analysis }) => [
+			...segments.map((segment, offset) =>
+				ctx.db.insert("segments", {
+					sentenceId,
+					index: from + offset,
+					...segment,
+				}),
+			),
+			...(analysis
+				? [
+						ctx.db.patch(sentenceId, {
+							language: analysis.language,
+							stitchedText: analysis.stitchedText,
+							units: analysis.units,
+							segmentationFailed: analysis.segmentationFailed,
+						}),
+					]
+				: []),
+		]),
+	);
 }
 
 /** The run failed: the Folio says so, and may be asked for again. */

@@ -68,10 +68,15 @@ export const forScroll = query({
 			.query("pronounExplanations")
 			.withIndex("by_scroll_id", (q) => q.eq("scrollId", scroll._id))
 			.take(MAX_EXPLANATIONS_PER_SCROLL);
+		const now = Date.now();
 		return rows.map(({ sentenceId, pronoun, state }) => ({
 			sentenceId,
 			pronoun,
-			state: state.kind,
+			state:
+				state.kind === "Pending" &&
+				now - state.startedAt >= STALE_PENDING_MS
+					? ("Failed" as const)
+					: state.kind,
 			antecedents: state.kind === "Resolved" ? state.antecedents : [],
 		}));
 	},
@@ -107,28 +112,28 @@ export const request = mutation({
 		if (requestId !== undefined) assertIdentifier(requestId, "requestId");
 		const sentenceId = ctx.db.normalizeId("sentences", value);
 		const sentence = sentenceId ? await ctx.db.get(sentenceId) : null;
-		if (
-			!sentence ||
-			!(await readableScroll(ctx, sentence.scrollId, visitorId))
-		)
-			return rejected("This sentence is no longer available.");
+		if (!sentence) return rejected("This sentence is no longer available.");
+		const key = unitKey(pronoun);
+		const [scroll, existing] = await Promise.all([
+			readableScroll(ctx, sentence.scrollId, visitorId),
+			ctx.db
+				.query("pronounExplanations")
+				.withIndex("by_sentence_id_and_pronoun_key", (q) =>
+					q.eq("sentenceId", sentence._id).eq("pronounKey", key),
+				)
+				.unique(),
+		]);
+		if (!scroll) return rejected("This sentence is no longer available.");
 		const sentenceLanguage = sentence.language ?? SCROLL_TARGET_LANGUAGE;
 		if (!isSupportedTargetLanguage(sentenceLanguage))
 			return rejected(
 				"Pronoun explanation is not enabled for this language.",
 			);
-		const key = unitKey(pronoun);
 		const unit = sentence.units?.find(
 			({ segments }) => unitKey(segments) === key,
 		);
 		if (!unit || !isPronounUnit(unit))
 			return rejected("Only a pronoun can be explained.");
-		const existing = await ctx.db
-			.query("pronounExplanations")
-			.withIndex("by_sentence_id_and_pronoun_key", (q) =>
-				q.eq("sentenceId", sentence._id).eq("pronounKey", key),
-			)
-			.unique();
 		const now = Date.now();
 		const { state } = existing ?? {};
 		if (
@@ -264,20 +269,23 @@ export const loadRequest = internalQuery({
 			? await ctx.db.get(explanation.sentenceId)
 			: null;
 		if (!explanation || !sentence) return null;
-		const preceding = await ctx.db
-			.query("sentences")
-			.withIndex("by_scroll_id_and_position", (q) =>
-				q
-					.eq("scrollId", sentence.scrollId)
-					.lt("position", sentence.position),
-			)
-			.order("desc")
-			.take(CONTEXT_MAX_SENTENCES);
 		const language = sentence.language ?? SCROLL_TARGET_LANGUAGE;
 		if (!isSupportedTargetLanguage(language)) return null;
+		const [currentSentence, preceding] = await Promise.all([
+			explainedSentence(ctx, sentence),
+			ctx.db
+				.query("sentences")
+				.withIndex("by_scroll_id_and_position", (q) =>
+					q
+						.eq("scrollId", sentence.scrollId)
+						.lt("position", sentence.position),
+				)
+				.order("desc")
+				.take(CONTEXT_MAX_SENTENCES),
+		]);
 		const { input, sentenceIds } = explanationRequest({
 			language,
-			sentence: await explainedSentence(ctx, sentence),
+			sentence: currentSentence,
 			pronoun: explanation.pronoun,
 			preceding: await Promise.all(
 				preceding.map((other) => explainedSentence(ctx, other)),
@@ -338,15 +346,26 @@ export const settle = internalMutation({
 			}
 		};
 		if (outcome.kind === "Failed") {
-			await ctx.db.patch(explanationId, {
-				state: { kind: "Failed", run, message: outcome.message },
-			});
-			await finishInspection("PermanentFailure");
+			await Promise.all([
+				ctx.db.patch(explanationId, {
+					state: { kind: "Failed", run, message: outcome.message },
+				}),
+				finishInspection("PermanentFailure"),
+			]);
 			return null;
 		}
+		const uniqueSentenceIds = [
+			...new Set(outcome.antecedents.map(({ sentenceId }) => sentenceId)),
+		];
+		const loadedSentences = await Promise.all(
+			uniqueSentenceIds.map((id) => ctx.db.get(id)),
+		);
+		const sentenceById = new Map(
+			uniqueSentenceIds.map((id, index) => [id, loadedSentences[index]]),
+		);
 		const antecedents = [];
 		for (const antecedent of outcome.antecedents) {
-			const sentence = await ctx.db.get(antecedent.sentenceId);
+			const sentence = sentenceById.get(antecedent.sentenceId);
 			const key = unitKey(antecedent.segments);
 			const unit = sentence?.units?.find(
 				({ segments }) => unitKey(segments) === key,
@@ -361,10 +380,12 @@ export const settle = internalMutation({
 					segments: [...unit.segments],
 				});
 		}
-		await ctx.db.patch(explanationId, {
-			state: { kind: "Resolved", antecedents },
-		});
-		await finishInspection("Complete");
+		await Promise.all([
+			ctx.db.patch(explanationId, {
+				state: { kind: "Resolved", antecedents },
+			}),
+			finishInspection("Complete"),
+		]);
 		return null;
 	},
 });

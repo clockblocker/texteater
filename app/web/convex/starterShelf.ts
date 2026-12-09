@@ -135,21 +135,27 @@ async function writeScrollBody(
 	ctx: MutationCtx,
 	scrollId: Id<"scrolls">,
 	scrollSubmissionKey: string,
+	extractedText: StarterShelfExtractedScroll,
 	sentences: readonly StarterShelfSentence[],
 ): Promise<void> {
 	for (const sentence of sentences) {
 		assertNonEmpty(sentence.stitchedText, "stitchedText");
-		await ctx.db.insert("sentences", {
-			segmentedSentenceId: `${scrollSubmissionKey}#${sentence.position}`,
-			scrollId,
-			position: sentence.position,
-			paragraph: sentence.paragraph,
-			stitchedText: sentence.stitchedText,
-		});
 	}
-	for (const folio of cutFolios(sentences)) {
-		await ctx.db.insert("folios", { scrollId, ...folio });
-	}
+	await Promise.all([
+		ctx.db.insert("scrollPayloads", { scrollId, extractedText }),
+		...sentences.map((sentence) =>
+			ctx.db.insert("sentences", {
+				segmentedSentenceId: `${scrollSubmissionKey}#${sentence.position}`,
+				scrollId,
+				position: sentence.position,
+				paragraph: sentence.paragraph,
+				stitchedText: sentence.stitchedText,
+			}),
+		),
+		...cutFolios(sentences).map((folio) =>
+			ctx.db.insert("folios", { scrollId, ...folio }),
+		),
+	]);
 }
 
 async function seedStarterItem(
@@ -172,12 +178,12 @@ async function seedStarterItem(
 			submissionKey: item.submissionKey,
 			title: displayTitle,
 			sourceText: built.sourceText,
-			extractedText: built.extractedText,
 		});
 		await writeScrollBody(
 			ctx,
 			scrollId,
 			item.submissionKey,
+			built.extractedText,
 			built.sentences,
 		);
 		return;
@@ -189,6 +195,11 @@ async function seedStarterItem(
 		submissionKey: item.submissionKey,
 	});
 
+	const placedChapters: Array<{
+		scrollId: Id<"scrolls">;
+		scrollSubmissionKey: string;
+		built: BuiltStarterScroll;
+	}> = [];
 	for (const [order, rawScroll] of item.scrolls.entries()) {
 		const built = buildStarterScroll(rawScroll);
 		const scrollSubmissionKey = `${item.submissionKey}#${order}`;
@@ -196,32 +207,40 @@ async function seedStarterItem(
 			language: item.language,
 			submissionKey: scrollSubmissionKey,
 			sourceText: built.sourceText,
-			extractedText: built.extractedText,
 			...(built.title ? { title: built.title } : {}),
 		});
 		await placeScroll(ctx, scrollId, {
 			sectionId,
 			order,
 		});
-		await writeScrollBody(
-			ctx,
-			scrollId,
-			scrollSubmissionKey,
-			built.sentences,
-		);
+		placedChapters.push({ scrollId, scrollSubmissionKey, built });
 	}
+	await Promise.all(
+		placedChapters.map(({ scrollId, scrollSubmissionKey, built }) =>
+			writeScrollBody(
+				ctx,
+				scrollId,
+				scrollSubmissionKey,
+				built.extractedText,
+				built.sentences,
+			),
+		),
+	);
 }
 
 async function seedMissingStarterShelf(
 	ctx: MutationCtx,
 ): Promise<{ readonly seeded: number; readonly total: number }> {
-	let seeded = 0;
-	for (const item of STARTER_SHELF_ITEMS) {
-		if (await isStarterItemStored(ctx, item.submissionKey)) continue;
-		await seedStarterItem(ctx, item);
-		seeded += 1;
-	}
-	return { seeded, total: STARTER_SHELF_ITEMS.length };
+	const storedFlags = await Promise.all(
+		STARTER_SHELF_ITEMS.map((item) =>
+			isStarterItemStored(ctx, item.submissionKey),
+		),
+	);
+	const missing = STARTER_SHELF_ITEMS.filter(
+		(_, index) => !storedFlags[index],
+	);
+	await Promise.all(missing.map((item) => seedStarterItem(ctx, item)));
+	return { seeded: missing.length, total: STARTER_SHELF_ITEMS.length };
 }
 
 /**

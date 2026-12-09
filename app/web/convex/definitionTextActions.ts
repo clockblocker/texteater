@@ -138,22 +138,51 @@ const materializeDefinition = Effect.fn("Materialize Definition Text", {
 			sync.materializedDefinition !== sync.definition;
 		if (sync.scrollId && replace) {
 			const scrollId = sync.scrollId;
-			yield* Effect.tryPromise(() =>
-				stripScrollAnalysisGraph(ctx, scrollId, {
-					protectedReadingKeys: [ownerReadingKey],
-				}),
-			).pipe(
-				Effect.withSpan(
-					"Strip previous Definition Text",
-					inspectionStep(OWNER, { ownerReadingKey, scrollId }),
-				),
-			);
+			if (sync.hasAnalysis !== false) {
+				yield* Effect.tryPromise(() =>
+					stripScrollAnalysisGraph(ctx, scrollId, {
+						protectedReadingKeys: [ownerReadingKey],
+					}),
+				).pipe(
+					Effect.withSpan(
+						"Strip previous Definition Text",
+						inspectionStep(OWNER, { ownerReadingKey, scrollId }),
+					),
+				);
+			}
 			yield* inspectedMutation(
 				"Delete previous Definition Text rows",
 				OWNER,
 				{ ownerReadingKey, scrollId },
 				internal.definitionTexts.deleteScrollRows,
 				{ ownerReadingKey, scrollId },
+			).pipe(
+				Effect.catchIf(
+					() => sync.hasAnalysis === false,
+					() =>
+						Effect.tryPromise(() =>
+							stripScrollAnalysisGraph(ctx, scrollId, {
+								protectedReadingKeys: [ownerReadingKey],
+							}),
+						).pipe(
+							Effect.withSpan(
+								"Strip previous Definition Text",
+								inspectionStep(OWNER, {
+									ownerReadingKey,
+									scrollId,
+								}),
+							),
+							Effect.flatMap(() =>
+								inspectedMutation(
+									"Delete previous Definition Text rows",
+									OWNER,
+									{ ownerReadingKey, scrollId },
+									internal.definitionTexts.deleteScrollRows,
+									{ ownerReadingKey, scrollId },
+								),
+							),
+						),
+				),
 			);
 		}
 		if (sync.definition === undefined) return { kind: "Retracted" };
