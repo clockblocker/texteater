@@ -1,0 +1,9 @@
+{$CONVEX_API_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy convex-backend:3210
+}
+
+{$CONVEX_SITE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy convex-backend:3211
+}

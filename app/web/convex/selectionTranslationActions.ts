@@ -8,6 +8,7 @@ import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
+import { requireActionActorId } from "./model/actor";
 import { ConvexActionCtx, runConvexEffect } from "./model/convexEffect";
 import {
 	clickCallDeadlineMs,
@@ -75,7 +76,7 @@ const selectionContextResultValidator = v.union(
 type SelectionContextResult = Infer<typeof selectionContextResultValidator>;
 
 const selectionArgsValidator = {
-	visitorId: v.string(),
+	visitorId: v.optional(v.string()),
 	startSentenceId: v.string(),
 	endSentenceId: v.string(),
 	startOffset: v.number(),
@@ -215,8 +216,13 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
 export const translate = action({
 	args: selectionArgsValidator,
 	returns: selectionTranslationResultValidator,
-	handler: async (ctx, args): Promise<SelectionTranslationResult> =>
-		runConvexEffect(ctx, runSelectionTranslation(args)),
+	handler: async (ctx, args): Promise<SelectionTranslationResult> => {
+		const visitorId = await requireActionActorId(ctx, args.visitorId);
+		return runConvexEffect(
+			ctx,
+			runSelectionTranslation({ ...args, visitorId }),
+		);
+	},
 });
 
 const runSelectionContext = Effect.fn("Provide selection context", {
@@ -308,6 +314,11 @@ export const provideContext = action({
 		language: v.optional(translationLanguageValidator),
 	},
 	returns: selectionContextResultValidator,
-	handler: async (ctx, args): Promise<SelectionContextResult> =>
-		runConvexEffect(ctx, runSelectionContext(args)),
+	handler: async (ctx, args): Promise<SelectionContextResult> => {
+		const visitorId = await requireActionActorId(ctx, args.visitorId);
+		return runConvexEffect(
+			ctx,
+			runSelectionContext({ ...args, visitorId }),
+		);
+	},
 });

@@ -46,6 +46,8 @@ export const persistSubmittedScroll = internalMutation({
 		/** The Scroll's Extracted Text, Dumgen's `Scroll`, as intake read it. */
 		extractedText: v.optional(v.any()),
 		sentences: v.array(sentenceInputValidator),
+		/** Owner of a private pasted Scroll. Absent for shared/fixture Scrolls. */
+		owner: v.optional(v.string()),
 		/** A new Scroll from a link: its title, page, Original and owner. */
 		link: v.optional(
 			v.object({

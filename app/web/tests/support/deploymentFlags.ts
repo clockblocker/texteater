@@ -1,6 +1,6 @@
 import { afterEach, beforeEach } from "bun:test";
 
-const FLAGS = ["TF_ADMIN", "TF_INSPECTION"] as const;
+const FLAGS = ["TF_ADMIN", "TF_INSPECTION", "TF_ALLOW_ANONYMOUS"] as const;
 
 /**
  * Sets both deployment flags around every test in the calling file, as local

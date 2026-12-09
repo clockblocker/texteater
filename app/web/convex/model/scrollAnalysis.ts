@@ -54,6 +54,8 @@ type ScrollSubmission = {
 	readonly language: ScrollLanguage;
 	/** The stored Extracted Text when it was submitted before, else Extraction's. */
 	readonly extractedText: Scroll;
+	/** Owner of a private Scroll (paste or link). */
+	readonly owner?: string;
 	/** A new Scroll from a link. */
 	readonly link?: LinkedScroll;
 };
@@ -149,6 +151,9 @@ export async function analyzeScroll(
 							internal.persistence.persistSubmittedScroll,
 							{
 								...input,
+								...(submission.owner === undefined
+									? {}
+									: { owner: submission.owner }),
 								...(link === undefined || original === undefined
 									? {}
 									: {

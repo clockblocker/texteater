@@ -57,6 +57,7 @@ describe("DesktopSecretStore", () => {
 				{ name: "TF_LUNA_AHEAD", value: null },
 				{ name: "TF_ADMIN", value: "1" },
 				{ name: "TF_INSPECTION", value: null },
+				{ name: "TF_ALLOW_ANONYMOUS", value: "1" },
 			]);
 
 			const snapshot = store.buildSnapshot("http://127.0.0.1:41234");
@@ -155,6 +156,7 @@ describe("DesktopSecretStore", () => {
 				{ name: "TF_LUNA_AHEAD", value: null },
 				{ name: "TF_ADMIN", value: "1" },
 				{ name: "TF_INSPECTION", value: null },
+				{ name: "TF_ALLOW_ANONYMOUS", value: "1" },
 			]);
 
 			store.applySettingsUpdate({

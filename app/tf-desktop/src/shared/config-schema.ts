@@ -10,6 +10,7 @@ export const CONVEX_ENV_KEYS = [
 	"TF_LUNA_AHEAD",
 	"TF_ADMIN",
 	"TF_INSPECTION",
+	"TF_ALLOW_ANONYMOUS",
 ] as const;
 
 export type ConvexEnvKey = (typeof CONVEX_ENV_KEYS)[number];

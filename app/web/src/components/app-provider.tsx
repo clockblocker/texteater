@@ -1,9 +1,11 @@
+import { ConvexBetterAuthProvider } from "@convex-dev/better-auth/react";
 import { ConvexQueryClient } from "@convex-dev/react-query";
 import { RegistryProvider } from "@effect/atom-react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ConvexProvider, ConvexReactClient } from "convex/react";
 import { ThemeProvider, TooltipProvider, useTheme } from "lego";
 import { type ReactNode, useEffect } from "react";
+import { AUTH_SITE_URL, authClient } from "@/lib/auth-client";
 import { MotionPreferenceSync } from "@/lib/motion-preference";
 import {
 	connectOfflineReadingCache,
@@ -93,7 +95,10 @@ function requireConvexUrl() {
 	return convexUrl;
 }
 
+const desktopConvexUrl = readDesktopConvexUrl();
 const convexClient = new ConvexReactClient(requireConvexUrl());
+const useBetterAuthProvider =
+	desktopConvexUrl === undefined && AUTH_SITE_URL !== undefined;
 type AdapterClient = ConstructorParameters<typeof ConvexQueryClient>[0];
 
 // Bun 1.3.0 gives the adapter's Convex peer and the app's Convex install
@@ -112,26 +117,41 @@ const queryClient = new QueryClient({
 	},
 });
 
+const offlineReadingCache = createOfflineReadingCache();
 convexQueryClient.connect(queryClient);
-connectOfflineReadingCache(queryClient, createOfflineReadingCache());
+connectOfflineReadingCache(queryClient, offlineReadingCache);
+
+/** Clears both in-memory TanStack Query cache and IndexedDB reading snapshots (e.g. on sign-out). */
+export async function clearClientCachesOnSignOut(): Promise<void> {
+	queryClient.clear();
+	await offlineReadingCache.clear();
+}
 
 export function AppProvider({ children }: { children: ReactNode }) {
+	const inner = (
+		<QueryClientProvider client={queryClient}>
+			<ThemeProvider defaultTheme="dark" storageKey="textfresser-theme">
+				<ThemeColorSync />
+				<TooltipProvider>{children}</TooltipProvider>
+			</ThemeProvider>
+		</QueryClientProvider>
+	);
+
 	// The atom registry is outermost so every subtree, Convex-backed or not,
 	// shares one registry and its lifetime is the app's.
 	return (
 		<RegistryProvider>
 			<MotionPreferenceSync />
-			<ConvexProvider client={convexClient}>
-				<QueryClientProvider client={queryClient}>
-					<ThemeProvider
-						defaultTheme="dark"
-						storageKey="textfresser-theme"
-					>
-						<ThemeColorSync />
-						<TooltipProvider>{children}</TooltipProvider>
-					</ThemeProvider>
-				</QueryClientProvider>
-			</ConvexProvider>
+			{useBetterAuthProvider ? (
+				<ConvexBetterAuthProvider
+					client={convexClient}
+					authClient={authClient}
+				>
+					{inner}
+				</ConvexBetterAuthProvider>
+			) : (
+				<ConvexProvider client={convexClient}>{inner}</ConvexProvider>
+			)}
 		</RegistryProvider>
 	);
 }

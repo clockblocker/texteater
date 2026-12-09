@@ -25,6 +25,8 @@ const FORBIDDEN_INPUTS = [
 	/\/dumgen\/(?:dist|src)\//,
 	/\/dumcorpus\/(?:dist|src)\/inventories\b/,
 	/\/zod\//,
+	/node_modules\/better-auth\//,
+	/node_modules\/@convex-dev\/better-auth\//,
 ];
 const DUM_PACKAGE_INPUT =
 	/\/(?:common-utils|dumcorpus|dumdict|dumling|dumrel)\/(?:dist|src)\//;
@@ -33,6 +35,25 @@ const DUM_PACKAGE_INPUT =
  * condition). A built copy beside it would load the same package twice.
  */
 const BUILT_WORKSPACE_INPUT = /\/battery\/[^/]+\/dist\//;
+
+/**
+ * Better Auth's HTTP endpoints (`auth.ts`, `http.ts`) bundle `better-auth` and
+ * its internal Zod dependency (~3.9 MB source). They are only loaded for
+ * `/api/auth/*` HTTP requests and are forbidden from every hot query/mutation
+ * isolate via `FORBIDDEN_INPUTS`.
+ */
+const BETTER_AUTH_HTTP_MODULES = new Set([
+	"auth.ts",
+	"http.ts",
+	"auth.config.ts",
+	"convex.config.ts",
+]);
+const BETTER_AUTH_ALLOWED_PATTERNS = new Set([
+	"\\/zod\\/",
+	"node_modules\\/better-auth\\/",
+	"node_modules\\/@convex-dev\\/better-auth\\/",
+]);
+const MAX_AUTH_HTTP_BYTES = 4500 * 1024;
 
 const convexRoot = join(import.meta.dir, "..", "convex");
 
@@ -66,8 +87,11 @@ test("isolate-side Convex modules stay light and never load the generation runti
 			target: "esnext",
 		});
 		const name = relative(convexRoot, path);
+		const isAuthHttpModule = BETTER_AUTH_HTTP_MODULES.has(name);
 		const inputs = Object.entries(result.metafile.inputs);
 		const leaks = FORBIDDEN_INPUTS.flatMap((pattern) =>
+			(!isAuthHttpModule ||
+				!BETTER_AUTH_ALLOWED_PATTERNS.has(pattern.source)) &&
 			inputs.some(([input]) => pattern.test(input))
 				? [String(pattern)]
 				: [],
@@ -83,7 +107,10 @@ test("isolate-side Convex modules stay light and never load the generation runti
 			if (DUM_PACKAGE_INPUT.test(input)) dumBytes += bytes;
 			else otherBytes += bytes;
 		}
-		if (dumBytes > MAX_DUM_PACKAGE_BYTES || otherBytes > MAX_OTHER_BYTES)
+		const maxOtherBytes = isAuthHttpModule
+			? MAX_AUTH_HTTP_BYTES
+			: MAX_OTHER_BYTES;
+		if (dumBytes > MAX_DUM_PACKAGE_BYTES || otherBytes > maxOtherBytes)
 			overweight.push(
 				`${name}: dum ${Math.round(dumBytes / 1024)} KB, other ${Math.round(otherBytes / 1024)} KB`,
 			);

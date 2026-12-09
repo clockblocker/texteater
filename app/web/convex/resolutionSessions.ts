@@ -14,6 +14,10 @@ import {
 	query,
 } from "./_generated/server";
 import { inspectionEnabled } from "./deploymentFlags";
+import {
+	requireMutationActorId,
+	requireSignedInOrAnonymous,
+} from "./model/actor";
 import { scheduleKnowledgeGeneration } from "./model/knowledgeScheduling";
 import {
 	resolutionActivityValidator,
@@ -73,7 +77,7 @@ const CLEANUP_BATCH_MAX_BYTES = 4 * 1024 * 1024;
 export const selectSegment = mutation({
 	args: {
 		requestId: v.string(),
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		sentenceId: v.id("sentences"),
 		clickedSegmentIndex: v.number(),
 		inspect: v.optional(v.boolean()),
@@ -102,16 +106,24 @@ export const selectSegment = mutation({
 			unitSegments: v.optional(storedUnitValidator.fields.segments),
 		}),
 	),
-	handler: async (ctx, args) => {
+	handler: async (ctx, rawArgs) => {
 		const startedAt = Date.now();
-		const inspect = args.inspect === true && inspectionEnabled();
-		assertIdentifier(args.requestId, "requestId");
-		assertIdentifier(args.visitorId, "visitorId");
+		const inspect = rawArgs.inspect === true && inspectionEnabled();
+		assertIdentifier(rawArgs.requestId, "requestId");
+		const visitorId = await requireMutationActorId(ctx, rawArgs.visitorId);
+		const args = { ...rawArgs, visitorId };
 		const { sentence, segment } = await requireClickableSegment(
 			ctx,
 			args.sentenceId,
 			args.clickedSegmentIndex,
 		);
+		const scroll = await ctx.db.get(sentence.scrollId);
+		if (
+			!scroll ||
+			(scroll.owner !== undefined && scroll.owner !== visitorId)
+		) {
+			throw visitorError("InvalidInput", "This text does not exist.");
+		}
 		const select = async () => {
 			const unit = unitsByMember(sentence.units).get(
 				args.clickedSegmentIndex,
@@ -326,16 +338,24 @@ async function replayedSelection(
 export const getResolutionNote = query({
 	args: { requestId: v.string() },
 	returns: v.union(v.null(), resolutionNoteValidator),
-	handler: async (ctx, { requestId }) => loadResolutionNote(ctx, requestId),
+	handler: async (ctx, { requestId }) => {
+		await requireSignedInOrAnonymous(ctx);
+		return loadResolutionNote(ctx, requestId);
+	},
 });
 
 export const retryResolution = mutation({
-	args: { requestId: v.string(), visitorId: v.string() },
+	args: { requestId: v.string(), visitorId: v.optional(v.string()) },
 	returns: v.object({ retried: v.boolean() }),
 	handler: async (ctx, args) => {
 		assertIdentifier(args.requestId, "requestId");
-		assertIdentifier(args.visitorId, "visitorId");
-		return { retried: await retryResolutionSession(ctx, args) };
+		const visitorId = await requireMutationActorId(ctx, args.visitorId);
+		return {
+			retried: await retryResolutionSession(ctx, {
+				requestId: args.requestId,
+				visitorId,
+			}),
+		};
 	},
 });
 

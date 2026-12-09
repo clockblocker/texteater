@@ -9,6 +9,7 @@
  */
 
 import type * as analysisStripping from "../analysisStripping.js";
+import type * as auth from "../auth.js";
 import type * as authoredCatalogMutations from "../authoredCatalogMutations.js";
 import type * as authoredCatalogSync from "../authoredCatalogSync.js";
 import type * as breakdownTextActions from "../breakdownTextActions.js";
@@ -30,6 +31,7 @@ import type * as dumdictStorage_storage from "../dumdictStorage/storage.js";
 import type * as dumdictStorage_transaction from "../dumdictStorage/transaction.js";
 import type * as folioProcessing from "../folioProcessing.js";
 import type * as folios from "../folios.js";
+import type * as http from "../http.js";
 import type * as intakeRuns from "../intakeRuns.js";
 import type * as knowledgeGeneration from "../knowledgeGeneration.js";
 import type * as knowledgeGenerationActions from "../knowledgeGenerationActions.js";
@@ -38,6 +40,7 @@ import type * as library from "../library.js";
 import type * as libraryFixtures from "../libraryFixtures.js";
 import type * as lunaAheadBatchActions from "../lunaAheadBatchActions.js";
 import type * as lunaAheadBatches from "../lunaAheadBatches.js";
+import type * as model_actor from "../model/actor.js";
 import type * as model_authoredCatalog from "../model/authoredCatalog.js";
 import type * as model_breakdownParts from "../model/breakdownParts.js";
 import type * as model_breakdownTexts from "../model/breakdownTexts.js";
@@ -97,6 +100,7 @@ import type * as model_tables_relationPublication from "../model/tables/relation
 import type * as model_tables_resolution from "../model/tables/resolution.js";
 import type * as model_tables_scrolls from "../model/tables/scrolls.js";
 import type * as model_tables_tts from "../model/tables/tts.js";
+import type * as model_tables_users from "../model/tables/users.js";
 import type * as model_tables_visitors from "../model/tables/visitors.js";
 import type * as model_translationAccumulation from "../model/translationAccumulation.js";
 import type * as model_valencyAccumulation from "../model/valencyAccumulation.js";
@@ -149,6 +153,7 @@ import type * as translationAccumulation from "../translationAccumulation.js";
 import type * as translationAccumulationActions from "../translationAccumulationActions.js";
 import type * as tts from "../tts.js";
 import type * as ttsActions from "../ttsActions.js";
+import type * as users from "../users.js";
 import type * as valencyAccumulation from "../valencyAccumulation.js";
 import type * as valencyAccumulationActions from "../valencyAccumulationActions.js";
 import type * as visitorEncounters from "../visitorEncounters.js";
@@ -162,6 +167,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   analysisStripping: typeof analysisStripping;
+  auth: typeof auth;
   authoredCatalogMutations: typeof authoredCatalogMutations;
   authoredCatalogSync: typeof authoredCatalogSync;
   breakdownTextActions: typeof breakdownTextActions;
@@ -183,6 +189,7 @@ declare const fullApi: ApiFromModules<{
   "dumdictStorage/transaction": typeof dumdictStorage_transaction;
   folioProcessing: typeof folioProcessing;
   folios: typeof folios;
+  http: typeof http;
   intakeRuns: typeof intakeRuns;
   knowledgeGeneration: typeof knowledgeGeneration;
   knowledgeGenerationActions: typeof knowledgeGenerationActions;
@@ -191,6 +198,7 @@ declare const fullApi: ApiFromModules<{
   libraryFixtures: typeof libraryFixtures;
   lunaAheadBatchActions: typeof lunaAheadBatchActions;
   lunaAheadBatches: typeof lunaAheadBatches;
+  "model/actor": typeof model_actor;
   "model/authoredCatalog": typeof model_authoredCatalog;
   "model/breakdownParts": typeof model_breakdownParts;
   "model/breakdownTexts": typeof model_breakdownTexts;
@@ -250,6 +258,7 @@ declare const fullApi: ApiFromModules<{
   "model/tables/resolution": typeof model_tables_resolution;
   "model/tables/scrolls": typeof model_tables_scrolls;
   "model/tables/tts": typeof model_tables_tts;
+  "model/tables/users": typeof model_tables_users;
   "model/tables/visitors": typeof model_tables_visitors;
   "model/translationAccumulation": typeof model_translationAccumulation;
   "model/valencyAccumulation": typeof model_valencyAccumulation;
@@ -302,6 +311,7 @@ declare const fullApi: ApiFromModules<{
   translationAccumulationActions: typeof translationAccumulationActions;
   tts: typeof tts;
   ttsActions: typeof ttsActions;
+  users: typeof users;
   valencyAccumulation: typeof valencyAccumulation;
   valencyAccumulationActions: typeof valencyAccumulationActions;
   visitorEncounters: typeof visitorEncounters;
@@ -335,5 +345,6 @@ export declare const internal: FilterApi<
 >;
 
 export declare const components: {
+  betterAuth: import("@convex-dev/better-auth/_generated/component.js").ComponentApi<"betterAuth">;
   rateLimiter: import("@convex-dev/rate-limiter/_generated/component.js").ComponentApi<"rateLimiter">;
 };

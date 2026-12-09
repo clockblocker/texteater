@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { parseSupportedReading } from "../server/operationalParsing";
 import { type MutationCtx, mutation } from "./_generated/server";
+import { requireSignedInOrAnonymous } from "./model/actor";
 import { convexAuthoredCatalogPort } from "./model/authoredCatalog";
 import { visitorError } from "./model/coreValidators";
 import { createDumdictTransaction } from "./model/dumdictTransaction";
@@ -24,6 +25,7 @@ export const followGrammaticalAlternative = mutation({
 	args: { sourceReadingId: v.id("readings"), readingKey: v.string() },
 	returns: v.id("readings"),
 	handler: async (ctx, { sourceReadingId, readingKey }) => {
+		await requireSignedInOrAnonymous(ctx);
 		const reading = await ctx.db.get(sourceReadingId);
 		const lemma = reading ? await ctx.db.get(reading.lemmaId) : null;
 		if (!reading || !lemma) throw new Error("Reading not found.");

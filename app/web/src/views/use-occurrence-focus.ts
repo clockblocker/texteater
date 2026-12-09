@@ -1,6 +1,7 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
+import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { api } from "../../convex/_generated/api";
 
 /** Where Go to source lands in a Scroll: one occurrence's Sentence and members. */
@@ -23,10 +24,11 @@ export function useOccurrenceFocus(
 	readonly occurrence: OccurrenceFocus | null;
 	readonly position: number | null | undefined;
 } {
+	const visitorId = useAnonymousVisitorId();
 	const focusQuery = useQuery(
 		convexQuery(
 			api.scrollViews.occurrenceFocus,
-			attestationId ? { scrollId, attestationId } : "skip",
+			attestationId ? { scrollId, attestationId, visitorId } : "skip",
 		),
 	);
 	const focus = focusQuery.data;

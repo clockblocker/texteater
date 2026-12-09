@@ -1,6 +1,7 @@
 import { initializeTheme } from "lego";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { hasAuthCallbackParams } from "@/lib/auth-client";
 import { initializeMotionPreference } from "@/lib/motion-preference-storage";
 import { migrateLegacyLocalStorageKey } from "@/lib/storage-migration";
 
@@ -80,13 +81,20 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 
 // The path is the workspace's Address (ADR 0015); the workspace reads it once
 // the app loads, and spells its own back into it. Nothing lives in the query
-// or the hash. Scroll positions belong to the Sheets, never to an entry.
+// or the hash, except transient Better Auth OAuth callback parameters which
+// `crossDomainClient()` exchanges and removes during bootstrap.
 window.history.scrollRestoration = "manual";
-if (window.location.search !== "" || window.location.hash !== "") {
+if (
+	(window.location.search !== "" &&
+		!hasAuthCallbackParams(window.location.search)) ||
+	window.location.hash !== ""
+) {
 	window.history.replaceState(
 		window.history.state,
 		"",
-		window.location.pathname,
+		hasAuthCallbackParams(window.location.search)
+			? `${window.location.pathname}${window.location.search}`
+			: window.location.pathname,
 	);
 }
 

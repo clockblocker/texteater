@@ -1,3 +1,4 @@
+import betterAuth from "@convex-dev/better-auth/convex.config.js";
 import rateLimiter from "@convex-dev/rate-limiter/convex.config.js";
 import { defineApp } from "convex/server";
 import { v } from "convex/values";
@@ -8,6 +9,20 @@ const app = defineApp({
 		TF_ADMIN: v.optional(v.string()),
 		/** "1" honours requests to capture Resolution Inspector records. */
 		TF_INSPECTION: v.optional(v.string()),
+		/**
+		 * "1" permits unauthenticated anonymous `visitorId` calls (local dev,
+		 * offline `tf-desktop`, and unit tests). Never set on a hosted
+		 * deployment, where every public entry point requires a signed-in user.
+		 */
+		TF_ALLOW_ANONYMOUS: v.optional(v.string()),
+		/** Better Auth signing secret (32+ random bytes, base64). */
+		BETTER_AUTH_SECRET: v.optional(v.string()),
+		/** Frontend origin allowed for Better Auth cross-domain callbacks (e.g. https://app.example.com). */
+		SITE_URL: v.optional(v.string()),
+		/** Google OAuth 2.0 Web Client ID for Better Auth social sign-in. */
+		GOOGLE_CLIENT_ID: v.optional(v.string()),
+		/** Google OAuth 2.0 Web Client Secret for Better Auth social sign-in. */
+		GOOGLE_CLIENT_SECRET: v.optional(v.string()),
 		/** The TypeSafe key that Dumgen asks jev with, at intake and on a click. */
 		TYPESAFE_API_KEY: v.optional(v.string()),
 		/** The OpenAI key that Dumgen's `resolve.grammar`, `resolve.reading` and `knowledge.produce` write with through Luna. */
@@ -42,6 +57,7 @@ const app = defineApp({
 		TF_LUNA_AHEAD: v.optional(v.string()),
 	},
 });
+app.use(betterAuth);
 app.use(rateLimiter);
 
 export default app;

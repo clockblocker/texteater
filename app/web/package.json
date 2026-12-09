@@ -16,7 +16,7 @@
 		"env:sync": "sh tooling/sync-convex-env.sh",
 		"dev": "turbo run dev:package",
 		"predev": "turbo run generate:check --filter='@texteater/web^...' --output-logs=none >/dev/null 2>&1 || { echo 'Generated files are out of date; regenerating.'; turbo run generate --filter='@texteater/web^...'; }",
-		"dev:package": "sh tooling/sync-convex-env.sh; ISOLATE_MAX_USER_HEAP_SIZE=134217728 CONVEX_AGENT_MODE=anonymous convex dev --local-force-upgrade --start 'vite' || { status=$?; bun tooling/report-convex-port-owner.ts 3210; exit $status; }",
+		"dev:package": "sh tooling/sync-convex-env.sh; ISOLATE_MAX_USER_HEAP_SIZE=134217728 CONVEX_AGENT_MODE=anonymous convex dev --local-force-upgrade --start 'bun run catalog:sync && exec vite' || { status=$?; bun tooling/report-convex-port-owner.ts 3210; exit $status; }",
 		"fix": "bun run --silent biome check --write .",
 		"lint": "bun run --silent biome check --error-on-warnings .",
 		"preview": "vite preview",
@@ -32,11 +32,13 @@
 		"validate:manifests": "bun ../../tooling/manifest-policy.ts repository"
 	},
 	"dependencies": {
+		"@convex-dev/better-auth": "0.13.1",
 		"@convex-dev/rate-limiter": "^0.4.0",
 		"@convex-dev/react-query": "^0.1.0",
 		"@effect/atom-react": "4.1.5",
 		"@tailwindcss/vite": "^4",
 		"@tanstack/react-query": "^5.101.4",
+		"better-auth": "1.7.30",
 		"common-utils": "workspace:^",
 		"compass": "workspace:^",
 		"convex": "^1.44.0",

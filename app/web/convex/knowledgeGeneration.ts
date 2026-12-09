@@ -2,7 +2,6 @@ import { canonicalJson } from "common-utils";
 import { type Infer, v } from "convex/values";
 import { checkApplyGeneratedKnowledgeRequest } from "dumdict/planning";
 import { translationLanguageValues } from "dumrel";
-import { assertIdentifier } from "../server/identifiers";
 import {
 	answeredRelationKinds,
 	knowledgeRequestComplete,
@@ -16,6 +15,7 @@ import { parseSupportedReading } from "../server/operationalParsing";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
 import { loadKnowledgeSettings } from "./knowledgeSettings";
+import { requireMutationActorId } from "./model/actor";
 import { createDumdictTransaction } from "./model/dumdictTransaction";
 import { generatedKnowledgeAllowedForPublication } from "./model/generatedKnowledgeContainment";
 import { inspectRequestIdFor } from "./model/inspection";
@@ -91,13 +91,13 @@ export const retry = internalMutation({
 
 export const ensureForReading = mutation({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		readingId: v.id("readings"),
 		attestationId: v.id("attestations"),
 	},
 	returns: v.boolean(),
 	handler: async (ctx, { visitorId, readingId, attestationId }) => {
-		assertIdentifier(visitorId, "visitorId");
+		const actorId = await requireMutationActorId(ctx, visitorId);
 		const [attestation, reading, encounter] = await Promise.all([
 			ctx.db.get(attestationId),
 			ctx.db.get(readingId),
@@ -105,7 +105,7 @@ export const ensureForReading = mutation({
 				.query("visitorEncounters")
 				.withIndex("by_visitor_id_and_attestation_id", (q) =>
 					q
-						.eq("visitorId", visitorId)
+						.eq("visitorId", actorId)
 						.eq("attestationId", attestationId),
 				)
 				.first(),
@@ -120,7 +120,7 @@ export const ensureForReading = mutation({
 		}
 		const [lemma, settings] = await Promise.all([
 			ctx.db.get(reading.lemmaId),
-			loadKnowledgeSettings(ctx, visitorId),
+			loadKnowledgeSettings(ctx, actorId),
 		]);
 		if (!lemma) return false;
 		const languages = translationLanguageValues.filter(
@@ -128,7 +128,7 @@ export const ensureForReading = mutation({
 		);
 		await scheduleKnowledgeGeneration(ctx, {
 			attemptKey: `coverage:${encounter._id}:${languages.join(",") || "none"}`,
-			visitorId,
+			visitorId: actorId,
 			readingId,
 			attestationId,
 			known: {
@@ -168,13 +168,7 @@ const generationInputValidator = v.union(
 
 export type GenerationInput = Infer<typeof generationInputValidator>;
 
-/**
- * Claims one generation run and returns everything the model run needs.
- *
- * Marks the attempt Running, loads the occurrence, and reads the
- * relation-publication authorization, returning one consistent snapshot in
- * one hop.
- */
+/** Claims one Scheduled generation run and returns its consistent snapshot. */
 export const begin = internalMutation({
 	args: { attemptKey: v.string() },
 	returns: generationInputValidator,

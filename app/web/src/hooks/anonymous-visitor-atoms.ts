@@ -9,6 +9,15 @@ const VISITOR_ID_MAX_LENGTH = 200;
 type StoredVisitor = { readonly id: string };
 
 /**
+ * When signed in on a hosted deployment, holds the canonical application-owned
+ * `users._id` returned by `users.ensureCurrentUser`. Unset in local anonymous
+ * mode, where `anonymousVisitorIdAtom` supplies the browser-local UUID.
+ */
+export const authenticatedActorIdAtom = Atom.make<string | null>(null).pipe(
+	Atom.keepAlive,
+);
+
+/**
  * This browser's anonymous Visitor ID: the one in localStorage, or a new one
  * stored there. It is read once per registry and kept alive, so every
  * component gets the same ID even when Storage fails and the ID lives only

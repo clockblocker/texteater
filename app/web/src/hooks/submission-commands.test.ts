@@ -113,7 +113,7 @@ describe("scheduleTextOrLinkSubmission", () => {
 				}),
 			submitLink: async (args: {
 				readonly link: string;
-				readonly visitorId: string;
+				readonly visitorId?: string;
 				readonly inspectionVisitorId?: string;
 			}) => {
 				linkArgs.push(args);

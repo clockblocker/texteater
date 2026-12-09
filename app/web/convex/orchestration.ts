@@ -24,6 +24,7 @@ import {
 import { internal } from "./_generated/api";
 import { action, internalAction } from "./_generated/server";
 import { lunaAheadEnabled } from "./deploymentFlags";
+import { requireActionActorId } from "./model/actor";
 import { orchestratorFor } from "./model/clickOrchestrator";
 import { runConvexEffect } from "./model/convexEffect";
 import { clickDumgen } from "./model/deploymentDumgen";
@@ -58,7 +59,7 @@ export const submitText = action({
 	args: {
 		submissionKey: v.string(),
 		sourceText: v.string(),
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		/**
 		 * The Scroll's target language; German when absent, and only German is
 		 * read for now. Sentences in other languages become Plain Sentences.
@@ -68,21 +69,29 @@ export const submitText = action({
 	},
 	returns: submitTextResultValidator,
 	handler: async (ctx, args): Promise<SubmitTextActionResult> => {
+		const actorId = await requireActionActorId(ctx, args.visitorId);
 		const language = args.language ?? SCROLL_TARGET_LANGUAGE;
 		const unsupported = unsupportedLanguageMessage(language);
 		if (unsupported !== undefined)
 			return { status: "Rejected", message: unsupported };
+		const scopedSubmissionKey = `paste:v1:${actorId}:${args.submissionKey}`;
 		// A Scroll submitted before re-runs from its stored Extracted Text.
 		const stored = await ctx.runQuery(
 			internal.persistence.storedExtractedText,
 			{
-				submissionKey: args.submissionKey,
+				submissionKey: scopedSubmissionKey,
 				sourceText: args.sourceText,
 				language,
 			},
 		);
 		return analyzeScroll(ctx, {
 			...args,
+			submissionKey: scopedSubmissionKey,
+			visitorId: actorId,
+			owner: actorId,
+			...(args.inspectionVisitorId !== undefined
+				? { inspectionVisitorId: actorId }
+				: {}),
 			language,
 			extractedText:
 				stored === null
@@ -105,12 +114,13 @@ function headingTitle(scroll: Scroll): string | undefined {
 export const submitLink = action({
 	args: {
 		link: v.string(),
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		language: v.optional(languageValidator),
 		inspectionVisitorId: v.optional(v.string()),
 	},
 	returns: submitLinkResultValidator,
 	handler: async (ctx, args): Promise<SubmitLinkActionResult> => {
+		const actorId = await requireActionActorId(ctx, args.visitorId);
 		const language = args.language ?? SCROLL_TARGET_LANGUAGE;
 		const unsupported = unsupportedLanguageMessage(language);
 		if (unsupported !== undefined || !isSupportedTargetLanguage(language))
@@ -128,12 +138,12 @@ export const submitLink = action({
 			};
 		}
 		const submission = {
-			submissionKey: `link:v1:${args.visitorId}:${language}:${link}`,
+			submissionKey: `link:v1:${actorId}:${language}:${link}`,
 			sourceText: link,
-			visitorId: args.visitorId,
+			visitorId: actorId,
 			...(args.inspectionVisitorId === undefined
 				? {}
-				: { inspectionVisitorId: args.inspectionVisitorId }),
+				: { inspectionVisitorId: actorId }),
 			language,
 		};
 		const stored = await ctx.runQuery(
@@ -171,7 +181,7 @@ export const submitLink = action({
 							type: page.contentType,
 						}),
 					),
-				owner: args.visitorId,
+				owner: actorId,
 			},
 		});
 		return result.status === "Accepted"

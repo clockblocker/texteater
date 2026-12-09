@@ -12,6 +12,7 @@ import {
 	query,
 } from "./_generated/server";
 import { inspectionEnabled } from "./deploymentFlags";
+import { requireMutationActorId, requireQueryActorId } from "./model/actor";
 import { findDefinitionText } from "./model/definitionTexts";
 import {
 	type CapturedInspectionStep,
@@ -196,7 +197,7 @@ export const recordSteps = internalMutation({
 });
 export const list = query({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		/** Hide selections that reused a stored result and generated nothing. */
 		generatingOnly: v.optional(v.boolean()),
 		paginationOpts: paginationOptsValidator,
@@ -206,10 +207,11 @@ export const list = query({
 		if (!inspectionEnabled()) {
 			return { page: [], isDone: true, continueCursor: "" };
 		}
+		const actorId = await requireQueryActorId(ctx, args.visitorId);
 		const clicks = ctx.db
 			.query("inspectionClicks")
 			.withIndex("by_visitor_id_and_started_at", (q) =>
-				q.eq("visitorId", args.visitorId),
+				q.eq("visitorId", actorId),
 			)
 			.order("desc");
 		return (
@@ -222,7 +224,7 @@ export const list = query({
 	},
 });
 export const detail = query({
-	args: { visitorId: v.string(), requestId: v.string() },
+	args: { visitorId: v.optional(v.string()), requestId: v.string() },
 	returns: v.union(
 		v.null(),
 		v.object({
@@ -235,13 +237,14 @@ export const detail = query({
 	),
 	handler: async (ctx, args) => {
 		if (!inspectionEnabled()) return null;
+		const actorId = await requireQueryActorId(ctx, args.visitorId);
 		const click = await ctx.db
 			.query("inspectionClicks")
 			.withIndex("by_request_id", (q) =>
 				q.eq("requestId", args.requestId),
 			)
 			.unique();
-		if (!click || click.visitorId !== args.visitorId) return null;
+		if (!click || click.visitorId !== actorId) return null;
 		const [session, knowledge] = await Promise.all([
 			ctx.db
 				.query("resolutionSessions")
@@ -284,7 +287,7 @@ export const detail = query({
 });
 export const steps = query({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		requestId: v.string(),
 		paginationOpts: paginationOptsValidator,
 	},
@@ -293,13 +296,14 @@ export const steps = query({
 		if (!inspectionEnabled()) {
 			return { page: [], isDone: true, continueCursor: "" };
 		}
+		const actorId = await requireQueryActorId(ctx, args.visitorId);
 		const click = await ctx.db
 			.query("inspectionClicks")
 			.withIndex("by_request_id", (q) =>
 				q.eq("requestId", args.requestId),
 			)
 			.unique();
-		if (!click || click.visitorId !== args.visitorId)
+		if (!click || click.visitorId !== actorId)
 			throw new Error("Inspection not found.");
 		return ctx.db
 			.query("inspectionSteps")
@@ -311,7 +315,7 @@ export const steps = query({
 });
 export const payload = query({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		stepId: v.id("inspectionSteps"),
 		paginationOpts: paginationOptsValidator,
 	},
@@ -320,6 +324,7 @@ export const payload = query({
 		if (!inspectionEnabled()) {
 			return { page: [], isDone: true, continueCursor: "" };
 		}
+		const actorId = await requireQueryActorId(ctx, args.visitorId);
 		const step = await ctx.db.get(args.stepId);
 		if (!step) throw new Error("Step not found.");
 		const click = await ctx.db
@@ -328,7 +333,7 @@ export const payload = query({
 				q.eq("requestId", step.requestId),
 			)
 			.unique();
-		if (!click || click.visitorId !== args.visitorId)
+		if (!click || click.visitorId !== actorId)
 			throw new Error("Inspection not found.");
 		return ctx.db
 			.query("inspectionPayloads")
@@ -342,7 +347,7 @@ export const payload = query({
 /** Browser round-trip timing replaces the transaction-frozen selection clock. */
 export const recordSelectionTiming = mutation({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		requestId: v.string(),
 		startedAt: v.number(),
 		durationMs: v.number(),
@@ -350,6 +355,7 @@ export const recordSelectionTiming = mutation({
 	returns: v.null(),
 	handler: async (ctx, args) => {
 		if (!inspectionEnabled()) return null;
+		const actorId = await requireMutationActorId(ctx, args.visitorId);
 		if (
 			!Number.isFinite(args.startedAt) ||
 			!Number.isFinite(args.durationMs) ||
@@ -365,7 +371,7 @@ export const recordSelectionTiming = mutation({
 			.unique();
 		if (
 			!click ||
-			click.visitorId !== args.visitorId ||
+			click.visitorId !== actorId ||
 			Math.abs(args.startedAt - click.startedAt) > 3_600_000
 		)
 			return null;

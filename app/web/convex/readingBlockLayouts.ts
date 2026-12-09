@@ -1,5 +1,4 @@
 import { v } from "convex/values";
-import { assertIdentifier } from "../server/identifiers";
 import {
 	assertReadingBlockOrder,
 	assertReadingBlockSupported,
@@ -13,6 +12,7 @@ import type { SupportedTargetLanguage } from "../shared/supported-target-languag
 import type { Doc } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
+import { requireMutationActorId, requireQueryActorId } from "./model/actor";
 import {
 	readingBlockKindValidator,
 	readingBlockLayoutValidator,
@@ -182,35 +182,41 @@ async function saveFamilyKindLayout(
 
 export const getLanguage = query({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		targetLanguage: supportedTargetLanguageValidator,
 	},
 	returns: readingBlockLayoutValidator,
-	handler: async (ctx, { visitorId, targetLanguage }) => {
-		assertIdentifier(visitorId, "visitorId");
+	handler: async (ctx, { visitorId: rawVisitorId, targetLanguage }) => {
+		const visitorId = await requireQueryActorId(ctx, rawVisitorId);
 		return (await loadLanguageLayoutRecord(ctx, visitorId, targetLanguage))
 			.layout;
 	},
 });
 
 export const getFamilyKind = query({
-	args: { visitorId: v.string(), route: readingBlockRouteValidator },
+	args: {
+		visitorId: v.optional(v.string()),
+		route: readingBlockRouteValidator,
+	},
 	returns: readingBlockLayoutValidator,
-	handler: async (ctx, { visitorId, route }) => {
-		assertIdentifier(visitorId, "visitorId");
+	handler: async (ctx, { visitorId: rawVisitorId, route }) => {
+		const visitorId = await requireQueryActorId(ctx, rawVisitorId);
 		return (await loadFamilyKindLayoutRecord(ctx, visitorId, route)).layout;
 	},
 });
 
 export const setLanguageBlockOrder = mutation({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		targetLanguage: supportedTargetLanguageValidator,
 		order: v.array(readingBlockKindValidator),
 	},
 	returns: readingBlockLayoutValidator,
-	handler: async (ctx, { visitorId, targetLanguage, order }) => {
-		assertIdentifier(visitorId, "visitorId");
+	handler: async (
+		ctx,
+		{ visitorId: rawVisitorId, targetLanguage, order },
+	) => {
+		const visitorId = await requireMutationActorId(ctx, rawVisitorId);
 		assertReadingBlockOrder(order, availableLanguageBlocks(targetLanguage));
 		const [{ existing, layout: currentLanguage }, familyKindLayouts] =
 			await Promise.all([
@@ -244,14 +250,17 @@ export const setLanguageBlockOrder = mutation({
 
 export const setLanguageBlockVisibility = mutation({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		targetLanguage: supportedTargetLanguageValidator,
 		blockKind: readingBlockKindValidator,
 		visible: v.boolean(),
 	},
 	returns: readingBlockLayoutValidator,
-	handler: async (ctx, { visitorId, targetLanguage, blockKind, visible }) => {
-		assertIdentifier(visitorId, "visitorId");
+	handler: async (
+		ctx,
+		{ visitorId: rawVisitorId, targetLanguage, blockKind, visible },
+	) => {
+		const visitorId = await requireMutationActorId(ctx, rawVisitorId);
 		const available = availableLanguageBlocks(targetLanguage);
 		assertReadingBlockSupported(blockKind, available);
 		const [{ existing, layout: currentLanguage }, familyKindLayouts] =
@@ -292,13 +301,13 @@ export const setLanguageBlockVisibility = mutation({
 
 export const setFamilyKindBlockOrder = mutation({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		route: readingBlockRouteValidator,
 		order: v.array(readingBlockKindValidator),
 	},
 	returns: readingBlockLayoutValidator,
-	handler: async (ctx, { visitorId, route, order }) => {
-		assertIdentifier(visitorId, "visitorId");
+	handler: async (ctx, { visitorId: rawVisitorId, route, order }) => {
+		const visitorId = await requireMutationActorId(ctx, rawVisitorId);
 		assertReadingBlockOrder(
 			order,
 			availableLanguageBlocks(route.targetLanguage),
@@ -326,14 +335,17 @@ export const setFamilyKindBlockOrder = mutation({
 
 export const setFamilyKindBlockVisibility = mutation({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		route: readingBlockRouteValidator,
 		blockKind: readingBlockKindValidator,
 		visible: v.boolean(),
 	},
 	returns: readingBlockLayoutValidator,
-	handler: async (ctx, { visitorId, route, blockKind, visible }) => {
-		assertIdentifier(visitorId, "visitorId");
+	handler: async (
+		ctx,
+		{ visitorId: rawVisitorId, route, blockKind, visible },
+	) => {
+		const visitorId = await requireMutationActorId(ctx, rawVisitorId);
 		assertReadingBlockSupported(
 			blockKind,
 			availableLanguageBlocks(route.targetLanguage),

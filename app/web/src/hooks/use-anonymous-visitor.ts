@@ -1,7 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
-import { anonymousVisitorIdAtom } from "./anonymous-visitor-atoms";
+import {
+	anonymousVisitorIdAtom,
+	authenticatedActorIdAtom,
+} from "./anonymous-visitor-atoms";
 
-/** This browser's anonymous Visitor ID, the same for every component. */
+/**
+ * The active actor ID for client query keys and local anonymous dev. On a
+ * hosted deployment, the server always derives identity from the verified JWT.
+ */
 export function useAnonymousVisitorId(): string {
-	return useAtomValue(anonymousVisitorIdAtom);
+	const authenticatedActorId = useAtomValue(authenticatedActorIdAtom);
+	const anonymousVisitorId = useAtomValue(anonymousVisitorIdAtom);
+	return authenticatedActorId ?? anonymousVisitorId;
 }

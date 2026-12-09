@@ -11,6 +11,7 @@ import {
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { action, env } from "./_generated/server";
+import { requireActionActorId } from "./model/actor";
 import { ttsScopeValidator } from "./model/tables/tts";
 
 const OPENAI_SPEECH_URL = "https://api.openai.com/v1/audio/speech";
@@ -144,21 +145,28 @@ async function synthesizeWithOpenAI(
  */
 export const synthesize = action({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		language: v.string(),
 		scope: ttsScopeValidator,
 		text: v.string(),
 	},
 	returns: synthesizeResultValidator,
 	handler: async (ctx, args): Promise<SynthesizeResult> => {
-		if (
-			args.visitorId.trim().length === 0 ||
-			args.visitorId.length > MAX_IDENTIFIER_LENGTH
-		) {
-			return {
-				kind: "Rejected",
-				message: "A valid visitor identifier is required.",
-			};
+		let actorId: string;
+		try {
+			actorId = await requireActionActorId(ctx, args.visitorId);
+		} catch (error) {
+			if (
+				args.visitorId !== undefined &&
+				(args.visitorId.trim().length === 0 ||
+					args.visitorId.length > MAX_IDENTIFIER_LENGTH)
+			) {
+				return {
+					kind: "Rejected",
+					message: "A valid visitor identifier is required.",
+				};
+			}
+			throw error;
 		}
 
 		if (!isTtsLanguage(args.language)) {
@@ -218,7 +226,7 @@ export const synthesize = action({
 
 		const limit = await ctx.runMutation(
 			internal.rateLimits.consumeTtsSynthesis,
-			{ visitorId: args.visitorId },
+			{ visitorId: actorId },
 		);
 		if (!limit.ok) {
 			return { kind: "Rejected", message: limit.message };

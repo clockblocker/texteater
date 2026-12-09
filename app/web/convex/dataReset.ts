@@ -15,6 +15,7 @@ import {
 	type MutationCtx,
 } from "./_generated/server";
 import { requireAdmin } from "./deploymentFlags";
+import { requireActionActorId } from "./model/actor";
 import { deleteKnowledgeAttempts } from "./model/knowledgeAttempts";
 import {
 	cleanupPhase,
@@ -93,6 +94,7 @@ export const resetTableNames = [
 	"scrollPayloads",
 	"scrolls",
 	"sections",
+	"users",
 ] as const satisfies readonly TableNames[];
 
 const tableResetResultValidator = v.object({
@@ -473,10 +475,10 @@ export const stripAnalyses = action({
 });
 
 export const clearVisitorData = action({
-	args: { visitorId: v.string() },
+	args: { visitorId: v.optional(v.string()) },
 	returns: v.object({ deleted: v.number() }),
 	handler: async (ctx, { visitorId }): Promise<{ deleted: number }> => {
-		assertIdentifier(visitorId, "visitorId");
+		const actorId = await requireActionActorId(ctx, visitorId);
 		let deleted = 0;
 		let phase: VisitorCleanupPhase | null = firstPhase(
 			VISITOR_CLEANUP_PHASES,
@@ -487,7 +489,7 @@ export const clearVisitorData = action({
 				nextPhase: VisitorCleanupPhase | null;
 			} = await ctx.runMutation(
 				internal.dataReset.clearVisitorDataBatch,
-				{ visitorId, phase },
+				{ visitorId: actorId, phase },
 			);
 			deleted += result.deleted;
 			phase = result.nextPhase;

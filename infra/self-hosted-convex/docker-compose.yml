@@ -1,0 +1,62 @@
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      CONVEX_API_DOMAIN: ${CONVEX_API_DOMAIN:?Set CONVEX_API_DOMAIN in .env}
+      CONVEX_SITE_DOMAIN: ${CONVEX_SITE_DOMAIN:?Set CONVEX_SITE_DOMAIN in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      convex-backend:
+        condition: service_healthy
+
+  convex-backend:
+    image: ${CONVEX_BACKEND_IMAGE:-ghcr.io/get-convex/convex-backend:latest}
+    restart: unless-stopped
+    stop_grace_period: 15s
+    stop_signal: SIGINT
+    environment:
+      INSTANCE_NAME: ${INSTANCE_NAME:-textfresser-prod}
+      INSTANCE_SECRET: ${INSTANCE_SECRET:?Set INSTANCE_SECRET in .env}
+      CONVEX_CLOUD_ORIGIN: https://${CONVEX_API_DOMAIN:?Set CONVEX_API_DOMAIN in .env}
+      CONVEX_SITE_ORIGIN: https://${CONVEX_SITE_DOMAIN:?Set CONVEX_SITE_DOMAIN in .env}
+      ISOLATE_MAX_USER_HEAP_SIZE: ${ISOLATE_MAX_USER_HEAP_SIZE:-134217728}
+      DISABLE_BEACON: "true"
+      DO_NOT_REQUIRE_SSL: "true"
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - convex_data:/convex/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3210/version"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  # Optional local-only dashboard. Start with:
+  #   docker compose --profile dashboard up -d
+  # Access safely over an SSH tunnel:
+  #   ssh -L 6791:127.0.0.1:6791 root@<hetzner-ip>
+  convex-dashboard:
+    image: ${CONVEX_DASHBOARD_IMAGE:-ghcr.io/get-convex/convex-dashboard:latest}
+    profiles: ["dashboard"]
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6791:6791"
+    environment:
+      NEXT_PUBLIC_DEPLOYMENT_URL: https://${CONVEX_API_DOMAIN:?Set CONVEX_API_DOMAIN in .env}
+    depends_on:
+      convex-backend:
+        condition: service_healthy
+
+volumes:
+  caddy_data:
+  caddy_config:
+  convex_data:

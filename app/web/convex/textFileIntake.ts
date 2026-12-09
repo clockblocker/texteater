@@ -2,7 +2,6 @@
 
 import { type Infer, v } from "convex/values";
 import { INVALID_EPUB_MESSAGE } from "../server/epubExtraction";
-import { assertIdentifier } from "../server/identifiers";
 import { unsupportedLanguageMessage } from "../server/intake";
 import { planTextFile, scrollBatches } from "../server/textFileIntake";
 import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
@@ -12,6 +11,7 @@ import {
 } from "../shared/text-file-limits";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
+import { requireActionActorId } from "./model/actor";
 import { languageValidator } from "./model/coreValidators";
 
 /**
@@ -40,15 +40,16 @@ type SubmitTextFileResult = Infer<typeof submitTextFileResultValidator>;
 
 const UPLOAD_MISSING_MESSAGE = "The file didn't arrive. Try adding it again.";
 
-/** A file's identity: the same bytes are the same Submission. */
+/** A file's per-owner identity: the same bytes for the same user deduplicate. */
 async function submissionKeyOf(
+	owner: string,
 	bytes: Uint8Array<ArrayBuffer>,
 ): Promise<string> {
 	const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
 	const hex = Array.from(digest, (byte) =>
 		byte.toString(16).padStart(2, "0"),
 	).join("");
-	return `file:v1:${hex}`;
+	return `file:v1:${owner}:${hex}`;
 }
 
 /** How often a batch the write rate turned away is tried again. */
@@ -76,7 +77,7 @@ async function withWriteRateRetries<T>(write: () => Promise<T>): Promise<T> {
 
 export const submitTextFile = action({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		storageId: v.id("_storage"),
 		fileName: v.string(),
 		/** The book's target language; German when absent, as for a paste. */
@@ -84,7 +85,7 @@ export const submitTextFile = action({
 	},
 	returns: submitTextFileResultValidator,
 	handler: async (ctx, args): Promise<SubmitTextFileResult> => {
-		assertIdentifier(args.visitorId, "visitorId");
+		const actorId = await requireActionActorId(ctx, args.visitorId);
 		const rejected = async (
 			message: string,
 		): Promise<SubmitTextFileResult> => {
@@ -120,7 +121,7 @@ export const submitTextFile = action({
 		}
 		if (planned.kind === "Rejected") return rejected(planned.message);
 		const { plan } = planned;
-		const submissionKey = await submissionKeyOf(bytes);
+		const submissionKey = await submissionKeyOf(actorId, bytes);
 		const stored = await ctx.runQuery(internal.textFiles.storedSubmission, {
 			submissionKey,
 			scrollCount: plan.scrolls.length,
@@ -132,7 +133,7 @@ export const submitTextFile = action({
 		}
 		const limit = await ctx.runMutation(
 			internal.rateLimits.consumeTextSubmission,
-			{ visitorId: args.visitorId },
+			{ visitorId: actorId },
 		);
 		if (!limit.ok) return rejected(limit.message);
 
@@ -141,6 +142,7 @@ export const submitTextFile = action({
 			{
 				submissionKey,
 				originalId: args.storageId,
+				owner: actorId,
 				language,
 				sections: [...plan.sections],
 			},
@@ -173,6 +175,7 @@ export const submitTextFile = action({
 				await withWriteRateRetries(() =>
 					ctx.runMutation(internal.textFiles.writeScrolls, {
 						language,
+						owner: actorId,
 						scrolls,
 					}),
 				);

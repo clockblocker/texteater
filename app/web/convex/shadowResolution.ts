@@ -6,6 +6,7 @@ import type * as Dumrel from "dumrel/types";
 import { isSupportedTargetLanguage } from "../shared/supported-target-language";
 import type { Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation } from "./_generated/server";
+import { requireSignedInOrAnonymous } from "./model/actor";
 import {
 	createDumdictTransaction,
 	DICTIONARY_REVISION,
@@ -128,6 +129,7 @@ export const cleanupPendingRelation = mutation({
 	args: { shadowId: v.id("shadows"), locatorKey: v.string() },
 	returns: shadowCleanupResultValidator,
 	handler: async (ctx, args) => {
+		await requireSignedInOrAnonymous(ctx);
 		const selection = await loadPendingSelection(ctx, args);
 		if (!selection)
 			return {

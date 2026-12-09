@@ -296,7 +296,10 @@ describe("submitTextFile", () => {
 		const first = codex?.entries[0];
 		if (first?.kind !== "Scroll") throw new Error("No first Scroll");
 		expect(
-			await t.query(api.library.next, { scrollId: first.scrollId }),
+			await t.query(api.library.next, {
+				scrollId: first.scrollId,
+				visitorId: "visitor-1",
+			}),
 		).toMatchObject({ title: "Part 2" });
 	});
 

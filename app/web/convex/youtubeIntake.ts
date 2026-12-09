@@ -1,6 +1,5 @@
 import { type Infer, v } from "convex/values";
 import { cutFolios } from "../server/folios";
-import { assertIdentifier } from "../server/identifiers";
 import {
 	MAX_YOUTUBE_RAW_CUES,
 	type PlannedYoutubeScrollPart,
@@ -14,6 +13,7 @@ import {
 import { isValidYoutubeVideoId, youtubeWatchUrl } from "../shared/youtube";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type MutationCtx, mutation, type QueryCtx } from "./_generated/server";
+import { requireMutationActorId } from "./model/actor";
 import { insertSection, placeScroll } from "./model/codex";
 import { languageValidator } from "./model/coreValidators";
 import { requestFolio } from "./model/folios";
@@ -80,10 +80,11 @@ type SubmitYoutubeTranscriptResult = Infer<
 >;
 
 function youtubeBookSubmissionKey(
+	visitorId: string,
 	language: SupportedTargetLanguage,
 	videoId: string,
 ): string {
-	return `yt-book:v1:${language}:${videoId}`;
+	return `yt-book:v1:${visitorId}:${language}:${videoId}`;
 }
 
 function youtubeScrollSubmissionKey(
@@ -102,7 +103,11 @@ async function lookupStoredYoutube(
 		readonly videoId: string;
 	},
 ) {
-	const bookKey = youtubeBookSubmissionKey(args.language, args.videoId);
+	const bookKey = youtubeBookSubmissionKey(
+		args.visitorId,
+		args.language,
+		args.videoId,
+	);
 	const scrollKey = youtubeScrollSubmissionKey(
 		args.visitorId,
 		args.language,
@@ -249,7 +254,7 @@ async function insertTimedScrollPart(
  */
 export const submitYoutubeTranscript = mutation({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		videoId: v.string(),
 		title: v.optional(v.string()),
 		channelTitle: v.optional(v.string()),
@@ -263,7 +268,7 @@ export const submitYoutubeTranscript = mutation({
 	},
 	returns: submitYoutubeTranscriptResultValidator,
 	handler: async (ctx, args): Promise<SubmitYoutubeTranscriptResult> => {
-		assertIdentifier(args.visitorId, "visitorId");
+		const actorId = await requireMutationActorId(ctx, args.visitorId);
 		const language = args.language ?? SCROLL_TARGET_LANGUAGE;
 		if (!isSupportedTargetLanguage(language)) {
 			return {
@@ -294,7 +299,7 @@ export const submitYoutubeTranscript = mutation({
 		}
 
 		const existing = await lookupStoredYoutube(ctx, {
-			visitorId: args.visitorId,
+			visitorId: actorId,
 			language,
 			videoId,
 		});
@@ -340,11 +345,7 @@ export const submitYoutubeTranscript = mutation({
 			};
 		}
 
-		const limit = await consumeRateLimit(
-			ctx,
-			"textSubmission",
-			args.visitorId,
-		);
+		const limit = await consumeRateLimit(ctx, "textSubmission", actorId);
 		if (!limit.ok) {
 			return { status: "Rejected", message: limit.message };
 		}
@@ -363,14 +364,14 @@ export const submitYoutubeTranscript = mutation({
 
 		if (planned.kind === "Scroll") {
 			const submissionKey = youtubeScrollSubmissionKey(
-				args.visitorId,
+				actorId,
 				language,
 				videoId,
 			);
 			const { scrollId, firstFolio } = await insertTimedScrollPart(ctx, {
 				submissionKey,
 				language,
-				owner: args.visitorId,
+				owner: actorId,
 				part: {
 					...planned.part,
 					sourceText: youtubeWatchUrl(videoId),
@@ -383,7 +384,7 @@ export const submitYoutubeTranscript = mutation({
 			});
 			await startFirstFolioIfAllowed(
 				ctx,
-				args.visitorId,
+				actorId,
 				firstFolio,
 				args.autoStartFirstFolio !== false,
 			);
@@ -397,11 +398,16 @@ export const submitYoutubeTranscript = mutation({
 			};
 		}
 
-		const bookSubmissionKey = youtubeBookSubmissionKey(language, videoId);
+		const bookSubmissionKey = youtubeBookSubmissionKey(
+			actorId,
+			language,
+			videoId,
+		);
 		const sectionId = await insertSection(ctx, {
 			title: planned.title,
 			language,
 			submissionKey: bookSubmissionKey,
+			owner: actorId,
 			media: baseMedia,
 		});
 
@@ -411,6 +417,7 @@ export const submitYoutubeTranscript = mutation({
 			const inserted = await insertTimedScrollPart(ctx, {
 				submissionKey: `${bookSubmissionKey}/${sectionId}#${part.order}`,
 				language,
+				owner: actorId,
 				sectionId,
 				part,
 				media: {
@@ -429,7 +436,7 @@ export const submitYoutubeTranscript = mutation({
 		}
 		await startFirstFolioIfAllowed(
 			ctx,
-			args.visitorId,
+			actorId,
 			firstFolio,
 			args.autoStartFirstFolio !== false,
 		);

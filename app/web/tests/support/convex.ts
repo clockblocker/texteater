@@ -46,6 +46,9 @@ function componentModules(packageDirectory: string) {
 	);
 }
 
+const betterAuthDirectory = dirname(
+	fileURLToPath(import.meta.resolve("@convex-dev/better-auth/package.json")),
+);
 const rateLimiterDirectory = dirname(
 	fileURLToPath(import.meta.resolve("@convex-dev/rate-limiter/package.json")),
 );
@@ -60,6 +63,7 @@ const batchWorkerDirectory = dirname(
 const components = await Promise.all(
 	(
 		[
+			["betterAuth", betterAuthDirectory],
 			["rateLimiter", rateLimiterDirectory],
 			["rateLimiter/batchWorker", batchWorkerDirectory],
 		] as const
@@ -81,10 +85,22 @@ function registerComponents(t: TestConvexDb): TestConvexDb {
  * With `transactionLimits`, every transaction is held to Convex's
  * per-transaction limits: `true` for the defaults, or the defaults with the
  * given limits tightened.
+ *
+ * Existing tests call public functions with anonymous `visitorId` fixtures;
+ * pass `{ requireAuth: true }` to simulate a hosted deployment where
+ * `TF_ALLOW_ANONYMOUS` is unset and every public call requires a JWT identity.
  */
 export function createTestConvex(
-	options: { readonly transactionLimits?: true | TransactionLimits } = {},
+	options: {
+		readonly transactionLimits?: true | TransactionLimits;
+		readonly requireAuth?: boolean;
+	} = {},
 ): TestConvexDb {
+	if (options.requireAuth) {
+		delete process.env.TF_ALLOW_ANONYMOUS;
+	} else if (process.env.TF_ALLOW_ANONYMOUS === undefined) {
+		process.env.TF_ALLOW_ANONYMOUS = "1";
+	}
 	return registerComponents(
 		options.transactionLimits === undefined
 			? convexTest(schema, modules)
@@ -99,7 +115,13 @@ export function createTestConvex(
 /** The stand-in with some Convex modules replaced, keyed by their path under convex/. */
 export function createTestConvexWith(
 	replaced: Record<string, () => Promise<unknown>>,
+	options: { readonly requireAuth?: boolean } = {},
 ): TestConvexDb {
+	if (options.requireAuth) {
+		delete process.env.TF_ALLOW_ANONYMOUS;
+	} else if (process.env.TF_ALLOW_ANONYMOUS === undefined) {
+		process.env.TF_ALLOW_ANONYMOUS = "1";
+	}
 	return registerComponents(
 		convexTest(schema, {
 			...modules,

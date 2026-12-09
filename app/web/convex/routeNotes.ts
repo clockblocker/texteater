@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 
 import { query } from "./_generated/server";
+import { requireQueryActorId, requireSignedInOrAnonymous } from "./model/actor";
 import { supportedTargetLanguageValidator } from "./model/coreValidators";
 import { loadRouteNote, routeNoteValidator } from "./modules/notes/routeNotes";
 
@@ -30,11 +31,18 @@ export const get = query({
 		),
 	},
 	returns: v.union(v.null(), routeNoteValidator),
-	handler: async (ctx, args) =>
-		loadRouteNote(
+	handler: async (ctx, args) => {
+		await requireSignedInOrAnonymous(ctx);
+		const actorId =
+			args.visitorId !== undefined ||
+			(await ctx.auth.getUserIdentity()) !== null
+				? await requireQueryActorId(ctx, args.visitorId)
+				: undefined;
+		return loadRouteNote(
 			ctx,
 			args.target,
 			args.target.contextCursor,
-			args.visitorId,
-		),
+			actorId,
+		);
+	},
 });

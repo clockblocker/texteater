@@ -25,6 +25,7 @@ import {
 	query,
 } from "./_generated/server";
 import { inspectionEnabled } from "./deploymentFlags";
+import { requireMutationActorId, requireQueryActorId } from "./model/actor";
 import { supportedTargetLanguageValidator } from "./model/coreValidators";
 import { loadStoredSegments } from "./model/storedSegments";
 import { antecedentValidator } from "./model/tables/explanations";
@@ -59,10 +60,11 @@ const explanationViewValidator = v.object({
 
 /** Every explanation asked in a Scroll, for the reader to show at once. */
 export const forScroll = query({
-	args: { scrollId: v.string(), visitorId: v.string() },
+	args: { scrollId: v.string(), visitorId: v.optional(v.string()) },
 	returns: v.array(explanationViewValidator),
 	handler: async (ctx, { scrollId, visitorId }) => {
-		const scroll = await readableScroll(ctx, scrollId, visitorId);
+		const actorId = await requireQueryActorId(ctx, visitorId);
+		const scroll = await readableScroll(ctx, scrollId, actorId);
 		if (!scroll) return [];
 		const rows = await ctx.db
 			.query("pronounExplanations")
@@ -94,7 +96,7 @@ const rejected = (message: string) => ({
  */
 export const request = mutation({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		sentenceId: v.string(),
 		pronoun: v.array(v.number()),
 		requestId: v.optional(v.string()),
@@ -106,9 +108,15 @@ export const request = mutation({
 	),
 	handler: async (
 		ctx,
-		{ visitorId, sentenceId: value, pronoun, requestId, inspect },
+		{
+			visitorId: rawVisitorId,
+			sentenceId: value,
+			pronoun,
+			requestId,
+			inspect,
+		},
 	) => {
-		assertIdentifier(visitorId, "visitorId");
+		const visitorId = await requireMutationActorId(ctx, rawVisitorId);
 		if (requestId !== undefined) assertIdentifier(requestId, "requestId");
 		const sentenceId = ctx.db.normalizeId("sentences", value);
 		const sentence = sentenceId ? await ctx.db.get(sentenceId) : null;

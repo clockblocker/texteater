@@ -18,9 +18,9 @@ set -eu
 # list and the code drift apart.
 provider_keys="TYPESAFE_API_KEY OPENAI_API_KEY CLICK_CALL_DEADLINE_MS TF_KNOWLEDGE_PRODUCTION"
 # Optional deployment overrides: pushed when set, silently skipped when unset.
-optional_keys="TF_SEGMENT_PROPOSER_MODEL TF_SEGMENT_PROPOSER_EFFORT TF_LUNA_AHEAD"
+optional_keys="TF_SEGMENT_PROPOSER_MODEL TF_SEGMENT_PROPOSER_EFFORT TF_LUNA_AHEAD BETTER_AUTH_SECRET SITE_URL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET"
 # Flags set to "1" on a local deployment only.
-local_flags="TF_ADMIN TF_INSPECTION"
+local_flags="TF_ADMIN TF_INSPECTION TF_ALLOW_ANONYMOUS"
 
 cd "$(dirname "$0")/.."
 

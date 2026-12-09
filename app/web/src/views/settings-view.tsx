@@ -1,6 +1,8 @@
 import { convexQuery } from "@convex-dev/react-query";
+import { useAtomSet } from "@effect/atom-react";
 import { useQuery } from "@tanstack/react-query";
 import {
+	Button,
 	Card,
 	CardContent,
 	CardDescription,
@@ -15,14 +17,72 @@ import {
 	Switch,
 	useTheme,
 } from "lego";
+import { useState } from "react";
+import { clearClientCachesOnSignOut } from "@/components/app-provider";
 import { DataControls } from "@/components/data-controls";
+import { authenticatedActorIdAtom } from "@/hooks/anonymous-visitor-atoms";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { useAudioPreferences } from "@/lib/audio-preferences";
+import { authClient } from "@/lib/auth-client";
 import { useMotionPreference } from "@/lib/motion-preference";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import { api } from "../../convex/_generated/api";
 import { KnowledgeSettingsForm } from "./unit-reading-knowledge-settings";
+
+function AccountSettingsCard() {
+	const userQuery = useQuery(convexQuery(api.users.current, {}));
+	const setAuthenticatedActorId = useAtomSet(authenticatedActorIdAtom);
+	const [signingOut, setSigningOut] = useState(false);
+
+	const user = userQuery.data;
+	if (!user) return null;
+
+	async function handleSignOut() {
+		setSigningOut(true);
+		try {
+			await authClient.signOut();
+		} finally {
+			setAuthenticatedActorId(null);
+			await clearClientCachesOnSignOut();
+			setSigningOut(false);
+		}
+	}
+
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle>Account</CardTitle>
+				<CardDescription>
+					Signed in{user.email ? ` as ${user.email}` : ""}.
+				</CardDescription>
+			</CardHeader>
+			<CardContent className="flex items-center justify-between gap-4">
+				<div className="min-w-0">
+					{user.name ? (
+						<p className="truncate text-sm font-medium text-ink">
+							{user.name}
+						</p>
+					) : null}
+					{user.email ? (
+						<p className="truncate text-xs text-ink-muted">
+							{user.email}
+						</p>
+					) : null}
+				</div>
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					disabled={signingOut}
+					onClick={() => void handleSignOut()}
+				>
+					{signingOut ? "Signing out…" : "Sign out"}
+				</Button>
+			</CardContent>
+		</Card>
+	);
+}
 
 /** The Settings Menu Item's rung: what this browser shows, and local data controls. */
 export function SettingsView() {
@@ -42,6 +102,8 @@ export function SettingsView() {
 						Settings
 					</h1>
 				</header>
+
+				<AccountSettingsCard />
 
 				<Card>
 					<CardHeader>

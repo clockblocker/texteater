@@ -31,6 +31,7 @@ const SETTINGS_FILENAME = "settings.json";
 
 const DEFAULT_LOCAL_FLAGS: Partial<Record<ConvexEnvKey, string>> = {
 	TF_ADMIN: "1",
+	TF_ALLOW_ANONYMOUS: "1",
 };
 
 export function readDotEnvFile(filePath: string): Record<string, string> {

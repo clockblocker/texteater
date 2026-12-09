@@ -1,8 +1,9 @@
 import { v } from "convex/values";
-import { assertIdentifier, assertNonEmpty } from "../server/identifiers";
+import { assertNonEmpty } from "../server/identifiers";
 import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
+import { requireMutationActorId } from "./model/actor";
 import { insertSection, placeScroll } from "./model/codex";
 import { languageValidator } from "./model/coreValidators";
 import { writeFolios } from "./model/folios";
@@ -17,10 +18,10 @@ import { writeFolios } from "./model/folios";
 
 /** Where the browser sends a `.txt` file before submitting it. */
 export const generateUploadUrl = mutation({
-	args: { visitorId: v.string() },
+	args: { visitorId: v.optional(v.string()) },
 	returns: v.string(),
 	handler: async (ctx, { visitorId }) => {
-		assertIdentifier(visitorId, "visitorId");
+		await requireMutationActorId(ctx, visitorId);
 		return ctx.storage.generateUploadUrl();
 	},
 });
@@ -73,6 +74,7 @@ export const writeSections = internalMutation({
 	args: {
 		submissionKey: v.string(),
 		originalId: v.id("_storage"),
+		owner: v.optional(v.string()),
 		language: v.optional(languageValidator),
 		sections: v.array(
 			v.object({
@@ -83,7 +85,10 @@ export const writeSections = internalMutation({
 		),
 	},
 	returns: v.array(v.id("sections")),
-	handler: async (ctx, { submissionKey, originalId, language, sections }) => {
+	handler: async (
+		ctx,
+		{ submissionKey, originalId, owner, language, sections },
+	) => {
 		assertNonEmpty(submissionKey, "submissionKey");
 		const sectionLanguage = language ?? SCROLL_TARGET_LANGUAGE;
 		const ids: Id<"sections">[] = [];
@@ -103,11 +108,13 @@ export const writeSections = internalMutation({
 								title: section.title,
 								language: sectionLanguage,
 								submissionKey,
+								...(owner !== undefined ? { owner } : {}),
 								originalId,
 							}
 						: {
 								title: section.title,
 								language: sectionLanguage,
+								...(owner !== undefined ? { owner } : {}),
 								placement: {
 									sectionId: parentId,
 									order: section.order,
@@ -130,6 +137,7 @@ export const writeSections = internalMutation({
 export const writeScrolls = internalMutation({
 	args: {
 		language: v.optional(languageValidator),
+		owner: v.optional(v.string()),
 		scrolls: v.array(
 			v.object({
 				sectionId: v.id("sections"),
@@ -151,7 +159,7 @@ export const writeScrolls = internalMutation({
 		),
 	},
 	returns: v.null(),
-	handler: async (ctx, { language, scrolls }) => {
+	handler: async (ctx, { language, owner, scrolls }) => {
 		const scrollLanguage = language ?? SCROLL_TARGET_LANGUAGE;
 		const placed: Array<{
 			scroll: (typeof scrolls)[number];
@@ -166,6 +174,7 @@ export const writeScrolls = internalMutation({
 				language: scrollLanguage,
 				submissionKey: scroll.submissionKey,
 				sourceText: scroll.sourceText,
+				...(owner !== undefined ? { owner } : {}),
 				...(scroll.title ? { title: scroll.title } : {}),
 				...(scroll.sceneBreaks.length > 0
 					? { sceneBreaks: scroll.sceneBreaks }

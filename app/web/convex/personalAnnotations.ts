@@ -3,6 +3,7 @@ import { assertIdentifier } from "../server/identifiers";
 import type { Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation } from "./_generated/server";
+import { requireMutationActorId } from "./model/actor";
 import { visitorError } from "./model/coreValidators";
 
 const MAX_PERSONAL_ANNOTATION_LENGTH = 20_000;
@@ -44,17 +45,17 @@ export async function loadPersonalAnnotation(
 
 export const update = mutation({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		readingId: v.id("readings"),
 		text: v.string(),
 	},
 	returns: v.string(),
 	handler: async (ctx, { visitorId, readingId, text }) => {
-		assertIdentifier(visitorId, "visitorId");
+		const actorId = await requireMutationActorId(ctx, visitorId);
 		assertPersonalAnnotation(text);
 		const [reading, existing] = await Promise.all([
 			ctx.db.get(readingId),
-			findPersonalAnnotation(ctx, visitorId, readingId),
+			findPersonalAnnotation(ctx, actorId, readingId),
 		]);
 		if (!reading) {
 			throw new Error("Reading does not exist.");
@@ -63,7 +64,12 @@ export const update = mutation({
 			if (existing) await ctx.db.delete(existing._id);
 			return "";
 		}
-		const value = { visitorId, readingId, text, updatedAt: Date.now() };
+		const value = {
+			visitorId: actorId,
+			readingId,
+			text,
+			updatedAt: Date.now(),
+		};
 		if (existing) await ctx.db.replace(existing._id, value);
 		else await ctx.db.insert("personalAnnotations", value);
 		return text;

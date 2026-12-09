@@ -1,6 +1,7 @@
 import { useAtomSet } from "@effect/atom-react";
 import { useTheme } from "lego";
 import { type CSSProperties, lazy, Suspense, useEffect } from "react";
+import { AuthGate } from "@/components/auth-gate";
 import { useOnlineStatus } from "@/lib/offline-reading-cache";
 import { ApplicationWorkspace } from "@/workspace/application-workspace";
 import { shellNavActionsAtom } from "@/workspace/compass/pane-header-meta";
@@ -80,9 +81,11 @@ function App() {
 				className="relative h-dvh min-h-0 min-w-0 flex-1 bg-paper"
 				style={WORKSPACE_VIEWPORT_STYLE}
 			>
-				<ShellNavActionsSync />
-				<ApplicationWorkspace />
-				<OfflinePill />
+				<AuthGate>
+					<ShellNavActionsSync />
+					<ApplicationWorkspace />
+					<OfflinePill />
+				</AuthGate>
 			</main>
 			{ResolutionInspector ? (
 				<Suspense fallback={null}>

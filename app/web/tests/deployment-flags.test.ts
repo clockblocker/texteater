@@ -12,7 +12,7 @@ import { unavailableProviders } from "./support/providers";
  * anonymous caller can neither wipe shared data nor read or capture inspection.
  */
 
-const FLAGS = ["TF_ADMIN", "TF_INSPECTION"] as const;
+const FLAGS = ["TF_ADMIN", "TF_INSPECTION", "TF_ALLOW_ANONYMOUS"] as const;
 const previous = Object.fromEntries(
 	FLAGS.map((name) => [name, process.env[name]]),
 );
@@ -158,15 +158,18 @@ test("without TF_INSPECTION public resolutionInspection queries and mutations st
 });
 
 test("the flags query reports each flag", async () => {
-	const t = createTestConvex();
+	const t = createTestConvex({ requireAuth: true });
 	expect(await t.query(api.deploymentFlags.get, {})).toEqual({
 		admin: false,
 		inspection: false,
+		authRequired: true,
 	});
 	process.env.TF_ADMIN = "1";
 	process.env.TF_INSPECTION = "1";
+	process.env.TF_ALLOW_ANONYMOUS = "1";
 	expect(await t.query(api.deploymentFlags.get, {})).toEqual({
 		admin: true,
 		inspection: true,
+		authRequired: false,
 	});
 });

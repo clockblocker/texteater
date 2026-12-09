@@ -30,9 +30,14 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly BETTER_AUTH_SECRET: string | undefined;
   readonly CLICK_CALL_DEADLINE_MS: string | undefined;
+  readonly GOOGLE_CLIENT_ID: string | undefined;
+  readonly GOOGLE_CLIENT_SECRET: string | undefined;
   readonly OPENAI_API_KEY: string | undefined;
+  readonly SITE_URL: string | undefined;
   readonly TF_ADMIN: string | undefined;
+  readonly TF_ALLOW_ANONYMOUS: string | undefined;
   readonly TF_INSPECTION: string | undefined;
   readonly TF_KNOWLEDGE_PRODUCTION: string | undefined;
   readonly TF_LUNA_AHEAD: string | undefined;

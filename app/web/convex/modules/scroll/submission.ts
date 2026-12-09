@@ -34,6 +34,8 @@ type SubmittedScroll = {
 	 */
 	extractedText?: unknown;
 	sentences: Array<Infer<typeof sentenceInputValidator>>;
+	/** The User/Visitor who owns this private Scroll. Absent for shared Scrolls. */
+	owner?: string;
 	/** A new Scroll from a link (#1196): private to `owner`. */
 	link?: {
 		title?: string;
@@ -447,15 +449,16 @@ async function insertSubmittedScroll(
 			"Segmented Sentence ID already belongs to another submission.",
 		);
 	}
+	const owner = input.link?.owner ?? input.owner;
 	const scrollId = await ctx.db.insert("scrolls", {
 		language: input.language ?? SCROLL_TARGET_LANGUAGE,
 		submissionKey: input.submissionKey,
 		sourceText: input.sourceText,
+		...(owner === undefined ? {} : { owner }),
 		...(input.link === undefined
 			? {}
 			: {
 					...(input.link.title ? { title: input.link.title } : {}),
-					owner: input.link.owner,
 					link: {
 						url: input.link.url,
 						originalId: input.link.original,

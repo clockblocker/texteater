@@ -167,7 +167,10 @@ export function ScrollEnd({
 		),
 	);
 	const nextQuery = useQuery(
-		convexQuery(api.library.next, place.ground ? { scrollId } : "skip"),
+		convexQuery(
+			api.library.next,
+			place.ground ? { scrollId, visitorId } : "skip",
+		),
 	);
 	if (!place.ground || !progressQuery.data) return null;
 	const done = progressQuery.data.status === "Done";

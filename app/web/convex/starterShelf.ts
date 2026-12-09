@@ -7,6 +7,7 @@ import {
 	type MutationCtx,
 	mutation,
 } from "./_generated/server";
+import { requireSignedInOrAnonymous } from "./model/actor";
 import { insertSection, placeScroll } from "./model/codex";
 import {
 	STARTER_SHELF_ITEMS,
@@ -251,7 +252,10 @@ async function seedMissingStarterShelf(
 export const ensureStarterShelf = mutation({
 	args: {},
 	returns: starterShelfResultValidator,
-	handler: (ctx) => seedMissingStarterShelf(ctx),
+	handler: async (ctx) => {
+		await requireSignedInOrAnonymous(ctx);
+		return seedMissingStarterShelf(ctx);
+	},
 });
 
 /** Admin/CLI helper for idempotent starter Shelf seeding. */

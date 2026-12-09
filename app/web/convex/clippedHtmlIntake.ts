@@ -2,13 +2,13 @@
 
 import { type Infer, v } from "convex/values";
 import { parseScroll, type Scroll } from "dumgen";
-import { assertIdentifier } from "../server/identifiers";
 import { unsupportedLanguageMessage } from "../server/intake";
 import { readPage } from "../server/linkIntake";
 import { submittedLink } from "../shared/submitted-link";
 import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import { internal } from "./_generated/api";
 import { action } from "./_generated/server";
+import { requireActionActorId } from "./model/actor";
 import { languageValidator } from "./model/coreValidators";
 import { analyzeScroll } from "./model/scrollAnalysis";
 
@@ -53,7 +53,7 @@ function headingTitle(scroll: Scroll): string | undefined {
  */
 export const submitClippedHtml = action({
 	args: {
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		html: v.string(),
 		url: v.string(),
 		title: v.optional(v.string()),
@@ -62,7 +62,7 @@ export const submitClippedHtml = action({
 	},
 	returns: submitClippedHtmlResultValidator,
 	handler: async (ctx, args): Promise<SubmitClippedHtmlResult> => {
-		assertIdentifier(args.visitorId, "visitorId");
+		const actorId = await requireActionActorId(ctx, args.visitorId);
 		const language = args.language ?? SCROLL_TARGET_LANGUAGE;
 		const unsupported = unsupportedLanguageMessage(language);
 		if (unsupported !== undefined) {
@@ -77,12 +77,12 @@ export const submitClippedHtml = action({
 		}
 		const fallbackTitle = args.title?.trim() || undefined;
 		const submission = {
-			submissionKey: `clip:v1:${args.visitorId}:${language}:${link}`,
+			submissionKey: `clip:v1:${actorId}:${language}:${link}`,
 			sourceText: link,
-			visitorId: args.visitorId,
+			visitorId: actorId,
 			...(args.inspectionVisitorId === undefined
 				? {}
-				: { inspectionVisitorId: args.inspectionVisitorId }),
+				: { inspectionVisitorId: actorId }),
 			language,
 		};
 		const stored = await ctx.runQuery(
@@ -131,7 +131,7 @@ export const submitClippedHtml = action({
 					ctx.storage.store(
 						new Blob([body], { type: "text/html; charset=utf-8" }),
 					),
-				owner: args.visitorId,
+				owner: actorId,
 			},
 		});
 		return result.status === "Accepted"

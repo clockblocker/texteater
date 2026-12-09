@@ -4,6 +4,7 @@ import type { KnowledgePreferences } from "../shared/knowledge-preferences";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../shared/knowledge-preferences";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { internalQuery, mutation, query } from "./_generated/server";
+import { requireMutationActorId, requireQueryActorId } from "./model/actor";
 import { knowledgeSettingsValidator } from "./model/coreValidators";
 import {
 	loadRelationPublicationAuthorization,
@@ -31,9 +32,10 @@ export async function loadKnowledgeSettings(
 }
 
 export const get = query({
-	args: { visitorId: v.string() },
+	args: { visitorId: v.optional(v.string()) },
 	returns: knowledgeSettingsValidator,
-	handler: (ctx, { visitorId }) => loadKnowledgeSettings(ctx, visitorId),
+	handler: async (ctx, { visitorId }) =>
+		loadKnowledgeSettings(ctx, await requireQueryActorId(ctx, visitorId)),
 });
 
 /**
@@ -56,15 +58,22 @@ export const getDraftContext = internalQuery({
 });
 
 export const update = mutation({
-	args: { visitorId: v.string(), settings: knowledgeSettingsValidator },
+	args: {
+		visitorId: v.optional(v.string()),
+		settings: knowledgeSettingsValidator,
+	},
 	returns: knowledgeSettingsValidator,
 	handler: async (ctx, { visitorId, settings }) => {
-		assertIdentifier(visitorId, "visitorId");
+		const actorId = await requireMutationActorId(ctx, visitorId);
 		const existing = await ctx.db
 			.query("knowledgeSettings")
-			.withIndex("by_visitor_id", (q) => q.eq("visitorId", visitorId))
+			.withIndex("by_visitor_id", (q) => q.eq("visitorId", actorId))
 			.unique();
-		const value = { visitorId, settings, updatedAt: Date.now() };
+		const value = {
+			visitorId: actorId,
+			settings,
+			updatedAt: Date.now(),
+		};
 		if (existing) await ctx.db.replace(existing._id, value);
 		else await ctx.db.insert("knowledgeSettings", value);
 		return settings;

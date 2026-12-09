@@ -5,6 +5,7 @@ import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import { youtubeWatchUrl } from "../shared/youtube";
 import type { Id } from "./_generated/dataModel";
 import { type QueryCtx, query } from "./_generated/server";
+import { requireQueryActorId, requireSignedInOrAnonymous } from "./model/actor";
 import { isScrollVisibleToVisitor } from "./model/codex";
 import { languageValidator } from "./model/coreValidators";
 import { loadCompleteOccurrenceMembers } from "./model/occurrenceAttestations";
@@ -112,11 +113,12 @@ export async function readableScroll(
 export const get = query({
 	args: {
 		scrollId: v.string(),
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 	},
 	returns: v.union(v.null(), scrollViewValidator),
 	handler: async (ctx, { scrollId, visitorId }) => {
-		const scroll = await readableScroll(ctx, scrollId, visitorId);
+		const actorId = await requireQueryActorId(ctx, visitorId);
+		const scroll = await readableScroll(ctx, scrollId, actorId);
 		if (!scroll) return null;
 		const scrollLanguage = scroll.language ?? SCROLL_TARGET_LANGUAGE;
 		// A book Scroll's reader loads it by page; load sibling YouTube parts alongside folios.
@@ -155,7 +157,7 @@ export const get = query({
 			sentenceViews = await projectSentenceViews(
 				ctx,
 				sentences,
-				visitorId,
+				actorId,
 				scrollLanguage,
 			);
 		}
@@ -288,12 +290,13 @@ async function loadSiblingYoutubeParts(
 export const page = query({
 	args: {
 		scrollId: v.string(),
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		start: v.number(),
 		end: v.number(),
 	},
 	returns: v.union(v.null(), v.array(sentenceViewValidator)),
 	handler: async (ctx, { scrollId, visitorId, start, end }) => {
+		const actorId = await requireQueryActorId(ctx, visitorId);
 		if (
 			!Number.isSafeInteger(start) ||
 			!Number.isSafeInteger(end) ||
@@ -304,7 +307,7 @@ export const page = query({
 			throw new Error(
 				`A page is a run of 1 to ${PAGE_SENTENCES} Sentence positions.`,
 			);
-		const scroll = await readableScroll(ctx, scrollId, visitorId);
+		const scroll = await readableScroll(ctx, scrollId, actorId);
 		if (!scroll) return null;
 		const sentences = await ctx.db
 			.query("sentences")
@@ -318,7 +321,7 @@ export const page = query({
 		return projectSentenceViews(
 			ctx,
 			sentences,
-			visitorId,
+			actorId,
 			scroll.language ?? SCROLL_TARGET_LANGUAGE,
 		);
 	},
@@ -330,17 +333,37 @@ export const page = query({
  * query's identity.
  */
 export const occurrenceFocus = query({
-	args: { scrollId: v.string(), attestationId: v.string() },
+	args: {
+		scrollId: v.string(),
+		attestationId: v.string(),
+		visitorId: v.optional(v.string()),
+	},
 	returns: occurrenceFocusValidator,
-	handler: async (ctx, { scrollId: scrollIdValue, attestationId }) => {
-		const scrollId = ctx.db.normalizeId("scrolls", scrollIdValue);
-		if (!scrollId) {
+	handler: async (
+		ctx,
+		{ scrollId: scrollIdValue, attestationId, visitorId },
+	) => {
+		await requireSignedInOrAnonymous(ctx);
+		const actorId =
+			visitorId !== undefined ||
+			(await ctx.auth.getUserIdentity()) !== null
+				? await requireQueryActorId(ctx, visitorId)
+				: undefined;
+		const scroll =
+			actorId !== undefined
+				? await readableScroll(ctx, scrollIdValue, actorId)
+				: await (async () => {
+						const id = ctx.db.normalizeId("scrolls", scrollIdValue);
+						const doc = id ? await ctx.db.get(id) : null;
+						return doc && doc.owner === undefined ? doc : null;
+					})();
+		if (!scroll) {
 			return {
 				kind: "Missing" as const,
 				requestedAttestationId: attestationId,
 			};
 		}
-		return loadScrollFocus(ctx, scrollId, attestationId);
+		return loadScrollFocus(ctx, scroll._id, attestationId);
 	},
 });
 

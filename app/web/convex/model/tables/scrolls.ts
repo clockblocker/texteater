@@ -67,12 +67,18 @@ export const scrollTables = {
 		scrollCount: v.number(),
 		/** The Submission it came from; `e2e:` marks a fixture the Library shelves apart. */
 		submissionKey: v.optional(v.string()),
+		/**
+		 * The User/Visitor whose private Section (book/upload) this is. Absent
+		 * for curated shared Starter Shelf books.
+		 */
+		owner: v.optional(v.string()),
 		/** The submitted file, kept as the Original (#1191); on a top Section only. */
 		originalId: v.optional(v.id("_storage")),
 		/** Synced media source on a video book's top Section (#1183). */
 		media: v.optional(sectionMediaValidator),
 	})
 		.index("by_placement", ["placement.sectionId", "placement.order"])
+		.index("by_placement_and_owner", ["placement.sectionId", "owner"])
 		.index("by_submission_key", ["submissionKey"]),
 
 	scrolls: defineTable({

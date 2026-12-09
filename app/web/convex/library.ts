@@ -5,6 +5,11 @@ import { SCROLL_TARGET_LANGUAGE } from "../shared/supported-target-language";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type QueryCtx, query } from "./_generated/server";
 import {
+	requireMutationActorId,
+	requireQueryActorId,
+	requireSignedInOrAnonymous,
+} from "./model/actor";
+import {
 	type CodexItem,
 	codexItems,
 	compareTitles,
@@ -231,6 +236,33 @@ async function looseShelfScrolls(ctx: QueryCtx) {
 	);
 }
 
+/** Top-level Sections owned by `owner`, or shared ones when undefined. */
+function topLevelSections(ctx: QueryCtx, owner: string | undefined) {
+	return ctx.db
+		.query("sections")
+		.withIndex("by_placement_and_owner", (q) =>
+			q.eq("placement.sectionId", undefined).eq("owner", owner),
+		)
+		.take(MAX_LIBRARY_SECTIONS);
+}
+
+/** A Section this Visitor may read: shared, or their own private one. */
+async function readableSection(
+	ctx: QueryCtx,
+	sectionIdValue: string,
+	visitorId: string,
+): Promise<Doc<"sections"> | null> {
+	const sectionId = ctx.db.normalizeId("sections", sectionIdValue);
+	const section = sectionId ? await ctx.db.get(sectionId) : null;
+	if (
+		!section ||
+		(section.owner !== undefined && section.owner !== visitorId)
+	) {
+		return null;
+	}
+	return section;
+}
+
 /**
  * The Library: top-level Sections by title, numbers in order, then loose
  * Scrolls, shared ones and the Visitor's private ones, newest first. Curated
@@ -239,21 +271,18 @@ async function looseShelfScrolls(ctx: QueryCtx) {
  */
 export async function listLibrary(ctx: QueryCtx, visitorId: string) {
 	assertIdentifier(visitorId, "visitorId");
-	const [topSections, shared, own] = await Promise.all([
-		ctx.db
-			.query("sections")
-			.withIndex("by_placement", (q) =>
-				q.eq("placement.sectionId", undefined),
-			)
-			.take(MAX_LIBRARY_SECTIONS),
+	const [sharedSections, ownSections, shared, own] = await Promise.all([
+		topLevelSections(ctx, undefined),
+		topLevelSections(ctx, visitorId),
 		looseScrolls(ctx, undefined),
 		looseScrolls(ctx, visitorId),
 	]);
+	const topSections = [...sharedSections, ...ownSections];
 	// Only fall back to the submissionKey range when the top-level / shared
 	// index ranges saturate; below the cap those ranges already include every
 	// curated Shelf item without adding an extra read.
 	const [curatedSections, curatedScrolls] = await Promise.all([
-		topSections.length === MAX_LIBRARY_SECTIONS
+		sharedSections.length === MAX_LIBRARY_SECTIONS
 			? shelfSections(ctx)
 			: Promise.resolve([]),
 		shared.length === MAX_LIBRARY_SCROLLS
@@ -299,9 +328,12 @@ export async function listLibrary(ctx: QueryCtx, visitorId: string) {
 }
 
 export const list = query({
-	args: { visitorId: v.string() },
+	args: { visitorId: v.optional(v.string()) },
 	returns: v.array(codexEntryValidator),
-	handler: (ctx, { visitorId }) => listLibrary(ctx, visitorId),
+	handler: async (ctx, { visitorId }) => {
+		const actorId = await requireQueryActorId(ctx, visitorId);
+		return listLibrary(ctx, actorId);
+	},
 });
 
 /**
@@ -313,17 +345,16 @@ export const title = query({
 	args: {
 		kind: v.union(v.literal("Section"), v.literal("Scroll")),
 		id: v.string(),
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 	},
 	returns: v.union(v.null(), v.string()),
 	handler: async (ctx, { kind, id, visitorId }) => {
-		assertIdentifier(visitorId, "visitorId");
+		const actorId = await requireQueryActorId(ctx, visitorId);
 		if (kind === "Section") {
-			const sectionId = ctx.db.normalizeId("sections", id);
-			const section = sectionId ? await ctx.db.get(sectionId) : null;
+			const section = await readableSection(ctx, id, actorId);
 			return section ? section.title : null;
 		}
-		const scroll = await readableScroll(ctx, id, visitorId);
+		const scroll = await readableScroll(ctx, id, actorId);
 		return scroll ? scrollLabel(ctx, scroll) : null;
 	},
 });
@@ -376,7 +407,7 @@ async function firstScrollInSection(
  * Visitor's status, and the last Scroll the Visitor read under it.
  */
 export const codex = query({
-	args: { sectionId: v.string(), visitorId: v.string() },
+	args: { sectionId: v.string(), visitorId: v.optional(v.string()) },
 	returns: v.union(
 		v.null(),
 		v.object({
@@ -393,13 +424,12 @@ export const codex = query({
 		}),
 	),
 	handler: async (ctx, { sectionId: sectionIdValue, visitorId }) => {
-		assertIdentifier(visitorId, "visitorId");
-		const sectionId = ctx.db.normalizeId("sections", sectionIdValue);
-		const section = sectionId ? await ctx.db.get(sectionId) : null;
+		const actorId = await requireQueryActorId(ctx, visitorId);
+		const section = await readableSection(ctx, sectionIdValue, actorId);
 		if (!section) return null;
 		const [items, progress] = await Promise.all([
 			codexItems(ctx, section._id, MAX_CODEX_ITEMS),
-			findSectionProgress(ctx, visitorId, section._id),
+			findSectionProgress(ctx, actorId, section._id),
 		]);
 		const status = sectionStatusFromProgress(section, progress);
 		const itemIndexByScrollId = new Map<Id<"scrolls">, number>();
@@ -452,7 +482,7 @@ export const codex = query({
 						item.doc.placement?.order === 0
 							? nextSiblingAfterOrderZero(items, index)
 							: undefined;
-					return projectItem(ctx, visitorId, item, nextSibling);
+					return projectItem(ctx, actorId, item, nextSibling);
 				}),
 			),
 		]);
@@ -479,11 +509,28 @@ export const codex = query({
  * with the Sections it sits in from the top-level Section down.
  */
 export const next = query({
-	args: { scrollId: v.string() },
+	args: { scrollId: v.string(), visitorId: v.optional(v.string()) },
 	returns: v.union(v.null(), scrollPlaceValidator),
-	handler: async (ctx, { scrollId: scrollIdValue }) => {
-		const scrollId = ctx.db.normalizeId("scrolls", scrollIdValue);
-		const scroll = scrollId ? await ctx.db.get(scrollId) : null;
+	handler: async (ctx, { scrollId: scrollIdValue, visitorId }) => {
+		await requireSignedInOrAnonymous(ctx);
+		const actorId =
+			visitorId !== undefined ||
+			(await ctx.auth.getUserIdentity()) !== null
+				? await requireQueryActorId(ctx, visitorId)
+				: undefined;
+		const scroll =
+			actorId !== undefined
+				? await readableScroll(ctx, scrollIdValue, actorId)
+				: await (async () => {
+						const scrollId = ctx.db.normalizeId(
+							"scrolls",
+							scrollIdValue,
+						);
+						const doc = scrollId
+							? await ctx.db.get(scrollId)
+							: null;
+						return doc && doc.owner === undefined ? doc : null;
+					})();
 		if (!scroll) return null;
 		const following = await nextScrollAfter(ctx, scroll);
 		if (!following) return null;
@@ -501,13 +548,13 @@ export const next = query({
 
 /** A Visitor's status in one Scroll and the Sentence position to resume at. */
 export const progress = query({
-	args: { scrollId: v.string(), visitorId: v.string() },
+	args: { scrollId: v.string(), visitorId: v.optional(v.string()) },
 	returns: v.object({ status: readingStatusValidator, position: v.number() }),
 	handler: async (ctx, { scrollId: scrollIdValue, visitorId }) => {
-		assertIdentifier(visitorId, "visitorId");
+		const actorId = await requireQueryActorId(ctx, visitorId);
 		const scrollId = ctx.db.normalizeId("scrolls", scrollIdValue);
 		const progress = scrollId
-			? await findScrollProgress(ctx, visitorId, scrollId)
+			? await findScrollProgress(ctx, actorId, scrollId)
 			: null;
 		return progress
 			? { status: progress.status, position: progress.position }
@@ -529,12 +576,12 @@ async function visitorScroll(
 
 /** The reader opened a Scroll on a Ground: it is in progress now. */
 export const open = mutation({
-	args: { scrollId: v.string(), visitorId: v.string() },
+	args: { scrollId: v.string(), visitorId: v.optional(v.string()) },
 	returns: v.null(),
 	handler: async (ctx, { scrollId, visitorId }) => {
-		assertIdentifier(visitorId, "visitorId");
-		const scroll = await visitorScroll(ctx, scrollId, visitorId);
-		await recordOpened(ctx, visitorId, scroll);
+		const actorId = await requireMutationActorId(ctx, visitorId);
+		const scroll = await visitorScroll(ctx, scrollId, actorId);
+		await recordOpened(ctx, actorId, scroll);
 		return null;
 	},
 });
@@ -543,16 +590,16 @@ export const open = mutation({
 export const setDone = mutation({
 	args: {
 		scrollId: v.string(),
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		done: v.boolean(),
 	},
 	returns: v.null(),
 	handler: async (ctx, { scrollId, visitorId, done }) => {
-		assertIdentifier(visitorId, "visitorId");
+		const actorId = await requireMutationActorId(ctx, visitorId);
 		await recordDone(
 			ctx,
-			visitorId,
-			await visitorScroll(ctx, scrollId, visitorId),
+			actorId,
+			await visitorScroll(ctx, scrollId, actorId),
 			done,
 		);
 		return null;
@@ -563,19 +610,19 @@ export const setDone = mutation({
 export const savePosition = mutation({
 	args: {
 		scrollId: v.string(),
-		visitorId: v.string(),
+		visitorId: v.optional(v.string()),
 		position: v.number(),
 	},
 	returns: v.null(),
 	handler: async (ctx, { scrollId, visitorId, position }) => {
-		assertIdentifier(visitorId, "visitorId");
+		const actorId = await requireMutationActorId(ctx, visitorId);
 		if (!Number.isSafeInteger(position) || position < 0)
 			throw visitorError(
 				"InvalidInput",
 				"A reading position is a Sentence position.",
 			);
-		const scroll = await visitorScroll(ctx, scrollId, visitorId);
-		await recordPosition(ctx, visitorId, scroll, position);
+		const scroll = await visitorScroll(ctx, scrollId, actorId);
+		await recordPosition(ctx, actorId, scroll, position);
 		return null;
 	},
 });

@@ -1,6 +1,6 @@
 import { v } from "convex/values";
-import { assertIdentifier } from "../server/identifiers";
 import { internalMutation, mutation } from "./_generated/server";
+import { requireMutationActorId } from "./model/actor";
 import { isScrollVisibleToVisitor } from "./model/codex";
 import {
 	supportedTargetLanguageValidator,
@@ -29,17 +29,17 @@ import { consumeRateLimit } from "./rateLimits";
  * and a click are.
  */
 export const request = mutation({
-	args: { folioId: v.string(), visitorId: v.string() },
+	args: { folioId: v.string(), visitorId: v.optional(v.string()) },
 	returns: v.null(),
 	handler: async (ctx, { folioId, visitorId }) => {
-		assertIdentifier(visitorId, "visitorId");
+		const actorId = await requireMutationActorId(ctx, visitorId);
 		const id = ctx.db.normalizeId("folios", folioId);
 		const folio = id ? await ctx.db.get(id) : null;
 		const scroll = folio ? await ctx.db.get(folio.scrollId) : null;
-		if (!folio || !isScrollVisibleToVisitor(scroll, visitorId))
+		if (!folio || !isScrollVisibleToVisitor(scroll, actorId))
 			throw visitorError("InvalidInput", "This text does not exist.");
 		if (!requestStartsRun(folio)) return null;
-		const limit = await consumeRateLimit(ctx, "folioRequest", visitorId);
+		const limit = await consumeRateLimit(ctx, "folioRequest", actorId);
 		if (!limit.ok) throw visitorError("RateLimited", limit.message);
 		await requestFolio(ctx, folio);
 		return null;

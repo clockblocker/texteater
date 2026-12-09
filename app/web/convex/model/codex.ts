@@ -84,6 +84,7 @@ export async function insertSection(
 		readonly language?: ScrollLanguage;
 		readonly placement?: CodexPlacement;
 		readonly submissionKey?: string;
+		readonly owner?: string;
 		readonly originalId?: Id<"_storage">;
 		readonly media?: Doc<"sections">["media"];
 	},
