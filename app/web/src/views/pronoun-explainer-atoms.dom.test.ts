@@ -75,3 +75,35 @@ test("each Sentence hears only a pronoun hovered in it", () => {
 	expect(registry.get(hoveredPronounInAtom("s2"))).toEqual(er);
 	expect(registry.get(hoveredPronounInAtom("s3"))).toBeNull();
 });
+
+test("pressing a formatting chord or holding the modifier with an active text selection exits explainer mode", () => {
+	const { registry } = mounted();
+	key("keydown");
+	expect(registry.get(explainerHeldAtom)).toBe(true);
+	window.dispatchEvent(
+		new KeyboardEvent("keydown", {
+			key: "b",
+			code: "KeyB",
+			metaKey: explainerModifierKey() === "Meta",
+			ctrlKey: explainerModifierKey() === "Control",
+		}),
+	);
+	expect(registry.get(explainerHeldAtom)).toBe(false);
+
+	const p = document.createElement("p");
+	p.textContent = "Hallo Welt";
+	document.body.appendChild(p);
+	try {
+		const range = document.createRange();
+		range.setStart(p.firstChild as Text, 0);
+		range.setEnd(p.firstChild as Text, 5);
+		const sel = window.getSelection();
+		sel?.removeAllRanges();
+		sel?.addRange(range);
+		key("keydown");
+		expect(registry.get(explainerHeldAtom)).toBe(false);
+	} finally {
+		window.getSelection()?.removeAllRanges();
+		p.remove();
+	}
+});

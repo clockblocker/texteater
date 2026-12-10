@@ -169,4 +169,25 @@ export const visitorTables = {
 	})
 		.index("by_visitor_id_and_guide_id", ["visitorId", "guideId"])
 		.index("by_visitor_id", ["visitorId"]),
+
+	/**
+	 * Per-Visitor inline text decorations (`bold` via Cmd+B, `italic` via Cmd+I)
+	 * stored as grapheme-snapped UTF-16 character intervals over `sentence.stitchedText`
+	 * so markings survive Analysis Stripping and drive syntax-mirroring translations.
+	 */
+	visitorSentenceStyles: defineTable({
+		visitorId: v.string(),
+		scrollId: v.id("scrolls"),
+		sentenceId: v.id("sentences"),
+		spans: v.array(
+			v.object({
+				start: v.number(),
+				end: v.number(),
+				style: v.union(v.literal("bold"), v.literal("italic")),
+			}),
+		),
+		updatedAt: v.number(),
+	})
+		.index("by_visitor_id_and_scroll_id", ["visitorId", "scrollId"])
+		.index("by_visitor_id_and_sentence_id", ["visitorId", "sentenceId"]),
 };

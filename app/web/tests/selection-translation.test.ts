@@ -103,6 +103,345 @@ test("markSelectionInPassage spans across multiple sentences and respects paragr
 	expect(marked).toBe("Erster <target>Satz.\n\nZweiter</target> Satz.");
 });
 
+test("markSelectionInPassage emits canonical nested <r> -> <b> -> <i> XML inside <target> and escapes raw &, <, > everywhere", () => {
+	const text = "Du stimmst mir zu & bleibst < 5 min.";
+	// "stimmst" [3..10], "zu" [15..17]; bold covers "mir zu" [11..17], italic covers "zu" [15..17].
+	const marked = markSelectionInPassage({
+		sentences: [
+			{
+				stitchedText: text,
+				styles: [
+					{ start: 11, end: 17, style: "bold" },
+					{ start: 15, end: 17, style: "italic" },
+				],
+				resolvedSpans: [
+					{ id: "1", start: 3, end: 10 },
+					{ id: "1", start: 15, end: 17 },
+				],
+			},
+		],
+		startOffset: 0,
+		endOffset: text.length,
+		selectedText: text,
+	});
+	expect(marked).toBe(
+		'<target>Du <r id="1">stimmst</r> <b>mir </b><r id="1"><b><i>zu</i></b></r> &amp; bleibst &lt; 5 min.</target>',
+	);
+});
+
+test("sentenceStyles persist per Visitor and drive decorated + resolved selection translations with owned-article and familiar-hint guards", async () => {
+	const t = createTestConvex();
+	const { scrollId, sentenceIds, segmentIds } = await submitText(t, [
+		[
+			"Du",
+			" ",
+			"stimmst",
+			" ",
+			"mir",
+			" ",
+			"zu",
+			",",
+			" ",
+			"die",
+			" ",
+			"Töchter",
+			" ",
+			"im",
+			" ",
+			"Schloss",
+			".",
+		],
+	]);
+	const sentenceId = sentenceIds[0];
+	const segs = segmentIds[0];
+	if (!sentenceId || !segs) throw Error("Expected sentence and segments.");
+
+	// Seed 3 attestations:
+	// 1) Locally encountered discontinuous separable verb `stimmst … zu` (indices 2, 6)
+	// 2) Locally encountered noun with ADR 0040 Owned article `die Töchter` (indices 9, 11)
+	// 3) Familiar-only noun `Schloss` (index 15 — encountered in another Scroll, NOT locally here)
+	const seeded = await t.run(async (ctx) => {
+		const otherScrollId = await ctx.db.insert("scrolls", {
+			submissionKey: "other-scroll",
+			sourceText: "Schloss",
+			language: "de",
+		});
+		const otherSentenceId = await ctx.db.insert("sentences", {
+			segmentedSentenceId: "other-s1",
+			scrollId: otherScrollId,
+			position: 0,
+			paragraph: 0,
+			language: "de",
+			stitchedText: "Schloss",
+		});
+		const otherSegId = await ctx.db.insert("segments", {
+			sentenceId: otherSentenceId,
+			index: 0,
+			kind: "ResolvableText",
+			text: "Schloss",
+		});
+
+		const makeWord = async (opts: {
+			lemma: string;
+			kind: "VERB" | "NOUN";
+			emoji: string;
+			en: string;
+			ru: string;
+			articleEvidence?: { kind: "Owned"; member: number };
+		}) => {
+			const lemmaId = await ctx.db.insert("lemmas", {
+				lemmaKey: `lemma:de:${opts.lemma}`,
+				language: "de",
+				family: "Lexeme",
+				kind: opts.kind,
+				canonicalForm: opts.lemma,
+				foldedCanonicalForm: opts.lemma.toLowerCase(),
+				coreFeatures: {},
+			});
+			const surfaceId = await ctx.db.insert("surfaces", {
+				surfaceKey: `surface:de:${opts.lemma}`,
+				lemmaId,
+				language: "de",
+				normalizedSurface: opts.lemma,
+				spelling: { kind: "Canonical" },
+				surfaceFeatures: {},
+			});
+			const readingKey = `reading:de:${opts.lemma}`;
+			const readingId = await ctx.db.insert("readings", {
+				readingKey,
+				lemmaId,
+				emojiDescription: opts.emoji,
+			});
+			await ctx.db.insert("accumulatedKnowledge", {
+				ownerReadingKey: readingKey,
+				status: "Full",
+				knowledge: {
+					translations: {
+						en: [[{ kind: "Text", text: opts.en }]],
+						ru: [[{ kind: "Text", text: opts.ru }]],
+					},
+				},
+				updatedAt: 1,
+			});
+			const attestationId = await ctx.db.insert("attestations", {
+				surfaceId,
+				readingId,
+				realizationCoverage: "Full",
+				...(opts.articleEvidence
+					? { articleEvidence: opts.articleEvidence }
+					: {}),
+			});
+			return { readingId, attestationId };
+		};
+
+		const zustimmen = await makeWord({
+			lemma: "zustimmen",
+			kind: "VERB",
+			emoji: "👍✅",
+			en: "agree",
+			ru: "соглашаться",
+		});
+		const tochter = await makeWord({
+			lemma: "Tochter",
+			kind: "NOUN",
+			emoji: "👧",
+			en: "daughter",
+			ru: "дочь",
+			articleEvidence: { kind: "Owned", member: 0 },
+		});
+		const schloss = await makeWord({
+			lemma: "Schloss",
+			kind: "NOUN",
+			emoji: "🏰",
+			en: "castle",
+			ru: "замок",
+		});
+
+		// Attach memberships to segments in the current sentence.
+		for (const idx of [2, 6]) {
+			const segId = segs[idx];
+			if (!segId) throw Error("Missing segment");
+			await ctx.db.patch(segId, {
+				attestationMembership: {
+					attestationId: zustimmen.attestationId,
+					orthography: "Standard",
+				},
+			});
+			await ctx.db.insert("visitorEncounters", {
+				requestId: `req-${idx}`,
+				visitorId: VISITOR,
+				scrollId,
+				sentenceId,
+				segmentId: segId,
+				attestationId: zustimmen.attestationId,
+				readingId: zustimmen.readingId,
+				encounteredAt: 1,
+			});
+		}
+		for (const idx of [9, 11]) {
+			const segId = segs[idx];
+			if (!segId) throw Error("Missing segment");
+			await ctx.db.patch(segId, {
+				attestationMembership: {
+					attestationId: tochter.attestationId,
+					orthography: "Standard",
+				},
+			});
+			if (idx === 11) {
+				await ctx.db.insert("visitorEncounters", {
+					requestId: "req-tochter",
+					visitorId: VISITOR,
+					scrollId,
+					sentenceId,
+					segmentId: segId,
+					attestationId: tochter.attestationId,
+					readingId: tochter.readingId,
+					encounteredAt: 2,
+				});
+			}
+		}
+		const schlossSegId = segs[15];
+		if (!schlossSegId) throw Error("Missing Schloss segment");
+		await ctx.db.patch(schlossSegId, {
+			attestationMembership: {
+				attestationId: schloss.attestationId,
+				orthography: "Standard",
+			},
+		});
+		// Encounter Schloss ONLY in the other Scroll -> familiar here, not locally encountered!
+		await ctx.db.insert("visitorEncounters", {
+			requestId: "req-schloss-other",
+			visitorId: VISITOR,
+			scrollId: otherScrollId,
+			sentenceId: otherSentenceId,
+			segmentId: otherSegId,
+			readingId: schloss.readingId,
+			encounteredAt: 3,
+		});
+
+		return { zustimmen, tochter };
+	});
+
+	// Persist learner italic on "zu" [15..17] via sentenceStyles.setForSentences.
+	const saved = await t.mutation(api.sentenceStyles.setForSentences, {
+		visitorId: VISITOR,
+		updates: [
+			{
+				sentenceId,
+				spans: [{ start: 15, end: 17, style: "italic" }],
+			},
+		],
+	});
+	expect(saved).toEqual([
+		{ sentenceId, spans: [{ start: 15, end: 17, style: "italic" }] },
+	]);
+	expect(
+		await t.query(api.sentenceStyles.forScroll, {
+			scrollId,
+			visitorId: VISITOR,
+		}),
+	).toEqual(saved);
+
+	const { sent } = fakeLuna(() => ({
+		en: 'You <r id="1">go <i>along</i></r> with me, the <r id="2">daughters</r> in the castle.',
+		ru: 'Ты <r id="1"><i>под</i>держиваешь</r> меня, <r id="2">дочери</r> в замке.',
+	}));
+
+	const fullText = "Du stimmst mir zu, die Töchter im Schloss.";
+	const translated = await t.action(
+		api.selectionTranslationActions.translate,
+		{
+			visitorId: VISITOR,
+			startSentenceId: sentenceId,
+			endSentenceId: sentenceId,
+			startOffset: 0,
+			endOffset: fullText.length,
+			selectedText: fullText,
+		},
+	);
+
+	expect(translated).toEqual({
+		kind: "Translated",
+		translations: [
+			{
+				language: "en",
+				translation:
+					'You <r id="1">go <i>along</i></r> with me, the <r id="2">daughters</r> in the castle.',
+			},
+			{
+				language: "ru",
+				translation:
+					'Ты <r id="1"><i>под</i>держиваешь</r> меня, <r id="2">дочери</r> в замке.',
+			},
+		],
+		anchors: [
+			{
+				id: "1",
+				sentenceId,
+				attestationId: seeded.zustimmen.attestationId,
+				memberSegmentIndices: [2, 6],
+				lemma: "zustimmen",
+				surface: "stimmst zu",
+			},
+			{
+				id: "2",
+				sentenceId,
+				attestationId: seeded.tochter.attestationId,
+				// Full occurrence including Owned article `die` (9) + `Töchter` (11) for Scroll hover!
+				memberSegmentIndices: [9, 11],
+				lemma: "Tochter",
+				surface: "Töchter",
+			},
+		],
+	});
+
+	// Wire passage wraps `stimmst` and `zu` with <r id="1">, italicizes `zu`,
+	// wraps ONLY `Töchter` (not Owned article `die`) with <r id="2">,
+	// and sends familiar `Schloss` silently in `senseHints` (no <r id="3">)!
+	expect(sent[0]).toEqual({
+		passage:
+			'<target>Du <r id="1">stimmst</r> mir <r id="1"><i>zu</i></r>, die <r id="2">Töchter</r> im Schloss.</target>',
+		languages: ["en", "ru"],
+		resolved: [
+			{
+				id: "1",
+				lemma: "zustimmen",
+				kind: "VERB",
+				sense: "👍✅",
+				gloss: { en: ["agree"], ru: ["соглашаться"] },
+			},
+			{
+				id: "2",
+				lemma: "Tochter",
+				kind: "NOUN",
+				sense: "👧",
+				gloss: { en: ["daughter"], ru: ["дочь"] },
+			},
+		],
+		senseHints: [
+			{
+				surface: "Schloss",
+				lemma: "Schloss",
+				kind: "NOUN",
+				sense: "🏰",
+				gloss: { en: ["castle"], ru: ["замок"] },
+			},
+		],
+	});
+
+	// Clearing spans deletes the row cleanly.
+	await t.mutation(api.sentenceStyles.setForSentences, {
+		visitorId: VISITOR,
+		updates: [{ sentenceId, spans: [] }],
+	});
+	expect(
+		await t.query(api.sentenceStyles.forScroll, {
+			scrollId,
+			visitorId: VISITOR,
+		}),
+	).toEqual([]);
+});
+
 test("assembleSelectionNeighbours keeps closest context sentences within budget", () => {
 	const neighbours = assembleSelectionNeighbours({
 		before: ["Erster Satz.", "Zweiter Satz."],

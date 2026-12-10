@@ -95,6 +95,7 @@ import type * as model_resolvedClickCommit from "../model/resolvedClickCommit.js
 import type * as model_resolvedClickDictionary from "../model/resolvedClickDictionary.js";
 import type * as model_scrollAnalysis from "../model/scrollAnalysis.js";
 import type * as model_scrollAnalysisStripping from "../model/scrollAnalysisStripping.js";
+import type * as model_selectionTranslationDecorations from "../model/selectionTranslationDecorations.js";
 import type * as model_sentenceStripping from "../model/sentenceStripping.js";
 import type * as model_shadows from "../model/shadows.js";
 import type * as model_sourceDirection from "../model/sourceDirection.js";
@@ -168,6 +169,7 @@ import type * as routeNotes from "../routeNotes.js";
 import type * as scrollViews from "../scrollViews.js";
 import type * as selectionTranslation from "../selectionTranslation.js";
 import type * as selectionTranslationActions from "../selectionTranslationActions.js";
+import type * as sentenceStyles from "../sentenceStyles.js";
 import type * as shadowNotes from "../shadowNotes.js";
 import type * as shadowPromotion from "../shadowPromotion.js";
 import type * as shadowPromotionActions from "../shadowPromotionActions.js";
@@ -281,6 +283,7 @@ declare const fullApi: ApiFromModules<{
   "model/resolvedClickDictionary": typeof model_resolvedClickDictionary;
   "model/scrollAnalysis": typeof model_scrollAnalysis;
   "model/scrollAnalysisStripping": typeof model_scrollAnalysisStripping;
+  "model/selectionTranslationDecorations": typeof model_selectionTranslationDecorations;
   "model/sentenceStripping": typeof model_sentenceStripping;
   "model/shadows": typeof model_shadows;
   "model/sourceDirection": typeof model_sourceDirection;
@@ -354,6 +357,7 @@ declare const fullApi: ApiFromModules<{
   scrollViews: typeof scrollViews;
   selectionTranslation: typeof selectionTranslation;
   selectionTranslationActions: typeof selectionTranslationActions;
+  sentenceStyles: typeof sentenceStyles;
   shadowNotes: typeof shadowNotes;
   shadowPromotion: typeof shadowPromotion;
   shadowPromotionActions: typeof shadowPromotionActions;

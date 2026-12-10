@@ -1,8 +1,23 @@
 import type { ContextDifficulty } from "dumgen";
 import type * as Dumrel from "dumrel/types";
 import { IconSwap, NoteTranslationList, NoteTranslationRow } from "lego";
-import { BookOpenIcon, CheckIcon, CopyIcon, LanguagesIcon } from "lucide-react";
-import { type RefObject, useLayoutEffect, useRef, useState } from "react";
+import {
+	BoldIcon,
+	BookOpenIcon,
+	CheckIcon,
+	CopyIcon,
+	ItalicIcon,
+	LanguagesIcon,
+} from "lucide-react";
+import {
+	Fragment,
+	type ReactNode,
+	type RefObject,
+	useLayoutEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 import { createPortal } from "react-dom";
 import {
 	type CapturedSelection,
@@ -10,6 +25,13 @@ import {
 	measureSelectionPlacement,
 	SELECTION_ACTION_GAP_PX,
 } from "@/views/selection-gloss-geometry";
+import { styleShortcutLabel } from "@/views/selection-gloss-prose";
+import type { TranslationAnchor } from "@/views/sentence-styles";
+import type { TextStyleKind } from "../../shared/sentence-decorations";
+import {
+	type DecoratedTranslationRun,
+	parseDecoratedTranslation,
+} from "../../shared/translation-markup";
 
 export type TranslationEntry = {
 	readonly language: Dumrel.TranslationLanguage;
@@ -45,6 +67,7 @@ export type GlossState =
 			readonly status: "Translated";
 			readonly selection: CapturedSelection;
 			readonly translations: readonly TranslationEntry[];
+			readonly anchors: readonly TranslationAnchor[];
 	  }
 	| {
 			readonly kind: "Translation";
@@ -145,7 +168,7 @@ export function useRangePlacement({
 	return placement;
 }
 
-const ACTION_PILL_FALLBACK_SIZE = { width: 196, height: 34 } as const;
+const ACTION_PILL_FALLBACK_SIZE = { width: 256, height: 34 } as const;
 const GLOSS_FALLBACK_SIZE = { width: 260, height: 48 } as const;
 
 export function SelectionActionPill({
@@ -154,14 +177,25 @@ export function SelectionActionPill({
 	reader,
 	onTranslate,
 	onContext,
+	isBold = false,
+	isItalic = false,
+	onToggleStyle,
 }: {
 	readonly selection: CapturedSelection;
 	readonly actionRef: RefObject<HTMLDivElement | null>;
 	readonly reader: RefObject<HTMLElement | null>;
 	readonly onTranslate: (selection: CapturedSelection) => void;
 	readonly onContext?: (selection: CapturedSelection) => void;
+	readonly isBold?: boolean;
+	readonly isItalic?: boolean;
+	readonly onToggleStyle?: (
+		selection: CapturedSelection,
+		style: TextStyleKind,
+	) => void;
 }) {
-	const triggeredActionRef = useRef<"translate" | "context" | null>(null);
+	const triggeredActionRef = useRef<
+		"translate" | "context" | "bold" | "italic" | null
+	>(null);
 	const placement = useRangePlacement({
 		range: selection.range,
 		ranges: selection.highlightRanges,
@@ -175,6 +209,16 @@ export function SelectionActionPill({
 
 	const pillButtonClass =
 		"relative inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs leading-none font-medium text-ink transition-[color,background-color,scale] duration-150 ease-out after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised";
+
+	const styleButtonClass = (active: boolean) =>
+		`relative inline-flex size-[1.625rem] cursor-pointer touch-manipulation items-center justify-center rounded-full transition-[color,background-color,scale] duration-150 ease-out after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.96] ${
+			active
+				? "bg-raised text-ink"
+				: "text-ink-soft [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+		}`;
+
+	const boldHint = `Bold (${styleShortcutLabel("bold")})`;
+	const italicHint = `Italic (${styleShortcutLabel("italic")})`;
 
 	return createPortal(
 		<div
@@ -256,9 +300,186 @@ export function SelectionActionPill({
 						</button>
 					</>
 				) : null}
+				{onToggleStyle ? (
+					<>
+						<span
+							aria-hidden="true"
+							className="mx-0.5 h-3.5 w-px bg-hairline"
+						/>
+						<div className="inline-flex items-center gap-0.5 pe-0.5">
+							<button
+								type="button"
+								data-slot="selection-bold-button"
+								aria-label={boldHint}
+								title={boldHint}
+								aria-pressed={isBold}
+								onPointerDown={(event) => {
+									event.preventDefault();
+									event.stopPropagation();
+									triggeredActionRef.current = "bold";
+									onToggleStyle(selection, "bold");
+								}}
+								onClick={(event) => {
+									event.stopPropagation();
+									if (triggeredActionRef.current === "bold") {
+										triggeredActionRef.current = null;
+										return;
+									}
+									onToggleStyle(selection, "bold");
+								}}
+								className={styleButtonClass(isBold)}
+							>
+								<BoldIcon
+									aria-hidden="true"
+									className="size-3.5 shrink-0 stroke-[2]"
+								/>
+							</button>
+							<button
+								type="button"
+								data-slot="selection-italic-button"
+								aria-label={italicHint}
+								title={italicHint}
+								aria-pressed={isItalic}
+								onPointerDown={(event) => {
+									event.preventDefault();
+									event.stopPropagation();
+									triggeredActionRef.current = "italic";
+									onToggleStyle(selection, "italic");
+								}}
+								onClick={(event) => {
+									event.stopPropagation();
+									if (
+										triggeredActionRef.current === "italic"
+									) {
+										triggeredActionRef.current = null;
+										return;
+									}
+									onToggleStyle(selection, "italic");
+								}}
+								className={styleButtonClass(isItalic)}
+							>
+								<ItalicIcon
+									aria-hidden="true"
+									className="size-3.5 shrink-0 stroke-[1.85]"
+								/>
+							</button>
+						</div>
+					</>
+				) : null}
 			</div>
 		</div>,
 		document.body,
+	);
+}
+
+function styledInnerContent(run: DecoratedTranslationRun): ReactNode {
+	if (run.bold && run.italic) {
+		return (
+			<strong className="font-[680] text-ink">
+				<em className="italic">{run.text}</em>
+			</strong>
+		);
+	}
+	if (run.bold) {
+		return <strong className="font-[680] text-ink">{run.text}</strong>;
+	}
+	if (run.italic) {
+		return <em className="italic">{run.text}</em>;
+	}
+	return run.text;
+}
+
+function DecoratedTranslationText({
+	translation,
+	anchorsById,
+	validAnchorIds,
+	activeAnchorId,
+	onActivateAnchor,
+	onToggleAnchor,
+}: {
+	readonly translation: string;
+	readonly anchorsById: ReadonlyMap<string, TranslationAnchor>;
+	readonly validAnchorIds: ReadonlySet<string>;
+	readonly activeAnchorId: string | null;
+	readonly onActivateAnchor: (id: string | null) => void;
+	readonly onToggleAnchor: (id: string) => void;
+}) {
+	const runs = useMemo(
+		() => parseDecoratedTranslation(translation, validAnchorIds),
+		[translation, validAnchorIds],
+	);
+
+	if (
+		runs.length === 1 &&
+		!runs[0]?.bold &&
+		!runs[0]?.italic &&
+		runs[0]?.resolvedIds.length === 0
+	) {
+		return <>{runs[0].text}</>;
+	}
+
+	return (
+		<>
+			{runs.map((run, index) => {
+				const key = `${index}-${run.resolvedIds.join(",")}-${run.bold ? "b" : ""}${run.italic ? "i" : ""}`;
+				const content = styledInnerContent(run);
+				const primaryId = run.resolvedIds[0];
+				if (!primaryId) {
+					return <Fragment key={key}>{content}</Fragment>;
+				}
+
+				const anchor = anchorsById.get(primaryId);
+				const isActive =
+					activeAnchorId !== null &&
+					run.resolvedIds.includes(activeAnchorId);
+				const previous = index > 0 ? runs[index - 1] : undefined;
+				const previousPrimaryId = previous?.resolvedIds[0];
+				const separateFromPrevious =
+					previousPrimaryId !== undefined &&
+					previousPrimaryId !== primaryId &&
+					!/^\s/.test(run.text);
+
+				return (
+					<bdi key={key}>
+						<button
+							type="button"
+							data-slot="translation-resolved-anchor"
+							data-anchor-id={primaryId}
+							data-active={isActive ? "true" : undefined}
+							aria-label={
+								anchor
+									? `Resolved word: ${anchor.lemma}`
+									: undefined
+							}
+							title={anchor ? anchor.lemma : undefined}
+							onPointerEnter={(event) => {
+								if (event.pointerType === "touch") return;
+								onActivateAnchor(primaryId);
+							}}
+							onPointerLeave={(event) => {
+								if (event.pointerType === "touch") return;
+								onActivateAnchor(null);
+							}}
+							onFocus={() => onActivateAnchor(primaryId)}
+							onBlur={() => onActivateAnchor(null)}
+							onClick={(event) => {
+								event.stopPropagation();
+								onToggleAnchor(primaryId);
+							}}
+							className={`inline appearance-none border-0 bg-transparent p-0 font-[inherit] text-[inherit] leading-[inherit] text-start text-inherit no-underline cursor-pointer touch-manipulation rounded-[3px] px-[0.06em] -mx-[0.06em] transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
+								separateFromPrevious ? "ms-[0.12em]" : ""
+							} ${
+								isActive
+									? "bg-[var(--hl-bg-active)]"
+									: "[@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--hl-bg-active)]"
+							}`}
+						>
+							{content}
+						</button>
+					</bdi>
+				);
+			})}
+		</>
 	);
 }
 
@@ -268,12 +489,18 @@ export function AnchoredGlossPopover({
 	reader,
 	copied,
 	onCopy,
+	activeAnchorId = null,
+	onActivateAnchor,
+	onToggleAnchor,
 }: {
 	readonly gloss: Extract<GlossState, { readonly kind: "Translation" }>;
 	readonly glossRef: RefObject<HTMLDivElement | null>;
 	readonly reader: RefObject<HTMLElement | null>;
 	readonly copied: boolean;
 	readonly onCopy: () => void;
+	readonly activeAnchorId?: string | null;
+	readonly onActivateAnchor?: (id: string | null) => void;
+	readonly onToggleAnchor?: (id: string) => void;
 }) {
 	const estimatedBones = gloss.selection.selectedText.length > 55 ? 2 : 1;
 	const placement = useRangePlacement({
@@ -285,6 +512,17 @@ export function AnchoredGlossPopover({
 		fallbackSize: GLOSS_FALLBACK_SIZE,
 		measureKey: gloss,
 	});
+
+	const anchors =
+		gloss.status === "Translated" ? gloss.anchors : ([] as const);
+	const anchorsById = useMemo(
+		() => new Map(anchors.map((anchor) => [anchor.id, anchor])),
+		[anchors],
+	);
+	const validAnchorIds = useMemo(
+		() => new Set(anchors.map((anchor) => anchor.id)),
+		[anchors],
+	);
 
 	return createPortal(
 		<div
@@ -344,8 +582,19 @@ export function AnchoredGlossPopover({
 								key={language}
 								language={language}
 							>
-								<span className="note-arrival block text-[0.9375rem] leading-[1.45] font-[430] text-pretty text-ink">
-									{translation}
+								<span className="note-arrival block text-[0.9375rem] leading-[1.48] font-[430] text-pretty text-ink">
+									<DecoratedTranslationText
+										translation={translation}
+										anchorsById={anchorsById}
+										validAnchorIds={validAnchorIds}
+										activeAnchorId={activeAnchorId}
+										onActivateAnchor={
+											onActivateAnchor ?? (() => {})
+										}
+										onToggleAnchor={
+											onToggleAnchor ?? (() => {})
+										}
+									/>
 								</span>
 							</NoteTranslationRow>
 						))}

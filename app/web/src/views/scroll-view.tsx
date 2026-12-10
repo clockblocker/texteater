@@ -2,7 +2,7 @@ import { convexQuery } from "@convex-dev/react-query";
 import { useAtomSet } from "@effect/atom-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMutation } from "convex/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { usePendingAction } from "@/hooks/use-pending-action";
@@ -24,6 +24,7 @@ import { ScrollPresentation, SentenceList } from "@/views/scroll-presentation";
 import { ScrollEnd, useScrollReading } from "@/views/scroll-reading";
 import { ScrollViewSkeleton } from "@/views/scroll-skeleton";
 import { SelectionTranslation } from "@/views/selection-translation";
+import { ScrollSentenceStyles } from "@/views/sentence-styles";
 import type { SentenceView } from "@/views/timed-transcript-list";
 import { useFolioActivation } from "@/views/use-folio-activation";
 import { useOccurrenceFocus } from "@/views/use-occurrence-focus";
@@ -139,7 +140,7 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 		sentences,
 	});
 	const folioActivation = useFolioActivation(
-		positioned,
+		positioned ?? undefined,
 		scrollDetail?.folios,
 		reader,
 	);
@@ -269,114 +270,126 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 			reader={reader}
 			onOpenGuide={(guideId) => follow({ kind: "Guide", guideId })}
 		>
-			<SelectionTranslation
+			<ScrollSentenceStyles
 				scrollId={scrollDetail.scrollId}
 				reader={reader}
-				onGlossOpenChange={handleGlossOpenChange}
-				onOpenGuide={(guideId) => follow({ kind: "Guide", guideId })}
 			>
-				<ScrollPresentation
-					error={error}
-					notice={notice}
-					onSegmentClick={handleSegmentSelection}
-					focus={focus.occurrence}
-					selectedSegmentKey={selection.selectedSegmentKey}
-					pendingSegmentKey={selection.pendingSegmentKey}
-					language={scrollDetail.language}
+				<SelectionTranslation
+					scrollId={scrollDetail.scrollId}
+					reader={reader}
 					sentences={sentences}
-					sceneBreaks={scrollDetail.sceneBreaks}
-					showSegmentAction={needsSegmentation}
-					isSegmenting={segmentText.isPending}
-					onSegmentText={() => void handleSegmentText()}
-					readerRef={reader}
-					sentenceElementsRef={sentenceElementsRef}
-					activePlaybackSentenceId={activePlaybackSentenceId}
-					isPlaybackPlaying={isPlaybackPlaying}
-					onSeekSentence={
-						scrollDetail.media?.kind === "youtube"
-							? (startMs) =>
-									youtubeControllerRef.current?.seekToMs(
-										startMs,
-									)
-							: undefined
+					onGlossOpenChange={handleGlossOpenChange}
+					onOpenGuide={(guideId) =>
+						follow({ kind: "Guide", guideId })
 					}
-					onSentenceLiftOpenChange={
-						scrollDetail.media?.kind === "youtube"
-							? handleSentenceLiftOpenChange
-							: undefined
-					}
-					companionMedia={
-						scrollDetail.media?.kind === "youtube" ? (
-							<YoutubePlayerDock
-								scrollId={scrollDetail.scrollId}
-								media={scrollDetail.media}
-								sentences={sentences}
-								pageTimeSpans={scrollDetail.pageTimeSpans}
-								siblingParts={scrollDetail.siblingParts}
-								activeSentenceId={activePlaybackSentenceId}
-								deckOpen={
-									dealtSelection !== null || place.covered
-								}
-								playbackHeld={
-									selection.selectedSegmentKey !== null ||
-									place.covered ||
-									sentenceLiftOpen ||
-									selectionGlossOpen
-								}
-								onActiveSentenceChange={
-									setActivePlaybackSentenceId
-								}
-								onPlayingChange={setIsPlaybackPlaying}
-								onEnsurePositionLoaded={pages?.jumpToPosition}
-								onOpenSiblingPart={handleOpenSiblingPart}
-								sentenceElementsRef={sentenceElementsRef}
-								controllerRef={youtubeControllerRef}
-							/>
-						) : null
-					}
-					leadIn={(sentence) => {
-						const folio = folioActivation.openings.get(
-							sentence.sentenceId,
-						);
-						return folio ? (
-							<FolioRequest
-								folio={folio}
-								nudged={
-									folioActivation.nudgedFolioId ===
-									folio.folioId
-								}
-								onActivate={folioActivation.onActivateFolio}
-								onAwakened={folioActivation.onFolioAwakened}
-							/>
-						) : null;
-					}}
-					isSentenceAwakened={(sentence) =>
-						folioActivation.isSentenceAwakened(sentence.sentenceId)
-					}
-					onUnprocessedSentenceTap={(sentence) =>
-						folioActivation.onUnprocessedSentenceTap(
-							sentence.sentenceId,
-						)
-					}
-					floatingFooter={
-						folioActivation.rescueFolio ? (
-							<FolioRescueChip
-								folio={folioActivation.rescueFolio}
-								onActivate={folioActivation.onActivateFolio}
-								onDismiss={folioActivation.dismissRescue}
-							/>
-						) : null
-					}
-					end={
-						pages?.hasNext ? null : (
-							<ScrollEnd
-								scrollId={scrollDetail.scrollId}
-								originalUrl={scrollDetail.originalUrl}
-							/>
-						)
-					}
-				/>
-			</SelectionTranslation>
+				>
+					<ScrollPresentation
+						error={error}
+						notice={notice}
+						onSegmentClick={handleSegmentSelection}
+						focus={focus.occurrence}
+						selectedSegmentKey={selection.selectedSegmentKey}
+						pendingSegmentKey={selection.pendingSegmentKey}
+						language={scrollDetail.language}
+						sentences={sentences}
+						sceneBreaks={scrollDetail.sceneBreaks}
+						showSegmentAction={needsSegmentation}
+						isSegmenting={segmentText.isPending}
+						onSegmentText={() => void handleSegmentText()}
+						readerRef={reader}
+						sentenceElementsRef={sentenceElementsRef}
+						activePlaybackSentenceId={activePlaybackSentenceId}
+						isPlaybackPlaying={isPlaybackPlaying}
+						onSeekSentence={
+							scrollDetail.media?.kind === "youtube"
+								? (startMs) =>
+										youtubeControllerRef.current?.seekToMs(
+											startMs,
+										)
+								: undefined
+						}
+						onSentenceLiftOpenChange={
+							scrollDetail.media?.kind === "youtube"
+								? handleSentenceLiftOpenChange
+								: undefined
+						}
+						companionMedia={
+							scrollDetail.media?.kind === "youtube" ? (
+								<YoutubePlayerDock
+									scrollId={scrollDetail.scrollId}
+									media={scrollDetail.media}
+									sentences={sentences}
+									pageTimeSpans={scrollDetail.pageTimeSpans}
+									siblingParts={scrollDetail.siblingParts}
+									activeSentenceId={activePlaybackSentenceId}
+									deckOpen={
+										dealtSelection !== null || place.covered
+									}
+									playbackHeld={
+										selection.selectedSegmentKey !== null ||
+										place.covered ||
+										sentenceLiftOpen ||
+										selectionGlossOpen
+									}
+									onActiveSentenceChange={
+										setActivePlaybackSentenceId
+									}
+									onPlayingChange={setIsPlaybackPlaying}
+									onEnsurePositionLoaded={
+										pages?.jumpToPosition
+									}
+									onOpenSiblingPart={handleOpenSiblingPart}
+									sentenceElementsRef={sentenceElementsRef}
+									controllerRef={youtubeControllerRef}
+								/>
+							) : null
+						}
+						leadIn={(sentence) => {
+							const folio = folioActivation.openings.get(
+								sentence.sentenceId,
+							);
+							return folio ? (
+								<FolioRequest
+									folio={folio}
+									nudged={
+										folioActivation.nudgedFolioId ===
+										folio.folioId
+									}
+									onActivate={folioActivation.onActivateFolio}
+									onAwakened={folioActivation.onFolioAwakened}
+								/>
+							) : null;
+						}}
+						isSentenceAwakened={(sentence) =>
+							folioActivation.isSentenceAwakened(
+								sentence.sentenceId,
+							)
+						}
+						onUnprocessedSentenceTap={(sentence) =>
+							folioActivation.onUnprocessedSentenceTap(
+								sentence.sentenceId,
+							)
+						}
+						floatingFooter={
+							folioActivation.rescueFolio ? (
+								<FolioRescueChip
+									folio={folioActivation.rescueFolio}
+									onActivate={folioActivation.onActivateFolio}
+									onDismiss={folioActivation.dismissRescue}
+								/>
+							) : null
+						}
+						end={
+							pages?.hasNext ? null : (
+								<ScrollEnd
+									scrollId={scrollDetail.scrollId}
+									originalUrl={scrollDetail.originalUrl}
+								/>
+							)
+						}
+					/>
+				</SelectionTranslation>
+			</ScrollSentenceStyles>
 		</PronounExplainer>
 	);
 }

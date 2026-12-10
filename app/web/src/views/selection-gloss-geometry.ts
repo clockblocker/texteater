@@ -1,4 +1,22 @@
 import { type Box, lineBoxes } from "@/views/pen-strokes";
+import {
+	escapeAttrValue,
+	isEditableTarget,
+	proseTextOf,
+	resolveProsePoint,
+	textOffsetWithin,
+} from "@/views/selection-gloss-prose";
+
+export { isTranslateSelectionShortcut } from "@/views/selection-gloss-prose";
+
+/** One Sentence's UTF-16 slice covered by a captured reader selection. */
+type CapturedSentenceSlice = {
+	readonly sentenceId: string;
+	readonly startOffset: number;
+	readonly endOffset: number;
+	readonly text: string;
+	readonly language?: string;
+};
 
 export type CapturedSelection = {
 	readonly range: Range;
@@ -10,6 +28,8 @@ export type CapturedSelection = {
 	readonly endOffset: number;
 	readonly selectedText: string;
 	readonly dir: "ltr" | "rtl";
+	/** Ordered per-Sentence UTF-16 slices covered by this selection (for styling & cache keys). */
+	readonly sentenceSlices: readonly CapturedSentenceSlice[];
 };
 
 export type GlossPlacement = {
@@ -18,27 +38,6 @@ export type GlossPlacement = {
 	readonly placement: "below" | "above";
 	readonly caretLeft: number;
 };
-
-const EDITABLE_SELECTOR =
-	"input, textarea, select, [contenteditable=''], [contenteditable='true'], [contenteditable='plaintext-only']";
-
-function isEditableTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof Element)) return false;
-	return target.closest(EDITABLE_SELECTOR) !== null;
-}
-
-/**
- * Whether `event` is the Opt+T / Alt+T selection translation shortcut.
- * Uses `event.code === "KeyT"` because macOS Option+T produces `"†"` (or a
- * layout-specific character) in `event.key`.
- */
-export function isTranslateSelectionShortcut(event: KeyboardEvent): boolean {
-	if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey)
-		return false;
-	if (event.code !== "KeyT") return false;
-	if (isEditableTarget(event.target)) return false;
-	return true;
-}
 
 function elementOf(node: Node | null): Element | null {
 	if (!node) return null;
@@ -60,27 +59,43 @@ function sentenceElementsInRange(
 }
 
 /**
- * Character offset of `(node, offset)` from the start of `sentenceEl`'s text
- * content. Falls back cleanly to `0` / `length` when the range boundary sits
- * outside the sentence element (e.g. whitespace between inline sentences).
+ * Restores a browser text selection across `[data-sentence]` elements using
+ * exact prose UTF-16 offsets, keeping selection rock-solid after `Cmd+B` / `Cmd+I`
+ * splits text nodes into `<strong>` / `<em>`.
  */
-function textOffsetWithin(
-	sentenceEl: HTMLElement,
-	node: Node,
-	offset: number,
-	fallback: "start" | "end",
-): number {
-	const fullLength = (sentenceEl.textContent ?? "").length;
-	if (!sentenceEl.contains(node)) {
-		return fallback === "start" ? 0 : fullLength;
-	}
+export function restoreReaderSelection(
+	root: HTMLElement,
+	startSentenceId: string,
+	startOffset: number,
+	endSentenceId: string,
+	endOffset: number,
+): CapturedSelection | null {
+	const startEl = root.querySelector<HTMLElement>(
+		`[data-sentence="${escapeAttrValue(startSentenceId)}"]`,
+	);
+	const endEl =
+		startSentenceId === endSentenceId
+			? startEl
+			: root.querySelector<HTMLElement>(
+					`[data-sentence="${escapeAttrValue(endSentenceId)}"]`,
+				);
+	if (!startEl || !endEl) return null;
+
+	const startPoint = resolveProsePoint(startEl, startOffset, true);
+	const endPoint = resolveProsePoint(endEl, endOffset, false);
+	if (!startPoint || !endPoint) return null;
+
 	try {
-		const prefix = document.createRange();
-		prefix.setStart(sentenceEl, 0);
-		prefix.setEnd(node, offset);
-		return prefix.toString().length;
+		const range = document.createRange();
+		range.setStart(startPoint.node, startPoint.offset);
+		range.setEnd(endPoint.node, endPoint.offset);
+		const selection = window.getSelection();
+		if (!selection) return null;
+		selection.removeAllRanges();
+		selection.addRange(range);
+		return captureReaderSelection(root);
 	} catch {
-		return fallback === "start" ? 0 : fullLength;
+		return null;
 	}
 }
 
@@ -111,41 +126,47 @@ function proseRangesForSelection(
 	range: Range,
 	startSentenceEl: HTMLElement,
 	endSentenceEl: HTMLElement,
-): readonly Range[] {
+): {
+	readonly highlightRanges: readonly Range[];
+	readonly intersectedSentences: readonly HTMLElement[];
+} {
 	if (startSentenceEl === endSentenceEl) {
 		const clamped = clampRangeToSentence(startSentenceEl, range);
-		return clamped ? [clamped] : [range.cloneRange()];
+		return {
+			highlightRanges: clamped ? [clamped] : [range.cloneRange()],
+			intersectedSentences: [startSentenceEl],
+		};
 	}
 	const intersected = sentenceElementsInRange(root, range);
 	const clamped: Range[] = [];
+	const activeSentences: HTMLElement[] = [];
 	for (const sentenceEl of intersected) {
 		const sub = clampRangeToSentence(sentenceEl, range);
-		if (sub) clamped.push(sub);
+		if (sub) {
+			clamped.push(sub);
+			activeSentences.push(sentenceEl);
+		}
 	}
-	return clamped.length > 0 ? clamped : [range.cloneRange()];
+	return {
+		highlightRanges: clamped.length > 0 ? clamped : [range.cloneRange()],
+		intersectedSentences:
+			activeSentences.length > 0
+				? activeSentences
+				: [startSentenceEl, endSentenceEl],
+	};
 }
 
-/**
- * Captures the current non-collapsed text selection inside `root` along with
- * its enclosing `[data-sentence]` IDs and exact UTF-16 character offsets.
- */
-export function captureReaderSelection(
+function resolveSentenceEndpoints(
 	root: HTMLElement,
-): CapturedSelection | null {
-	const selection = window.getSelection();
-	if (!selection || selection.rangeCount === 0 || selection.isCollapsed)
-		return null;
-	const rawSelectedText = selection.toString().trim();
-	if (rawSelectedText.length === 0) return null;
-
-	const range = selection.getRangeAt(0);
-	const startElement = elementOf(range.startContainer);
-	const endElement = elementOf(range.endContainer);
-	if (!startElement || !endElement) return null;
-	if (!root.contains(startElement) || !root.contains(endElement)) return null;
-	if (isEditableTarget(startElement) || isEditableTarget(endElement))
-		return null;
-
+	range: Range,
+	startElement: Element,
+	endElement: Element,
+): {
+	readonly startSentenceEl: HTMLElement;
+	readonly endSentenceEl: HTMLElement;
+	readonly startSentenceId: string;
+	readonly endSentenceId: string;
+} | null {
 	const directStart = startElement.closest<HTMLElement>("[data-sentence]");
 	const directEnd = endElement.closest<HTMLElement>("[data-sentence]");
 
@@ -168,33 +189,127 @@ export function captureReaderSelection(
 		!endSentenceEl ||
 		!startSentenceId ||
 		!endSentenceId
-	)
+	) {
+		return null;
+	}
+	return { startSentenceEl, endSentenceEl, startSentenceId, endSentenceId };
+}
+
+function collectSentenceSlices(
+	intersectedSentences: readonly HTMLElement[],
+	startSentenceEl: HTMLElement,
+	endSentenceEl: HTMLElement,
+	range: Range,
+): {
+	readonly sentenceSlices: CapturedSentenceSlice[];
+	readonly proseText: string;
+} {
+	const sentenceSlices: CapturedSentenceSlice[] = [];
+	const selectedParts: string[] = [];
+
+	for (const sentenceEl of intersectedSentences) {
+		const sentenceId = sentenceEl.dataset.sentence;
+		if (!sentenceId) continue;
+		const fullText = proseTextOf(sentenceEl);
+		const sliceStart =
+			sentenceEl === startSentenceEl
+				? textOffsetWithin(
+						sentenceEl,
+						range.startContainer,
+						range.startOffset,
+						"start",
+					)
+				: 0;
+		const sliceEnd =
+			sentenceEl === endSentenceEl
+				? textOffsetWithin(
+						sentenceEl,
+						range.endContainer,
+						range.endOffset,
+						"end",
+					)
+				: fullText.length;
+		if (sliceEnd <= sliceStart) continue;
+		const lang = sentenceEl.getAttribute("lang") || undefined;
+		sentenceSlices.push({
+			sentenceId,
+			startOffset: sliceStart,
+			endOffset: sliceEnd,
+			text: fullText,
+			...(lang ? { language: lang } : {}),
+		});
+		const part = fullText.slice(sliceStart, sliceEnd).trim();
+		if (part.length > 0) selectedParts.push(part);
+	}
+	return { sentenceSlices, proseText: selectedParts.join(" ") };
+}
+
+/**
+ * Captures the current non-collapsed text selection inside `root` along with
+ * its enclosing `[data-sentence]` IDs, per-sentence prose slices, and exact
+ * badge-immune UTF-16 character offsets.
+ */
+export function captureReaderSelection(
+	root: HTMLElement,
+): CapturedSelection | null {
+	const selection = window.getSelection();
+	if (!selection || selection.rangeCount === 0 || selection.isCollapsed)
+		return null;
+	const rawSelectedText = selection.toString().trim();
+	if (rawSelectedText.length === 0) return null;
+
+	const range = selection.getRangeAt(0);
+	const startElement = elementOf(range.startContainer);
+	const endElement = elementOf(range.endContainer);
+	if (!startElement || !endElement) return null;
+	if (!root.contains(startElement) || !root.contains(endElement)) return null;
+	if (isEditableTarget(startElement) || isEditableTarget(endElement))
 		return null;
 
-	const highlightRanges = proseRangesForSelection(
+	const endpoints = resolveSentenceEndpoints(
+		root,
+		range,
+		startElement,
+		endElement,
+	);
+	if (!endpoints) return null;
+	const { startSentenceEl, endSentenceEl, startSentenceId, endSentenceId } =
+		endpoints;
+
+	const { highlightRanges, intersectedSentences } = proseRangesForSelection(
 		root,
 		range,
 		startSentenceEl,
 		endSentenceEl,
 	);
-	const proseText = highlightRanges
-		.map((sub) => sub.toString().trim())
-		.filter((part) => part.length > 0)
-		.join(" ");
-	const selectedText = proseText.length > 0 ? proseText : rawSelectedText;
-
-	const startOffset = textOffsetWithin(
+	const { sentenceSlices, proseText } = collectSentenceSlices(
+		intersectedSentences,
 		startSentenceEl,
-		range.startContainer,
-		range.startOffset,
-		"start",
-	);
-	const endOffset = textOffsetWithin(
 		endSentenceEl,
-		range.endContainer,
-		range.endOffset,
-		"end",
+		range,
 	);
+
+	const selectedText = proseText.length > 0 ? proseText : rawSelectedText;
+	if (selectedText.trim().length === 0) return null;
+
+	const firstSlice = sentenceSlices[0];
+	const lastSlice = sentenceSlices[sentenceSlices.length - 1];
+	const startOffset =
+		firstSlice?.startOffset ??
+		textOffsetWithin(
+			startSentenceEl,
+			range.startContainer,
+			range.startOffset,
+			"start",
+		);
+	const endOffset =
+		lastSlice?.endOffset ??
+		textOffsetWithin(
+			endSentenceEl,
+			range.endContainer,
+			range.endOffset,
+			"end",
+		);
 
 	const dir =
 		getComputedStyle(startSentenceEl).direction === "rtl" ? "rtl" : "ltr";
@@ -202,12 +317,47 @@ export function captureReaderSelection(
 	return {
 		range: range.cloneRange(),
 		highlightRanges,
-		startSentenceId,
-		endSentenceId,
+		startSentenceId: firstSlice?.sentenceId ?? startSentenceId,
+		endSentenceId: lastSlice?.sentenceId ?? endSentenceId,
 		startOffset,
 		endOffset,
 		selectedText,
 		dir,
+		sentenceSlices,
+	};
+}
+
+/** Captures a whole `[data-sentence]` element as a `CapturedSelection`. */
+export function captureSentenceElement(
+	sentenceEl: HTMLElement,
+): CapturedSelection | null {
+	const sentenceId = sentenceEl.dataset.sentence;
+	const fullText = proseTextOf(sentenceEl);
+	const selectedText = fullText.trim();
+	if (!sentenceId || selectedText.length === 0) return null;
+	const range = document.createRange();
+	range.selectNodeContents(sentenceEl);
+	const dir =
+		getComputedStyle(sentenceEl).direction === "rtl" ? "rtl" : "ltr";
+	const lang = sentenceEl.getAttribute("lang") || undefined;
+	return {
+		range,
+		highlightRanges: [range],
+		startSentenceId: sentenceId,
+		endSentenceId: sentenceId,
+		startOffset: 0,
+		endOffset: fullText.length,
+		selectedText,
+		dir,
+		sentenceSlices: [
+			{
+				sentenceId,
+				startOffset: 0,
+				endOffset: fullText.length,
+				text: fullText,
+				...(lang ? { language: lang } : {}),
+			},
+		],
 	};
 }
 

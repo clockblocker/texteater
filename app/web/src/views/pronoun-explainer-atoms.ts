@@ -90,11 +90,31 @@ export const explainerHeldAtom = Atom.make((get): boolean => {
 		if (!next) get.set(pinnedPronounAtom, null);
 		get.setSelf(next);
 	};
+	const hasActiveTextSelection = () => {
+		const selection = window.getSelection?.();
+		return Boolean(
+			selection &&
+				!selection.isCollapsed &&
+				selection.toString().trim().length > 0,
+		);
+	};
 	const onKey = (event: KeyboardEvent) => {
-		if (event.key === key) hold(event.type === "keydown");
+		if (event.key === key) {
+			if (event.type === "keydown" && hasActiveTextSelection()) {
+				hold(false);
+				return;
+			}
+			hold(event.type === "keydown");
+			return;
+		}
+		// Any chord key pressed while holding Cmd/Ctrl (e.g. Cmd+B, Cmd+I, Cmd+C)
+		// exits explainer mode immediately so formatting/copy shortcuts never flash it.
+		if (event.type === "keydown" && held) {
+			hold(false);
+		}
 	};
 	const onPointer = (event: PointerEvent) =>
-		hold(holdsExplainerModifier(event));
+		hold(holdsExplainerModifier(event) && !hasActiveTextSelection());
 	const letGo = () => hold(false);
 	const onVisibility = () => {
 		if (document.visibilityState === "hidden") letGo();

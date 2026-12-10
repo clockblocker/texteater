@@ -562,4 +562,18 @@ export const visitorOwnedRows: Record<
 				lastSeenAt: 1,
 			}),
 		]),
+	visitorSentenceStyles: async (t, visitorId, _reading, sentenceId) =>
+		t.run(async (ctx) => {
+			const sentence = await ctx.db.get(sentenceId);
+			if (!sentence) throw new Error("The seeded Sentence is gone.");
+			return [
+				await ctx.db.insert("visitorSentenceStyles", {
+					visitorId,
+					scrollId: sentence.scrollId,
+					sentenceId,
+					spans: [{ start: 0, end: 4, style: "bold" }],
+					updatedAt: 1,
+				}),
+			];
+		}),
 };

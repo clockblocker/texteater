@@ -1,6 +1,13 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { ReaderPlainSegment, ReaderSegment } from "lego";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+	type PointerEvent,
+	type ReactNode,
+	useEffect,
+	useMemo,
+	useRef,
+	useState,
+} from "react";
 
 import { segmentKey } from "@/hooks/use-segment-selection";
 import {
@@ -33,6 +40,11 @@ import {
 	segmentInteraction,
 	segmentTone,
 } from "@/views/reader-sentence-segments";
+import {
+	groupPunctuationRuns,
+	renderStyledSegmentText,
+} from "@/views/reader-sentence-text";
+import { useScrollSentenceStyles } from "@/views/sentence-styles";
 import {
 	isPlainSentence,
 	type ScrollLanguage,
@@ -70,80 +82,8 @@ export type ReaderSentenceData = {
  * unit under the pointer turns bold with a "?" on the chunk hovered, a
  * click asks what it refers to, and no other word previews or selects.
  */
-const WHITESPACE_ONLY = /^\s+$/u;
-const PUNCTUATION_ONLY = /^[\p{P}\p{S}]+$/u;
-const MAX_GLUED_RUN_CHARS = 32;
-const MAX_ALWAYS_GLUED_PUNCT_CHARS = 4;
 /** Keeps `pressed` active across the pointerup -> click gap, clearing cleanly if no click follows. */
 const PRESS_RELEASE_GRACE_MS = 80;
-
-function isWhitespaceRun(run: readonly SentenceSegmentView[]): boolean {
-	return (
-		run.length === 1 &&
-		(run[0]?.kind === "Whitespace" ||
-			WHITESPACE_ONLY.test(run[0]?.text ?? ""))
-	);
-}
-
-function isPunctuationRun(run: readonly SentenceSegmentView[]): boolean {
-	return (
-		run.length === 1 &&
-		run[0]?.kind !== "ResolvableText" &&
-		PUNCTUATION_ONLY.test(run[0]?.text ?? "")
-	);
-}
-
-function runCharLength(run: readonly SentenceSegmentView[]): number {
-	return run.reduce((sum, seg) => sum + seg.text.length, 0);
-}
-
-/**
- * Keeps punctuation glued to its adjacent word (`„Nun,`, `totschlagen,`, `Packan?“`)
- * so `<button>` inline-block boundaries never strand a comma or quote on a new line.
- */
-function groupPunctuationRuns(
-	runs: readonly SentenceSegmentView[][],
-): SentenceSegmentView[][] {
-	const groups: SentenceSegmentView[][] = [];
-	let pendingOpening = false;
-	for (const run of runs) {
-		if (isWhitespaceRun(run)) {
-			groups.push(run);
-			pendingOpening = false;
-			continue;
-		}
-		if (isPunctuationRun(run)) {
-			const previous = groups.at(-1);
-			const punctLen = runCharLength(run);
-			if (
-				previous &&
-				!isWhitespaceRun(previous) &&
-				(punctLen <= MAX_ALWAYS_GLUED_PUNCT_CHARS ||
-					runCharLength(previous) + punctLen <= MAX_GLUED_RUN_CHARS)
-			) {
-				previous.push(...run);
-			} else {
-				groups.push([...run]);
-				pendingOpening = true;
-			}
-			continue;
-		}
-		const previous = groups.at(-1);
-		if (
-			pendingOpening &&
-			previous &&
-			(runCharLength(previous) <= MAX_ALWAYS_GLUED_PUNCT_CHARS ||
-				runCharLength(previous) + runCharLength(run) <=
-					MAX_GLUED_RUN_CHARS)
-		) {
-			previous.push(...run);
-		} else {
-			groups.push([...run]);
-		}
-		pendingOpening = false;
-	}
-	return groups;
-}
 
 export function ReaderSentence<S extends ReaderSentenceData>({
 	sentence,
@@ -255,6 +195,32 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		? groups.get(pendingSegment.index)
 		: undefined;
 
+	const sentenceStylesHost = useScrollSentenceStyles();
+	const sentenceStyleSpans =
+		sentenceStylesHost?.stylesForSentence(sentence.sentenceId) ?? [];
+	const activeTranslationAnchor =
+		sentenceStylesHost?.activeAnchor?.sentenceId === sentence.sentenceId
+			? sentenceStylesHost.activeAnchor
+			: null;
+	const openSentenceAnchors = useMemo(() => {
+		if (!sentenceStylesHost || sentenceStylesHost.openAnchors.length === 0)
+			return null;
+		const matching = sentenceStylesHost.openAnchors.filter(
+			(anchor) => anchor.sentenceId === sentence.sentenceId,
+		);
+		return matching.length > 0 ? matching : null;
+	}, [sentence.sentenceId, sentenceStylesHost]);
+
+	const segmentStartOffsets = useMemo(() => {
+		const offsets = new Map<number, number>();
+		let cursor = 0;
+		for (const seg of sentence.segments) {
+			offsets.set(seg.index, cursor);
+			cursor += seg.text.length;
+		}
+		return offsets;
+	}, [sentence.segments]);
+
 	const sentenceLang =
 		sentence.language && sentence.language !== "other"
 			? sentence.language
@@ -287,7 +253,13 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			title={notSegmented ? "Not segmented" : undefined}
 		>
 			{sentence.segments.length === 0 ? (
-				<span>{sentence.stitchedText}</span>
+				<span>
+					{renderStyledSegmentText(
+						sentence.stitchedText,
+						0,
+						sentenceStyleSpans,
+					)}
+				</span>
 			) : (
 				runs.map(renderRun)
 			)}
@@ -334,6 +306,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 	}
 
 	function renderPlainSegment(segment: SentenceSegmentView) {
+		const startOffset = segmentStartOffsets.get(segment.index) ?? 0;
 		if (segment.kind === "Whitespace" && isBetweenUnits(segment.index)) {
 			return (
 				<ReaderPlainSegment
@@ -346,15 +319,95 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		}
 		return (
 			<ReaderPlainSegment key={segment.index}>
-				{segment.text}
+				{renderStyledSegmentText(
+					segment.text,
+					startOffset,
+					sentenceStyleSpans,
+				)}
 			</ReaderPlainSegment>
 		);
 	}
 
-	function renderSegment(segment: SentenceSegmentView) {
-		if (segment.kind !== "ResolvableText") {
-			return renderPlainSegment(segment);
+	function handleSegmentPointerEnter(
+		event: PointerEvent<HTMLButtonElement>,
+		segmentIndex: number,
+		target: ExplainerTarget | null,
+		anchorId: string | undefined,
+	) {
+		if (event.pointerType === "touch") return;
+		setHoveredIndex(segmentIndex);
+		if (target) setHoveredPronoun(target);
+		if (anchorId) sentenceStylesHost?.setActiveAnchorId(anchorId);
+	}
+
+	function handleSegmentPointerLeave(
+		event: PointerEvent<HTMLButtonElement>,
+		target: ExplainerTarget | null,
+		anchorId: string | undefined,
+	) {
+		if (event.pointerType === "touch") return;
+		setHoveredIndex(null);
+		if (pressOriginRef.current?.pointerId === event.pointerId) {
+			cancelPressed();
 		}
+		if (target) setHoveredPronoun(null);
+		if (anchorId && sentenceStylesHost?.activeAnchorId === anchorId) {
+			sentenceStylesHost.setActiveAnchorId(null);
+		}
+	}
+
+	function handleSegmentPointerDown(
+		event: PointerEvent<HTMLButtonElement>,
+		segmentIndex: number,
+		isDisabled: boolean,
+		longPressTrigger: (() => void) | null,
+	) {
+		if (event.button === 0 && !isDisabled) {
+			clearPressReleaseTimer();
+			pressOriginRef.current = {
+				pointerId: event.pointerId,
+				x: event.clientX,
+				y: event.clientY,
+			};
+			setPressedIndex(segmentIndex);
+		}
+		longPress.onPointerDown(event, segmentIndex, longPressTrigger);
+	}
+
+	function handleSegmentPointerMove(event: PointerEvent<HTMLButtonElement>) {
+		const origin = pressOriginRef.current;
+		if (
+			origin &&
+			origin.pointerId === event.pointerId &&
+			Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 4
+		) {
+			cancelPressed();
+		}
+		longPress.onPointerMove(event);
+	}
+
+	function handleSegmentPointerUp(event: PointerEvent<HTMLButtonElement>) {
+		if (pressOriginRef.current?.pointerId === event.pointerId) {
+			pressOriginRef.current = null;
+			clearPressReleaseTimer();
+			pressReleaseTimerRef.current = setTimeout(() => {
+				pressReleaseTimerRef.current = null;
+				setPressedIndex(null);
+			}, PRESS_RELEASE_GRACE_MS);
+		}
+		longPress.onPointerEnd(event);
+	}
+
+	function handleSegmentPointerCancel(
+		event: PointerEvent<HTMLButtonElement>,
+	) {
+		if (pressOriginRef.current?.pointerId === event.pointerId) {
+			cancelPressed();
+		}
+		longPress.onPointerEnd(event);
+	}
+
+	function describeResolvableSegment(segment: SentenceSegmentView) {
 		const isPreviewed = previewGroup?.includes(segment.index) ?? false;
 		const isPressed = pressedGroup?.includes(segment.index) ?? false;
 		const isPending = pendingGroup?.includes(segment.index) ?? false;
@@ -363,6 +416,13 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		const isSelected =
 			focusMemberIndices.includes(segment.index) ||
 			(selectedGroup?.includes(segment.index) ?? false);
+		const isAnchorHighlighted =
+			activeTranslationAnchor?.memberSegmentIndices.includes(
+				segment.index,
+			) ?? false;
+		const matchingAnchorId = openSentenceAnchors?.find((anchor) =>
+			anchor.memberSegmentIndices.includes(segment.index),
+		)?.id;
 		const displayState = displayStateForSegment(
 			segment,
 			isPreviewed,
@@ -377,7 +437,6 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			stickyPronoun,
 			segmentIndex: segment.index,
 		});
-		const isFamiliar = segment.familiar === true && !segment.encountered;
 		const isDisabled = isSegmentDisabled(
 			segment,
 			plain,
@@ -388,11 +447,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 			explainer && target && !isDisabled && !explaining
 				? () => explainer.explain(target, { sticky: true })
 				: null;
-		const visibleGender =
-			segment.encountered || segment.familiar
-				? segment.gender
-				: undefined;
-		const segmentClass = combinedSegmentClass(
+		const baseSegmentClass = combinedSegmentClass(
 			explainerSegmentClass(explaining, target, explained),
 			underlineIdle &&
 				!plain &&
@@ -401,108 +456,117 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 				!isSelected &&
 				displayState === undefined,
 		);
+		const anchorHighlightClass = isAnchorHighlighted
+			? "bg-[var(--hl-bg-active)] shadow-[0_0_0_2px_var(--hl-bg-active)]"
+			: undefined;
+		const segmentClass =
+			[baseSegmentClass, anchorHighlightClass]
+				.filter(Boolean)
+				.join(" ") || undefined;
+
+		return {
+			isPressed,
+			isPending,
+			isSelected,
+			isAnchorHighlighted,
+			matchingAnchorId,
+			displayState,
+			target,
+			badgeTarget,
+			isFamiliar: segment.familiar === true && !segment.encountered,
+			isDisabled,
+			longPressTrigger,
+			visibleGender:
+				segment.encountered || segment.familiar
+					? segment.gender
+					: undefined,
+			segmentClass,
+		};
+	}
+
+	function renderSegment(segment: SentenceSegmentView) {
+		if (segment.kind !== "ResolvableText") {
+			return renderPlainSegment(segment);
+		}
+		const startOffset = segmentStartOffsets.get(segment.index) ?? 0;
+		const view = describeResolvableSegment(segment);
 
 		return (
 			<ReaderSegment
 				key={segment.index}
-				data-state={displayState}
-				data-pending={isPending ? "true" : undefined}
-				pending={isPending}
-				tone={segmentTone(displayState, segment)}
-				gender={visibleGender}
-				familiar={isFamiliar}
+				data-state={view.displayState}
+				data-pending={view.isPending ? "true" : undefined}
+				data-translation-anchor={
+					view.isAnchorHighlighted ? "active" : undefined
+				}
+				pending={view.isPending}
+				tone={segmentTone(view.displayState, segment)}
+				gender={view.visibleGender}
+				familiar={view.isFamiliar}
 				interaction={segmentInteraction(
-					displayState,
-					isPressed,
-					isSelected,
+					view.displayState,
+					view.isPressed,
+					view.isSelected,
 				)}
 				data-segment={segment.index}
-				data-pronoun-explainer={longPressTrigger ? "true" : undefined}
+				data-pronoun-explainer={
+					view.longPressTrigger ? "true" : undefined
+				}
 				data-segment-group={segmentGroupAttr(
 					notSegmented,
 					groups,
 					segment.index,
 				)}
-				className={segmentClass}
-				disabled={isDisabled}
-				aria-pressed={isSelected}
+				className={view.segmentClass}
+				disabled={view.isDisabled}
+				aria-pressed={view.isSelected}
 				aria-label={segmentAccessibleLabel(segment, notSegmented)}
 				onBlur={() => setFocusedIndex(null)}
 				onFocus={() => setFocusedIndex(segment.index)}
-				onPointerEnter={(event) => {
-					if (event.pointerType === "touch") return;
-					setHoveredIndex(segment.index);
-					if (target) setHoveredPronoun(target);
-				}}
-				onPointerLeave={(event) => {
-					if (event.pointerType === "touch") return;
-					setHoveredIndex(null);
-					if (pressOriginRef.current?.pointerId === event.pointerId) {
-						cancelPressed();
-					}
-					if (target) setHoveredPronoun(null);
-				}}
-				onPointerDown={(event) => {
-					if (event.button === 0 && !isDisabled) {
-						clearPressReleaseTimer();
-						pressOriginRef.current = {
-							pointerId: event.pointerId,
-							x: event.clientX,
-							y: event.clientY,
-						};
-						setPressedIndex(segment.index);
-					}
-					longPress.onPointerDown(
+				onPointerEnter={(event) =>
+					handleSegmentPointerEnter(
 						event,
 						segment.index,
-						longPressTrigger,
-					);
-				}}
-				onPointerMove={(event) => {
-					const origin = pressOriginRef.current;
-					if (
-						origin &&
-						origin.pointerId === event.pointerId &&
-						Math.hypot(
-							event.clientX - origin.x,
-							event.clientY - origin.y,
-						) > 4
-					) {
-						cancelPressed();
-					}
-					longPress.onPointerMove(event);
-				}}
-				onPointerUp={(event) => {
-					if (pressOriginRef.current?.pointerId === event.pointerId) {
-						pressOriginRef.current = null;
-						clearPressReleaseTimer();
-						pressReleaseTimerRef.current = setTimeout(() => {
-							pressReleaseTimerRef.current = null;
-							setPressedIndex(null);
-						}, PRESS_RELEASE_GRACE_MS);
-					}
-					longPress.onPointerEnd(event);
-				}}
-				onPointerCancel={(event) => {
-					if (pressOriginRef.current?.pointerId === event.pointerId) {
-						cancelPressed();
-					}
-					longPress.onPointerEnd(event);
-				}}
+						view.target,
+						view.matchingAnchorId,
+					)
+				}
+				onPointerLeave={(event) =>
+					handleSegmentPointerLeave(
+						event,
+						view.target,
+						view.matchingAnchorId,
+					)
+				}
+				onPointerDown={(event) =>
+					handleSegmentPointerDown(
+						event,
+						segment.index,
+						view.isDisabled,
+						view.longPressTrigger,
+					)
+				}
+				onPointerMove={handleSegmentPointerMove}
+				onPointerUp={handleSegmentPointerUp}
+				onPointerCancel={handleSegmentPointerCancel}
 				onContextMenu={(event) =>
 					longPress.onContextMenu(event, segment.index)
 				}
 				onKeyDown={() => longPress.clearSuppressedClick(segment.index)}
 				onClick={(event) =>
-					handleSegmentClick(event, segment.index, target)
+					handleSegmentClick(event, segment.index, view.target)
 				}
 			>
-				{segment.text}
-				{badgeTarget && explainer ? (
+				{renderStyledSegmentText(
+					segment.text,
+					startOffset,
+					sentenceStyleSpans,
+				)}
+				{view.badgeTarget && explainer ? (
 					<ExplainerBadge
 						status={explainer.statusOf(
-							badgeTarget.sentenceId,
-							badgeTarget.pronoun,
+							view.badgeTarget.sentenceId,
+							view.badgeTarget.pronoun,
 						)}
 					/>
 				) : null}

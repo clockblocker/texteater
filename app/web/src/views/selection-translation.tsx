@@ -20,7 +20,7 @@ import { AnchoredContextPopover } from "@/views/selection-context-popover";
 import {
 	type CapturedSelection,
 	captureReaderSelection,
-	isTranslateSelectionShortcut,
+	captureSentenceElement,
 	selectionSpanKey,
 } from "@/views/selection-gloss-geometry";
 import {
@@ -28,87 +28,29 @@ import {
 	type ContextEntry,
 	type GlossState,
 	SelectionActionPill,
-	type TranslationEntry,
 } from "@/views/selection-gloss-popovers";
+import {
+	contextCacheKeyOf,
+	resolvedDigestFor,
+	type SentenceResolutionSnapshot,
+	sessionContextCache,
+	sessionTranslationCache,
+	translationCacheKeyOf,
+	useSelectionGlossListeners,
+	writeCache,
+} from "@/views/selection-translation-cache";
+import {
+	type TranslationAnchor,
+	useScrollSentenceStyles,
+} from "@/views/sentence-styles";
 import { api } from "../../convex/_generated/api";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../../shared/knowledge-preferences";
+import type { TextStyleKind } from "../../shared/sentence-decorations";
+import { stripTranslationMarkup } from "../../shared/translation-markup";
 
-const HIGHLIGHT_NAME = "tf-selection-gloss";
-const MAX_CACHE_ENTRIES = 200;
+export { clearSelectionTranslationCache } from "@/views/selection-translation-cache";
+
 const COPY_FEEDBACK_MS = 1200;
-
-/** Session-scoped cache so re-translating the same span in the same reading session is instant. */
-const sessionTranslationCache = new Map<string, readonly TranslationEntry[]>();
-/** Session-scoped cache so re-opening passage context for the same span & language is instant. */
-const sessionContextCache = new Map<string, ContextEntry>();
-
-function translationCacheKeyOf(
-	selection: CapturedSelection,
-	languages: readonly Dumrel.TranslationLanguage[],
-): string {
-	return `${selectionSpanKey(selection)}:${languages.join(",")}`;
-}
-
-function contextCacheKeyOf(
-	selection: CapturedSelection,
-	language: Dumrel.TranslationLanguage,
-): string {
-	return `${selectionSpanKey(selection)}:${language}`;
-}
-
-function writeCache<V>(cache: Map<string, V>, key: string, value: V): void {
-	if (cache.size >= MAX_CACHE_ENTRIES) {
-		const oldest = cache.keys().next().value;
-		if (oldest !== undefined) cache.delete(oldest);
-	}
-	cache.set(key, value);
-}
-
-/** Clears the in-memory session translation and context caches (used in tests). */
-export function clearSelectionTranslationCache(): void {
-	sessionTranslationCache.clear();
-	sessionContextCache.clear();
-}
-
-function syncPinnedHighlight(ranges: readonly Range[] | null): void {
-	if (
-		typeof CSS === "undefined" ||
-		!("highlights" in CSS) ||
-		typeof Highlight === "undefined"
-	)
-		return;
-	if (!ranges || ranges.length === 0) {
-		CSS.highlights.delete(HIGHLIGHT_NAME);
-		return;
-	}
-	try {
-		CSS.highlights.set(HIGHLIGHT_NAME, new Highlight(...ranges));
-	} catch {
-		CSS.highlights.delete(HIGHLIGHT_NAME);
-	}
-}
-
-function captureSentenceElement(
-	sentenceEl: HTMLElement,
-): CapturedSelection | null {
-	const sentenceId = sentenceEl.dataset.sentence;
-	const selectedText = (sentenceEl.textContent ?? "").trim();
-	if (!sentenceId || selectedText.length === 0) return null;
-	const range = document.createRange();
-	range.selectNodeContents(sentenceEl);
-	const dir =
-		getComputedStyle(sentenceEl).direction === "rtl" ? "rtl" : "ltr";
-	return {
-		range,
-		highlightRanges: [range],
-		startSentenceId: sentenceId,
-		endSentenceId: sentenceId,
-		startOffset: 0,
-		endOffset: selectedText.length,
-		selectedText,
-		dir,
-	};
-}
 
 type SentenceGlossActions = {
 	readonly translate: (sentenceEl: HTMLElement) => void;
@@ -135,19 +77,21 @@ export function useSentenceContextProvider():
 
 /**
  * Contextual selection translation & passage context for a Scroll's reader:
- * selecting any span offers a floating "Translate | Context" pill (or pressing
- * Opt+T / Alt+T for translation) that mounts an anchored card at 0 ms with bone
- * lines while Luna responds.
+ * selecting any span offers a floating "Translate | Context | B I" pill (or
+ * pressing Opt+T / Alt+T for translation, Cmd+B / Cmd+I for styling) that
+ * mounts an anchored card at 0 ms with bone lines while Luna responds.
  */
 export function SelectionTranslation({
 	scrollId,
 	reader,
+	sentences,
 	onGlossOpenChange,
 	onOpenGuide,
 	children,
 }: {
 	readonly scrollId: string;
 	readonly reader: RefObject<HTMLElement | null>;
+	readonly sentences?: readonly SentenceResolutionSnapshot[];
 	readonly onGlossOpenChange?: (open: boolean) => void;
 	readonly onOpenGuide?: (guideId: string) => void;
 	readonly children: ReactNode;
@@ -173,6 +117,7 @@ export function SelectionTranslation({
 			<SelectionGlossHost
 				key={scrollId}
 				reader={reader}
+				sentences={sentences}
 				onGlossOpenChange={onGlossOpenChange}
 				onOpenGuide={onOpenGuide}
 				translateSentenceRef={translateSentenceRef}
@@ -184,12 +129,14 @@ export function SelectionTranslation({
 
 function SelectionGlossHost({
 	reader,
+	sentences,
 	onGlossOpenChange,
 	onOpenGuide,
 	translateSentenceRef,
 	contextSentenceRef,
 }: {
 	readonly reader: RefObject<HTMLElement | null>;
+	readonly sentences?: readonly SentenceResolutionSnapshot[];
 	readonly onGlossOpenChange?: (open: boolean) => void;
 	readonly onOpenGuide?: (guideId: string) => void;
 	readonly translateSentenceRef: RefObject<
@@ -200,6 +147,7 @@ function SelectionGlossHost({
 	>;
 }) {
 	const visitorId = useAnonymousVisitorId();
+	const sentenceStylesHost = useScrollSentenceStyles();
 	const translateAction = useAction(
 		api.selectionTranslationActions.translate,
 	);
@@ -220,10 +168,22 @@ function SelectionGlossHost({
 			return active.length > 0 ? active : ["en"];
 		}, [settingsQuery.data?.translations]);
 
+	const sentencesById = useMemo(
+		() =>
+			new Map(
+				(sentences ?? []).map((sentence) => [
+					sentence.sentenceId,
+					sentence,
+				]),
+			),
+		[sentences],
+	);
+
 	const [gloss, setGloss] = useState<GlossState | null>(null);
 	const [pendingSelection, setPendingSelection] =
 		useState<CapturedSelection | null>(null);
 	const [copied, setCopied] = useState(false);
+	const [pinnedAnchorId, setPinnedAnchorId] = useState<string | null>(null);
 	const glossRef = useRef<HTMLDivElement>(null);
 	const actionRef = useRef<HTMLDivElement>(null);
 	const requestSeqRef = useRef(0);
@@ -233,6 +193,8 @@ function SelectionGlossHost({
 	const glossOpenRef = useRef(false);
 	const onGlossOpenChangeRef = useRef(onGlossOpenChange);
 	onGlossOpenChangeRef.current = onGlossOpenChange;
+	const sentenceStylesRef = useRef(sentenceStylesHost);
+	sentenceStylesRef.current = sentenceStylesHost;
 
 	const notifyGlossOpen = useCallback((open: boolean) => {
 		if (glossOpenRef.current === open) return;
@@ -244,6 +206,8 @@ function SelectionGlossHost({
 		requestSeqRef.current += 1;
 		setGloss(null);
 		setCopied(false);
+		setPinnedAnchorId(null);
+		sentenceStylesRef.current?.setOpenAnchors([]);
 		notifyGlossOpen(false);
 		if (copyTimerRef.current !== null) {
 			clearTimeout(copyTimerRef.current);
@@ -251,11 +215,19 @@ function SelectionGlossHost({
 		}
 	}, [notifyGlossOpen]);
 
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs the CSS Custom Highlight registry with the active gloss DOM Range
+	// Publish active translation anchors to ScrollSentenceStyles for bidirectional hover/tap highlighting.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- synchronizes open translation popover anchors with ScrollSentenceStyles cross-highlight context
 	useEffect(() => {
-		syncPinnedHighlight(gloss?.selection.highlightRanges ?? null);
-		return () => syncPinnedHighlight(null);
-	}, [gloss?.selection.range]);
+		const anchors =
+			gloss?.kind === "Translation" && gloss.status === "Translated"
+				? gloss.anchors
+				: [];
+		sentenceStylesRef.current?.setOpenAnchors(anchors);
+		setPinnedAnchorId(null);
+		return () => {
+			sentenceStylesRef.current?.setOpenAnchors([]);
+		};
+	}, [gloss]);
 
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- clears the copy-feedback timeout held until unmount
 	useEffect(
@@ -278,14 +250,31 @@ function SelectionGlossHost({
 			notifyGlossOpen(true);
 			const requestId = ++requestSeqRef.current;
 			setCopied(false);
-			const key = translationCacheKeyOf(selection, enabledLanguages);
+
+			const sentenceIds =
+				selection.sentenceSlices.length > 0
+					? selection.sentenceSlices.map((slice) => slice.sentenceId)
+					: [selection.startSentenceId];
+			const stylesDigest =
+				sentenceStylesRef.current?.styleDigestFor(sentenceIds) ?? "";
+			const resolvedDigest = resolvedDigestFor(
+				sentenceIds,
+				sentencesById,
+			);
+			const key = translationCacheKeyOf(
+				selection,
+				enabledLanguages,
+				stylesDigest,
+				resolvedDigest,
+			);
 			const cached = sessionTranslationCache.get(key);
 			if (cached) {
 				setGloss({
 					kind: "Translation",
 					status: "Translated",
 					selection,
-					translations: cached,
+					translations: cached.translations,
+					anchors: cached.anchors,
 				});
 				return;
 			}
@@ -316,19 +305,38 @@ function SelectionGlossHost({
 						});
 						return;
 					}
+					const anchors: readonly TranslationAnchor[] = (
+						result.anchors ?? []
+					).map((anchor) => ({
+						id: anchor.id,
+						sentenceId: String(anchor.sentenceId),
+						attestationId: String(anchor.attestationId),
+						memberSegmentIndices: anchor.memberSegmentIndices,
+						lemma: anchor.lemma,
+						surface: anchor.surface,
+					}));
 					const actualLanguages = result.translations.map(
 						(entry) => entry.language,
 					);
 					writeCache(
 						sessionTranslationCache,
-						translationCacheKeyOf(selection, actualLanguages),
-						result.translations,
+						translationCacheKeyOf(
+							selection,
+							actualLanguages,
+							stylesDigest,
+							resolvedDigest,
+						),
+						{
+							translations: result.translations,
+							anchors,
+						},
 					);
 					setGloss({
 						kind: "Translation",
 						status: "Translated",
 						selection,
 						translations: result.translations,
+						anchors,
 					});
 				})
 				.catch((cause: unknown) => {
@@ -344,7 +352,13 @@ function SelectionGlossHost({
 					});
 				});
 		},
-		[enabledLanguages, notifyGlossOpen, translateAction, visitorId],
+		[
+			enabledLanguages,
+			notifyGlossOpen,
+			sentencesById,
+			translateAction,
+			visitorId,
+		],
 	);
 
 	const triggerContext = useCallback(
@@ -466,111 +480,17 @@ function SelectionGlossHost({
 		if (captured) triggerContext(captured);
 	};
 
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- tracks non-collapsed text selections inside the reader to offer the floating action pill
-	useEffect(() => {
-		const syncSelection = () => {
-			if (document.body.dataset.sentenceLiftOpen === "true") {
-				setPendingSelection(null);
-				return;
-			}
-			const root = reader.current;
-			if (!root) {
-				setPendingSelection(null);
-				return;
-			}
-			const captured = captureReaderSelection(root);
-			if (!captured) {
-				setPendingSelection(null);
-				return;
-			}
-			const nextKey = selectionSpanKey(captured);
-			if (glossSpanKeyRef.current === nextKey) {
-				setPendingSelection(null);
-				return;
-			}
-			setPendingSelection((previous) =>
-				previous && selectionSpanKey(previous) === nextKey
-					? previous
-					: captured,
-			);
-		};
-		const onPointerEnd = (event: Event) => {
-			if (
-				event.target instanceof Node &&
-				(actionRef.current?.contains(event.target) ||
-					glossRef.current?.contains(event.target))
-			) {
-				return;
-			}
-			syncSelection();
-		};
-		document.addEventListener("selectionchange", syncSelection);
-		window.addEventListener("pointerup", onPointerEnd, { capture: true });
-		window.addEventListener("touchend", onPointerEnd, { capture: true });
-		return () => {
-			document.removeEventListener("selectionchange", syncSelection);
-			window.removeEventListener("pointerup", onPointerEnd, {
-				capture: true,
-			});
-			window.removeEventListener("touchend", onPointerEnd, {
-				capture: true,
-			});
-		};
-	}, [reader]);
-
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- attaches window capture-phase keydown listener for Opt+T and Escape
-	useEffect(() => {
-		const onKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				if (gloss !== null) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					dismiss();
-					return;
-				}
-				if (pendingSelection !== null) {
-					event.preventDefault();
-					event.stopImmediatePropagation();
-					setPendingSelection(null);
-					return;
-				}
-			}
-			if (!isTranslateSelectionShortcut(event)) return;
-			const root = reader.current;
-			if (!root) return;
-			const captured = captureReaderSelection(root);
-			if (!captured) return;
-			event.preventDefault();
-			event.stopPropagation();
-			triggerTranslation(captured);
-		};
-		window.addEventListener("keydown", onKeyDown, { capture: true });
-		return () =>
-			window.removeEventListener("keydown", onKeyDown, { capture: true });
-	}, [dismiss, gloss, pendingSelection, reader, triggerTranslation]);
-
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- attaches window capture-phase pointerdown listener to dismiss the gloss or action pill on outside click
-	useEffect(() => {
-		if (!gloss && !pendingSelection) return;
-		const onPointerDown = (event: PointerEvent) => {
-			const target = event.target;
-			if (
-				target instanceof Node &&
-				(glossRef.current?.contains(target) ||
-					actionRef.current?.contains(target))
-			)
-				return;
-			if (gloss) dismiss();
-			if (pendingSelection) setPendingSelection(null);
-		};
-		window.addEventListener("pointerdown", onPointerDown, {
-			capture: true,
-		});
-		return () =>
-			window.removeEventListener("pointerdown", onPointerDown, {
-				capture: true,
-			});
-	}, [dismiss, gloss, pendingSelection]);
+	useSelectionGlossListeners({
+		reader,
+		gloss,
+		pendingSelection,
+		setPendingSelection,
+		glossSpanKeyRef,
+		glossRef,
+		actionRef,
+		dismiss,
+		triggerTranslation,
+	});
 
 	const copyTextWithFeedback = useCallback((text: string) => {
 		void navigator.clipboard?.writeText(text).catch(() => undefined);
@@ -586,7 +506,9 @@ function SelectionGlossHost({
 		if (!gloss) return;
 		if (gloss.kind === "Translation" && gloss.status === "Translated") {
 			copyTextWithFeedback(
-				gloss.translations.map((entry) => entry.translation).join("\n"),
+				gloss.translations
+					.map((entry) => stripTranslationMarkup(entry.translation))
+					.join("\n"),
 			);
 			return;
 		}
@@ -626,6 +548,17 @@ function SelectionGlossHost({
 		[reader, triggerContext],
 	);
 
+	const handleToggleStylePill = useCallback(
+		(fallbackSelection: CapturedSelection, style: TextStyleKind) => {
+			const host = sentenceStylesRef.current;
+			if (!host) return;
+			const root = reader.current;
+			const fresh = root ? captureReaderSelection(root) : null;
+			host.toggleSelectionStyle(fresh ?? fallbackSelection, style);
+		},
+		[reader],
+	);
+
 	const handleSelectContextLanguage = useCallback(
 		(language: Dumrel.TranslationLanguage) => {
 			if (gloss?.kind !== "Context") return;
@@ -639,6 +572,26 @@ function SelectionGlossHost({
 		},
 		[gloss, triggerContext],
 	);
+
+	const handleActivateAnchor = useCallback(
+		(id: string | null) => {
+			if (id !== null) {
+				sentenceStylesRef.current?.setActiveAnchorId(id);
+				return;
+			}
+			// Keep touch-pinned anchor active when hover leaves.
+			sentenceStylesRef.current?.setActiveAnchorId(pinnedAnchorId);
+		},
+		[pinnedAnchorId],
+	);
+
+	const handleToggleAnchor = useCallback((id: string) => {
+		setPinnedAnchorId((previous) => {
+			const next = previous === id ? null : id;
+			sentenceStylesRef.current?.setActiveAnchorId(next);
+			return next;
+		});
+	}, []);
 
 	if (gloss) {
 		if (gloss.kind === "Context") {
@@ -676,11 +629,21 @@ function SelectionGlossHost({
 				reader={reader}
 				copied={copied}
 				onCopy={handleCopy}
+				activeAnchorId={sentenceStylesHost?.activeAnchorId ?? null}
+				onActivateAnchor={handleActivateAnchor}
+				onToggleAnchor={handleToggleAnchor}
 			/>
 		);
 	}
 
 	if (!pendingSelection) return null;
+
+	const isBold =
+		sentenceStylesHost?.isSelectionStyled(pendingSelection, "bold") ??
+		false;
+	const isItalic =
+		sentenceStylesHost?.isSelectionStyled(pendingSelection, "italic") ??
+		false;
 
 	return (
 		<SelectionActionPill
@@ -689,6 +652,11 @@ function SelectionGlossHost({
 			reader={reader}
 			onTranslate={handleTranslatePill}
 			onContext={handleContextPill}
+			isBold={isBold}
+			isItalic={isItalic}
+			onToggleStyle={
+				sentenceStylesHost ? handleToggleStylePill : undefined
+			}
 		/>
 	);
 }

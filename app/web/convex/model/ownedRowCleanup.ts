@@ -264,6 +264,13 @@ export const VISITOR_CLEANUP_PHASES = [
 		"by_visitor_id_and_guide_id",
 	),
 	ownedRows(
+		"VisitorSentenceStyles",
+		"visitorId",
+		"visitorSentenceStyles",
+		"visitorId",
+		"by_visitor_id_and_scroll_id",
+	),
+	ownedRows(
 		"ScrollProgress",
 		"visitorId",
 		"scrollProgress",

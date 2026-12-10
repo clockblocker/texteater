@@ -16,6 +16,7 @@ import {
 	modelTransports,
 } from "./model/deploymentDumgen";
 import { translationLanguageValidator } from "./model/validators";
+import { selectionTranslationAnchorValidator } from "./selectionTranslation";
 
 const selectionTranslationResultValidator = v.union(
 	v.object({
@@ -26,6 +27,7 @@ const selectionTranslationResultValidator = v.union(
 				translation: v.string(),
 			}),
 		),
+		anchors: v.optional(v.array(selectionTranslationAnchorValidator)),
 	}),
 	v.object({
 		kind: v.literal("Rejected"),
@@ -117,6 +119,7 @@ const loadSelectionContext = (
 	args: SelectionArgs & {
 		readonly requestedLanguage?: Dumrel.TranslationLanguage;
 		readonly skipGuideMatch?: boolean;
+		readonly includeDecorations?: boolean;
 	},
 ) =>
 	ConvexActionCtx.use((ctx) =>
@@ -167,6 +170,7 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
 	const context = yield* loadSelectionContext({
 		...args,
 		skipGuideMatch: true,
+		includeDecorations: true,
 	});
 	if (context.kind === "Rejected") return context;
 
@@ -193,6 +197,8 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
 			language: context.language,
 			markedPassage: context.markedPassage,
 			into,
+			...(context.resolved ? { resolved: context.resolved } : {}),
+			...(context.senseHints ? { senseHints: context.senseHints } : {}),
 			...neighboursOf(context),
 		})
 		.pipe(
@@ -204,6 +210,9 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
 						language: entry.language,
 						translation: entry.translation,
 					})),
+					...(context.anchors && context.anchors.length > 0
+						? { anchors: context.anchors }
+						: {}),
 				}),
 			),
 			Effect.catchCause((cause) => {
