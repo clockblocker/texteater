@@ -50,6 +50,7 @@ export const germanMoodGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Konjunktiv I (reported speech)",
+				chipLabel: "Konjunktiv I",
 				oneLiner:
 					"The news-reporting mood ('er sei, sie habe') — marks indirect speech without vouching for its truth.",
 				beats: [
@@ -90,6 +91,7 @@ export const germanMoodGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Konjunktiv I — наклонение косвенной речи",
+				chipLabel: "Konjunktiv I",
 				oneLiner:
 					"Наклонение косвенной речи (er sei, sie habe): передаёт чужие слова дистанцированно, без ручательства автора.",
 				beats: [
@@ -171,6 +173,7 @@ export const germanMoodGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "würde + infinitive (everyday Konjunktiv II)",
+				chipLabel: "würde + infinitive",
 				oneLiner:
 					"'würde' + infinitive handles 'would' for requests and hypotheticals — use 'wäre/hätte' for sein and haben.",
 				beats: [
@@ -206,6 +209,7 @@ export const germanMoodGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "würde + инфинитив (разговорный Konjunktiv II)",
+				chipLabel: "würde + инфинитив",
 				oneLiner:
 					"würde + инфинитив передаёт «бы» для вежливости и гипотез; для sein, haben и модальных берут wäre, hätte, könnte.",
 				beats: [

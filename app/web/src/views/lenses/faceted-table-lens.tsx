@@ -85,10 +85,10 @@ function FacetFilterBars({
 							type="button"
 							aria-pressed={active === ""}
 							onClick={() => onToggleFacet(column.key, "")}
-							className={`cursor-pointer rounded-full px-2 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
+							className={`cursor-pointer rounded-full border-0 px-2.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 								active === ""
-									? "bg-ink font-medium text-paper"
-									: "border border-hairline bg-paper text-ink-muted hover:text-ink"
+									? "bg-control-active font-medium text-ink"
+									: "bg-control-rest text-ink-soft hover-fine:hover:bg-control-hover hover-fine:hover:text-ink"
 							}`}
 						>
 							All
@@ -106,10 +106,10 @@ function FacetFilterBars({
 											isSelected ? "" : value,
 										)
 									}
-									className={`cursor-pointer rounded-full px-2 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
+									className={`cursor-pointer rounded-full border-0 px-2.5 py-0.5 text-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 										isSelected
-											? "bg-link font-medium text-paper"
-											: "border border-hairline bg-paper text-ink-soft hover:border-line-strong hover:text-ink"
+											? "bg-control-active font-medium text-ink"
+											: "bg-control-rest text-ink-soft hover-fine:hover:bg-control-hover hover-fine:hover:text-ink"
 									}`}
 								>
 									{formatFacetValue(value)}
@@ -124,7 +124,7 @@ function FacetFilterBars({
 					<button
 						type="button"
 						onClick={onResetAll}
-						className="cursor-pointer text-xs font-medium text-link hover:underline"
+						className="cursor-pointer text-xs font-medium text-link hover-fine:hover:underline"
 					>
 						Clear filters
 					</button>
@@ -170,7 +170,7 @@ function FacetedLensRowItem({
 						onClick={() => onOpenRow(row)}
 						className={`inline-flex items-baseline gap-1.5 text-start font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 							canOpen
-								? "cursor-pointer text-link hover:underline"
+								? "cursor-pointer text-link hover-fine:hover:underline"
 								: "cursor-default text-ink-muted"
 						}`}
 					>
@@ -205,12 +205,12 @@ function FacetedLensRowItem({
 				</div>
 			</div>
 
-			<div className="flex flex-wrap items-center gap-1.5">
+			<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
 				{columns.flatMap((column) =>
 					(row.facets[column.key] ?? []).map((value) => (
 						<span
 							key={`${column.key}:${value}`}
-							className="inline-flex items-center rounded-md border border-hairline bg-raised/55 px-1.5 py-0.5 text-[0.6875rem] leading-none text-ink-muted"
+							className="text-[0.6875rem] leading-none text-ink-muted"
 						>
 							{formatFacetValue(value)}
 						</span>
@@ -219,7 +219,7 @@ function FacetedLensRowItem({
 				{row.valencySummary?.map((summary) => (
 					<span
 						key={summary}
-						className="inline-flex items-center rounded-md bg-surface-selected/70 px-1.5 py-0.5 font-mono text-[0.6875rem] leading-none text-ink-soft"
+						className="font-mono text-[0.6875rem] leading-none text-ink-soft"
 					>
 						{summary}
 					</span>
@@ -230,7 +230,7 @@ function FacetedLensRowItem({
 						onClick={() => {
 							if (row.seeGuideId) onFollowGuide(row.seeGuideId);
 						}}
-						className="ms-auto inline-flex cursor-pointer items-center gap-1 rounded-full border border-hairline bg-paper px-2 py-0.5 text-[0.6875rem] font-medium text-link hover:bg-surface-hover"
+						className="ms-auto inline-flex cursor-pointer items-center gap-1 rounded-[6px] border-0 bg-control-rest px-2 py-0.5 text-[0.6875rem] font-medium text-ink-soft transition-colors hover-fine:hover:bg-control-hover hover-fine:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
 					>
 						<BookOpenIcon className="size-3" aria-hidden="true" />
 						<span>Guide</span>

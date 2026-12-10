@@ -101,14 +101,9 @@ export function HubSpokeLensContent({
 						{lens.morphemeHeader.coreFunction}
 					</p>
 					{lens.morphemeHeader.examples.length > 0 ? (
-						<div className="flex flex-wrap gap-1.5 pt-0.5">
+						<div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 text-xs text-ink-muted">
 							{lens.morphemeHeader.examples.map((example) => (
-								<span
-									key={example}
-									className="rounded-md border border-hairline bg-paper px-2 py-0.5 text-xs text-ink-muted"
-								>
-									{example}
-								</span>
+								<span key={example}>{example}</span>
 							))}
 						</div>
 					) : null}
@@ -129,7 +124,7 @@ export function HubSpokeLensContent({
 				{hasRoleSplit ? (
 					<fieldset
 						aria-label="Filter by structural role"
-						className="inline-flex items-center gap-0.5 rounded-lg bg-raised/70 p-0.5 ring-1 ring-hairline"
+						className="inline-flex items-center gap-0.5 rounded-md bg-seg-track p-0.5"
 					>
 						{(
 							[
@@ -147,8 +142,8 @@ export function HubSpokeLensContent({
 									onClick={() => setRoleFilter(option.key)}
 									className={`cursor-pointer rounded-[6px] px-2 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 										active
-											? "bg-paper text-ink shadow-xs ring-1 ring-hairline"
-											: "text-ink-muted hover:text-ink"
+											? "bg-seg-active text-ink shadow-2xs"
+											: "text-ink-muted hover-fine:hover:text-ink"
 									}`}
 								>
 									{option.label}
@@ -211,7 +206,7 @@ export function HubSpokeLensContent({
 									</div>
 									<div className="flex shrink-0 items-center gap-1.5">
 										{member.headRole ? (
-											<span className="rounded-full border border-hairline bg-raised/70 px-1.5 py-0.5 text-[0.625rem] leading-none font-medium text-ink-muted">
+											<span className="text-[0.6875rem] leading-none font-medium text-ink-faint">
 												{member.headRole === "head"
 													? "As head"
 													: "As modifier"}

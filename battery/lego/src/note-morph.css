@@ -297,6 +297,14 @@
 		}
 	}
 
+	/* Eliminate phantom flex/grid gaps from collapsed NoteMorphReveal once settled. */
+	[data-note-surface="card"]:not([data-morphing])
+	[data-slot="note-morph-reveal"][data-visibility="sheet"],
+	[data-note-surface="sheet"]:not([data-morphing])
+		[data-slot="note-morph-reveal"][data-visibility="card"] {
+		display: none;
+	}
+
 	[data-slot="note-list"][data-gap="tight"] {
 		gap: var(--note-gap-tight, 0.375rem);
 	}
@@ -325,7 +333,9 @@
 		letter-spacing: 0.015em;
 	}
 
-	/* Quote: quiet rounded 2.5px tinted pseudo-rail that lights up on hover/focus (zero background wash). */
+	/* Quote: quiet neutral 1.5px pseudo-rail that wakes to `--link` on hover/focus
+	   while quoted prose warms from `--ink-muted` to `--ink-soft` and attested hit
+	   words reveal a crisp 1px underline (zero resting underline soup). */
 	[data-slot="quote"] {
 		position: relative;
 	}
@@ -335,26 +345,75 @@
 		position: absolute;
 		inset-inline-start: 0;
 		inset-block: 0.18em;
-		width: 2.5px;
+		width: 1.5px;
 		border-radius: 9999px;
-		background-color: color-mix(
-			in oklch,
-			var(--link) 30%,
-			var(--line-strong)
-		);
+		background-color: var(--quote-rail);
 		pointer-events: none;
 		transition: background-color 150ms ease-out;
 	}
 
-	[data-slot="quote"]:has([data-slot="reader-segment"]:focus-visible)::before,
-	[data-slot="quote"]:has([data-slot="quote-surface"]:focus-visible)::before {
+	[data-slot="quote-passage"],
+	[data-slot="quote"][data-quote-static],
+	[data-slot="note-quote-skeleton"] {
+		padding-inline-start: var(--note-quote-indent, 1.75rem);
+	}
+
+	[data-slot="quote-passage"],
+	[data-slot="quote"][data-quote-static] {
+		color: var(--ink-muted);
+	}
+
+	[data-slot="quote"]:has(
+		[data-slot="reader-segment"]:focus-visible,
+		[data-slot="quote-surface"]:focus-visible,
+		[data-slot="link-button"]:focus-visible
+	)::before {
 		background-color: var(--link);
 	}
 
+	[data-slot="quote"]:has(
+			[data-slot="reader-segment"]:focus-visible,
+			[data-slot="quote-surface"]:focus-visible,
+			[data-slot="link-button"]:focus-visible
+		)
+		[data-slot="quote-passage"] {
+		color: var(--ink-soft);
+	}
+
+	[data-slot="quote"]:has(
+			[data-slot="reader-segment"]:focus-visible,
+			[data-slot="quote-surface"]:focus-visible,
+			[data-slot="link-button"]:focus-visible
+		)
+		[data-slot="reader-segment"] {
+		text-decoration-line: underline;
+	}
+
 	@media (hover: hover) and (pointer: fine) {
-		[data-slot="quote"]:has([data-slot="reader-segment"]:hover)::before,
-		[data-slot="quote"]:has([data-slot="quote-surface"]:hover)::before {
+		[data-slot="quote"]:has(
+				[data-slot="reader-segment"]:hover,
+				[data-slot="quote-surface"]:hover,
+				[data-slot="link-button"]:hover
+			)::before {
 			background-color: var(--link);
+		}
+
+		[data-slot="quote"]:has(
+				[data-slot="reader-segment"]:hover,
+				[data-slot="quote-surface"]:hover,
+				[data-slot="link-button"]:hover
+			)
+			[data-slot="quote-passage"] {
+			color: var(--ink-soft);
+		}
+
+		[data-slot="quote"]:has(
+				[data-slot="reader-segment"]:hover,
+				[data-slot="quote-surface"]:hover,
+				[data-slot="link-button"]:hover
+			)
+			[data-slot="reader-segment"] {
+			text-decoration-line: underline;
 		}
 	}
 
@@ -362,12 +421,6 @@
 		[data-slot="quote"]::before {
 			transition: none;
 		}
-	}
-
-	[data-slot="quote-passage"],
-	[data-slot="quote"][data-quote-static],
-	[data-slot="note-quote-skeleton"] {
-		padding-inline-start: var(--note-quote-indent, 1.75rem);
 	}
 
 	/* Translation list: explicit column gap prevents 3+ char codes colliding;
@@ -414,45 +467,45 @@
 		color: var(--ink-faint);
 	}
 
-	/* Outbound inline links: quiet resting underline in Sheet, suppressed on
-	   pill chips (`[data-chip]`) and under `[data-resting]`, where non-deck
-	   links also calm toward body ink so resting Cards stay visually honest. */
+	/* Outbound inline links: zero underline soup at rest — crisp 1px hairline
+	   underline reveals only on fine-pointer hover and keyboard focus. Under
+	   `[data-resting]`, non-deck links calm in oklab toward body ink so warm
+	   Ink/Paper themes never drift green. */
 	[data-resting] {
 		--note-resting-link: color-mix(
-			in oklch,
+			in oklab,
 			var(--word-known) 45%,
 			var(--ink-soft)
 		);
 		--note-resting-link-shadow: color-mix(
-			in oklch,
+			in oklab,
 			var(--word-shadow) 45%,
 			var(--ink-muted)
 		);
 	}
 
-	:where([data-note-surface="sheet"])
-		[data-slot="link-button"]:not(:disabled, [data-chip]) {
-		text-decoration-line: underline;
-		text-decoration-color: color-mix(
-			in oklch,
-			currentColor 30%,
-			transparent
-		);
-		text-underline-offset: 0.16em;
-	}
-
 	@media (hover: hover) and (pointer: fine) {
 		[data-slot="link-button"]:not(:disabled, [data-chip]):hover {
 			text-decoration-line: underline;
-			text-decoration-color: currentColor;
-			text-underline-offset: 0.16em;
+			text-decoration-thickness: 1px;
+			text-decoration-color: color-mix(
+				in oklab,
+				currentColor 50%,
+				transparent
+			);
+			text-underline-offset: 0.22em;
 		}
 	}
 
 	[data-slot="link-button"]:not(:disabled, [data-chip]):focus-visible {
 		text-decoration-line: underline;
-		text-decoration-color: currentColor;
-		text-underline-offset: 0.16em;
+		text-decoration-thickness: 1px;
+		text-decoration-color: color-mix(
+			in oklab,
+			currentColor 50%,
+			transparent
+		);
+		text-underline-offset: 0.22em;
 	}
 
 	[data-resting]
@@ -460,6 +513,16 @@
 		--word-known: var(--note-resting-link);
 		--link-shadow: var(--note-resting-link-shadow);
 		text-decoration-line: none;
+	}
+
+	:is(
+			[data-resting],
+			[data-resting-controls="true"],
+			[data-note-resting="true"]
+		)
+		[data-slot="grammar-chip"]:not([data-deck-interactive="true"])
+		[data-slot="grammar-chip-chevron"] {
+		opacity: 0;
 	}
 
 	/* NoteTitle defaults live in `@layer components` so `[data-title-bar]`

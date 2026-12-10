@@ -48,6 +48,7 @@ export function SurfaceHeading<L extends SupportedTargetLanguage>({
 	return (
 		<CaptionedHeading
 			presentation={PresentationCapabilities.presentation}
+			hideSheetCaption={Boolean(active)}
 			title={
 				<NoteTitle
 					data-surface-title=""

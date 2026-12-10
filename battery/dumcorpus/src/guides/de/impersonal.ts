@@ -164,6 +164,7 @@ export const germanImpersonalGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Impersonal subject 'es'",
+				chipLabel: "Impersonal es",
 				oneLiner:
 					"A dummy subject 'es' that refers to nothing — unlike Vorfeld-es, it never drops when word order inverts.",
 				beats: [
@@ -197,6 +198,7 @@ export const germanImpersonalGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Формальное подлежащее es",
+				chipLabel: "Формальное es",
 				oneLiner:
 					"Формальное подлежащее es без смысла: занимает пустой слот субъекта и не исчезает при инверсии.",
 				beats: [
@@ -267,6 +269,7 @@ export const germanImpersonalGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Vorfeld-es (Position-1 placeholder)",
+				chipLabel: "Vorfeld-es",
 				oneLiner:
 					"Holds Position 1 before a delayed subject — verb agrees with that subject, and 'es' drops on inversion.",
 				beats: [
@@ -304,6 +307,7 @@ export const germanImpersonalGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Vorfeld-es — заглушка первой позиции",
+				chipLabel: "Vorfeld-es",
 				oneLiner:
 					"Временная заглушка на 1-м месте: глагол согласуется с реальным подлежащим, а при инверсии es исчезает.",
 				beats: [

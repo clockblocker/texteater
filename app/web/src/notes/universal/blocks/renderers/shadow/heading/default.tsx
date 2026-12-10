@@ -16,7 +16,8 @@ export const renderDefaultShadowHeading = (({ noteData }) => {
 				<NoteTitle
 					data-shadow-title=""
 					lang={descriptor.language}
-					className="flex items-center gap-2 text-link-shadow"
+					tone="shadow"
+					className="flex items-center gap-2"
 				>
 					<LockIcon
 						aria-label="Not in the dictionary yet"

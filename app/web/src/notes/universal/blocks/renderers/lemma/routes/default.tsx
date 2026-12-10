@@ -30,29 +30,31 @@ export const renderDefaultLemmaRoutes = (({
 				<NoteList>
 					{connections.readings.map((reading) => (
 						<li key={reading.readingId}>
-							<LinkButton
-								onClick={() =>
-									PresentationCapabilities.follow(
-										reading.target,
-									)
-								}
-							>
+							<span className="inline-flex items-baseline">
 								<RouteMark hop="leadsTo" />
-								<span
-									aria-hidden="true"
-									className="me-[0.35em] text-ink"
+								<LinkButton
+									onClick={() =>
+										PresentationCapabilities.follow(
+											reading.target,
+										)
+									}
 								>
-									{reading.emojiDescription}
-								</span>
-								<bdi>
-									{citationText(
-										Citation({
-											...reading,
-											lemma: presented,
-										}),
-									)}
-								</bdi>
-							</LinkButton>
+									<span
+										aria-hidden="true"
+										className="me-[0.35em] text-ink"
+									>
+										{reading.emojiDescription}
+									</span>
+									<bdi>
+										{citationText(
+											Citation({
+												...reading,
+												lemma: presented,
+											}),
+										)}
+									</bdi>
+								</LinkButton>
+							</span>
 						</li>
 					))}
 				</NoteList>
@@ -113,29 +115,31 @@ export const renderDefaultLemmaRoutes = (({
 				<NoteList layout="wrap">
 					{connections.surfaces.map((surface) => (
 						<li key={surface.surfaceId}>
-							<LinkButton
-								onClick={() =>
-									PresentationCapabilities.follow(
-										surface.target,
-										{
-											activeAnalysisKey:
-												surface.surfaceId,
-											...(PresentationCapabilities.activeReadingId
-												? {
-														activeReadingId:
-															PresentationCapabilities.activeReadingId,
-													}
-												: {}),
-										},
-									)
-								}
-							>
+							<span className="inline-flex items-baseline">
 								<RouteMark
 									hop="reachedFrom"
 									className="me-1.5"
 								/>
-								<bdi>{surface.normalizedSurface}</bdi>
-							</LinkButton>
+								<LinkButton
+									onClick={() =>
+										PresentationCapabilities.follow(
+											surface.target,
+											{
+												activeAnalysisKey:
+													surface.surfaceId,
+												...(PresentationCapabilities.activeReadingId
+													? {
+															activeReadingId:
+																PresentationCapabilities.activeReadingId,
+														}
+													: {}),
+											},
+										)
+									}
+								>
+									<bdi>{surface.normalizedSurface}</bdi>
+								</LinkButton>
+							</span>
 						</li>
 					))}
 				</NoteList>
@@ -153,16 +157,18 @@ export const renderDefaultLemmaRoutes = (({
 				<NoteList>
 					{connections.sameWrittenForm.map((lemma) => (
 						<li key={lemma.lemmaId}>
-							<LinkButton
-								onClick={() =>
-									PresentationCapabilities.follow(
-										lemma.target,
-									)
-								}
-							>
+							<span className="inline-flex items-baseline">
 								<RouteMark hop="sameWrittenForm" />
-								<bdi>{lemma.canonicalForm}</bdi>
-							</LinkButton>
+								<LinkButton
+									onClick={() =>
+										PresentationCapabilities.follow(
+											lemma.target,
+										)
+									}
+								>
+									<bdi>{lemma.canonicalForm}</bdi>
+								</LinkButton>
+							</span>
 							<RouteAside>
 								{formatLemmaClassLine(lemma.family, lemma.kind)}
 							</RouteAside>

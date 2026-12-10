@@ -14,7 +14,7 @@ describe("Grammar Reference Graph runtime helpers (ADR 0060)", () => {
 		authoredGuides.flatMap((g) => g.encounterFacets ?? []),
 	);
 
-	test("German declined adjective resolves case, plural, and ONE adj-declension chip (never faked Weak/Strong)", () => {
+	test("German declined adjective resolves case and ONE adj-declension chip (never Noun Plurals or faked Weak/Strong)", () => {
 		const chips = resolveGrammarConcepts({
 			language: "de",
 			family: "Lexeme",
@@ -25,12 +25,138 @@ describe("Grammar Reference Graph runtime helpers (ADR 0060)", () => {
 		});
 		const ids = chips.map((c) => c.guideId);
 		expect(ids).toContain("de/case-dat");
-		expect(ids).toContain("de/plural");
+		expect(ids).not.toContain("de/plural");
 		expect(ids).toContain("de/adj-declension");
 		expect(ids.filter((id) => id.includes("adj-declension")).length).toBe(
 			1,
 		);
 		for (const id of ids) expect(knownGuideIds.has(id)).toBe(true);
+
+		const adjFacets = extractEncounterFacets({
+			language: "de",
+			family: "Lexeme",
+			kind: "ADJ",
+			canonicalForm: "unterschiedlich",
+			surface: { normalizedSurface: "unterschiedlichen" },
+			inflectionalFeatures: { case: "Dat", number: "Plur" },
+		});
+		expect(adjFacets.map((f) => f.facetKey)).not.toContain(
+			"de:number:plur",
+		);
+	});
+
+	test("German plural concept and facet fire only on NOUN, never on ADJ/DET/PRON", () => {
+		const nounPlural = {
+			language: "de",
+			family: "Lexeme",
+			kind: "NOUN",
+			canonicalForm: "Buch",
+			coreFeatures: { gender: "Neut" },
+			surface: { normalizedSurface: "Bücher" },
+			inflectionalFeatures: { case: "Nom", number: "Plur" },
+		};
+		expect(
+			resolveGrammarConcepts(nounPlural).map((c) => c.guideId),
+		).toContain("de/plural");
+		expect(
+			extractEncounterFacets(nounPlural).map((f) => f.facetKey),
+		).toContain("de:number:plur");
+
+		for (const kind of ["ADJ", "DET", "PRON"] as const) {
+			const input = {
+				language: "de",
+				family: "Lexeme",
+				kind,
+				canonicalForm: "die",
+				surface: { normalizedSurface: "die" },
+				inflectionalFeatures: { case: "Nom", number: "Plur" },
+			};
+			expect(
+				resolveGrammarConcepts(input).map((c) => c.guideId),
+			).not.toContain("de/plural");
+			expect(
+				extractEncounterFacets(input).map((f) => f.facetKey),
+			).not.toContain("de:number:plur");
+		}
+	});
+
+	test("German semantic guards: ß/ss-only historical spelling, no disjunctive case explosion, and no valency case leak onto Surface/Attestation", () => {
+		// Non-ß/ss historical spelling like Thür must NOT trigger de/historical-spelling-ss
+		const thuer = {
+			language: "de",
+			family: "Lexeme",
+			kind: "NOUN",
+			canonicalForm: "Tür",
+			surface: {
+				normalizedSurface: "Thür",
+				spelling: {
+					kind: "Variant" as const,
+					variantTags: ["Historical"],
+				},
+			},
+		};
+		expect(
+			resolveGrammarConcepts(thuer).map((c) => c.guideId),
+		).not.toContain("de/historical-spelling-ss");
+		expect(
+			extractEncounterFacets(thuer).map((f) => f.facetKey),
+		).not.toContain("de:orthography:historical-ss");
+
+		// Genuine ß/ss historical spelling like daß DOES trigger de/historical-spelling-ss
+		const dass = {
+			language: "de",
+			family: "Lexeme",
+			kind: "SCONJ",
+			canonicalForm: "dass",
+			surface: {
+				normalizedSurface: "daß",
+				spelling: {
+					kind: "Variant" as const,
+					variantTags: ["Historical"],
+				},
+			},
+		};
+		expect(resolveGrammarConcepts(dass).map((c) => c.guideId)).toContain(
+			"de/historical-spelling-ss",
+		);
+		expect(extractEncounterFacets(dass).map((f) => f.facetKey)).toContain(
+			"de:orthography:historical-ss",
+		);
+
+		// Disjunctive OR case array must NOT emit multiple simultaneous case chips
+		const syncreticFem = resolveGrammarConcepts({
+			language: "de",
+			family: "Lexeme",
+			kind: "NOUN",
+			canonicalForm: "Frau",
+			coreFeatures: { gender: "Fem" },
+			surface: { normalizedSurface: "Frau" },
+			inflectionalFeatures: {
+				case: ["Nom", "Acc", "Dat", "Gen"],
+				number: "Sing",
+			},
+		});
+		expect(syncreticFem.some((c) => c.guideId.startsWith("de/case-"))).toBe(
+			false,
+		);
+
+		// Verb valency cases must NOT leak onto Surface/Attestation chips (belong in Reading Valency block)
+		const verbSurfaceChips = resolveGrammarConcepts({
+			language: "de",
+			family: "Lexeme",
+			kind: "VERB",
+			canonicalForm: "anrufen",
+			coreFeatures: { hasSepPrefix: true },
+			surface: { normalizedSurface: "rief" },
+			inflectionalFeatures: { tense: "Past", mood: "Ind" },
+			valency: [[{ kind: "NP", governedCase: "Acc" }]],
+		});
+		expect(verbSurfaceChips.map((c) => c.guideId)).not.toContain(
+			"de/case-acc",
+		);
+		expect(verbSurfaceChips.map((c) => c.guideId)).toContain(
+			"de/tense-praeteritum",
+		);
 	});
 
 	test("German strong past verb ('ging') resolves Präteritum + strong-verbs and suppresses plain Fin/Ind defaults", () => {
@@ -152,7 +278,7 @@ describe("Grammar Reference Graph runtime helpers (ADR 0060)", () => {
 				canonicalForm: "der",
 				coreFeatures: { pronType: "Rel" },
 				inflectionalFeatures: { case: "Dat", number: "Plur" },
-				expectIds: ["de/case-dat", "de/plural", "de/relative-pronouns"],
+				expectIds: ["de/case-dat", "de/relative-pronouns"],
 			},
 		];
 

@@ -246,9 +246,9 @@ function GuideSubHeader({
 								onClick={() =>
 									onFollowGuide(crumb.guideId, crumb.title)
 								}
-								className="cursor-pointer rounded-sm text-ink-muted transition-colors hover:text-ink hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+								className="cursor-pointer rounded-sm text-ink-muted transition-colors hover-fine:hover:text-ink hover-fine:hover:underline hover-fine:hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 							>
-								{crumb.nativeTerm ?? crumb.title}
+								{crumb.title}
 							</button>
 						</span>
 					))}
@@ -301,7 +301,7 @@ function GuideSiblingBar({
 		<nav
 			aria-label="Related topics in group"
 			data-slot="guide-sibling-bar"
-			className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-raised/50 p-0.5 ring-1 ring-hairline"
+			className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-md bg-seg-track p-0.5"
 		>
 			{guide.siblings.map((sibling) => {
 				const isCurrent =
@@ -312,7 +312,7 @@ function GuideSiblingBar({
 						key={sibling.guideId}
 						aria-current="page"
 						title={sibling.title}
-						className="inline-flex shrink-0 items-center rounded-[6px] bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-ink shadow-xs ring-1 ring-hairline"
+						className="inline-flex shrink-0 cursor-default select-none items-center rounded-[6px] bg-seg-active px-2.5 py-1 text-xs font-medium whitespace-nowrap text-ink shadow-2xs"
 					>
 						{label}
 					</span>
@@ -324,7 +324,7 @@ function GuideSiblingBar({
 						onClick={() =>
 							onFollowGuide(sibling.guideId, sibling.title)
 						}
-						className="inline-flex shrink-0 cursor-pointer touch-manipulation items-center rounded-[6px] px-2.5 py-1 text-xs whitespace-nowrap text-ink-muted transition-[color,background-color,scale] duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+						className="inline-flex shrink-0 cursor-pointer touch-manipulation items-center rounded-[6px] px-2.5 py-1 text-xs whitespace-nowrap text-ink-muted transition-[color,background-color,scale] duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none hover-fine:hover:text-ink"
 					>
 						{label}
 					</button>
@@ -366,11 +366,11 @@ function GuideSiblingFooter({
 					<button
 						type="button"
 						onClick={() => onFollowGuide(prev.guideId, prev.title)}
-						className="group inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-left text-xs text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+						className="group inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-left text-xs text-ink-muted transition-colors hover-fine:hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 					>
 						<ArrowLeft
 							aria-hidden="true"
-							className="size-3.5 shrink-0 text-ink-faint transition-transform group-hover:-translate-x-0.5 group-hover:text-ink"
+							className="size-3.5 shrink-0 text-ink-faint transition-transform hover-fine:group-hover:-translate-x-0.5 hover-fine:group-hover:text-ink"
 						/>
 						<span className="truncate font-medium">
 							{compactSiblingLabel(prev)}
@@ -385,9 +385,9 @@ function GuideSiblingFooter({
 								parentCrumb.title,
 							)
 						}
-						className="cursor-pointer rounded-sm text-xs text-ink-faint transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+						className="cursor-pointer rounded-sm text-xs text-ink-faint transition-colors hover-fine:hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 					>
-						All {parentCrumb.nativeTerm ?? parentCrumb.title}
+						All {parentCrumb.title}
 					</button>
 				) : null}
 			</div>
@@ -396,14 +396,14 @@ function GuideSiblingFooter({
 					<button
 						type="button"
 						onClick={() => onFollowGuide(next.guideId, next.title)}
-						className="group inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-right text-xs text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+						className="group inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-right text-xs text-ink-muted transition-colors hover-fine:hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 					>
 						<span className="truncate font-medium">
 							{compactSiblingLabel(next)}
 						</span>
 						<ArrowRight
 							aria-hidden="true"
-							className="size-3.5 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+							className="size-3.5 shrink-0 text-ink-faint transition-transform hover-fine:group-hover:translate-x-0.5 hover-fine:group-hover:text-ink"
 						/>
 					</button>
 				) : null}
@@ -465,11 +465,11 @@ function GuideRelatedSection({
 							onClick={() =>
 								onFollowGuide(related.guideId, related.title)
 							}
-							className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start justify-between gap-2.5 rounded-md px-2 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover/55"
+							className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start justify-between gap-2.5 rounded-md px-2 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring hover-fine:hover:bg-surface-hover/55"
 						>
 							<div className="min-w-0 flex-1">
 								<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-									<span className="text-sm font-medium text-ink group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-4">
+									<span className="text-sm font-medium text-ink hover-fine:group-hover:underline hover-fine:group-hover:decoration-line-strong hover-fine:group-hover:underline-offset-4">
 										{related.title}
 									</span>
 									{related.level ? (
@@ -486,7 +486,7 @@ function GuideRelatedSection({
 							</div>
 							<ChevronRight
 								aria-hidden="true"
-								className="mt-1 size-3.5 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+								className="mt-1 size-3.5 shrink-0 text-ink-faint transition-transform hover-fine:group-hover:translate-x-0.5 hover-fine:group-hover:text-ink"
 							/>
 						</button>
 					</li>

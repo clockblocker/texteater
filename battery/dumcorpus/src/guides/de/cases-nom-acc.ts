@@ -33,6 +33,7 @@ export const germanCaseGuidesCore: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Nominative (Nominativ)",
+				chipLabel: "Nominative",
 				oneLiner:
 					"The subject case ('der, die, das, ein') — also used after equative verbs 'sein, werden, bleiben'.",
 				beats: [
@@ -103,6 +104,7 @@ export const germanCaseGuidesCore: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Именительный падеж (Nominativ)",
+				chipLabel: "Именительный",
 				oneLiner:
 					"Падеж подлежащего (der, die, das, ein) — а также именной части сказуемого после sein, werden, bleiben.",
 				beats: [
@@ -203,6 +205,7 @@ export const germanCaseGuidesCore: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Accusative (Akkusativ)",
+				chipLabel: "Accusative",
 				oneLiner:
 					"Direct object & destination ('Wohin?') — only masculine singular changes from Nominative (der → den, ein → einen).",
 				beats: [
@@ -296,6 +299,7 @@ export const germanCaseGuidesCore: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Винительный падеж (Akkusativ)",
+				chipLabel: "Винительный",
 				oneLiner:
 					"Прямое дополнение и направление (Wohin?): от Nominativ отличается только мужской род ед. ч. (der → den, ein → einen).",
 				beats: [

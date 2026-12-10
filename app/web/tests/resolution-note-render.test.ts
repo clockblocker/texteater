@@ -390,7 +390,7 @@ test("before the Session's first result, the Reading step is laid out without pr
 	expect(markup).toContain('aria-label="Loading headword"');
 	expect(markup).not.toContain('aria-label="Loading icon"');
 	expect(markup).toMatch(
-		/<section[^>]*aria-busy="true"[^>]*>(?:(?!<\/section>).)*?>Your contexts<\/h2>/,
+		/<section[^>]*aria-busy="true"[^>]*>(?:(?!<\/section>).)*?>Seen in<\/h2>/,
 	);
 	expect(markup).not.toContain("<span>Noun</span>");
 });
@@ -501,7 +501,7 @@ test("the Attestation step titles the clicked words and quotes their sentence, i
 	expect(body).toContain('data-note-kind="Attestation"');
 	expect(body).toContain("Banken</button>");
 	expect(body).toMatch(
-		/<section[^>]*aria-busy="true"[^>]*>(?:(?!<\/section>).)*?>Route<\/h2>/,
+		/<section[^>]*aria-busy="true"[^>]*>(?:(?!<\/section>).)*?>Dictionary entry<\/h2>/,
 	);
 	expect(body).not.toContain(">Banken</h");
 

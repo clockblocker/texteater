@@ -9,6 +9,7 @@ import {
 	hasSeparablePrefix,
 	isGermanCorrelateEs,
 	isGermanErsatzinfinitiv,
+	isGermanHistoricalSsVariant,
 	isGermanStrongVerbShift,
 	isGermanWeakMasculineDeclension,
 	isGermanZuInfinitive,
@@ -33,16 +34,25 @@ function emitNominalInflectionChips(
 	const cases = featureStrings(inf, "case");
 	const isDeclinedAdjOrPron =
 		kind === "ADJ" || kind === "DET" || kind === "PRON";
-	for (const grammaticalCase of cases) {
-		if (grammaticalCase === "Nom" && !isDeclinedAdjOrPron) continue;
-		const guideId = GERMAN_CASE_TO_GUIDE[grammaticalCase];
-		if (guideId) {
-			push(guideId, "inflection", GERMAN_CASE_TO_FACET[grammaticalCase]);
+	if (cases.length === 1) {
+		const grammaticalCase = cases[0];
+		if (
+			grammaticalCase &&
+			(grammaticalCase !== "Nom" || isDeclinedAdjOrPron)
+		) {
+			const guideId = GERMAN_CASE_TO_GUIDE[grammaticalCase];
+			if (guideId) {
+				push(
+					guideId,
+					"inflection",
+					GERMAN_CASE_TO_FACET[grammaticalCase],
+				);
+			}
 		}
 	}
 
 	const numbers = featureStrings(inf, "number");
-	if (numbers.includes("Plur") && (kind === "NOUN" || isDeclinedAdjOrPron)) {
+	if (numbers.includes("Plur") && kind === "NOUN") {
 		push("de/plural", "inflection", "de:number:plur");
 	}
 
@@ -143,10 +153,7 @@ function emitAttestationChips(
 			push("de/du-fusions", "fusion", "de:fusion:verb-du");
 		}
 	}
-	if (
-		input.surface?.spelling?.kind === "Variant" &&
-		input.surface.spelling.variantTags?.includes("Historical")
-	) {
+	if (isGermanHistoricalSsVariant(input)) {
 		push(
 			"de/historical-spelling-ss",
 			"orthography",
@@ -171,6 +178,33 @@ function emitAttestationChips(
 	}
 }
 
+function emitValencySlotChips(
+	valency: GrammarConceptInput["valency"],
+	includeValencyCases: boolean,
+	push: ChipEmitter,
+): void {
+	for (const pattern of valency ?? []) {
+		for (const complement of pattern) {
+			if (complement.kind === "Reflexive") {
+				push(
+					"de/lexical-reflexive-sich",
+					"valency",
+					"de:verb:reflexive",
+				);
+			}
+			if (!includeValencyCases || !complement.governedCase) continue;
+			const guideId = GERMAN_CASE_TO_GUIDE[complement.governedCase];
+			if (guideId) {
+				push(
+					guideId,
+					"valency",
+					GERMAN_CASE_TO_FACET[complement.governedCase],
+				);
+			}
+		}
+	}
+}
+
 function emitAdpAndValencyChips(
 	input: GrammarConceptInput,
 	canonicalLower: string | undefined,
@@ -189,27 +223,11 @@ function emitAdpAndValencyChips(
 		if (guideId) push(guideId, "adp", GERMAN_CASE_TO_FACET[allowedCase]);
 	}
 
-	for (const pattern of input.valency ?? []) {
-		for (const complement of pattern) {
-			if (complement.kind === "Reflexive") {
-				push(
-					"de/lexical-reflexive-sich",
-					"valency",
-					"de:verb:reflexive",
-				);
-			}
-			const guideId = complement.governedCase
-				? GERMAN_CASE_TO_GUIDE[complement.governedCase]
-				: undefined;
-			if (guideId && complement.governedCase) {
-				push(
-					guideId,
-					"valency",
-					GERMAN_CASE_TO_FACET[complement.governedCase],
-				);
-			}
-		}
-	}
+	// Keep governed valency case chips inside the Reading Valency block; never
+	// leak verb valency cases onto Surface or Attestation inflection sub-headers.
+	const includeValencyCases =
+		input.surface === undefined && input.attestation === undefined;
+	emitValencySlotChips(input.valency, includeValencyCases, push);
 	if (hasGermanCorrelatedClause(input)) {
 		push("de/correlates", "valency", "de:syntax:correlate");
 	}

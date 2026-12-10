@@ -34,6 +34,7 @@ export const germanMoodReferenceGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Konjunktiv II (hypotheticals, wishes & politeness)",
+				chipLabel: "Konjunktiv II",
 				oneLiner:
 					"Unreal 'would / could / were' — use single-word 'wäre, hätte, könnte, müsste' for core verbs and 'würde' for the rest.",
 				beats: [
@@ -165,6 +166,7 @@ export const germanMoodReferenceGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Konjunktiv II (сослагательное наклонение «бы»)",
+				chipLabel: "Konjunktiv II",
 				oneLiner:
 					"Вежливость, желания и нереальные условия: короткие wäre, hätte, könnte для базы и würde + инфинитив для остальных.",
 				beats: [
@@ -315,6 +317,7 @@ export const germanMoodReferenceGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Commands (Imperativ)",
+				chipLabel: "Imperative",
 				oneLiner:
 					"Three forms: 'du' drops '-st' ('Komm!'), 'ihr' matches present ('Kommt!'), formal 'Sie' keeps 'Sie' ('Kommen Sie!').",
 				beats: [
@@ -332,6 +335,7 @@ export const germanMoodReferenceGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Повелительное наклонение (Imperativ)",
+				chipLabel: "Повелительное",
 				oneLiner:
 					"Три формы: на du убираем -st (Komm!), на ihr как в Präsens (Kommt!), на Sie — с местоимением (Kommen Sie!).",
 				beats: [

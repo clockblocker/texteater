@@ -99,7 +99,7 @@ function DeAdpositionValencyBlock({
 												title: guide.title,
 											})
 										}
-										className="cursor-pointer rounded-sm underline decoration-border-pill underline-offset-4 transition-colors hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+										className="cursor-pointer rounded-sm underline decoration-border-pill underline-offset-4 transition-colors hover-fine:hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 									>
 										{text}
 									</button>
@@ -114,10 +114,11 @@ function DeAdpositionValencyBlock({
 			{isTwoWay ? (
 				<div
 					data-slot="adposition-concept-chips"
-					className="mt-2 flex flex-wrap items-center gap-1.5"
+					className="mt-2 flex flex-wrap items-center gap-2"
 				>
 					<GrammarChip
-						label="Wo? Dat / Wohin? Akk"
+						kind="link"
+						label="Two-way prepositions"
 						title="Two-way prepositions (Wechselpräpositionen)"
 						onClick={() =>
 							follow({

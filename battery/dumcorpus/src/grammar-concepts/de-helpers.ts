@@ -418,6 +418,27 @@ export function isGermanZuInfinitive(input: GrammarConceptInput): boolean {
 	);
 }
 
+/** Whether a Historical German spelling variant specifically involves `ß` / `ss` (guards against unrelated variants like `Thür`). */
+export function isGermanHistoricalSsVariant(
+	input: GrammarConceptInput,
+): boolean {
+	if (
+		input.surface?.spelling?.kind !== "Variant" ||
+		!input.surface.spelling.variantTags?.includes("Historical")
+	) {
+		return false;
+	}
+	const surface =
+		input.surface.normalizedSurface?.toLocaleLowerCase("de") ?? "";
+	const lemma = input.canonicalForm?.toLocaleLowerCase("de") ?? "";
+	return (
+		surface.includes("ß") ||
+		lemma.includes("ß") ||
+		surface.includes("ss") ||
+		lemma.includes("ss")
+	);
+}
+
 /** Whether the input is the German cataphoric clausal correlate `es 👉`. */
 export function isGermanCorrelateEs(input: GrammarConceptInput): boolean {
 	return (

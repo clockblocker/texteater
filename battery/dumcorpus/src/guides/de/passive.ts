@@ -50,6 +50,7 @@ export const germanPassiveGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Process passive (werden + Partizip II)",
+				chipLabel: "Process passive",
 				oneLiner:
 					"'werden' + Partizip II shows an action in progress; 'sein' + Partizip II shows the finished state.",
 				beats: [
@@ -85,6 +86,7 @@ export const germanPassiveGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Пассив действия (werden + Partizip II)",
+				chipLabel: "Пассив действия",
 				oneLiner:
 					"werden + Partizip II описывает процесс («строится»), а sein + Partizip II — готовый результат («построен»).",
 				beats: [
@@ -159,6 +161,7 @@ export const germanPassiveGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Recipient passive (bekommen / kriegen + Partizip II)",
+				chipLabel: "Recipient passive",
 				oneLiner:
 					"'bekommen / kriegen' + Partizip II promotes a Dative recipient to subject — 'she gets everything explained'.",
 				beats: [
@@ -194,6 +197,7 @@ export const germanPassiveGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Пассив адресата (bekommen / kriegen + Partizip II)",
+				chipLabel: "Пассив адресата",
 				oneLiner:
 					"bekommen / kriegen + Partizip II делает адресата подлежащим: «ей всё объясняют», а не буквально «получает».",
 				beats: [

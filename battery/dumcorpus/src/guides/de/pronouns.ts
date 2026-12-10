@@ -32,6 +32,7 @@ export const germanPronounGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Personal Pronouns (ich / mich / mir)",
+				chipLabel: "Personal pronouns",
 				oneLiner:
 					"Pronouns carry explicit Nom, Acc, and Dat forms — and pronouns for things match grammatical gender ('der Tisch → er').",
 				beats: [
@@ -165,6 +166,7 @@ export const germanPronounGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Личные местоимения (ich / mich / mir)",
+				chipLabel: "Личные местоимения",
 				oneLiner:
 					"Различают Nom, Akk и Dat, а для неодушевлённых предметов берут грамматический род немецкого слова (der Tisch → er).",
 				beats: [
@@ -323,6 +325,7 @@ export const germanPronounGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Relative Pronouns (der / die / das — whose / which)",
+				chipLabel: "Relative pronouns",
 				oneLiner:
 					"Identical to 'der/die/das' in 11 of 16 cells — only Dative plural ('denen') and all 4 Genitives ('dessen/deren') grow.",
 				beats: [
@@ -418,6 +421,7 @@ export const germanPronounGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Относительные местоимения (der / die / das — «который»)",
+				chipLabel: "Относительные",
 				oneLiner:
 					"В 11 из 16 клеток совпадают с артиклем der/die/das — меняются только Dativ мн. ч. (denen) и весь Genitiv (dessen/deren).",
 				beats: [

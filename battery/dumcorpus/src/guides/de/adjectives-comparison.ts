@@ -26,6 +26,7 @@ export const germanAdjectiveComparisonGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Comparison (Komparativ & Superlativ)",
+				chipLabel: "Comparison",
 				oneLiner:
 					"Add '-er' + 'als' for comparatives, 'am ...-sten' (predicative) or 'der ...-ste' (before nouns) for superlatives.",
 				beats: [
@@ -47,6 +48,7 @@ export const germanAdjectiveComparisonGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Степени сравнения (Komparativ & Superlativ)",
+				chipLabel: "Степени сравнения",
 				oneLiner:
 					"Сравнительная всегда на -er (+ als), превосходная — am ...-sten после глагола или der ...-ste перед существительным.",
 				beats: [

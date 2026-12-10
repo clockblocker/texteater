@@ -260,11 +260,11 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 		renderNote({ noteData: note, capabilities }),
 	);
 
-	// Reading Note section order: heading -> sub-header -> Your contexts -> Translations -> Definition -> Parts -> Margin note
+	// Reading Note section order: heading -> sub-header -> Seen in -> Translations -> Definition -> Parts -> Margin note
 	const positions = [
 		markup.indexOf('data-reading-title=""'),
 		markup.indexOf('data-slot="reading-subheader"'),
-		markup.indexOf(">Your contexts</h2>"),
+		markup.indexOf(">Seen in</h2>"),
 		markup.indexOf('data-block-kind="translations"'),
 		markup.indexOf('data-block-kind="definition"'),
 		markup.indexOf(">Parts</h2>"),
@@ -338,7 +338,7 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 
 	// Labeled sections wire aria-labelledby without duplicate aria-label; headless blocks keep aria-label landmarks
 	expect(markup).not.toContain('aria-label="Parts"');
-	expect(markup).not.toContain('aria-label="Your contexts"');
+	expect(markup).not.toContain('aria-label="Seen in"');
 	expect(markup).toContain('aria-label="Translations"');
 	expect(markup).toContain('aria-label="Definition"');
 	expect(markup).toContain('aria-label="Margin note"');

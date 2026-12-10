@@ -113,7 +113,7 @@ function renderRowHeader<TCell>(
 				{row.targetGuideId && onNavigateGuide ? (
 					<ChevronRight
 						aria-hidden="true"
-						className="size-3 shrink-0 text-ink-faint transition-transform group-hover/row-nav:translate-x-0.5 group-hover/row-nav:text-ink"
+						className="size-3 shrink-0 text-ink-faint transition-transform hover-fine:group-hover/row-nav:translate-x-0.5 hover-fine:group-hover/row-nav:text-ink"
 					/>
 				) : null}
 			</span>
@@ -133,7 +133,7 @@ function renderRowHeader<TCell>(
 				<button
 					type="button"
 					onClick={() => onNavigateGuide(row.targetGuideId as string)}
-					className="group/row-nav inline-flex cursor-pointer items-center text-left text-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					className="group/row-nav inline-flex cursor-pointer items-center text-left text-ink underline-offset-4 hover-fine:hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 				>
 					{inner}
 				</button>
@@ -200,7 +200,7 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 							data-slot="reference-table-script-toggle"
 							onClick={() => setShowPointed((prev) => !prev)}
 							aria-pressed={showPointed}
-							className="cursor-pointer touch-manipulation rounded-md border border-hairline bg-raised/50 px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+							className="cursor-pointer touch-manipulation rounded-full border-0 bg-control-rest px-2.5 py-0.5 text-[11px] font-medium text-ink-soft transition-[color,background-color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] active:scale-[0.96] active:bg-control-press motion-reduce:transition-none motion-reduce:active:scale-100 hover-fine:hover:bg-control-hover hover-fine:hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 						>
 							{showPointed
 								? pointedToggleLabels.pointed
@@ -287,7 +287,7 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 										"border-b border-hairline last:border-b-0",
 										row.targetGuideId &&
 											onNavigateGuide &&
-											"transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover/40",
+											"transition-colors hover-fine:hover:bg-surface-hover/40",
 										startsNewGroup &&
 											"border-t-2 border-t-line",
 									)}
@@ -336,7 +336,7 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 																cellGuideId,
 															)
 														}
-														className="cursor-pointer text-left underline decoration-line-strong underline-offset-4 hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+														className="cursor-pointer text-left underline decoration-line-strong underline-offset-4 hover-fine:hover:decoration-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 													>
 														{cellContent}
 													</button>
@@ -356,12 +356,12 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 			{calloutChips && calloutChips.length > 0 && renderCalloutChip ? (
 				<div
 					data-slot="reference-table-callout-chips"
-					className="flex flex-wrap items-center gap-1.5"
+					className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft"
 				>
 					{calloutChips.map((chip, index) => (
 						<span
 							key={`chip-${index}`}
-							className="target-script inline-flex items-center rounded-md border border-hairline bg-raised/45 px-2 py-0.5 text-xs text-ink-soft"
+							className="target-script inline-flex items-center"
 						>
 							{renderCalloutChip(chip, { showPointed })}
 						</span>
@@ -387,7 +387,7 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 				open={collapsible.defaultOpen}
 				className="group/disclosure rounded-lg border border-hairline bg-paper px-3 py-2"
 			>
-				<summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-ink-soft hover:text-ink [&::-webkit-details-marker]:hidden">
+				<summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-medium text-ink-soft hover-fine:hover:text-ink [&::-webkit-details-marker]:hidden">
 					<span>{collapsible.label}</span>
 					<ChevronDown
 						aria-hidden="true"

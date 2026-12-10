@@ -57,7 +57,11 @@ export type ContentDrawing = {
 	/** The Heading row, `heightRem` tall; `face` is `null` where it folds shut. */
 	readonly row: (
 		dom: PartDom,
-		row: { readonly face: HeadingFace | null; readonly heightRem: number },
+		row: {
+			readonly face: HeadingFace | null;
+			readonly heightRem: number;
+			readonly flexible?: boolean;
+		},
 	) => ReactElement;
 	/** The Body's scroller. */
 	readonly scroller: (dom: PartDom) => ReactElement;
@@ -75,12 +79,14 @@ const STILL: ContentDrawing = {
 			}}
 		/>
 	),
-	row: (dom, { face, heightRem }) => (
+	row: (dom, { face, heightRem, flexible }) => (
 		<div
 			{...dom}
 			style={{
 				...dom.style,
-				height: `${heightRem.toString()}rem`,
+				...(flexible
+					? { minHeight: `${heightRem.toString()}rem` }
+					: { height: `${heightRem.toString()}rem` }),
 				opacity: face ? 1 : 0,
 			}}
 		/>
@@ -228,6 +234,7 @@ export function PresentationContent({
 		(morph !== undefined && progress > 0 && progress < 1);
 	const foldTransition =
 		form === "cover" && morph === undefined && !isMorphing;
+	const flexibleHeading = face === "cover" && !folded && !isMorphing;
 	const controls = resolveChromeControls(chrome);
 	const headingElement =
 		face !== null ? (
@@ -237,6 +244,7 @@ export function PresentationContent({
 				tail={form === "tail-above" || form === "tail-below"}
 				folded={face === "cover" && folded}
 				foldTransition={foldTransition}
+				flexible={flexibleHeading}
 				resting={layout.resting}
 				chromeActive={chromeActive}
 				back={controls.back}
@@ -271,7 +279,7 @@ export function PresentationContent({
 									"data-heading": "",
 									"data-folded":
 										face === "cover" ? folded : undefined,
-									className: `relative w-full shrink-0 overflow-hidden select-none ${grab ? "cursor-grab touch-none active:cursor-grabbing" : ""}`,
+									className: `relative w-full shrink-0 ${flexibleHeading ? "flex flex-col" : "overflow-hidden"} select-none ${grab ? "cursor-grab touch-none active:cursor-grabbing" : ""}`,
 									style: {
 										order: layout.headingAtFoot ? 2 : 0,
 									},
@@ -282,7 +290,7 @@ export function PresentationContent({
 										</>
 									),
 								},
-								{ face, heightRem },
+								{ face, heightRem, flexible: flexibleHeading },
 							)}
 							{/* the Blocks travel with the Heading: the row it vacates is the
 							    row they take */}

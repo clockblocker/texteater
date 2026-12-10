@@ -39,15 +39,6 @@ export const surfaceAnchorStripValidator = v.object({
 		}),
 	),
 	isStemChange: v.optional(v.boolean()),
-	siblingSurfaces: v.optional(
-		v.array(
-			v.object({
-				surfaceKey: v.string(),
-				normalizedSurface: v.string(),
-				summary: v.optional(v.string()),
-			}),
-		),
-	),
 });
 
 export const surfaceSourceContextItemValidator = v.object({
@@ -58,14 +49,11 @@ export const surfaceSourceContextItemValidator = v.object({
 
 function conciseConceptLabel(
 	title: string,
-	shortCode: string | undefined,
-	nativeTerm: string | undefined,
+	chipLabel: string | undefined,
 ): string {
-	if (shortCode) return shortCode;
-	// Strip trailing parentheticals from titles like "Accusative (Akkusativ)" for compact pills.
+	if (chipLabel) return chipLabel;
+	// Strip trailing parentheticals from titles like "Accusative (Akkusativ)" for compact chips.
 	const stripped = title.replace(/\s*\([^)]*\)\s*$/u, "").trim();
-	if (stripped.length > 0 && stripped.length <= 28) return stripped;
-	if (nativeTerm && nativeTerm.length <= 28) return nativeTerm;
 	return stripped || title;
 }
 
@@ -101,11 +89,7 @@ async function hydrateConceptChips(
 		projected.push({
 			guideId: guide.id,
 			title: copy.title,
-			shortLabel: conciseConceptLabel(
-				copy.title,
-				guide.taxonomy?.shortCode,
-				nativeTerm,
-			),
+			shortLabel: conciseConceptLabel(copy.title, copy.chipLabel),
 			reason: chip.reason,
 			...(nativeTerm !== undefined ? { nativeTerm } : {}),
 		});
@@ -114,66 +98,21 @@ async function hydrateConceptChips(
 }
 
 /**
- * Loads already-met sibling Surfaces of `lemmaId` (bounded to 24 candidates)
- * and projects the Surface Anchor Strip via `dumcorpus/runtime` (ADR 0060).
+ * Projects a deterministic stem-diff / stem-change anchor for a Surface Note
+ * via `dumcorpus/grammar-concepts` with zero database lookups (Direction B
+ * dropped "Also met" sibling surface pills).
  */
-export async function loadSurfaceAnchorStrip(
-	ctx: QueryCtx,
-	input: {
-		readonly language: string;
-		readonly kind: string;
-		readonly canonicalForm: string;
-		readonly normalizedSurface: string;
-		readonly lemmaId: Id<"lemmas">;
-		readonly visitorId?: string;
-	},
-) {
-	const candidateSurfaces = await ctx.db
-		.query("surfaces")
-		.withIndex("by_lemma_id", (q) => q.eq("lemmaId", input.lemmaId))
-		.take(24);
-
-	let metSurfaces = candidateSurfaces;
-	if (input.visitorId) {
-		const visitorId = input.visitorId;
-		const checks = await Promise.all(
-			candidateSurfaces.map(async (surface) => {
-				const hit = await ctx.db
-					.query("visitorEncounters")
-					.withIndex("by_visitor_id_and_surface_id", (q) =>
-						q
-							.eq("visitorId", visitorId)
-							.eq("surfaceId", surface._id),
-					)
-					.first();
-				return hit ? surface : null;
-			}),
-		);
-		metSurfaces = checks.filter(
-			(surface): surface is Doc<"surfaces"> => surface !== null,
-		);
-	}
-
-	const uniqueSiblings = new Map<
-		string,
-		{ readonly surfaceKey: string; readonly normalizedSurface: string }
-	>();
-	for (const surface of metSurfaces) {
-		const key = surface.normalizedSurface.toLocaleLowerCase(input.language);
-		if (!uniqueSiblings.has(key)) {
-			uniqueSiblings.set(key, {
-				surfaceKey: surface.surfaceKey,
-				normalizedSurface: surface.normalizedSurface,
-			});
-		}
-	}
-
+export function projectNoteSurfaceAnchorStrip(input: {
+	readonly language: string;
+	readonly kind: string;
+	readonly canonicalForm: string;
+	readonly normalizedSurface: string;
+}) {
 	const strip = projectSurfaceAnchorStrip({
 		language: input.language,
 		kind: input.kind,
 		canonicalForm: input.canonicalForm,
 		normalizedSurface: input.normalizedSurface,
-		siblingSurfaces: [...uniqueSiblings.values()],
 	});
 	if (!strip) return null;
 	return {
@@ -188,17 +127,6 @@ export async function loadSurfaceAnchorStrip(
 				}
 			: {}),
 		...(strip.isStemChange ? { isStemChange: true } : {}),
-		...(strip.siblingSurfaces
-			? {
-					siblingSurfaces: strip.siblingSurfaces.map((sibling) => ({
-						surfaceKey: sibling.surfaceKey,
-						normalizedSurface: sibling.normalizedSurface,
-						...(sibling.summary !== undefined
-							? { summary: sibling.summary }
-							: {}),
-					})),
-				}
-			: {}),
 	};
 }
 

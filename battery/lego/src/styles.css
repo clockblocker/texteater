@@ -12,7 +12,9 @@
    consumer's automatic source detection. */
 @source "./";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (
+	&:is(.dark *, [data-theme="slate"] *, [data-theme="ink"] *)
+);
 
 /* Density variant retained for backwards compatibility with legacy consumers. */
 @custom-variant compact (&:is([data-density="compact"] *));
@@ -131,6 +133,13 @@
 	--color-surface-hover: var(--surface-hover);
 	--color-surface-selected: var(--surface-selected);
 	--color-surface-sidebar-active: var(--surface-sidebar-active);
+	--color-control-rest: var(--control-rest);
+	--color-control-hover: var(--control-hover);
+	--color-control-press: var(--control-press);
+	--color-control-active: var(--control-active);
+	--color-quote-rail: var(--quote-rail);
+	--color-seg-track: var(--seg-track);
+	--color-seg-active: var(--seg-active);
 	--color-hl: var(--hl-bg);
 	--color-hl-hover: var(--hl-bg-hover);
 	--color-hl-active: var(--hl-bg-active);
@@ -348,6 +357,9 @@
 		--border-cover: oklch(27% 0.018 72 / 0.32);
 		--hl-bg-active: oklch(85% 0.15 82 / 0.82);
 	}
+	[data-slot="grammar-chip"]:not([data-static]) {
+		box-shadow: inset 0 0 0 1px var(--border-pill);
+	}
 }
 
 @media (prefers-reduced-transparency: reduce) {
@@ -396,6 +408,21 @@
 	[role="button"] {
 		-webkit-tap-highlight-color: transparent;
 		touch-action: manipulation;
+	}
+	/* Restore interactive pointer cursor dropped by Tailwind v4 preflight while
+	   keeping disabled controls calm with the default arrow. */
+	button:not(:disabled),
+	summary,
+	[role="button"]:not([aria-disabled="true"]),
+	[role="tab"]:not([aria-disabled="true"]),
+	[role="menuitem"]:not([aria-disabled="true"]),
+	[role="checkbox"]:not([data-disabled]):not([aria-disabled="true"]),
+	[role="switch"]:not([data-disabled]):not([aria-disabled="true"]) {
+		cursor: pointer;
+	}
+	button:disabled,
+	[role="button"][aria-disabled="true"] {
+		cursor: default;
 	}
 	/* Keep iOS long-press text selection and callouts off UI controls while
 	   leaving words in reading prose and quoted passages selectable. */
@@ -486,8 +513,11 @@
 	}
 	:root:not([data-motion-preference="ignore"]) [data-slot="button"],
 	:root:not([data-motion-preference="ignore"]) [data-slot="checkbox"],
+	:root:not([data-motion-preference="ignore"]) [data-slot="grammar-chip"],
 	:root:not([data-motion-preference="ignore"]) [data-slot="nav-menu-item"],
-	:root:not([data-motion-preference="ignore"]) [data-slot="reader-segment"] {
+	:root:not([data-motion-preference="ignore"]) [data-slot="reader-segment"],
+	:root:not([data-motion-preference="ignore"])
+		[data-slot="reference-table-script-toggle"] {
 		scale: none;
 	}
 	:root:not([data-motion-preference="ignore"])

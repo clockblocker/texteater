@@ -2,13 +2,21 @@ import { cva, type VariantProps } from "class-variance-authority";
 import type * as React from "react";
 
 import { cn } from "../utils";
-import { linkToneClasses } from "./link-tone";
 
 export const noteTitleVariants = cva(
-	"text-link m-0 text-[length:var(--note-title-size,1.125rem)] leading-[var(--note-title-leading,1.25)] font-[var(--note-title-weight,580)] tracking-[var(--note-title-tracking,-0.02em)] [overflow-wrap:anywhere]",
+	"m-0 text-[length:var(--note-title-size,1.125rem)] leading-[var(--note-title-leading,1.25)] font-[var(--note-title-weight,580)] tracking-[var(--note-title-tracking,-0.02em)] [overflow-wrap:anywhere]",
 	{
 		variants: {
-			tone: linkToneClasses,
+			tone: {
+				default: "text-ink",
+				feminine:
+					"[--link:var(--gender-feminine)] text-gender-feminine",
+				masculine:
+					"[--link:var(--gender-masculine)] text-gender-masculine",
+				neuter: "[--link:var(--gender-neuter)] text-gender-neuter",
+				common: "[--link:var(--gender-common)] text-gender-common",
+				shadow: "text-link-shadow",
+			},
 		},
 		defaultVariants: { tone: "default" },
 	},

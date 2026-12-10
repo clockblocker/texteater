@@ -116,6 +116,7 @@ export function PresentationHeading({
 	tail = false,
 	folded,
 	foldTransition = false,
+	flexible = false,
 	resting,
 	chromeActive,
 	back,
@@ -133,6 +134,8 @@ export function PresentationHeading({
 	 * is animating or scrubbed.
 	 */
 	readonly foldTransition?: boolean;
+	/** Settled unfolded Cover: allows 2-line headwords to grow cleanly without clipping. */
+	readonly flexible?: boolean;
 	readonly resting: boolean;
 	readonly chromeActive: boolean;
 	readonly back: HeadingControl | null;
@@ -193,9 +196,15 @@ export function PresentationHeading({
 	};
 	return (
 		<>
-			<div className="absolute inset-0 flex">
+			<div
+				className={
+					flexible
+						? "relative flex w-full flex-1 pt-4"
+						: "absolute inset-0 flex"
+				}
+			>
 				<div
-					className={`@container mx-auto grid h-full w-full min-w-0 ${folded ? "items-center" : "items-end"}`}
+					className={`@container mx-auto grid w-full min-w-0 ${flexible ? "flex-1" : "h-full"} ${folded ? "items-center" : "items-end"}`}
 					style={{ maxWidth, paddingBottom: bottomPad }}
 				>
 					<div
@@ -240,7 +249,7 @@ export function PresentationHeading({
 						{dock || clear ? (
 							<div
 								inert={!chromeActive || undefined}
-								className={`col-start-3 row-start-1 flex items-center gap-1.5 justify-self-end ${chromeActive ? "" : "pointer-events-none"}`}
+								className={`col-start-3 row-start-1 flex items-center gap-3 justify-self-end ${chromeActive ? "" : "pointer-events-none"}`}
 								style={chromeStyle}
 							>
 								{dock ? (
@@ -301,7 +310,7 @@ function ChromeButton({
 			aria-label={control.label}
 			title={control.label}
 			onClick={control.onPress}
-			className={`${className} ${CHROME_HOVER[name]} relative row-start-1 -my-1.5 grid size-8 translate-y-[1px] touch-manipulation place-items-center rounded-md text-ink-muted transition-[color,background-color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 enabled:active:scale-[0.96] disabled:text-ink-faint/75 motion-reduce:transition-none [&_svg]:size-4 [&_svg]:stroke-[1.75]`}
+			className={`${className} ${CHROME_HOVER[name]} relative row-start-1 -my-1.5 grid size-8 translate-y-[1px] touch-manipulation place-items-center rounded-md text-ink-muted transition-[color,background-color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 enabled:cursor-pointer enabled:active:scale-[0.96] disabled:cursor-default disabled:text-ink-faint/75 motion-reduce:transition-none [&_svg]:size-4 [&_svg]:stroke-[1.75]`}
 		>
 			{children}
 		</button>
@@ -331,7 +340,7 @@ export function KeyHandles({
 						event.stopPropagation();
 						control.onPress();
 					}}
-					className="pointer-events-auto sr-only rounded-sm border border-link/50 bg-raised px-2 py-0.5 font-mono text-[0.62rem] font-bold tracking-[0.12em] text-link uppercase focus-visible:not-sr-only focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
+					className="pointer-events-auto sr-only rounded-sm border border-link/50 bg-raised px-2 py-0.5 font-mono text-[0.62rem] font-bold tracking-[0.12em] text-link uppercase enabled:cursor-pointer disabled:cursor-default focus-visible:not-sr-only focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
 				>
 					{control.text}
 				</button>

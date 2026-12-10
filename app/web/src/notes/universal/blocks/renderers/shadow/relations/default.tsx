@@ -96,29 +96,34 @@ function ShadowRelations({
 								className="grid gap-1"
 							>
 								<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-									<LinkButton
-										onClick={() =>
-											PresentationCapabilities.follow(
-												referrer.reading.target,
-											)
-										}
-									>
+									<span className="inline-flex items-baseline">
 										<RouteMark hop="reachedFrom" />
-										<span
-											aria-hidden="true"
-											className="me-[0.35em] text-ink"
+										<LinkButton
+											onClick={() =>
+												PresentationCapabilities.follow(
+													referrer.reading.target,
+												)
+											}
 										>
-											{referrer.reading.emojiDescription}
-										</span>
-										<bdi>
-											{citationText(
-												Citation({
-													...referrer.reading,
-													lemma: referrer.reading,
-												}),
-											)}
-										</bdi>
-									</LinkButton>
+											<span
+												aria-hidden="true"
+												className="me-[0.35em] text-ink"
+											>
+												{
+													referrer.reading
+														.emojiDescription
+												}
+											</span>
+											<bdi>
+												{citationText(
+													Citation({
+														...referrer.reading,
+														lemma: referrer.reading,
+													}),
+												)}
+											</bdi>
+										</LinkButton>
+									</span>
 									{referrer.reading.gloss ? (
 										<span className="text-xs text-ink-muted">
 											{referrer.reading.gloss}
@@ -198,16 +203,18 @@ function ShadowRelations({
 					<NoteList>
 						{candidates.map((candidate) => (
 							<li key={candidate.lemmaId}>
-								<LinkButton
-									onClick={() =>
-										PresentationCapabilities.follow(
-											candidate.target,
-										)
-									}
-								>
+								<span className="inline-flex items-baseline">
 									<RouteMark hop="candidate" />
-									<bdi>{candidate.canonicalForm}</bdi>
-								</LinkButton>
+									<LinkButton
+										onClick={() =>
+											PresentationCapabilities.follow(
+												candidate.target,
+											)
+										}
+									>
+										<bdi>{candidate.canonicalForm}</bdi>
+									</LinkButton>
+								</span>
 								<RouteAside>
 									{[
 										formatLemmaClassLine(
@@ -229,7 +236,7 @@ function ShadowRelations({
 			{cleanup.resolve && pendingCleanupRows.length > 0 ? (
 				<NoteMorphReveal visibility="sheet">
 					<details className="mt-3 border-t border-hairline pt-2 text-xs text-ink-muted">
-						<summary className="cursor-pointer select-none font-medium text-ink-soft hover:text-ink">
+						<summary className="cursor-pointer select-none font-medium text-ink-soft hover-fine:hover:text-ink">
 							Maintenance ({pendingCleanupRows.length})
 						</summary>
 						<ul className="mt-2 grid gap-1.5">

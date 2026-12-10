@@ -149,11 +149,11 @@ export function GuideCategoryChildrenSection({
 							onClick={() =>
 								onFollowGuide(child.guideId, child.title)
 							}
-							className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start justify-between gap-3 rounded-md px-2 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover/55"
+							className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start justify-between gap-3 rounded-md px-2 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring hover-fine:hover:bg-surface-hover/55"
 						>
 							<div className="min-w-0 flex-1">
 								<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-									<span className="text-sm font-medium text-ink group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-4">
+									<span className="text-sm font-medium text-ink hover-fine:group-hover:underline hover-fine:group-hover:decoration-line-strong hover-fine:group-hover:underline-offset-4">
 										{child.title}
 									</span>
 									{child.nativeTerm &&
@@ -188,7 +188,7 @@ export function GuideCategoryChildrenSection({
 								) : null}
 								<ChevronRight
 									aria-hidden="true"
-									className="size-3.5 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+									className="size-3.5 text-ink-faint transition-transform hover-fine:group-hover:translate-x-0.5 hover-fine:group-hover:text-ink"
 								/>
 							</div>
 						</button>
@@ -227,14 +227,15 @@ export function GuideEncountersSection({
 	const cite = citationFor(guide.language);
 
 	return (
-		<NoteSection label="Your encounters">
+		<NoteSection label="Seen in">
 			<div data-slot="guide-encounters" className="flex flex-col gap-3">
 				{filterableChildren.length > 1 && onFacetFilterChange ? (
 					<div
 						data-slot="guide-encounter-filters"
-						className="flex flex-wrap items-center gap-1.5"
+						className="flex flex-wrap items-center gap-2"
 					>
 						<GrammarChip
+							kind="toggle"
 							label="All"
 							size="sm"
 							active={!activeFacetFilter}
@@ -243,6 +244,7 @@ export function GuideEncountersSection({
 						{filterableChildren.map((child) => (
 							<GrammarChip
 								key={child.guideId}
+								kind="toggle"
 								label={
 									child.shortCode ??
 									(child.title

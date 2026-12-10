@@ -7,6 +7,7 @@ import {
 	hasSeparablePrefix,
 	isGermanCorrelateEs,
 	isGermanErsatzinfinitiv,
+	isGermanHistoricalSsVariant,
 	isGermanStrongVerbShift,
 	isGermanWeakMasculineDeclension,
 	isGermanZuInfinitive,
@@ -130,13 +131,7 @@ function emitNominalFacets(
 			emit(facetKey, isGermanCaseSalient(grammaticalCase, input));
 		}
 
-		if (
-			scalarString(inf, "number") === "Plur" &&
-			(kind === "NOUN" ||
-				kind === "ADJ" ||
-				kind === "DET" ||
-				kind === "PRON")
-		) {
+		if (scalarString(inf, "number") === "Plur" && kind === "NOUN") {
 			emit(
 				"de:number:plur",
 				surfaceLower !== undefined &&
@@ -221,10 +216,7 @@ function emitAttestationFacets(
 		if (isPrepArticleFusion(fusion)) emit("de:fusion:prep-article", true);
 		if (isVerbDuFusion(fusion)) emit("de:fusion:verb-du", true);
 	}
-	if (
-		input.surface?.spelling?.kind === "Variant" &&
-		input.surface.spelling.variantTags?.includes("Historical")
-	) {
+	if (isGermanHistoricalSsVariant(input)) {
 		emit("de:orthography:historical-ss", true);
 	}
 	if (isGermanZuInfinitive(input)) emit("de:verb:zu-infinitive", true);

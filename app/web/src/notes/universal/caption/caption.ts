@@ -9,6 +9,7 @@ import type { SupportedTargetLanguage } from "../../../../shared/supported-targe
 import {
 	type Caption,
 	type CaptionToken,
+	captionText,
 	fillTemplate,
 	fillText,
 	joinTokens,
@@ -105,6 +106,28 @@ export function surfaceCaption(
 	const ui: UiWording = uiWordings[languages.ui];
 	const form = surfaceForm(localized, ui, targetWordings[languages.target]);
 	return relationCaption(ui.relations.form, { form }, next);
+}
+
+/**
+ * Concise plain-language inflection / variant description for a Surface Note's
+ * Sheet identity line (e.g. `accusative plural`, `past`, `older spelling`),
+ * or `null` when the Surface is uninflected and carries no distinguishing tags.
+ */
+export function surfaceFormDescription(
+	surface: CaptionSurface,
+	languages: CaptionLanguages,
+): string | null {
+	const localized = {
+		...surface,
+		language:
+			surface.language ?? surface.lemma.language ?? languages.target,
+	};
+	if (!surfaceSaysSomething(localized)) return null;
+	const ui: UiWording = uiWordings[languages.ui];
+	const tokens = surfaceForm(localized, ui, targetWordings[languages.target]);
+	const text = captionText(tokens).trim();
+	if (!text || text === ui.form) return null;
+	return text;
 }
 
 /** A relation's two forms, the Sheet's naming the next Card's title. */

@@ -12,6 +12,9 @@ import type {
 /** Maximum character length of a Card-safe Guide `oneLiner` (ADR 0058). */
 export const MAX_GUIDE_ONE_LINER_LENGTH = 120;
 
+/** Maximum character length of a localized Note chip label (`chipLabel`). */
+export const MAX_GUIDE_CHIP_LABEL_LENGTH = 24;
+
 /** Maximum character length of a closed-class `AuthoredMember.usageTip` (ADR 0058). */
 export const MAX_USAGE_TIP_LENGTH = 140;
 
@@ -251,6 +254,29 @@ function checkReferenceTable(
 	}
 }
 
+function checkGuideChipLabel(
+	guide: CompiledAuthoredGuide<string>,
+	locale: string,
+	chipLabel: string | undefined,
+	issues: string[],
+): void {
+	if (chipLabel === undefined) {
+		if (guide.taxonomy?.role === "feature") {
+			issues.push(
+				`${guide.id} (${locale}): feature guide requires localized chipLabel (<= ${MAX_GUIDE_CHIP_LABEL_LENGTH} chars)`,
+			);
+		}
+		return;
+	}
+	if (chipLabel.trim().length === 0) {
+		issues.push(`${guide.id} (${locale}): empty chipLabel`);
+	} else if (chipLabel.length > MAX_GUIDE_CHIP_LABEL_LENGTH) {
+		issues.push(
+			`${guide.id} (${locale}): chipLabel length ${chipLabel.length} exceeds ${MAX_GUIDE_CHIP_LABEL_LENGTH}`,
+		);
+	}
+}
+
 function checkGuideCopy(
 	guide: CompiledAuthoredGuide<string>,
 	byId: ReadonlyMap<string, CompiledAuthoredGuide<string>>,
@@ -269,6 +295,7 @@ function checkGuideCopy(
 		if (copy.title.trim().length === 0) {
 			issues.push(`${guide.id} (${locale}): empty title`);
 		}
+		checkGuideChipLabel(guide, locale, copy.chipLabel, issues);
 		if (copy.oneLiner.trim().length === 0) {
 			issues.push(`${guide.id} (${locale}): empty oneLiner`);
 		}

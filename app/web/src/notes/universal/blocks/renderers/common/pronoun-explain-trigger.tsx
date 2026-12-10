@@ -69,7 +69,7 @@ export function PronounExplainTrigger({
 					if (event.detail > 0) event.currentTarget.blur();
 					onExplain(target);
 				}}
-				className="relative inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border border-pen/30 bg-pen/10 px-2.5 py-1 text-xs leading-none font-medium text-pen transition-[color,background-color,border-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pen/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:border-pen/50 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-pen/15"
+				className="relative inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border border-pen/30 bg-pen/10 px-2.5 py-1 text-xs leading-none font-medium text-pen transition-[color,background-color,border-color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pen/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:border-pen/50 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-pen/15"
 			>
 				<CornerUpLeftIcon
 					aria-hidden="true"

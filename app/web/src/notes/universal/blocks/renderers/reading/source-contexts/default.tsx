@@ -51,7 +51,7 @@ export function readingSourceContextsRenderer(
 		if (noteData.pending?.sourceContexts) {
 			return (
 				<NoteSection
-					label="Your contexts"
+					label="Seen in"
 					data-block-kind="source-contexts"
 					aria-busy="true"
 				>
@@ -71,10 +71,7 @@ export function readingSourceContextsRenderer(
 		);
 
 		return (
-			<NoteSection
-				label="Your contexts"
-				data-block-kind="source-contexts"
-			>
+			<NoteSection label="Seen in" data-block-kind="source-contexts">
 				{encounterSummaryLine ? (
 					<NoteAside
 						as="p"
