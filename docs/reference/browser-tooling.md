@@ -44,6 +44,40 @@ An app without a Playwright setup starts from
 Playwright is the repository's only browser-automation library. Puppeteer
 would duplicate it while driving only Chrome and offering no test runner.
 
+## Motion Workbench (`bun run motion_workbench`)
+
+Before shipping any UI animation, state transition, or enter/exit motion in
+`app/web`, run the Motion Workbench instead of relying solely on discrete
+happy-dom snapshots:
+
+```sh
+bun run motion_workbench list
+bun run motion_workbench inspect folio-request --both-motion
+bun run motion_workbench inspect all --theme light --dir rtl
+bun run motion_workbench dev folio-request
+bun run motion_workbench probe http://127.0.0.1:5173 --selector '[data-slot="text-reader"]' --click '[data-slot="folio-pill"]'
+```
+
+- **Zero-setup headless capture:** `inspect` spins up an ephemeral Vite server
+  pointing at the DEV-only `/__motion/<scene>` stage (zero bytes in production
+  builds, no Convex backend needed), samples 60fps `requestAnimationFrame`
+  geometry/DOM/style/Web-Animations telemetry, and stitches a labeled keyframe
+  filmstrip PNG (`read_file`-ready) plus a JSON report in
+  `/tmp/tf-motion-workbench/`.
+- **Automatic glitch detectors** (`app/web/tooling/motion-analyzer.ts`):
+  `ghost-swap` (content or icon SVG mutating while fading out), `abrupt-pop`
+  (visible element unmounting in one frame), `layout-shift` (anchor drift
+  `> 0.5px`), `sibling-jitter` (stationary sibling jumping `> 2px` when another
+  element resizes), `orphan-ghost` (invisible settled box leaving a horizontal
+  hole beside a visible sibling), `non-composited-animation`, `flicker`, and
+  `reduced-motion-sweep`.
+- **Interactive browser scrubbing:** `dev [scene]` keeps `/__motion/<scene>`
+  open with Play/Replay, slow-motion (`0.25×` / `0.5×` / `1×`), step jump,
+  Dark/Light, LTR/RTL, and an optional Bounds overlay.
+- **Adding a scene:** add a declarative scene file under
+  `app/web/src/devtools/motion-workbench/scenes/` and register it in
+  `app/web/src/devtools/motion-workbench/registry.ts`.
+
 ## Component tests in `app/web`
 
 `app/web` tests a component one of three ways, cheapest first:

@@ -79,28 +79,44 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
 	}
 }
 
-// The path is the workspace's Address (ADR 0015); the workspace reads it once
-// the app loads, and spells its own back into it. Nothing lives in the query
-// or the hash, except transient Better Auth OAuth callback parameters which
-// `crossDomainClient()` exchanges and removes during bootstrap.
-window.history.scrollRestoration = "manual";
-if (
-	(window.location.search !== "" &&
-		!hasAuthCallbackParams(window.location.search)) ||
-	window.location.hash !== ""
-) {
-	window.history.replaceState(
-		window.history.state,
-		"",
-		hasAuthCallbackParams(window.location.search)
-			? `${window.location.pathname}${window.location.search}`
-			: window.location.pathname,
+// DEV-only Motion Workbench stage (`/__motion/<scene>`): zero production
+// bundle bytes, zero Convex/Auth bootstrap, full app styles & tokens.
+if (import.meta.env.DEV && window.location.pathname.startsWith("/__motion")) {
+	const root = createRoot(rootElement);
+	void import("@/devtools/motion-workbench/workbench-app").then(
+		({ MotionWorkbenchApp }) => {
+			root.render(
+				<StrictMode>
+					<MotionWorkbenchApp />
+				</StrictMode>,
+			);
+		},
 	);
-}
+} else {
+	// The path is the workspace's Address (ADR 0015); the workspace reads it once
+	// the app loads, and spells its own back into it. Nothing lives in the query
+	// or the hash, except transient Better Auth OAuth callback parameters which
+	// `crossDomainClient()` exchanges and removes during bootstrap.
+	window.history.scrollRestoration = "manual";
+	if (
+		(window.location.search !== "" &&
+			!hasAuthCallbackParams(window.location.search)) ||
+		window.location.hash !== ""
+	) {
+		window.history.replaceState(
+			window.history.state,
+			"",
+			hasAuthCallbackParams(window.location.search)
+				? `${window.location.pathname}${window.location.search}`
+				: window.location.pathname,
+		);
+	}
 
-const root = createRoot(rootElement);
-void Promise.all([import("./App"), import("@/components/app-provider")]).then(
-	([{ default: App }, { AppProvider }]) => {
+	const root = createRoot(rootElement);
+	void Promise.all([
+		import("./App"),
+		import("@/components/app-provider"),
+	]).then(([{ default: App }, { AppProvider }]) => {
 		root.render(
 			<StrictMode>
 				<AppProvider>
@@ -108,5 +124,5 @@ void Promise.all([import("./App"), import("@/components/app-provider")]).then(
 				</AppProvider>
 			</StrictMode>,
 		);
-	},
-);
+	});
+}

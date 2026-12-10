@@ -33,6 +33,7 @@
 		"playground": "turbo run dev:package --filter=@texteater/playground",
 		"lint:icon-workbench": "biome check --error-on-warnings --config-path tooling/biome/base.json img/icon/workbench",
 		"lint:tooling": "biome check --error-on-warnings --config-path tooling/biome/base.json tooling",
+		"motion_workbench": "bun app/web/tooling/motion-workbench.ts",
 		"prepare": "effect-tsgo patch --typescript --oxlint && git config core.hooksPath .githooks",
 		"resolution_inspector": "bun app/web/tooling/resolution-inspector.ts",
 		"setup": "bun tooling/setup.ts",

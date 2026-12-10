@@ -6,6 +6,7 @@
 		"src/**/*.type-test.ts",
 		"live-pipeline/**/*.live.ts",
 		"playwright.live.config.ts",
+		"tooling/motion-workbench.ts",
 		"tooling/resolution-inspector.ts",
 		"convex/*.ts",
 		"convex/dumdictStorage/queries.ts"
