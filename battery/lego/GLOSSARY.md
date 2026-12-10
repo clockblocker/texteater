@@ -36,7 +36,8 @@ experience.
 
 **Density**:
 Whether a subtree has comfortable or compact room: a Sheet is comfortable, a
-Card compact.
+Card compact. Discrete `NoteSurface` forms (`"card"` and `"sheet"`) apply
+Density tokens directly without continuous morphing.
 _Avoid_: presentation mode, card mode
 
 **Theme**:

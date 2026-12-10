@@ -146,9 +146,9 @@ The Heading and Source Contexts, which stay visible across every form. See
 _Avoid_: header, card tail content
 
 **Workspace Persistence**:
-The workspace state that survives a reload: the Panes with their Ground
-lines, Covers and Decks. On load the Address wins, and the stored workspace
-is taken to it. See [web ADR 0003] and [web ADR 0015].
+The workspace state that survives a reload: the Pane's Ground line, Covers, and
+Decks. On load the Address wins, and the stored workspace is taken to it. See
+[web ADR 0003] and [web ADR 0015].
 
 **Address**:
 The URL path that spells the Pane's Sheet Stack: its Ground line, then its
