@@ -6,7 +6,7 @@
 @import "@fontsource-variable/newsreader/standard-italic.css";
 @import "./themes.css";
 @import "./guide-themes.css";
-@import "./note-morph.css";
+@import "./note-surface.css";
 @import "./note-breakdown-rail.css";
 @import "./note-title.css";
 
@@ -26,15 +26,6 @@
 	@media (hover: hover) and (pointer: fine) {
 		@slot;
 	}
-}
-
-/* Declarative Card (0) -> Sheet (1) morph progress. Registered as a typed
-   custom property so CSS transitions and Motion-driven values alike can
-   interpolate smoothly across every Note molecule beneath a `NoteSurface`. */
-@property --note-morph {
-	syntax: "<number>";
-	inherits: true;
-	initial-value: 1;
 }
 
 @theme inline {

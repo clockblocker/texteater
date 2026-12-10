@@ -10,16 +10,7 @@ import { boxClass, paperShadow } from "./skin";
  * Pane, Deck interactions as one on its own px values, a gallery as a
  * plain element in the page's flow.
  */
-export function PresentationBox<T extends ElementType = "article">({
-	as,
-	form,
-	lift = 0,
-	depth = 1,
-	liftable = true,
-	className = "",
-	style,
-	...rest
-}: {
+type PresentationBoxOwnProps<T extends ElementType> = {
 	/** The element the box is drawn as; an `article` unless a host names one. */
 	readonly as?: T;
 	readonly form: PresentationForm;
@@ -33,10 +24,22 @@ export function PresentationBox<T extends ElementType = "article">({
 	readonly depth?: number;
 	/** A hand can pick the Card up; off where nothing does, as in a gallery. */
 	readonly liftable?: boolean;
-} & Omit<
-	ComponentPropsWithRef<T>,
-	"as" | "form" | "lift" | "depth" | "liftable"
->) {
+};
+
+type PresentationBoxProps<T extends ElementType = "article"> = {
+	[K in keyof PresentationBoxOwnProps<T>]: PresentationBoxOwnProps<T>[K];
+} & Omit<ComponentPropsWithRef<T>, keyof PresentationBoxOwnProps<T>>;
+
+export function PresentationBox<T extends ElementType = "article">({
+	as,
+	form,
+	lift = 0,
+	depth = 1,
+	liftable = true,
+	className = "",
+	style,
+	...rest
+}: PresentationBoxProps<T>) {
 	const Element: ElementType = as ?? "article";
 	const shadow = (style as { boxShadow?: unknown } | undefined)?.boxShadow;
 	const isTail = form === "tail-above" || form === "tail-below";

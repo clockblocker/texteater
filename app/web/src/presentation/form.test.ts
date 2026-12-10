@@ -9,7 +9,12 @@ import {
 	headingRowRem,
 	type PresentationForm,
 } from "./form";
-import { boxClass, paperShadow, restingBorder, sheetColumn } from "./skin";
+import {
+	boxClass,
+	headingMaxWidthCss,
+	paperShadow,
+	restingBorder,
+} from "./skin";
 
 const FORMS: readonly PresentationForm[] = [
 	"card",
@@ -169,18 +174,9 @@ describe("the paper skin", () => {
 		expect(paperShadow("ground", 1)).toBe("none");
 	});
 
-	test("a Sheet's column widens by its gutters, so the text keeps its measure", () => {
-		expect(sheetColumn(50, false)).toEqual({
-			body: "26rem",
-			gutterRem: 1,
-			column: "26rem",
-		});
-		/* and stops at the Notes page's column, where the Blocks stop, so
-		   a title set on it starts where they do in a wide Pane too */
-		expect(sheetColumn(50, true)).toEqual({
-			body: "min(53rem, var(--container-note))",
-			gutterRem: 2.5,
-			column: "50rem",
-		});
+	test("a Sheet's Heading max-width adds its gutters and caps at --container-note", () => {
+		expect(headingMaxWidthCss(50)).toBe(
+			"min(53rem, var(--container-note))",
+		);
 	});
 });

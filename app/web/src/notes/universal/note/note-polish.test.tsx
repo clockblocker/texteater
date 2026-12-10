@@ -289,10 +289,8 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 		/data-breakdown-line="constituents"[^>]*lang="de"[^>]*dir="ltr"/,
 	);
 
-	// MorphemesLine wrapped in NoteMorphReveal, scaled, quiet resting marks, focus-visible & min-w-6
-	expect(markup).toContain(
-		'<div data-slot="note-morph-reveal" data-visibility="sheet"',
-	);
+	// MorphemesLine renders directly in Sheet (zero morph wrapper), scaled, quiet resting marks, focus-visible & min-w-6
+	expect(markup).not.toContain('data-slot="note-morph-reveal"');
 	expect(markup).toContain(
 		'data-breakdown-line="morphemes" lang="de" dir="ltr" class="text-[1.0625em] tracking-[0.02em]"',
 	);
@@ -344,7 +342,7 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 	expect(markup).toContain('aria-label="Margin note"');
 });
 
-test("Breakdown section folds to sheet-only when only morphemes are present, and split Body uses div frame", () => {
+test("Breakdown section omits morphemes-only Parts on Card and renders it on Sheet, and split Body uses div frame", () => {
 	const morphemesOnly = readingFixture({
 		breakdown: {
 			morphemes: [
@@ -354,27 +352,36 @@ test("Breakdown section folds to sheet-only when only morphemes are present, and
 		},
 		sourceLinks: [],
 	});
-	const parts = renderNoteParts({
-		noteData: morphemesOnly,
-		capabilities: {
-			presentation: "Card",
-			knowledgeSettings: DEFAULT_KNOWLEDGE_SETTINGS,
-			sourceContexts: {
-				items: [],
-				hasMore: false,
-				isLoading: false,
-				error: null,
-				loadMore: null,
-			},
-			personalAnnotation: { isSaving: false, error: null, save: null },
-			follow: () => {},
+	const baseCaps = {
+		knowledgeSettings: DEFAULT_KNOWLEDGE_SETTINGS,
+		sourceContexts: {
+			items: [],
+			hasMore: false,
+			isLoading: false,
+			error: null,
+			loadMore: null,
 		},
-	});
-	const bodyMarkup = renderToStaticMarkup(parts.body);
-	expect(bodyMarkup).toContain('<div data-slot="note-frame"');
-	expect(bodyMarkup).not.toContain("<article");
-	expect(bodyMarkup).toMatch(
-		/<section data-slot="note-section" data-visibility="sheet"[^>]*>[\s\S]*?>Parts<\/h2>/,
+		personalAnnotation: { isSaving: false, error: null, save: null },
+		follow: () => {},
+	};
+	const cardBodyMarkup = renderToStaticMarkup(
+		renderNoteParts({
+			noteData: morphemesOnly,
+			capabilities: { ...baseCaps, presentation: "Card" },
+		}).body,
+	);
+	expect(cardBodyMarkup).toContain('<div data-slot="note-frame"');
+	expect(cardBodyMarkup).not.toContain("<article");
+	expect(cardBodyMarkup).not.toContain(">Morphemes</h2>");
+
+	const sheetBodyMarkup = renderToStaticMarkup(
+		renderNoteParts({
+			noteData: morphemesOnly,
+			capabilities: { ...baseCaps, presentation: "Sheet" },
+		}).body,
+	);
+	expect(sheetBodyMarkup).toMatch(
+		/<section data-slot="note-section" data-visibility="sheet"[^>]*>[\s\S]*?>Morphemes<\/h2>/,
 	);
 });
 
@@ -471,20 +478,34 @@ test("Editorial Index Reading Card keeps primary Seen in quote visible, folds en
 	);
 	expect(closedMarkup).toContain('data-slot="reading-encounter-whisper"');
 	expect(closedMarkup).toContain(">3×</span>");
-	// Reading Card keeps Seen in section visible (not visibility="sheet") with items[0] shown directly.
+	// Reading Card keeps Seen in section visible with items[0] shown directly, omitting Sheet-only summary/overflow/load-more.
 	expect(closedMarkup).toContain('data-block-kind="source-contexts"');
-	expect(closedMarkup).not.toMatch(
-		/<section[^>]*data-visibility="sheet"[^>]*data-block-kind="source-contexts"/,
-	);
-	expect(closedMarkup).toMatch(
-		/<section[^>]*data-block-kind="source-contexts"[^>]*>[\s\S]*?data-slot="note-morph-reveal" data-visibility="sheet"[^>]*>[\s\S]*?data-encounter-summary=""[\s\S]*?<\/div><\/div><ul data-slot="note-list"[^>]*><li>[\s\S]*?Der[\s\S]*?Marktplatz[\s\S]*?<\/li><\/ul><div data-slot="note-morph-reveal" data-visibility="sheet"[^>]*>[\s\S]*?Auf[\s\S]*?Marktplatz[\s\S]*?<\/div><\/div><div data-slot="note-morph-reveal" data-visibility="sheet"[^>]*>[\s\S]*?Load more passages/,
-	);
-	// Closed-class Definition still folds to Sheet when usageTip is present.
-	expect(closedMarkup).toMatch(
-		/<section[^>]*data-visibility="sheet"[^>]*data-block-kind="definition"/,
-	);
+	expect(closedMarkup).toContain("Der");
+	expect(closedMarkup).toContain("Marktplatz");
+	expect(closedMarkup).not.toContain('data-encounter-summary=""');
+	expect(closedMarkup).not.toContain("Auf");
+	expect(closedMarkup).not.toContain("Load more passages");
+	// Closed-class Definition is omitted on Card when usageTip is present.
+	expect(closedMarkup).not.toContain('data-block-kind="definition"');
 	expect(closedMarkup).toContain('data-slot="guide-usage-strip"');
 	expect(closedMarkup).toContain('data-deck-interactive="true"');
+
+	// Sheet form renders encounter summary, overflow contexts, Load more passages, and closed-class Definition.
+	const closedSheetMarkup = renderToStaticMarkup(
+		renderNote({
+			noteData: base,
+			capabilities: { ...caps, presentation: "Sheet" },
+		}),
+	);
+	expect(closedSheetMarkup).not.toContain(
+		'data-slot="reading-encounter-whisper"',
+	);
+	expect(closedSheetMarkup).toContain('data-encounter-summary=""');
+	expect(closedSheetMarkup).toContain("Auf");
+	expect(closedSheetMarkup).toContain("Load more passages");
+	expect(closedSheetMarkup).toMatch(
+		/<section[^>]*data-visibility="sheet"[^>]*data-block-kind="definition"/,
+	);
 
 	// Open-class Reading without usageTip keeps both Seen in and Definition visible on Card.
 	const openMarkup = renderToStaticMarkup(
@@ -575,7 +596,23 @@ test("Card surfaces quiet PragmaticPills for non-neutral Readings and omits them
 	);
 	expect(markedMarkup).toContain('data-slot="reading-card-pragmatics"');
 	expect(markedMarkup).toMatch(
-		/data-visibility="card"[\s\S]*data-slot="reading-card-pragmatics"[\s\S]*vulgar[\s\S]*pejorative/,
+		/data-slot="reading-card-pragmatics"[\s\S]*vulgar[\s\S]*pejorative/,
+	);
+
+	const markedSheetMarkup = renderToStaticMarkup(
+		renderNote({
+			noteData: readingFixture({
+				knowledge: {
+					...base.knowledge,
+					register: "Vulgar",
+					attitude: "Pejorative",
+				},
+			}),
+			capabilities: { ...caps, presentation: "Sheet" },
+		}),
+	);
+	expect(markedSheetMarkup).not.toContain(
+		'data-slot="reading-card-pragmatics"',
 	);
 
 	const neutralMarkup = renderToStaticMarkup(

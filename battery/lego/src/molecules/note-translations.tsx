@@ -8,8 +8,8 @@ import { cn } from "../utils";
  * `·`-separated translations beside it.
  *
  * In Card form the shared CSS rules tighten the label column and keep each
- * row compact on a single line; as `--note-morph` rises toward Sheet, the
- * column aligns with `Quote` / `Mark` (`1.75rem`) and rows wrap freely.
+ * row compact on a single line; in Sheet form the column aligns with
+ * `Quote` / `Mark` (`1.75rem`) and rows wrap freely.
  */
 export function NoteTranslationList({
 	className,

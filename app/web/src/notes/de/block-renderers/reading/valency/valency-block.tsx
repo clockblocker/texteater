@@ -2,8 +2,8 @@ import {
 	GrammarChip,
 	LinkButton,
 	NoteList,
-	NoteMorphReveal,
 	NoteSection,
+	NoteSurfaceOnly,
 } from "lego";
 import { useState } from "react";
 import { ValencyGovernmentPivots } from "../../../../universal/blocks/government-pivots";
@@ -116,7 +116,7 @@ function ReadingValencyBlock({
 				</button>
 			) : null}
 			{valencyChips.length > 0 ? (
-				<NoteMorphReveal visibility="sheet">
+				<NoteSurfaceOnly surface="sheet">
 					<div
 						data-slot="valency-concept-chips"
 						className="mt-2 flex flex-wrap items-center gap-2"
@@ -137,10 +137,10 @@ function ReadingValencyBlock({
 							/>
 						))}
 					</div>
-				</NoteMorphReveal>
+				</NoteSurfaceOnly>
 			) : null}
 			{noteData.reflexiveDrillDown ? (
-				<NoteMorphReveal visibility="sheet">
+				<NoteSurfaceOnly surface="sheet">
 					<p
 						className="mt-1.5 flex items-baseline"
 						data-slot="reflexive-drill-down"
@@ -166,7 +166,7 @@ function ReadingValencyBlock({
 							</bdi>
 						</LinkButton>
 					</p>
-				</NoteMorphReveal>
+				</NoteSurfaceOnly>
 			) : null}
 			<ValencyGovernmentPivots
 				language={lemma.language}

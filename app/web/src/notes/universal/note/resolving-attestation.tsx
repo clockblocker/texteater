@@ -64,7 +64,7 @@ function ResolvingAttestationBody({
 }) {
 	return (
 		<NoteFrame
-			mode={input.presentation === "Card" ? "card" : "sheet"}
+			form={input.presentation === "Card" ? "card" : "sheet"}
 			underHeading={!heading}
 			frameAs={heading ? "article" : "div"}
 			data-note-presentation={input.presentation}

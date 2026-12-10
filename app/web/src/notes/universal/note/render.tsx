@@ -1,4 +1,4 @@
-import { NoteFrame, NoteMorphReveal, NoteTags } from "lego";
+import { NoteFrame, NoteSurfaceOnly, NoteTags } from "lego";
 import { ChevronRightIcon, LoaderCircleIcon } from "lucide-react";
 import { createElement, type ReactElement } from "react";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../../../../shared/knowledge-preferences";
@@ -91,7 +91,7 @@ function CompoundSenseEscapeFooter({
 	readonly senseEscape: CompoundSenseEscapeCapability;
 }) {
 	return (
-		<NoteMorphReveal visibility="sheet">
+		<NoteSurfaceOnly surface="sheet">
 			<div
 				data-slot="compound-sense-escape"
 				className="mt-6 flex flex-col gap-1 border-t border-hairline/60 pt-3"
@@ -123,7 +123,7 @@ function CompoundSenseEscapeFooter({
 					</p>
 				) : null}
 			</div>
-		</NoteMorphReveal>
+		</NoteSurfaceOnly>
 	);
 }
 
@@ -231,7 +231,7 @@ export function renderUniversalNoteBody({
 				: undefined;
 		return (
 			<NoteFrame
-				mode={presentation === "Card" ? "card" : "sheet"}
+				form={presentation === "Card" ? "card" : "sheet"}
 				underHeading={!heading}
 				frameAs={heading ? "article" : "div"}
 				data-note-presentation={presentation}
@@ -319,7 +319,7 @@ function renderNoteMetadata(note: NoteData): ReactElement | null {
 			return null;
 		case "Attestation":
 			return (
-				<NoteMorphReveal visibility="sheet">
+				<NoteSurfaceOnly surface="sheet">
 					<NoteTags>
 						{formatAttestationMetadata(note.presented).map(
 							(item) => (
@@ -327,7 +327,7 @@ function renderNoteMetadata(note: NoteData): ReactElement | null {
 							),
 						)}
 					</NoteTags>
-				</NoteMorphReveal>
+				</NoteSurfaceOnly>
 			);
 		case "Shadow":
 			return (

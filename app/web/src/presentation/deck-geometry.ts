@@ -45,7 +45,11 @@ type PaneBox = {
 };
 
 /** Where one Card of a dealt Deck rests, and the scale it rests at. */
-export type PileSlot = PaneBox & {
+export type PileSlot = {
+	readonly inlineStart: number;
+	readonly top: number;
+	readonly width: number;
+	readonly height: number;
 	/**
 	 * The scale the Card rests at, about the middle of its top edge: the
 	 * open Card grows downward and never rises over the Card Tail above it.

@@ -2,8 +2,8 @@ import "./support/dom";
 import { expect, test } from "bun:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act } from "@testing-library/react";
+import { PresentationHostProvider } from "../src/presentation/presentation-content";
 import { ResolutionStepNoteFrame } from "../src/views/resolution-note-view";
-import { NotePartProvider } from "../src/workspace/note-part";
 import { WorkspaceInteractionProvider } from "../src/workspace/workspace-controller";
 import { renderWithAtoms } from "./support/atoms";
 
@@ -39,7 +39,9 @@ function dealtReadingStep(client: QueryClient) {
 			<WorkspaceInteractionProvider
 				interaction={{ follow: () => {}, presentCards: () => {} }}
 			>
-				<NotePartProvider value="body">
+				<PresentationHostProvider
+					value={{ form: "card", columnRem: 50 }}
+				>
 					<ResolutionStepNoteFrame
 						stepKind="Reading"
 						requestId="request-1"
@@ -47,7 +49,7 @@ function dealtReadingStep(client: QueryClient) {
 						note={null}
 						unitRoute={unitRoute}
 					/>
-				</NotePartProvider>
+				</PresentationHostProvider>
 			</WorkspaceInteractionProvider>
 		</QueryClientProvider>,
 	);

@@ -1,4 +1,4 @@
-import { LinkButton, NoteMorphReveal } from "lego";
+import { LinkButton, NoteSurfaceOnly } from "lego";
 import {
 	lemmaTitle,
 	surfaceFormDescription,
@@ -44,7 +44,7 @@ function resolveSurfaceIdentity(
 
 /**
  * Surface Note Direction B sub-header rendered flush under H1:
- * - Beat 1 (Sheet-only via `NoteMorphReveal`, Geist Sans): clickable Lemma link
+ * - Beat 1 (Sheet-only via `NoteSurfaceOnly`, Geist Sans): clickable Lemma link
  *   (sole `--link` accent, zero resting underline) · concise inflection/POS
  *   description · bare monospace suffix (`-en`) when stem-diff ending exists.
  * - Beat 2: borderless Whisper-Chrome grammar concept chips (`gap-2`).
@@ -70,7 +70,7 @@ export function SurfaceSubHeader({
 	const identity = active ? resolveSurfaceIdentity(note, active) : null;
 
 	return (
-		<NoteMorphReveal visibility="sheet">
+		<NoteSurfaceOnly surface="sheet">
 			<div data-slot="surface-subheader" className="flex flex-col">
 				{active && identity ? (
 					<div
@@ -128,6 +128,6 @@ export function SurfaceSubHeader({
 					/>
 				) : null}
 			</div>
-		</NoteMorphReveal>
+		</NoteSurfaceOnly>
 	);
 }

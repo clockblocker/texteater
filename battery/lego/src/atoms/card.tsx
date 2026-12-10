@@ -2,11 +2,11 @@ import type * as React from "react";
 
 import { cn } from "../utils";
 
-function Card({
-	className,
-	size = "default",
-	...props
-}: React.ComponentProps<"div"> & { size?: "default" | "sm" }) {
+interface CardProps extends React.ComponentProps<"div"> {
+	readonly size?: "default" | "sm";
+}
+
+function Card({ className, size = "default", ...props }: CardProps) {
 	return (
 		<div
 			data-slot="card"
@@ -59,14 +59,4 @@ function CardDescription({ className, ...props }: React.ComponentProps<"div">) {
 	);
 }
 
-function CardContent({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="card-content"
-			className={cn("px-(--card-spacing)", className)}
-			{...props}
-		/>
-	);
-}
-
-export { Card, CardContent, CardDescription, CardHeader, CardTitle };
+export { Card, CardDescription, CardHeader, CardTitle };

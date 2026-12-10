@@ -30,8 +30,8 @@
 
 	/* Presentation heading bar: owned by lego so presentation surfaces never
 	   override NoteTitle via deep descendant selectors. Single-line in Cards,
-	   Card Tails, folded Cover bars, and mid-morph; settled unfolded Covers
-	   let long compounds (e.g. German nouns) wrap cleanly up to 2 lines. */
+	   Card Tails, and folded Cover bars; unfolded Covers let long compounds
+	   (e.g. German nouns) wrap cleanly up to 2 lines. */
 	[data-title-bar] [data-slot="note-title-row"] {
 		flex-wrap: nowrap;
 		line-height: var(--note-title-leading, 1.25);
@@ -94,14 +94,14 @@
 	}
 
 	/* Placed after `[data-title-fold-transition]` so specificities strictly ascend. */
-	[data-note-surface="sheet"]:not([data-morphing])
+	[data-note-surface="sheet"]
 		[data-heading]:not([data-folded="true"])
 		[data-title-bar]
 		[data-slot="note-title"] {
 		text-wrap: balance;
 	}
 
-	[data-note-surface="sheet"]:not([data-morphing])
+	[data-note-surface="sheet"]
 		[data-heading]:not([data-folded="true"])
 		[data-title-bar]
 		[data-slot="note-title"]

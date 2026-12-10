@@ -2,11 +2,11 @@ import {
 	NoteBone,
 	NoteLinesSkeleton,
 	NoteList,
-	NoteMorphReveal,
 	NoteQuoteSkeleton,
 	NoteRouteRowsSkeleton,
 	NoteSectionSkeleton,
 	NoteSkeleton,
+	NoteSurfaceOnly,
 	NoteTagsSkeleton,
 	NoteTitleSkeleton,
 } from "lego";
@@ -83,7 +83,7 @@ function ReadingNoteSkeleton({ presentation, part }: SkeletonProps) {
 					<NoteBone tone="headword" className="h-[0.8em] w-28" />
 				</NoteTitleSkeleton>
 			) : null}
-			<NoteMorphReveal visibility="sheet">
+			<NoteSurfaceOnly surface="sheet">
 				<div
 					data-slot="reading-subheader"
 					className="flex flex-col gap-1.5"
@@ -97,15 +97,15 @@ function ReadingNoteSkeleton({ presentation, part }: SkeletonProps) {
 						<NoteBone className="h-[0.65em] w-20" />
 					</div>
 				</div>
-			</NoteMorphReveal>
+			</NoteSurfaceOnly>
 			<NoteSectionSkeleton>
 				<NoteList as="div" gap="loose">
 					<NoteQuoteSkeleton />
-					<NoteMorphReveal visibility="sheet">
+					<NoteSurfaceOnly surface="sheet">
 						<NoteQuoteSkeleton
 							widths={["w-full", "w-5/6", "w-2/5"]}
 						/>
-					</NoteMorphReveal>
+					</NoteSurfaceOnly>
 				</NoteList>
 			</NoteSectionSkeleton>
 			<NoteSectionSkeleton>

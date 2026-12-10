@@ -6,7 +6,9 @@ import { ArrowUpRightIcon, BookOpenIcon, PlayIcon } from "lucide-react";
 import { Fragment, type ReactNode, useId, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { visitorErrorMessage } from "@/lib/visitor-error";
-import { NotFoundView } from "@/views/not-found-view";
+import { HeadingSkeleton, PlainTitle } from "@/presentation/heading";
+import { PresentationLayout } from "@/presentation/presentation-content";
+import { NotFoundBody } from "@/views/not-found-view";
 import { GROUND_COLUMN_STYLE } from "@/workspace/compass/pane-chrome";
 import {
 	useGroundPlace,
@@ -328,11 +330,22 @@ export function CodexView({ target }: { target: SectionTarget }) {
 		else follow(last);
 	}
 
-	if (codexQuery.isPending) return <CodexSkeleton />;
 	const codex = codexQuery.data;
-	if (!codex) {
-		return (
-			<NotFoundView
+	const title = codex?.title ?? target.title;
+	const heading = title ? (
+		<PlainTitle>{title}</PlainTitle>
+	) : codexQuery.isPending ? (
+		<HeadingSkeleton />
+	) : (
+		<PlainTitle>Not found</PlainTitle>
+	);
+
+	let body: ReactNode;
+	if (codexQuery.isPending) {
+		body = <CodexSkeleton />;
+	} else if (!codex) {
+		body = (
+			<NotFoundBody
 				title="Not found"
 				description={
 					codexQuery.error
@@ -341,58 +354,60 @@ export function CodexView({ target }: { target: SectionTarget }) {
 				}
 			/>
 		);
+	} else {
+		const youtubeMedia =
+			codex.media?.kind === "youtube" ? codex.media : undefined;
+		const activeEntryId =
+			codex.status === "Done"
+				? null
+				: (codex.lastRead?.sections[0]?.sectionId ??
+					codex.lastRead?.scrollId ??
+					null);
+
+		body = (
+			<CodexColumn>
+				{youtubeMedia ? (
+					<VideoBookHero
+						codex={codex}
+						media={youtubeMedia}
+						onOpen={open}
+					/>
+				) : (
+					<TextBookHero codex={codex} onOpen={open} />
+				)}
+
+				{codex.entries.length > 0 ? (
+					<section
+						aria-labelledby={tocHeadingId}
+						className="flex flex-col border-t border-hairline pt-6"
+					>
+						<div className="mb-2 flex items-baseline justify-between gap-4">
+							<h2
+								id={tocHeadingId}
+								className="text-[0.6875rem] leading-none font-semibold tracking-[0.08em] text-ink-faint uppercase select-none"
+							>
+								{youtubeMedia ? "Parts" : "Contents"}
+							</h2>
+							<span className="font-mono text-[0.6875rem] text-ink-faint tabular-nums">
+								{codex.entries.length}
+							</span>
+						</div>
+						<CodexTocList
+							entries={codex.entries}
+							activeEntryId={activeEntryId}
+							onOpen={(entry) => open([entryTarget(entry)])}
+						/>
+					</section>
+				) : (
+					<p className="text-sm text-ink-muted text-pretty">
+						Nothing in this section yet.
+					</p>
+				)}
+			</CodexColumn>
+		);
 	}
 
-	const youtubeMedia =
-		codex.media?.kind === "youtube" ? codex.media : undefined;
-	const activeEntryId =
-		codex.status === "Done"
-			? null
-			: (codex.lastRead?.sections[0]?.sectionId ??
-				codex.lastRead?.scrollId ??
-				null);
-
-	return (
-		<CodexColumn>
-			{youtubeMedia ? (
-				<VideoBookHero
-					codex={codex}
-					media={youtubeMedia}
-					onOpen={open}
-				/>
-			) : (
-				<TextBookHero codex={codex} onOpen={open} />
-			)}
-
-			{codex.entries.length > 0 ? (
-				<section
-					aria-labelledby={tocHeadingId}
-					className="flex flex-col border-t border-hairline pt-6"
-				>
-					<div className="mb-2 flex items-baseline justify-between gap-4">
-						<h2
-							id={tocHeadingId}
-							className="text-[0.6875rem] leading-none font-semibold tracking-[0.08em] text-ink-faint uppercase select-none"
-						>
-							{youtubeMedia ? "Parts" : "Contents"}
-						</h2>
-						<span className="font-mono text-[0.6875rem] text-ink-faint tabular-nums">
-							{codex.entries.length}
-						</span>
-					</div>
-					<CodexTocList
-						entries={codex.entries}
-						activeEntryId={activeEntryId}
-						onOpen={(entry) => open([entryTarget(entry)])}
-					/>
-				</section>
-			) : (
-				<p className="text-sm text-ink-muted text-pretty">
-					Nothing in this section yet.
-				</p>
-			)}
-		</CodexColumn>
-	);
+	return <PresentationLayout heading={heading}>{body}</PresentationLayout>;
 }
 
 function CodexColumn({ children }: { children: ReactNode }) {

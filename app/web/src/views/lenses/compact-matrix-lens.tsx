@@ -11,9 +11,14 @@ import {
 	NoteTitleRow,
 } from "lego";
 import { SearchIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
-import { HeadingSkeleton, useNotePart } from "@/workspace/note-part";
+import { HeadingSkeleton, PlainTitle } from "@/presentation/heading";
+import {
+	PresentationLayout,
+	usePresentationHost,
+} from "@/presentation/presentation-content";
+import { NotFoundBody } from "@/views/not-found-view";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../../convex/_generated/api";
@@ -103,10 +108,22 @@ function MatrixChipButton({
 	);
 }
 
+function matrixLensHeading(lens: MatrixLensData) {
+	return (
+		<NoteTitleRow>
+			<div className="flex flex-wrap items-center gap-2">
+				<NoteTitle>{lens.title}</NoteTitle>
+				<Badge variant="outline" className="font-mono tabular-nums">
+					{lens.encounteredCount}/{lens.totalCount}
+				</Badge>
+			</div>
+		</NoteTitleRow>
+	);
+}
+
 /** Pure presentational Dense Compact 2D Matrix Lens, exported for DOM tests. */
 export function CompactMatrixLensContent({
 	lens,
-	part = null,
 	presentation = "Sheet",
 	showUnmetGaps,
 	onToggleUnmetGaps,
@@ -114,13 +131,13 @@ export function CompactMatrixLensContent({
 	onOpenChip,
 }: {
 	readonly lens: MatrixLensData;
-	readonly part?: "heading" | "body" | null;
 	readonly presentation?: "Card" | "Sheet";
 	readonly showUnmetGaps: boolean;
 	readonly onToggleUnmetGaps: () => void;
 	readonly pendingChipKey?: string | null;
 	readonly onOpenChip: (chip: MatrixCellChip) => void;
 }) {
+	const hosted = usePresentationHost() !== null;
 	const [search, setSearch] = useState("");
 	const normalizedSearch = search.trim().toLowerCase();
 
@@ -146,28 +163,15 @@ export function CompactMatrixLensContent({
 
 	const unmetCount = Math.max(0, lens.totalCount - lens.encounteredCount);
 
-	const heading = (
-		<NoteTitleRow>
-			<div className="flex flex-wrap items-center gap-2">
-				<NoteTitle>{lens.title}</NoteTitle>
-				<Badge variant="outline" className="font-mono tabular-nums">
-					{lens.encounteredCount}/{lens.totalCount}
-				</Badge>
-			</div>
-		</NoteTitleRow>
-	);
-
-	if (part === "heading") return heading;
-
 	return (
 		<NoteFrame
-			mode={presentation === "Card" ? "card" : "sheet"}
-			underHeading={part === "body"}
-			frameAs={part === null ? "article" : "div"}
+			form={presentation === "Card" ? "card" : "sheet"}
+			underHeading={hosted}
+			frameAs={hosted ? "div" : "article"}
 			data-slot="matrix-lens-sheet"
-			frameLabel={part === null ? `${lens.title} Matrix Lens` : undefined}
+			frameLabel={hosted ? undefined : `${lens.title} Matrix Lens`}
 		>
-			{part === null ? heading : null}
+			{hosted ? null : matrixLensHeading(lens)}
 
 			<p className="text-sm leading-relaxed text-ink-muted">
 				{lens.subtitle}
@@ -291,7 +295,7 @@ export function CompactMatrixLensView({
 	readonly presentation?: "Card" | "Sheet";
 }) {
 	const visitorId = useAnonymousVisitorId();
-	const part = useNotePart();
+	const hosted = usePresentationHost() !== null;
 	const { follow } = useWorkspaceInteraction();
 	const [showUnmetGaps, setShowUnmetGaps] = useState(true);
 	const [pendingChipKey, setPendingChipKey] = useState<string | null>(null);
@@ -332,18 +336,19 @@ export function CompactMatrixLensView({
 		}
 	}
 
+	let heading: ReactNode = null;
+	let body: ReactNode;
+
 	if (lensQuery.isPending) {
-		if (part === "heading") {
-			return (
-				<NoteTitleRow>
-					<HeadingSkeleton />
-				</NoteTitleRow>
-			);
-		}
-		return (
+		heading = hosted ? (
+			<NoteTitleRow>
+				<HeadingSkeleton />
+			</NoteTitleRow>
+		) : null;
+		body = (
 			<NoteFrame
-				mode={presentation === "Card" ? "card" : "sheet"}
-				underHeading={part === "body"}
+				form={presentation === "Card" ? "card" : "sheet"}
+				underHeading={hosted}
 			>
 				<NoteSection label="Matrix" aria-busy="true">
 					<NoteLinesSkeleton
@@ -353,19 +358,27 @@ export function CompactMatrixLensView({
 				</NoteSection>
 			</NoteFrame>
 		);
+	} else if (!lensQuery.data) {
+		heading = hosted ? <PlainTitle>Matrix unavailable</PlainTitle> : null;
+		body = (
+			<NotFoundBody
+				title="Matrix unavailable"
+				description="This matrix lens is not available for the current language."
+			/>
+		);
+	} else {
+		heading = hosted ? matrixLensHeading(lensQuery.data) : null;
+		body = (
+			<CompactMatrixLensContent
+				lens={lensQuery.data}
+				presentation={presentation}
+				showUnmetGaps={showUnmetGaps}
+				onToggleUnmetGaps={() => setShowUnmetGaps((prev) => !prev)}
+				pendingChipKey={pendingChipKey}
+				onOpenChip={(chip) => void handleOpenChip(chip)}
+			/>
+		);
 	}
 
-	if (!lensQuery.data) return null;
-
-	return (
-		<CompactMatrixLensContent
-			lens={lensQuery.data}
-			part={part}
-			presentation={presentation}
-			showUnmetGaps={showUnmetGaps}
-			onToggleUnmetGaps={() => setShowUnmetGaps((prev) => !prev)}
-			pendingChipKey={pendingChipKey}
-			onOpenChip={(chip) => void handleOpenChip(chip)}
-		/>
-	);
+	return <PresentationLayout heading={heading}>{body}</PresentationLayout>;
 }

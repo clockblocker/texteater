@@ -9,10 +9,15 @@ import {
 	NoteTitle,
 	NoteTitleRow,
 } from "lego";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { visitorErrorMessage } from "@/lib/visitor-error";
-import { HeadingSkeleton, useNotePart } from "@/workspace/note-part";
+import { HeadingSkeleton, PlainTitle } from "@/presentation/heading";
+import {
+	PresentationLayout,
+	usePresentationHost,
+} from "@/presentation/presentation-content";
+import { NotFoundBody } from "@/views/not-found-view";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../../convex/_generated/api";
@@ -56,10 +61,49 @@ const KIND_SUBTITLE_LABELS: Readonly<Record<string, string>> = {
 	ADV: "Adverb",
 };
 
+function hubSpokeLensHeading(lens: HubSpokeLensData) {
+	const subtitleParts = [
+		KIND_SUBTITLE_LABELS[lens.kind] ?? lens.kind,
+		lens.morphemeHeader?.separability
+			? (SEPARABILITY_LABELS[lens.morphemeHeader.separability] ??
+				lens.morphemeHeader.separability)
+			: null,
+	].filter((item): item is string => Boolean(item));
+
+	return (
+		<header>
+			<NoteTitleRow>
+				<NoteTitle lang={lens.language}>
+					<bdi>{lens.canonicalForm}</bdi>
+				</NoteTitle>
+			</NoteTitleRow>
+			{subtitleParts.length > 0 ? (
+				<div
+					data-slot="hub-subheader"
+					className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted"
+				>
+					{subtitleParts.map((item, idx) => (
+						<span key={item} className="inline-flex items-center">
+							{idx > 0 ? (
+								<span
+									aria-hidden="true"
+									className="me-2 text-ink-faint"
+								>
+									·
+								</span>
+							) : null}
+							<span>{item}</span>
+						</span>
+					))}
+				</div>
+			) : null}
+		</header>
+	);
+}
+
 /** Pure presentational Grouped Hub-Spoke / Morpheme / Root Hub Lens, exported for DOM tests. */
 export function HubSpokeLensContent({
 	lens,
-	part = null,
 	presentation = "Sheet",
 	onOpenTarget,
 	onExplainRoot,
@@ -67,13 +111,13 @@ export function HubSpokeLensContent({
 	explainRootError = null,
 }: {
 	readonly lens: HubSpokeLensData;
-	readonly part?: "heading" | "body" | null;
 	readonly presentation?: "Card" | "Sheet";
 	readonly onOpenTarget: (target: WorkspaceTarget) => void;
 	readonly onExplainRoot?: () => void;
 	readonly explainingRoot?: boolean;
 	readonly explainRootError?: string | null;
 }) {
+	const hosted = usePresentationHost() !== null;
 	const [roleFilter, setRoleFilter] = useState<HeadRoleFilter>("all");
 	const [sepFilter, setSepFilter] = useState<SeparabilityFilter>("all");
 
@@ -156,57 +200,17 @@ export function HubSpokeLensContent({
 		return { hop1, childrenByVia, orphanDeeper };
 	}, [lens.rootHeader, visibleGroups]);
 
-	const subtitleParts = [
-		KIND_SUBTITLE_LABELS[lens.kind] ?? lens.kind,
-		lens.morphemeHeader?.separability
-			? (SEPARABILITY_LABELS[lens.morphemeHeader.separability] ??
-				lens.morphemeHeader.separability)
-			: null,
-	].filter((item): item is string => Boolean(item));
-
-	const heading = (
-		<header>
-			<NoteTitleRow>
-				<NoteTitle lang={lens.language}>
-					<bdi>{lens.canonicalForm}</bdi>
-				</NoteTitle>
-			</NoteTitleRow>
-			{subtitleParts.length > 0 ? (
-				<div
-					data-slot="hub-subheader"
-					className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted"
-				>
-					{subtitleParts.map((item, idx) => (
-						<span key={item} className="inline-flex items-center">
-							{idx > 0 ? (
-								<span
-									aria-hidden="true"
-									className="me-2 text-ink-faint"
-								>
-									·
-								</span>
-							) : null}
-							<span>{item}</span>
-						</span>
-					))}
-				</div>
-			) : null}
-		</header>
-	);
-
-	if (part === "heading") return heading;
-
 	return (
 		<NoteFrame
-			mode={presentation === "Card" ? "card" : "sheet"}
-			underHeading={part === "body"}
-			frameAs={part === null ? "article" : "div"}
+			form={presentation === "Card" ? "card" : "sheet"}
+			underHeading={hosted}
+			frameAs={hosted ? "div" : "article"}
 			data-slot="hub-spoke-lens-sheet"
 			frameLabel={
-				part === null ? `${lens.canonicalForm} Family Lens` : undefined
+				hosted ? undefined : `${lens.canonicalForm} Family Lens`
 			}
 		>
-			{part === null ? heading : null}
+			{hosted ? null : hubSpokeLensHeading(lens)}
 
 			{lens.morphemeHeader ? (
 				<MorphemeHubHeader
@@ -306,7 +310,7 @@ export function HubSpokeLensView({
 	readonly presentation?: "Card" | "Sheet";
 }) {
 	const visitorId = useAnonymousVisitorId();
-	const part = useNotePart();
+	const hosted = usePresentationHost() !== null;
 	const { follow } = useWorkspaceInteraction();
 	const queryClient = useQueryClient();
 	const resolveShadow = useAction(
@@ -365,18 +369,19 @@ export function HubSpokeLensView({
 		}
 	}
 
+	let heading: ReactNode = null;
+	let body: ReactNode;
+
 	if (lensQuery.isPending) {
-		if (part === "heading") {
-			return (
-				<NoteTitleRow>
-					<HeadingSkeleton />
-				</NoteTitleRow>
-			);
-		}
-		return (
+		heading = hosted ? (
+			<NoteTitleRow>
+				<HeadingSkeleton />
+			</NoteTitleRow>
+		) : null;
+		body = (
 			<NoteFrame
-				mode={presentation === "Card" ? "card" : "sheet"}
-				underHeading={part === "body"}
+				form={presentation === "Card" ? "card" : "sheet"}
+				underHeading={hosted}
 			>
 				<NoteSection label="Family lens" aria-busy="true">
 					<NoteLinesSkeleton
@@ -386,23 +391,33 @@ export function HubSpokeLensView({
 				</NoteSection>
 			</NoteFrame>
 		);
+	} else if (!lensQuery.data) {
+		heading = hosted ? (
+			<PlainTitle>{`${target.canonicalForm} family`}</PlainTitle>
+		) : null;
+		body = (
+			<NotFoundBody
+				title="Family lens unavailable"
+				description="No word family information is available for this entry yet."
+			/>
+		);
+	} else {
+		heading = hosted ? hubSpokeLensHeading(lensQuery.data) : null;
+		body = (
+			<HubSpokeLensContent
+				lens={lensQuery.data}
+				presentation={presentation}
+				onOpenTarget={follow}
+				onExplainRoot={
+					lensQuery.data.rootHeader
+						? () => void handleExplainRoot()
+						: undefined
+				}
+				explainingRoot={explainingRoot}
+				explainRootError={explainRootError}
+			/>
+		);
 	}
 
-	if (!lensQuery.data) return null;
-
-	return (
-		<HubSpokeLensContent
-			lens={lensQuery.data}
-			part={part}
-			presentation={presentation}
-			onOpenTarget={follow}
-			onExplainRoot={
-				lensQuery.data.rootHeader
-					? () => void handleExplainRoot()
-					: undefined
-			}
-			explainingRoot={explainingRoot}
-			explainRootError={explainRootError}
-		/>
-	);
+	return <PresentationLayout heading={heading}>{body}</PresentationLayout>;
 }

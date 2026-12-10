@@ -1,5 +1,6 @@
 /* biome-ignore-all lint/a11y/useSemanticElements: Field is a generic layout primitive; FieldSet provides fieldset semantics when required. */
 import { cva, type VariantProps } from "class-variance-authority";
+import type * as React from "react";
 import { useMemo } from "react";
 import { cn } from "../utils";
 import { Label } from "./label";
@@ -17,11 +18,15 @@ function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
 	);
 }
 
+interface FieldLegendProps extends React.ComponentProps<"legend"> {
+	variant?: "legend" | "label";
+}
+
 function FieldLegend({
 	className,
 	variant = "legend",
 	...props
-}: React.ComponentProps<"legend"> & { variant?: "legend" | "label" }) {
+}: FieldLegendProps) {
 	return (
 		<legend
 			data-slot="field-legend"
@@ -66,30 +71,17 @@ const fieldVariants = cva(
 	},
 );
 
-function Field({
-	className,
-	orientation = "vertical",
-	...props
-}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+interface FieldProps
+	extends React.ComponentProps<"div">,
+		VariantProps<typeof fieldVariants> {}
+
+function Field({ className, orientation = "vertical", ...props }: FieldProps) {
 	return (
 		<div
 			role="group"
 			data-slot="field"
 			data-orientation={orientation}
 			className={cn(fieldVariants({ orientation }), className)}
-			{...props}
-		/>
-	);
-}
-
-function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="field-content"
-			className={cn(
-				"group/field-content flex flex-1 flex-col gap-0.5 leading-snug",
-				className,
-			)}
 			{...props}
 		/>
 	);
@@ -112,32 +104,8 @@ function FieldLabel({
 	);
 }
 
-function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
-	return (
-		<div
-			data-slot="field-label"
-			className={cn(
-				"flex w-fit items-center gap-2 text-sm font-medium group-data-[disabled=true]/field:opacity-50",
-				className,
-			)}
-			{...props}
-		/>
-	);
-}
-
-function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
-	return (
-		<p
-			data-slot="field-description"
-			className={cn(
-				"text-start text-sm leading-normal font-normal text-pretty text-muted-foreground group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1.5",
-				"last:mt-0 nth-last-2:-mt-1",
-				"[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
-				className,
-			)}
-			{...props}
-		/>
-	);
+interface FieldErrorProps extends React.ComponentProps<"div"> {
+	errors?: Array<{ message?: string } | undefined>;
 }
 
 function FieldError({
@@ -145,9 +113,7 @@ function FieldError({
 	children,
 	errors,
 	...props
-}: React.ComponentProps<"div"> & {
-	errors?: Array<{ message?: string } | undefined>;
-}) {
+}: FieldErrorProps) {
 	const content = useMemo(() => {
 		if (children) {
 			return children;
@@ -193,14 +159,4 @@ function FieldError({
 	);
 }
 
-export {
-	Field,
-	FieldContent,
-	FieldDescription,
-	FieldError,
-	FieldGroup,
-	FieldLabel,
-	FieldLegend,
-	FieldSet,
-	FieldTitle,
-};
+export { Field, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet };

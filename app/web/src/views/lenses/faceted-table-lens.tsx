@@ -11,9 +11,14 @@ import {
 	NoteTitleRow,
 } from "lego";
 import { BookOpenIcon, SearchIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
-import { HeadingSkeleton, useNotePart } from "@/workspace/note-part";
+import { HeadingSkeleton, PlainTitle } from "@/presentation/heading";
+import {
+	PresentationLayout,
+	usePresentationHost,
+} from "@/presentation/presentation-content";
+import { NotFoundBody } from "@/views/not-found-view";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../../convex/_generated/api";
@@ -247,10 +252,22 @@ function FacetedLensRowItem({
 	);
 }
 
+function facetedLensHeading(lens: FacetedLensData) {
+	return (
+		<NoteTitleRow>
+			<div className="flex flex-wrap items-center gap-2">
+				<NoteTitle>{lens.title}</NoteTitle>
+				<Badge variant="outline" className="font-mono tabular-nums">
+					{lens.encounteredCount}/{lens.totalCount}
+				</Badge>
+			</div>
+		</NoteTitleRow>
+	);
+}
+
 /** Pure presentational Faceted Table Lens, exported for DOM tests. */
 export function FacetedTableLensContent({
 	lens,
-	part = null,
 	presentation = "Sheet",
 	showUnmetGaps,
 	onToggleUnmetGaps,
@@ -259,7 +276,6 @@ export function FacetedTableLensContent({
 	onFollowGuide,
 }: {
 	readonly lens: FacetedLensData;
-	readonly part?: "heading" | "body" | null;
 	readonly presentation?: "Card" | "Sheet";
 	readonly showUnmetGaps: boolean;
 	readonly onToggleUnmetGaps: () => void;
@@ -267,6 +283,7 @@ export function FacetedTableLensContent({
 	readonly onOpenRow: (row: FacetedLensRow) => void;
 	readonly onFollowGuide: (guideId: string) => void;
 }) {
+	const hosted = usePresentationHost() !== null;
 	const [search, setSearch] = useState("");
 	const [selectedFacets, setSelectedFacets] = useState<
 		Record<string, string>
@@ -283,28 +300,15 @@ export function FacetedTableLensContent({
 
 	const unmetCount = Math.max(0, lens.totalCount - lens.encounteredCount);
 
-	const heading = (
-		<NoteTitleRow>
-			<div className="flex flex-wrap items-center gap-2">
-				<NoteTitle>{lens.title}</NoteTitle>
-				<Badge variant="outline" className="font-mono tabular-nums">
-					{lens.encounteredCount}/{lens.totalCount}
-				</Badge>
-			</div>
-		</NoteTitleRow>
-	);
-
-	if (part === "heading") return heading;
-
 	return (
 		<NoteFrame
-			mode={presentation === "Card" ? "card" : "sheet"}
-			underHeading={part === "body"}
-			frameAs={part === null ? "article" : "div"}
+			form={presentation === "Card" ? "card" : "sheet"}
+			underHeading={hosted}
+			frameAs={hosted ? "div" : "article"}
 			data-slot="faceted-lens-sheet"
-			frameLabel={part === null ? `${lens.title} Lens` : undefined}
+			frameLabel={hosted ? undefined : `${lens.title} Lens`}
 		>
-			{part === null ? heading : null}
+			{hosted ? null : facetedLensHeading(lens)}
 
 			<p className="text-sm leading-relaxed text-ink-muted">
 				{lens.subtitle}
@@ -379,7 +383,7 @@ export function FacetedTableLensView({
 	readonly presentation?: "Card" | "Sheet";
 }) {
 	const visitorId = useAnonymousVisitorId();
-	const part = useNotePart();
+	const hosted = usePresentationHost() !== null;
 	const { follow } = useWorkspaceInteraction();
 	const [showUnmetGaps, setShowUnmetGaps] = useState(
 		target.lensId !== "government",
@@ -419,18 +423,19 @@ export function FacetedTableLensView({
 		}
 	}
 
+	let heading: ReactNode = null;
+	let body: ReactNode;
+
 	if (lensQuery.isPending) {
-		if (part === "heading") {
-			return (
-				<NoteTitleRow>
-					<HeadingSkeleton />
-				</NoteTitleRow>
-			);
-		}
-		return (
+		heading = hosted ? (
+			<NoteTitleRow>
+				<HeadingSkeleton />
+			</NoteTitleRow>
+		) : null;
+		body = (
 			<NoteFrame
-				mode={presentation === "Card" ? "card" : "sheet"}
-				underHeading={part === "body"}
+				form={presentation === "Card" ? "card" : "sheet"}
+				underHeading={hosted}
 			>
 				<NoteSection label="Lens" aria-busy="true">
 					<NoteLinesSkeleton
@@ -440,20 +445,28 @@ export function FacetedTableLensView({
 				</NoteSection>
 			</NoteFrame>
 		);
+	} else if (!lensQuery.data) {
+		heading = hosted ? <PlainTitle>Lens unavailable</PlainTitle> : null;
+		body = (
+			<NotFoundBody
+				title="Lens unavailable"
+				description="This lens is not available for the current language."
+			/>
+		);
+	} else {
+		heading = hosted ? facetedLensHeading(lensQuery.data) : null;
+		body = (
+			<FacetedTableLensContent
+				lens={lensQuery.data}
+				presentation={presentation}
+				showUnmetGaps={showUnmetGaps}
+				onToggleUnmetGaps={() => setShowUnmetGaps((prev) => !prev)}
+				pendingRowKey={pendingRowKey}
+				onOpenRow={(row) => void handleOpenRow(row)}
+				onFollowGuide={(guideId) => follow({ kind: "Guide", guideId })}
+			/>
+		);
 	}
 
-	if (!lensQuery.data) return null;
-
-	return (
-		<FacetedTableLensContent
-			lens={lensQuery.data}
-			part={part}
-			presentation={presentation}
-			showUnmetGaps={showUnmetGaps}
-			onToggleUnmetGaps={() => setShowUnmetGaps((prev) => !prev)}
-			pendingRowKey={pendingRowKey}
-			onOpenRow={(row) => void handleOpenRow(row)}
-			onFollowGuide={(guideId) => follow({ kind: "Guide", guideId })}
-		/>
-	);
+	return <PresentationLayout heading={heading}>{body}</PresentationLayout>;
 }

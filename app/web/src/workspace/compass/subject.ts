@@ -14,12 +14,6 @@ export type Form = "card" | "sheet";
 /** Where a Card sits in its Deck; the battery places it (`deckSlots`). */
 export type { Place };
 
-/**
- * The two parts of a Note the renderer places. `heading` is the Heading
- * Block's words; `body` is every other Block, which a Card clips and a Sheet scrolls.
- */
-type SubjectPart = "heading" | "body";
-
 /** Options for following a Link from a Sheet. */
 export type FollowOptions = {
 	/**
@@ -94,11 +88,7 @@ export type SubjectRenderer<S> = {
 	 * air either side included. A Card's is `CARD_WIDTH_REM`.
 	 */
 	readonly columnRem: (subject: S) => number;
-	readonly render: (
-		subject: S,
-		view: SubjectView<S>,
-		part: SubjectPart,
-	) => ReactNode;
+	readonly render: (subject: S, view: SubjectView<S>) => ReactNode;
 };
 
 /** One Menu Item: a rung after the Menu whose selection becomes the Ground. */

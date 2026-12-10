@@ -3,18 +3,27 @@ import { useAtomSet } from "@effect/atom-react";
 import { useQuery } from "@tanstack/react-query";
 import { useAction, useConvex, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useCallback, useState } from "react";
+import { type ReactNode, useCallback, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { routeNoteQueryArgs } from "@/lib/note-queries";
 import { visitorErrorMessage } from "@/lib/visitor-error";
-import type { PronounExplainTarget } from "@/notes";
-import { NotFoundView } from "@/views/not-found-view";
+import {
+	NoteSkeletonFor,
+	type PronounExplainTarget,
+	renderNote,
+	renderNoteParts,
+} from "@/notes";
+import { NoteHeadingSkeleton, PlainTitle } from "@/presentation/heading";
+import {
+	PresentationLayout,
+	usePresentationHost,
+} from "@/presentation/presentation-content";
+import { NotFoundBody } from "@/views/not-found-view";
 import { usePaginatedNoteLoading } from "@/views/paginated-note-loading";
 import {
 	createExplainPronounRequest,
 	explainPronounRequestAtom,
 } from "@/views/pronoun-explainer-atoms";
-import { PlacedNote, PlacedNoteSkeleton } from "@/workspace/note-part";
 import {
 	useGroundPlace,
 	useWorkspaceInteraction,
@@ -43,6 +52,7 @@ export function RouteNoteView({
 	/** The Reading the Deck that dealt a Lemma or a Surface leads to. */
 	activeReadingId?: Id<"readings">;
 }) {
+	const hosted = usePresentationHost() !== null;
 	const { follow } = useWorkspaceInteraction();
 	const requestPronounExplain = useAtomSet(explainPronounRequestAtom);
 	const explainPronoun = useCallback(
@@ -64,63 +74,105 @@ export function RouteNoteView({
 			visitorId,
 		}),
 	);
-	if (noteQuery.isPending)
-		return (
-			<PlacedNoteSkeleton
+	const data = noteQuery.data;
+	let heading: ReactNode = null;
+	let body: ReactNode;
+
+	if (noteQuery.isPending) {
+		heading = hosted ? <NoteHeadingSkeleton /> : null;
+		body = (
+			<NoteSkeletonFor
 				kind={target.kind}
 				presentation={presentation}
+				part={hosted ? "Body" : "Note"}
 			/>
 		);
-	if (noteQuery.data?.kind !== target.kind) {
-		return (
-			<NotFoundView
+	} else if (data?.kind !== target.kind) {
+		heading = hosted ? (
+			<PlainTitle>{`${target.kind} Note not found`}</PlainTitle>
+		) : null;
+		body = (
+			<NotFoundBody
 				title={`${target.kind} Note not found`}
 				description="This Note does not exist, was removed, or its target kind does not match the stored record."
 			/>
 		);
-	}
-	if (noteQuery.data.kind === "Surface") {
-		return (
+	} else if (data.kind === "Surface") {
+		heading = hosted
+			? renderNoteParts({
+					noteData: data,
+					capabilities: {
+						...routeNoteCapabilities(follow, presentation),
+						activeAnalysisKey,
+						guides,
+					},
+				}).heading
+			: null;
+		body = (
 			<PaginatedSurfaceNote
-				initialNote={noteQuery.data}
+				initialNote={data}
 				presentation={presentation}
+				hosted={hosted}
 				activeAnalysisKey={activeAnalysisKey}
 				guides={guides}
 			/>
 		);
+	} else if (data.kind === "Attestation") {
+		const attestationInput = {
+			noteData: data,
+			capabilities: {
+				...routeNoteCapabilities(follow, presentation),
+				guides,
+				...(presentation === "Card" ? { explainPronoun } : {}),
+				...(clickedSegmentIndex === undefined
+					? {}
+					: { clickedSegmentIndex }),
+			},
+		};
+		if (hosted) {
+			const parts = renderNoteParts(attestationInput);
+			heading = parts.heading;
+			body = parts.body;
+		} else {
+			body = renderNote(attestationInput);
+		}
+	} else {
+		heading = hosted
+			? renderNoteParts({
+					noteData: data,
+					capabilities: {
+						...routeNoteCapabilities(follow, presentation),
+						guides,
+						...(activeReadingId === undefined
+							? {}
+							: { activeReadingId }),
+					},
+				}).heading
+			: null;
+		body = (
+			<PaginatedRouteNote
+				initialNote={data}
+				presentation={presentation}
+				hosted={hosted}
+				activeReadingId={activeReadingId}
+				guides={guides}
+			/>
+		);
 	}
-	return noteQuery.data.kind === "Attestation" ? (
-		<PlacedNote
-			input={{
-				noteData: noteQuery.data,
-				capabilities: {
-					...routeNoteCapabilities(follow, presentation),
-					guides,
-					...(presentation === "Card" ? { explainPronoun } : {}),
-					...(clickedSegmentIndex === undefined
-						? {}
-						: { clickedSegmentIndex }),
-				},
-			}}
-		/>
-	) : (
-		<PaginatedRouteNote
-			initialNote={noteQuery.data}
-			presentation={presentation}
-			activeReadingId={activeReadingId}
-			guides={guides}
-		/>
-	);
+
+	return <PresentationLayout heading={heading}>{body}</PresentationLayout>;
 }
 
 function PaginatedSurfaceNote({
 	initialNote,
 	presentation,
+	hosted,
 	activeAnalysisKey,
 	guides,
 }: {
 	initialNote: PaginatedSurfaceNote;
 	presentation: "Card" | "Sheet";
+	hosted: boolean;
 	activeAnalysisKey?: Id<"surfaces">;
 	guides: {
 		readonly dismiss: (guideId: string) => void;
@@ -164,17 +216,20 @@ function PaginatedSurfaceNote({
 		guides,
 		follow,
 	};
-	return <PlacedNote input={{ noteData: note, capabilities }} />;
+	const input = { noteData: note, capabilities };
+	return hosted ? renderNoteParts(input).body : renderNote(input);
 }
 
 function PaginatedRouteNote({
 	initialNote,
 	presentation,
+	hosted,
 	activeReadingId,
 	guides,
 }: {
 	initialNote: PaginatedRouteNote;
 	presentation: "Card" | "Sheet";
+	hosted: boolean;
 	activeReadingId?: Id<"readings">;
 	guides: {
 		readonly dismiss: (guideId: string) => void;
@@ -263,29 +318,24 @@ function PaginatedRouteNote({
 		loadRoutePage,
 	);
 
-	return (
-		<PlacedNote
-			input={{
-				noteData: note,
-				capabilities: {
-					...routeNoteCapabilities(follow, presentation, pagination),
-					guides,
-					...(parentCompoundReadingId
-						? {
-								compoundSenseEscape: {
-									pending: escapePending,
-									error: escapeError,
-									lookupAnother: lookupAnotherCompoundSense,
-								},
-							}
-						: {}),
-					...(activeReadingId === undefined
-						? {}
-						: { activeReadingId }),
-				},
-			}}
-		/>
-	);
+	const input = {
+		noteData: note,
+		capabilities: {
+			...routeNoteCapabilities(follow, presentation, pagination),
+			guides,
+			...(parentCompoundReadingId
+				? {
+						compoundSenseEscape: {
+							pending: escapePending,
+							error: escapeError,
+							lookupAnother: lookupAnotherCompoundSense,
+						},
+					}
+				: {}),
+			...(activeReadingId === undefined ? {} : { activeReadingId }),
+		},
+	};
+	return hosted ? renderNoteParts(input).body : renderNote(input);
 }
 
 function routeNoteCapabilities(

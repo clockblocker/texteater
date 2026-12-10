@@ -12,6 +12,14 @@ function PopoverTrigger({ ...props }: PopoverPrimitive.Trigger.Props) {
 	return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />;
 }
 
+interface PopoverContentProps extends PopoverPrimitive.Popup.Props {
+	align?: PopoverPrimitive.Positioner.Props["align"];
+	alignOffset?: PopoverPrimitive.Positioner.Props["alignOffset"];
+	collisionPadding?: PopoverPrimitive.Positioner.Props["collisionPadding"];
+	side?: PopoverPrimitive.Positioner.Props["side"];
+	sideOffset?: PopoverPrimitive.Positioner.Props["sideOffset"];
+}
+
 function PopoverContent({
 	className,
 	side = "bottom",
@@ -21,11 +29,7 @@ function PopoverContent({
 	collisionPadding = 8,
 	children,
 	...props
-}: PopoverPrimitive.Popup.Props &
-	Pick<
-		PopoverPrimitive.Positioner.Props,
-		"align" | "alignOffset" | "collisionPadding" | "side" | "sideOffset"
-	>) {
+}: PopoverContentProps) {
 	return (
 		<PopoverPrimitive.Portal>
 			<PopoverPrimitive.Positioner

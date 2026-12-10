@@ -2,8 +2,8 @@ import {
 	LinkButton,
 	NoteAside,
 	NoteList,
-	NoteMorphReveal,
 	NoteSection,
+	NoteSurfaceOnly,
 } from "lego";
 import { LockIcon, ScaleIcon } from "lucide-react";
 import { useState } from "react";
@@ -132,7 +132,7 @@ function ResolvedRelationRow({
 					isEncountered={relation.isEncountered}
 				/>
 				{canCompare ? (
-					<NoteMorphReveal visibility="sheet">
+					<NoteSurfaceOnly surface="sheet">
 						<button
 							type="button"
 							data-slot="compare-relation-button"
@@ -161,7 +161,7 @@ function ResolvedRelationRow({
 							/>
 							<span>Compare</span>
 						</button>
-					</NoteMorphReveal>
+					</NoteSurfaceOnly>
 				) : null}
 			</div>
 		</li>

@@ -2,8 +2,8 @@ import {
 	LinkButton,
 	NoteAside,
 	NoteList,
-	NoteMorphReveal,
 	NoteSection,
+	NoteSurfaceOnly,
 } from "lego";
 
 import { formatLemmaClassLine } from "../../../../caption/metadata";
@@ -17,7 +17,7 @@ import { RouteMark } from "../../common/route-mark";
 /**
  * Every Lemma this written form can be. When an opening context selected one
  * active analysis, it leads the list; other analyses fold cleanly in Card via
- * `NoteMorphReveal` while a compact count hints at them, then unfold smoothly
+ * `NoteSurfaceOnly` while a compact count hints at them, then render in full
  * as the Card opens into a Sheet.
  */
 export const renderDefaultSurfaceRoutes = (({
@@ -138,13 +138,12 @@ export const renderDefaultSurfaceRoutes = (({
 					);
 					if (active && !isActive) {
 						return (
-							<NoteMorphReveal
-								as="li"
+							<NoteSurfaceOnly
 								key={analysis.analysisKey}
-								visibility="sheet"
+								surface="sheet"
 							>
-								{row}
-							</NoteMorphReveal>
+								<li>{row}</li>
+							</NoteSurfaceOnly>
 						);
 					}
 					return (
@@ -158,16 +157,16 @@ export const renderDefaultSurfaceRoutes = (({
 				})}
 			</NoteList>
 			{otherCount > 0 ? (
-				<NoteMorphReveal visibility="card">
+				<NoteSurfaceOnly surface="card">
 					<NoteAside as="p" className="mt-2 tabular-nums">
 						{otherCount === 1
 							? "1 other reading of this form"
 							: `${otherCount} other readings of this form`}
 					</NoteAside>
-				</NoteMorphReveal>
+				</NoteSurfaceOnly>
 			) : null}
 			{hasCardConcepts ? (
-				<NoteMorphReveal visibility="card">
+				<NoteSurfaceOnly surface="card">
 					<div className="mt-3 border-t border-hairline pt-2.5">
 						<ConceptChipRow
 							concepts={cardConcepts}
@@ -177,7 +176,7 @@ export const renderDefaultSurfaceRoutes = (({
 							dataSlot="surface-card-concept-chips"
 						/>
 					</div>
-				</NoteMorphReveal>
+				</NoteSurfaceOnly>
 			) : null}
 			{pagination?.hasMore ? (
 				<LoadMore

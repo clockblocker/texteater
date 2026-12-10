@@ -11,7 +11,7 @@ function clampFraction(value: number, max: number): number {
 	return Math.min(1, Math.max(0, value / max));
 }
 
-export type CircularProgressProps = {
+type CircularProgressProps = {
 	/** Current progress value between `0` and `max`. */
 	readonly value: number;
 	/** Maximum progress value (defaults to `100`; pass `1` for fractional ratios). */

@@ -1,19 +1,15 @@
-import { useNotePart } from "@/workspace/note-part";
-
 /**
- * A Note whose Subject is gone or never was. Its Sheet's Back leaves it, so
- * it offers no way out of its own. Drawn as a Heading, it is its title.
+ * Content body for a Subject that is gone or never existed. Enclosing views
+ * render this inside `<PresentationLayout heading={<PlainTitle>...</PlainTitle>}>`
+ * so Cover `←` and `×` chrome stays mounted.
  */
-export function NotFoundView({
+export function NotFoundBody({
 	title = "Page not found",
 	description = "This destination does not exist, was removed, or is not available yet.",
 }: {
-	title?: string;
-	description?: string;
+	readonly title?: string;
+	readonly description?: string;
 }) {
-	if (useNotePart() === "heading") {
-		return <span className="min-w-0 truncate">{title}</span>;
-	}
 	return (
 		<div className="flex min-h-full flex-1 items-center justify-center bg-paper px-6 py-14 text-ink">
 			<div className="flex w-full max-w-sm flex-col gap-2 border-t border-hairline pt-6">

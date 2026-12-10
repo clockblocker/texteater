@@ -1,4 +1,3 @@
-import { CARD_WIDTH_REM } from "compass";
 import { formLayout, type PresentationForm } from "./form";
 
 /**
@@ -121,28 +120,11 @@ export function paperShadow(
 export const COVER_GUTTER_REM = 2.5;
 
 /**
- * A Note's column in one form. As a Sheet its gutters hold ← and ×, and
- * whichever draws them, a Cover's Heading or a Floating Pane's bar, sets
- * its title on `body`, the Blocks' column. The gutters widen as a Card
- * becomes a Sheet and the column widens with them, so the text keeps its
- * measure and its place. `columnRem` is the Subject's Sheet column; a
- * Card's is `CARD_WIDTH_REM`.
- *
- * A Sheet's Blocks never lay out wider than the Notes page's column
- * (`--container-note`), however much room `columnRem` asks the Pane for,
- * so `body` stops there too. Without that cap a Note's title started
- * 2.5rem before its Blocks in any Pane wider than the Notes page's column.
+ * Content column max-width for a Presentation's Heading row: matches
+ * `NoteFrame`'s resting cap (`min(sheetWidth, var(--container-note))`) so
+ * the headword and Body blocks align on the exact same horizontal rail.
  */
-export function sheetColumn(columnRem: number, sheet: boolean) {
-	const column = sheet ? columnRem : CARD_WIDTH_REM;
-	const gutterRem = sheet ? COVER_GUTTER_REM : 1;
-	const width = `${(column + 2 * (gutterRem - 1)).toString()}rem`;
-	return {
-		/** The Blocks' column, gutters included: a CSS width. */
-		body: sheet ? `min(${width}, var(--container-note))` : width,
-		/** The padding either side of the Blocks, inside `body`, in rem. */
-		gutterRem,
-		/** The Card's title row is centred at this width. */
-		column: `${column.toString()}rem`,
-	};
+export function headingMaxWidthCss(columnRem: number): string {
+	const sheetWidth = columnRem + 2 * (COVER_GUTTER_REM - 1);
+	return `min(${sheetWidth.toString()}rem, var(--container-note))`;
 }

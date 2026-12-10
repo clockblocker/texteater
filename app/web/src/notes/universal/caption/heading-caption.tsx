@@ -44,7 +44,7 @@ export function CaptionedHeading({
 	const isCard =
 		presentation !== undefined
 			? presentation === "Card"
-			: surface.mode === "card";
+			: surface.form === "card";
 	const tokens = caption
 		? isCard
 			? caption.card

@@ -174,14 +174,14 @@ function liveAnnouncementFor(visualState: DividerVisualState): string {
 function pillToneClassFor(visualState: DividerVisualState): string {
 	switch (visualState) {
 		case "retired":
-			return "cursor-default border-accent-emerald/25 bg-paper-elevated text-ink shadow-xs";
+			return "cursor-default border-accent-emerald/25 bg-popover text-ink shadow-xs";
 		case "awakened":
-			return "cursor-default border-accent-emerald/25 bg-paper-elevated text-ink shadow-xs";
+			return "cursor-default border-accent-emerald/25 bg-popover text-ink shadow-xs";
 		case "running":
-			return "cursor-default border-primary/25 bg-paper-elevated text-ink-soft shadow-xs";
+			return "cursor-default border-primary/25 bg-popover text-ink-soft shadow-xs";
 		case "idle":
 		case "failed":
-			return "border-border-pill bg-paper-elevated text-ink-soft shadow-xs active:scale-[0.97] hover-fine:hover:border-line hover-fine:hover:bg-surface-hover hover-fine:hover:text-ink";
+			return "border-border-pill bg-popover text-ink-soft shadow-xs active:scale-[0.97] hover-fine:hover:border-line hover-fine:hover:bg-surface-hover hover-fine:hover:text-ink";
 	}
 }
 
@@ -428,7 +428,7 @@ export function FolioRescueChip({
 			data-slot="folio-rescue-chip"
 			className="pointer-events-none sticky bottom-[calc(1rem+var(--safe-area-bottom,0px))] z-20 flex justify-center px-4"
 		>
-			<div className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-border-pill bg-paper-elevated/95 p-1 ps-1 shadow-[var(--shadow-popover)] backdrop-blur-xs">
+			<div className="pointer-events-auto inline-flex items-center gap-1 rounded-full border border-border-pill bg-popover/95 p-1 ps-1 shadow-[var(--shadow-popover)] backdrop-blur-xs">
 				<button
 					type="button"
 					aria-disabled={running || undefined}

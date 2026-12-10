@@ -1,4 +1,4 @@
-import { NoteMorphReveal, NoteSection } from "lego";
+import { NoteSection, NoteSurfaceOnly } from "lego";
 
 import type { GrammaticalDefaultRenderer } from "../../../renderer";
 import {
@@ -27,13 +27,13 @@ export const renderDefaultAttestationSource = (({
 	return (
 		<>
 			{explainPronoun && explainTarget ? (
-				<NoteMorphReveal visibility="card">
+				<NoteSurfaceOnly surface="card">
 					<PronounExplainTrigger
 						target={explainTarget}
 						onExplain={explainPronoun}
 						indented={false}
 					/>
-				</NoteMorphReveal>
+				</NoteSurfaceOnly>
 			) : null}
 			<NoteSection
 				label="Source"

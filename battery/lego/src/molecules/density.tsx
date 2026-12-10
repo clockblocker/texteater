@@ -4,18 +4,19 @@ import { NoteSurface } from "./note-surface";
 
 export type Density = "comfortable" | "compact";
 
+interface DensityScopeProps extends React.ComponentProps<"div"> {
+	readonly density: Density;
+}
+
 /**
  * Compatibility wrapper over `NoteSurface` for consumers that declare density
  * as `"compact"` | `"comfortable"`. New code should prefer `NoteSurface` or
  * `NoteFrame` directly.
  */
-export function DensityScope({
-	density,
-	...props
-}: React.ComponentProps<"div"> & { readonly density: Density }) {
+export function DensityScope({ density, ...props }: DensityScopeProps) {
 	return (
 		<NoteSurface
-			mode={density === "compact" ? "card" : "sheet"}
+			form={density === "compact" ? "card" : "sheet"}
 			{...props}
 		/>
 	);
