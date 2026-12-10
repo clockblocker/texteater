@@ -454,6 +454,12 @@
 		translate 180ms var(--ease-out);
 }
 
+[data-slot="youglish-embed-host"] .ygFrame {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+}
+
 @starting-style {
 	[data-slot="folio-rescue-chip"] {
 		opacity: 0;

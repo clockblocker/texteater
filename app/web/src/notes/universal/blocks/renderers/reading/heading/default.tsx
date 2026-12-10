@@ -7,8 +7,9 @@ import {
 	NoteTitleLink,
 	NoteTitleRow,
 } from "lego";
-import { ArrowUpRightIcon, Loader2Icon, Volume2Icon } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef } from "react";
+import { Loader2Icon, PlayIcon, Volume2Icon } from "lucide-react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { YouglishEmbed } from "@/components/youglish-embed";
 import { ttsControlLabel, useTtsPlayer } from "@/hooks/use-tts-player";
 import { PragmaticPills } from "@/views/lenses/lens-badges";
 import type { Id } from "../../../../../../../convex/_generated/dataModel";
@@ -20,6 +21,7 @@ import {
 	type TtsLanguage,
 	youglishHref,
 	youglishLabel,
+	youglishLookup,
 } from "../../../../../../../shared/spoken-citation";
 import { formatLemmaMetadata } from "../../../../caption/metadata";
 import type { ReadingPresentationCapabilities } from "../../../../note/capabilities";
@@ -275,10 +277,53 @@ function readingTtsState(
 	return { ttsLanguage, spoken, ttsRequest };
 }
 
+function useReadingYouglishState({
+	ttsLanguage,
+	presentation,
+	cited,
+	onOpen,
+}: {
+	readonly ttsLanguage: TtsLanguage | null;
+	readonly presentation: ReadingPresentationCapabilities["presentation"];
+	readonly cited: string;
+	readonly onOpen: () => void;
+}) {
+	const [openKey, setOpenKey] = useState<string | null>(null);
+	const lookup =
+		ttsLanguage && presentation === "Sheet" && cited.trim().length > 0
+			? youglishLookup(cited, ttsLanguage)
+			: null;
+	const target = lookup && lookup.query.length > 0 ? lookup : null;
+	const key = target && ttsLanguage ? `${ttsLanguage}:${target.query}` : null;
+	const open = key !== null && openKey === key;
+
+	const toggle = () => {
+		if (!key) return;
+		if (open) {
+			setOpenKey(null);
+			return;
+		}
+		onOpen();
+		setOpenKey(key);
+	};
+	const close = () => {
+		setOpenKey(null);
+	};
+
+	return {
+		available: target !== null,
+		target,
+		open,
+		toggle,
+		close,
+	};
+}
+
 /**
  * The Sheet sub-header directly beneath a Reading's headword: IPA, Listen
- * audio pill, YouGlish link, and grammatical metadata (`Adjective · comparable`),
- * smoothly tucked away in Card form via `NoteMorphReveal`.
+ * audio pill, inline YouGlish embed toggle, and grammatical metadata
+ * (`Adjective · comparable`), smoothly tucked away in Card form via
+ * `NoteMorphReveal`.
  */
 export function ReadingSubHeader({
 	note,
@@ -305,12 +350,13 @@ export function ReadingSubHeader({
 	const showSpeaker = Boolean(
 		ttsLanguage && tts.available && ttsRequest !== null,
 	);
-	const showYouglish = Boolean(
-		ttsLanguage &&
-			capabilities.presentation === "Sheet" &&
-			cited.trim().length > 0,
-	);
-	const hasPronunciationRow = showIpa || showSpeaker || showYouglish;
+	const youglish = useReadingYouglishState({
+		ttsLanguage,
+		presentation: capabilities.presentation,
+		cited,
+		onOpen: tts.stop,
+	});
+	const hasPronunciationRow = showIpa || showSpeaker || youglish.available;
 	const { metadata, hasPragmatics } = readingSubHeaderMeta(note);
 	const subHeaderConcepts = readingSubHeaderConcepts(note.concepts);
 
@@ -351,17 +397,29 @@ export function ReadingSubHeader({
 									transcription={note.knowledge.transcription}
 								/>
 							) : null}
-							{ttsLanguage && (showSpeaker || showYouglish) ? (
+							{ttsLanguage &&
+							(showSpeaker || youglish.available) ? (
 								<ReadingHeadingAudioControls
 									tts={tts}
 									ttsLanguage={ttsLanguage}
 									cited={cited}
 									spoken={spoken}
 									ttsRequest={ttsRequest}
-									showYouglish={showYouglish}
+									showYouglish={youglish.available}
+									youglishOpen={youglish.open}
+									onToggleYouglish={youglish.toggle}
+									onSpeakStart={youglish.close}
 								/>
 							) : null}
 						</div>
+					) : null}
+					{youglish.open && ttsLanguage && youglish.target ? (
+						<YouglishEmbed
+							query={youglish.target.query}
+							languageName={youglish.target.languageName}
+							externalHref={youglishHref(cited, ttsLanguage)}
+							onClose={youglish.close}
+						/>
 					) : null}
 					{metadata.length > 0 || hasPragmatics ? (
 						<div
@@ -406,6 +464,9 @@ function ReadingHeadingAudioControls({
 	spoken,
 	ttsRequest,
 	showYouglish,
+	youglishOpen,
+	onToggleYouglish,
+	onSpeakStart,
 }: {
 	readonly tts: ReturnType<typeof useTtsPlayer>;
 	readonly ttsLanguage: TtsLanguage;
@@ -417,6 +478,9 @@ function ReadingHeadingAudioControls({
 		readonly text: string;
 	} | null;
 	readonly showYouglish: boolean;
+	readonly youglishOpen: boolean;
+	readonly onToggleYouglish: () => void;
+	readonly onSpeakStart: () => void;
 }) {
 	const showSpeaker = tts.available && ttsRequest !== null;
 	if (!showSpeaker && !showYouglish) return null;
@@ -431,29 +495,34 @@ function ReadingHeadingAudioControls({
 					tts={tts}
 					spoken={spoken}
 					request={ttsRequest}
+					onSpeakStart={onSpeakStart}
 				/>
 			) : null}
 			{showYouglish ? (
-				<a
-					href={youglishHref(cited, ttsLanguage)}
-					target="_blank"
-					rel="noopener noreferrer"
+				<button
+					type="button"
 					aria-label={youglishLabel(cited, ttsLanguage)}
-					data-slot="youglish-link"
+					aria-expanded={youglishOpen}
+					data-slot="youglish-toggle"
+					data-deck-interactive="true"
+					data-state={youglishOpen ? "open" : "closed"}
 					onPointerDown={(event) => {
 						event.stopPropagation();
 					}}
 					onClick={(event) => {
 						event.stopPropagation();
+						onToggleYouglish();
 					}}
-					className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-sm px-1.5 py-0.5 text-xs leading-none font-normal tracking-normal text-ink-faint transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+					className={cn(
+						"relative inline-flex h-6 shrink-0 cursor-pointer touch-manipulation items-center gap-1 whitespace-nowrap rounded-full border border-transparent ps-2 pe-2.5 text-[0.72rem] leading-none font-medium transition-[color,background-color,border-color,scale] duration-150 after:absolute after:-inset-y-1.5 after:-inset-x-1 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-3 [&_svg]:stroke-[1.8]",
+						youglishOpen
+							? "border-link/40 bg-raised text-link"
+							: "text-ink-faint",
+					)}
 				>
+					<PlayIcon aria-hidden="true" />
 					<span>YouGlish</span>
-					<ArrowUpRightIcon
-						aria-hidden="true"
-						className="size-3 stroke-[1.75]"
-					/>
-				</a>
+				</button>
 			) : null}
 		</span>
 	);
@@ -463,6 +532,7 @@ function CitationSpeakerButton({
 	tts,
 	spoken,
 	request,
+	onSpeakStart,
 }: {
 	readonly tts: ReturnType<typeof useTtsPlayer>;
 	readonly spoken: string;
@@ -471,6 +541,7 @@ function CitationSpeakerButton({
 		readonly scope: "citation";
 		readonly text: string;
 	};
+	readonly onSpeakStart: () => void;
 }) {
 	const status = tts.statusFor(request);
 	const error = tts.errorFor(request);
@@ -490,6 +561,9 @@ function CitationSpeakerButton({
 			}}
 			onClick={(event) => {
 				event.stopPropagation();
+				if (status !== "playing" && status !== "loading") {
+					onSpeakStart();
+				}
 				void tts.toggle(request);
 			}}
 			className={cn(

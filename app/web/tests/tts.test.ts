@@ -12,6 +12,7 @@ import {
 	ttsCacheKey,
 	youglishHref,
 	youglishLabel,
+	youglishLookup,
 } from "../shared/spoken-citation";
 import { parseSpeakOnClick } from "../src/lib/audio-preferences-atoms";
 import { createTestConvex } from "./support/convex";
@@ -322,6 +323,18 @@ describe("youglishHref & youglishLabel", () => {
 			"https://youglish.com/pronounce/%D7%A9%D7%9C%D7%95%D7%9D/hebrew",
 		);
 		expect(youglishLabel("שלום", "he")).toBe("Hear שלום on YouGlish");
+		expect(youglishLookup("(sich) vor|stellen", "de")).toEqual({
+			query: "vorstellen",
+			languageName: "german",
+		});
+		expect(youglishLookup("het huis", "nl")).toEqual({
+			query: "huis",
+			languageName: "dutch",
+		});
+		expect(youglishLookup("שלום", "he")).toEqual({
+			query: "שלום",
+			languageName: "hebrew",
+		});
 
 		expect(isTtsLanguage("de")).toBe(true);
 		expect(isTtsLanguage("nl")).toBe(true);

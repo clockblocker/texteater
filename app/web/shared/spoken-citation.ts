@@ -113,16 +113,25 @@ function youglishQuery(citationText: string, language: TtsLanguage): string {
 	return normalizeTtsText(query.replace(OPTIONAL_REFLEXIVE_PARENS, "$1"));
 }
 
-/** YouGlish pronunciation lookup URL for a Reading citation. */
-export function youglishHref(
+/** Resolved YouGlish search query and language path name for a Reading citation. */
+export function youglishLookup(
 	citationText: string,
 	language: TtsLanguage,
-): string {
+): { readonly query: string; readonly languageName: string } {
 	const query = youglishQuery(citationText, language);
 	const languageName =
 		sharedLanguageAdapter(language)?.youglishLanguageName ??
 		EXTRA_YOUGLISH_LANGUAGE_NAMES[language] ??
 		language;
+	return { query, languageName };
+}
+
+/** YouGlish pronunciation lookup URL for a Reading citation. */
+export function youglishHref(
+	citationText: string,
+	language: TtsLanguage,
+): string {
+	const { query, languageName } = youglishLookup(citationText, language);
 	return `https://youglish.com/pronounce/${encodeURIComponent(query)}/${languageName}`;
 }
 
