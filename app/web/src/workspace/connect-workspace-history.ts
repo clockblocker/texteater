@@ -40,17 +40,35 @@ type Stack = {
  * Presentation id: what Back leaves goes as ← would, and a Sheet Forward
  * brings back is followed afresh, with no Deck.
  */
+/**
+ * Safety ceiling (ms) for an in-flight `history.go(delta)`: if the browser
+ * clamps session history and never emits `popstate`, recover by syncing the
+ * current workspace via `replaceState` so history never wedges permanently.
+ */
+const LANDING_TIMEOUT_MS = 250;
+
 export function connectWorkspaceHistory(
 	registry: AtomRegistry.AtomRegistry,
 	cancelGesture: () => void,
 ): () => void {
 	const workspace = compassWorkspaceOf(registry, applicationWorkspaceAtom);
+	/** Whether this connection is still mounted. */
+	let active = true;
 	/** The entry the page is on, as last written. */
 	let at: WorkspaceEntry | null = null;
 	/** The index a `go` of ours lands on, until it does. */
 	let landing: number | null = null;
+	/** Safety timer clearing a stalled `landing` if `history.go` is clamped. */
+	let landingTimer: number | undefined;
 	/** Back or Forward is moving the workspace; its changes are not commits. */
 	let navigating = false;
+
+	function clearLandingTimer() {
+		if (landingTimer !== undefined) {
+			window.clearTimeout(landingTimer);
+			landingTimer = undefined;
+		}
+	}
 
 	function stackOf(state: WorkspaceState<WorkspaceSubject>): Stack | null {
 		const pane = addressedPane(state);
@@ -117,16 +135,41 @@ export function connectWorkspaceHistory(
 				return;
 			case "go":
 				landing = entry.index + move.delta;
+				clearLandingTimer();
+				landingTimer = window.setTimeout(() => {
+					landingTimer = undefined;
+					if (!active || landing === null) return;
+					landing = null;
+					const latest = stackOf(workspace.current());
+					const currentEntry = workspaceEntryOf(window.history.state);
+					if (!latest) return;
+					write(
+						latest,
+						currentEntry
+							? {
+									...currentEntry,
+									presentationIds: latest.presentationIds,
+								}
+							: {
+									index: 0,
+									presentationIds: latest.presentationIds,
+									below: [],
+								},
+						true,
+					);
+				}, LANDING_TIMEOUT_MS);
 				registry.set(locationAtom, { go: move.delta });
 				return;
 		}
 	}
 
 	function popped() {
+		if (!active) return;
 		const landed = workspaceEntryOf(window.history.state);
 		if (landing !== null) {
 			const expected = landing;
 			landing = null;
+			clearLandingTimer();
 			/* our own go: whatever the workspace added since is pushed now */
 			if (landed?.index === expected) {
 				commit(workspace.current());
@@ -146,14 +189,19 @@ export function connectWorkspaceHistory(
 			const wanted = landed
 				? withPresentationIds(target, landed.presentationIds)
 				: target;
-			if (pane)
-				for (const command of planNavigation(
+			if (pane) {
+				const commands = planNavigation(
 					workspace.current(),
 					pane.id,
 					wanted,
 					isSameSheet,
-				))
-					workspace.dispatch(command);
+				);
+				if (workspace.dispatchBatch) {
+					workspace.dispatchBatch(commands);
+				} else {
+					for (const command of commands) workspace.dispatch(command);
+				}
+			}
 		} finally {
 			navigating = false;
 		}
@@ -174,6 +222,9 @@ export function connectWorkspaceHistory(
 		if (entry.popped) queueMicrotask(popped);
 	});
 	return () => {
+		active = false;
+		landing = null;
+		clearLandingTimer();
 		stopCommits();
 		stopPops();
 	};

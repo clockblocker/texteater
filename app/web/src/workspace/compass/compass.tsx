@@ -59,6 +59,7 @@ import {
 import { type SheetView, sheetsOf, shownPanes, topSheetOf } from "./sheets";
 import type { MenuItem, MenuItemView, SubjectRenderer } from "./subject";
 import type { CompassWorkspace } from "./use-compass-workspace";
+import { useCoverStack } from "./use-cover-stack";
 import { useDeckAnchors } from "./use-deck-anchors";
 import { useDismiss } from "./use-dismiss";
 import { type PagePress, useDrag } from "./use-drag";
@@ -147,8 +148,6 @@ function CompassRuntime<S>({
 	const root = useRef<HTMLDivElement>(null);
 	const handles = useRef(new Map<string, NoteHandle>());
 	const deckLayers = useRef(new Map<string, DeckLayerHandle>());
-	const instantExitSheetIdsRef = useRef(new Set<string>());
-	const instantRevealPanesRef = useRef(new Set<string>());
 	const registerDeckLayer = useCallback(
 		(deckId: string, handle: DeckLayerHandle | null) => {
 			if (handle) deckLayers.current.set(deckId, handle);
@@ -156,21 +155,18 @@ function CompassRuntime<S>({
 		},
 		[],
 	);
-	const markInstantCoverExit = useCallback(
-		(paneId: string, sheetId: string) => {
-			instantExitSheetIdsRef.current.add(sheetId);
-			instantRevealPanesRef.current.add(paneId);
-		},
-		[],
-	);
-	const markAnimatedCoverExit = useCallback((paneId: string) => {
-		instantRevealPanesRef.current.delete(paneId);
-	}, []);
 	const press = useRef<PagePress | null>(null);
 	const gesture = useGestureState<S>();
 	const { drag, destination, returning, pastCommit } = gesture;
 	const moves = useNoteMoves();
 	const shown = shownPanes(layout, activePaneId);
+	const coverStack = useCoverStack(shown);
+	const {
+		instantExitSheetIdsRef,
+		instantRevealPanesRef,
+		markInstantCoverExit,
+		markAnimatedCoverExit,
+	} = coverStack;
 	const paneKey = shown.map((pane) => pane.id).join(",");
 	const { paneBoxes, restBoxes, rem, direction, narrow } = usePaneBoxes(
 		root,
@@ -348,7 +344,8 @@ function CompassRuntime<S>({
 		return {
 			deal: (selection, cards, from) =>
 				commands.deal(paneId, sheetId, selection, cards, from),
-			follow: (subject) => commands.follow(paneId, subject),
+			follow: (subject, options) =>
+				commands.follow(paneId, subject, options),
 			liftOnDrag: (event, make) => drags.segmentDown(event, paneId, make),
 			reconcile: (cards) => commands.reconcile(presentationId, cards),
 			line,
@@ -420,6 +417,7 @@ function CompassRuntime<S>({
 			onAnimatedCoverExit: markAnimatedCoverExit,
 			onLiftSheet: keyboard.liftSheet,
 		});
+		const isCover = !sheet.ground;
 		return (
 			<PresentationView
 				key={sheet.ground ? card.id : sheet.sheetId}
@@ -433,7 +431,7 @@ function CompassRuntime<S>({
 						: coverPlacement(narrow),
 					anchor,
 				)}
-				z={sheetZ(index)}
+				z={sheet.ground ? sheetZ(0) : sheetZ(2)}
 				held={false}
 				fate={null}
 				pastCommit={false}
@@ -443,6 +441,26 @@ function CompassRuntime<S>({
 				covered={!isTop}
 				lit={isTop ? (sheet.deck?.selection ?? null) : null}
 				register={register}
+				skipEnter={
+					isCover
+						? coverStack.shouldSkipEnter(pane.id, sheet.sheetId)
+						: false
+				}
+				initialScrollTop={
+					isCover
+						? coverStack.savedScrollTopOf(pane.id, sheet.sheetId)
+						: 0
+				}
+				registerExitFlush={
+					isCover
+						? (flush) =>
+								coverStack.setExitFlush(
+									pane.id,
+									sheet.sheetId,
+									flush,
+								)
+						: undefined
+				}
 				{...coverProps}
 				actions={actionsOf(
 					pane.id,
@@ -533,34 +551,32 @@ function CompassRuntime<S>({
 				interactive={hasCover && !showZones}
 			/>,
 		);
-		const coverNodes = sheets
-			.slice(1)
-			.map((sheet, offset) =>
-				renderSheetPresentation(
+		const topCover = sheets.length > 1 ? (sheets.at(-1) ?? null) : null;
+		const coverNode = topCover
+			? renderSheetPresentation(
 					pane,
-					sheet,
-					offset + 1,
+					topCover,
+					sheets.length - 1,
 					sheets.length,
 					anchor,
 					rendered,
-				),
-			);
+				)
+			: null;
 		notes.push(
 			<AnimatePresence key={`covers-${pane.id}`}>
-				{coverNodes}
+				{coverNode}
 			</AnimatePresence>,
 		);
-		sheets.forEach((sheet, index) => {
-			if (index === 0) return;
-			const deckNode = renderPaneDeckLayer(
+		if (topCover) {
+			const topDeck = renderPaneDeckLayer(
 				pane.id,
-				sheet,
-				index,
-				index === sheets.length - 1,
+				topCover,
+				sheets.length - 1,
+				true,
 				rendered,
 			);
-			if (deckNode) notes.push(deckNode);
-		});
+			if (topDeck) notes.push(topDeck);
+		}
 		const paneBox = paneBoxes[pane.id];
 		if (
 			showZones &&
@@ -602,9 +618,9 @@ function CompassRuntime<S>({
 	 * 2. Ground's `<DeckFadeLayer>` (intact Deck receding strictly below `<CoverScrim>`
 	 *    when covered and surfacing at `Z.deck` underneath any exiting Cover)
 	 * 3. `<CoverScrim>` (`z = sheetZ(1)` when open, `sheetZ(0)` when closing)
-	 * 4. `<AnimatePresence>` modal Covers keyed by `sheet.sheetId` (rising cleanly
-	 *    above `<CoverScrim>` and gliding out at `Z.deck + 10` on close)
-	 * 5. Cover Decks inside their own `<DeckFadeLayer>`s
+	 * 4. `<AnimatePresence>` active top Cover keyed by `sheet.sheetId` (`z = sheetZ(2)`,
+	 *    buried Covers unmounted at 0ms, departing Cover gliding out at `Z.deck + 10`)
+	 * 5. Active top Cover's Deck inside its own `<DeckFadeLayer>` (if any)
 	 * 6. Any loose Card in hand (`Z.held`) and drop zones.
 	 */
 	function renderNotes(): ReactNode {
@@ -697,6 +713,7 @@ function CompassRuntime<S>({
 			onScrollCapture={(event) => {
 				dismiss.pageScroll();
 				fold.onScroll(event);
+				coverStack.recordCoverScroll(event);
 			}}
 			onClickCapture={dismiss.pageClick}
 			className={`relative grid h-full min-h-0 grid-cols-1 grid-rows-1 overflow-clip ${drag && drag.phase !== "pressed" ? "cursor-grabbing" : ""}`}

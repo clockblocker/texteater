@@ -48,20 +48,23 @@ export function useHeadingDesign(): HeadingDesign {
 
 /**
  * `foldedAt`, for a Cover, whose Heading is its own: watches the Body's
- * scroller under `root`.
+ * scroller under `root`. Resets synchronously when `watching` turns off or
+ * `resetKey` changes (e.g. switching peer Guides in place).
  */
 export function useFolded(
 	root: RefObject<HTMLElement | null>,
 	watching: boolean,
+	resetKey?: string,
 ): boolean {
 	const [folded, setFolded] = useState(false);
-	/* an unwatched Cover is unfolded at once, so a re-watched one starts
-	   unfolded until its scroller says otherwise */
-	const [wasWatching, setWasWatching] = useState(watching);
-	if (watching !== wasWatching) {
-		setWasWatching(watching);
-		if (!watching) setFolded(false);
+	/* an unwatched Cover or a freshly replaced peer Subject is unfolded at
+	   once, so the Heading never flickers folded for a frame */
+	const [tracked, setTracked] = useState({ watching, resetKey });
+	if (watching !== tracked.watching || resetKey !== tracked.resetKey) {
+		setTracked({ watching, resetKey });
+		if (!watching || resetKey !== tracked.resetKey) setFolded(false);
 	}
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- subscribes to [data-scroller] DOM scroll events to fold the Cover bar on scroll
 	useEffect(() => {
 		if (!watching) return;
 		const scroller =
@@ -80,7 +83,7 @@ export function useFolded(
 		update();
 		scroller.addEventListener("scroll", update, { passive: true });
 		return () => scroller.removeEventListener("scroll", update);
-	}, [root, watching]);
+	}, [resetKey, root, watching]);
 	return folded;
 }
 

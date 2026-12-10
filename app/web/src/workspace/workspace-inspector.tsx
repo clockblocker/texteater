@@ -57,6 +57,36 @@ export function isDesktopInspectorViewport(): boolean {
 	);
 }
 
+/**
+ * Pure transition for peer replacement in the Right Inspector stack (e.g.
+ * Guide sibling tabs): replaces the top entry in place without piling entries.
+ */
+export function replaceInspectorSubject(
+	stack: readonly WorkspaceSubject[],
+	next: WorkspaceSubject,
+	options: {
+		readonly autoDock: boolean;
+		readonly mirroredDeckSubject: WorkspaceSubject | null;
+	},
+): readonly WorkspaceSubject[] {
+	const nextKey = workspaceSubjectKey(next);
+	const currentTop = stack.at(-1);
+	if (currentTop && workspaceSubjectKey(currentTop) === nextKey) {
+		return stack;
+	}
+	if (stack.length === 0) {
+		if (
+			options.autoDock &&
+			options.mirroredDeckSubject &&
+			workspaceSubjectKey(options.mirroredDeckSubject) !== nextKey
+		) {
+			return [options.mirroredDeckSubject, next];
+		}
+		return [next];
+	}
+	return [...stack.slice(0, -1), next];
+}
+
 function escapeSelectorValue(value: string): string {
 	if (typeof CSS !== "undefined" && typeof CSS.escape === "function") {
 		return CSS.escape(value);
@@ -159,6 +189,7 @@ function InspectorNoteTab({
 	onBack,
 	onToggleAutoDock,
 	onPushSubject,
+	onReplaceSubject,
 	onOpenCover,
 }: {
 	readonly activeSubject: WorkspaceSubject | null;
@@ -168,6 +199,7 @@ function InspectorNoteTab({
 	readonly onBack: () => void;
 	readonly onToggleAutoDock: () => void;
 	readonly onPushSubject: (subject: WorkspaceSubject) => void;
+	readonly onReplaceSubject: (subject: WorkspaceSubject) => void;
 	readonly onOpenCover: (subject: WorkspaceSubject) => void;
 }) {
 	const subjectView = useMemo<SubjectView<WorkspaceSubject>>(
@@ -181,12 +213,16 @@ function InspectorNoteTab({
 				const first = cards[0]?.subject;
 				if (first) onPushSubject(first);
 			},
-			follow: (nextSubject) => {
+			follow: (nextSubject, options) => {
 				if (
 					nextSubject.kind === "Scroll" ||
 					nextSubject.kind === "Section"
 				) {
 					onOpenCover(nextSubject);
+					return;
+				}
+				if (options?.replace) {
+					onReplaceSubject(nextSubject);
 					return;
 				}
 				onPushSubject(nextSubject);
@@ -196,7 +232,7 @@ function InspectorNoteTab({
 			line: null,
 			walk: () => {},
 		}),
-		[onOpenCover, onPushSubject],
+		[onOpenCover, onPushSubject, onReplaceSubject],
 	);
 
 	return (
@@ -504,6 +540,17 @@ export function WorkspaceInspector({
 		[autoDock, mirroredDeckSubject, setSubjectStack, subjectStack],
 	);
 
+	const replaceSubject = useCallback(
+		(next: WorkspaceSubject) => {
+			const updated = replaceInspectorSubject(subjectStack, next, {
+				autoDock,
+				mirroredDeckSubject,
+			});
+			if (updated !== subjectStack) setSubjectStack(updated);
+		},
+		[autoDock, mirroredDeckSubject, setSubjectStack, subjectStack],
+	);
+
 	const handleBack = useCallback(() => {
 		setSubjectStack(subjectStack.slice(0, -1));
 	}, [setSubjectStack, subjectStack]);
@@ -573,6 +620,7 @@ export function WorkspaceInspector({
 						onBack={handleBack}
 						onToggleAutoDock={() => setAutoDock(!autoDock)}
 						onPushSubject={pushSubject}
+						onReplaceSubject={replaceSubject}
 						onOpenCover={onOpenCover}
 					/>
 				) : tab === "notebook" ? (

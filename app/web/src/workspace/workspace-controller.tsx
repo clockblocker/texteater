@@ -18,9 +18,19 @@ type PresentCardsOptions = {
 	readonly selection?: string;
 };
 
+/** Navigation options for `WorkspaceInteraction.follow`. */
+type FollowTargetOptions = {
+	/**
+	 * Replace the active top Cover (or Inspector note) in place instead of
+	 * pushing a new entry onto the stack.
+	 */
+	readonly replace?: boolean;
+};
+
 /**
  * What a view may ask of the workspace it is drawn in. `follow` pushes a
- * Link's destination as a Cover; `presentCards` deals a clicked Segment's
+ * Link's destination as a Cover (or replaces the top Cover in place when
+ * `options.replace` is set); `presentCards` deals a clicked Segment's
  * Cards to the Sheet it was clicked in, or, with no anchor, brings the Deck
  * holding this Presentation up to date by key as a Resolution progresses.
  */
@@ -28,6 +38,7 @@ export type WorkspaceInteraction = {
 	readonly follow: (
 		target: WorkspaceTarget,
 		presentationContext?: NotePresentationContext,
+		options?: FollowTargetOptions,
 	) => void;
 	readonly presentCards: (
 		cards: readonly WorkspaceCardTarget[],

@@ -1,4 +1,9 @@
-import { deckHolding, type LayoutNode, type Presentation } from "compass";
+import {
+	deckHolding,
+	findPane,
+	type LayoutNode,
+	type Presentation,
+} from "compass";
 import type { RefObject } from "react";
 import type { HeadingControl } from "@/presentation/heading";
 import type { SheetView } from "./sheets";
@@ -70,9 +75,18 @@ export function buildCoverSheetProps<S>({
 }): CoverSheetProps {
 	if (sheet.ground) return GROUND_SHEET_PROPS;
 	return {
-		shouldExitInstantly: () =>
-			instantExitSheetIdsRef.current.has(sheet.sheetId) ||
-			workspace.current().held?.presentation.id === card.id,
+		shouldExitInstantly: () => {
+			if (instantExitSheetIdsRef.current.has(sheet.sheetId)) return true;
+			const current = workspace.current();
+			if (current.held?.presentation.id === card.id) return true;
+			/* A Cover still present in `pane.covers[]` was buried by a new Cover
+			   pushed above it — unmount synchronously (0ms) rather than gliding
+			   out over the incoming Cover. */
+			const livePane = findPane(current.layout, paneId);
+			return Boolean(
+				livePane?.covers.some((cover) => cover.id === sheet.sheetId),
+			);
+		},
 		onExited: () => {
 			instantExitSheetIdsRef.current.delete(sheet.sheetId);
 		},

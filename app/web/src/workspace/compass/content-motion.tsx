@@ -47,6 +47,7 @@ export function useContentMotion({
 		transition,
 	});
 
+	const isSheet = form === "sheet";
 	return {
 		surface: (dom) => (
 			<motion.div
@@ -59,25 +60,54 @@ export function useContentMotion({
 				}
 			/>
 		),
-		row: (dom, { face, heightRem, flexible }) => (
-			<motion.div
-				{...dom}
-				/* `initial={false}`: a Note mounts at its form's height; settled Cover
-				   scroll-fold glides cleanly on `HEADING_RESIZE`, while unfolded Covers
-				   allow 2-line headwords to expand cleanly past `heightRem` via `minHeight`. */
-				initial={false}
-				transition={rowSpec}
-				animate={{
-					height: flexible ? "auto" : `${heightRem.toString()}rem`,
-					minHeight: flexible ? `${heightRem.toString()}rem` : "0rem",
-					opacity: face ? 1 : 0,
-				}}
-				style={{ ...dom.style, y: headingOffset }}
-			/>
-		),
-		scroller: (dom) => (
-			<motion.div {...dom} style={{ ...dom.style, y: bodyOffset }} />
-		),
+		row: (dom, { face, heightRem, flexible }) => {
+			/* Ground's Heading folds shut permanently; skip Motion wrappers to
+			   avoid holding an idle animation layer on the Ground Sheet. */
+			if (isSheet && face === null) {
+				return (
+					<div
+						{...dom}
+						style={{
+							...dom.style,
+							height: `${heightRem.toString()}rem`,
+							minHeight: "0rem",
+							opacity: 0,
+						}}
+					/>
+				);
+			}
+			return (
+				<motion.div
+					{...dom}
+					/* `initial={false}`: a Note mounts at its form's height; settled Cover
+					   scroll-fold glides cleanly on `HEADING_RESIZE`, while unfolded Covers
+					   allow 2-line headwords to expand cleanly past `heightRem` via `minHeight`. */
+					initial={false}
+					transition={rowSpec}
+					animate={{
+						height: flexible
+							? "auto"
+							: `${heightRem.toString()}rem`,
+						minHeight: flexible
+							? `${heightRem.toString()}rem`
+							: "0rem",
+						opacity: face ? 1 : 0,
+					}}
+					style={
+						isSheet ? dom.style : { ...dom.style, y: headingOffset }
+					}
+				/>
+			);
+		},
+		/* Sheets never slide along the Card heading-edge axis; rendering a
+		   plain `<div>` avoids promoting the entire scrollable body into an
+		   extra transform-composited layer. */
+		scroller: (dom) =>
+			isSheet ? (
+				<div {...dom} />
+			) : (
+				<motion.div {...dom} style={{ ...dom.style, y: bodyOffset }} />
+			),
 		fade: (dom) => <div {...dom} />,
 	};
 }

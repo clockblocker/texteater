@@ -25,7 +25,11 @@ are removed ([web ADR 0013]); the app shows one Rooted Pane at every width.
 
 **Covers.** Following a Link pushes a Cover in the Pane. Each push is a
 fresh Presentation, even when that Note is already open, so the Sheet Stack is
-the path taken, and going back retraces it one Sheet at a time. There is no
+the path taken, and going back retraces it one Sheet at a time. Peer controls
+within a single Cover group (such as Guide sibling tabs and prev/next sibling
+links) replace the top Cover in place (`ReplaceTopCover`), keeping its Cover
+slot, returning any replaced Deck-backed Card to its live Deck, and letting a
+single ← return directly to what opened the group. There is no
 in-app Forward control (browser Forward follows the Address per
 [web ADR 0015]). Go to source is a Link like any other: it pushes the source
 Scroll as a Cover scrolled to the Sentence with the Segment lit. It closes no

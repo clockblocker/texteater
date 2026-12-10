@@ -19,22 +19,41 @@ between slots without remounting or fading.
 
 Across the modal Card ↔ Cover boundary, however, a Cover is a decoupled Rising
 Sheet mounted in its own `<AnimatePresence>` layer keyed by `sheet.sheetId`,
-while the underlying Deck stays intact inside its `<DeckFadeLayer>`:
+while the Ground's underlying Deck stays intact inside its `<DeckFadeLayer>`.
+Only the active top Cover (plus at most one actively exiting Cover) stays
+mounted in the DOM at any instant; buried Covers remain in the Pane's stack
+state without live DOM trees, queries, or GPU compositor tiles:
 
-- **Expand (Card → Cover):** the Deck stays intact and recedes cleanly behind
-  the Cover scrim (`120 ms` ease-out, `z = sheetZ(0)`), while the Cover mounts
-  at its final Sheet geometry (`--note-morph: 1`), pauses one animation frame
-  so heavy Sheet layout never burns the opening curve, and rises smoothly on
-  compositor-only `translateY (+24 px → 0)`, `scale (0.985 → 1)`, and
-  `opacity (0 → 1)` (`240 ms` ease-out).
-- **Collapse (Cover → Card):** the departing Cover elevates above the Deck
-  (`z = Z.deck + 10`, `pointer-events: none`, `inert`), immediately restoring
-  Ground focus and interaction on Frame 0, and glides downward faster
-  (`180 ms` ease-out, `0 → +20 px`, `1 → 0.985`, `1 → 0`) while the intact
-  Deck surfaces underneath it as one opaque composited unit (`160 ms`
-  ease-out). Keyboard `Escape` and `LiftSheet` dismiss synchronously (`0 ms`);
-  `prefers-reduced-motion` uses a calm `100 ms` opacity crossfade with zero
-  spatial motion.
+- **Expand (Card → Cover) and Push (Cover → Cover):** the underlying Deck
+  recedes behind the Cover scrim (`120 ms` ease-out, `z = sheetZ(0)`), while
+  the active Cover mounts at a fixed bounded stacking slot (`z = sheetZ(2)`,
+  strictly above `CoverScrim` and strictly below `Z.deck`) at its final Sheet
+  geometry (`--note-morph: 1`), pauses one animation frame so heavy Sheet
+  layout never burns the opening curve, and rises smoothly on compositor-only
+  `translateY (+24 px → 0)`, `scale (0.985 → 1)`, and `opacity (0 → 1)`
+  (`240 ms` ease-out), snapping to identity on settle so the browser can
+  release temporary animation backing surfaces. Pushing a Cover over an
+  existing Cover unmounts the buried Cover synchronously (`0 ms`) while
+  preserving its `scrollTop` in a lightweight ref map, and flushes any
+  lingering exiting Cover synchronously (`0 ms`) so departing Covers never
+  z-fight or obscure incoming Covers.
+- **Collapse / Back (Cover → Cover or Cover → Card):** the departing Cover
+  elevates above the Deck (`z = Z.deck + 10`, `pointer-events: none`, `inert`),
+  immediately restoring focus and interaction on Frame 0, and glides downward
+  faster (`180 ms` ease-out, `0 → +20 px`, `1 → 0.985`, `1 → 0`) while either
+  the revealed Cover mounts calmly settled at rest with its saved `scrollTop`
+  (no re-entry animation) or the intact Ground Deck surfaces underneath as one
+  opaque composited unit (`160 ms` ease-out). Keyboard `Escape` and `LiftSheet`
+  dismiss synchronously (`0 ms`); `prefers-reduced-motion` uses a calm `100 ms`
+  opacity crossfade with zero spatial motion.
+- **Peer replace (`ReplaceTopCover`):** switching peer Subjects inside a Cover
+  group (such as Guide sibling tabs) keeps the active Cover's `sheet.sheetId`
+  mounted calmly in place with no modal exit or re-entry animation, resets its
+  scroller to top, and swaps its Subject in place.
+- **Compositor hygiene:** `PresentationBox` clips with `overflow: clip` rather
+  than `overflow: hidden` and avoids `contain: paint` and resting transform
+  wrappers on Grounds and Cover scrollers so full-viewport scrollable layers
+  never trigger compositor tile eviction.
 
 A Note is an ordered list of Blocks. The Heading Block is pinned first and the
 Source Contexts Block is pinned; together they are the Anchor and are visible

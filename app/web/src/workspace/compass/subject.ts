@@ -22,6 +22,15 @@ export type { Place };
  */
 type SubjectPart = "heading" | "body";
 
+/** Options for following a Link from a Sheet. */
+export type FollowOptions = {
+	/**
+	 * Replace the active top Cover in place instead of pushing a new Cover onto
+	 * the stack (e.g. switching peer tabs inside a Guide group).
+	 */
+	readonly replace?: boolean;
+};
+
 /** What a Subject's parts are told about where they are drawn, and what they may do. */
 export type SubjectView<S> = {
 	readonly form: Form;
@@ -41,8 +50,11 @@ export type SubjectView<S> = {
 		cards: readonly DealtCard<S>[],
 		from: HTMLElement,
 	) => void;
-	/** A Link clicked in this Sheet pushes its Subject as a Cover. */
-	readonly follow: (subject: S) => void;
+	/**
+	 * A Link clicked in this Sheet pushes its Subject as a Cover, or replaces
+	 * the active top Cover in place when `options.replace` is set.
+	 */
+	readonly follow: (subject: S, options?: FollowOptions) => void;
 	/**
 	 * A press on a Segment or a Link: dragged past the slop, it lifts a
 	 * fresh Held Card of `subject`; released inside it, it is a click.

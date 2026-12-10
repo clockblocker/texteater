@@ -207,6 +207,7 @@ export function PresentationContent({
 	quiet = false,
 	morph,
 	sectionChrome,
+	scrollResetKey,
 	draw = STILL,
 }: {
 	readonly form: PresentationForm;
@@ -239,12 +240,14 @@ export function PresentationContent({
 	readonly morph?: number;
 	/** Section label & divider morph strategy; defaults to `"reveal"`. */
 	readonly sectionChrome?: NoteSectionChrome;
+	/** Changes when a Cover's Subject is replaced in place so fold state resets cleanly. */
+	readonly scrollResetKey?: string;
 	readonly draw?: ContentDrawing;
 }) {
 	const root = useRef<HTMLDivElement>(null);
 	const inheritedSurface = useNoteSurface();
 	const layout = formLayout(form);
-	const folded = useFolded(root, form === "cover");
+	const folded = useFolded(root, form === "cover", scrollResetKey);
 	const target = presentationMorphTarget(form);
 	const progress = morph !== undefined ? clampMorph(morph) : target;
 	const mode = progress >= 0.5 ? "sheet" : "card";
@@ -324,7 +327,7 @@ export function PresentationContent({
 									"data-heading": "",
 									"data-folded":
 										face === "cover" ? folded : undefined,
-									className: `relative w-full shrink-0 ${flexibleHeading ? "flex flex-col" : "overflow-hidden"} select-none ${grab ? "cursor-grab touch-none active:cursor-grabbing" : ""}`,
+									className: `relative w-full shrink-0 ${flexibleHeading ? "flex flex-col" : "overflow-clip"} select-none ${grab ? "cursor-grab touch-none active:cursor-grabbing" : ""}`,
 									style: {
 										order: layout.headingAtFoot ? 2 : 0,
 									},
@@ -342,7 +345,7 @@ export function PresentationContent({
 							{draw.scroller({
 								"data-scroller": "",
 								"data-under-heading-bar": "",
-								className: `relative order-1 min-h-0 flex-1 overscroll-y-contain ${layout.scrolls ? "overflow-y-auto" : "overflow-hidden"}`,
+								className: `relative order-1 min-h-0 flex-1 overscroll-y-contain ${layout.scrolls ? "overflow-y-auto" : "overflow-clip"}`,
 								children: (
 									<>
 										<RestingControls

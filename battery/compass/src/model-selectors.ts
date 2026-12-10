@@ -184,6 +184,18 @@ export type WorkspaceCommand<S> =
 			readonly paneId: string;
 			readonly subject: S;
 	  }
+	/**
+	 * Replace the top Cover's Subject in place without growing the Cover stack
+	 * (peer switching such as Guide sibling tabs). Keeps the Cover's sheet slot,
+	 * mints a fresh Presentation, returns any replaced Deck-backed Card to its
+	 * live Deck, and drops the replaced Cover's own Deck. If the Pane has no
+	 * Covers, pushes a fresh Cover like `FollowLink`.
+	 */
+	| {
+			readonly type: "ReplaceTopCover";
+			readonly paneId: string;
+			readonly subject: S;
+	  }
 	/** Every Cover in the Pane leaves at once, each as going back would. */
 	| { readonly type: "ClearCovers"; readonly paneId: string }
 	/** X on a Floating Pane: it closes with its Covers and Decks. */

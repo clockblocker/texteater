@@ -418,4 +418,115 @@ describe("Guide Sheet DOM rendering (#1418 + ADR 0060)", () => {
 			),
 		).toBeNull();
 	});
+
+	test("GuideSiblingBar and GuideSiblingFooter prev/next invoke onReplaceGuide while parent/breadcrumb/related links invoke onFollowGuide", () => {
+		const followed: string[] = [];
+		const replaced: string[] = [];
+
+		const accGuide: GuideDetailData = {
+			guideId: "de/case-acc",
+			language: "de",
+			scope: "Grammar",
+			level: "A1",
+			locale: "en",
+			hasAnchors: false,
+			taxonomy: {
+				role: "feature",
+				parentId: "de/cat-case",
+				order: 2,
+				shortCode: "Akk",
+				nativeTerm: "Akkusativ",
+			},
+			title: "Accusative (Akkusativ)",
+			oneLiner: "Direct object case.",
+			beats: [],
+			examples: [],
+			relatedGuides: [
+				{
+					guideId: "de/wechselpraepositionen",
+					title: "Two-way prepositions",
+					oneLiner: "Wo vs Wohin.",
+					level: "A2",
+				},
+			],
+			breadcrumb: [
+				{
+					guideId: "de/cat-case",
+					title: "Case (Kasus)",
+					nativeTerm: "Kasus",
+				},
+			],
+			siblings: [
+				{
+					guideId: "de/case-nom",
+					title: "Nominative",
+					shortCode: "Nom",
+					isCurrent: false,
+				},
+				{
+					guideId: "de/case-acc",
+					title: "Accusative",
+					shortCode: "Akk",
+					isCurrent: true,
+				},
+				{
+					guideId: "de/case-dat",
+					title: "Dative",
+					shortCode: "Dat",
+					isCurrent: false,
+				},
+			],
+			children: [],
+			encounters: [],
+			personalAnnotation: "",
+			status: "New",
+			seenCount: 0,
+		};
+
+		const barView = render(
+			<GuideSheetContent
+				guide={accGuide}
+				part="body"
+				onFollowGuide={(id) => followed.push(id)}
+				onReplaceGuide={(id) => replaced.push(id)}
+			/>,
+		);
+		fireEvent.click(barView.getByRole("button", { name: "Dat" }));
+		expect(replaced).toEqual(["de/case-dat"]);
+		expect(followed).toEqual([]);
+
+		fireEvent.click(barView.getByRole("button", { name: "Case (Kasus)" }));
+		fireEvent.click(barView.getByText("Two-way prepositions"));
+		expect(followed).toEqual(["de/cat-case", "de/wechselpraepositionen"]);
+		cleanup();
+
+		/* Wide sibling group (>5 without shortCodes) uses GuideSiblingFooter: prev/next replace, "All <Parent>" pushes. */
+		const wideSiblings = Array.from({ length: 6 }, (_, index) => ({
+			guideId: `de/topic-${index}`,
+			title: `Topic ${index}`,
+			isCurrent: index === 0,
+		}));
+		const footerView = render(
+			<GuideSheetContent
+				guide={{
+					...accGuide,
+					guideId: "de/topic-0",
+					siblings: wideSiblings,
+				}}
+				part="body"
+				onFollowGuide={(id) => followed.push(id)}
+				onReplaceGuide={(id) => replaced.push(id)}
+			/>,
+		);
+		fireEvent.click(footerView.getByRole("button", { name: "Topic 1" }));
+		expect(replaced).toEqual(["de/case-dat", "de/topic-1"]);
+		fireEvent.click(
+			footerView.getByRole("button", { name: "All Case (Kasus)" }),
+		);
+		expect(followed).toEqual([
+			"de/cat-case",
+			"de/wechselpraepositionen",
+			"de/cat-case",
+		]);
+	});
 });

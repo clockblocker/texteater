@@ -37,8 +37,12 @@ with its entry:
   back to the Sections the following Scroll shares, then pushes the rest,
   so Back after Next steps down to the Codex, as ← does.
 - The same Sheets renamed replace the entry, as when `ReconcileDeck` turns
-  a Resolution Step into its Reading. So does a stack that no entry below
-  leads to.
+  a Resolution Step into its Reading. A same-depth top-Sheet replacement under
+  the same parent stack—such as `ReplaceTopCover` switching Guide sibling tabs
+  or Next stepping to a sibling Scroll in the same Section—also replaces the
+  current entry synchronously in place (`history.replaceState`) without
+  growing the URL or triggering an asynchronous `history.go` roundtrip. So
+  does a stack that no entry below leads to.
 - Dealing, sweeping, BringToFront and a Lift in progress write nothing. A
   Rooted Ground lifted and let go where it came from is the same stack
   again, so its Lift writes nothing either.
@@ -47,8 +51,9 @@ with its entry:
   replayed.
 
 Each entry keeps, in `history.state`, the Presentation ids of its Sheets
-(a Menu rung counts as itself) and those of every entry below it, so the
-rule still holds after a reload. `history.scrollRestoration` is `manual`.
+(a Menu rung counts as itself) and prefix-compact descriptors for the entries
+below it (`O(N)` serialized size), so the rule still holds after a reload
+without quadratic state growth. `history.scrollRestoration` is `manual`.
 
 **Back and Forward.** A `popstate` cancels any gesture, letting go of a
 Held Card, then takes the Pane to the entry's stack by Presentation id.
