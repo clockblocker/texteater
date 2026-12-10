@@ -10,7 +10,7 @@ import {
 } from "compass";
 import { clearSentence, scrollByDelta } from "./clear-sentence";
 import { findSheet, type SheetView, topSheetOf } from "./sheets";
-import type { KeyedCard } from "./subject";
+import type { FollowOptions, KeyedCard } from "./subject";
 import type { CompassWorkspace } from "./use-compass-workspace";
 
 /** How a Deck leaves: physical swipe throw, quiet click-away retract, or 0ms Escape. */
@@ -249,9 +249,16 @@ export function useWorkspaceCommands<S>({
 				presentationId: card.id,
 			});
 		},
-		/** A Link pushes a fresh Presentation as a Cover; Go to source is one. */
-		follow: (paneId: string, subject: S) => {
-			dispatch({ type: "FollowLink", paneId, subject });
+		/**
+		 * A Link pushes a fresh Presentation as a Cover (Go to source is one),
+		 * or replaces the active top Cover in place when `options.replace` is set.
+		 */
+		follow: (paneId: string, subject: S, options?: FollowOptions) => {
+			dispatch({
+				type: options?.replace ? "ReplaceTopCover" : "FollowLink",
+				paneId,
+				subject,
+			});
 		},
 		/** A Cover is a form, not a move: a dealt Card keeps its rank in its Deck. */
 		openCover: (paneId: string) => {

@@ -1,6 +1,7 @@
 import {
 	type PlacementStyle,
 	type Presentation,
+	sheetZ,
 	tailScaleForDepth,
 	Z,
 } from "compass";
@@ -128,11 +129,13 @@ function restoreFocusIfEligible(
 /** Modal focus management: move focus into an active Cover and restore on exit/collapse. */
 function useCoverFocus({
 	activeCover,
+	cardId,
 	covered,
 	exiting,
 	section,
 }: {
 	readonly activeCover: boolean;
+	readonly cardId: string;
 	readonly covered: boolean;
 	readonly exiting: boolean;
 	readonly section: RefObject<HTMLElement | null>;
@@ -140,6 +143,7 @@ function useCoverFocus({
 	const previousFocus = useRef<HTMLElement | null>(null);
 	const wasActiveCover = useRef(false);
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- coordinates DOM focus entry into an active Cover and restores prior focus on exit
 	useEffect(() => {
 		if (!activeCover) {
 			if (wasActiveCover.current && (!covered || exiting)) {
@@ -167,8 +171,9 @@ function useCoverFocus({
 		if (!container.contains(document.activeElement)) {
 			container.focus({ preventScroll: true });
 		}
-	}, [activeCover, covered, exiting, section]);
+	}, [activeCover, cardId, covered, exiting, section]);
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- restores captured DOM focus if the Cover unmounts while still active
 	useEffect(
 		() => () => {
 			if (!wasActiveCover.current) return;
@@ -181,6 +186,67 @@ function useCoverFocus({
 	);
 }
 
+/**
+ * Restores a revealed Cover's saved `scrollTop` (after `GoBack`) or resets the
+ * scroller to top when a peer Subject replaces the active Cover in place.
+ */
+function useCoverScrollSync({
+	isCover,
+	cardId,
+	initialScrollTop,
+	section,
+}: {
+	readonly isCover: boolean;
+	readonly cardId: string;
+	readonly initialScrollTop: number;
+	readonly section: RefObject<HTMLElement | null>;
+}) {
+	const lastCardIdRef = useRef<string | null>(null);
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs DOM scroller.scrollTop and ResizeObserver fallback when a Cover mounts or peer-replaces
+	useLayoutEffect(() => {
+		if (!isCover) return;
+		const scroller =
+			section.current?.querySelector<HTMLElement>("[data-scroller]");
+		if (!scroller) return;
+		const isPeerReplace =
+			lastCardIdRef.current !== null && lastCardIdRef.current !== cardId;
+		lastCardIdRef.current = cardId;
+		const targetTop = isPeerReplace ? 0 : Math.max(0, initialScrollTop);
+		scroller.scrollTop = targetTop;
+		if (targetTop <= 0) return;
+		if (scroller.scrollHeight - scroller.clientHeight >= targetTop) return;
+		if (typeof ResizeObserver !== "function") return;
+		let aborted = false;
+		const abort = () => {
+			aborted = true;
+			observer.disconnect();
+		};
+		const observer = new ResizeObserver(() => {
+			if (aborted) return;
+			scroller.scrollTop = targetTop;
+			if (scroller.scrollHeight - scroller.clientHeight >= targetTop) {
+				observer.disconnect();
+			}
+		});
+		const inner = scroller.firstElementChild;
+		if (inner) observer.observe(inner);
+		observer.observe(scroller);
+		scroller.addEventListener("wheel", abort, {
+			passive: true,
+			once: true,
+		});
+		scroller.addEventListener("touchstart", abort, {
+			passive: true,
+			once: true,
+		});
+		return () => {
+			observer.disconnect();
+			scroller.removeEventListener("wheel", abort);
+			scroller.removeEventListener("touchstart", abort);
+		};
+	}, [cardId, initialScrollTop, isCover, section]);
+}
+
 /** The foundation's form for a Presentation the Compass holds this way. */
 function shapeOf(
 	form: Form,
@@ -191,6 +257,72 @@ function shapeOf(
 ): PresentationForm {
 	if (form === "card") return cardForm(place);
 	return ground ? "ground" : barred ? "cover" : "sheet";
+}
+
+function resolveBorderColor(
+	shape: PresentationForm,
+	depth: number,
+	leaves: boolean,
+	opens: boolean,
+): string {
+	if (leaves) {
+		return "color-mix(in oklab, var(--destructive) 68%, var(--border-card-rest))";
+	}
+	if (opens) {
+		return "color-mix(in oklab, var(--link) 62%, var(--border-card-rest))";
+	}
+	return restingBorder(shape, depth);
+}
+
+function resolveEffectiveZ(
+	z: number,
+	exiting: boolean,
+	instantExit: boolean,
+): number {
+	if (!exiting) return z;
+	return instantExit ? sheetZ(1) : Z.deck + 10;
+}
+
+function resolveAriaSuffix(ground: boolean, sheet: boolean): string {
+	if (ground) return "ground";
+	return sheet ? "sheet" : "card";
+}
+
+function useCardUncoverReset({
+	covered,
+	form,
+	restScale,
+	x,
+	y,
+	rotate,
+	opacity,
+	scale,
+}: {
+	readonly covered: boolean;
+	readonly form: Form;
+	readonly restScale: number;
+	readonly x: { jump: (v: number) => void };
+	readonly y: { jump: (v: number) => void };
+	readonly rotate: { jump: (v: number) => void };
+	readonly opacity: { jump: (v: number) => void };
+	readonly scale: { jump: (v: number) => void };
+}) {
+	/* When a Deck Card was pulled upward to Expand (`growFromHand`), keep its
+	   live offset while `<DeckFadeLayer>` fades out, then reset cleanly on the
+	   first frame the Deck returns (`opacity: 0 → 1`). */
+	const wasCoveredRef = useRef(covered);
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- resets imperatively animated MotionValues when a covered Deck Card returns to view
+	useLayoutEffect(() => {
+		const wasCovered = wasCoveredRef.current;
+		wasCoveredRef.current = covered;
+		if (wasCovered && !covered && form === "card") {
+			x.jump(0);
+			y.jump(0);
+			rotate.jump(0);
+			opacity.jump(1);
+			scale.jump(restScale);
+		}
+	}, [covered, form, opacity, restScale, rotate, scale, x, y]);
 }
 
 /**
@@ -266,7 +398,10 @@ export function PresentationView<S>({
 	covered = false,
 	lit,
 	register,
+	skipEnter = false,
+	initialScrollTop = 0,
 	shouldExitInstantly,
+	registerExitFlush,
 	onExited,
 	back = null,
 	clear = null,
@@ -325,8 +460,14 @@ export function PresentationView<S>({
 		handle: NoteHandle | null,
 		expected?: NoteHandle,
 	) => void;
-	/** Returns true when a departing Cover should remove synchronously (Escape / LiftSheet). */
+	/** Mount a revealed/deep-linked Cover calmly settled on Frame 0 with no rise animation. */
+	skipEnter?: boolean;
+	/** Restored scroll offset for a previously buried Cover revealed via `GoBack`. */
+	initialScrollTop?: number;
+	/** Returns true when a departing Cover should remove synchronously (buried / Escape / LiftSheet). */
 	shouldExitInstantly?: () => boolean;
+	/** Registers a synchronous exit flush callback while a Cover is exiting. */
+	registerExitFlush?: (flush: (() => void) | null) => void;
 	/** Fires once a departing Cover finishes exiting its `<AnimatePresence>` layer. */
 	onExited?: () => void;
 	/** A Cover's ←, drawn in its Heading; a Ground's is on the Pane bar. */
@@ -376,21 +517,25 @@ export function PresentationView<S>({
 	const { exiting } = useCoverPresence({
 		isCover: shape === "cover",
 		reduce,
+		skipEnter,
 		y,
 		scale,
 		opacity,
 		shouldExitInstantly,
+		registerExitFlush,
 		onExited,
 	});
 
+	const instantExit = exiting && Boolean(shouldExitInstantly?.());
 	const inactive = covered || exiting;
 	const activeCover = shape === "cover" && !inactive;
-	const effectiveZ = exiting ? Z.deck + 10 : z;
+	const effectiveZ = resolveEffectiveZ(z, exiting, instantExit);
+	const activeCard = form === "card" && !covered;
 
 	const cancelEnter = useDeckEnter({
 		element: section,
-		enterMeta: form === "card" && !covered ? enterMeta : null,
-		tailReveal: form === "card" && !covered ? tailReveal : null,
+		enterMeta: activeCard ? enterMeta : null,
+		tailReveal: activeCard ? tailReveal : null,
 		held,
 		reduce,
 		restScale,
@@ -403,24 +548,20 @@ export function PresentationView<S>({
 	});
 	setCancelEnter(cancelEnter);
 
-	/* When a Deck Card was pulled upward to Expand (`growFromHand`), keep its
-	   live offset while `<DeckFadeLayer>` fades out, then reset cleanly on the
-	   first frame the Deck returns (`opacity: 0 → 1`). */
-	const wasCoveredRef = useRef(covered);
-	useLayoutEffect(() => {
-		const wasCovered = wasCoveredRef.current;
-		wasCoveredRef.current = covered;
-		if (wasCovered && !covered && form === "card") {
-			x.jump(0);
-			y.jump(0);
-			rotate.jump(0);
-			opacity.jump(1);
-			scale.jump(restScale);
-		}
-	}, [covered, form, opacity, restScale, rotate, scale, x, y]);
+	useCardUncoverReset({
+		covered,
+		form,
+		restScale,
+		x,
+		y,
+		rotate,
+		opacity,
+		scale,
+	});
 
 	/* Register synchronously before paint so `useLift`'s `useEffect` sees live
 	   handles immediately, and never register covered Deck Cards or exiting Covers. */
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- registers this Presentation's imperative NoteHandle with the Compass gesture registry
 	useLayoutEffect(() => {
 		if (inactive) return;
 		const own = handle.current;
@@ -434,7 +575,19 @@ export function PresentationView<S>({
 		if (picksUp(event, { form, inactive, linksDrag: design.linksDrag }))
 			onDown(event);
 	}
-	useCoverFocus({ activeCover, covered, exiting, section });
+	useCoverFocus({
+		activeCover,
+		cardId: card.id,
+		covered,
+		exiting,
+		section,
+	});
+	useCoverScrollSync({
+		isCover: shape === "cover",
+		cardId: card.id,
+		initialScrollTop,
+		section,
+	});
 
 	const draw = useContentMotion({
 		section,
@@ -442,17 +595,38 @@ export function PresentationView<S>({
 		below: place === "below" && form !== "sheet",
 		held,
 	});
-	const opens = fate === "open";
-	const leaves = pastCommit || fate === "leave";
 	/* a Cover's Heading is its lift handle, unless another Sheet covers it */
 	const grabs = shape === "cover" && !inactive;
 	/* Solid semantic border cue: red when dismissing/leaving, blue when
 	   expanding, resting border otherwise. Stationery stays 100% opaque. */
-	const borderColor = leaves
-		? "color-mix(in oklab, var(--destructive) 68%, var(--border-card-rest))"
-		: opens
-			? "color-mix(in oklab, var(--link) 62%, var(--border-card-rest))"
-			: restingBorder(shape, depth);
+	const borderColor = resolveBorderColor(
+		shape,
+		depth,
+		pastCommit || fate === "leave",
+		fate === "open",
+	);
+	const boxStyle = ground
+		? {
+				insetInlineStart,
+				top,
+				width,
+				height,
+				zIndex: effectiveZ,
+			}
+		: {
+				insetInlineStart,
+				top,
+				width,
+				height,
+				x: shownX,
+				y: shownY,
+				rotate,
+				scale,
+				originY,
+				opacity,
+				zIndex: effectiveZ,
+				...(instantExit ? { visibility: "hidden" as const } : {}),
+			};
 	const subject = card.subject;
 	const view = (as: Form): SubjectView<S> => ({
 		form: as,
@@ -476,7 +650,7 @@ export function PresentationView<S>({
 				tabIndex={activeCover ? -1 : undefined}
 				inert={inactive || undefined}
 				aria-hidden={inactive || undefined}
-				aria-label={`${renderer.label(subject)} ${ground ? "ground" : sheet ? "sheet" : "card"}`}
+				aria-label={`${renderer.label(subject)} ${resolveAriaSuffix(ground, sheet)}`}
 				data-card-id={card.id}
 				data-form={resolveDataForm(ground, form, covered)}
 				data-exiting={exiting ? "true" : undefined}
@@ -484,24 +658,13 @@ export function PresentationView<S>({
 				{...gestureData({ held, swiping, fate, pastCommit })}
 				data-pane={paneId}
 				data-sheet-id={sheetId ?? undefined}
-				/* The border is the arm state. A Note is dealt wearing its
-				   resting colour; only arming changes it. */
+				/* The border is the arm state. Grounds keep a flat static box with
+				   no resting transform or border animation so full-viewport scroll
+				   layers avoid unnecessary GPU compositing surfaces. */
 				initial={false}
-				animate={{ borderColor }}
-				transition={transition(NOTE_BORDER)}
-				style={{
-					insetInlineStart,
-					top,
-					width,
-					height,
-					x: shownX,
-					y: shownY,
-					rotate,
-					scale,
-					originY,
-					opacity,
-					zIndex: effectiveZ,
-				}}
+				animate={ground ? undefined : { borderColor }}
+				transition={ground ? undefined : transition(NOTE_BORDER)}
+				style={boxStyle}
 				onPointerDown={down}
 				/* the shadow and surface plane follow form and lift as state: they
 				   are no part of a move, so they ride a short ease-out */
@@ -515,6 +678,7 @@ export function PresentationView<S>({
 					chrome={{ back, clear, dock }}
 					grab={grabs}
 					keys={keys.length ? <KeyHandles controls={keys} /> : null}
+					scrollResetKey={shape === "cover" ? card.id : undefined}
 					draw={draw}
 				/>
 			</PresentationBox>

@@ -76,9 +76,23 @@ describe("historyMove", () => {
 		});
 	});
 
-	test("a stack on another branch goes back to what it shares, to push the rest from there", () => {
+	test("a same-depth top-Sheet peer replacement replaces the entry synchronously in place", () => {
 		expect(
 			historyMove(scroll, ["menu", "library", "p-1", "p-9"], true),
+		).toEqual({ kind: "replace" });
+	});
+
+	test("a stack on another branch goes back to what it shares, to push the rest from there", () => {
+		expect(historyMove(scroll, ["menu", "library", "p-9"], true)).toEqual({
+			kind: "go",
+			delta: -2,
+		});
+		expect(
+			historyMove(
+				scroll,
+				["menu", "library", "p-1", "p-9", "p-10"],
+				true,
+			),
 		).toEqual({ kind: "go", delta: -1 });
 	});
 
@@ -111,6 +125,33 @@ describe("the workspace's history entries", () => {
 				workspace: { index: 0, presentationIds: [1], below: [] },
 			}),
 		).toBeNull();
+		/* legacy full string[][] below format remains readable on upgrade */
+		expect(
+			workspaceEntryOf({
+				workspace: {
+					index: 2,
+					presentationIds: ["menu", "library", "p-1"],
+					below: [["menu"], ["menu", "library"]],
+				},
+			}),
+		).toEqual(walkedTo("menu", "library", "p-1"));
+	});
+
+	test("serializes history.state.workspace.below in O(N) prefix-compact form instead of O(N^2) copies", () => {
+		const ids = [
+			"menu",
+			"library",
+			...Array.from({ length: 40 }, (_, i) => `presentation-${i}`),
+		];
+		const deep = walkedTo(...ids);
+		const serialized = historyStateOf(deep);
+		expect(
+			serialized.workspace.below.every(
+				(item) => typeof item === "number",
+			),
+		).toBe(true);
+		expect(JSON.stringify(serialized).length).toBeLessThan(2048);
+		expect(workspaceEntryOf(structuredClone(serialized))).toEqual(deep);
 	});
 
 	test("a fresh entry spells its stack bottom up, one Sheet at a time", () => {

@@ -18,24 +18,69 @@ export type WorkspaceEntry = {
 	readonly below: readonly (readonly string[])[];
 };
 
-/** What the workspace writes into `history.state`. */
+/**
+ * Compact serialized descriptor for an entry below the current stack:
+ * - A non-negative integer `k` means `presentationIds.slice(0, k)` (`O(1)`).
+ * - A full `readonly string[]` is written only when a `below` entry diverges
+ *   from `presentationIds`.
+ */
+type SerializedBelowEntry = number | readonly string[];
+
+type SerializedWorkspaceEntry = {
+	readonly index: number;
+	readonly presentationIds: readonly string[];
+	readonly below: readonly SerializedBelowEntry[];
+};
+
+/**
+ * What the workspace writes into `history.state`, encoded in `O(N)` space so
+ * deep stacks never bloat `history.state` quadratically.
+ */
 export function historyStateOf(entry: WorkspaceEntry): {
-	readonly workspace: WorkspaceEntry;
+	readonly workspace: SerializedWorkspaceEntry;
 } {
-	return { workspace: entry };
+	const below: SerializedBelowEntry[] = entry.below.map((ids) =>
+		startsWith(entry.presentationIds, ids) ? ids.length : ids,
+	);
+	return {
+		workspace: {
+			index: entry.index,
+			presentationIds: entry.presentationIds,
+			below,
+		},
+	};
 }
 
 /** The workspace's entry in `history.state`, or `null` when it is none of ours. */
 export function workspaceEntryOf(state: unknown): WorkspaceEntry | null {
 	if (!isRecord(state) || !isRecord(state.workspace)) return null;
 	const { index, presentationIds, below } = state.workspace;
-	return typeof index === "number" &&
-		isIds(presentationIds) &&
-		Array.isArray(below) &&
-		below.length === index &&
-		below.every(isIds)
-		? { index, presentationIds, below }
-		: null;
+	if (
+		typeof index !== "number" ||
+		!Number.isSafeInteger(index) ||
+		index < 0 ||
+		!isIds(presentationIds) ||
+		!Array.isArray(below) ||
+		below.length !== index
+	) {
+		return null;
+	}
+	const decoded: (readonly string[])[] = [];
+	for (const item of below) {
+		if (
+			typeof item === "number" &&
+			Number.isSafeInteger(item) &&
+			item >= 0 &&
+			item <= presentationIds.length
+		) {
+			decoded.push(presentationIds.slice(0, item));
+		} else if (isIds(item)) {
+			decoded.push(item);
+		} else {
+			return null;
+		}
+	}
+	return { index, presentationIds, below: decoded };
 }
 
 function isIds(value: unknown): value is readonly string[] {
@@ -97,6 +142,19 @@ export function historyMove(
 		return addressChanged ? { kind: "replace" } : { kind: "stay" };
 	if (startsWith(presentationIds, current))
 		return { kind: "push", entries: entriesUpTo(presentationIds, entry) };
+	/* Same-depth top-Sheet peer replacement under the same parent stack (e.g.
+	   `ReplaceTopCover` switching Guide tabs or Next within the same Section):
+	   replace synchronously in place without an async `history.go(-1)` roundtrip. */
+	const parent = entry.below.at(-1);
+	if (
+		parent &&
+		presentationIds.length === current.length &&
+		parent.length === current.length - 1 &&
+		startsWith(current, parent) &&
+		startsWith(presentationIds, parent)
+	) {
+		return { kind: "replace" };
+	}
 	for (let index = entry.below.length - 1; index >= 0; index -= 1) {
 		const below = entry.below[index];
 		if (below && startsWith(presentationIds, below))

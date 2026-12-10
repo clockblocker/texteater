@@ -1,5 +1,6 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
+import { NoteTitle, NoteTitleRow } from "lego";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { PlainTitle } from "@/presentation/heading";
@@ -87,6 +88,11 @@ function PlacedSubject({
 						<ScrollHeading target={subject.target} />
 					) : subject.kind === "Section" ? (
 						<SectionHeading target={subject.target} />
+					) : subject.kind === "Guide" ? (
+						<GuideHeading
+							key={subject.target.guideId}
+							target={subject.target}
+						/>
 					) : (
 						renderApplicationSubject(
 							subject,
@@ -116,9 +122,10 @@ function useInteractionOf(
 	});
 	return useMemo(
 		() => ({
-			follow: (target, presentationContext) =>
+			follow: (target, presentationContext, options) =>
 				latest.current.follow(
 					workspaceSubjectFor(target, presentationContext),
+					options,
 				),
 			presentCards: (cards, options) => {
 				const dealt = cards.map(dealtCard);
@@ -237,6 +244,38 @@ function ScrollHeading({ target }: { target: ScrollSubjectTarget }) {
 	const title = useScrollTitle(target);
 	if (title === undefined) return <HeadingSkeleton />;
 	return <PlainTitle>{title}</PlainTitle>;
+}
+
+/**
+ * Lightweight Guide Heading slot: shares the `api.guides.get` query cache with
+ * the Body without mounting duplicate mutations, effects, or local filter state,
+ * and paints `target.title` on Frame 0 while the query hydrates.
+ */
+function GuideHeading({ target }: { target: GuideTarget }) {
+	const visitorId = useAnonymousVisitorId();
+	const guideQuery = useQuery(
+		convexQuery(api.guides.get, {
+			guideId: target.guideId,
+			visitorId,
+		}),
+	);
+	const title = guideQuery.data?.title ?? target.title;
+	if (guideQuery.isPending && title === undefined) {
+		return (
+			<NoteTitleRow>
+				<HeadingSkeleton />
+			</NoteTitleRow>
+		);
+	}
+	return (
+		<header>
+			<NoteTitleRow>
+				<NoteTitle className="text-ink">
+					<span>{title ?? "Guide"}</span>
+				</NoteTitle>
+			</NoteTitleRow>
+		</header>
+	);
 }
 
 /**

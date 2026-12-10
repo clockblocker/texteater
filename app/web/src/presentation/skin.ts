@@ -9,12 +9,14 @@ import { formLayout, type PresentationForm } from "./form";
 
 /**
  * The paper: its fill, its border slot (transparent at rest so armed state
- * borders never shift layout), and the clip that makes every edge of the
- * Note its own. `contain` stops a size change's layout and paint at this
- * box rather than letting it walk the Deck.
+ * borders never shift layout), and `overflow-clip` so every edge of the Note
+ * is its own without establishing a redundant scroll container. Cards keep
+ * layout containment (`contain: layout`) to isolate Deck slot changes while
+ * Grounds and Covers avoid `contain: paint` so large anchored scrollers never
+ * drop compositor tiles under GPU memory pressure.
  */
-const PAPER =
-	"flex flex-col overflow-hidden border bg-clip-padding [contain:layout_paint]";
+const PAPER = "flex flex-col overflow-clip border bg-clip-padding";
+const CARD_CONTAIN = "[contain:layout]";
 /** Tokenized Card corners (`16px`, `--radius-xl: 1rem`); a rising Cover rounds only its top corners. */
 const CARD_CORNERS = "rounded-xl";
 const COVER_CORNERS = "rounded-t-2xl rounded-b-none";
@@ -65,6 +67,7 @@ export function boxClass(
 	return [
 		PAPER,
 		surface,
+		sheet ? "" : CARD_CONTAIN,
 		sheet ? "" : CARD,
 		sheet || !liftable ? "" : CARD_HANDLE,
 	]

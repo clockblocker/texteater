@@ -7,6 +7,8 @@ import {
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
 
+/** Safety ceiling (ms) so enter never stalls at `opacity: 0` if rAF is throttled. */
+const ENTER_CEILING_MS = 400;
 /** Safety ceiling (ms) so `safeToRemove()` always completes in headless DOM tests. */
 const EXIT_CEILING_MS = 320;
 
@@ -16,29 +18,39 @@ const EXIT_CEILING_MS = 320;
  * Animates `y`, `scale`, and `opacity` directly on `<PresentationBox>` itself
  * (never on an ancestor wrapper, preserving CSS Anchor Positioning).
  *
- * - Enter: jumps to the resting starting pose on Frame 0 and starts `COVER_ENTER`
- *   (`240ms EASE_OUT`) on the next `requestAnimationFrame` so Cover commit and
- *   layout never burn the opening curve.
- * - Exit: removes synchronously (`0ms`) for keyboard `Escape` or `LiftSheet`,
- *   otherwise glides downward asymmetrically faster (`180ms EASE_OUT`) while
- *   elevated and non-interactive (`pointer-events: none`).
+ * - Enter: newly pushed Covers jump to the recessed starting pose on Frame 0
+ *   and start `COVER_ENTER` (`240ms EASE_OUT`) on the next `requestAnimationFrame`
+ *   so Cover commit and layout never burn the opening curve, snapping to exact
+ *   identity (`0 / 1 / 1`) on settle so the browser can demote temporary GPU
+ *   layers. Revealed Covers (restored via `GoBack` or initial deep link) pass
+ *   `skipEnter` to mount calmly settled on Frame 0.
+ * - Exit: removes synchronously (`0ms`) when buried by another Cover, for
+ *   keyboard `Escape`, or `LiftSheet`; otherwise glides downward asymmetrically
+ *   faster (`180ms EASE_OUT`) while elevated and non-interactive (`pointer-events: none`),
+ *   and registers a flush callback so incoming Covers can finish any lingering
+ *   exit synchronously without z-fighting.
  * - Reduced motion: calm `100ms` opacity fade with zero spatial movement.
  */
 export function useCoverPresence({
 	isCover,
 	reduce,
+	skipEnter = false,
 	y,
 	scale,
 	opacity,
 	shouldExitInstantly,
+	registerExitFlush,
 	onExited,
 }: {
 	readonly isCover: boolean;
 	readonly reduce: boolean;
+	/** True when revealing an already-stacked Cover (`GoBack`) or initial deep link. */
+	readonly skipEnter?: boolean;
 	readonly y: MotionValue<number>;
 	readonly scale: MotionValue<number>;
 	readonly opacity: MotionValue<number>;
 	readonly shouldExitInstantly?: () => boolean;
+	readonly registerExitFlush?: (flush: (() => void) | null) => void;
 	readonly onExited?: () => void;
 }): { readonly exiting: boolean } {
 	const {
@@ -54,10 +66,14 @@ export function useCoverPresence({
 	const exiting = isCover && !isPresent;
 
 	const hasEnteredRef = useRef(false);
+	const enterStartedRef = useRef(false);
 	const enterControlsRef = useRef<AnimationPlaybackControls[]>([]);
 	const enterRafRef = useRef<number | null>(null);
+	const enterCeilingRef = useRef<number | null>(null);
 	const shouldExitInstantlyRef = useRef(shouldExitInstantly);
 	shouldExitInstantlyRef.current = shouldExitInstantly;
+	const registerExitFlushRef = useRef(registerExitFlush);
+	registerExitFlushRef.current = registerExitFlush;
 	const onExitedRef = useRef(onExited);
 	onExitedRef.current = onExited;
 	const exitRuntimeRef = useRef({
@@ -90,30 +106,48 @@ export function useCoverPresence({
 			window.cancelAnimationFrame(enterRafRef.current);
 			enterRafRef.current = null;
 		}
+		if (enterCeilingRef.current !== null && typeof window !== "undefined") {
+			window.clearTimeout(enterCeilingRef.current);
+			enterCeilingRef.current = null;
+		}
 		for (const control of enterControlsRef.current) control.stop();
 		enterControlsRef.current = [];
 	}
 
-	/* Enter: mount Cover at its recessed starting pose and launch the GPU rise
-	   on the first post-commit animation frame (StrictMode-safe). */
+	/* Enter: mount freshly pushed Covers at their recessed pose and launch the
+	   GPU rise on the first post-commit animation frame (StrictMode-safe and
+	   protected by a ceiling timer so Covers never stall at `opacity: 0`). */
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- drives Motion enter animation, rAF start, and ceiling timer while the Cover is mounted
 	useLayoutEffect(() => {
 		if (!isCover || !isPresent || hasEnteredRef.current) return;
-		if (typeof window === "undefined") {
+		const settleEnter = () => {
+			stopEnter();
 			hasEnteredRef.current = true;
 			y.jump(0);
 			scale.jump(1);
 			opacity.jump(1);
+		};
+		if (skipEnter || typeof window === "undefined") {
+			settleEnter();
 			return;
 		}
 
-		const startY = reduce ? 0 : COVER_ENTER_OFFSET_PX;
-		const startScale = reduce ? 1 : COVER_SCALE;
-		y.jump(startY);
-		scale.jump(startScale);
-		opacity.jump(0);
+		/* Only jump to the recessed starting pose on the initial mount; a
+		   mid-enter dependency change or StrictMode replay resumes smoothly
+		   from live values instead of flashing back to `opacity: 0`. */
+		if (!enterStartedRef.current) {
+			enterStartedRef.current = true;
+			y.jump(reduce ? 0 : COVER_ENTER_OFFSET_PX);
+			scale.jump(reduce ? 1 : COVER_SCALE);
+			opacity.jump(0);
+		}
 
 		let cancelled = false;
 		const enterSpec = transition(reduce ? COVER_REDUCED : COVER_ENTER);
+
+		enterCeilingRef.current = window.setTimeout(() => {
+			if (!cancelled) settleEnter();
+		}, ENTER_CEILING_MS);
 
 		enterRafRef.current = window.requestAnimationFrame(() => {
 			enterRafRef.current = null;
@@ -126,11 +160,23 @@ export function useCoverPresence({
 				controls.push(animate(scale, 1, enterSpec));
 			}
 			enterControlsRef.current = controls;
-			void Promise.all(controls).then(() => {
-				if (cancelled) return;
-				hasEnteredRef.current = true;
-				enterControlsRef.current = [];
-			});
+			void Promise.all(controls.map((control) => control.finished))
+				.then(() => {
+					if (cancelled) return;
+					if (
+						enterCeilingRef.current !== null &&
+						typeof window !== "undefined"
+					) {
+						window.clearTimeout(enterCeilingRef.current);
+						enterCeilingRef.current = null;
+					}
+					enterControlsRef.current = [];
+					hasEnteredRef.current = true;
+					if (Math.abs(y.get()) >= 1e-4) y.jump(0);
+					if (Math.abs(scale.get() - 1) >= 1e-4) scale.jump(1);
+					if (Math.abs(opacity.get() - 1) >= 1e-4) opacity.jump(1);
+				})
+				.catch(() => {});
 		});
 
 		return () => {
@@ -147,6 +193,7 @@ export function useCoverPresence({
 		opacity,
 		reduce,
 		scale,
+		skipEnter,
 		transition,
 		y,
 	]);
@@ -154,15 +201,25 @@ export function useCoverPresence({
 	/* Exit: runs in `useEffect` (after `AnimatePresence`'s layout effect seeds
 	   `exitComplete`) and depends solely on `exiting` so parent re-renders
 	   never cancel or restart the in-flight glide or its safety ceiling. */
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- drives Motion exit animation, ceiling timer, and AnimatePresence safeToRemove callback
 	useEffect(() => {
 		if (!exiting) return;
 		stopEnter();
 		hasEnteredRef.current = true;
 
 		let removed = false;
+		let ceiling: number | undefined;
+		let controls: AnimationPlaybackControls[] = [];
 		const finish = () => {
 			if (removed) return;
 			removed = true;
+			if (ceiling !== undefined && typeof window !== "undefined") {
+				window.clearTimeout(ceiling);
+				ceiling = undefined;
+			}
+			for (const control of controls) control.stop();
+			controls = [];
+			registerExitFlushRef.current?.(null);
 			onExitedRef.current?.();
 			exitRuntimeRef.current.safeToRemove?.();
 		};
@@ -174,6 +231,8 @@ export function useCoverPresence({
 			finish();
 			return;
 		}
+
+		registerExitFlushRef.current?.(finish);
 
 		const {
 			COVER_EXIT: exitToken,
@@ -190,23 +249,22 @@ export function useCoverPresence({
 		const exitSpec = resolveTransition(
 			isReduced ? reducedToken : exitToken,
 		);
-		const controls: AnimationPlaybackControls[] = [
-			animate(opacityMv, 0, exitSpec),
-		];
+		controls = [animate(opacityMv, 0, exitSpec)];
 		if (!isReduced) {
 			controls.push(animate(yMv, exitOffsetPx, exitSpec));
 			controls.push(animate(scaleMv, exitScale, exitSpec));
 		}
 
-		const ceiling = window.setTimeout(finish, EXIT_CEILING_MS);
-		void Promise.all(controls).then(() => {
-			window.clearTimeout(ceiling);
-			finish();
-		});
+		ceiling = window.setTimeout(finish, EXIT_CEILING_MS);
+		void Promise.all(controls.map((control) => control.finished)).then(
+			finish,
+			finish,
+		);
 
 		return () => {
-			window.clearTimeout(ceiling);
+			if (ceiling !== undefined) window.clearTimeout(ceiling);
 			for (const control of controls) control.stop();
+			registerExitFlushRef.current?.(null);
 		};
 	}, [exiting]);
 

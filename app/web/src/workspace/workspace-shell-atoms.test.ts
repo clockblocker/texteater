@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import type { Id } from "../../convex/_generated/dataModel";
+import { replaceInspectorSubject } from "./workspace-inspector";
 import {
 	activeScrollInspectorAtom,
 	activeScrollProgressAtom,
@@ -139,5 +140,58 @@ describe("ephemeral workspace shell atoms", () => {
 
 		expect(progressHeard).toEqual([0.425, null]);
 		expect(inspectorHeard).toEqual([inspector, null]);
+	});
+
+	test("replaceInspectorSubject replaces top of inspector stack in place instead of piling sibling Guides", () => {
+		const surface: WorkspaceSubject = {
+			kind: "Note",
+			target: {
+				kind: "Surface",
+				language: "de",
+				normalizedSurface: "produkte",
+			},
+		};
+		const acc: WorkspaceSubject = {
+			kind: "Guide",
+			target: { kind: "Guide", guideId: "de/case-acc" },
+		};
+		const dat: WorkspaceSubject = {
+			kind: "Guide",
+			target: { kind: "Guide", guideId: "de/case-dat" },
+		};
+		const gen: WorkspaceSubject = {
+			kind: "Guide",
+			target: { kind: "Guide", guideId: "de/case-gen" },
+		};
+
+		const initial = [surface, acc];
+		const afterDat = replaceInspectorSubject(initial, dat, {
+			autoDock: true,
+			mirroredDeckSubject: null,
+		});
+		expect(afterDat).toEqual([surface, dat]);
+
+		const afterGen = replaceInspectorSubject(afterDat, gen, {
+			autoDock: true,
+			mirroredDeckSubject: null,
+		});
+		expect(afterGen).toEqual([surface, gen]);
+		expect(afterGen).toHaveLength(2);
+
+		/* Repeating the active peer is a no-op returning the same reference. */
+		expect(
+			replaceInspectorSubject(afterGen, gen, {
+				autoDock: true,
+				mirroredDeckSubject: null,
+			}),
+		).toBe(afterGen);
+
+		/* From an auto-docked mirrored Deck card with empty stack, seeds the mirrored card underneath. */
+		expect(
+			replaceInspectorSubject([], dat, {
+				autoDock: true,
+				mirroredDeckSubject: surface,
+			}),
+		).toEqual([surface, dat]);
 	});
 });

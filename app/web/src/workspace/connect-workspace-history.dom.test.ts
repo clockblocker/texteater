@@ -71,6 +71,7 @@ function open(pathname: string) {
 		top,
 		shown,
 		cancelled,
+		disconnect,
 		close: () => {
 			disconnect();
 			stopReading();
@@ -272,4 +273,59 @@ test("a bare / resumes the saved workspace, and the URL shows what came back", a
 	const second = open("/");
 	expect(window.location.pathname).toBe("/scroll/s1/lemma/l1");
 	second.close();
+});
+
+test("ReplaceTopCover updates the URL in place without growing history, and a single Back returns to the prior Cover", async () => {
+	const app = open("/scroll/s1");
+	const guide = (guideId: string): WorkspaceSubject => ({
+		kind: "Guide",
+		target: { kind: "Guide", guideId },
+	});
+	app.send({ type: "FollowLink", paneId: app.paneId(), subject: lemma });
+	app.send({
+		type: "FollowLink",
+		paneId: app.paneId(),
+		subject: guide("de/case-acc"),
+	});
+	const historyLengthAfterOpen = window.history.length;
+	const indexAfterOpen = workspaceEntryOf(window.history.state)?.index;
+	expect(window.location.pathname).toBe(
+		"/scroll/s1/lemma/l1/guide/de%2Fcase-acc",
+	);
+
+	for (const id of [
+		"de/case-dat",
+		"de/case-gen",
+		"de/case-nom",
+		"de/wechselpraepositionen",
+		"de/n-deklination",
+	]) {
+		app.send({
+			type: "ReplaceTopCover",
+			paneId: app.paneId(),
+			subject: guide(id),
+		});
+		expect(window.history.length).toBe(historyLengthAfterOpen);
+		expect(workspaceEntryOf(window.history.state)?.index).toBe(
+			indexAfterOpen,
+		);
+		expect(window.location.pathname).toBe(
+			`/scroll/s1/lemma/l1/guide/${encodeURIComponent(id)}`,
+		);
+	}
+
+	await back();
+	expect(app.shown()).toBe("/scroll/s1/lemma/l1");
+	expect(window.location.pathname).toBe("/scroll/s1/lemma/l1");
+	app.close();
+});
+
+test("disconnect cancels pending popstate microtasks without mutating a detached workspace", async () => {
+	const app = open("/scroll/s1/lemma/l1");
+	const before = app.shown();
+	window.history.back();
+	app.disconnect();
+	await settle();
+	expect(app.shown()).toBe(before);
+	app.close();
 });
