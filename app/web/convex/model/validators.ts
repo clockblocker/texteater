@@ -5,8 +5,8 @@ import {
 	translationLanguageValues,
 } from "dumrel";
 import {
-	articleEvidenceValidator,
 	attestationMemberValidator,
+	attestationValueValidator,
 	familyValidator,
 	grundformValidator,
 	literalUnion,
@@ -21,7 +21,9 @@ import {
 } from "./coreValidators";
 
 export {
-	articleEvidenceValidator,
+	type AttestationEvidenceField,
+	attestationEvidenceFieldNames,
+	attestationEvidenceFields,
 	catalogMissStageValidator,
 	detectedLanguageValidator,
 	familyValidator,
@@ -41,6 +43,8 @@ export {
 	readingValueValidator,
 	realizationCoverageValidator,
 	resolutionSessionGuardValidator,
+	type StoredAttestationEvidence,
+	type StoredAttestationValue,
 	type StoredLemmaValue,
 	type StoredPlainLemma,
 	type StoredPlainSurface,
@@ -56,23 +60,12 @@ export {
 	structuralShadowAspectValidator,
 	supportedTargetLanguageValidator,
 	surfaceSpellingValidator,
-	surfaceValueValidator,
 	visitorError,
 } from "./coreValidators";
 
 export const translationLanguageValidator = literalUnion(
 	translationLanguageValues,
 );
-
-const attestationValueValidator = v.object({
-	articleEvidence: v.optional(v.union(v.null(), articleEvidenceValidator)),
-	expletiveEvidence: v.optional(v.any()),
-	valencyEvidence: v.optional(v.any()),
-	unitKind: v.literal("Attestation"),
-	members: v.array(attestationMemberValidator),
-	realizationCoverage: realizationCoverageValidator,
-	surface: surfaceValueValidator,
-});
 
 export const semanticRelationValidator = literalUnion(semanticRelationValues);
 export const directSemanticRelationValidator = literalUnion(

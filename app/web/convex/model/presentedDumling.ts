@@ -6,6 +6,7 @@ import { parseUnitAs } from "../../server/operationalParsing";
 import type { AuthoredCatalogPort } from "./authoredCatalog";
 import {
 	attestationMemberValidator,
+	auxiliaryEvidenceValidator,
 	familyValidator,
 	fusionValidator,
 	grundformValidator,
@@ -66,11 +67,6 @@ const presentedShorthandValidator = v.object({
 	formula: v.string(),
 });
 
-const presentedAuxiliaryEvidenceValidator = v.object({
-	canonicalForm: v.string(),
-	emojiDescription: v.string(),
-});
-
 export const presentedAttestationValidator = v.object({
 	members: v.array(attestationMemberValidator),
 	/** Members realizing a valency marker, such as a governed preposition. */
@@ -81,7 +77,7 @@ export const presentedAttestationValidator = v.object({
 	/** Attested subject expletive member (`es` / `'s`), when present on the occurrence. */
 	expletiveEvidence: v.optional(attestationMemberValidator),
 	/** Realized German auxiliary Reading evidence (`werden 💭`, `haben 📌`, etc., #1415). */
-	auxiliaryEvidence: v.optional(v.array(presentedAuxiliaryEvidenceValidator)),
+	auxiliaryEvidence: v.optional(auxiliaryEvidenceValidator),
 	/** Structural expansions of any `Shorthand` members (`'ne = eine`, `z.B. = zum Beispiel`). */
 	shorthands: v.optional(v.array(presentedShorthandValidator)),
 });

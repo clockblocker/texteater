@@ -13,7 +13,10 @@ import type { MutationCtx } from "../_generated/server";
 import { convexAuthoredCatalogPort } from "./authoredCatalog";
 import { readingEntryExistsByKey } from "./dumdictTransaction";
 import { inspectRequestIdFor } from "./inspection";
-import { assembleAttestationCore } from "./occurrenceAttestations";
+import {
+	assembleAttestationCore,
+	attestationTableFields,
+} from "./occurrenceAttestations";
 import {
 	occurrenceCommitArgs,
 	openOccurrenceCommit,
@@ -166,20 +169,7 @@ async function insertAttestation(
 	readonly updatedMembers: Doc<"segments">[];
 }> {
 	const { attestation } = args.occurrence;
-	const fields = {
-		...(attestation.expletiveEvidence === undefined
-			? {}
-			: { expletiveEvidence: attestation.expletiveEvidence }),
-		...(attestation.valencyEvidence === undefined
-			? {}
-			: { valencyEvidence: attestation.valencyEvidence }),
-		...(attestation.articleEvidence === undefined
-			? {}
-			: { articleEvidence: attestation.articleEvidence }),
-		surfaceId,
-		readingId,
-		realizationCoverage: attestation.realizationCoverage,
-	};
+	const fields = attestationTableFields(attestation, surfaceId, readingId);
 	const attestationId = await ctx.db.insert("attestations", fields);
 	const updatedMembers: Doc<"segments">[] = [];
 	await Promise.all(

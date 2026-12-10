@@ -1,3 +1,5 @@
+import type { Infer } from "convex/values";
+import type * as Dumling from "dumling/types";
 import { foldedCanonicalForm } from "../../server/linguisticIdentity";
 import {
 	parseSupportedAttestation,
@@ -11,13 +13,22 @@ import type { ScrollLanguage } from "../../shared/supported-target-language";
 import { isSupportedTargetLanguage } from "../../shared/supported-target-language";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
-import { loadStoredSegments } from "./storedSegments";
 import type {
-	StoredLemmaValue,
-	StoredPlainLemma,
-	StoredPlainSurface,
-	StoredSurfaceSpelling,
-	StoredSurfaceValue,
+	articleEvidenceValidator,
+	attestationMemberValidator,
+	fusionValidator,
+} from "./coreValidators";
+import { loadStoredSegments } from "./storedSegments";
+import {
+	type AttestationEvidenceField,
+	attestationEvidenceFieldNames,
+	type StoredAttestationEvidence,
+	type StoredAttestationValue,
+	type StoredLemmaValue,
+	type StoredPlainLemma,
+	type StoredPlainSurface,
+	type StoredSurfaceSpelling,
+	type StoredSurfaceValue,
 } from "./validators";
 
 type ServerCtx = QueryCtx | MutationCtx;
@@ -259,6 +270,152 @@ export function readingValue(reading: ReadingRecord, lemma: LemmaRecord) {
 	};
 }
 
+type FusionInput = {
+	readonly spelling: string;
+	readonly components: readonly {
+		readonly span: string;
+		readonly surface: string;
+	}[];
+};
+
+type AttestationMemberInput =
+	| {
+			readonly attested: string;
+			readonly orthography: "Standard" | "Typo" | "Shorthand";
+	  }
+	| {
+			readonly attested: string;
+			readonly orthography: "Fused";
+			readonly fusion: FusionInput;
+			readonly component: number;
+	  };
+
+type ArticleEvidenceInput =
+	| { readonly kind: "Owned"; readonly member: number }
+	| { readonly kind: "Shared"; readonly article: AttestationMemberInput }
+	| {
+			readonly kind: "Hidden";
+			readonly fusion: FusionInput;
+			readonly component: number;
+	  };
+
+type AttestationEvidenceSource = {
+	readonly realizationCoverage: "Full" | "Partial";
+} & {
+	readonly [K in AttestationEvidenceField]?: unknown;
+};
+
+function cloneFusion(fusion: FusionInput): Infer<typeof fusionValidator> {
+	return {
+		spelling: fusion.spelling,
+		components: fusion.components.map(({ span, surface }) => ({
+			span,
+			surface,
+		})),
+	};
+}
+
+function cloneAttestationMember(
+	member: AttestationMemberInput,
+): Infer<typeof attestationMemberValidator> {
+	return member.orthography === "Fused"
+		? {
+				attested: member.attested,
+				orthography: member.orthography,
+				fusion: cloneFusion(member.fusion),
+				component: member.component,
+			}
+		: {
+				attested: member.attested,
+				orthography: member.orthography,
+			};
+}
+
+function cloneArticleEvidence(
+	evidence: ArticleEvidenceInput,
+): Infer<typeof articleEvidenceValidator> {
+	switch (evidence.kind) {
+		case "Owned":
+			return { kind: "Owned", member: evidence.member };
+		case "Shared":
+			return {
+				kind: "Shared",
+				article: cloneAttestationMember(evidence.article),
+			};
+		case "Hidden":
+			return {
+				kind: "Hidden",
+				fusion: cloneFusion(evidence.fusion),
+				component: evidence.component,
+			};
+	}
+}
+
+const cloneAttestationEvidenceField: {
+	readonly [K in AttestationEvidenceField]: (
+		value: unknown,
+	) => Exclude<StoredAttestationEvidence[K], undefined>;
+} = {
+	articleEvidence: (value) =>
+		value === null
+			? null
+			: cloneArticleEvidence(value as ArticleEvidenceInput),
+	expletiveEvidence: (value) => value,
+	valencyEvidence: (value) => value,
+	auxiliaryEvidence: (value) =>
+		(
+			value as readonly {
+				readonly canonicalForm: string;
+				readonly emojiDescription: string;
+			}[]
+		).map(({ canonicalForm, emojiDescription }) => ({
+			canonicalForm,
+			emojiDescription,
+		})),
+};
+
+/**
+ * Extracts every Attestation evidence field defined in `attestationEvidenceFields`
+ * into a mutable Convex-ready object, omitting `undefined` keys.
+ */
+function attestationEvidenceValues(
+	source: AttestationEvidenceSource,
+): StoredAttestationEvidence {
+	const out: Record<string, unknown> = {};
+	for (const field of attestationEvidenceFieldNames) {
+		const value = source[field];
+		if (value !== undefined) {
+			out[field] = cloneAttestationEvidenceField[field](value);
+		}
+	}
+	return out as StoredAttestationEvidence;
+}
+
+export function attestationTableFields(
+	attestation: AttestationEvidenceSource,
+	surfaceId: Id<"surfaces">,
+	readingId: Id<"readings">,
+) {
+	return {
+		...attestationEvidenceValues(attestation),
+		surfaceId,
+		readingId,
+		realizationCoverage: attestation.realizationCoverage,
+	};
+}
+
+export function attestationValue(
+	attestation: Dumling.Attestation | StoredAttestationValue,
+): StoredAttestationValue {
+	return {
+		unitKind: "Attestation",
+		members: attestation.members.map(cloneAttestationMember),
+		realizationCoverage: attestation.realizationCoverage,
+		...attestationEvidenceValues(attestation),
+		surface: surfaceValue(attestation.surface, attestation.surface.lemma),
+	};
+}
+
 export async function loadCompleteOccurrenceMembers(
 	ctx: ServerCtx,
 	attestationId: Id<"attestations">,
@@ -347,15 +504,7 @@ export function assembleAttestationCore(input: {
 		unitKind: "Attestation" as const,
 		members: orderedMembers.map(attestationMemberOf),
 		realizationCoverage: attestation.realizationCoverage,
-		...(attestation.expletiveEvidence === undefined
-			? {}
-			: { expletiveEvidence: attestation.expletiveEvidence }),
-		...(attestation.valencyEvidence === undefined
-			? {}
-			: { valencyEvidence: attestation.valencyEvidence }),
-		...(attestation.articleEvidence === undefined
-			? {}
-			: { articleEvidence: attestation.articleEvidence }),
+		...attestationEvidenceValues(attestation),
 		surface: surfaceValue(surface, lemma),
 	};
 	return {

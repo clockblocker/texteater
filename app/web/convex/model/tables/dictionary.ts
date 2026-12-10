@@ -1,7 +1,7 @@
 import { defineTable } from "convex/server";
 import { v } from "convex/values";
 import {
-	articleEvidenceValidator,
+	attestationEvidenceFields,
 	directSemanticRelationValidator,
 	familyValidator,
 	kindValidator,
@@ -101,11 +101,7 @@ export const dictionaryTables = {
 	}).index("by_surface_id", ["surfaceId"]),
 
 	attestations: defineTable({
-		articleEvidence: v.optional(
-			v.union(v.null(), articleEvidenceValidator),
-		),
-		expletiveEvidence: v.optional(v.any()),
-		valencyEvidence: v.optional(v.any()),
+		...attestationEvidenceFields,
 		/** The concrete Valency Pattern realized by this occurrence (ADR 0034). */
 		realizedValencyPattern: v.optional(v.any()),
 		surfaceId: v.id("surfaces"),

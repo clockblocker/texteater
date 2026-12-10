@@ -5,7 +5,7 @@ import {
 	restoreStoredGrammar,
 } from "../../server/resolutionGrammar";
 import type { Doc } from "../_generated/dataModel";
-import { surfaceValue } from "./occurrenceAttestations";
+import { attestationValue } from "./occurrenceAttestations";
 import type { resolvedGrammaticalValidator } from "./validators";
 
 export type ResolvedGrammaticalActionResult = Infer<
@@ -16,14 +16,9 @@ function toTransportShape(
 	grammar: ResolvedGrammar,
 ): ResolvedGrammaticalActionResult {
 	return {
-		...grammar,
-		attestation: {
-			...grammar.attestation,
-			surface: surfaceValue(
-				grammar.attestation.surface,
-				grammar.attestation.surface.lemma,
-			),
-		},
+		decision: grammar.decision,
+		language: grammar.language,
+		attestation: attestationValue(grammar.attestation),
 		encounter: {
 			sentence: {
 				...grammar.encounter.sentence,

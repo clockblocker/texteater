@@ -82,15 +82,7 @@ function isTwoWayAdpLemma(lemma: Doc<"lemmas">): boolean {
 }
 
 function readAuxiliaryEvidence(attestation: Doc<"attestations">) {
-	const raw = (
-		attestation as unknown as {
-			readonly auxiliaryEvidence?: readonly {
-				readonly canonicalForm: string;
-				readonly emojiDescription?: string;
-			}[];
-		}
-	).auxiliaryEvidence;
-	return Array.isArray(raw) ? raw : undefined;
+	return attestation.auxiliaryEvidence;
 }
 
 function readRealizedValency(attestation: Doc<"attestations">) {

@@ -1,4 +1,4 @@
-import { ConvexError, type Infer, v } from "convex/values";
+import { ConvexError, type Infer, type ObjectType, v } from "convex/values";
 import type { Route } from "dumgen";
 import type * as Dumling from "dumling/types";
 import { READING_BLOCK_KIND_VALUES } from "../../shared/reading-block-layout";
@@ -60,6 +60,12 @@ type SameMembers<A, B> = [A] extends [B]
 		? true
 		: false
 	: false;
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+type DeepReadonly<T> = T extends readonly (infer U)[]
+	? readonly DeepReadonly<U>[]
+	: T extends Record<string, unknown>
+		? { readonly [K in keyof T]: DeepReadonly<T[K]> }
+		: T;
 // The validators admit every Dumling Family, Kind and route, and nothing else.
 true satisfies SameMembers<Infer<typeof familyValidator>, Dumling.Family>;
 true satisfies SameMembers<Infer<typeof kindValidator>, Dumling.Kind>;
@@ -189,6 +195,37 @@ export const articleEvidenceValidator = v.union(
 	}),
 );
 
+/**
+ * One realized authored German AUX Reading on a verbal Attestation
+ * (`werden 💭`, `haben 📌`, `sein 📋`, `sein ⏳`, etc.; ADR 0058).
+ */
+const auxiliaryEvidenceEntryValidator = v.object({
+	canonicalForm: v.string(),
+	emojiDescription: v.string(),
+});
+export const auxiliaryEvidenceValidator = v.array(
+	auxiliaryEvidenceEntryValidator,
+);
+
+/**
+ * Every Attestation evidence field carried across Convex transport and stored
+ * on `attestations`. Shared as one table so the validator, DB schema, commit
+ * write, and DB reload stay in lockstep with `Dumling.Attestation`.
+ */
+export const attestationEvidenceFields = {
+	articleEvidence: v.optional(v.union(v.null(), articleEvidenceValidator)),
+	expletiveEvidence: v.optional(v.any()),
+	valencyEvidence: v.optional(v.any()),
+	auxiliaryEvidence: v.optional(auxiliaryEvidenceValidator),
+};
+export type AttestationEvidenceField = keyof typeof attestationEvidenceFields;
+export type StoredAttestationEvidence = ObjectType<
+	typeof attestationEvidenceFields
+>;
+export const attestationEvidenceFieldNames = Object.keys(
+	attestationEvidenceFields,
+) as readonly AttestationEvidenceField[];
+
 export const realizationCoverageValidator = literalUnion(
 	realizationCoverageValues,
 );
@@ -254,6 +291,64 @@ export const readingValueValidator = v.object({
 	lemma: lemmaValueValidator,
 	emojiDescription: v.optional(v.string()),
 });
+
+export const attestationValueValidator = v.object({
+	...attestationEvidenceFields,
+	unitKind: v.literal("Attestation"),
+	members: v.array(attestationMemberValidator),
+	realizationCoverage: realizationCoverageValidator,
+	surface: surfaceValueValidator,
+});
+export type StoredAttestationValue = Infer<typeof attestationValueValidator>;
+
+// Every Dumling unit field and shape is admitted by its Convex validator,
+// and no unexpected keys exist on either side.
+true satisfies SameMembers<
+	keyof Infer<typeof lemmaValueValidator>,
+	KeysOfUnion<Dumling.Lemma>
+>;
+true satisfies Dumling.Lemma extends DeepReadonly<
+	Infer<typeof lemmaValueValidator>
+>
+	? true
+	: false;
+true satisfies SameMembers<
+	keyof Infer<typeof surfaceValueValidator>,
+	KeysOfUnion<Dumling.Surface>
+>;
+true satisfies Dumling.Surface extends DeepReadonly<
+	Infer<typeof surfaceValueValidator>
+>
+	? true
+	: false;
+true satisfies SameMembers<
+	keyof Infer<typeof readingValueValidator>,
+	KeysOfUnion<Dumling.Reading>
+>;
+true satisfies Dumling.Reading extends DeepReadonly<
+	Infer<typeof readingValueValidator>
+>
+	? true
+	: false;
+true satisfies SameMembers<
+	keyof Infer<typeof attestationValueValidator>,
+	KeysOfUnion<Dumling.Attestation>
+>;
+true satisfies Dumling.Attestation extends DeepReadonly<
+	Infer<typeof attestationValueValidator>
+>
+	? true
+	: false;
+type DumlingAuxiliaryEvidenceEntry = NonNullable<
+	Extract<
+		Dumling.Attestation,
+		{ readonly auxiliaryEvidence?: unknown }
+	>["auxiliaryEvidence"]
+>[number];
+true satisfies SameMembers<
+	keyof Infer<typeof auxiliaryEvidenceEntryValidator>,
+	keyof DumlingAuxiliaryEvidenceEntry
+>;
 
 /**
  * Where a click on a stored unit routes (Dumgen ADR 0007): any supported
