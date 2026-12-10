@@ -99,6 +99,11 @@ testEffect(
 					languages: ["en", "ru"],
 					before: "Vorsatz.",
 				},
+				configuration: {
+					settings: {
+						reasoning: { effort: "none" },
+					},
+				},
 				outputFormat: "json",
 				outputSchema: {
 					type: "object",
@@ -113,6 +118,101 @@ testEffect(
 			expect(traces.map(({ operation }) => operation)).toEqual([
 				"translate.selection",
 			]);
+		}),
+);
+
+testEffect(
+	"forwards resolved anchors and senseHints, and elevates reasoning effort to low when decorated or >= 3 anchors",
+	() =>
+		Effect.gen(function* () {
+			const luna = fakeLuna(() => ({
+				en: 'You <r id="1">go <i>along</i></r> with me, right?',
+				ru: 'Ты <r id="1"><i>под</i>держиваешь</r> меня, да?',
+			}));
+			const { translate } = translator(luna);
+			const result = yield* translate({
+				language: "de",
+				markedPassage:
+					'<target>Du <r id="1">stimmst</r> mir <r id="1"><i>zu</i></r>, richtig?</target>',
+				into: ["en", "ru"],
+				resolved: [
+					{
+						id: "1",
+						lemma: "zustimmen",
+						kind: "VERB",
+						sense: "👍✅",
+						gloss: {
+							en: ["agree"],
+							ru: ["соглашаться"],
+						},
+					},
+				],
+				senseHints: [
+					{
+						surface: "richtig",
+						lemma: "richtig",
+						kind: "ADV",
+						gloss: { en: ["right"] },
+					},
+				],
+			});
+			expect(result).toEqual([
+				{
+					language: "en",
+					translation:
+						'You <r id="1">go <i>along</i></r> with me, right?',
+				},
+				{
+					language: "ru",
+					translation:
+						'Ты <r id="1"><i>под</i>держиваешь</r> меня, да?',
+				},
+			]);
+			expect(luna.sent[0]).toMatchObject({
+				input: {
+					passage:
+						'<target>Du <r id="1">stimmst</r> mir <r id="1"><i>zu</i></r>, richtig?</target>',
+					languages: ["en", "ru"],
+					resolved: [
+						{
+							id: "1",
+							lemma: "zustimmen",
+							kind: "VERB",
+							sense: "👍✅",
+							gloss: { en: ["agree"], ru: ["соглашаться"] },
+						},
+					],
+					senseHints: [
+						{
+							surface: "richtig",
+							lemma: "richtig",
+							kind: "ADV",
+							gloss: { en: ["right"] },
+						},
+					],
+				},
+				configuration: {
+					settings: {
+						reasoning: { effort: "low" },
+					},
+				},
+			});
+
+			// Resolved `<r>` anchors without <b>/<i> also elevate reasoning effort to low
+			// so tag placement stays clean without duplicating words.
+			yield* translate({
+				language: "de",
+				markedPassage:
+					'<target>Ich habe ein <r id="1">gelbes</r> Auto gesehen, <r id="2">saufen</r>.</target>',
+				into: ["en", "ru"],
+				resolved: [
+					{ id: "1", lemma: "gelb", kind: "ADJ" },
+					{ id: "2", lemma: "saufen", kind: "VERB" },
+				],
+			});
+			expect(luna.sent[1]?.configuration).toMatchObject({
+				settings: { reasoning: { effort: "low" } },
+			});
 		}),
 );
 

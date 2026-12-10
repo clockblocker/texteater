@@ -23,17 +23,64 @@ export type TranslateSentenceInput = {
 	readonly neighbours?: NeighbourSentences;
 };
 
+/** One locally resolved occurrence anchored inside `<target>…</target>` via `<r id="…">`. */
+export type SelectionResolvedWord = {
+	/** Short stable ID matching `<r id="…">` inside `markedPassage` (e.g. `"1"`). */
+	readonly id: string;
+	/** Resolved Lemma's canonical form (e.g. `"zustimmen"`, `"Schloss"`). */
+	readonly lemma: string;
+	/** Grammatical class or family (e.g. `"VERB"`, `"NOUN"`, `"Locution"`). */
+	readonly kind: string;
+	/** Optional phonetic reading for homographic scripts (e.g. Japanese kana). */
+	readonly reading?: string;
+	/** Optional Emoji Description naming the resolved Reading's exact sense. */
+	readonly sense?: string;
+	/** Optional definiteness note for zero-span hidden articles (e.g. Hebrew `בַּבַּיִת`). */
+	readonly definite?: string;
+	/** Optional dictionary glosses in the requested translation language(s). */
+	readonly gloss?: {
+		readonly [L in Dumrel.TranslationLanguage]?: readonly string[];
+	};
+};
+
+/**
+ * Silent sense disambiguation hint for a familiar or un-anchored resolved word
+ * inside `<target>…</target>`. Guides Luna's sense choice without emitting `<r>`
+ * tags on the wire.
+ */
+export type SelectionSenseHint = {
+	/** Surface text as it appears inside `<target>`. */
+	readonly surface: string;
+	/** Resolved Lemma's canonical form. */
+	readonly lemma: string;
+	/** Grammatical class or family. */
+	readonly kind: string;
+	/** Optional phonetic reading for homographic scripts. */
+	readonly reading?: string;
+	/** Optional Emoji Description naming the resolved Reading's exact sense. */
+	readonly sense?: string;
+	/** Optional definiteness note for zero-span hidden articles. */
+	readonly definite?: string;
+	/** Optional dictionary glosses in the requested translation language(s). */
+	readonly gloss?: {
+		readonly [L in Dumrel.TranslationLanguage]?: readonly string[];
+	};
+};
+
 /**
  * What `translate.selection` takes: the containing sentence(s) with the
- * Learner's selected span wrapped in `<target>…</target>`, neighbouring
- * context sentences, and one or more Dumrel translation languages.
+ * Learner's selected span wrapped in `<target>…</target>` (which may contain
+ * canonical `<b>`, `<i>`, and `<r id="…">` inline tags), optional resolved
+ * word anchors & silent sense hints, neighbouring plain-text context sentences,
+ * and one or more Dumrel translation languages.
  */
 export type TranslateSelectionInput = {
 	/** The passage's language (any registered `SegmentLanguage`). */
 	readonly language: SegmentLanguage;
 	/**
 	 * The containing sentence(s) with the exact selected span wrapped in
-	 * `<target>…</target>`.
+	 * `<target>…</target>`. Inside `<target>`, canonical `<r id="…">`, `<b>`,
+	 * and `<i>` tags may mark locally resolved words and Learner styles.
 	 */
 	readonly markedPassage: string;
 	/** The Dumrel translation languages to translate the selected span into. */
@@ -42,9 +89,20 @@ export type TranslateSelectionInput = {
 		...Dumrel.TranslationLanguage[],
 	];
 	/**
+	 * Locally resolved occurrences anchored in `<target>` via `<r id="…">`.
+	 * Luna respects their resolved sense & glosses and wraps their translated
+	 * counterparts in matching `<r id="…">` tags.
+	 */
+	readonly resolved?: readonly SelectionResolvedWord[];
+	/**
+	 * Familiar or overflow resolved words inside `<target>` passed silently
+	 * for sense disambiguation only (no `<r>` tags expected in output).
+	 */
+	readonly senseHints?: readonly SelectionSenseHint[];
+	/**
 	 * The Sentences just before and after the containing sentence(s), as
-	 * context only. Luna reads them to resolve referents and contrasts, and
-	 * never translates them.
+	 * plain-text context only. Luna reads them to resolve referents and
+	 * contrasts, and never translates them.
 	 */
 	readonly neighbours?: NeighbourSentences;
 };
