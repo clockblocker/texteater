@@ -44,6 +44,20 @@ export type CompoundSenseEscapeCapability = {
 	readonly lookupAnother: () => Promise<void>;
 };
 
+/** Inspection hooks exposed on a Reading NoteFrame for deterministic playtest & E2E settling. */
+export type ReadingInspectionAttributes = {
+	readonly state:
+		| "resolving"
+		| "knowledge-loading"
+		| "knowledge-incomplete"
+		| "knowledge-failed"
+		| "settled";
+	readonly knowledgeStatus?: "Absent" | "Partial" | "Full";
+	readonly knowledgeActivity?: "Idle" | "Loading" | "Failed";
+	readonly requestId?: string;
+	readonly readingId?: string;
+};
+
 export type ReadingPresentationCapabilities = {
 	readonly grammaticalAlternatives?: {
 		readonly follow: (readingKey: string) => Promise<void>;
@@ -83,6 +97,8 @@ export type ReadingPresentationCapabilities = {
 	readonly arrival?: ReadingArrivalCues;
 	/** Single-line quiet escape hatch when opened from a compound/source Reading Sheet. */
 	readonly compoundSenseEscape?: CompoundSenseEscapeCapability;
+	/** Optional lifecycle/request metadata mirrored onto `NoteFrame` data attributes. */
+	readonly inspection?: ReadingInspectionAttributes;
 	readonly follow: (
 		target: WorkspaceTarget,
 		presentationContext?: NotePresentationContext,

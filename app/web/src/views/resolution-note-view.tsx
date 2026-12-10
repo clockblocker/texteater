@@ -235,6 +235,11 @@ export function ResolutionFailure({
 		/>
 	);
 	if (part === "heading") return heading;
+	const failureState =
+		lifecycle.state === "Terminal" &&
+		lifecycle.outcome === "PermanentFailure"
+			? "failed"
+			: "unresolved";
 	return (
 		<NoteFrame
 			mode={presentation === "Card" ? "card" : "sheet"}
@@ -242,6 +247,8 @@ export function ResolutionFailure({
 			frameAs={part === null ? "article" : "div"}
 			frameClassName="flex flex-col gap-3"
 			data-note-presentation={presentation}
+			data-reading-state={failureState}
+			data-request-id={note.target.requestId}
 		>
 			{part === null ? heading : null}
 			{lifecycle.state === "Terminal" &&

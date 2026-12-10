@@ -78,6 +78,31 @@ bun run motion_workbench probe http://127.0.0.1:5173 --selector '[data-slot="tex
   `app/web/src/devtools/motion-workbench/scenes/` and register it in
   `app/web/src/devtools/motion-workbench/registry.ts`.
 
+## Playtest CLI (`bun run playtest`)
+
+To play-test word clicks, discontinuous hover-group previews, dealt Card stacks,
+pronoun explanations, or drag-selection translations against a running local
+`app/web` + Convex server:
+
+```sh
+bun run playtest scrolls
+bun run playtest inspect <scrollId | title-substring>
+bun run playtest click <scrollId | title-substring> --words "Türhüter,Eintritt"
+bun run playtest click --text "Die Banken sind geöffnet." --sample 4 --max-live 4
+bun run playtest strip <scrollId | title-substring>
+```
+
+- Runs Playwright Chromium (falling back to local Google Chrome when Playwright
+  binaries are absent) with an isolated throwaway visitor ID that is cleaned up
+  on exit (`--keep-visitor` retains it).
+- Enforces a `--max-live` cap (default `8`) on cold/unattested clicks so a
+  playtest never accidentally burns LLM tokens, and supports `--cold` to strip
+  only the target Scroll before clicking.
+- Waits deterministically on `NoteFrame`'s `data-reading-state` attribute,
+  prints every dealt Card's content plus `bun run resolution_inspector request
+  <id>` commands, and writes full JSON reports (and optional `--screenshots`)
+  to `/tmp/tf-playtest/`.
+
 ## Component tests in `app/web`
 
 `app/web` tests a component one of three ways, cheapest first:

@@ -19,6 +19,7 @@
 		"dev:package": "ISOLATE_MAX_USER_HEAP_SIZE=134217728 CONVEX_AGENT_MODE=anonymous convex dev --local-force-upgrade --start 'sh tooling/sync-convex-env.sh || true; bun run catalog:sync && exec vite' || { status=$?; bun tooling/report-convex-port-owner.ts 3210; exit $status; }",
 		"fix": "bun run --silent biome check --write .",
 		"lint": "bun run --silent biome check --error-on-warnings .",
+		"playtest": "bun tooling/playtest.ts",
 		"preview": "vite preview",
 		"reset": "CONVEX_AGENT_MODE=anonymous convex run dataReset:resetAllData",
 		"setup": "bun ../../tooling/setup.ts",

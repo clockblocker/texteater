@@ -405,6 +405,18 @@ export const resetAllData = internalAction({
 	handler: clearAllTables,
 });
 
+/** Strips one Scroll's analysis graph for targeted local re-testing (`bun run playtest strip`). */
+export const stripScrollAnalysis = internalAction({
+	args: { scrollId: v.id("scrolls") },
+	returns: v.object({
+		removed: v.number(),
+		deletedReadings: v.number(),
+		deletedLemmas: v.number(),
+	}),
+	handler: (ctx, { scrollId }): Promise<StripScrollAnalysisResult> =>
+		stripScrollAnalysisGraph(ctx, scrollId),
+});
+
 export const clearSharedData = action({
 	args: {},
 	returns: v.object({ deleted: v.number() }),

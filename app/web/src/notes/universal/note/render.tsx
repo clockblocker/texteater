@@ -224,6 +224,11 @@ export function renderUniversalNoteBody({
 						}
 					).compoundSenseEscape
 				: undefined;
+		const readingInspection =
+			noteData.kind === "Reading"
+				? (renderCapabilities as ReadingPresentationCapabilities)
+						.inspection
+				: undefined;
 		return (
 			<NoteFrame
 				mode={presentation === "Card" ? "card" : "sheet"}
@@ -231,6 +236,11 @@ export function renderUniversalNoteBody({
 				frameAs={heading ? "article" : "div"}
 				data-note-presentation={presentation}
 				data-note-kind={noteData.kind}
+				data-reading-state={readingInspection?.state}
+				data-knowledge-status={readingInspection?.knowledgeStatus}
+				data-knowledge-activity={readingInspection?.knowledgeActivity}
+				data-request-id={readingInspection?.requestId}
+				data-reading-id={readingInspection?.readingId}
 				frameLabel={heading ? `${noteData.kind} Note` : undefined}
 			>
 				{heading}

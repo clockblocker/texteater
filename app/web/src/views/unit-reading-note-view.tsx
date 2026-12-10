@@ -60,6 +60,7 @@ import {
 	spokenCitationFor,
 	type TtsLanguage,
 } from "../../shared/spoken-citation";
+import { readingInspectionAttributes } from "./reading-note-inspection";
 import { useCompoundSenseEscape } from "./use-compound-sense-escape";
 import { useReadingArrivalCues } from "./use-reading-arrival-cues";
 
@@ -312,6 +313,7 @@ export function UnitReadingNoteView({
 			presentation={presentation}
 			activeNote={activeNoteData}
 			storedNote={storedNote}
+			activeRequestId={activeRequestId}
 			knowledgeSettings={knowledgeSettings}
 			settingsLoaded={settingsLoaded}
 			hasDeckTail={hasDeckTail}
@@ -325,6 +327,7 @@ function ReadingNoteBody({
 	visitorId,
 	activeNote,
 	storedNote,
+	activeRequestId,
 	knowledgeSettings,
 	settingsLoaded,
 	hasDeckTail,
@@ -334,6 +337,7 @@ function ReadingNoteBody({
 	readonly visitorId: string;
 	readonly activeNote: NoteDataFor<"Reading">;
 	readonly storedNote: UnitReadingNote | null;
+	readonly activeRequestId?: string;
 	readonly knowledgeSettings: KnowledgePreferences;
 	readonly settingsLoaded: boolean;
 	readonly hasDeckTail?: boolean;
@@ -556,6 +560,15 @@ function ReadingNoteBody({
 		}
 	};
 
+	const readingInspection = readingInspectionAttributes({
+		storedNote,
+		activeRequestId,
+		knowledgeActivity,
+		settingsLoaded,
+		needsBaseKnowledge,
+		missingTranslationCount: missingTranslationLanguages.length,
+	});
+
 	const capabilities = storedNote
 		? {
 				grammaticalAlternatives: {
@@ -602,6 +615,7 @@ function ReadingNoteBody({
 				},
 				...(compoundSenseEscape ? { compoundSenseEscape } : {}),
 				arrival,
+				inspection: readingInspection,
 				follow,
 			}
 		: {
@@ -610,6 +624,7 @@ function ReadingNoteBody({
 				sourceContexts: sourceContextsCapability,
 				personalAnnotation: READONLY_PERSONAL_ANNOTATION,
 				arrival,
+				inspection: readingInspection,
 				follow: followFromResolving,
 			};
 
