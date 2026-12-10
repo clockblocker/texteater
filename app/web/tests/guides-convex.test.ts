@@ -169,6 +169,32 @@ describe("Convex Authored Guides, Reference Graph, Facets & Concept Notes (#1417
 		expect(list.find((g) => g.guideId === "de/es-gibt")?.status).toBe(
 			"Reopened",
 		);
+
+		// Gender highlight roles, column/row tones, and cell emphases pass guideDetailValidator end-to-end
+		const genderDetail = await t.query(api.guides.get, {
+			guideId: "de/gender",
+			visitorId,
+		});
+		expect(genderDetail?.tables?.[0]?.rows.map((r) => r.tone)).toEqual([
+			"masculine",
+			"feminine",
+			"neuter",
+		]);
+		expect(genderDetail?.examples[0]?.tokens[0]?.role).toBe("feminine");
+
+		const nomDetail = await t.query(api.guides.get, {
+			guideId: "de/case-nom",
+			visitorId,
+		});
+		expect(nomDetail?.tables?.[0]?.columns.map((c) => c.tone)).toEqual([
+			"masculine",
+			"feminine",
+			"neuter",
+			undefined,
+		]);
+		expect(
+			nomDetail?.tables?.[0]?.rows[0]?.cells.map((c) => c.emphasis),
+		).toEqual(["masculine", "feminine", "neuter", "accent"]);
 	});
 
 	test("visitorEncounterFacets hooks both write paths, supports salient-first/balanced queries, backfill, and Surface Note glow-up", async () => {

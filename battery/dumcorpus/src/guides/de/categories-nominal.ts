@@ -55,9 +55,9 @@ export const germanCategoryHubsNominal: readonly AuthoredGuide<"de">[] = [
 						id: "de-case-matrix",
 						caption: "The four cases at a glance (click any row)",
 						columns: [
-							{ label: "M", shortHeader: "M" },
-							{ label: "F", shortHeader: "F" },
-							{ label: "N", shortHeader: "N" },
+							{ label: "M", shortHeader: "M", tone: "masculine" },
+							{ label: "F", shortHeader: "F", tone: "feminine" },
+							{ label: "N", shortHeader: "N", tone: "neuter" },
 							{ label: "Pl", shortHeader: "Pl" },
 						],
 						rows: [
@@ -159,9 +159,9 @@ export const germanCategoryHubsNominal: readonly AuthoredGuide<"de">[] = [
 						caption:
 							"Четыре падежа на одном экране (нажмите на строку)",
 						columns: [
-							{ label: "М", shortHeader: "М" },
-							{ label: "Ж", shortHeader: "Ж" },
-							{ label: "Ср", shortHeader: "Ср" },
+							{ label: "М", shortHeader: "М", tone: "masculine" },
+							{ label: "Ж", shortHeader: "Ж", tone: "feminine" },
+							{ label: "Ср", shortHeader: "Ср", tone: "neuter" },
 							{ label: "Мн", shortHeader: "Мн" },
 						],
 						rows: [

@@ -9,6 +9,7 @@ import {
 	renderDefaultSurfaceGuide,
 	selectCardGuideDisplay,
 } from "../src/notes";
+import { GuideReferenceTablesSection } from "../src/views/guide-sheet-sections";
 import { KnowledgeSettingsChecklist } from "../src/views/unit-reading-knowledge-settings";
 
 afterEach(cleanup);
@@ -378,6 +379,156 @@ describe("Guide Block & Guide Sheet DOM rendering (#1418)", () => {
 		).toBe(1);
 		expect(heView.getByText("כתב")).toBeTruthy();
 		expect(heView.getByText("כ-ת-ב · Pa'al")).toBeTruthy();
+	});
+
+	test("GuideExampleView and GuideReferenceTablesSection render grammatical gender role classes and table tones", () => {
+		const exampleView = render(
+			<GuideExampleView
+				language="de"
+				example={{
+					tokens: [
+						{ text: "die", role: "feminine" },
+						{
+							text: "Meinung,",
+							segments: [
+								{ text: "Mein" },
+								{ text: "ung", role: "feminine" },
+								{ text: "," },
+							],
+						},
+						{ text: "das", role: "neuter" },
+						{
+							text: "Mädchen,",
+							segments: [
+								{ text: "Mäd" },
+								{ text: "chen", role: "neuter" },
+								{ text: "," },
+							],
+						},
+						{ text: "der", role: "masculine" },
+						{
+							text: "Frühling",
+							segments: [
+								{ text: "Früh" },
+								{ text: "ling", role: "masculine" },
+							],
+						},
+						{ text: "de", role: "common" },
+					],
+					gloss: "gendered examples",
+				}}
+			/>,
+		);
+		const femSpans = exampleView.container.querySelectorAll(
+			'[data-guide-role="feminine"]',
+		);
+		expect(femSpans).toHaveLength(2);
+		expect(femSpans[0]?.className).toContain("text-guide-fem-ink");
+		expect(femSpans[0]?.className).toContain("bg-guide-fem-bg");
+		const neutSpans = exampleView.container.querySelectorAll(
+			'[data-guide-role="neuter"]',
+		);
+		expect(neutSpans).toHaveLength(2);
+		expect(neutSpans[0]?.className).toContain("text-guide-neut-ink");
+		const mascSpans = exampleView.container.querySelectorAll(
+			'[data-guide-role="masculine"]',
+		);
+		expect(mascSpans).toHaveLength(2);
+		expect(mascSpans[0]?.className).toContain("text-guide-masc-ink");
+		const commSpans = exampleView.container.querySelectorAll(
+			'[data-guide-role="common"]',
+		);
+		expect(commSpans).toHaveLength(1);
+		expect(commSpans[0]?.className).toContain("text-guide-comm-ink");
+		cleanup();
+
+		const tableView = render(
+			<GuideReferenceTablesSection
+				language="de"
+				onFollowGuide={() => {}}
+				tables={[
+					{
+						id: "de-gender-signals",
+						caption: "Gender signals",
+						columns: [
+							{ label: "M", tone: "masculine" },
+							{ label: "F", tone: "feminine" },
+							{ label: "N", tone: "neuter" },
+						],
+						rows: [
+							{
+								label: "der (Masc)",
+								tone: "masculine",
+								cells: [
+									{
+										target: {
+											tokens: [
+												{
+													text: "-ling",
+													role: "masculine",
+												},
+											],
+										},
+										emphasis: "masculine",
+									},
+									{
+										target: {
+											tokens: [
+												{
+													text: "-ung",
+													role: "feminine",
+												},
+											],
+										},
+										emphasis: "feminine",
+									},
+									{
+										target: {
+											tokens: [
+												{
+													text: "-chen",
+													role: "neuter",
+												},
+											],
+										},
+										emphasis: "neuter",
+									},
+								],
+							},
+						],
+					},
+				]}
+			/>,
+		);
+		expect(
+			tableView.container.querySelector(
+				'th[data-column-tone="masculine"]',
+			)?.className,
+		).toContain("text-guide-masc-ink");
+		expect(
+			tableView.container.querySelector('th[data-column-tone="feminine"]')
+				?.className,
+		).toContain("text-guide-fem-ink");
+		expect(
+			tableView.container.querySelector('th[data-column-tone="neuter"]')
+				?.className,
+		).toContain("text-guide-neut-ink");
+		expect(
+			tableView.container.querySelector('th[data-row-tone="masculine"]')
+				?.className,
+		).toContain("text-guide-masc-ink");
+		expect(
+			tableView.container.querySelector('td[data-emphasis="masculine"]')
+				?.className,
+		).toContain("bg-guide-masc-bg");
+		expect(
+			tableView.container.querySelector('td[data-emphasis="feminine"]')
+				?.className,
+		).toContain("bg-guide-fem-bg");
+		expect(
+			tableView.container.querySelector('td[data-emphasis="neuter"]')
+				?.className,
+		).toContain("bg-guide-neut-bg");
 	});
 
 	test("KnowledgeSettingsChecklist exposes explanationLanguage selector updating settings", () => {

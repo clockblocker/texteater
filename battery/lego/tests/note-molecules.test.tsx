@@ -18,6 +18,7 @@ import {
 	NoteTranslationList,
 	NoteTranslationRow,
 	Quote,
+	ReferenceTable,
 } from "../src";
 import { NoteSurface } from "../src/molecules/note-surface";
 
@@ -286,5 +287,64 @@ describe("unified Note molecules", () => {
 		expect(markup).toContain('data-morphing=""');
 		expect(markup).not.toContain("--note-morph:1");
 		expect(markup).toContain('data-section-chrome="hairline"');
+	});
+
+	test("ReferenceTable renders grammatical gender tones on column headers, row headers, and cell emphases", () => {
+		const markup = renderToStaticMarkup(
+			<ReferenceTable<string>
+				caption="Gender tokens"
+				language="de"
+				columns={[
+					{ label: "M", tone: "masculine" },
+					{ label: "F", tone: "feminine" },
+					{ label: "N", tone: "neuter" },
+					{ label: "C", tone: "common" },
+				]}
+				rows={[
+					{
+						label: "der (Masc)",
+						tone: "masculine",
+						cells: [
+							{ emphasis: "masculine", payload: "der" },
+							{ emphasis: "feminine", payload: "die" },
+							{ emphasis: "neuter", payload: "das" },
+							{ emphasis: "common", payload: "de" },
+						],
+					},
+					{
+						label: "die (Fem)",
+						tone: "feminine",
+						targetGuideId: "de/gender",
+						cells: [
+							{ emphasis: "baseline", payload: "—" },
+							{ emphasis: "baseline", payload: "—" },
+							{ emphasis: "baseline", payload: "—" },
+							{ emphasis: "baseline", payload: "—" },
+						],
+					},
+				]}
+				onNavigateGuide={() => {}}
+				renderCell={(cell) => cell}
+			/>,
+		);
+
+		expect(markup).toContain('data-column-tone="masculine"');
+		expect(markup).toContain("text-guide-masc-ink");
+		expect(markup).toContain('data-column-tone="feminine"');
+		expect(markup).toContain("text-guide-fem-ink");
+		expect(markup).toContain('data-column-tone="neuter"');
+		expect(markup).toContain("text-guide-neut-ink");
+		expect(markup).toContain('data-column-tone="common"');
+		expect(markup).toContain("text-guide-comm-ink");
+		expect(markup).toContain('data-row-tone="masculine"');
+		expect(markup).toContain('data-row-tone="feminine"');
+		expect(markup).toContain('data-emphasis="masculine"');
+		expect(markup).toContain("bg-guide-masc-bg text-guide-masc-ink");
+		expect(markup).toContain('data-emphasis="feminine"');
+		expect(markup).toContain("bg-guide-fem-bg text-guide-fem-ink");
+		expect(markup).toContain('data-emphasis="neuter"');
+		expect(markup).toContain("bg-guide-neut-bg text-guide-neut-ink");
+		expect(markup).toContain('data-emphasis="common"');
+		expect(markup).toContain("bg-guide-comm-bg text-guide-comm-ink");
 	});
 });

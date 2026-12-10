@@ -82,6 +82,7 @@ export const germanPronounGuides: readonly AuthoredGuide<"de">[] = [
 							},
 							{
 								label: "3sg M",
+								tone: "masculine",
 								cells: [
 									{ targetDsl: "er", emphasis: "baseline" },
 									{
@@ -153,7 +154,7 @@ export const germanPronounGuides: readonly AuthoredGuide<"de">[] = [
 				],
 				examples: [
 					{
-						dsl: "Wo ist der Schlüssel? — Ich habe ==ihn== auf den Tisch gelegt.",
+						dsl: "Wo ist {m:der} Schlüssel? — Ich habe ==ihn== auf den Tisch gelegt.",
 						gloss: "Where is the key? — I put it ('der Schlüssel' → masc Acc 'ihn') on the table.",
 					},
 					{
@@ -216,6 +217,7 @@ export const germanPronounGuides: readonly AuthoredGuide<"de">[] = [
 							},
 							{
 								label: "er",
+								tone: "masculine",
 								cells: [
 									{ targetDsl: "er", emphasis: "baseline" },
 									{
@@ -287,7 +289,7 @@ export const germanPronounGuides: readonly AuthoredGuide<"de">[] = [
 				],
 				examples: [
 					{
-						dsl: "Wo ist das Buch? — Ich habe ==es== ~~ihr~~ gestern gegeben.",
+						dsl: "Wo ist {n:das} Buch? — Ich habe ==es== ~~ihr~~ gestern gegeben.",
 						gloss: "Где книга? — Я отдал её ('das Buch' → 'es') ей ('ihr') вчера.",
 					},
 				],
@@ -344,9 +346,9 @@ export const germanPronounGuides: readonly AuthoredGuide<"de">[] = [
 						id: "de-rel-diff",
 						caption: "Only 5 cells differ from der / die / das",
 						columns: [
-							{ label: "M", shortHeader: "M" },
-							{ label: "F", shortHeader: "F" },
-							{ label: "N", shortHeader: "N" },
+							{ label: "M", shortHeader: "M", tone: "masculine" },
+							{ label: "F", shortHeader: "F", tone: "feminine" },
+							{ label: "N", shortHeader: "N", tone: "neuter" },
 							{ label: "Pl", shortHeader: "Pl" },
 						],
 						rows: [
@@ -441,9 +443,9 @@ export const germanPronounGuides: readonly AuthoredGuide<"de">[] = [
 						id: "de-rel-diff",
 						caption: "От der / die / das отличаются ровно 5 клеток",
 						columns: [
-							{ label: "М", shortHeader: "М" },
-							{ label: "Ж", shortHeader: "Ж" },
-							{ label: "Ср", shortHeader: "Ср" },
+							{ label: "М", shortHeader: "М", tone: "masculine" },
+							{ label: "Ж", shortHeader: "Ж", tone: "feminine" },
+							{ label: "Ср", shortHeader: "Ср", tone: "neuter" },
 							{ label: "Мн", shortHeader: "Мн" },
 						],
 						rows: [

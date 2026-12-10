@@ -60,10 +60,10 @@ export const germanCaseGuidesDatGen: readonly AuthoredGuide<"de">[] = [
 						id: "de-dat-diff",
 						caption: "Dative endings (all four columns change)",
 						columns: [
-							{ label: "M", shortHeader: "M", tone: "effect" },
-							{ label: "F", shortHeader: "F", tone: "effect" },
-							{ label: "N", shortHeader: "N", tone: "effect" },
-							{ label: "Pl", shortHeader: "Pl", tone: "effect" },
+							{ label: "M", shortHeader: "M", tone: "masculine" },
+							{ label: "F", shortHeader: "F", tone: "feminine" },
+							{ label: "N", shortHeader: "N", tone: "neuter" },
+							{ label: "Pl", shortHeader: "Pl" },
 						],
 						rows: [
 							{
@@ -173,10 +173,10 @@ export const germanCaseGuidesDatGen: readonly AuthoredGuide<"de">[] = [
 						id: "de-dat-diff",
 						caption: "Окончания Dativ (меняются все столбцы)",
 						columns: [
-							{ label: "М", shortHeader: "М", tone: "effect" },
-							{ label: "Ж", shortHeader: "Ж", tone: "effect" },
-							{ label: "Ср", shortHeader: "Ср", tone: "effect" },
-							{ label: "Мн", shortHeader: "Мн", tone: "effect" },
+							{ label: "М", shortHeader: "М", tone: "masculine" },
+							{ label: "Ж", shortHeader: "Ж", tone: "feminine" },
+							{ label: "Ср", shortHeader: "Ср", tone: "neuter" },
+							{ label: "Мн", shortHeader: "Мн" },
 						],
 						rows: [
 							{
@@ -313,9 +313,9 @@ export const germanCaseGuidesDatGen: readonly AuthoredGuide<"de">[] = [
 						id: "de-gen-forms",
 						caption: "Genitive endings",
 						columns: [
-							{ label: "M", shortHeader: "M", tone: "contrast" },
-							{ label: "F", shortHeader: "F" },
-							{ label: "N", shortHeader: "N", tone: "contrast" },
+							{ label: "M", shortHeader: "M", tone: "masculine" },
+							{ label: "F", shortHeader: "F", tone: "feminine" },
+							{ label: "N", shortHeader: "N", tone: "neuter" },
 							{ label: "Pl", shortHeader: "Pl" },
 						],
 						rows: [
@@ -421,13 +421,9 @@ export const germanCaseGuidesDatGen: readonly AuthoredGuide<"de">[] = [
 						id: "de-gen-forms",
 						caption: "Окончания Genitiv",
 						columns: [
-							{ label: "М", shortHeader: "М", tone: "contrast" },
-							{ label: "Ж", shortHeader: "Ж" },
-							{
-								label: "Ср",
-								shortHeader: "Ср",
-								tone: "contrast",
-							},
+							{ label: "М", shortHeader: "М", tone: "masculine" },
+							{ label: "Ж", shortHeader: "Ж", tone: "feminine" },
+							{ label: "Ср", shortHeader: "Ср", tone: "neuter" },
 							{ label: "Мн", shortHeader: "Мн" },
 						],
 						rows: [

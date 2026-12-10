@@ -16,6 +16,12 @@ const ROLE_CLASS: Readonly<Record<HighlightRole, string>> = {
 	effect: "rounded-[3px] bg-guide-effect-bg px-0.5 font-medium text-guide-effect-ink underline decoration-guide-effect-ink/60 decoration-2 underline-offset-2",
 	contrast:
 		"rounded-[3px] bg-guide-contrast-bg px-0.5 font-medium text-guide-contrast-ink underline decoration-guide-contrast-ink/60 decoration-2 underline-offset-2",
+	masculine:
+		"rounded-[3px] bg-guide-masc-bg px-0.5 font-medium text-guide-masc-ink underline decoration-guide-masc-ink/60 decoration-2 underline-offset-2",
+	feminine:
+		"rounded-[3px] bg-guide-fem-bg px-0.5 font-medium text-guide-fem-ink underline decoration-guide-fem-ink/60 decoration-2 underline-offset-2",
+	neuter: "rounded-[3px] bg-guide-neut-bg px-0.5 font-medium text-guide-neut-ink underline decoration-guide-neut-ink/60 decoration-2 underline-offset-2",
+	common: "rounded-[3px] bg-guide-comm-bg px-0.5 font-medium text-guide-comm-ink underline decoration-guide-comm-ink/60 decoration-2 underline-offset-2",
 };
 
 const CJK_NO_SPACE_LANGUAGES = new Set(["ja", "zh"]);

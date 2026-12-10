@@ -20,6 +20,13 @@ const MARKER_TO_ROLE: Readonly<Record<string, HighlightRole>> = {
 	"^^": "contrast",
 };
 
+const GENDER_BRACE_TO_ROLE: Readonly<Record<string, HighlightRole>> = {
+	"{m:": "masculine",
+	"{f:": "feminine",
+	"{n:": "neuter",
+	"{c:": "common",
+};
+
 const COMBINING_MARK_START_RE = /^\p{Mn}/u;
 
 /**
@@ -135,6 +142,31 @@ function tryWholeWordMatch(
 	readonly plain: string;
 	readonly wholeRole?: HighlightRole;
 } | null {
+	const genderMatch = /^(\{[mfnc]:)([^{}]*)\}$/u.exec(rawWord);
+	if (genderMatch) {
+		const prefix = genderMatch[1];
+		const inner = genderMatch[2] ?? "";
+		if (inner.length === 0) {
+			throw new Error(
+				`Empty gender highlight in target DSL: ${JSON.stringify(rawWord)}`,
+			);
+		}
+		if (
+			!inner.includes("[") &&
+			!inner.includes("]") &&
+			!inner.includes("==") &&
+			!inner.includes("~~") &&
+			!inner.includes("^^")
+		) {
+			const role = prefix ? GENDER_BRACE_TO_ROLE[prefix] : undefined;
+			return {
+				plain: normalizePieceText(inner, language),
+				...(role ? { wholeRole: role } : {}),
+			};
+		}
+		return null;
+	}
+
 	const wholeMatch = /^(==|~~|\^\^)([^=~^]+)\1$/u.exec(rawWord);
 	const marker = wholeMatch?.[1];
 	const inner = wholeMatch?.[2];
@@ -142,7 +174,9 @@ function tryWholeWordMatch(
 		marker === undefined ||
 		inner === undefined ||
 		inner.includes("[") ||
-		inner.includes("]")
+		inner.includes("]") ||
+		inner.includes("{") ||
+		inner.includes("}")
 	) {
 		return null;
 	}
@@ -151,6 +185,42 @@ function tryWholeWordMatch(
 		plain: normalizePieceText(inner, language),
 		...(role ? { wholeRole: role } : {}),
 	};
+}
+
+/**
+ * Finds the matching closing `}` for a gender highlight (`{m:...}`, `{f:...}`,
+ * `{n:...}`, `{c:...}`) outside `[...]` furigana brackets in Japanese.
+ */
+function findClosingBrace(
+	rawWord: string,
+	fromIndex: number,
+	skipBrackets: boolean,
+): number {
+	let bracketDepth = 0;
+	for (let i = fromIndex; i < rawWord.length; i++) {
+		const ch = rawWord[i];
+		if (skipBrackets) {
+			if (ch === "[") {
+				bracketDepth++;
+				continue;
+			}
+			if (ch === "]" && bracketDepth > 0) {
+				bracketDepth--;
+				continue;
+			}
+		}
+		if (bracketDepth === 0) {
+			if (ch === "{") {
+				throw new Error(
+					`Unclosed or nested gender highlight in target DSL: ${JSON.stringify(rawWord)}`,
+				);
+			}
+			if (ch === "}") {
+				return i;
+			}
+		}
+	}
+	return -1;
 }
 
 /**
@@ -184,6 +254,44 @@ function findClosingMarker(
 	return -1;
 }
 
+function tryMatchHighlightAt(
+	rawWord: string,
+	cursor: number,
+	skipBrackets: boolean,
+): {
+	readonly text: string;
+	readonly role: HighlightRole;
+	readonly nextCursor: number;
+} | null {
+	const genderRole = GENDER_BRACE_TO_ROLE[rawWord.slice(cursor, cursor + 3)];
+	if (genderRole !== undefined) {
+		const close = findClosingBrace(rawWord, cursor + 3, skipBrackets);
+		if (close === -1) {
+			throw new Error(
+				`Unclosed gender highlight in target DSL: ${JSON.stringify(rawWord)}`,
+			);
+		}
+		const inner = rawWord.slice(cursor + 3, close);
+		if (inner.length === 0) {
+			throw new Error(
+				`Empty gender highlight in target DSL: ${JSON.stringify(rawWord)}`,
+			);
+		}
+		return { text: inner, role: genderRole, nextCursor: close + 1 };
+	}
+
+	const two = rawWord.slice(cursor, cursor + 2);
+	const role = MARKER_TO_ROLE[two];
+	if (role === undefined) return null;
+	const close = findClosingMarker(rawWord, two, cursor + 2, skipBrackets);
+	if (close === -1) return null;
+	return {
+		text: rawWord.slice(cursor + 2, close),
+		role,
+		nextCursor: close + 2,
+	};
+}
+
 function scanOuterHighlights(
 	rawWord: string,
 	skipBrackets: boolean,
@@ -195,43 +303,28 @@ function scanOuterHighlights(
 	let bracketDepth = 0;
 	while (cursor < rawWord.length) {
 		const ch = rawWord[cursor];
-		if (skipBrackets) {
-			if (ch === "[") {
-				bracketDepth++;
-				cursor++;
-				continue;
-			}
-			if (ch === "]" && bracketDepth > 0) {
-				bracketDepth--;
-				cursor++;
-				continue;
-			}
+		if (skipBrackets && ch === "[") {
+			bracketDepth++;
+			cursor++;
+			continue;
 		}
-		if (bracketDepth === 0) {
-			const two = rawWord.slice(cursor, cursor + 2);
-			const role = MARKER_TO_ROLE[two];
-			if (role !== undefined) {
-				const close = findClosingMarker(
-					rawWord,
-					two,
-					cursor + 2,
-					skipBrackets,
-				);
-				if (close !== -1) {
-					if (cursor > plainStart) {
-						chunks.push({
-							text: rawWord.slice(plainStart, cursor),
-						});
-					}
-					chunks.push({
-						text: rawWord.slice(cursor + 2, close),
-						role,
-					});
-					cursor = close + 2;
-					plainStart = cursor;
-					continue;
-				}
+		if (skipBrackets && ch === "]" && bracketDepth > 0) {
+			bracketDepth--;
+			cursor++;
+			continue;
+		}
+		const matched =
+			bracketDepth === 0
+				? tryMatchHighlightAt(rawWord, cursor, skipBrackets)
+				: null;
+		if (matched) {
+			if (cursor > plainStart) {
+				chunks.push({ text: rawWord.slice(plainStart, cursor) });
 			}
+			chunks.push({ text: matched.text, role: matched.role });
+			cursor = matched.nextCursor;
+			plainStart = cursor;
+			continue;
 		}
 		cursor++;
 	}
@@ -242,8 +335,9 @@ function scanOuterHighlights(
 }
 
 /**
- * Parses inline highlight markers (`==...==`, `~~...~~`, `^^...^^`) and
- * optional Japanese kanji furigana (`漢字[かな]`, `|任意[かな]`,
+ * Parses inline highlight markers (`==...==`, `~~...~~`, `^^...^^`),
+ * grammatical gender markers (`{m:...}`, `{f:...}`, `{n:...}`, `{c:...}`),
+ * and optional Japanese kanji furigana (`漢字[かな]`, `|任意[かな]`,
  * `本[==ぼ==ん]`) inside one word token.
  */
 function parseInlineSegments(

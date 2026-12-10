@@ -66,8 +66,9 @@
 
 	/* First visible section sits flush under the Card heading (0) and opens to
 	   1.25rem in Sheet. Inter-section rhythm only kicks in after a visible
-	   sibling so folded `visibility="sheet"` sections (e.g. Reading Seen in)
-	   never leave phantom padding above the opening Card beat. */
+	   sibling so folded `visibility="sheet"` sections (e.g. closed-class
+	   Definition or Relations) never leave phantom padding above the opening
+	   Card beat. */
 	[data-slot="note-section"] {
 		padding-top: calc(1.25rem * var(--note-morph));
 	}
@@ -445,6 +446,20 @@
 		[data-slot="quote"]::before {
 			transition: none;
 		}
+	}
+
+	/* Clamp Reading Card primary context passages calmly to 3 lines so long
+	   transcript quotes never crowd out EN/RU translations, while unfolding
+	   to full prose in Sheet. Placed after base quote rules for ascending
+	   specificity. */
+	[data-note-surface="card"]
+		[data-note-kind="Reading"]
+		[data-block-kind="source-contexts"]
+		[data-slot="quote-passage"] {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+		overflow: hidden;
 	}
 
 	/* Translation list: explicit column gap prevents 3+ char codes colliding;

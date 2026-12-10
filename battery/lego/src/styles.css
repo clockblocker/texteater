@@ -73,6 +73,14 @@
 	--color-guide-effect-ink: var(--guide-effect-ink);
 	--color-guide-contrast-bg: var(--guide-contrast-bg);
 	--color-guide-contrast-ink: var(--guide-contrast-ink);
+	--color-guide-masc-bg: var(--guide-masc-bg);
+	--color-guide-masc-ink: var(--guide-masc-ink);
+	--color-guide-fem-bg: var(--guide-fem-bg);
+	--color-guide-fem-ink: var(--guide-fem-ink);
+	--color-guide-neut-bg: var(--guide-neut-bg);
+	--color-guide-neut-ink: var(--guide-neut-ink);
+	--color-guide-comm-bg: var(--guide-comm-bg);
+	--color-guide-comm-ink: var(--guide-comm-ink);
 	--color-cell-baseline-ink: var(--cell-baseline-ink);
 	--color-cell-changed-bg: var(--cell-changed-bg);
 	--color-cell-changed-ink: var(--cell-changed-ink);

@@ -70,6 +70,7 @@ export function GuideReferenceTablesSection({
 						table.rows.map((row) => ({
 							label: row.label,
 							sublabel: row.sublabel,
+							tone: row.tone,
 							rowGroup: row.rowGroup,
 							targetGuideId: row.targetGuideId,
 							cells: row.cells.map(

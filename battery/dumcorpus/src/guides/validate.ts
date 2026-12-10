@@ -48,6 +48,7 @@ const CLICK1_BANNED_KEY_PARTS = ["displayForm", "LemmaParadigm", "paradigm"];
 
 const COMBINING_MARK_START_RE = /^\p{Mn}/u;
 const HEBREW_NIQQUD_RE = /[\u0591-\u05C7]/u;
+const UNPARSED_GENDER_BRACE_RE = /\{[mfnc]:/u;
 
 function hasHomographNarrowing(predicate: GuidePredicate | undefined): boolean {
 	if (!predicate) return false;
@@ -113,6 +114,11 @@ function checkTokenSafety(
 	issues: string[],
 ): void {
 	for (const token of tokens) {
+		if (UNPARSED_GENDER_BRACE_RE.test(token.text)) {
+			issues.push(
+				`${contextLabel}: unparsed gender highlight brace in token "${token.text}"`,
+			);
+		}
 		if (NO_SEGMENT_LANGUAGES.has(language)) {
 			if (token.segments && token.segments.length > 0) {
 				issues.push(

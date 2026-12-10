@@ -15,6 +15,22 @@
 	--guide-effect-ink: oklch(84% 0.11 154);
 	--guide-contrast-bg: oklch(74% 0.13 22 / 0.18);
 	--guide-contrast-ink: oklch(83% 0.092 22);
+	--guide-masc-bg: color-mix(
+		in oklab,
+		var(--gender-masculine) 16%,
+		transparent
+	);
+	--guide-masc-ink: var(--gender-masculine);
+	--guide-fem-bg: color-mix(
+		in oklab,
+		var(--gender-feminine) 16%,
+		transparent
+	);
+	--guide-fem-ink: var(--gender-feminine);
+	--guide-neut-bg: color-mix(in oklab, var(--gender-neuter) 16%, transparent);
+	--guide-neut-ink: var(--gender-neuter);
+	--guide-comm-bg: color-mix(in oklab, var(--gender-common) 16%, transparent);
+	--guide-comm-ink: var(--gender-common);
 	--cell-baseline-ink: var(--ink-muted);
 	--cell-changed-bg: oklch(76% 0.115 154 / 0.16);
 	--cell-changed-ink: oklch(86% 0.105 154);
@@ -29,6 +45,22 @@
 	--guide-effect-ink: oklch(84% 0.105 154);
 	--guide-contrast-bg: oklch(73% 0.135 24 / 0.19);
 	--guide-contrast-ink: oklch(83% 0.092 24);
+	--guide-masc-bg: color-mix(
+		in oklab,
+		var(--gender-masculine) 17%,
+		transparent
+	);
+	--guide-masc-ink: var(--gender-masculine);
+	--guide-fem-bg: color-mix(
+		in oklab,
+		var(--gender-feminine) 17%,
+		transparent
+	);
+	--guide-fem-ink: var(--gender-feminine);
+	--guide-neut-bg: color-mix(in oklab, var(--gender-neuter) 17%, transparent);
+	--guide-neut-ink: var(--gender-neuter);
+	--guide-comm-bg: color-mix(in oklab, var(--gender-common) 17%, transparent);
+	--guide-comm-ink: var(--gender-common);
 	--cell-baseline-ink: var(--ink-muted);
 	--cell-changed-bg: oklch(76% 0.11 154 / 0.17);
 	--cell-changed-ink: oklch(86% 0.105 154);
@@ -44,6 +76,22 @@
 	--guide-effect-ink: oklch(37% 0.09 154);
 	--guide-contrast-bg: oklch(93% 0.034 22 / 0.72);
 	--guide-contrast-ink: oklch(42% 0.145 22);
+	--guide-masc-bg: color-mix(
+		in oklab,
+		var(--gender-masculine) 13%,
+		transparent
+	);
+	--guide-masc-ink: var(--gender-masculine);
+	--guide-fem-bg: color-mix(
+		in oklab,
+		var(--gender-feminine) 13%,
+		transparent
+	);
+	--guide-fem-ink: var(--gender-feminine);
+	--guide-neut-bg: color-mix(in oklab, var(--gender-neuter) 13%, transparent);
+	--guide-neut-ink: var(--gender-neuter);
+	--guide-comm-bg: color-mix(in oklab, var(--gender-common) 13%, transparent);
+	--guide-comm-ink: var(--gender-common);
 	--cell-baseline-ink: var(--ink-muted);
 	--cell-changed-bg: oklch(93% 0.055 155 / 0.65);
 	--cell-changed-ink: oklch(35% 0.085 154);
@@ -58,6 +106,22 @@
 	--guide-effect-ink: oklch(36% 0.092 152);
 	--guide-contrast-bg: oklch(89% 0.054 24 / 0.54);
 	--guide-contrast-ink: oklch(41% 0.14 24);
+	--guide-masc-bg: color-mix(
+		in oklab,
+		var(--gender-masculine) 14%,
+		transparent
+	);
+	--guide-masc-ink: var(--gender-masculine);
+	--guide-fem-bg: color-mix(
+		in oklab,
+		var(--gender-feminine) 14%,
+		transparent
+	);
+	--guide-fem-ink: var(--gender-feminine);
+	--guide-neut-bg: color-mix(in oklab, var(--gender-neuter) 14%, transparent);
+	--guide-neut-ink: var(--gender-neuter);
+	--guide-comm-bg: color-mix(in oklab, var(--gender-common) 14%, transparent);
+	--guide-comm-ink: var(--gender-common);
 	--cell-baseline-ink: var(--ink-muted);
 	--cell-changed-bg: oklch(89% 0.06 154 / 0.5);
 	--cell-changed-ink: oklch(34% 0.086 152);

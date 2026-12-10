@@ -25,6 +25,7 @@ import {
 const STYLES_CSS = [
 	readFileSync(resolve(import.meta.dir, "../src/styles.css"), "utf8"),
 	readFileSync(resolve(import.meta.dir, "../src/themes.css"), "utf8"),
+	readFileSync(resolve(import.meta.dir, "../src/guide-themes.css"), "utf8"),
 	readFileSync(resolve(import.meta.dir, "../src/note-morph.css"), "utf8"),
 	readFileSync(resolve(import.meta.dir, "../src/note-title.css"), "utf8"),
 ].join("\n");
@@ -255,6 +256,15 @@ describe("Tailwind v4 cascade-layer hygiene and tokens", () => {
 		);
 		expect(STYLES_CSS).toContain("--note-resting-link:");
 		expect(STYLES_CSS).toContain("-webkit-line-clamp: 2;");
+		expect(STYLES_CSS).toContain("-webkit-line-clamp: 3;");
+		expect(STYLES_CSS).toContain("--guide-masc-bg:");
+		expect(STYLES_CSS).toContain("--guide-fem-bg:");
+		expect(STYLES_CSS).toContain("--guide-neut-bg:");
+		expect(STYLES_CSS).toContain("--guide-comm-bg:");
+		expect(STYLES_CSS).toContain("--color-guide-masc-ink:");
+		expect(STYLES_CSS).toContain("--color-guide-fem-ink:");
+		expect(STYLES_CSS).toContain("--color-guide-neut-ink:");
+		expect(STYLES_CSS).toContain("--color-guide-comm-ink:");
 		expect(STYLES_CSS).not.toContain("max-height: 1lh;");
 		expect(STYLES_CSS).toContain('content: "·" / "";');
 		expect(STYLES_CSS).toContain("--container-note: 43rem;");

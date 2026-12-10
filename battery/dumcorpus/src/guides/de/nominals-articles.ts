@@ -52,9 +52,9 @@ export const germanNominalArticleGuides: readonly AuthoredGuide<"de">[] = [
 						caption:
 							"The 3 bare 'ein∅' slots (all other 13 match der/die/das)",
 						columns: [
-							{ label: "M", shortHeader: "M" },
-							{ label: "F", shortHeader: "F" },
-							{ label: "N", shortHeader: "N" },
+							{ label: "M", shortHeader: "M", tone: "masculine" },
+							{ label: "F", shortHeader: "F", tone: "feminine" },
+							{ label: "N", shortHeader: "N", tone: "neuter" },
 							{ label: "Pl (kein)", shortHeader: "Pl" },
 						],
 						rows: [
@@ -185,9 +185,9 @@ export const germanNominalArticleGuides: readonly AuthoredGuide<"de">[] = [
 						caption:
 							"3 пустые клетки 'ein∅' (остальные 13 повторяют der/die/das)",
 						columns: [
-							{ label: "М", shortHeader: "М" },
-							{ label: "Ж", shortHeader: "Ж" },
-							{ label: "Ср", shortHeader: "Ср" },
+							{ label: "М", shortHeader: "М", tone: "masculine" },
+							{ label: "Ж", shortHeader: "Ж", tone: "feminine" },
+							{ label: "Ср", shortHeader: "Ср", tone: "neuter" },
 							{ label: "Мн (kein)", shortHeader: "Мн" },
 						],
 						rows: [

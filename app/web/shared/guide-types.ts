@@ -17,7 +17,14 @@ export type GuidePriority = "High" | "Normal" | "Low" | "Suppress";
 type GuideNoteScope = "Reading" | "Surface" | "Attestation" | "Lemma";
 
 /** Semantic highlight role inside a static GuideExample or ReferenceTable. */
-export type HighlightRole = "trigger" | "effect" | "contrast";
+export type HighlightRole =
+	| "trigger"
+	| "effect"
+	| "contrast"
+	| "masculine"
+	| "feminine"
+	| "neuter"
+	| "common";
 
 /** Role of a guide node inside the Grammar Reference Graph (ADR 0060). */
 type GuideTaxonomyRole = "category" | "group" | "feature";
@@ -87,7 +94,15 @@ export type GuideExample = {
 	readonly contrast?: Omit<GuideExample, "contrast">;
 };
 
-type ReferenceTableColumnTone = "neutral" | "trigger" | "effect" | "contrast";
+type ReferenceTableColumnTone =
+	| "neutral"
+	| "trigger"
+	| "effect"
+	| "contrast"
+	| "masculine"
+	| "feminine"
+	| "neuter"
+	| "common";
 
 type ReferenceTableColumn = {
 	readonly label: string;
@@ -101,7 +116,15 @@ type ReferenceTableGroupHeader = {
 	readonly colSpan: number;
 };
 
-type ReferenceTableCellEmphasis = "baseline" | "changed" | "accent" | "note";
+type ReferenceTableCellEmphasis =
+	| "baseline"
+	| "changed"
+	| "accent"
+	| "note"
+	| "masculine"
+	| "feminine"
+	| "neuter"
+	| "common";
 
 export type ReferenceTableCell = {
 	readonly text?: string;
@@ -118,6 +141,7 @@ export type ReferenceTableCell = {
 type ReferenceTableRow = {
 	readonly label?: string;
 	readonly sublabel?: string;
+	readonly tone?: ReferenceTableColumnTone;
 	readonly rowGroup?: string;
 	readonly targetGuideId?: string;
 	readonly cells: readonly ReferenceTableCell[];
