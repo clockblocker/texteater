@@ -37,6 +37,7 @@ export const germanTenseCompoundGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Spoken Past (Perfekt: haben / sein + Partizip II)",
+				chipLabel: "Spoken past",
 				oneLiner:
 					"Everyday spoken past ('Ich habe gesehen / bin gegangen') — auxiliary in Pos 2, Partizip II at the very end.",
 				beats: [
@@ -138,6 +139,7 @@ export const germanTenseCompoundGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Разговорное прошедшее (Perfekt)",
+				chipLabel: "Разговорное прошедшее",
 				oneLiner:
 					"Главное прошедшее в устной речи: haben или sein на 2-м месте, Partizip II — в самом конце фразы.",
 				beats: [
@@ -265,6 +267,7 @@ export const germanTenseCompoundGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Past Perfect (Plusquamperfekt)",
+				chipLabel: "Past perfect",
 				oneLiner:
 					"Past-before-past ('hatte / war' + Partizip II) — marks what had already happened before another past event.",
 				beats: [
@@ -282,6 +285,7 @@ export const germanTenseCompoundGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Предпрошедшее время (Plusquamperfekt)",
+				chipLabel: "Предпрошедшее время",
 				oneLiner:
 					"Действие раньше другого прошлого: hatte / war на 2-м месте + Partizip II в конце (часто после nachdem).",
 				beats: [
@@ -326,6 +330,7 @@ export const germanTenseCompoundGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Future & Supposition (Futur I: werden + Infinitiv)",
+				chipLabel: "Future tense",
 				oneLiner:
 					"'werden' + infinitive expresses promises, forecasts, and present guesses ('Er wird wohl krank sein' = probably is).",
 				beats: [
@@ -348,6 +353,7 @@ export const germanTenseCompoundGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Будущее и предположение (Futur I)",
+				chipLabel: "Будущее время",
 				oneLiner:
 					"werden + инфинитив выражает прогнозы, обещания и догадки о настоящем (Er wird wohl krank sein = «наверное, болен»).",
 				beats: [

@@ -32,6 +32,7 @@ export const germanNominalArticleGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Articles & Determiners (der- vs ein-words)",
+				chipLabel: "Articles & determiners",
 				oneLiner:
 					"'dieser, jeder, welcher' mirror 'der/die/das' everywhere; 'ein, kein, mein' drop their ending in exactly 3 slots.",
 				beats: [
@@ -164,6 +165,7 @@ export const germanNominalArticleGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Артикли и детерминативы (der- и ein-слова)",
+				chipLabel: "Артикли и детерминативы",
 				oneLiner:
 					"dieser, jeder, welcher повторяют der/die/das везде; ein, kein, mein теряют окончание ровно в 3 клетках таблицы.",
 				beats: [

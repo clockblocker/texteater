@@ -242,6 +242,7 @@ export const germanIdiomsAndReflexiveGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Reflexive verbs & mich/mir",
+				chipLabel: "Reflexive verbs",
 				oneLiner:
 					"Reflexive verbs glue 'sich' to the verb — watch 'mich/dich' flip to Dative 'mir/dir' beside another object.",
 				beats: [
@@ -277,6 +278,7 @@ export const germanIdiomsAndReflexiveGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Возвратные глаголы и выбор mich/mir",
+				chipLabel: "Возвратные глаголы",
 				oneLiner:
 					"Возвратное sich меняется по лицам (mich/dich/uns/euch) и переходит в Dativ (mir/dir) при втором объекте.",
 				beats: [

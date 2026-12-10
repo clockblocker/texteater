@@ -32,6 +32,7 @@ export const germanVerbsStructureGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Separable Verbs (Trennbare Verben)",
+				chipLabel: "Separable verbs",
 				oneLiner:
 					"Stressed prefixes ('auf-, an-, ein-, mit-, vor-, zurück-') detach and jump to the very end of a main clause.",
 				beats: [
@@ -142,6 +143,7 @@ export const germanVerbsStructureGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Отделяемые приставки (Trennbare Verben)",
+				chipLabel: "Отделяемые приставки",
 				oneLiner:
 					"Ударная приставка (an-, auf-, ein-, mit-, zurück-) отрывается и уходит в самый конец главного предложения.",
 				beats: [
@@ -284,6 +286,7 @@ export const germanVerbsStructureGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Strong & Stem-Changing Verbs (Starke Verben)",
+				chipLabel: "Strong verbs",
 				oneLiner:
 					"~170 core verbs shift their stem vowel in Präteritum & Partizip II ('-en') — and many shift 'du/er' in the present too.",
 				beats: [
@@ -401,6 +404,7 @@ export const germanVerbsStructureGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Сильные глаголы (Starke Verben)",
+				chipLabel: "Сильные глаголы",
 				oneLiner:
 					"Около 170 базовых глаголов меняют корневую гласную в Präteritum и Partizip II (-en), а часть — и в du/er в Präsens.",
 				beats: [

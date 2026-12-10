@@ -216,6 +216,8 @@ type GuideBeat = {
 /** Localized copy of a Guide in one Explanation Language (authored form). */
 type AuthoredLocalizedGuideCopy = {
 	readonly title: string;
+	/** Concise localized Sentence-case label for Note concept chips (<= 24 chars). */
+	readonly chipLabel?: string;
 	readonly oneLiner: string;
 	readonly beats: readonly GuideBeat[];
 	readonly tables?: readonly AuthorReferenceTable[];
@@ -226,6 +228,8 @@ type AuthoredLocalizedGuideCopy = {
 /** Localized copy of a Guide after build-time example & table DSL compilation. */
 export type CompiledLocalizedGuideCopy = {
 	readonly title: string;
+	/** Concise localized Sentence-case label for Note concept chips (<= 24 chars). */
+	readonly chipLabel?: string;
 	readonly oneLiner: string;
 	readonly beats: readonly GuideBeat[];
 	readonly tables?: readonly ReferenceTable[];

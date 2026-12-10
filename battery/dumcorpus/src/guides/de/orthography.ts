@@ -41,6 +41,7 @@ export const germanOrthographyGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Preposition + article fusions (im, am, zum, ins)",
+				chipLabel: "Prep + article",
 				oneLiner:
 					"'im, am, zum, ins, beim, vom' fuse preposition + article — standard default unless stressing 'that exact' one.",
 				beats: [
@@ -72,6 +73,7 @@ export const germanOrthographyGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Слияния предлога и артикля (im, am, zum, ins)",
+				chipLabel: "Предлог + артикль",
 				oneLiner:
 					"im, am, zum, zur, ins, beim, vom — слияние предлога с артиклем; норма по умолчанию, если нет акцента «именно тот».",
 				beats: [
@@ -137,6 +139,7 @@ export const germanOrthographyGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Colloquial verb + du fusions (haste, willste)",
+				chipLabel: "Verb + du fusions",
 				oneLiner:
 					"Colloquial 'haste, willste, weißte' weld verb + inverted 'du' into one word — peel off '-e' to recover '-st du'.",
 				beats: [
@@ -172,6 +175,7 @@ export const germanOrthographyGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Разговорные слияния с du (haste, willste)",
+				chipLabel: "Слияния с du",
 				oneLiner:
 					"Разговорные haste, willste, weißte — слияние глагола с инвертированным du (hast du, willst du, weißt du).",
 				beats: [
@@ -242,6 +246,7 @@ export const germanOrthographyGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Pre-1996 'ß' vs modern 'ss' (daß → dass)",
+				chipLabel: "Pre-1996 ß / ss",
 				oneLiner:
 					"Pre-1996 texts spell 'daß, muß, Fluß' with 'ß'; modern German uses 'ss' after short vowels and 'ß' after long ones.",
 				beats: [
@@ -273,6 +278,7 @@ export const germanOrthographyGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Старое ß против современного ss (daß → dass)",
+				chipLabel: "Старое ß / ss",
 				oneLiner:
 					"До реформы 1996 года писали daß, muß, Fluß; сегодня после краткого гласного всегда ss, а ß — только после долгого.",
 				beats: [

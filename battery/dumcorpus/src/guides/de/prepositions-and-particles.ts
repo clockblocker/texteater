@@ -47,6 +47,7 @@ export const germanPrepositionsAndParticlesGuides: readonly AuthoredGuide<"de">[
 			copy: {
 				en: {
 					title: "Two-way prepositions (Wo? vs Wohin?)",
+					chipLabel: "Two-way prepositions",
 					oneLiner:
 						"Nine spatial prepositions take Dative for location ('Wo?') and Accusative for direction ('Wohin?').",
 					beats: [
@@ -86,6 +87,7 @@ export const germanPrepositionsAndParticlesGuides: readonly AuthoredGuide<"de">[
 				},
 				ru: {
 					title: "Предлоги двойного управления (Wo? / Wohin?)",
+					chipLabel: "Двойное управление",
 					oneLiner:
 						"Девять пространственных предлогов требуют Dativ на вопрос «где?» (Wo?) и Akkusativ на вопрос «куда?» (Wohin?).",
 					beats: [

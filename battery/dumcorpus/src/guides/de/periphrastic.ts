@@ -54,6 +54,7 @@ export const germanPeriphrasticGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "haben / sein + zu + infinitive",
+				chipLabel: "haben / sein + zu",
 				oneLiner:
 					"'haben + zu' = active 'have to'; 'sein + zu' = passive 'must / can be done'.",
 				beats: [
@@ -85,6 +86,7 @@ export const germanPeriphrasticGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "haben / sein + zu + инфинитив",
+				chipLabel: "haben / sein + zu",
 				oneLiner:
 					"haben + zu + инфинитив — активное «должен сделать»; sein + zu + инфинитив — пассивное «нужно / можно сделать».",
 				beats: [
@@ -156,6 +158,7 @@ export const germanPeriphrasticGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "sein + am + Infinitiv (spoken progressive)",
+				chipLabel: "sein + am progressive",
 				oneLiner:
 					"'sein + am' + capitalized infinitive is spoken German's '-ing' progressive for actions happening right now.",
 				beats: [
@@ -184,6 +187,7 @@ export const germanPeriphrasticGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "sein + am + инфинитив («в процессе»)",
+				chipLabel: "sein + am (в процессе)",
 				oneLiner:
 					"sein + am + инфинитив с заглавной — разговорная форма для действия прямо сейчас («в процессе»).",
 				beats: [
@@ -254,6 +258,7 @@ export const germanPeriphrasticGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Ersatzinfinitiv (double infinitive in Perfekt)",
+				chipLabel: "Double infinitive",
 				oneLiner:
 					"In Perfekt with another verb, modals and 'lassen' stay infinitives ('machen können') instead of taking 'ge-'.",
 				beats: [
@@ -291,6 +296,7 @@ export const germanPeriphrasticGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Ersatzinfinitiv — двойной инфинитив в Perfekt",
+				chipLabel: "Двойной инфинитив",
 				oneLiner:
 					"В Perfekt с другим глаголом модальные и lassen остаются инфинитивом (machen können), а не формой на ge-.",
 				beats: [

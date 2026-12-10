@@ -37,6 +37,7 @@ export const germanCaseGuidesDatGen: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Dative (Dativ)",
+				chipLabel: "Dative",
 				oneLiner:
 					"Recipient, static location ('Wo?'), and a core block of prepositions — remember 'm-r-m-n' plus plural noun '-n'.",
 				beats: [
@@ -149,6 +150,7 @@ export const germanCaseGuidesDatGen: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Дательный падеж (Dativ)",
+				chipLabel: "Дательный",
 				oneLiner:
 					"Адресат, место (Wo?) и блок базовых предлогов: формула m-r-m-n плюс окончание -n у существительного во мн. ч.",
 				beats: [
@@ -293,6 +295,7 @@ export const germanCaseGuidesDatGen: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Genitive (Genitiv)",
+				chipLabel: "Genitive",
 				oneLiner:
 					"Possession ('of the') and written prepositions ('wegen, trotz, während') — Masc/Neut take 'des' + noun '-(e)s'.",
 				beats: [
@@ -400,6 +403,7 @@ export const germanCaseGuidesDatGen: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Родительный падеж (Genitiv)",
+				chipLabel: "Родительный",
 				oneLiner:
 					"Принадлежность и книжные предлоги (wegen, trotz, während): в м. и ср. роде des + -(e)s у существительного.",
 				beats: [

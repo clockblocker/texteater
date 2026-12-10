@@ -36,6 +36,7 @@ export const germanAdjectiveDeclensionGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Adjective Endings (Adjektivdeklination)",
+				chipLabel: "Adjective endings",
 				oneLiner:
 					"Default ending is '-en'; the adjective carries a gender signal only when no article before it already shows one.",
 				beats: [
@@ -300,6 +301,7 @@ export const germanAdjectiveDeclensionGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Склонение прилагательных (Adjektivdeklination)",
+				chipLabel: "Склонение прилагательных",
 				oneLiner:
 					"Окончание по умолчанию — -en; родовой сигнал прилагательное берёт лишь там, где его не показал артикль.",
 				beats: [

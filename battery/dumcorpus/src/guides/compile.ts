@@ -64,6 +64,9 @@ export function compileAuthoredGuide<L extends string>(
 			if (!localized) return [];
 			const compiled: CompiledLocalizedGuideCopy = {
 				title: localized.title,
+				...(localized.chipLabel !== undefined
+					? { chipLabel: localized.chipLabel }
+					: {}),
 				oneLiner: localized.oneLiner,
 				beats: localized.beats,
 				...(localized.tables !== undefined

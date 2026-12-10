@@ -8,6 +8,7 @@ import {
 import { authoredGuides, guidesForLanguage } from "../src/guides/registry.js";
 import {
 	checkRussianTokens,
+	MAX_GUIDE_CHIP_LABEL_LENGTH,
 	MAX_GUIDE_ONE_LINER_LENGTH,
 	MAX_REFERENCE_TABLE_COLUMNS,
 	MAX_USAGE_TIP_LENGTH,
@@ -70,6 +71,16 @@ describe("Authored Guides catalog & CI gates (ADR 0058 + ADR 0060)", () => {
 			const hasAnchors = guide.anchors.length > 0;
 			assertLocalizedCopy(hasAnchors, guide.copy.en);
 			assertLocalizedCopy(hasAnchors, guide.copy.ru);
+			if (guide.taxonomy?.role === "feature") {
+				for (const locale of ["en", "ru"] as const) {
+					const chipLabel = guide.copy[locale]?.chipLabel;
+					expect(chipLabel).toBeDefined();
+					expect(chipLabel?.length ?? 0).toBeGreaterThan(0);
+					expect(chipLabel?.length ?? 0).toBeLessThanOrEqual(
+						MAX_GUIDE_CHIP_LABEL_LENGTH,
+					);
+				}
+			}
 		}
 	});
 
@@ -298,6 +309,7 @@ describe("validateGuideCatalog negative gates (ADR 0058 + ADR 0060)", () => {
 			copy: {
 				en: {
 					title: "A",
+					chipLabel: "This chip label exceeds twenty-four chars",
 					oneLiner: "A",
 					beats: [{ heading: "H", body: "B" }],
 					tables: [
@@ -373,5 +385,7 @@ describe("validateGuideCatalog negative gates (ADR 0058 + ADR 0060)", () => {
 		expect(joined).toContain("ReferenceTable must have 1..5 columns");
 		expect(joined).toContain("cell colSpan sum 1 does not match 6 columns");
 		expect(joined).toContain("retired canoo.net domain");
+		expect(joined).toContain("chipLabel length");
+		expect(joined).toContain("feature guide requires localized chipLabel");
 	});
 });

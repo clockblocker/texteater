@@ -30,6 +30,7 @@ export const germanSyntaxGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "da- & wo- Compounds (damit, darauf, worüber)",
+				chipLabel: "da- / wo- compounds",
 				oneLiner:
 					"For things & clauses, fuse 'da(r)- / wo(r)-' + prep ('damit, worauf'); for people keep prep + pronoun ('mit ihm').",
 				beats: [
@@ -51,6 +52,7 @@ export const germanSyntaxGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Местоименные наречия (da-/wo- + предлог)",
+				chipLabel: "da- и wo- наречия",
 				oneLiner:
 					"Для вещей и фраз сливают da(r)- / wo(r)- + предлог (damit, worauf); для людей — предлог + местоимение (mit ihm).",
 				beats: [
@@ -124,6 +126,7 @@ export const germanSyntaxGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Clausal Correlates (es / da- + dass / zu)",
+				chipLabel: "Clausal correlates",
 				oneLiner:
 					"'es' or 'da(r)-' holds a verb's slot in the main clause while a 'dass' / 'ob' / 'zu' clause waits after the comma.",
 				beats: [
@@ -243,6 +246,7 @@ export const germanSyntaxGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Корреляты (es / da- перед dass / zu)",
+				chipLabel: "Корреляты (es / da-)",
 				oneLiner:
 					"Слова 'es' и 'da(r)-' держат место дополнения или предлога в главном предложении, пока придаточное ждёт за запятой.",
 				beats: [
@@ -397,6 +401,7 @@ export const germanSyntaxGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Word Order (V2, Inversion & Verb-Final)",
+				chipLabel: "Word order",
 				oneLiner:
 					"Main clauses lock the conjugated verb in Position 2; subordinate clauses ('weil, dass, obwohl') kick it to the end.",
 				beats: [
@@ -419,6 +424,7 @@ export const germanSyntaxGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Порядок слов (V2, инверсия и рамка)",
+				chipLabel: "Порядок слов",
 				oneLiner:
 					"В главном предложении спрягаемый глагол строго на 2-м месте (V2); после weil, dass, obwohl он уходит в самый конец.",
 				beats: [

@@ -25,6 +25,7 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Statal Passive (sein + Partizip II)",
+				chipLabel: "Statal passive",
 				oneLiner:
 					"'sein' + Partizip II describes the resulting state after an action is already finished ('Die Tür ist geöffnet').",
 				beats: [
@@ -46,6 +47,7 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Пассив состояния (sein + Partizip II)",
+				chipLabel: "Пассив состояния",
 				oneLiner:
 					"sein + Partizip II описывает готовый результат действия («окно закрыто», «магазин открыт»), а не сам процесс.",
 				beats: [
@@ -99,6 +101,7 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Participles (Partizip I & II)",
+				chipLabel: "Participles",
 				oneLiner:
 					"Partizip I (infinitive + '-d') = active/ongoing ('spielende Kinder'); Partizip II = completed/passive ('geöffnete Tür').",
 				beats: [
@@ -178,6 +181,7 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Причастия (Partizip I и Partizip II)",
+				chipLabel: "Причастия",
 				oneLiner:
 					"Partizip I (инфинитив + -d) — активное в процессе («играющий»); Partizip II — завершённое или пассивное («прочитанный»).",
 				beats: [
@@ -282,6 +286,7 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "zu + Infinitive (Infinitivsätze)",
+				chipLabel: "zu + infinitive",
 				oneLiner:
 					"Most verbs link a second verb with 'zu' ('versuchen, zu helfen') — modals, 'lassen', and motion verbs drop 'zu'.",
 				beats: [
@@ -304,6 +309,7 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Инфинитив с частицей zu (zu-Infinitiv)",
+				chipLabel: "Инфинитив с zu",
 				oneLiner:
 					"Второй глагол обычно связывается через zu в конце фразы; без zu обходятся модальные, lassen, gehen, hören, sehen.",
 				beats: [

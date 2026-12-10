@@ -33,6 +33,7 @@ export const germanTenseCoreGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Present Tense (Präsens)",
+				chipLabel: "Present tense",
 				oneLiner:
 					"Covers ongoing actions, habits, general truths, AND scheduled future ('Morgen fahre ich nach Berlin').",
 				beats: [
@@ -54,6 +55,7 @@ export const germanTenseCoreGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Настоящее время (Präsens)",
+				chipLabel: "Настоящее время",
 				oneLiner:
 					"Описывает действие сейчас, привычки и запланированное будущее (Morgen fahre ich nach Berlin).",
 				beats: [
@@ -107,6 +109,7 @@ export const germanTenseCoreGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Simple Past (Präteritum)",
+				chipLabel: "Simple past",
 				oneLiner:
 					"The written narrative past ('ging, sagte') — used in speech mainly for 'war, hatte', modals, and 'es gab'.",
 				beats: [
@@ -214,6 +217,7 @@ export const germanTenseCoreGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Простое прошедшее (Präteritum)",
+				chipLabel: "Простое прошедшее",
 				oneLiner:
 					"Прошедшее время рассказов и прессы (ging, sagte); в устной речи постоянно держится у war, hatte, es gab и модальных.",
 				beats: [

@@ -32,6 +32,7 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Noun Gender (der / die / das)",
+				chipLabel: "Noun gender",
 				oneLiner:
 					"Learn every noun with its article — suffixes and the LAST element of compounds predict gender most of the time.",
 				beats: [
@@ -120,6 +121,7 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Род существительных (der / die / das)",
+				chipLabel: "Род существительных",
 				oneLiner:
 					"Учите существительное сразу с артиклем: род почти безошибочно предсказывают суффиксы и последнее слово композита.",
 				beats: [
@@ -235,6 +237,7 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "Noun Plurals (Plural)",
+				chipLabel: "Noun plurals",
 				oneLiner:
 					"All genders share one plural article ('die') — nouns form plurals via five patterns, heavily tied to gender.",
 				beats: [
@@ -358,6 +361,7 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "Множественное число (Plural)",
+				chipLabel: "Множественное число",
 				oneLiner:
 					"Во множественном числе род исчезает (общий артикль die), а само существительное выбирает одну из пяти моделей.",
 				beats: [

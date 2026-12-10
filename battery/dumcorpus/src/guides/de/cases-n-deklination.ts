@@ -34,6 +34,7 @@ export const germanWeakNounGuides: readonly AuthoredGuide<"de">[] = [
 		copy: {
 			en: {
 				title: "n-Deklination (weak masculine nouns)",
+				chipLabel: "Weak masculine (n)",
 				oneLiner:
 					"A small club of masculine nouns ('Mensch, Student, Kollege') add '-(e)n' in EVERY singular case except Nominative.",
 				beats: [
@@ -151,6 +152,7 @@ export const germanWeakNounGuides: readonly AuthoredGuide<"de">[] = [
 			},
 			ru: {
 				title: "n-Deklination (слабое склонение мужского рода)",
+				chipLabel: "Слабое склонение",
 				oneLiner:
 					"Часть существительных м. р. (Mensch, Student, Kollege) получает -(e)n во всех падежах ед. ч., кроме Nominativ.",
 				beats: [
