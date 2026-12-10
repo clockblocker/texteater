@@ -3,8 +3,8 @@ import type * as React from "react";
 import { cn } from "../utils";
 
 const ICON_CLASS =
-	"col-start-1 row-start-1 transition-[opacity,scale,filter] duration-300 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
-const HIDDEN_CLASS = "scale-25 opacity-0 blur-[4px]";
+	"col-start-1 row-start-1 transition-[opacity,scale,filter] duration-180 ease-out";
+const HIDDEN_CLASS = "scale-75 opacity-0 blur-[2px]";
 
 /**
  * One icon slot that holds two icons stacked in the same cell and cross-fades

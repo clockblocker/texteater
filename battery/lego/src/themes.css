@@ -14,14 +14,12 @@
 :root {
 	color-scheme: dark;
 
-	/* Reader typography defaults & calm motion curves. */
+	/* Reader typography defaults. */
 	--reader-font-family: var(--font-serif);
 	--reader-font-size: 1.1875rem;
 	--reader-line-height: 1.72;
 	--reader-measure: 38rem;
 	--reader-tracking: 0em;
-	--ease-calm: cubic-bezier(0.23, 1, 0.32, 1);
-	--ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 	--radius: 0.75rem;
 
 	/* Surfaces (Things 3 cool slate charcoal, hue ~240° low chroma). */
@@ -45,7 +43,6 @@
 	--hl-bg-hover: oklch(86% 0.12 85 / 0.22);
 	--hl-bg-active: oklch(86% 0.12 85 / 0.28);
 	--hl-accent-edge: oklch(82% 0.13 82 / 0.65);
-	--word-selected-bg: color-mix(in oklab, currentColor 11%, transparent);
 
 	/* Ink scale (WCAG AA >= 4.5:1 verified on --paper and --paper-elevated). */
 	--ink: oklch(93.4% 0.007 245);
@@ -175,7 +172,6 @@
 	--hl-bg-hover: oklch(86% 0.13 84 / 0.24);
 	--hl-bg-active: oklch(86% 0.13 84 / 0.3);
 	--hl-accent-edge: oklch(82% 0.14 82 / 0.7);
-	--word-selected-bg: color-mix(in oklab, currentColor 11%, transparent);
 
 	/* Warm parchment inks. */
 	--ink: oklch(90.8% 0.01 82);
@@ -299,7 +295,6 @@
 	--hl-bg-hover: oklch(91% 0.115 88 / 0.54);
 	--hl-bg-active: oklch(90% 0.125 87 / 0.66);
 	--hl-accent-edge: oklch(74% 0.145 78 / 0.85);
-	--word-selected-bg: color-mix(in oklab, currentColor 9%, transparent);
 
 	/* Crisp slate inks (WCAG AA >= 4.5:1 verified on --paper and --paper-elevated). */
 	--ink: oklch(24.2% 0.012 248);
@@ -423,7 +418,6 @@
 	--hl-bg-hover: oklch(88% 0.135 84 / 0.58);
 	--hl-bg-active: oklch(87% 0.145 83 / 0.72);
 	--hl-accent-edge: oklch(68% 0.14 75 / 0.85);
-	--word-selected-bg: color-mix(in oklab, currentColor 9%, transparent);
 
 	/* Archival sepia inks. */
 	--ink: oklch(26.8% 0.018 72);

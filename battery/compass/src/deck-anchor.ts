@@ -9,126 +9,15 @@
  * when neither side fits on a tight screen.
  */
 
-import {
-	BAR_REM,
-	cardWidthIn,
-	DECK_TOP_REM,
-	HEADER_REM,
-	PILE_HEIGHT_REM,
-	type WritingDirection,
-} from "./geometry";
-import {
-	cssVar,
-	deckVarNames,
-	greatest,
-	inRem,
-	type Length,
-	least,
-	minus,
-	type Placement,
-	paneWidth,
-	plus,
-	times,
-} from "./placement";
+import { type DeckSide, HARD_MIN_FRONT_CARD_REM } from "./deck-anchor-css";
+import { cardWidthIn, HEADER_REM, PILE_HEIGHT_REM } from "./deck-metrics";
 
-/**
- * Optional contextual anchoring parameters for a Deck's column.
- * When `deckId` is supplied, the column reads per-Deck CSS custom properties
- * (`--deck-inline-<id>`, `--deck-top-<id>`, `--deck-pile-<id>`) clamped strictly
- * inside the Pane's CSS anchor box, falling back cleanly to the classic
- * centered resting column (`topRem` / `PILE_HEIGHT_REM`) whenever unset.
- */
-export type DeckPlacementOptions = {
-	readonly topRem?: number;
-	readonly deckId?: string;
-	/** Evaluated px values of the Deck's CSS custom properties for JS geometry queries. */
-	readonly vars?: Readonly<Record<string, number>>;
-	/** Card count used to compute the count-aware minimum pile floor in CSS. */
-	readonly count?: number;
-	/** Top bar inset in rem (defaults to `BAR_REM`; smaller inside Covers). */
-	readonly barRem?: number;
-	/** Pane writing direction when reading px coordinates via `deckColumnIn` / `returnBandIn`. */
-	readonly direction?: WritingDirection;
-};
-
-export function normalizeDeckPlacement(
-	topOrOptions: number | DeckPlacementOptions | undefined,
-): DeckPlacementOptions {
-	if (typeof topOrOptions === "number") return { topRem: topOrOptions };
-	return topOrOptions ?? {};
-}
-
-/** Pure CSS placement for a contextual Deck backed by per-`deckId` custom properties. */
-export function contextualDeckColumn({
-	deckId,
-	width,
-	room,
-	centeredInline,
-	openScale,
-	topRem = DECK_TOP_REM,
-	count = 1,
-	barRem = BAR_REM,
-}: {
-	readonly deckId: string;
-	readonly width: Length;
-	readonly room: Length;
-	readonly centeredInline: Length;
-	readonly openScale: number;
-	readonly topRem?: number;
-	readonly count?: number;
-	readonly barRem?: number;
-}): Placement {
-	const names = deckVarNames(deckId);
-	const edgePad = least(
-		inRem(1),
-		times(0.5, greatest(inRem(0), minus(paneWidth, width))),
-	);
-	const desiredInline = cssVar(names.inlineStart, centeredInline);
-	const inlineStart = greatest(
-		edgePad,
-		least(desiredInline, minus(paneWidth, plus(width, edgePad))),
-	);
-	const highest = inRem(Math.min(topRem, barRem));
-	const desiredTop = cssVar(names.top, inRem(topRem));
-	const desiredPile = cssVar(names.pile, inRem(PILE_HEIGHT_REM));
-	const tails = inRem((Math.max(1, count) - 1) * HEADER_REM);
-	const scale = Math.max(1, openScale);
-	const invScale = Math.round((1 / scale) * 1e6) / 1e6;
-	const minPile = inRem(
-		Math.min(
-			PILE_HEIGHT_REM,
-			(Math.max(1, count) - 1) * HEADER_REM + HARD_MIN_FRONT_CARD_REM,
-		),
-	);
-	const fitFromTop = plus(
-		tails,
-		times(
-			invScale,
-			greatest(inRem(0), minus(minus(room, desiredTop), tails)),
-		),
-	);
-	const fitFromHighest = plus(
-		tails,
-		times(invScale, greatest(inRem(0), minus(minus(room, highest), tails))),
-	);
-	const height = greatest(
-		inRem(0),
-		least(desiredPile, greatest(minPile, fitFromTop), fitFromHighest),
-	);
-	const visualHeight = plus(
-		tails,
-		times(scale, greatest(inRem(HEADER_REM), minus(height, tails))),
-	);
-	return {
-		inlineStart,
-		top: greatest(highest, least(desiredTop, minus(room, visualHeight))),
-		width,
-		height,
-	};
-}
-
-/** Side of the clicked anchor band where the Deck rests. */
-export type DeckSide = "below" | "above";
+export {
+	contextualDeckColumn,
+	type DeckPlacementOptions,
+	type DeckSide,
+	normalizeDeckPlacement,
+} from "./deck-anchor-css";
 
 /** Vertical interval in Pane-local px (top-down from the Pane's top edge). */
 export type VerticalBand = {
@@ -179,12 +68,18 @@ export type DeckAnchorInput = {
 export type ResolvedDeckAnchor = {
 	/** Logical `inlineStart` in Pane-local px (unscaled Card edge). */
 	readonly inlineStartPx: number;
-	/** Top edge in Pane-local px (post-scroll if `scrollDeltaPx !== 0`). */
+	/** Visible top edge of the current `count`-Card Deck in Pane-local px (post-scroll if `scrollDeltaPx !== 0`). */
 	readonly topPx: number;
-	/** Adaptive unscaled pile height in px (clamped to fit available space without scrolling). */
+	/** Visible unscaled pile height of the current `count`-Card Deck in px. */
 	readonly pileHeightPx: number;
-	/** Rendered visual pile height in px including the open Card's downward `openScale` overhang. */
+	/** Rendered visual height of the current `count`-Card Deck including `openScale` overhang. */
 	readonly visualHeightPx: number;
+	/** Top edge of the full `reservedCount`-Card capacity column (written to `--deck-top-<id>`). */
+	readonly columnTopPx: number;
+	/** Unscaled height of the full `reservedCount`-Card capacity column (written to `--deck-pile-<id>`). */
+	readonly columnPileHeightPx: number;
+	/** Effective capacity count (`>= count`) locked so late tails never shrink the open Card. */
+	readonly reservedCount: number;
 	/** Whether the Deck sits below or above the clicked anchor. */
 	readonly side: DeckSide;
 	/** Scroll delta to apply to the host scroller (`0` on ~95%+ of clicks). */
@@ -193,8 +88,6 @@ export type ResolvedDeckAnchor = {
 
 /** Comfortable front Card height (48px Heading + ~152px scrollable body). */
 const MIN_FRONT_CARD_REM = 12.5;
-/** Hard floor for the front Card on cramped/short viewports (48px Heading + 80px body). */
-const HARD_MIN_FRONT_CARD_REM = 8;
 /** Vertical breathing gap between the clicked sentence/unit and the Deck's nearest edge. */
 export const ANCHOR_GAP_PX = 14;
 /** Minimum Pane-edge horizontal inset for unscaled Card coordinates. */
@@ -315,9 +208,43 @@ function spacesAround(
 
 type PileScaleMetrics = {
 	readonly count: number;
+	readonly expectedCount: number;
 	readonly rem: number;
 	readonly openScale: number;
 };
+
+type SidePlacement = {
+	readonly topPx: number;
+	readonly pileHeightPx: number;
+	readonly visualHeightPx: number;
+	readonly columnTopPx: number;
+	readonly columnPileHeightPx: number;
+	readonly reservedCount: number;
+};
+
+/**
+ * Largest Card capacity in `[count .. expectedCount]` whose hard minimum
+ * visual pile fits inside `availableVisual`, ensuring CSS clamping never
+ * pushes a resolving Deck over its clicked sentence on tight viewports.
+ */
+function effectiveReservedCount(
+	count: number,
+	expectedCount: number,
+	availableVisual: number,
+	rem: number,
+	openScale: number,
+): number {
+	for (let k = expectedCount; k > count; k -= 1) {
+		const hardVisual = visualPileHeightPx(
+			hardMinPilePx(k, rem),
+			k,
+			rem,
+			openScale,
+		);
+		if (availableVisual >= hardVisual) return k;
+	}
+	return count;
+}
 
 function placeOnSide(
 	band: VerticalBand,
@@ -327,20 +254,62 @@ function placeOnSide(
 	safeTop: number,
 	safeBottom: number,
 	metrics: PileScaleMetrics,
-): {
-	readonly topPx: number;
-	readonly pileHeightPx: number;
-	readonly visualHeightPx: number;
-} {
-	const maxUnscaled = unscaledPileForVisualBudget(
-		available,
+): SidePlacement {
+	const reservedCount = effectiveReservedCount(
 		metrics.count,
+		metrics.expectedCount,
+		available,
 		metrics.rem,
 		metrics.openScale,
 	);
-	const pileHeightPx = Math.max(
+	const maxUnscaled = unscaledPileForVisualBudget(
+		available,
+		reservedCount,
+		metrics.rem,
+		metrics.openScale,
+	);
+	const columnPileHeightPx = Math.max(
 		0,
 		Math.floor(Math.min(idealPile, maxUnscaled)),
+	);
+	const capVisualHeightPx = Math.ceil(
+		visualPileHeightPx(
+			columnPileHeightPx,
+			reservedCount,
+			metrics.rem,
+			metrics.openScale,
+		),
+	);
+	const rawColumnTop =
+		side === "below"
+			? band.bottom + ANCHOR_GAP_PX
+			: band.top - ANCHOR_GAP_PX - capVisualHeightPx;
+	const columnTopPx = Math.round(
+		clamp(
+			rawColumnTop,
+			safeTop,
+			Math.max(safeTop, safeBottom - capVisualHeightPx),
+		),
+	);
+	if (reservedCount === metrics.count) {
+		return {
+			topPx: columnTopPx,
+			pileHeightPx: columnPileHeightPx,
+			visualHeightPx: capVisualHeightPx,
+			columnTopPx,
+			columnPileHeightPx,
+			reservedCount,
+		};
+	}
+	const headerPx = HEADER_REM * metrics.rem;
+	const unusedTailsPx = Math.max(0, reservedCount - metrics.count) * headerPx;
+	const cardHeight = Math.max(
+		headerPx,
+		columnPileHeightPx - Math.max(0, reservedCount - 1) * headerPx,
+	);
+	const pileHeightPx = Math.max(
+		0,
+		Math.round(Math.max(0, metrics.count - 1) * headerPx + cardHeight),
 	);
 	const visualHeightPx = Math.ceil(
 		visualPileHeightPx(
@@ -350,14 +319,18 @@ function placeOnSide(
 			metrics.openScale,
 		),
 	);
-	const rawTop =
-		side === "below"
-			? band.bottom + ANCHOR_GAP_PX
-			: band.top - ANCHOR_GAP_PX - visualHeightPx;
-	const topPx = Math.round(
-		clamp(rawTop, safeTop, Math.max(safeTop, safeBottom - visualHeightPx)),
-	);
-	return { topPx, pileHeightPx, visualHeightPx };
+	const topPx =
+		side === "above"
+			? Math.round(columnTopPx + unusedTailsPx)
+			: columnTopPx;
+	return {
+		topPx,
+		pileHeightPx,
+		visualHeightPx,
+		columnTopPx,
+		columnPileHeightPx,
+		reservedCount,
+	};
 }
 
 function tryZeroScrollPlacement(
@@ -368,12 +341,7 @@ function tryZeroScrollPlacement(
 	safeTop: number,
 	safeBottom: number,
 	metrics: PileScaleMetrics,
-): {
-	readonly side: DeckSide;
-	readonly topPx: number;
-	readonly pileHeightPx: number;
-	readonly visualHeightPx: number;
-} | null {
+): (SidePlacement & { readonly side: DeckSide }) | null {
 	const { below, above } = spacesAround(band, safeTop, safeBottom);
 	if (below >= preferMinVisual) {
 		return {
@@ -451,6 +419,7 @@ export function solveDeckAnchor(input: DeckAnchorInput): ResolvedDeckAnchor {
 	const expected = Math.max(count, input.expectedCount ?? count);
 	const metrics: PileScaleMetrics = {
 		count,
+		expectedCount: expected,
 		rem: input.rem,
 		openScale: input.openScale,
 	};

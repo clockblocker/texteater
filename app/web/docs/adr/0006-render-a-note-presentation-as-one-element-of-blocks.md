@@ -2,45 +2,75 @@
 status: accepted
 ---
 
-# Render a Note Presentation as one element of Blocks
+# Render a Note Presentation from one foundation of Blocks
 
-A Note Presentation is one rendered element in every form: resting Card, Held
-Card, and Sheet, whether that Sheet is a Ground or a Cover. It never becomes a
-second component, a drag ghost, or a crossfade between two faces. A drop
-preview, the translucent Cover or Pane a release would make, is a separate
-element showing the destination; the Note in hand stays the one element.
-Changing form is a layout animation of that one element and of its Blocks,
-which read the Presentation's form and adapt. Every edge of the Note is its
-own: nothing drawn beside it stands in for part of its box.
+Every Note Presentation—resting Card, Held Card, Ground, and Cover—renders from
+one foundation (`PresentationBox` and `PresentationContent`,
+[web ADR 0017](./0017-draw-every-presentation-from-one-foundation.md))
+whose Blocks read the Presentation's form and adapt. A drop preview, the
+translucent Cover a release would make, is a separate element showing the
+destination; the Note in hand stays its own element. Every edge of a resting
+Note is its own real border, corner radius, and opaque paper surface: nothing
+drawn beside it stands in for part of its box.
+
+Within a Deck, a Card remains one continuous rendered element across rest,
+drag (Held Card), and Deck reorder: its box translates smoothly on the GPU
+between slots without remounting or fading.
+
+Across the modal Card ↔ Cover boundary, however, a Cover is a decoupled Rising
+Sheet mounted in its own `<AnimatePresence>` layer keyed by `sheet.sheetId`,
+while the underlying Deck stays intact inside its `<DeckFadeLayer>`:
+
+- **Expand (Card → Cover):** the Deck stays intact and recedes cleanly behind
+  the Cover scrim (`120 ms` ease-out, `z = sheetZ(0)`), while the Cover mounts
+  at its final Sheet geometry (`--note-morph: 1`), pauses one animation frame
+  so heavy Sheet layout never burns the opening curve, and rises smoothly on
+  compositor-only `translateY (+24 px → 0)`, `scale (0.985 → 1)`, and
+  `opacity (0 → 1)` (`240 ms` ease-out).
+- **Collapse (Cover → Card):** the departing Cover elevates above the Deck
+  (`z = Z.deck + 10`, `pointer-events: none`, `inert`), immediately restoring
+  Ground focus and interaction on Frame 0, and glides downward faster
+  (`180 ms` ease-out, `0 → +20 px`, `1 → 0.985`, `1 → 0`) while the intact
+  Deck surfaces underneath it as one opaque composited unit (`160 ms`
+  ease-out). Keyboard `Escape` and `LiftSheet` dismiss synchronously (`0 ms`);
+  `prefers-reduced-motion` uses a calm `100 ms` opacity crossfade with zero
+  spatial motion.
 
 A Note is an ordered list of Blocks. The Heading Block is pinned first and the
 Source Contexts Block is pinned; together they are the Anchor and are visible
-in every form, so the eye has something to hold while the box grows. The
-Heading is the lift handle in Card and Cover form. As a Card it is the title
-row, at the lower edge when the Card is a Card Tail. As a Cover it is the
-Cover's bar: its ← and its label. As a Ground it folds shut, because the Pane
-bar carries the label and is the Ground's lift handle: a plain drag lifts a
-Floating Ground, and a press of about one second lifts a Rooted Ground
+in every form. The Heading is the lift handle in Card and Cover form. As a Card
+it is the title row, at the lower edge when the Card is a Card Tail. As a Cover
+it is the Cover's bar: its ←, ×, and label. As a Ground it folds shut, because
+the Pane bar carries the label and is the Ground's lift handle: a plain drag
+lifts a Floating Ground, and a press of about one second lifts a Rooted Ground
 ([web ADR 0008](./0008-give-every-pane-a-ground-beneath-its-covers.md)).
-The Heading row's height rides the same morph as the box; only its words
-change, and the row itself never fades. Every other Block renders at full size
-in Card form and is clipped by the Card's box; a Block may opt into a compact
-Card form instead. Source Contexts shows two in Card form and an expandable
-list in Sheet form.
+Every other Block renders at full size in Card form and is clipped by the
+Card's box; a Block may opt into a compact Card form instead. Source Contexts
+shows two in Card form and an expandable list in Sheet form.
 
 The Pane owns what Sheet chrome does: the trail, ←, and X. Where it is drawn
 follows whose edge it sits on. A Ground fills its Pane, so its chrome is the
 Pane bar. A Cover is inset in its Pane, so its chrome is the Note's Heading,
 and the Pane hands it the ← to draw.
 
-We chose this over keeping two faces with a tuned crossfade (the 2026-09
-Compass prototype) because no crossfade between two components can read as
-one thing growing. The Blocks' content column keeps one width across forms
-and shrinks only when the Pane is narrower, so the common case never rewraps;
-this measure rule is an experiment, not part of the decision.
-
 ## Considered Options
 
+- **Single-element `clip-path` aperture morph (retired 2026-12-09):** sharing
+  one DOM element between a `416 px` Deck Card and an `896 px` Cover forced
+  either layout-thrashing width/height springs or a 9-slice `ApertureFrame`
+  overlay with `clip-path: inset(...)` and `stageHold`. In practice that
+  combined four structural failure modes: (1) Card and Cover have incompatible
+  internal layout geometries (heading height, gutter, Sheet-only blocks), so
+  Cover-measured clip insets sliced off the Card heading and left gutter during
+  collapse; (2) toggling `data-aperture-morph` swapped surface backgrounds
+  between `<PresentationBox>` and `[data-note-surface]` on settle, exposing
+  transparent frames where prose and tail Cards bled straight through the
+  header; (3) heavy Sheet mount burned ~100–130 ms of the synchronous spring
+  before Frame 1 painted; and (4) unmounting sibling Deck tail cards on Cover
+  open popped them back at full opacity mid-collapse. Decoupling Covers as
+  Rising Sheets with an intact `<DeckFadeLayer>` eliminates all four failure
+  modes structurally while keeping real browser borders, corners, and opaque
+  paper on every frame.
 - A Cover bar drawn beside the Note as Pane chrome (the 2026-09-19 build) was
   itself a two-face crossfade. It sat at the Cover's final box and faded in
   while the Note was still morphing toward it: complete about 200 ms before

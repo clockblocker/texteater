@@ -44,6 +44,14 @@ export const applicationRenderer: SubjectRenderer<WorkspaceSubject> = {
 	label: subjectLabel,
 	crumb: (subject) => <Crumb subject={subject} />,
 	isReading: (subject) => subject.kind === "Scroll",
+	expectedDeckCount: (cards) =>
+		cards.some(
+			(card) =>
+				card.subject.kind === "Note" &&
+				card.subject.target.kind === "ResolutionStep",
+		)
+			? Math.max(cards.length, 4)
+			: cards.length,
 	columnRem: (subject) =>
 		subject.kind === "Lens" || subject.kind === "Contrast"
 			? LENS_COLUMN_REM

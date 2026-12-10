@@ -230,4 +230,153 @@ describe("contextual CSS-var Deck placement", () => {
 			shrunk.top + visualPileHeightPx(shrunk.height, 3, 16, 1.05),
 		).toBeLessThanOrEqual(shrunkPane.height - 16 + 0.5);
 	});
+
+	test("resolving Deck on side 'above' locks front Reading Card top, height, and CSS strings across 1→4 ReconcileDeck growth with 0px gap", () => {
+		const pane = { left: 0, top: 0, width: 1280, height: 820 };
+		const deckId = "deck-above";
+		const names = deckVarNames(deckId);
+		const resolved = solveDeckAnchor({
+			paneWidth: 1280,
+			paneHeight: 820,
+			rem: 16,
+			openScale: 1,
+			count: 1,
+			expectedCount: 4,
+			safeTop: 44,
+			safeBottom: 804,
+			column: { start: 336, end: 944 },
+			anchorInlineCenter: 640,
+			segment: { top: 720, bottom: 746 },
+			unit: { top: 720, bottom: 746 },
+			sentence: { top: 690, bottom: 750 },
+			lineHeight: 27,
+			scrollTop: 500,
+			maxScrollTop: 2000,
+		});
+
+		expect(resolved.side).toBe("above");
+		expect(resolved.reservedCount).toBe(4);
+		expect(resolved.topPx + resolved.visualHeightPx).toBe(
+			690 - ANCHOR_GAP_PX,
+		);
+		expect(resolved.columnTopPx).toBeGreaterThanOrEqual(44);
+
+		const vars = {
+			[names.inlineStart]: resolved.inlineStartPx,
+			[names.top]: resolved.columnTopPx,
+			[names.pile]: resolved.columnPileHeightPx,
+		};
+		const allCards = [
+			{ id: "reading", subject: "reading" },
+			{ id: "lemma", subject: "lemma" },
+			{ id: "surface", subject: "surface" },
+			{ id: "attestation", subject: "attestation" },
+		];
+		const anchor = paneAnchor("pane-1");
+
+		const frontStyles: ReturnType<typeof placementStyle>[] = [];
+		for (const count of [1, 2, 3, 4]) {
+			const opts = {
+				deckId,
+				vars,
+				count,
+				reservedCount: resolved.reservedCount,
+				side: resolved.side,
+			};
+			const slots = deckSlots(allCards.slice(0, count), null, 1, opts);
+			const open = slots.find((slot) => slot.card.id === "reading");
+			if (!open) throw new Error("Expected open reading slot");
+			frontStyles.push(placementStyle(open.placement, anchor));
+			const col = deckColumnIn(pane, 16, 1, opts);
+			expect(col.top + col.height).toBe(690 - ANCHOR_GAP_PX);
+			expect(col.top).toBeGreaterThanOrEqual(44);
+		}
+		// Bit-for-bit identical CSS strings on Reading across 1, 2, 3, and 4 cards.
+		expect(frontStyles[1]).toEqual(frontStyles[0]);
+		expect(frontStyles[2]).toEqual(frontStyles[0]);
+		expect(frontStyles[3]).toEqual(frontStyles[0]);
+	});
+
+	test("resolving Deck on side 'below' keeps 0px initial gap, locks front Card height across 1→4 growth, and never overlaps sentence", () => {
+		const deckId = "deck-below";
+		const names = deckVarNames(deckId);
+		const resolved = solveDeckAnchor({
+			paneWidth: 1440,
+			paneHeight: 900,
+			rem: 16,
+			openScale: 1,
+			count: 1,
+			expectedCount: 4,
+			safeTop: 44,
+			safeBottom: 884,
+			column: { start: 164, end: 768 },
+			anchorInlineCenter: 350,
+			segment: { top: 322, bottom: 348 },
+			unit: { top: 322, bottom: 376 },
+			sentence: { top: 266, bottom: 376 },
+			lineHeight: 27,
+			scrollTop: 400,
+			maxScrollTop: 2000,
+		});
+
+		expect(resolved.side).toBe("below");
+		expect(resolved.reservedCount).toBe(4);
+		expect(resolved.topPx).toBe(376 + ANCHOR_GAP_PX);
+		expect(
+			resolved.columnTopPx + resolved.columnPileHeightPx,
+		).toBeLessThanOrEqual(884);
+
+		const vars = {
+			[names.inlineStart]: resolved.inlineStartPx,
+			[names.top]: resolved.columnTopPx,
+			[names.pile]: resolved.columnPileHeightPx,
+		};
+		const allCards = [
+			{ id: "reading", subject: "reading" },
+			{ id: "lemma", subject: "lemma" },
+			{ id: "surface", subject: "surface" },
+			{ id: "attestation", subject: "attestation" },
+		];
+		const anchor = paneAnchor("pane-1");
+		const heights = [1, 2, 3, 4].map((count) => {
+			const slots = deckSlots(allCards.slice(0, count), null, 1, {
+				deckId,
+				vars,
+				count,
+				reservedCount: resolved.reservedCount,
+				side: resolved.side,
+			});
+			const open = slots.find((slot) => slot.card.id === "reading");
+			if (!open) throw new Error("Expected open reading slot");
+			return placementStyle(open.placement, anchor).height;
+		});
+		expect(heights[1]).toBe(heights[0]);
+		expect(heights[2]).toBe(heights[0]);
+		expect(heights[3]).toBe(heights[0]);
+
+		// Tight viewport gracefully caps reservedCount so CSS clamping never pushes over the sentence.
+		const tight = solveDeckAnchor({
+			paneWidth: 1280,
+			paneHeight: 540,
+			rem: 16,
+			openScale: 1,
+			count: 1,
+			expectedCount: 4,
+			safeTop: 44,
+			safeBottom: 524,
+			column: { start: 336, end: 944 },
+			anchorInlineCenter: 640,
+			segment: { top: 244, bottom: 270 },
+			unit: { top: 244, bottom: 270 },
+			sentence: { top: 244, bottom: 270 },
+			lineHeight: 26,
+			scrollTop: 0,
+			maxScrollTop: 0,
+			allowScroll: false,
+		});
+		// below = 524 - 284 = 240px: fits hardMin(3)=224 but not hardMin(4)=272.
+		expect(tight.side).toBe("below");
+		expect(tight.reservedCount).toBe(3);
+		expect(tight.columnTopPx).toBe(270 + ANCHOR_GAP_PX);
+	});
 });

@@ -1,4 +1,5 @@
 import type * as Dumrel from "dumrel/types";
+import { IconSwap } from "lego";
 import { BookOpenIcon, CheckIcon, CopyIcon } from "lucide-react";
 import { Fragment, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
@@ -85,7 +86,7 @@ function ContextLanguageSwitcher({
 						data-language={language}
 						aria-pressed={isActive}
 						onClick={() => onSelectLanguage(language)}
-						className={`cursor-pointer rounded-[6px] px-1.5 py-0.5 font-mono text-[0.625rem] leading-none uppercase transition-[color,background-color] duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link/60 ${
+						className={`cursor-pointer touch-manipulation rounded-[6px] px-1.5 py-0.5 font-mono text-[0.625rem] leading-none uppercase transition-[color,background-color,scale] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-link/60 ${
 							isActive
 								? "bg-raised font-medium text-ink"
 								: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
@@ -106,8 +107,6 @@ function ContextCopyButton({
 	readonly copied: boolean;
 	readonly onCopy: () => void;
 }) {
-	const iconTransition =
-		"absolute inset-0 transition-[opacity,transform,filter] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none";
 	return (
 		<button
 			type="button"
@@ -115,29 +114,16 @@ function ContextCopyButton({
 			onClick={onCopy}
 			aria-label={copied ? "Copied" : "Copy context"}
 			title={copied ? "Copied" : "Copy context"}
-			className={`relative grid size-6 shrink-0 cursor-pointer place-items-center rounded-md transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-2 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink ${
+			className={`relative grid size-6 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md transition-[color,background-color,scale] duration-150 ease-out after:absolute after:-inset-2 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink ${
 				copied ? "text-accent-emerald" : "text-ink-faint"
 			}`}
 		>
-			<span
-				aria-hidden="true"
-				className="relative size-3.5 [&_svg]:size-3.5 [&_svg]:stroke-[1.65]"
-			>
-				<CopyIcon
-					className={`${iconTransition} ${
-						copied
-							? "scale-[0.25] opacity-0 blur-[4px]"
-							: "scale-100 opacity-100 blur-0"
-					}`}
-				/>
-				<CheckIcon
-					className={`${iconTransition} ${
-						copied
-							? "scale-100 opacity-100 blur-0"
-							: "scale-[0.25] opacity-0 blur-[4px]"
-					}`}
-				/>
-			</span>
+			<IconSwap
+				active={copied}
+				idle={<CopyIcon />}
+				busy={<CheckIcon />}
+				className="[&_svg]:size-3.5 [&_svg]:stroke-[1.65]"
+			/>
 		</button>
 	);
 }
@@ -316,12 +302,14 @@ export function AnchoredContextPopover({
 			data-outcome={
 				context.status === "Provided" ? context.entry.kind : undefined
 			}
+			data-placed={placement ? "true" : undefined}
 			data-placement={placement?.placement ?? "below"}
 			style={
 				placement
 					? {
 							left: `${placement.left}px`,
 							top: `${placement.top}px`,
+							transformOrigin: `${placement.caretLeft}px ${placement.placement === "above" ? "100%" : "0%"}`,
 						}
 					: {
 							left: "-9999px",
@@ -329,7 +317,7 @@ export function AnchoredContextPopover({
 							visibility: "hidden",
 						}
 			}
-			className={`fixed z-50 rounded-xl border border-[var(--border-card-rest)] bg-popover px-3.5 py-3 text-ink shadow-[var(--shadow-popover)] ${
+			className={`tf-popover-enter fixed z-50 rounded-xl border border-[var(--border-card-rest)] bg-popover px-3.5 py-3 text-ink shadow-[var(--shadow-popover)] ${
 				isNothing
 					? "w-[min(23rem,calc(100vw-1.5rem))]"
 					: "w-[min(27rem,calc(100vw-1.5rem))]"

@@ -202,7 +202,10 @@ function renderBlock(
 	return createElement(
 		NoteBlockErrorBoundary,
 		{
-			key: `${identity}:${blockKind}`,
+			key:
+				context.noteData.kind === "Reading"
+					? blockKind
+					: `${identity}:${blockKind}`,
 			blockKind,
 			resetToken: context,
 		},

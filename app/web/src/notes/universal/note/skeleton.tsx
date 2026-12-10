@@ -26,7 +26,7 @@ type NoteSkeletonKind =
 	| "Shadow";
 type Presentation = "Card" | "Sheet";
 /** The whole Note, or its Body alone when the host already draws the Heading. */
-export type NoteSkeletonPart = "Note" | "Body";
+type NoteSkeletonPart = "Note" | "Body";
 type SkeletonProps = {
 	presentation: Presentation;
 	part: NoteSkeletonPart;

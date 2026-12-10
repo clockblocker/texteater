@@ -1,7 +1,7 @@
-import { restingCards, type WritingDirection } from "compass";
+import { restingCards } from "compass";
 import type { RefObject } from "react";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
-import type { Destination, Drag, MorphVelocity, NoteHandle } from "./gesture";
+import type { DeckLayerHandle, Destination, Drag, NoteHandle } from "./gesture";
 import type { NoteMoves } from "./note-moves";
 import { findSheet } from "./sheets";
 import type { CompassWorkspace } from "./use-compass-workspace";
@@ -20,14 +20,14 @@ export function useRelease<S>({
 	moves,
 	commands,
 	handles,
-	direction,
+	deckLayers,
 }: {
 	workspace: CompassWorkspace<S>;
 	gesture: GestureState<S>;
 	moves: NoteMoves;
 	commands: WorkspaceCommands<S>;
 	handles: RefObject<Map<string, NoteHandle>>;
-	direction: WritingDirection;
+	deckLayers: RefObject<Map<string, DeckLayerHandle>>;
 }) {
 	const { VELOCITY_STALE_MS } = useDeckMotion();
 	const { current, dispatch } = workspace;
@@ -52,44 +52,49 @@ export function useRelease<S>({
 		gesture.tearDown();
 	}
 	/** A release with nothing under it, or in the Card's own Pane. */
-	function goHome(d: Drag<S>) {
+	function goHome(d: Drag<S>, now: number) {
 		if (d.home === "slot") {
+			const fresh = !d.keyboard && now - d.last.t <= VELOCITY_STALE_MS;
+			const velocity = fresh
+				? { vx: d.v.vx * 1000, vy: d.v.vy * 1000 }
+				: undefined;
 			d.h.opacity.jump(1);
 			if (d.lifted) moves.foldOffset(d.h);
 			dispatch({ type: "Release" });
-			gesture.snapBack(d.h, d.lifted);
+			gesture.snapBack(d.h, {
+				waitMorph: d.lifted,
+				velocity: d.lifted ? undefined : velocity,
+			});
 		} else if (d.home === "restore") restore(d);
 		else leave(d);
 	}
 	/**
-	 * The whole Deck goes, the Card under the finger with it: swiped past
-	 * the line, or dropped in its dismiss zone. They fly off `toward` that
-	 * end of the line, the way the hand was going.
+	 * Dismisses a Deck from a keyboard Lift or held-Card release, fading the
+	 * single composited Deck layer cleanly with zero inter-Card bleed.
 	 */
-	function sweepByDrag(d: Drag<S>, toward: "start" | "end" = "start") {
+	function sweepByDrag(d: Drag<S>) {
 		if (d.deckSheet === null) return;
 		/* a Card in hand lets go first: the Sweep takes it from its Deck */
 		if (current().held) dispatch({ type: "Release" });
 		const layout = current().layout;
 		const sheet = findSheet(layout, d.deckSheet);
 		if (!sheet?.deck) return;
-		const fly = restingCards(layout, sheet.deck).flatMap((card) => {
+		const deck = sheet.deck;
+		const cardHandles = restingCards(layout, deck).flatMap((card) => {
 			const h = handles.current.get(card.id);
-			return h ? [moves.flight(h, direction, toward)] : [];
+			return h ? [h] : [];
 		});
-		commands.sweep(d.deckSheet, () => Promise.all(fly));
+		const layer = deckLayers.current.get(deck.id) ?? null;
+		commands.sweep(d.deckSheet, () => moves.fadeDeck(cardHandles, layer));
 	}
 	/**
-	 * The Note stays exactly where the hand left it and grows from there:
-	 * its drag offset and fresh release velocity are folded into its box,
-	 * and the state change gives it a new target box to animate to.
+	 * Opens the dragged Card as a decoupled Rising Sheet Cover:
+	 * - A lifted/loose Card resets its drag transforms before mounting as a Cover.
+	 * - A Deck Card pulled upward keeps its live offset while its `<DeckFadeLayer>`
+	 *   fades smoothly behind the rising Cover, then resets cleanly on Deck return.
 	 */
-	function growFromHand(d: Drag<S>, commit: () => void, now: number) {
-		const fresh = !d.keyboard && now - d.last.t <= VELOCITY_STALE_MS;
-		const velocity: MorphVelocity | undefined = fresh
-			? { vx: d.v.vx * 1000, vy: d.v.vy * 1000 }
-			: undefined;
-		moves.foldOffset(d.h, velocity);
+	function growFromHand(d: Drag<S>, commit: () => void) {
+		if (d.lifted) moves.resetTransforms(d.h);
 		dragRef.current = null;
 		gesture.setDrag(null);
 		gesture.setDestination(null);
@@ -109,15 +114,15 @@ export function useRelease<S>({
 			now = performance.now(),
 		) => {
 			if (!target || target.kind === "return" || target.kind === "home") {
-				goHome(d);
+				goHome(d, now);
 				return;
 			}
 			if (target.kind === "sweep") {
-				sweepByDrag(d, target.toward);
+				sweepByDrag(d);
 				return;
 			}
 			if (target.kind === "sheet")
-				growFromHand(d, () => commands.openCover(target.paneId), now);
+				growFromHand(d, () => commands.openCover(target.paneId));
 		},
 		/**
 		 * Let go of a Sheet that never left its bar's slop: a tap on a bar is
@@ -125,7 +130,7 @@ export function useRelease<S>({
 		 */
 		releaseInPlace: (d: Drag<S>) => {
 			if (d.home === "close") restore(d);
-			else goHome(d);
+			else goHome(d, performance.now());
 		},
 	};
 }

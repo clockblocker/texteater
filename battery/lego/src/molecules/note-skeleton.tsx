@@ -47,7 +47,7 @@ export function NoteSkeleton({
 }
 
 const noteBoneVariants = cva(
-	"inline-block h-[0.7em] max-w-full rounded-[0.22em] bone-sheen align-middle motion-reduce:animate-none",
+	"inline-block h-[0.7em] max-w-full rounded-[0.22em] align-middle",
 	{
 		variants: {
 			tone: {

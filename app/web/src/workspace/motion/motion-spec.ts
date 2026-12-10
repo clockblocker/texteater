@@ -50,35 +50,20 @@ export type Spring = {
 	readonly kind: "spring";
 	readonly stiffness: number;
 	readonly damping: number;
-	/**
-	 * Start from rest rather than from whatever velocity the value is
-	 * carrying. Motion hands a spring the value's current velocity by
-	 * default, which is what makes a flicked thing keep going — and what
-	 * makes it cross its target and come back. A return that may not
-	 * wobble has to start still, however fast the hand let go.
-	 */
-	readonly fromRest: boolean;
 };
 
 export type Spec = Tween | Spring;
 
 /**
  * A tween. The default is `EASE_OUT`, because every tween in this file
- * enters or leaves and none of them moves across the screen. It used to be
- * Motion's own `easeInOut` default, which put a slow start on nine
- * animations that wanted a fast one — the first half of
- * `cubic-bezier(0.42, 0, 0.58, 1)` is an ease-in.
+ * enters or leaves and none of them moves across the screen.
  */
 export function tween(ms: number, ease: Ease = EASE_OUT, delayMs = 0): Tween {
 	return { kind: "tween", ms, ease, delayMs };
 }
 
-export function spring(
-	stiffness: number,
-	damping: number,
-	fromRest = false,
-): Spring {
-	return { kind: "spring", stiffness, damping, fromRest };
+export function spring(stiffness: number, damping: number): Spring {
+	return { kind: "spring", stiffness, damping };
 }
 
 /** The spec as Motion takes it, in seconds. */
@@ -88,7 +73,6 @@ export function motionOf(spec: Spec) {
 				type: "spring",
 				stiffness: spec.stiffness,
 				damping: spec.damping,
-				...(spec.fromRest ? { velocity: 0 } : {}),
 			} as const)
 		: ({
 				duration: spec.ms / 1000,
@@ -101,33 +85,53 @@ export function motionOf(spec: Spec) {
 			} as const);
 }
 
+/** Cap forwarded release velocity (px/s) on snap-back to guard against touch spikes. */
+const MAX_RETURN_VELOCITY_PX_S = 2400;
+
+/**
+ * Sign-aware, bounded velocity handoff for returning a value from `current` to
+ * `0` on a critically damped spring (`omega = sqrt(stiffness)`):
+ * - Moving away from `0`: preserves hand momentum up to `MAX_RETURN_VELOCITY_PX_S`.
+ * - Moving toward `0`: preserves momentum up to `omega * |current|` so the
+ *   critically damped spring rides the release seamlessly with zero overshoot.
+ */
+export function boundedReturnVelocity(
+	current: number,
+	rawVelocityPxS: number,
+	stiffness: number,
+): number {
+	if (!Number.isFinite(rawVelocityPxS) || !Number.isFinite(current)) return 0;
+	const clamped = Math.max(
+		-MAX_RETURN_VELOCITY_PX_S,
+		Math.min(MAX_RETURN_VELOCITY_PX_S, rawVelocityPxS),
+	);
+	if (Math.abs(current) < 0.5) return 0;
+	const omega = Math.sqrt(Math.max(1, stiffness));
+	if (current > 0 && clamped < 0) {
+		return Math.max(clamped, -omega * current);
+	}
+	if (current < 0 && clamped > 0) {
+		return Math.min(clamped, -omega * current);
+	}
+	return clamped;
+}
+
 /* -------------------------------------------------------------- springs */
 
 /**
- * MORPH — the spring a Note's box rides between forms.
- *
- * The prototype animates a Note's left, top, width and height on it
- * whenever the model hands the Note a new box (deck slot, Sheet box, or
- * the hand), and the Heading's row height and title size with it.
+ * MORPH — the critically damped (`ζ = 1.000`, `bounce: 0`) spring a Deck Card's
+ * slot translation and return-to-slot motion ride (~200–220 ms visual arrival:
+ * 98.3% at 200 ms, 99.0% at 220 ms, zero overshoot, velocity-carrying).
  */
-export const MORPH = spring(380, 39);
+export const MORPH = spring(900, 60);
 
 /**
- * The drag spring: what a Held Card settles on when it snaps back, and
- * what the remove tilt rides.
- *
- * It has no bounce and no momentum. 520/36 put it at ζ ≈ 0.79, on the
- * reading that a release is the one gesture where bounce belongs — but
- * the Card comes home into a Deck it has to line up with, and a Card that
- * crosses its slot and comes back reads as a thing that missed. Damping
- * 50 against stiffness 620 is ζ ≈ 1.004: it arrives and stops, in about
- * 265 ms. `fromRest` drops the flick's velocity on top of that, so a
- * Card thrown at the Deck cannot carry itself past the slot either.
- *
- * This is the one place in the file that gives up a spring's best
- * property on purpose. A Card thrown away, on `FLY_TRAVEL`, keeps it.
+ * Critically damped (`stiffness: 625, damping: 50`, so ω = 25 and ζ = 1.0,
+ * zero bounce) drag snap-back spring. Preserves release velocity via
+ * `boundedReturnVelocity` so releases never hit a brick wall and never
+ * overshoot the Card's resting slot.
  */
-export const DRAG_SPRING = spring(620, 50, true);
+export const DRAG_SPRING = spring(625, 50);
 
 /**
  * The reading-scroll glide used only when a last-resort minimal nudge is
@@ -140,57 +144,60 @@ export const DRAG_SPRING = spring(620, 50, true);
 export const SCROLL_CLEAR = spring(576, 48);
 
 /**
- * How long the prototype waits for a settling animation before it treats
- * the gesture as over and tears the drag state down.
- *
- * This is a ceiling on `DRAG_SPRING`, and the reason it lives here rather
- * than in the Compass runtime: a spring softer than `DRAG_SPRING` can outlast
- * it. The same timeout applies to both playgrounds.
- *
- * `DRAG_SPRING` settles at 368 ms from rest and 379 ms after a hard flick,
- * so this leaves about 70 ms of margin. It was 400, which the softer
- * damping would have left almost nothing of.
+ * Safety ceiling on settling animations before tearing drag state down.
+ * Always interruptible immediately on a fresh pointer-down.
  */
 export const SETTLE_TIMEOUT_MS = 450;
 
 /* --------------------------------------------------------- note tweens */
 
 /**
- * Contextual Deck emergence & quiet dismissal:
- * - Cold pointer tap: whisper-fast rigid-body arrival from the clicked unit
- *   (`scale 0.965 → 1`, `±8px` along anchor vector in `160ms EASE_OUT`, with
- *   opacity solidifying early at `110ms` under the Exposed-Tail Clip Guard).
- * - Warm switch (word A → word B while a Deck is already open): tighter budget
- *   (`110ms`, `scale 0.98`, `±4px`, `80ms` opacity) so rapid scanning never drags.
- * - Rare edge scroll nudge: Deck glides `18px` in the same direction as the
- *   prose scroll over `200ms` so word and Deck never collide.
- * - Quiet click-away dismiss: asymmetric `120ms` retract toward the anchor
- *   (`scale 0.975`, `±4px`, `0°` tilt), while swipe/flick throws keep `FLY_*`
- *   and `Escape` stays 0ms instant.
+ * Tier-0 contextual Deck lookups & quiet dismissal:
+ * - Warm word-to-word switch while a Deck is already open: `0ms` instant.
+ * - Cold pointer deal: crisp `110ms EASE_OUT` (`scale 0.975 → 1`, `±4px`
+ *   along the anchor vector, single composited Deck fade; `0ms` on keyboard).
+ * - Rare edge scroll nudge: Deck glides `18px` in lockstep with `SCROLL_CLEAR`
+ *   over `200ms` so word and Deck never collide.
+ * - Quiet click-away dismiss: asymmetric `90ms EASE_OUT` retract (`scale 0.975`,
+ *   `±4px`, `0°` tilt, single composited Deck fade) with `pointer-events: none`
+ *   on Frame 0; `Escape` stays `0ms` instant.
  */
-export const DECK_ENTER = tween(160);
-export const DECK_ENTER_FADE = tween(110);
-export const DECK_ENTER_SCALE = 0.965;
-export const DECK_ENTER_OFFSET_PX = 8;
-
-export const DECK_SWITCH = tween(110);
-export const DECK_SWITCH_FADE = tween(80);
-export const DECK_SWITCH_SCALE = 0.98;
-export const DECK_SWITCH_OFFSET_PX = 4;
+export const DECK_ENTER = tween(110);
+export const DECK_ENTER_SCALE = 0.975;
+export const DECK_ENTER_OFFSET_PX = 4;
 
 export const DECK_ENTER_SCROLL = tween(200);
 export const DECK_ENTER_SCROLL_OFFSET_PX = 18;
 
-export const DECK_DISMISS = tween(120);
+export const DECK_DISMISS = tween(90);
 export const DECK_DISMISS_SCALE = 0.975;
 export const DECK_DISMISS_OFFSET_PX = 4;
 
 export const DECK_REDUCED = tween(100);
 
+/** Late-arriving `ReconcileDeck` tail card gliding out from behind the front Card (matched to `MORPH` spring). */
+export const DECK_TAIL_REVEAL = spring(900, 60);
+
+/**
+ * Rising Sheet Cover & intact Deck handoff:
+ * - Cover rises gently (`240ms EASE_OUT`, `+24px → 0`, `scale 0.985 → 1`, `opacity 0 → 1`)
+ *   while the underlying Deck recedes quietly on its single composited layer (`120ms`).
+ * - Pointer collapse glides down asymmetrically faster (`180ms EASE_OUT`, `0 → +20px`,
+ *   `scale 1 → 0.985`, `opacity 1 → 0`) while the intact Deck glides back (`160ms`).
+ * - `Escape` and Cover heading lifts remove the Cover instantaneously (`0ms`);
+ *   `prefers-reduced-motion` falls back to a calm `100ms` opacity crossfade.
+ */
+export const COVER_ENTER = tween(240);
+export const COVER_EXIT = tween(180);
+export const COVER_ENTER_OFFSET_PX = 24;
+export const COVER_EXIT_OFFSET_PX = 20;
+export const COVER_SCALE = 0.985;
+export const COVER_REDUCED = tween(100);
+export const DECK_COVER_HIDE = tween(120);
+export const DECK_COVER_SHOW = tween(160);
+
 /** The Note's border colour following its arm state: a colour, so `ease`. */
 export const NOTE_BORDER = tween(160, EASE_COLOUR);
-/** The Card's clip gradient; a Sheet lifts it. */
-export const CLIP_FADE = tween(200);
 
 /** Card selection changes the Heading's edge immediately; variants may add a slide. */
 export const HEADING_EDGE = tween(0);
@@ -252,48 +259,14 @@ export const HEADING_RESIZE = tween(200);
 
 /* --------------------------------------------------------- drag tweens */
 
-/**
- * A committed Remove: the Card leaves to the left and fades as it turns.
- *
- * The travel used to be an `easeIn`, on the reading that a thing thrown
- * away accelerates. What it actually did was stop the Card dead at the
- * frame the finger let go — the gesture that commits a Remove is a flick,
- * so the Card is already moving fast when this starts, and a slow start
- * throws that away.
- *
- * A strong ease-out was no better from the other side: 720 px in 220 ms
- * starts at about 14 px/ms, and a flick is closer to 1, so the Card leapt
- * ahead of the finger. The travel is a spring for that reason, and not
- * `fromRest`: it takes the speed the Card already has, the hand's for the
- * Card under it and the follow spring's for the rest of the Deck, and
- * accelerates from there. Critically damped, so it never comes back. From
- * rest (a click or Escape) it is 180 px out at 50 ms and 560 at 150.
- *
- * It is the fade that ends the flight; the travel is stopped then, with
- * the Card out of sight, rather than waited out to its last pixel.
- */
-export const FLY_TRAVEL = spring(360, 38);
-export const FLY_ROTATE = tween(220);
+/** Fade for a single loose Card or unbacked Cover dropped over void. */
 export const FLY_FADE = tween(220);
-/** How far left it goes, px, and the angle it turns to on the way out. */
-export const FLY_DISTANCE = 720;
-export const FLY_ROTATE_TO = -28;
 
 /**
- * A Card in hand that a release would lose (one from nowhere, or a Cover
- * on no live Deck, over nowhere to open) dims to this, on `LEAVING`, so
- * the loss shows before it happens. Half is still plainly the Card.
+ * Apple-style exponential deceleration rate per millisecond (`0.992`, ~124 ms
+ * projection horizon) used to project where a drag or flick will come to rest.
  */
-export const LEAVING_OPACITY = 0.5;
-export const LEAVING = tween(160);
-
-/**
- * How far ahead of the hand a release reads, in ms of its current speed.
- * A flick is the start of a move, so a release is read where the move was
- * going: a Card flicked up opens, a Deck flicked left is swept. The
- * preview reads the same projection, so neither can surprise the other.
- */
-export const THROW_PROJECTION_MS = 160;
+export const THROW_DECELERATION_RATE = 0.992;
 
 /**
  * The shortest span, in ms, a hand's speed is read over: about a frame
@@ -309,10 +282,6 @@ export const VELOCITY_SAMPLE_MS = 8;
  * (issue 480: about one second). Everything else lifts by a plain drag of
  * its bar; the Ground is the main thing, and moving it should not happen
  * by accident.
- *
- * The hold fills the bar from its inline-start edge, linearly, in exactly
- * this time, so the fill is the countdown. It used to shrink the bar to
- * 98.5 %, which near the origin barely moved at all.
  */
 export const GROUND_PRESS_MS = 1000;
 /** A hold let go early: the fill drains on this, far faster than it filled. */
@@ -320,13 +289,8 @@ export const HOLD_RELEASE = tween(160);
 
 /* ------------------------------------------------- gesture → transform */
 
-/**
- * A Card carried sideways off its Deck leans the way it goes, and a swiped
- * Deck leans with it: one degree per 16 px of travel, either way, and
- * never more than `TILT_MAX` degrees. Leftward travel turns it
- * counter-clockwise, rightward clockwise, in either writing direction.
- */
-export const TILT_MAX = 20;
+/** Crisp upright stationery: zero tilt (`0°`) across every drag, swipe, and flyout. */
+export const TILT_MAX = 0;
 const TILT_PER_PX = 1 / 16;
 
 export function leanFor(
@@ -335,74 +299,83 @@ export function leanFor(
 	perPx = TILT_PER_PX,
 ): number {
 	const most = Math.abs(max);
-	return Math.max(-most, Math.min(most, dx * perPx));
+	if (most === 0) return 0;
+	return Math.max(-most, Math.min(most, dx * perPx)) || 0;
 }
 
 /* ----------------------------------------------------------- deck swipe */
 
 /**
- * A Deck swiped left moves as one thing. The Card under the finger leads
- * and every other Card follows at a share of its travel, a little less
- * for each Card further from it, so the whole Deck trails after the hand
- * rather than one Card leaving it.
- *
- * It does not fade while it goes. Each Card is its own layer, so a Deck
- * at partial opacity shows every Card behind through the one in front.
+ * Deck fold-to-close swipe physics (resurrected from D · Swipe actions):
+ * - One commit threshold (`96 px`) drives the entire fold: Cards gather onto
+ *   the swiped Card linearly (`share: 0 → 1`) while the single composited Deck
+ *   layer fades (`1 → 0.5`), reaching a whole folded stack right at commit.
+ * - On commit, the folded Deck carries on at the hand's speed and slows to a
+ *   stop within `40 px` on a critically damped exponential decay (zero
+ *   overshoot) while the single layer fades evenly (`linear`) over `220 ms`.
+ * - After axis lock, `takeUp` catches the Card up to the pointer smoothly over
+ *   `24 px` with zero jump; past its footprint or toward inline-end, motion
+ *   resists on an iOS rubber band capped at `48 px`.
  */
-export const DECK_FOLLOW = 0.9;
-export const DECK_FOLLOW_FALLOFF = 0.12;
-/** No Card trails at less than this share, however deep in the Deck. */
-const DECK_FOLLOW_MIN = 0.5;
+export const DECK_SWIPE_THRESHOLD_PX = 96;
+export const DECK_SWIPE_DISMISS_OPACITY = 0.5;
+export const DECK_SWIPE_DRIFT_PX = 40;
+export const DECK_SWIPE_EXIT_FADE = tween(220, "linear");
+export const DECK_SWIPE_TAKE_UP_PX = 24;
+export const DECK_SWIPE_RUBBER_LIMIT_PX = 48;
 
-/** The share of the lead Card's travel a Card `distance` ranks away follows at. */
-export function deckFollowFor(
-	distance: number,
-	follow = DECK_FOLLOW,
-	falloff = DECK_FOLLOW_FALLOFF,
-): number {
-	return Math.max(DECK_FOLLOW_MIN, follow - falloff * (distance - 1));
+/**
+ * Critically damped exponential-decay drift spring for a committed Deck close:
+ * `x(t) = (v₀ / ω) · (1 - e^(-ωt))`, matching hand speed `signedSpeedPxS` with
+ * zero overshoot, stopping within `driftPx`, and settling in lockstep with the
+ * exit fade (`ω >= 3 / fadeSec`). Returns `null` for a hand at rest.
+ */
+export function driftSpringFor(
+	signedSpeedPxS: number,
+	driftPx = DECK_SWIPE_DRIFT_PX,
+	fadeMs = DECK_SWIPE_EXIT_FADE.ms,
+): {
+	readonly spec: {
+		readonly type: "spring";
+		readonly stiffness: number;
+		readonly damping: number;
+		readonly velocity: number;
+	};
+	readonly delta: number;
+} | null {
+	if (
+		!Number.isFinite(signedSpeedPxS) ||
+		Math.abs(signedSpeedPxS) < 1 ||
+		driftPx <= 0
+	) {
+		return null;
+	}
+	const speed = Math.abs(signedSpeedPxS);
+	const rate = Math.max(3000 / Math.max(1, fadeMs), speed / driftPx);
+	return {
+		spec: {
+			type: "spring",
+			stiffness: rate * rate,
+			damping: 2 * rate,
+			velocity: signedSpeedPxS,
+		},
+		delta: signedSpeedPxS / rate,
+	};
 }
 
-/**
- * What the trailing Cards ride to their share. Their lag behind the lead
- * Card is the follow-through: the Deck has weight, the hand is pulling it.
- * No `fromRest`: the target moves every frame and each retarget has to
- * keep the speed it already has.
- */
-export const DECK_FOLLOW_SPRING = spring(700, 45);
-
-/**
- * The give in a swipe pulled right, or off its axis: the Deck moves a
- * little and resists more the further it is pulled, and never goes past
- * `SWIPE_RUBBER_PX`. The curve is iOS's scroll overshoot.
- */
-const SWIPE_RUBBER_PX = 40;
-
-export function rubberBand(d: number, limit = SWIPE_RUBBER_PX): number {
+export function rubberBand(
+	d: number,
+	limit = DECK_SWIPE_RUBBER_LIMIT_PX,
+): number {
+	if (limit <= 0 || d === 0) return 0;
 	return Math.sign(d) * limit * (1 - 1 / ((Math.abs(d) / limit) * 0.55 + 1));
 }
 
 /**
- * How far the finger may pull off the swipe, up, down or back right past
- * where it started, before the Card tears loose: the Deck springs back
- * without it and the Card is in hand, a plain drag. A distance, not a
- * wait, so the way out of a swipe is a move the reader makes.
- */
-export const SWIPE_BREAK_PX = 48;
-
-/**
- * A hand moving faster than this, in px per ms along its main axis, is
- * throwing. Thrown either way along the line, a Card off a Deck sweeps
- * the Deck, whatever the hand drifts through on the way.
+ * A hand moving faster than this, in px per ms along its locked axis, is
+ * throwing: a flick in the pull's direction commits its action.
  */
 export const FLICK_SPEED = 0.6;
-
-/**
- * The torn-off Card catching up to the finger from where the rubber band
- * held it: quick, and short of any overshoot, since a Card that passes
- * the finger reads as thrown rather than let go.
- */
-export const TEAR_CATCH_UP = spring(900, 55);
 
 /* -------------------------------------------------------- sentence lift */
 
@@ -422,14 +395,31 @@ export const SENTENCE_REDUCED = tween(110);
 /**
  * Collapsible Workspace Rails (Left Sidebar & Desktop Right Inspector) and the
  * narrow-viewport sidebar drawer:
- * - Docked rail toggle rides a 220 ms `EASE_OUT` glide with zero overshoot so
- *   repeated keyboard toggles stay calm and immediate.
+ * - Desktop rails snap their layout column at 0 ms (zero prose reflow or
+ *   `ResizeObserver` churn) and glide inner content in on `RAIL_CONTENT`
+ *   (140 ms `EASE_OUT` GPU transform + opacity).
  * - Narrow drawer enters in 240 ms and exits asymmetrically faster in 180 ms
  *   alongside a 180 ms scrim fade.
- * - Reduced motion replaces translation/width motion with a 100 ms opacity fade.
+ * - Reduced motion uses a 100 ms opacity fade with zero spatial movement.
  */
-export const RAIL_TOGGLE = tween(220);
+export const RAIL_CONTENT = tween(140);
 export const DRAWER_ENTER = tween(240);
 export const DRAWER_EXIT = tween(180);
 export const DRAWER_SCRIM = tween(180);
 export const RAIL_REDUCED = tween(100);
+
+/* -------------------------------------------------------- youtube dock */
+
+/**
+ * Stacked YouTube companion sheet & floating footer pills:
+ * - Critically damped velocity spring (`VIDEO_TUCK_SPRING`, ζ ≈ 1.01) for drag
+ *   snap-back and tuck/restore with zero bounce.
+ * - Asymmetric floating pill arrival/exit (`160 ms` / `110 ms`) and `100 ms`
+ *   opacity-only reduced-motion fallback.
+ */
+export const VIDEO_TUCK_SPRING = spring(540, 47);
+export const VIDEO_TUCK_FADE = tween(160);
+export const VIDEO_TUCK_REDUCED = tween(100);
+export const FLOATING_PILL_ENTER = tween(160);
+export const FLOATING_PILL_EXIT = tween(110);
+export const FLOATING_PILL_REDUCED = tween(100);

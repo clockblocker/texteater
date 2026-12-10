@@ -95,7 +95,7 @@ export function GroundList({
 								type="button"
 								data-ground-item={item.key}
 								onClick={() => onPick(item.key)}
-								className="group -mx-3 flex min-h-12 w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-xl px-3 py-3 text-start transition-[background-color,transform] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-surface-hover motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover"
+								className="group -mx-3 flex min-h-12 w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation items-center justify-between gap-3 rounded-xl px-3 py-3 text-start transition-[background-color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-surface-hover [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover"
 							>
 								<span className="flex min-w-0 items-center gap-3">
 									{groundItemIcon(item.key)}
@@ -104,7 +104,7 @@ export function GroundList({
 									</span>
 								</span>
 								<ChevronRightIcon
-									className="size-4 shrink-0 stroke-[1.5] text-ink-faint transition-[transform,color] duration-150 ease-out rtl:-scale-x-100 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:rtl:group-hover:-translate-x-0.5"
+									className="size-4 shrink-0 stroke-[1.5] text-ink-faint transition-[translate,color] duration-150 ease-out rtl:-scale-x-100 motion-reduce:translate-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:rtl:group-hover:-translate-x-0.5"
 									aria-hidden="true"
 								/>
 							</button>
@@ -145,7 +145,7 @@ function ReadingProgressHairline({
 			className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden"
 		>
 			<div
-				className="h-full w-full origin-left bg-primary/70 transition-transform duration-150 ease-out will-change-transform rtl:origin-right motion-reduce:transition-none"
+				className="h-full w-full origin-left bg-primary/70 rtl:origin-right"
 				style={{ transform: `scaleX(${clamped.toString()})` }}
 			/>
 		</div>
@@ -238,7 +238,7 @@ export function PaneBar({
 				data-hold-fill=""
 				initial={false}
 				animate={{
-					scaleX: reduce || holding ? 1 : 0,
+					transform: reduce || holding ? "scaleX(1)" : "scaleX(0)",
 					opacity: !reduce || holding ? 1 : 0,
 				}}
 				transition={transition(holding ? GROUND_FILL : HOLD_RELEASE)}

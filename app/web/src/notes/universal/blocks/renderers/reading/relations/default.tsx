@@ -206,34 +206,26 @@ function PendingRelationRow({
 }
 
 function ReadingRelationsBlock({
-	context: { noteData, PresentationCapabilities, Citation },
+	relations,
+	allPending,
+	grammaticalAlternatives,
+	noteData,
+	PresentationCapabilities,
+	Citation,
+	animateArrival,
 }: {
-	readonly context: ReadingContext;
+	readonly relations: readonly ResolvedRelation[];
+	readonly allPending: readonly PendingRelation[];
+	readonly grammaticalAlternatives: NonNullable<
+		ReadingContext["noteData"]["grammaticalAlternatives"]
+	>;
+	readonly noteData: ReadingContext["noteData"];
+	readonly PresentationCapabilities: ReadingContext["PresentationCapabilities"];
+	readonly Citation: ReadingContext["Citation"];
+	readonly animateArrival: boolean;
 }) {
 	const [showUnmetGaps, setShowUnmetGaps] = useState(false);
-
-	const relations = noteData.relations.filter(
-		({ relation }) =>
-			PresentationCapabilities.knowledgeSettings.semanticRelations[
-				relationPreference(relation)
-			] !== false,
-	);
-	const allPending = noteData.pendingRelations.filter(
-		({ relation }) =>
-			PresentationCapabilities.knowledgeSettings.semanticRelations[
-				relationPreference(relation)
-			] !== false,
-	);
-	const grammaticalAlternatives = noteData.grammaticalAlternatives ?? [];
-
-	// A Source shows in the Breakdown Block (ADR 0050).
-	if (
-		relations.length === 0 &&
-		allPending.length === 0 &&
-		grammaticalAlternatives.length === 0
-	) {
-		return null;
-	}
+	const [arrived] = useState(() => animateArrival);
 
 	const tier1Pending = allPending.filter((item) => item.tier === "tier1");
 	const tier2Pending = allPending.filter((item) => item.tier !== "tier1");
@@ -242,7 +234,10 @@ function ReadingRelationsBlock({
 	const axisGroups = groupRelationsByAxis(relations, visiblePending);
 
 	return (
-		<NoteSection label="Relations">
+		<NoteSection
+			label="Relations"
+			className={arrived ? "note-arrival" : undefined}
+		>
 			{axisGroups.length > 0 ? (
 				<div
 					data-slot="semantic-relations-groups"
@@ -371,6 +366,45 @@ function ReadingRelationsBlock({
 	);
 }
 
-export const renderDefaultReadingRelations = ((context) => (
-	<ReadingRelationsBlock context={context} />
-)) satisfies ReadingDefaultRenderer;
+export const renderDefaultReadingRelations = (({
+	noteData,
+	PresentationCapabilities,
+	Citation,
+}) => {
+	const relations = noteData.relations.filter(
+		({ relation }) =>
+			PresentationCapabilities.knowledgeSettings.semanticRelations[
+				relationPreference(relation)
+			] !== false,
+	);
+	const allPending = noteData.pendingRelations.filter(
+		({ relation }) =>
+			PresentationCapabilities.knowledgeSettings.semanticRelations[
+				relationPreference(relation)
+			] !== false,
+	);
+	const grammaticalAlternatives = noteData.grammaticalAlternatives ?? [];
+
+	// A Source shows in the Breakdown Block (ADR 0050).
+	if (
+		relations.length === 0 &&
+		allPending.length === 0 &&
+		grammaticalAlternatives.length === 0
+	) {
+		return null;
+	}
+
+	return (
+		<ReadingRelationsBlock
+			relations={relations}
+			allPending={allPending}
+			grammaticalAlternatives={grammaticalAlternatives}
+			noteData={noteData}
+			PresentationCapabilities={PresentationCapabilities}
+			Citation={Citation}
+			animateArrival={Boolean(
+				PresentationCapabilities.arrival?.secondary,
+			)}
+		/>
+	);
+}) satisfies ReadingDefaultRenderer;

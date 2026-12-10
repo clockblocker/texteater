@@ -16,6 +16,13 @@
 /* Density variant retained for backwards compatibility with legacy consumers. */
 @custom-variant compact (&:is([data-density="compact"] *));
 
+/* Fine-pointer hover capability gate — prevents sticky :hover on touch devices. */
+@custom-variant hover-fine {
+	@media (hover: hover) and (pointer: fine) {
+		@slot;
+	}
+}
+
 /* Declarative Card (0) -> Sheet (1) morph progress. Registered as a typed
    custom property so CSS transitions and Motion-driven values alike can
    interpolate smoothly across every Note molecule beneath a `NoteSurface`. */
@@ -161,49 +168,55 @@
 	--spacing-note-gutter: 2.5rem;
 	--spacing-note-top: 3.5rem;
 
-	/* One band of light crossing a Note that is still on its way. The band
-	   is fixed to the viewport, so every bone shows the same sweep. */
-	--animate-bone: bone 2.4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+	/* Unified motion easing curves (overrides Tailwind's weaker built-in defaults). */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+	--ease-calm: cubic-bezier(0.23, 1, 0.32, 1);
+
+	/* Calm compositor-only opacity breath for full-page `Skeleton` blocks and
+	   a delayed opacity breath for resolving/pending words (`ReaderSegment`). */
+	--animate-bone: bone 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+	--animate-word-resolving: word-resolving 1.2s ease-in-out 180ms infinite;
 	@keyframes bone {
-		from {
-			background-position: -60vw 0;
+		0%,
+		100% {
+			opacity: 1;
 		}
-		to {
-			background-position: 110vw 0;
+		50% {
+			opacity: 0.55;
+		}
+	}
+	@keyframes word-resolving {
+		0%,
+		100% {
+			opacity: 1;
+		}
+		50% {
+			opacity: 0.55;
 		}
 	}
 }
 
-/* A bone's sheen: a soft oklab highlight drawn over the bone's own colour. */
+/* Expose unified easing tokens on `:root` for raw CSS and JS consumers
+   alongside Tailwind's inlined `@theme inline` utilities. */
+:root {
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+	--ease-calm: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+/* Calm GPU-composited opacity breath for full-page `Skeleton` blocks — zero
+   background-position repaints. Note placeholders (`NoteBone`) stay static. */
 @utility bone-sheen {
-	background-image: linear-gradient(
-		100deg in oklab,
-		transparent 30%,
-		color-mix(in oklab, var(--ink) 16%, transparent) 50%,
-		transparent 70%
-	);
-	background-attachment: fixed;
-	background-repeat: no-repeat;
-	background-size: 50vw 100vh;
 	animation: var(--animate-bone);
 }
 
-/* A word being resolved: the same band of light as a bone, but clipped to
-   the glyphs, sweeping the text from plain ink towards the known blue. Pair
-   it with `text-transparent bg-ink bg-clip-text`; the rule under it keeps a
-   colour of its own because the text is transparent. */
-@utility word-sheen {
-	background-image: linear-gradient(
-		100deg in oklab,
-		transparent 30%,
-		var(--word-known) 50%,
-		transparent 70%
-	);
-	background-attachment: fixed;
-	background-repeat: no-repeat;
-	background-size: 50vw 100vh;
-	text-decoration-color: var(--word-resolving);
-	animation: var(--animate-bone);
+/* A word awaiting lookup or actively resolving: calm GPU-composited opacity
+   breath (1 <-> 0.55) delayed by 180ms so fast cached clicks never flash. */
+@utility word-resolving {
+	animation: var(--animate-word-resolving);
 }
 
 /* Literary reading canvas driven purely by CSS custom properties so the Aa
@@ -230,7 +243,6 @@
 		--border-card-tail-mid: oklch(1 0 0 / 0.2);
 		--border-card-tail-far: oklch(1 0 0 / 0.18);
 		--border-cover: oklch(1 0 0 / 0.32);
-		--word-selected-bg: color-mix(in oklab, currentColor 20%, transparent);
 		--hl-bg-active: oklch(86% 0.13 85 / 0.38);
 	}
 	[data-theme="ink"] {
@@ -242,7 +254,6 @@
 		--border-card-tail-mid: oklch(91% 0.01 82 / 0.2);
 		--border-card-tail-far: oklch(91% 0.01 82 / 0.18);
 		--border-cover: oklch(91% 0.01 82 / 0.32);
-		--word-selected-bg: color-mix(in oklab, currentColor 20%, transparent);
 		--hl-bg-active: oklch(86% 0.14 84 / 0.4);
 	}
 	[data-theme="crisp"],
@@ -254,7 +265,6 @@
 		--border-card-tail-mid: oklch(0 0 0 / 0.2);
 		--border-card-tail-far: oklch(0 0 0 / 0.18);
 		--border-cover: oklch(0 0 0 / 0.3);
-		--word-selected-bg: color-mix(in oklab, currentColor 16%, transparent);
 		--hl-bg-active: oklch(88% 0.14 86 / 0.78);
 	}
 	[data-theme="paper"] {
@@ -265,7 +275,6 @@
 		--border-card-tail-mid: oklch(27% 0.018 72 / 0.22);
 		--border-card-tail-far: oklch(27% 0.018 72 / 0.18);
 		--border-cover: oklch(27% 0.018 72 / 0.32);
-		--word-selected-bg: color-mix(in oklab, currentColor 16%, transparent);
 		--hl-bg-active: oklch(85% 0.15 82 / 0.82);
 	}
 }
@@ -382,5 +391,70 @@
 	textarea,
 	select {
 		font-size: max(16px, 1rem);
+	}
+}
+
+/* Reduced motion: preserve calm opacity/color cues while dropping spatial
+   travel, scale, blur, and continuous sweeps, unless the host opts out via
+   `data-motion-preference="ignore"`. Ordered by strictly ascending specificity
+   for Biome `noDescendingSpecificity`. */
+@media (prefers-reduced-motion: reduce) {
+	:root:not([data-motion-preference="ignore"]) .bone-sheen {
+		animation: none;
+	}
+	:root:not([data-motion-preference="ignore"]) .word-resolving {
+		animation: none;
+	}
+	:root:not([data-motion-preference="ignore"]) [data-slot="popover-content"],
+	:root:not([data-motion-preference="ignore"])
+		[data-slot="nav-menu-content"] {
+		translate: none;
+		scale: none;
+		transition-property: opacity;
+		transition-duration: 120ms;
+	}
+	:root:not([data-motion-preference="ignore"]) [data-slot="button"],
+	:root:not([data-motion-preference="ignore"]) [data-slot="checkbox"],
+	:root:not([data-motion-preference="ignore"]) [data-slot="nav-menu-item"],
+	:root:not([data-motion-preference="ignore"]) [data-slot="reader-segment"] {
+		scale: none;
+	}
+	:root:not([data-motion-preference="ignore"])
+		[data-slot="checkbox-indicator"] {
+		scale: none;
+		transition-property: opacity;
+		transition-duration: 120ms;
+	}
+	:root:not([data-motion-preference="ignore"]) [data-slot="switch-thumb"] {
+		transition-property: background-color;
+	}
+	:root:not([data-motion-preference="ignore"])
+		[data-slot="load-more-spinner"] {
+		animation: var(--animate-pulse);
+	}
+	:root:not([data-motion-preference="ignore"])
+		[data-slot="icon-swap"]
+		> span {
+		scale: none;
+		filter: none;
+		transition-property: opacity;
+		transition-duration: 120ms;
+	}
+	:root:not([data-motion-preference="ignore"])
+		[data-slot="tooltip-content"]:not([data-instant]) {
+		translate: none;
+		scale: none;
+		transition-property: opacity;
+		transition-duration: 120ms;
+	}
+	:root:not([data-motion-preference="ignore"])
+		[data-slot="dialog-content"]:not([data-instant]) {
+		scale: none;
+		transition-property: opacity;
+		transition-duration: 120ms;
+	}
+	:root:not([data-motion-preference="ignore"])
+		[data-slot="dialog-overlay"]:not([data-instant]) {
+		transition-duration: 120ms;
 	}
 }

@@ -23,7 +23,10 @@ import type {
 	ShadowNoteTarget,
 	SurfaceNoteTarget,
 } from "../../shared/navigation";
-import { isSupportedTargetLanguage } from "../../shared/supported-target-language";
+import {
+	isSupportedTargetLanguage,
+	type SupportedTargetLanguage,
+} from "../../shared/supported-target-language";
 
 /**
  * The Cards a running Resolution deals before it commits; its Lemma and
@@ -100,12 +103,48 @@ export type UnitRoute = Exclude<
 	"Unresolved"
 >;
 
+const SEED_SEGMENT_KINDS = new Set([
+	"ResolvableText",
+	"OpaqueText",
+	"Whitespace",
+	"Punctuation",
+]);
+
+export type ResolvingSeedSegment = {
+	readonly kind:
+		| "ResolvableText"
+		| "OpaqueText"
+		| "Whitespace"
+		| "Punctuation";
+	readonly text: string;
+	readonly fusionGroup?: number;
+};
+
+/**
+ * Lightweight client-side click snapshot captured from the Sentence the
+ * Visitor clicked, so Frame 0 of a brand-new Resolution renders the clicked
+ * words and SourceQuote immediately before `getResolutionNote` arrives.
+ */
+export type ResolvingReadingSeed = {
+	readonly segments: readonly ResolvingSeedSegment[];
+	readonly memberSegmentIndices: readonly number[];
+	readonly clickedSegmentIndex: number;
+	readonly language: SupportedTargetLanguage;
+	readonly scrollId?: string;
+	readonly scrollTitle?: string;
+};
+
 export type ResolutionStepPresentationContext = {
 	/**
 	 * The clicked unit's route, which lays the Reading step out before the
 	 * Session's first result arrives.
 	 */
-	readonly unitRoute: UnitRoute;
+	readonly unitRoute?: UnitRoute;
+	/**
+	 * Client-side click context captured from the clicked Sentence so Frame 0
+	 * renders real words and SourceQuote with zero blank-bone flash.
+	 */
+	readonly initialSeed?: ResolvingReadingSeed;
 };
 
 export type NotePresentationContext =
@@ -258,7 +297,8 @@ export function workspaceSubjectFor(
 	if (
 		target.kind === "ResolutionStep" &&
 		presentationContext &&
-		"unitRoute" in presentationContext
+		("unitRoute" in presentationContext ||
+			"initialSeed" in presentationContext)
 	)
 		return { kind: "Note", target, presentationContext };
 	return { kind: "Note", target } as WorkspaceSubject;
@@ -303,6 +343,29 @@ export function workspaceSubjectKey(subject: WorkspaceSubject): string {
 		case "ResolutionStep":
 			return `ResolutionStep:${target.requestId}:${target.stepKind}`;
 	}
+}
+
+/**
+ * Stable React mount key for a workspace Subject. A Reading ResolutionStep
+ * and the committed Reading Note that replaces it in the same Deck card slot
+ * share `ReadingSlot:${requestId}` so `ReconcileDeck` upgrades in place with
+ * zero unmount/remount or animation replay.
+ */
+export function workspaceSubjectMountKey(subject: WorkspaceSubject): string {
+	const { target } = subject;
+	if (target.kind === "ResolutionStep" && target.stepKind === "Reading") {
+		return `ReadingSlot:${target.requestId}`;
+	}
+	if (
+		target.kind === "Reading" &&
+		"presentationContext" in subject &&
+		subject.presentationContext &&
+		"resolutionRequestId" in subject.presentationContext &&
+		subject.presentationContext.resolutionRequestId
+	) {
+		return `ReadingSlot:${subject.presentationContext.resolutionRequestId}`;
+	}
+	return workspaceSubjectKey(subject);
 }
 
 export function isWorkspaceSubject(value: unknown): value is WorkspaceSubject {
@@ -429,16 +492,53 @@ function isSurfaceNotePresentationContext(
 	);
 }
 
+function isUnitRoute(value: unknown): value is UnitRoute {
+	return (
+		isRecord(value) &&
+		isSupportedTargetLanguage(value.language) &&
+		typeof value.family === "string" &&
+		typeof value.kind === "string"
+	);
+}
+
+function isResolvingSeedSegment(value: unknown): value is ResolvingSeedSegment {
+	return (
+		isRecord(value) &&
+		typeof value.kind === "string" &&
+		SEED_SEGMENT_KINDS.has(value.kind) &&
+		typeof value.text === "string" &&
+		(value.fusionGroup === undefined ||
+			(typeof value.fusionGroup === "number" &&
+				Number.isSafeInteger(value.fusionGroup)))
+	);
+}
+
+function isResolvingReadingSeed(value: unknown): value is ResolvingReadingSeed {
+	return (
+		isRecord(value) &&
+		Array.isArray(value.segments) &&
+		value.segments.every(isResolvingSeedSegment) &&
+		Array.isArray(value.memberSegmentIndices) &&
+		value.memberSegmentIndices.every(
+			(index) => typeof index === "number" && Number.isSafeInteger(index),
+		) &&
+		typeof value.clickedSegmentIndex === "number" &&
+		Number.isSafeInteger(value.clickedSegmentIndex) &&
+		isSupportedTargetLanguage(value.language) &&
+		isOptionalString(value.scrollId) &&
+		isOptionalString(value.scrollTitle)
+	);
+}
+
 function isResolutionStepPresentationContext(
 	value: unknown,
 ): value is ResolutionStepPresentationContext | undefined {
 	return (
 		value === undefined ||
 		(isRecord(value) &&
-			isRecord(value.unitRoute) &&
-			isSupportedTargetLanguage(value.unitRoute.language) &&
-			typeof value.unitRoute.family === "string" &&
-			typeof value.unitRoute.kind === "string")
+			(value.unitRoute === undefined || isUnitRoute(value.unitRoute)) &&
+			(value.initialSeed === undefined ||
+				isResolvingReadingSeed(value.initialSeed)))
 	);
 }
 
@@ -450,6 +550,14 @@ export function unitRouteOf(
 	context: NotePresentationContext | undefined,
 ): UnitRoute | undefined {
 	return context && "unitRoute" in context ? context.unitRoute : undefined;
+}
+
+export function initialSeedOf(
+	context: NotePresentationContext | undefined,
+): ResolvingReadingSeed | undefined {
+	return context && "initialSeed" in context
+		? context.initialSeed
+		: undefined;
 }
 
 export function clickedSegmentIndexOf(
@@ -473,6 +581,22 @@ export function activeAnalysisKeyOf(
 ): Id<"surfaces"> | undefined {
 	return context && "activeAnalysisKey" in context
 		? context.activeAnalysisKey
+		: undefined;
+}
+
+export function activeSurfaceIdOf(
+	context: NotePresentationContext | undefined,
+): Id<"surfaces"> | undefined {
+	return context && "activeSurfaceId" in context
+		? context.activeSurfaceId
+		: undefined;
+}
+
+export function activeAttestationIdOf(
+	context: NotePresentationContext | undefined,
+): Id<"attestations"> | undefined {
+	return context && "activeAttestationId" in context
+		? context.activeAttestationId
 		: undefined;
 }
 

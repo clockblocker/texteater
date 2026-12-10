@@ -1,4 +1,5 @@
 import { NoteList, NoteMorphReveal, NoteSection } from "lego";
+import { useState } from "react";
 
 import { ReaderSentence } from "@/views/reader-sentence";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
@@ -48,6 +49,7 @@ function BreakdownSentence({
 						clicked.sentenceId,
 						index,
 						anchor,
+						{ sentence: clicked, language },
 					)
 				}
 			/>
@@ -73,6 +75,7 @@ function ReadingBreakdown({
 	kind,
 	cite,
 	follow,
+	animateArrival,
 }: {
 	readonly breakdown: ReadingNoteData["breakdown"];
 	readonly breakdownText: ReadingNoteData["breakdownText"];
@@ -86,20 +89,13 @@ function ReadingBreakdown({
 	readonly kind: string;
 	readonly cite: CitationPresenter;
 	readonly follow: Follow;
+	readonly animateArrival: boolean;
 }) {
+	const [arrived] = useState(() => animateArrival);
 	const constituents = breakdown?.constituents;
 	const morphemes = breakdown?.morphemes;
 	const interactiveBreakdown =
 		breakdownText && breakdownSelection ? breakdownText : undefined;
-	if (
-		!constituents &&
-		!interactiveBreakdown &&
-		!morphemes &&
-		sourceLinks.length === 0 &&
-		formations.length === 0
-	) {
-		return null;
-	}
 	const sheetOnly =
 		!constituents && !interactiveBreakdown && sourceLinks.length === 0;
 	const onOpenHubLens = isSupportedTargetLanguage(language)
@@ -118,6 +114,7 @@ function ReadingBreakdown({
 			label="Parts"
 			data-block-kind="breakdown"
 			visibility={sheetOnly ? "sheet" : "always"}
+			className={arrived ? "note-arrival" : undefined}
 		>
 			{/* the morphemes line keeps room above its letters for the school
 			    marks, and that room is the gap: the lines read as one block */}
@@ -183,19 +180,39 @@ export const renderDefaultReadingBreakdown = (({
 	noteData,
 	PresentationCapabilities,
 	Citation,
-}) => (
-	<ReadingBreakdown
-		breakdown={noteData.breakdown}
-		breakdownText={noteData.breakdownText}
-		breakdownSelection={PresentationCapabilities.breakdown}
-		sourceLinks={noteData.sourceLinks ?? []}
-		formations={noteData.formations ?? []}
-		readingId={noteData.reading.readingId}
-		canonicalForm={noteData.reading.lemma.canonicalForm}
-		language={noteData.reading.lemma.language}
-		family={noteData.reading.lemma.family}
-		kind={noteData.reading.lemma.kind}
-		cite={Citation}
-		follow={PresentationCapabilities.follow}
-	/>
-)) satisfies ReadingDefaultRenderer;
+}) => {
+	const sourceLinks = noteData.sourceLinks ?? [];
+	const formations = noteData.formations ?? [];
+	const interactiveBreakdown =
+		noteData.breakdownText && PresentationCapabilities.breakdown
+			? noteData.breakdownText
+			: undefined;
+	if (
+		!noteData.breakdown?.constituents &&
+		!interactiveBreakdown &&
+		!noteData.breakdown?.morphemes &&
+		sourceLinks.length === 0 &&
+		formations.length === 0
+	) {
+		return null;
+	}
+	return (
+		<ReadingBreakdown
+			breakdown={noteData.breakdown}
+			breakdownText={noteData.breakdownText}
+			breakdownSelection={PresentationCapabilities.breakdown}
+			sourceLinks={sourceLinks}
+			formations={formations}
+			readingId={noteData.reading.readingId}
+			canonicalForm={noteData.reading.lemma.canonicalForm}
+			language={noteData.reading.lemma.language}
+			family={noteData.reading.lemma.family}
+			kind={noteData.reading.lemma.kind}
+			cite={Citation}
+			follow={PresentationCapabilities.follow}
+			animateArrival={Boolean(
+				PresentationCapabilities.arrival?.secondary,
+			)}
+		/>
+	);
+}) satisfies ReadingDefaultRenderer;

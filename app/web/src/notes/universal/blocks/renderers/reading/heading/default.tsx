@@ -9,7 +9,7 @@ import {
 	NoteTitleRow,
 } from "lego";
 import { ArrowUpRightIcon, Loader2Icon, Volume2Icon } from "lucide-react";
-import { type ReactNode, useId } from "react";
+import { type ReactNode, useEffect, useId, useRef } from "react";
 import { ttsControlLabel, useTtsPlayer } from "@/hooks/use-tts-player";
 import { PragmaticPills } from "@/views/lenses/lens-badges";
 import type { Id } from "../../../../../../../convex/_generated/dataModel";
@@ -86,12 +86,67 @@ export function ReadingHeading({
 }) {
 	const id = useId();
 	const { lemma } = note.reading;
-	const gender = coreGender(lemma);
-	const tone = genderTone(lemma);
 	const pending = note.pending;
+	const showClickedWords = Boolean(pending?.headword);
+	const settledWhilePending = Boolean(pending && !showClickedWords);
+	const playedPendingHeadwordRef = useRef(false);
+	useEffect(() => {
+		if (showClickedWords) {
+			playedPendingHeadwordRef.current = false;
+		} else if (settledWhilePending) {
+			playedPendingHeadwordRef.current = true;
+		}
+	}, [showClickedWords, settledWhilePending]);
+
+	const gender = showClickedWords ? undefined : coreGender(lemma);
+	const tone = showClickedWords ? "default" : genderTone(lemma);
 	const cited = citationText(citation);
 	const displayForm = note.knowledge.displayForm ?? null;
 	const headword = title ?? (displayForm || cited);
+	const showEmoji =
+		!showClickedWords &&
+		!pending?.emojiDescription &&
+		note.reading.emojiDescription.length > 0;
+	const headwordArrived = Boolean(capabilities.arrival?.headword);
+	const animateEmoji = Boolean(pending?.emojiArrived || headwordArrived);
+	const animatePendingHeadword = Boolean(
+		pending?.headwordArrived || headwordArrived,
+	);
+	const animateCommittedHeadword = Boolean(
+		headwordArrived && !playedPendingHeadwordRef.current,
+	);
+
+	let headwordNode: ReactNode;
+	if (pending?.headword) {
+		headwordNode = <ResolvingHeadword {...pending.headword} />;
+	} else if (pending) {
+		headwordNode = (
+			<span
+				data-reading-headword=""
+				className={animatePendingHeadword ? "note-arrival" : undefined}
+			>
+				<bdi>{headword}</bdi>
+			</span>
+		);
+	} else {
+		headwordNode = (
+			<NoteTitleLink
+				aria-label={`${cited}, open its Lemma`}
+				className={
+					animateCommittedHeadword ? "note-arrival" : undefined
+				}
+				onClick={() =>
+					capabilities.follow({
+						kind: "Lemma",
+						lemmaId: lemma.lemmaId,
+					})
+				}
+			>
+				<bdi>{headword}</bdi>
+			</NoteTitleLink>
+		);
+	}
+
 	return (
 		<header>
 			<NoteTitleRow>
@@ -105,49 +160,19 @@ export function ReadingHeading({
 					tone={tone}
 					className={tone === "default" ? "text-ink" : undefined}
 				>
-					{pending?.emojiDescription ? (
-						<NoteBone
-							aria-label="Loading icon"
-							className="me-[0.38em] h-[0.95em] w-[0.95em] self-center rounded-[0.3em]"
-						/>
-					) : (
+					{showEmoji ? (
 						<span
 							aria-hidden="true"
 							data-slot="reading-sense-glyph"
 							className={cn(
 								"me-[0.35em] inline-flex shrink-0 self-center items-center justify-center align-[-0.04em] text-[0.85em] leading-none",
-								pending?.emojiArrived && "note-arrival",
+								animateEmoji && "note-arrival",
 							)}
 						>
 							{note.reading.emojiDescription}
 						</span>
-					)}
-					{pending?.headword ? (
-						<ResolvingHeadword {...pending.headword} />
-					) : pending ? (
-						<span
-							data-reading-headword=""
-							className={
-								pending.headwordArrived
-									? "note-arrival"
-									: undefined
-							}
-						>
-							<bdi>{headword}</bdi>
-						</span>
-					) : (
-						<NoteTitleLink
-							aria-label={`${cited}, open its Lemma`}
-							onClick={() =>
-								capabilities.follow({
-									kind: "Lemma",
-									lemmaId: lemma.lemmaId,
-								})
-							}
-						>
-							<bdi>{headword}</bdi>
-						</NoteTitleLink>
-					)}
+					) : null}
+					{headwordNode}
 				</NoteTitle>
 			</NoteTitleRow>
 		</header>
@@ -162,6 +187,19 @@ function hasVisiblePragmatics(
 			knowledge.attitude ||
 			(knowledge.variety && knowledge.variety.length > 0),
 	);
+}
+
+function readingSubHeaderMeta(note: ReadingHeadingNote): {
+	readonly metadata: readonly string[];
+	readonly hasPragmatics: boolean;
+} {
+	if (note.pending?.routeUnknown || note.pending?.headword) {
+		return { metadata: [], hasPragmatics: false };
+	}
+	return {
+		metadata: formatLemmaMetadata(note.reading.lemma),
+		hasPragmatics: hasVisiblePragmatics(note.knowledge),
+	};
 }
 
 /**
@@ -210,8 +248,7 @@ export function ReadingSubHeader({
 			cited.trim().length > 0,
 	);
 	const hasPronunciationRow = showIpa || showSpeaker || showYouglish;
-	const metadata = formatLemmaMetadata(lemma);
-	const hasPragmatics = hasVisiblePragmatics(note.knowledge);
+	const { metadata, hasPragmatics } = readingSubHeaderMeta(note);
 
 	if (
 		!hasPronunciationRow &&
@@ -366,7 +403,7 @@ function CitationSpeakerButton({
 				void tts.toggle(request);
 			}}
 			className={cn(
-				"relative inline-flex h-6 shrink-0 cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-hairline bg-raised/55 ps-2 pe-2.5 text-[0.72rem] leading-none font-medium transition-[color,background-color,border-color,transform] duration-150 after:absolute after:-inset-y-1.5 after:-inset-x-1 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-3 [&_svg]:stroke-[1.8]",
+				"relative inline-flex h-6 shrink-0 cursor-pointer touch-manipulation items-center gap-1 rounded-full border border-hairline bg-raised/55 ps-2 pe-2.5 text-[0.72rem] leading-none font-medium transition-[color,background-color,border-color,scale] duration-150 after:absolute after:-inset-y-1.5 after:-inset-x-1 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-3 [&_svg]:stroke-[1.8]",
 				status === "playing"
 					? "border-link/40 bg-raised text-link"
 					: status === "error"
@@ -388,9 +425,9 @@ function CitationSpeakerButton({
 }
 
 /**
- * The words a click selected, standing in for the headword until Grammar
- * gives it: swept by the same band of light as the clicked word in the
- * reader while they resolve, and a bone before they are known.
+ * The words a click selected, standing in for the headword until Beat 1
+ * (Grammar + Emoji) lands: rendered calmly in `text-ink-soft` while resolving
+ * (Decision A3) and a static bone only when the words are not yet known.
  */
 function ResolvingHeadword({
 	words,
@@ -411,11 +448,7 @@ function ResolvingHeadword({
 		<span
 			data-reading-headword=""
 			data-resolving={resolving || undefined}
-			className={
-				resolving
-					? "word-sheen bg-ink bg-clip-text text-transparent motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-word-resolving"
-					: undefined
-			}
+			className={resolving ? "text-ink-soft" : undefined}
 		>
 			<bdi>{words}</bdi>
 		</span>
@@ -423,9 +456,8 @@ function ResolvingHeadword({
 }
 
 /**
- * The Heading of a Reading Note before a route lays it out, or once its
- * Session failed: the clicked words, behind the emoji's bone while they
- * resolve.
+ * The Heading of a Reading Note once its Session failed (or outside a route):
+ * the clicked words without a loading emoji bone.
  */
 export function ResolvingReadingHeading({
 	words,
@@ -438,12 +470,6 @@ export function ResolvingReadingHeading({
 		<header>
 			<NoteTitleRow>
 				<NoteTitle data-reading-title="" className="text-ink">
-					{resolving ? (
-						<NoteBone
-							aria-label="Loading icon"
-							className="me-[0.38em] h-[0.95em] w-[0.95em] self-center rounded-[0.3em]"
-						/>
-					) : null}
 					<ResolvingHeadword words={words} resolving={resolving} />
 				</NoteTitle>
 			</NoteTitleRow>

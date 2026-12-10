@@ -1,5 +1,5 @@
 import { NoteSection } from "lego";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 
 import type { ReadingDefaultRenderer } from "../../../../universal/blocks/renderer";
 import {
@@ -20,19 +20,42 @@ import {
  * `` auf `etw` · Akk: wohin? · Dat: wo? ``, one line per position. An
  * adposition the table does not list has no block.
  */
-export const renderDeAdpositionValency = (({ noteData }) => {
+export const renderDeAdpositionValency = (({
+	noteData,
+	PresentationCapabilities,
+}) => {
 	const { lemma } = noteData.reading;
 	const lines = germanAdpositionLines(lemma);
 	if (lines.length === 0) return null;
 
 	return (
-		<NoteSection label="Valency">
+		<DeAdpositionValencyBlock
+			lines={lines}
+			language={lemma.language}
+			animateArrival={Boolean(
+				PresentationCapabilities.arrival?.secondary,
+			)}
+		/>
+	);
+}) satisfies ReadingDefaultRenderer;
+
+function DeAdpositionValencyBlock({
+	lines,
+	language,
+	animateArrival,
+}: {
+	readonly lines: readonly AdpositionLine[];
+	readonly language: string;
+	readonly animateArrival: boolean;
+}) {
+	const [arrived] = useState(() => animateArrival);
+	return (
+		<NoteSection
+			label="Valency"
+			className={arrived ? "note-arrival" : undefined}
+		>
 			{lines.map((line) => (
-				<p
-					key={lineKey(line)}
-					data-slot="valency-line"
-					lang={lemma.language}
-				>
+				<p key={lineKey(line)} data-slot="valency-line" lang={language}>
 					{line.parts.map((part, index) => (
 						<Fragment key={`${part.part}:${part.text}`}>
 							{index > 0 ? " " : null}
@@ -51,7 +74,7 @@ export const renderDeAdpositionValency = (({ noteData }) => {
 			))}
 		</NoteSection>
 	);
-}) satisfies ReadingDefaultRenderer;
+}
 
 function lineKey(line: AdpositionLine): string {
 	return line.parts.map((part) => part.text).join(" ");

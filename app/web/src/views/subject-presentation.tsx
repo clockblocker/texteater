@@ -11,9 +11,11 @@ import {
 	activeAnalysisKeyOf,
 	activeReadingIdOf,
 	clickedSegmentIndexOf,
+	initialSeedOf,
 	unitRouteOf,
 	type WorkspaceSubject,
 	workspaceSubjectKey,
+	workspaceSubjectMountKey,
 } from "@/workspace/workspace-subject";
 
 /** Maps one workspace Subject to the view that presents it, as a Card or a Sheet. */
@@ -54,7 +56,7 @@ export function renderApplicationSubject(
 		case "Reading":
 			return (
 				<UnitReadingNoteView
-					key={target.readingId}
+					key={workspaceSubjectMountKey(subject)}
 					target={target}
 					presentation={presentation}
 					{...readingContextProps(subject)}
@@ -97,19 +99,36 @@ export function renderApplicationSubject(
 					presentation={presentation}
 				/>
 			);
-		case "ResolutionStep":
+		case "ResolutionStep": {
+			const unitRoute =
+				"presentationContext" in subject
+					? unitRouteOf(subject.presentationContext)
+					: undefined;
+			const initialSeed =
+				"presentationContext" in subject
+					? initialSeedOf(subject.presentationContext)
+					: undefined;
+			if (target.stepKind === "Reading") {
+				return (
+					<UnitReadingNoteView
+						key={workspaceSubjectMountKey(subject)}
+						target={{ ...target, stepKind: "Reading" }}
+						presentation={presentation}
+						unitRoute={unitRoute}
+						initialSeed={initialSeed}
+					/>
+				);
+			}
 			return (
 				<ResolutionStepNoteView
 					key={`${target.requestId}:${target.stepKind}`}
 					target={target}
 					presentation={presentation}
-					unitRoute={
-						"presentationContext" in subject
-							? unitRouteOf(subject.presentationContext)
-							: undefined
-					}
+					unitRoute={unitRoute}
+					initialSeed={initialSeed}
 				/>
 			);
+		}
 	}
 }
 

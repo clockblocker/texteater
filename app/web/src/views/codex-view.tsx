@@ -245,7 +245,7 @@ function VideoBookHero({
 					target="_blank"
 					rel="noopener noreferrer"
 					aria-label="Watch on YouTube"
-					className="inline-flex h-10 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-lg border border-hairline bg-transparent px-3.5 text-sm font-medium text-ink-muted transition-[background-color,color,border-color,transform] duration-150 ease-out active:scale-[0.96] active:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 motion-reduce:transition-none [@media(pointer:coarse)]:h-11 @min-[32rem]:h-9 @min-[32rem]:px-3 [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+					className="inline-flex h-10 shrink-0 cursor-pointer touch-manipulation select-none items-center justify-center gap-1.5 rounded-lg border border-hairline bg-transparent px-3.5 text-sm font-medium text-ink-muted transition-[background-color,color,border-color,scale] duration-150 ease-out active:scale-[0.96] active:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 [@media(pointer:coarse)]:h-11 @min-[32rem]:h-9 @min-[32rem]:px-3 [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 				>
 					<span>YouTube</span>
 					<ArrowUpRightIcon

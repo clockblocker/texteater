@@ -3,13 +3,14 @@ import {
 	type DeckSide,
 	deckVarNames,
 	findPane,
+	HEADER_REM,
 	type LayoutNode,
 	type PaneNode,
 	panesOf,
 	restingCards,
 	type WritingDirection,
 } from "compass";
-import { type RefObject, useEffect, useRef } from "react";
+import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
 import {
 	findSegmentBySelection,
 	type MeasuredDeckAnchor,
@@ -28,6 +29,13 @@ export type DeckAnchorMeta = {
 	readonly keyboard: boolean;
 };
 
+/** Per-Card reveal metadata for a late `ReconcileDeck` tail card gliding out from behind the front Card. */
+export type TailRevealMeta = {
+	readonly deckId: string;
+	/** Frame-0 vertical offset (px) tucking the tail behind the front Card before gliding to `0`. */
+	readonly startY: number;
+};
+
 type StoredDeckAnchor = {
 	readonly deckId: string;
 	readonly paneId: string;
@@ -35,6 +43,7 @@ type StoredDeckAnchor = {
 	readonly selection: string;
 	readonly count: number;
 	readonly expectedCount: number;
+	reservedCount: number;
 	readonly barRem: number;
 	from: HTMLElement | null;
 	vars: Record<string, number>;
@@ -43,7 +52,67 @@ type StoredDeckAnchor = {
 	readonly initialCardIds: ReadonlySet<string>;
 	/** Card ids whose initial deal entrance has completed or been interrupted by a gesture. */
 	readonly settledCardIds: Set<string>;
+	/** Card ids already committed in a previous layout snapshot (prevents replaying tail reveals). */
+	readonly knownCardIds: Set<string>;
+	/** Active late-added tail reveals retained across re-renders until settled or interrupted. */
+	readonly pendingTailReveals: Map<string, TailRevealMeta>;
+	/** Late-added tail card ids whose reveal has completed or been cancelled. */
+	readonly settledTailCardIds: Set<string>;
+	/** Slot index of the open Card in the previous layout snapshot (for `"below"` tail tucking). */
+	lastOpenIndex: number;
+	/** Whether the Deck's single composited fade layer has completed or cancelled its initial deal fade. */
+	deckEntered: boolean;
 };
+
+function computeTailRevealStartY(
+	side: DeckSide,
+	slotIndex: number,
+	openAt: number,
+	lastOpenIndex: number,
+	stepPx: number,
+): number {
+	return side === "above"
+		? (openAt - slotIndex) * stepPx
+		: (lastOpenIndex - slotIndex) * stepPx;
+}
+
+function syncDeckTailReveals(
+	entry: StoredDeckAnchor,
+	order: readonly { readonly id: string }[],
+	frontId: string | null,
+	isTop: boolean,
+	stepPx: number,
+): void {
+	const frontAt = order.findIndex((c) => c.id === frontId);
+	const openAt = frontAt === -1 ? order.length - 1 : frontAt;
+	for (let idx = 0; idx < order.length; idx += 1) {
+		const card = order[idx];
+		if (!card || entry.knownCardIds.has(card.id)) continue;
+		entry.knownCardIds.add(card.id);
+		if (!isTop || entry.settledTailCardIds.has(card.id)) {
+			entry.settledTailCardIds.add(card.id);
+			continue;
+		}
+		const startY = computeTailRevealStartY(
+			entry.meta.side,
+			idx,
+			openAt,
+			entry.lastOpenIndex,
+			stepPx,
+		);
+		if (Math.abs(startY) >= 0.5) {
+			entry.pendingTailReveals.set(card.id, {
+				deckId: entry.deckId,
+				startY,
+			});
+		} else {
+			entry.settledTailCardIds.add(card.id);
+		}
+	}
+	if (order.length > 0) {
+		entry.lastOpenIndex = Math.max(0, openAt);
+	}
+}
 
 function writeDeckVars(
 	root: HTMLElement | null,
@@ -87,7 +156,8 @@ function remeasureEntry<S>(
 ): void {
 	const pane = findPane(ctx.layout, entry.paneId);
 	if (!pane) return;
-	const sheet = sheetsOf(pane).find((s) => s.sheetId === entry.sheetId);
+	const sheets = sheetsOf(pane);
+	const sheet = sheets.find((s) => s.sheetId === entry.sheetId);
 	if (!sheet?.deck || sheet.deck.id !== entry.deckId) return;
 	if (!entry.from?.isConnected) {
 		entry.from = findSegmentBySelection(
@@ -98,7 +168,12 @@ function remeasureEntry<S>(
 	}
 	if (!entry.from) return;
 	const barRem = sheet.ground ? ctx.barRemOf(pane) : 0.75;
-	const liveCount = Math.max(1, restingCards(ctx.layout, sheet.deck).length);
+	const isTop = sheets.at(-1)?.sheetId === sheet.sheetId;
+	const liveCount = Math.max(
+		1,
+		(isTop ? restingCards(ctx.layout, sheet.deck) : sheet.deck.cards)
+			.length,
+	);
 	const measured = measureDeckAnchor({
 		root: frame,
 		paneId: entry.paneId,
@@ -112,12 +187,13 @@ function remeasureEntry<S>(
 		allowScroll: false,
 	});
 	if (!measured) return;
+	entry.reservedCount = measured.resolved.reservedCount;
 	entry.vars = writeDeckVars(
 		frame,
 		entry.deckId,
 		measured.resolved.inlineStartPx,
-		measured.resolved.topPx,
-		measured.resolved.pileHeightPx,
+		measured.resolved.columnTopPx,
+		measured.resolved.columnPileHeightPx,
 	);
 	entry.meta = {
 		...entry.meta,
@@ -197,6 +273,29 @@ export function useDeckAnchors<S>({
 		}
 	}, [layout, root]);
 
+	// Sync late `ReconcileDeck` additions after render + child layout effects so
+	// newly added tails get a StrictMode-safe one-shot reveal from behind the front Card.
+	useLayoutEffect(() => {
+		const stepPx = HEADER_REM * latestRef.current.rem;
+		for (const pane of panesOf(layout)) {
+			const sheets = sheetsOf(pane);
+			const topSheetId = sheets.at(-1)?.sheetId ?? null;
+			for (const sheet of sheets) {
+				const deck = sheet.deck;
+				const entry = deck ? store.current.get(deck.id) : undefined;
+				if (!deck || !entry) continue;
+				const order = [...restingCards(layout, deck)].reverse();
+				syncDeckTailReveals(
+					entry,
+					order,
+					deck.frontId,
+					sheet.sheetId === topSheetId,
+					stepPx,
+				);
+			}
+		}
+	}, [layout]);
+
 	// Re-solve live contextual Deck vars on window or Pane resize (never scrolling!).
 	useEffect(() => {
 		const frame = root.current;
@@ -243,8 +342,8 @@ export function useDeckAnchors<S>({
 			root.current,
 			deckId,
 			measured.resolved.inlineStartPx,
-			measured.resolved.topPx,
-			measured.resolved.pileHeightPx,
+			measured.resolved.columnTopPx,
+			measured.resolved.columnPileHeightPx,
 		);
 		store.current.set(deckId, {
 			deckId,
@@ -253,6 +352,7 @@ export function useDeckAnchors<S>({
 			selection,
 			count,
 			expectedCount,
+			reservedCount: measured.resolved.reservedCount,
 			barRem,
 			from,
 			vars,
@@ -267,6 +367,11 @@ export function useDeckAnchors<S>({
 			},
 			initialCardIds: new Set(cardIds),
 			settledCardIds: new Set(),
+			knownCardIds: new Set(cardIds),
+			pendingTailReveals: new Map(),
+			settledTailCardIds: new Set(),
+			lastOpenIndex: Math.max(0, cardIds.length - 1),
+			deckEntered: false,
 		});
 	}
 
@@ -281,9 +386,45 @@ export function useDeckAnchors<S>({
 			deckId,
 			vars: entry.vars,
 			count,
+			reservedCount: Math.max(count, entry.reservedCount),
+			side: entry.meta.side,
 			barRem: entry.barRem,
 			direction: latestRef.current.direction,
 		};
+	}
+
+	/**
+	 * Returns smooth glide-out reveal metadata for a late `ReconcileDeck` tail card
+	 * (pure during render & StrictMode-safe until settled or interrupted).
+	 */
+	function tailRevealFor(
+		deckId: string,
+		cardId: string,
+		slotIndex: number,
+		openAt: number,
+	): TailRevealMeta | null {
+		const entry = store.current.get(deckId);
+		if (!entry || entry.settledTailCardIds.has(cardId)) return null;
+		const pending = entry.pendingTailReveals.get(cardId);
+		if (pending) return pending;
+		if (entry.knownCardIds.has(cardId)) return null;
+		const stepPx = HEADER_REM * latestRef.current.rem;
+		const startY = computeTailRevealStartY(
+			entry.meta.side,
+			slotIndex,
+			openAt,
+			entry.lastOpenIndex,
+			stepPx,
+		);
+		return Math.abs(startY) >= 0.5 ? { deckId, startY } : null;
+	}
+
+	/** Marks a late `ReconcileDeck` tail card's reveal settled so it never replays. */
+	function markTailRevealed(deckId: string, cardId: string): void {
+		const entry = store.current.get(deckId);
+		if (!entry) return;
+		entry.pendingTailReveals.delete(cardId);
+		entry.settledTailCardIds.add(cardId);
 	}
 
 	/**
@@ -307,6 +448,19 @@ export function useDeckAnchors<S>({
 		store.current.get(deckId)?.settledCardIds.add(cardId);
 	}
 
+	/** Returns entrance metadata for a Deck's composited fade layer until settled. */
+	function deckEnterMetaFor(deckId: string): DeckAnchorMeta | null {
+		const entry = store.current.get(deckId);
+		if (!entry || entry.deckEntered) return null;
+		return entry.meta;
+	}
+
+	/** Marks a Deck's composited fade entrance as settled so it never replays. */
+	function markDeckEntered(deckId: string): void {
+		const entry = store.current.get(deckId);
+		if (entry) entry.deckEntered = true;
+	}
+
 	/** Anchor metadata for quiet retract dismissal (returns `null` for unanchored Decks). */
 	function metaFor(deckId: string): DeckAnchorMeta | null {
 		return store.current.get(deckId)?.meta ?? null;
@@ -323,6 +477,7 @@ export function useDeckAnchors<S>({
 		selection: string,
 		count: number,
 		from: HTMLElement,
+		expectedCount?: number,
 	): {
 		readonly onDealt: (
 			deckId: string,
@@ -345,14 +500,13 @@ export function useDeckAnchors<S>({
 		if (!pane) return null;
 		const sheet = sheetsOf(pane).find((s) => s.sheetId === sheetId);
 		const barRem = sheet?.ground ? curBarRemOf(pane) : 0.75;
-		// Reserve a slightly taller budget for 1–2 card decks that may still be resolving.
-		const expectedCount = count <= 2 ? 3 : count;
+		const resolvedExpected = Math.max(1, count, expectedCount ?? count);
 		const measured = measureDeckAnchor({
 			root: frame,
 			paneId,
 			from,
 			count: Math.max(1, count),
-			expectedCount,
+			expectedCount: resolvedExpected,
 			rem: curRem,
 			openScale: curScale,
 			barRem,
@@ -373,7 +527,7 @@ export function useDeckAnchors<S>({
 					selection,
 					from,
 					count: Math.max(1, count),
-					expectedCount,
+					expectedCount: resolvedExpected,
 					barRem,
 					measured,
 					warm,
@@ -388,6 +542,10 @@ export function useDeckAnchors<S>({
 		optionsFor,
 		enterMetaFor,
 		markCardEntered,
+		tailRevealFor,
+		markTailRevealed,
+		deckEnterMetaFor,
+		markDeckEntered,
 		metaFor,
 	};
 }

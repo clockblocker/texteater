@@ -1,6 +1,6 @@
 import type { ContextDifficulty } from "dumgen";
 import type * as Dumrel from "dumrel/types";
-import { NoteTranslationList, NoteTranslationRow } from "lego";
+import { IconSwap, NoteTranslationList, NoteTranslationRow } from "lego";
 import { BookOpenIcon, CheckIcon, CopyIcon, LanguagesIcon } from "lucide-react";
 import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -174,18 +174,20 @@ export function SelectionActionPill({
 	});
 
 	const pillButtonClass =
-		"relative inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs leading-none font-medium text-ink transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised";
+		"relative inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs leading-none font-medium text-ink transition-[color,background-color,scale] duration-150 ease-out after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised";
 
 	return createPortal(
 		<div
 			ref={actionRef}
 			data-slot="selection-translate-action"
+			data-placed={placement ? "true" : undefined}
 			data-placement={placement?.placement ?? "below"}
 			style={
 				placement
 					? {
 							left: `${placement.left}px`,
 							top: `${placement.top}px`,
+							transformOrigin: `${placement.caretLeft}px ${placement.placement === "above" ? "100%" : "0%"}`,
 						}
 					: {
 							left: "-9999px",
@@ -193,7 +195,7 @@ export function SelectionActionPill({
 							visibility: "hidden",
 						}
 			}
-			className="fixed z-50 select-none"
+			className="tf-popover-enter fixed z-50 select-none"
 		>
 			<div className="inline-flex items-center rounded-full border border-[var(--border-card-rest)] bg-popover p-0.5 shadow-[var(--shadow-popover)]">
 				<button
@@ -292,12 +294,14 @@ export function AnchoredGlossPopover({
 			aria-busy={gloss.status === "Loading" || undefined}
 			data-slot="selection-gloss"
 			data-state={gloss.status}
+			data-placed={placement ? "true" : undefined}
 			data-placement={placement?.placement ?? "below"}
 			style={
 				placement
 					? {
 							left: `${placement.left}px`,
 							top: `${placement.top}px`,
+							transformOrigin: `${placement.caretLeft}px ${placement.placement === "above" ? "100%" : "0%"}`,
 						}
 					: {
 							left: "-9999px",
@@ -305,7 +309,7 @@ export function AnchoredGlossPopover({
 							visibility: "hidden",
 						}
 			}
-			className="fixed z-50 w-max max-w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-[var(--border-card-rest)] bg-popover py-2.5 ps-3.5 pe-2.5 text-ink shadow-[var(--shadow-popover)]"
+			className="tf-popover-enter fixed z-50 w-max max-w-[min(24rem,calc(100vw-1.5rem))] rounded-xl border border-[var(--border-card-rest)] bg-popover py-2.5 ps-3.5 pe-2.5 text-ink shadow-[var(--shadow-popover)]"
 		>
 			{placement ? (
 				<span
@@ -352,15 +356,16 @@ export function AnchoredGlossPopover({
 						onClick={onCopy}
 						aria-label={copied ? "Copied" : "Copy translation"}
 						title={copied ? "Copied" : "Copy translation"}
-						className={`relative -mt-0.5 grid size-6 shrink-0 place-items-center rounded-md transition-[color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-2 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-3.5 [&_svg]:stroke-[1.65] ${
+						className={`relative -mt-0.5 grid size-6 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md transition-[color,background-color,scale] duration-150 ease-out after:absolute after:-inset-2 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink ${
 							copied ? "text-accent-emerald" : "text-ink-faint"
 						}`}
 					>
-						{copied ? (
-							<CheckIcon aria-hidden="true" />
-						) : (
-							<CopyIcon aria-hidden="true" />
-						)}
+						<IconSwap
+							active={copied}
+							idle={<CopyIcon />}
+							busy={<CheckIcon />}
+							className="[&_svg]:size-3.5 [&_svg]:stroke-[1.65]"
+						/>
 					</button>
 				</div>
 			) : (

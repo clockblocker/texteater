@@ -2,81 +2,89 @@
 status: accepted
 ---
 
-# Give a Deck Card three drop zones
+# Give a Deck two calm actions
 
-Dragging a Card off its Deck picks it up, and it has exactly three places
-to go. Which one is read from where the hand is headed: the travel so far
-plus the throw still in it, measured from where the press started. A
-release does what the Card showed just before it.
+A Deck Card has two pointer gestures besides tapping, both upright (`0°` tilt),
+axis-locked past slop (`8 px`) with smooth `24 px` slop take-up, and driven
+from one signed `pull` MotionValue against a single commit threshold (`96 px`).
+Every Card stays individually opaque (`opacity: 1`) throughout, and no Card's
+`z-index` ever changes during a Deck swipe.
 
-- **Back on the Deck**: anywhere within the commit distance (88 px) of the
-  start. Let go there, the Card springs back to its slot.
-- **Dismiss zone**: past the commit distance toward inline-start or down.
-  Let go there, the whole Deck is swept. A quick flick toward either end of
-  the line is in the dismiss zone too, however short its travel. The Deck
-  flies off the way the flick went, and toward inline-start otherwise.
-- **Expand zone**: past the commit distance toward inline-end or up. Let go
-  there, the Card is Expanded to a Cover over its Deck.
+- **Close deck (inline-start horizontal swipe or downward pull)**: dragging
+  toward inline-start (`pull < 0` on `"inline"`) or downward (`pull > 0` on
+  `"block"`) folds every other Card on the Deck smoothly onto the swiped Card
+  (`share: 0 → 1` linearly, reaching a whole folded stack right at `96 px`):
+  Cards behind come down under it and Cards in front come up over it with
+  aligned drawn top edges (`originY`-aware) and scale capped at the swiped
+  Card's scale, so the folded stack shows the same front Card as before. The
+  single composited `<DeckFadeLayer>` fades in lockstep (`1 → 0.5` at
+  threshold) with zero inter-Card bleed-through, and reaching `96 px` lights
+  every Card's border red. Releasing past `96 px` — or with a fresh onward
+  flick in the pull's direction — carries the folded Deck smoothly at hand
+  speed to a calm stop within `40 px` on a critically damped exponential decay
+  (zero overshoot) while `<DeckFadeLayer>` fades evenly (`linear`) over
+  `220 ms`. A slow drag toward inline-end folds nothing, resists on a `48 px`
+  rubber band, and springs cleanly home.
+- **Expand (upward pull or double-tap)**: dragging vertically upward
+  (`pull < 0` on `"block"`) slides the Card cleanly upward (`share = 0`, Deck
+  stays at `opacity: 1`). Past `96 px` (or on an upward flick) its border turns
+  blue — with no translucent ghost Cover and no unmounting of rear Cards — and
+  letting go opens the decoupled Rising Sheet Cover ([web ADR 0006]). Reversing
+  from upward pull back down past `0` seamlessly begins folding the Deck into
+  Close deck on the same continuous `pull` axis. A double-click on a Card (two
+  taps within `500 ms`) also Expands it; the first tap brings an occluded Card
+  Tail to the front, as a single tap does.
 
-When the hand reaches past the line in two directions at once, the longer
-reach decides.
+Releasing short of commit springs `pull` back to `0` on a critically damped
+velocity-preserving spring (`DRAG_SPRING`) with bounded handoff and zero
+overshoot, unfolding every Card and restoring Deck opacity in lockstep.
+Catching the swiped Card mid-return continues from its exact live `pull` with
+zero jump and zero slop; pressing any other Card scatters the returning Deck
+cleanly to its slots.
 
-A double-click on a Card, two taps on it within 500 ms, also Expands it.
-Its first tap brings the Card to the front, as a single tap does, and the
-second Expands it.
+Directions follow the text's inline direction ([web ADR 0008]): in Hebrew,
+inline-start is rightward and inline-end is leftward. Under reduced motion,
+Deck Cards stay anchored in place during drags and every committed action still
+fires (with a `100 ms` fade and zero drift on Close deck).
 
-The preview shows the zone before the release. Every Card of a Deck that
-would be swept has a red border, and a Card in hand also dims. A Card that
-would Expand has a blue border, and a ghost of its Cover appears. A Card
-headed back on the Deck shows neither.
-
-A drag that starts toward inline-start swipes the whole Deck: every Card
-follows the hand, the one under it in front. Carried past the commit
-distance, the Deck is in the dismiss zone, however far or slowly it goes.
-Pulled about 48 px off that line, up or down, or back past its start, the
-Card tears loose. The Deck springs back without it, and the Card is in hand,
-headed for whichever zone the hand reaches.
-A drag that starts any other way puts the Card in hand at once.
-
-A Card carried sideways leans the way it goes. It turns 1° per 16 px of
-travel, at most 20°, counter-clockwise to the left and clockwise to the
-right. A swiped Deck leans with it. Under reduced motion nothing leans, and
-every zone still does what it shows.
-
-Directions follow the text's inline direction ([web ADR 0008]): in
-Hebrew the dismiss zone is to the right and the expand zone to the left. The
-lean follows the physical travel.
-
-The keyboard's Lift offers the same three destinations, in the order back,
-dismiss, expand.
+The keyboard's Lift preserves the three destinations in reading order: back on
+the Deck, dismiss the Deck, and open as a Cover.
 
 ## Considered Options
 
-- **Down expands, like up.** Rejected once tried: pulling a Card down,
-  away from the text, reads as putting the Deck away, and up toward the
-  text as opening the Card.
-
-- **Separate commit lines on a Card that stays on its Deck.** Swipe
-  outcomes would have their own thresholds, rubber-banded until a line.
-  Rejected because the reader expects to pick up a Card and drop it
-  somewhere. Three zones keep the drop and give each gesture a place.
-- **A flick toward inline-end Expands**, mirroring the slow drag. Rejected
-  because a flick is a throw-away motion in either direction. Expanding
-  calls for a deliberate carry, and a hand that stops before the release
-  is read as a carry, not a flick.
-- **A slow carry far toward inline-start lets the Card go to spawn a Pane
-  there.** This was the old rule, with a let-go point at 240 px. Rejected
-  because a long drag left now means dismiss, and multi-pane splits are
-  removed ([web ADR 0013]).
+- **Three drop zones with 20° lean, mid-swipe tear-loose, 50% dimming, and a
+  dashed Ghost Cover preview (original 2026-09 rule).** Retired after frame-by-
+  frame review: rotating stacked Cards caused vertical/rotational shear across
+  rear Tails, tearing a single Card sideways out of a swiping Deck fought
+  horizontal dismissal, dimming individual Cards to `0.5` created translucent
+  soup over prose and rear Cards, and mounting a 50% dashed Ghost Cover hid and
+  remounted the Deck on every threshold crossing.
+- **Rigid side-by-side Deck swipe + 720 px fly-off.** Replaced by the polished
+  fold-to-close mechanic from `D · Swipe actions`: gathering rear/front Cards
+  onto the swiped Card communicates "closing the whole Deck" far more clearly
+  than dragging a loose fan sideways, and a `≤ 40 px` exponential-decay drift
+  with `220 ms` linear layer fade avoids the visual noise of hurling Cards
+  across the reading pane.
+- **iOS Mail solid red/blue action slab behind the Card (`SwipePanel`).** Kept
+  out of the live reader in favor of the quieter borderless/semantic-border
+  aesthetic, while resurrecting the full fold, single-layer fade, and drift
+  physics.
+- **A slow carry toward inline-end Expands or spawns a Pane.** Rejected:
+  multi-pane splits were removed ([web ADR 0013]), and inline-end stays a calm
+  rubber-band dead end.
 
 ## Consequences
 
-- A Card carried off its Deck no longer reads Pane drop regions. A fresh Card
-  lifted from a Segment or Link still opens as a Cover in the single Pane
-  ([web ADR 0008], [web ADR 0013]).
-- A Sweep has one more trigger, the dismiss zone, beside a dismissive
-  click and Escape. A Card can be swept away downward as well as toward
-  inline-start.
+- Every Deck gesture stays upright (`0°`) with individual Cards opaque
+  (`opacity: 1`); only cold deal (`110 ms`), Close deck gather (`1 → 0.5`),
+  quiet click-away dismiss (`90 ms`), and committed swipe drift (`220 ms`
+  linear) fade the Deck, always as a single composited `<DeckFadeLayer>`.
+- A Sweep has three triggers: a dismissive click away from interactive targets,
+  Escape (`0 ms`), and a Close deck fold-swipe (inline-start or pull-down past
+  `96 px` or onward flick).
+- Warm word-to-word Deck switches stay `0 ms` instant so rapid reading lookups
+  never flash or slide.
 
+[web ADR 0006]: ./0006-render-a-note-presentation-as-one-element-of-blocks.md
 [web ADR 0008]: ./0008-give-every-pane-a-ground-beneath-its-covers.md
 [web ADR 0013]: ./0013-park-splits-and-show-one-pane-at-every-width.md

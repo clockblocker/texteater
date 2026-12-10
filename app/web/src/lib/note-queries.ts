@@ -10,6 +10,30 @@ import {
 // The queries a Note's view asks for its data. They live apart from the views
 // so that prefetching a Deck's Notes needs no view, and no Note renderer.
 
+/**
+ * The `readingNotes.get` arguments a Reading Note asks with, including active
+ * Deck Guide context so prefetch and view share the exact same query key.
+ */
+export function readingNoteQueryArgs(
+	visitorId: string,
+	readingId: string,
+	activeContext?: {
+		readonly activeSurfaceId?: Id<"surfaces">;
+		readonly activeAttestationId?: Id<"attestations">;
+	},
+) {
+	return {
+		readingId,
+		visitorId,
+		...(activeContext?.activeSurfaceId
+			? { activeSurfaceId: activeContext.activeSurfaceId }
+			: {}),
+		...(activeContext?.activeAttestationId
+			? { activeAttestationId: activeContext.activeAttestationId }
+			: {}),
+	};
+}
+
 /** The stored Block layout a Reading of `lemma`'s Family and Kind is laid out by. */
 export function readingBlockLayoutQuery(
 	visitorId: string,

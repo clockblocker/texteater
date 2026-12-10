@@ -34,6 +34,7 @@ export function useWorkspaceCommands<S>({
 	workspace,
 	smooth,
 	deckTopOf,
+	expectedDeckCount,
 	prepareDeal,
 	cancelQuietSweep,
 	sweepAway,
@@ -43,6 +44,8 @@ export function useWorkspaceCommands<S>({
 	smooth: boolean;
 	/** Fallback Deck top in viewport px when contextual layout cannot measure. */
 	deckTopOf: (paneId: string) => number | null;
+	/** Expected final Card count for a newly dealt Deck (`>= cards.length`). */
+	expectedDeckCount?: (cards: readonly DealtCard<S>[]) => number;
 	/** Solves contextual Deck placement before `Deal` dispatches. */
 	prepareDeal?: (
 		paneId: string,
@@ -50,6 +53,7 @@ export function useWorkspaceCommands<S>({
 		selection: string,
 		count: number,
 		from: HTMLElement,
+		expectedCount?: number,
 	) => PreparedDeal | null;
 	/** Cancels any in-flight quiet click-away dismiss before dealing a new Deck. */
 	cancelQuietSweep?: () => void;
@@ -196,6 +200,7 @@ export function useWorkspaceCommands<S>({
 				selection,
 				cards.length,
 				from,
+				expectedDeckCount?.(cards),
 			);
 			if (!prepared) {
 				const deckTop = deckTopOf(paneId);

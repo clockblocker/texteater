@@ -23,24 +23,19 @@ const FOLDED_AFTER = 4;
  * long lists behind `Show N more`. Returns `null` when no pattern carries
  * a governed complement or lexical reflexive.
  */
-export const renderDeReadingValency = ((context) => (
-	<ReadingValencyBlock context={context} />
-)) satisfies ReadingDefaultRenderer;
+type ValencyLineEntry = {
+	readonly key: string;
+	readonly parts: readonly ValencyLinePart[];
+};
 
 type ReadingContext = Parameters<ReadingDefaultRenderer>[0];
 
-function ReadingValencyBlock({
-	context: { noteData, PresentationCapabilities },
-}: {
-	readonly context: ReadingContext;
-}) {
-	const [open, setOpen] = useState(false);
+function valencyLinesFor(
+	noteData: ReadingContext["noteData"],
+): readonly ValencyLineEntry[] {
 	const { lemma, emojiDescription } = noteData.reading;
 	const patterns = noteData.knowledge.valency ?? [];
-	const lines: {
-		readonly key: string;
-		readonly parts: readonly ValencyLinePart[];
-	}[] = [];
+	const lines: ValencyLineEntry[] = [];
 	const seen = new Set<string>();
 	for (const pattern of patterns) {
 		const parts = germanValencyPatternLine(
@@ -55,13 +50,36 @@ function ReadingValencyBlock({
 		seen.add(key);
 		lines.push({ key, parts });
 	}
+	return lines;
+}
+
+export const renderDeReadingValency = ((context) => {
+	const lines = valencyLinesFor(context.noteData);
 	if (lines.length === 0) return null;
+	return <ReadingValencyBlock context={context} lines={lines} />;
+}) satisfies ReadingDefaultRenderer;
+
+function ReadingValencyBlock({
+	context: { noteData, PresentationCapabilities },
+	lines,
+}: {
+	readonly context: ReadingContext;
+	readonly lines: readonly ValencyLineEntry[];
+}) {
+	const [open, setOpen] = useState(false);
+	const [arrived] = useState(() =>
+		Boolean(PresentationCapabilities.arrival?.secondary),
+	);
+	const { lemma } = noteData.reading;
 
 	const folded = lines.length - FOLDED_AFTER;
 	const shown = open || folded <= 0 ? lines : lines.slice(0, FOLDED_AFTER);
 
 	return (
-		<NoteSection label="Valency">
+		<NoteSection
+			label="Valency"
+			className={arrived ? "note-arrival" : undefined}
+		>
 			<NoteList
 				gap="tight"
 				className="list-disc ps-4 marker:text-ink-faint"
@@ -110,7 +128,7 @@ function ReadingValencyBlock({
 			) : null}
 			<ValencyGovernmentPivots
 				language={lemma.language}
-				valency={patterns}
+				valency={noteData.knowledge.valency ?? []}
 				follow={PresentationCapabilities.follow}
 			/>
 		</NoteSection>

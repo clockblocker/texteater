@@ -192,7 +192,12 @@ export function ScrollEnd({
 				aria-pressed={done}
 				onClick={() => void mark(!done)}
 			>
-				{done ? <CheckIcon data-icon="inline-start" /> : null}
+				{done ? (
+					<CheckIcon
+						data-icon="inline-start"
+						className="tf-check-confirm"
+					/>
+				) : null}
 				{done ? "Done" : "Mark as done"}
 			</Button>
 			{next ? (

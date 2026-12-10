@@ -15,7 +15,7 @@ import { formLayout, type PresentationForm } from "./form";
  */
 const PAPER =
 	"flex flex-col overflow-hidden border bg-clip-padding [contain:layout_paint]";
-/** Tokenized Card corners (`14px`); a rising Cover rounds only its top corners. */
+/** Tokenized Card corners (`16px`, `--radius-xl: 1rem`); a rising Cover rounds only its top corners. */
 const CARD_CORNERS = "rounded-xl";
 const COVER_CORNERS = "rounded-t-2xl rounded-b-none";
 /**

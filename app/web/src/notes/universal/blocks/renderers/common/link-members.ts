@@ -47,7 +47,7 @@ export function linkMembers(
 					key: `${index}:${segment.text}`,
 					tone: "known",
 					gender: segment.gender,
-					interaction: "hover",
+					interaction: "selected",
 					"aria-label": `${segment.text}, open in ${destination}`,
 					onClick: (event: MouseEvent<HTMLButtonElement>) => {
 						if (event.detail > 0) event.currentTarget.blur();

@@ -155,6 +155,11 @@ describe("Unified prose sentence blocks & punctuation gluing", () => {
 			'[data-slot="transcript-cue"]',
 		);
 		expect(rows).toHaveLength(2);
+		for (const proseCell of view.container.querySelectorAll<HTMLElement>(
+			'[data-slot="transcript-cue-prose"]',
+		)) {
+			expect(proseCell.className).not.toContain("--cue-hover-bg");
+		}
 		const gutterButtons =
 			view.container.querySelectorAll<HTMLButtonElement>(
 				'[data-slot="sentence-seek-button"]',

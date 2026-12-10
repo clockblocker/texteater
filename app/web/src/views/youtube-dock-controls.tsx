@@ -7,10 +7,33 @@ import {
 	PlayIcon,
 } from "lucide-react";
 import {
+	AnimatePresence,
+	type AnimationPlaybackControls,
+	animate,
+	type MotionValue,
+	motion,
+	useMotionValue,
+	useTransform,
+} from "motion/react";
+import {
 	type PointerEvent as ReactPointerEvent,
 	type RefObject,
+	useCallback,
+	useEffect,
+	useLayoutEffect,
 	useRef,
 } from "react";
+import {
+	FLOATING_PILL_ENTER,
+	FLOATING_PILL_EXIT,
+	FLOATING_PILL_REDUCED,
+	motionOf,
+	rubberBand,
+	VIDEO_TUCK_FADE,
+	VIDEO_TUCK_REDUCED,
+	VIDEO_TUCK_SPRING,
+} from "@/workspace/motion/motion-spec";
+import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import {
 	formatTimestampMs,
 	type YoutubeBookPartLink,
@@ -55,7 +78,7 @@ function SiblingPartPill({
 		<button
 			type="button"
 			onClick={onSelect}
-			className="group flex w-full cursor-pointer touch-manipulation select-none items-center justify-between gap-2 rounded-xl border border-[var(--border-card-rest)] bg-popover/95 px-3 py-2 text-start text-xs shadow-[var(--shadow-gloss)] backdrop-blur-md transition-[transform,background-color] duration-150 active:scale-[0.98] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
+			className="group flex w-full cursor-pointer touch-manipulation select-none items-center justify-between gap-2 rounded-xl border border-[var(--border-card-rest)] bg-popover/95 px-3 py-2 text-start text-xs shadow-[var(--shadow-gloss)] backdrop-blur-md transition-[scale,background-color] duration-150 ease-out active:scale-[0.98] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
 		>
 			<span className="min-w-0 truncate tabular-nums">
 				<span className="text-ink-muted">
@@ -64,7 +87,7 @@ function SiblingPartPill({
 				<span className="font-medium text-ink">{part.title}</span>
 			</span>
 			<ArrowRightIcon
-				className="size-3.5 shrink-0 text-primary transition-transform duration-150 rtl:-scale-x-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5"
+				className="size-3.5 shrink-0 text-primary transition-[translate] duration-150 ease-out rtl:-scale-x-100 motion-reduce:translate-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:rtl:group-hover:-translate-x-0.5"
 				aria-hidden="true"
 			/>
 		</button>
@@ -85,7 +108,7 @@ function SyncJumpPill({
 			type="button"
 			onClick={onClick}
 			aria-label={`Jump to playing sentence at ${formatTimestampMs(currentTimeMs)}`}
-			className="pointer-events-auto relative inline-flex h-8 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-popover/92 px-3 font-mono text-[11px] font-medium tabular-nums text-primary shadow-[var(--shadow-gloss)] backdrop-blur-md transition-[transform,background-color] duration-150 after:absolute after:-inset-1.5 after:content-[''] active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
+			className="pointer-events-auto relative inline-flex h-8 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-popover/92 px-3 font-mono text-[11px] font-medium tabular-nums text-primary shadow-[var(--shadow-gloss)] backdrop-blur-md transition-[scale,background-color] duration-150 ease-out after:absolute after:-inset-1.5 after:content-[''] active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
 		>
 			{direction === "above" ? (
 				<ArrowUpIcon className="size-3" aria-hidden="true" />
@@ -112,7 +135,7 @@ function RestoreVideoPill({
 			data-slot="restore-video-pill"
 			onClick={onRestore}
 			aria-label="Show video"
-			className="pointer-events-auto relative inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-popover/92 px-3 text-xs font-medium text-ink shadow-[var(--shadow-gloss)] backdrop-blur-md transition-[transform,background-color] duration-150 after:absolute after:-inset-1.5 after:content-[''] active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
+			className="pointer-events-auto relative inline-flex h-9 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border border-[var(--border-card-rest)] bg-popover/92 px-3 text-xs font-medium text-ink shadow-[var(--shadow-gloss)] backdrop-blur-md transition-[scale,background-color] duration-150 ease-out after:absolute after:-inset-1.5 after:content-[''] active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
 		>
 			{playing ? (
 				<>
@@ -141,15 +164,24 @@ function RestoreVideoPill({
 	);
 }
 
+function setSheetWillChange(el: HTMLElement | null, active: boolean): void {
+	if (!el) return;
+	el.style.willChange = active ? "transform, opacity" : "";
+}
+
 function VideoTuckHandle({
 	expanded,
 	sheetRef,
-	onDragOffsetChange,
+	offsetY,
+	onDragStart,
+	onSnapBack,
 	onCollapse,
 }: {
 	readonly expanded: boolean;
 	readonly sheetRef: RefObject<HTMLDivElement | null>;
-	readonly onDragOffsetChange: (offset: number) => void;
+	readonly offsetY: MotionValue<number>;
+	readonly onDragStart: () => void;
+	readonly onSnapBack: () => void;
 	readonly onCollapse: () => void;
 }) {
 	const dragStateRef = useRef<{
@@ -174,9 +206,12 @@ function VideoTuckHandle({
 		const drag = dragStateRef.current;
 		if (!drag || drag.pointerId !== event.pointerId) return;
 		const dy = event.clientY - drag.startY;
-		if (Math.abs(dy) > 6) drag.moved = true;
-		if (!drag.moved) return;
-		onDragOffsetChange(dy < 0 ? dy : Math.round(dy * 0.2));
+		if (!drag.moved) {
+			if (Math.abs(dy) <= 6) return;
+			drag.moved = true;
+			onDragStart();
+		}
+		offsetY.set(dy < 0 ? dy : rubberBand(dy));
 	}
 
 	function handlePointerEnd(event: ReactPointerEvent<HTMLButtonElement>) {
@@ -187,11 +222,12 @@ function VideoTuckHandle({
 		const dt = Math.max(1, performance.now() - drag.startTime);
 		const velocity = dy / dt;
 		const sheetHeight =
-			sheetRef.current?.getBoundingClientRect().height ?? 220;
-		onDragOffsetChange(0);
+			sheetRef.current?.getBoundingClientRect().height || 220;
 		if (!drag.moved || dy < -sheetHeight * 0.3 || velocity < -0.25) {
 			onCollapse();
+			return;
 		}
+		onSnapBack();
 	}
 
 	return (
@@ -205,7 +241,7 @@ function VideoTuckHandle({
 			onPointerUp={handlePointerEnd}
 			onPointerCancel={() => {
 				dragStateRef.current = null;
-				onDragOffsetChange(0);
+				onSnapBack();
 			}}
 			onKeyDown={(event) => {
 				if (event.key === "Enter" || event.key === " ") {
@@ -223,16 +259,6 @@ function VideoTuckHandle({
 	);
 }
 
-function computeSheetTransform(
-	videoHidden: boolean,
-	reduceMotion: boolean,
-	dragOffsetY: number,
-): string | undefined {
-	if (videoHidden) return reduceMotion ? undefined : "translateY(-100%)";
-	if (dragOffsetY !== 0) return `translateY(${dragOffsetY}px)`;
-	return undefined;
-}
-
 export function YoutubePlayerSheet({
 	dockSlotRef,
 	stickySheetRef,
@@ -241,12 +267,10 @@ export function YoutubePlayerSheet({
 	collapsed,
 	videoHidden,
 	reduceMotion,
-	dragOffsetY,
 	currentTimeMs,
 	offscreenDirection,
 	showSyncPill,
 	siblingSuggestion,
-	onDragOffsetChange,
 	onCollapse,
 	onJumpBack,
 	onOpenSibling,
@@ -258,7 +282,6 @@ export function YoutubePlayerSheet({
 	readonly collapsed: boolean;
 	readonly videoHidden: boolean;
 	readonly reduceMotion: boolean;
-	readonly dragOffsetY: number;
 	readonly currentTimeMs: number;
 	readonly offscreenDirection: "above" | "below" | null;
 	readonly showSyncPill: boolean;
@@ -266,7 +289,6 @@ export function YoutubePlayerSheet({
 		readonly part: YoutubeBookPartLink;
 		readonly pastEnd: boolean;
 	} | null;
-	readonly onDragOffsetChange: (offset: number) => void;
 	readonly onCollapse: () => void;
 	readonly onJumpBack: () => void;
 	readonly onOpenSibling?: (
@@ -274,11 +296,119 @@ export function YoutubePlayerSheet({
 		pastEnd: boolean,
 	) => void;
 }) {
-	const sheetTransform = computeSheetTransform(
-		videoHidden,
-		reduceMotion,
-		dragOffsetY,
+	const offsetY = useMotionValue(0);
+	const sheetOpacity = useMotionValue(videoHidden ? 0 : 1);
+	const sheetTransform = useTransform(offsetY, (value) =>
+		Math.abs(value) < 0.05 ? "none" : `translateY(${value}px)`,
 	);
+	const animsRef = useRef<AnimationPlaybackControls[]>([]);
+	const prevHiddenRef = useRef(videoHidden);
+
+	const stopAnims = useCallback(() => {
+		const running = animsRef.current;
+		if (running.length === 0) return;
+		animsRef.current = [];
+		for (const control of running) control.stop();
+	}, []);
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- cancels active MotionValue animations on unmount
+	useEffect(() => () => stopAnims(), [stopAnims]);
+
+	const handleDragStart = useCallback(() => {
+		stopAnims();
+		setSheetWillChange(stickySheetRef.current, true);
+	}, [stickySheetRef, stopAnims]);
+
+	const handleSnapBack = useCallback(() => {
+		stopAnims();
+		if (reduceMotion) {
+			offsetY.jump(0);
+			setSheetWillChange(stickySheetRef.current, false);
+			return;
+		}
+		const tuckSpring = motionOf(VIDEO_TUCK_SPRING);
+		setSheetWillChange(stickySheetRef.current, true);
+		const snap = animate(offsetY, 0, tuckSpring);
+		animsRef.current = [snap];
+		void snap.then(() => {
+			if (animsRef.current[0] === snap) {
+				animsRef.current = [];
+				setSheetWillChange(stickySheetRef.current, false);
+			}
+		});
+	}, [offsetY, reduceMotion, stickySheetRef, stopAnims]);
+
+	// Drive stacked tuck/restore via imperative MotionValues so drag velocity carries seamlessly without React re-renders.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- synchronizes videoHidden to imperative MotionValues for velocity-carrying tuck/restore
+	useLayoutEffect(() => {
+		const wasHidden = prevHiddenRef.current;
+		prevHiddenRef.current = videoHidden;
+		if (!stacked) {
+			stopAnims();
+			offsetY.jump(0);
+			sheetOpacity.jump(1);
+			setSheetWillChange(stickySheetRef.current, false);
+			return;
+		}
+		if (wasHidden === videoHidden) return;
+		stopAnims();
+		const el = stickySheetRef.current;
+		const sheetHeight = el?.getBoundingClientRect().height || 220;
+		if (reduceMotion) {
+			offsetY.jump(0);
+			const reducedSpec = motionOf(VIDEO_TUCK_REDUCED);
+			setSheetWillChange(el, true);
+			const fade = animate(
+				sheetOpacity,
+				videoHidden ? 0 : 1,
+				reducedSpec,
+			);
+			animsRef.current = [fade];
+			void fade.then(() => {
+				if (animsRef.current[0] === fade) {
+					animsRef.current = [];
+					setSheetWillChange(stickySheetRef.current, false);
+				}
+			});
+			return;
+		}
+		const tuckSpring = motionOf(VIDEO_TUCK_SPRING);
+		const fadeSpec = motionOf(VIDEO_TUCK_FADE);
+		setSheetWillChange(el, true);
+		if (videoHidden) {
+			const move = animate(offsetY, -sheetHeight, tuckSpring);
+			const fade = animate(sheetOpacity, 0, fadeSpec);
+			animsRef.current = [move, fade];
+			void Promise.all([move, fade]).then(() => {
+				if (animsRef.current[0] === move) {
+					animsRef.current = [];
+					setSheetWillChange(stickySheetRef.current, false);
+				}
+			});
+			return;
+		}
+		if (offsetY.get() === 0 && sheetOpacity.get() === 0) {
+			offsetY.jump(-sheetHeight);
+		}
+		const move = animate(offsetY, 0, tuckSpring);
+		const fade = animate(sheetOpacity, 1, fadeSpec);
+		animsRef.current = [move, fade];
+		void Promise.all([move, fade]).then(() => {
+			if (animsRef.current[0] === move) {
+				animsRef.current = [];
+				setSheetWillChange(stickySheetRef.current, false);
+			}
+		});
+	}, [
+		offsetY,
+		reduceMotion,
+		sheetOpacity,
+		stacked,
+		stickySheetRef,
+		stopAnims,
+		videoHidden,
+	]);
+
 	return (
 		<aside
 			ref={dockSlotRef}
@@ -292,7 +422,7 @@ export function YoutubePlayerSheet({
 			{/* On stacked panes, the sliding video sheet floats in a zero-height sticky wrapper
 			    above a steady flow spacer so auto-tucking for the Card Deck causes 0px scroll jump. */}
 			<div className="h-0 overflow-visible @min-[58rem]:h-auto @min-[58rem]:overflow-visible">
-				<div
+				<motion.div
 					ref={stickySheetRef}
 					data-sticky-header={
 						stacked && !videoHidden ? "true" : undefined
@@ -300,20 +430,15 @@ export function YoutubePlayerSheet({
 					data-tucks-on-deck={stacked ? "true" : undefined}
 					inert={videoHidden || undefined}
 					aria-hidden={videoHidden || undefined}
-					style={
-						sheetTransform
-							? { transform: sheetTransform }
-							: undefined
-					}
-					className={`will-change-transform ${
-						dragOffsetY === 0
-							? "transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]"
-							: ""
-					} ${
+					style={{
+						transform: sheetTransform,
+						opacity: sheetOpacity,
+					}}
+					className={
 						videoHidden
-							? "pointer-events-none opacity-0"
-							: "pointer-events-auto opacity-100"
-					}`}
+							? "pointer-events-none"
+							: "pointer-events-auto"
+					}
 				>
 					<div className="bg-paper/94 backdrop-blur-md @min-[30rem]:pt-2 @min-[58rem]:bg-transparent @min-[58rem]:pt-0 @min-[58rem]:backdrop-blur-none [@media(prefers-reduced-transparency:reduce)]:bg-paper [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none">
 						<div className="mx-auto aspect-video max-h-[min(32svh,220px)] w-full overflow-hidden bg-black @min-[30rem]:max-w-[24rem] @min-[30rem]:rounded-xl @min-[30rem]:shadow-sm @min-[30rem]:ring-1 @min-[30rem]:ring-black/10 dark:@min-[30rem]:ring-white/10 @min-[58rem]:max-h-none @min-[58rem]:max-w-none">
@@ -323,7 +448,9 @@ export function YoutubePlayerSheet({
 						<VideoTuckHandle
 							expanded={!videoHidden}
 							sheetRef={stickySheetRef}
-							onDragOffsetChange={onDragOffsetChange}
+							offsetY={offsetY}
+							onDragStart={handleDragStart}
+							onSnapBack={handleSnapBack}
 							onCollapse={onCollapse}
 						/>
 					</div>
@@ -352,7 +479,7 @@ export function YoutubePlayerSheet({
 							/>
 						</div>
 					) : null}
-				</div>
+				</motion.div>
 			</div>
 
 			{!collapsed ? (
@@ -397,7 +524,31 @@ export function StackedFloatingFooter({
 	) => void;
 	readonly onRestore: () => void;
 }) {
-	if (!visible) return null;
+	const reduceMotion = useDeckReducedMotion();
+	const pillEnter = motionOf(
+		reduceMotion ? FLOATING_PILL_REDUCED : FLOATING_PILL_ENTER,
+	);
+	const pillExit = motionOf(
+		reduceMotion ? FLOATING_PILL_REDUCED : FLOATING_PILL_EXIT,
+	);
+	const pillInitial = reduceMotion
+		? { opacity: 0 }
+		: { opacity: 0, transform: "translateY(8px) scale(0.95)" };
+	const pillAnimate = reduceMotion
+		? { opacity: 1, transition: pillEnter }
+		: {
+				opacity: 1,
+				transform: "translateY(0px) scale(1)",
+				transition: pillEnter,
+			};
+	const pillExitTarget = reduceMotion
+		? { opacity: 0, transition: pillExit }
+		: {
+				opacity: 0,
+				transform: "translateY(4px) scale(0.96)",
+				transition: pillExit,
+			};
+
 	return (
 		<div
 			lang="en"
@@ -407,34 +558,56 @@ export function StackedFloatingFooter({
 				bottom: "max(1rem, calc(var(--safe-area-bottom, 0px) + 0.75rem))",
 			}}
 		>
-			{showSyncPill && offscreenDirection ? (
-				<SyncJumpPill
-					direction={offscreenDirection}
-					currentTimeMs={currentTimeMs}
-					onClick={onJumpBack}
-				/>
-			) : null}
-			{collapsed && siblingSuggestion && onOpenSibling ? (
-				<div className="pointer-events-auto max-w-[14rem]">
-					<SiblingPartPill
-						part={siblingSuggestion.part}
-						pastEnd={siblingSuggestion.pastEnd}
-						onSelect={() =>
-							onOpenSibling(
-								siblingSuggestion.part,
-								siblingSuggestion.pastEnd,
-							)
-						}
-					/>
-				</div>
-			) : null}
-			{collapsed ? (
-				<RestoreVideoPill
-					playing={playing}
-					currentTimeMs={currentTimeMs}
-					onRestore={onRestore}
-				/>
-			) : null}
+			<AnimatePresence initial={false}>
+				{visible && showSyncPill && offscreenDirection ? (
+					<motion.div
+						key="sync-jump"
+						initial={pillInitial}
+						animate={pillAnimate}
+						exit={pillExitTarget}
+					>
+						<SyncJumpPill
+							direction={offscreenDirection}
+							currentTimeMs={currentTimeMs}
+							onClick={onJumpBack}
+						/>
+					</motion.div>
+				) : null}
+				{visible && collapsed && siblingSuggestion && onOpenSibling ? (
+					<motion.div
+						key="sibling-part"
+						initial={pillInitial}
+						animate={pillAnimate}
+						exit={pillExitTarget}
+						className="pointer-events-auto max-w-[14rem]"
+					>
+						<SiblingPartPill
+							part={siblingSuggestion.part}
+							pastEnd={siblingSuggestion.pastEnd}
+							onSelect={() =>
+								onOpenSibling(
+									siblingSuggestion.part,
+									siblingSuggestion.pastEnd,
+								)
+							}
+						/>
+					</motion.div>
+				) : null}
+				{visible && collapsed ? (
+					<motion.div
+						key="restore-video"
+						initial={pillInitial}
+						animate={pillAnimate}
+						exit={pillExitTarget}
+					>
+						<RestoreVideoPill
+							playing={playing}
+							currentTimeMs={currentTimeMs}
+							onRestore={onRestore}
+						/>
+					</motion.div>
+				) : null}
+			</AnimatePresence>
 		</div>
 	);
 }

@@ -1,6 +1,6 @@
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { ReaderPlainSegment, ReaderSegment } from "lego";
-import { type ReactNode, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 
 import { segmentKey } from "@/hooks/use-segment-selection";
 import {
@@ -74,6 +74,8 @@ const WHITESPACE_ONLY = /^\s+$/u;
 const PUNCTUATION_ONLY = /^[\p{P}\p{S}]+$/u;
 const MAX_GLUED_RUN_CHARS = 32;
 const MAX_ALWAYS_GLUED_PUNCT_CHARS = 4;
+/** Keeps `pressed` active across the pointerup -> click gap, clearing cleanly if no click follows. */
+const PRESS_RELEASE_GRACE_MS = 80;
 
 function isWhitespaceRun(run: readonly SentenceSegmentView[]): boolean {
 	return (
@@ -182,6 +184,33 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		readonly x: number;
 		readonly y: number;
 	} | null>(null);
+	const pressReleaseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+		null,
+	);
+
+	function clearPressReleaseTimer() {
+		if (pressReleaseTimerRef.current !== null) {
+			clearTimeout(pressReleaseTimerRef.current);
+			pressReleaseTimerRef.current = null;
+		}
+	}
+
+	function cancelPressed() {
+		clearPressReleaseTimer();
+		pressOriginRef.current = null;
+		setPressedIndex(null);
+	}
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- clears pending pointer-release grace timer on unmount
+	useEffect(
+		() => () => {
+			if (pressReleaseTimerRef.current !== null) {
+				clearTimeout(pressReleaseTimerRef.current);
+				pressReleaseTimerRef.current = null;
+			}
+		},
+		[],
+	);
 	const explainer = useScrollExplainer();
 	const explaining = useAtomValue(explainerHeldAtom) && explainer !== null;
 	const hoveredPronoun = useAtomValue(
@@ -270,6 +299,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 		segmentIndex: number,
 		target: ExplainerTarget | null,
 	) {
+		cancelPressed();
 		if (longPress.consumeSuppressedClick(segmentIndex)) {
 			event.preventDefault();
 			return;
@@ -368,6 +398,7 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 				!plain &&
 				!isPreviewed &&
 				!isPressed &&
+				!isSelected &&
 				displayState === undefined,
 		);
 
@@ -376,10 +407,15 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 				key={segment.index}
 				data-state={displayState}
 				data-pending={isPending ? "true" : undefined}
+				pending={isPending}
 				tone={segmentTone(displayState, segment)}
 				gender={visibleGender}
 				familiar={isFamiliar}
-				interaction={segmentInteraction(displayState, isPressed)}
+				interaction={segmentInteraction(
+					displayState,
+					isPressed,
+					isSelected,
+				)}
 				data-segment={segment.index}
 				data-pronoun-explainer={longPressTrigger ? "true" : undefined}
 				data-segment-group={segmentGroupAttr(
@@ -401,10 +437,14 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 				onPointerLeave={(event) => {
 					if (event.pointerType === "touch") return;
 					setHoveredIndex(null);
+					if (pressOriginRef.current?.pointerId === event.pointerId) {
+						cancelPressed();
+					}
 					if (target) setHoveredPronoun(null);
 				}}
 				onPointerDown={(event) => {
 					if (event.button === 0 && !isDisabled) {
+						clearPressReleaseTimer();
 						pressOriginRef.current = {
 							pointerId: event.pointerId,
 							x: event.clientX,
@@ -428,22 +468,24 @@ export function ReaderSentence<S extends ReaderSentenceData>({
 							event.clientY - origin.y,
 						) > 4
 					) {
-						pressOriginRef.current = null;
-						setPressedIndex(null);
+						cancelPressed();
 					}
 					longPress.onPointerMove(event);
 				}}
 				onPointerUp={(event) => {
 					if (pressOriginRef.current?.pointerId === event.pointerId) {
 						pressOriginRef.current = null;
-						setPressedIndex(null);
+						clearPressReleaseTimer();
+						pressReleaseTimerRef.current = setTimeout(() => {
+							pressReleaseTimerRef.current = null;
+							setPressedIndex(null);
+						}, PRESS_RELEASE_GRACE_MS);
 					}
 					longPress.onPointerEnd(event);
 				}}
 				onPointerCancel={(event) => {
 					if (pressOriginRef.current?.pointerId === event.pointerId) {
-						pressOriginRef.current = null;
-						setPressedIndex(null);
+						cancelPressed();
 					}
 					longPress.onPointerEnd(event);
 				}}

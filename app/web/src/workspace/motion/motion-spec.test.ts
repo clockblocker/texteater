@@ -122,7 +122,9 @@ function undeclaredMotion(file: string, source: string): Undeclared[] {
 
 describe("nothing animates that the spec does not declare", () => {
 	test("the scan reaches the Compass renderer and the motion spec", () => {
-		expect(MOTION_SOURCES).toContain("workspace/compass/use-drag.ts");
+		expect(MOTION_SOURCES).toContain(
+			"workspace/compass/presentation-view.tsx",
+		);
 		expect(MOTION_SOURCES).toContain("workspace/motion/reduced-motion.ts");
 	});
 

@@ -332,7 +332,7 @@ function buildCapsuleItems({
 	readonly node: ReactNode;
 }[] {
 	const itemClass = (scrubbed: boolean) =>
-		`group/item relative inline-flex h-7 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[0.8125rem] leading-none font-medium tracking-[-0.01em] whitespace-nowrap text-ink transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:ps-3 [@media(pointer:coarse)]:pe-3.5 [@media(pointer:coarse)]:text-sm [@media(pointer:coarse)]:after:-inset-y-1 ${
+		`group/item relative inline-flex h-7 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full ps-2.5 pe-3 text-[0.8125rem] leading-none font-medium tracking-[-0.01em] whitespace-nowrap text-ink transition-[background-color,color,scale] duration-150 ease-out after:absolute after:-inset-y-1.5 after:inset-x-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-link/60 active:scale-[0.96] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(pointer:coarse)]:h-9 [@media(pointer:coarse)]:ps-3 [@media(pointer:coarse)]:pe-3.5 [@media(pointer:coarse)]:text-sm [@media(pointer:coarse)]:after:-inset-y-1 ${
 			scrubbed ? "bg-raised" : ""
 		}`;
 
@@ -374,18 +374,18 @@ function buildCapsuleItems({
 						canTimedPlay ? (
 							<RotateCcwIcon
 								aria-hidden="true"
-								className="size-3.5 shrink-0 stroke-[1.75] text-ink-soft transition-colors duration-150 group-hover/item:text-ink"
+								className="size-3.5 shrink-0 stroke-[1.75] text-ink-soft transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover/item:text-ink"
 							/>
 						) : (
 							<SquareIcon
 								aria-hidden="true"
-								className="size-2.5 shrink-0 fill-current stroke-none text-ink-soft transition-colors duration-150 group-hover/item:text-ink [@media(pointer:coarse)]:size-3"
+								className="size-2.5 shrink-0 fill-current stroke-none text-ink-soft transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover/item:text-ink [@media(pointer:coarse)]:size-3"
 							/>
 						)
 					) : (
 						<PlayIcon
 							aria-hidden="true"
-							className="size-3 shrink-0 translate-x-[1px] fill-current stroke-[1.5] [stroke-linejoin:round] text-ink-soft transition-colors duration-150 group-hover/item:text-ink [@media(pointer:coarse)]:size-3.5"
+							className="size-3 shrink-0 translate-x-[1px] fill-current stroke-[1.5] [stroke-linejoin:round] text-ink-soft transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover/item:text-ink [@media(pointer:coarse)]:size-3.5"
 						/>
 					)}
 					<span>
@@ -536,13 +536,24 @@ export function SentenceLiftOverlay({
 	const exitOffset = side === "above" ? 2 : -2;
 	const initial = reduce
 		? { opacity: 0 }
-		: { opacity: 0, scale: 0.94, y: enterOffset };
+		: {
+				opacity: 0,
+				transform: `translateY(${enterOffset}px) scale(0.94)`,
+			};
 	const animate = reduce
 		? { opacity: 1, transition: menuEnter }
-		: { opacity: 1, scale: 1, y: 0, transition: menuEnter };
+		: {
+				opacity: 1,
+				transform: "translateY(0px) scale(1)",
+				transition: menuEnter,
+			};
 	const exit = reduce
 		? { opacity: 0, transition: menuExit }
-		: { opacity: 0, scale: 0.96, y: exitOffset, transition: menuExit };
+		: {
+				opacity: 0,
+				transform: `translateY(${exitOffset}px) scale(0.96)`,
+				transition: menuExit,
+			};
 
 	return createPortal(
 		<AnimatePresence>
