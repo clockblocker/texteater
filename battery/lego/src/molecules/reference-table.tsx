@@ -3,11 +3,21 @@ import * as React from "react";
 
 import { cn } from "../utils";
 
+type ReferenceTableTone =
+	| "neutral"
+	| "trigger"
+	| "effect"
+	| "contrast"
+	| "masculine"
+	| "feminine"
+	| "neuter"
+	| "common";
+
 type ReferenceTableColumnView = {
 	readonly label: string;
 	readonly shortHeader?: string;
 	readonly sublabel?: string;
-	readonly tone?: "neutral" | "trigger" | "effect" | "contrast";
+	readonly tone?: ReferenceTableTone;
 };
 
 type ReferenceTableGroupHeaderView = {
@@ -16,7 +26,15 @@ type ReferenceTableGroupHeaderView = {
 };
 
 export type ReferenceTableCellView<TCell = unknown> = {
-	readonly emphasis?: "baseline" | "changed" | "accent" | "note";
+	readonly emphasis?:
+		| "baseline"
+		| "changed"
+		| "accent"
+		| "note"
+		| "masculine"
+		| "feminine"
+		| "neuter"
+		| "common";
 	readonly sublabel?: string;
 	readonly colSpan?: number;
 	readonly targetGuideId?: string;
@@ -26,6 +44,7 @@ export type ReferenceTableCellView<TCell = unknown> = {
 export type ReferenceTableRowView<TCell = unknown> = {
 	readonly label?: string;
 	readonly sublabel?: string;
+	readonly tone?: ReferenceTableTone;
 	readonly rowGroup?: string;
 	readonly targetGuideId?: string;
 	readonly cells: readonly ReferenceTableCellView<TCell>[];
@@ -62,14 +81,15 @@ type ReferenceTableProps<TCell = unknown, TChip = unknown> = {
 	readonly className?: string;
 };
 
-const COLUMN_TONE_CLASS: Record<
-	NonNullable<ReferenceTableColumnView["tone"]>,
-	string
-> = {
+const COLUMN_TONE_CLASS: Record<ReferenceTableTone, string> = {
 	neutral: "text-ink-muted",
 	trigger: "text-guide-trigger-ink",
 	effect: "text-guide-effect-ink",
 	contrast: "text-guide-contrast-ink",
+	masculine: "text-guide-masc-ink",
+	feminine: "text-guide-fem-ink",
+	neuter: "text-guide-neut-ink",
+	common: "text-guide-comm-ink",
 };
 
 const CELL_EMPHASIS_CLASS: Record<
@@ -80,6 +100,10 @@ const CELL_EMPHASIS_CLASS: Record<
 	changed: "bg-cell-changed-bg text-cell-changed-ink font-medium",
 	accent: "bg-cell-accent-bg text-cell-accent-ink font-medium",
 	note: "text-ink-muted italic",
+	masculine: "bg-guide-masc-bg text-guide-masc-ink font-medium",
+	feminine: "bg-guide-fem-bg text-guide-fem-ink font-medium",
+	neuter: "bg-guide-neut-bg text-guide-neut-ink font-medium",
+	common: "bg-guide-comm-bg text-guide-comm-ink font-medium",
 };
 
 function renderHeaderLabel(column: ReferenceTableColumnView) {
@@ -124,16 +148,27 @@ function renderRowHeader<TCell>(
 			) : null}
 		</span>
 	);
+	const rowToneClass =
+		row.tone && row.tone !== "neutral"
+			? COLUMN_TONE_CLASS[row.tone]
+			: undefined;
 	return (
 		<th
 			scope="row"
-			className="sticky left-0 z-[1] border-r border-hairline bg-paper px-3 py-2.5 text-left align-top text-xs font-medium whitespace-nowrap text-ink-soft"
+			data-row-tone={row.tone}
+			className={cn(
+				"sticky left-0 z-[1] border-r border-hairline bg-paper px-3 py-2.5 text-left align-top text-xs font-medium whitespace-nowrap",
+				rowToneClass ?? "text-ink-soft",
+			)}
 		>
 			{row.targetGuideId && onNavigateGuide ? (
 				<button
 					type="button"
 					onClick={() => onNavigateGuide(row.targetGuideId as string)}
-					className="group/row-nav inline-flex cursor-pointer items-center text-left text-ink underline-offset-4 hover-fine:hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					className={cn(
+						"group/row-nav inline-flex cursor-pointer items-center text-left underline-offset-4 hover-fine:hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+						rowToneClass ?? "text-ink",
+					)}
 				>
 					{inner}
 				</button>
@@ -252,6 +287,7 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 								<th
 									key={column.label}
 									scope="col"
+									data-column-tone={column.tone}
 									className={cn(
 										"px-3 py-2 align-bottom text-[11px] font-medium tracking-[0.04em] whitespace-nowrap uppercase",
 										COLUMN_TONE_CLASS[

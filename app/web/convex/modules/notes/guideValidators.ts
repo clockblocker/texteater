@@ -15,6 +15,21 @@ const highlightRoleValidator = v.union(
 	v.literal("trigger"),
 	v.literal("effect"),
 	v.literal("contrast"),
+	v.literal("masculine"),
+	v.literal("feminine"),
+	v.literal("neuter"),
+	v.literal("common"),
+);
+
+const referenceTableToneValidator = v.union(
+	v.literal("neutral"),
+	v.literal("trigger"),
+	v.literal("effect"),
+	v.literal("contrast"),
+	v.literal("masculine"),
+	v.literal("feminine"),
+	v.literal("neuter"),
+	v.literal("common"),
 );
 
 const exampleSegmentValidator = v.object({
@@ -74,14 +89,7 @@ const referenceTableColumnValidator = v.object({
 	label: v.string(),
 	shortHeader: v.optional(v.string()),
 	sublabel: v.optional(v.string()),
-	tone: v.optional(
-		v.union(
-			v.literal("neutral"),
-			v.literal("trigger"),
-			v.literal("effect"),
-			v.literal("contrast"),
-		),
-	),
+	tone: v.optional(referenceTableToneValidator),
 });
 
 const referenceTableCellValidator = v.object({
@@ -99,6 +107,10 @@ const referenceTableCellValidator = v.object({
 			v.literal("changed"),
 			v.literal("accent"),
 			v.literal("note"),
+			v.literal("masculine"),
+			v.literal("feminine"),
+			v.literal("neuter"),
+			v.literal("common"),
 		),
 	),
 	colSpan: v.optional(v.number()),
@@ -108,6 +120,7 @@ const referenceTableCellValidator = v.object({
 const referenceTableRowValidator = v.object({
 	label: v.optional(v.string()),
 	sublabel: v.optional(v.string()),
+	tone: v.optional(referenceTableToneValidator),
 	rowGroup: v.optional(v.string()),
 	targetGuideId: v.optional(v.string()),
 	cells: v.array(referenceTableCellValidator),
@@ -303,6 +316,7 @@ function cloneReferenceTableRow(row: ReferenceTable["rows"][number]) {
 	return {
 		...(row.label !== undefined ? { label: row.label } : {}),
 		...(row.sublabel !== undefined ? { sublabel: row.sublabel } : {}),
+		...(row.tone !== undefined ? { tone: row.tone } : {}),
 		...(row.rowGroup !== undefined ? { rowGroup: row.rowGroup } : {}),
 		...(row.targetGuideId !== undefined
 			? { targetGuideId: row.targetGuideId }

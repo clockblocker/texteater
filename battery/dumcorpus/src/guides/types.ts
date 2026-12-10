@@ -14,7 +14,14 @@ type GuidePriority = "High" | "Normal" | "Low" | "Suppress";
 type GuideNoteScope = "Reading" | "Surface" | "Attestation" | "Lemma";
 
 /** Semantic highlight role inside a static GuideExample or ReferenceTable. */
-export type HighlightRole = "trigger" | "effect" | "contrast";
+export type HighlightRole =
+	| "trigger"
+	| "effect"
+	| "contrast"
+	| "masculine"
+	| "feminine"
+	| "neuter"
+	| "common";
 
 /** Role of a guide node inside the Grammar Reference Graph (ADR 0060). */
 type GuideTaxonomyRole = "category" | "group" | "feature";
@@ -109,8 +116,16 @@ export type AuthorGuideExample = {
 	readonly contrast?: Omit<AuthorGuideExample, "contrast">;
 };
 
-/** Column semantic tone for a ReferenceTable header (ADR 0060). */
-type ReferenceTableColumnTone = "neutral" | "trigger" | "effect" | "contrast";
+/** Column or row header semantic tone for a ReferenceTable (ADR 0060). */
+type ReferenceTableColumnTone =
+	| "neutral"
+	| "trigger"
+	| "effect"
+	| "contrast"
+	| "masculine"
+	| "feminine"
+	| "neuter"
+	| "common";
 
 /** Column specification for a ReferenceTable (CI-capped at 5 columns). */
 type ReferenceTableColumn = {
@@ -127,7 +142,15 @@ type ReferenceTableGroupHeader = {
 };
 
 /** Visual emphasis for one ReferenceTable cell (ADR 0060). */
-type ReferenceTableCellEmphasis = "baseline" | "changed" | "accent" | "note";
+type ReferenceTableCellEmphasis =
+	| "baseline"
+	| "changed"
+	| "accent"
+	| "note"
+	| "masculine"
+	| "feminine"
+	| "neuter"
+	| "common";
 
 /** Compiled cell inside a script-safe ReferenceTable (ADR 0060). */
 export type ReferenceTableCell = {
@@ -161,6 +184,7 @@ export type AuthorReferenceTableCell = {
 type ReferenceTableRow = {
 	readonly label?: string;
 	readonly sublabel?: string;
+	readonly tone?: ReferenceTableColumnTone;
 	readonly rowGroup?: string;
 	readonly targetGuideId?: string;
 	readonly cells: readonly ReferenceTableCell[];
@@ -170,6 +194,7 @@ type ReferenceTableRow = {
 type AuthorReferenceTableRow = {
 	readonly label?: string;
 	readonly sublabel?: string;
+	readonly tone?: ReferenceTableColumnTone;
 	readonly rowGroup?: string;
 	readonly targetGuideId?: string;
 	readonly cells: readonly AuthorReferenceTableCell[];

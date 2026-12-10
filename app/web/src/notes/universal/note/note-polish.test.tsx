@@ -410,7 +410,34 @@ test("Formations toggle uses verb-first copy with tabular-nums", () => {
 	expect(markup).not.toContain('aria-label="Formations"');
 });
 
-test("Editorial Index Reading Card folds Seen in, closed-class Definition, and Relations to sheet while surfacing encounter whisper", () => {
+test("Editorial Index Reading Card keeps primary Seen in quote visible, folds encounter summary / overflow contexts / closed-class Definition to sheet, and never duplicates PronounExplainTrigger", () => {
+	const secondContext = {
+		attestationId: "att-2" as Id<"attestations">,
+		scrollId: "scroll-2" as Id<"scrolls">,
+		sentencePosition: 1,
+		sentenceSnippet: "Auf dem Marktplatz duftet es nach Brot.",
+		segments: [
+			{ kind: "ResolvableText", text: "Auf" },
+			{ kind: "Whitespace", text: " " },
+			{ kind: "ResolvableText", text: "dem" },
+			{ kind: "Whitespace", text: " " },
+			{
+				kind: "ResolvableText",
+				text: "Marktplatz",
+				gender: "Masc",
+			},
+			{ kind: "Punctuation", text: "." },
+		],
+		memberSegmentIndices: [4],
+		memberTexts: ["Marktplatz"],
+		origin: { kind: "Scroll" },
+		target: {
+			kind: "Scroll",
+			scrollId: "scroll-2" as Id<"scrolls">,
+			focusAttestationId: "att-2" as Id<"attestations">,
+			title: "Auf dem Marktplatz duftet es nach Brot.",
+		},
+	};
 	const base = readingFixture({
 		encounterSummary: { count: 3, scrollCount: 2, capped: false },
 		usageTip: {
@@ -421,15 +448,19 @@ test("Editorial Index Reading Card folds Seen in, closed-class Definition, and R
 			seeGuideSubtitle: "es / da- + dass / zu",
 		},
 	});
+	const twoContexts = [
+		...base.sourceContexts.page,
+		secondContext,
+	] as typeof base.sourceContexts.page;
 	const caps = {
 		presentation: "Card" as const,
 		knowledgeSettings: DEFAULT_KNOWLEDGE_SETTINGS,
 		sourceContexts: {
-			items: base.sourceContexts.page,
-			hasMore: false,
+			items: twoContexts,
+			hasMore: true,
 			isLoading: false,
 			error: null,
-			loadMore: null,
+			loadMore: async () => {},
 		},
 		personalAnnotation: { isSaving: false, error: null, save: null },
 		follow: () => {},
@@ -440,23 +471,29 @@ test("Editorial Index Reading Card folds Seen in, closed-class Definition, and R
 	);
 	expect(closedMarkup).toContain('data-slot="reading-encounter-whisper"');
 	expect(closedMarkup).toContain(">3×</span>");
-	expect(closedMarkup).toMatch(
+	// Reading Card keeps Seen in section visible (not visibility="sheet") with items[0] shown directly.
+	expect(closedMarkup).toContain('data-block-kind="source-contexts"');
+	expect(closedMarkup).not.toMatch(
 		/<section[^>]*data-visibility="sheet"[^>]*data-block-kind="source-contexts"/,
 	);
+	expect(closedMarkup).toMatch(
+		/<section[^>]*data-block-kind="source-contexts"[^>]*>[\s\S]*?data-slot="note-morph-reveal" data-visibility="sheet"[^>]*>[\s\S]*?data-encounter-summary=""[\s\S]*?<\/div><\/div><ul data-slot="note-list"[^>]*><li>[\s\S]*?Der[\s\S]*?Marktplatz[\s\S]*?<\/li><\/ul><div data-slot="note-morph-reveal" data-visibility="sheet"[^>]*>[\s\S]*?Auf[\s\S]*?Marktplatz[\s\S]*?<\/div><\/div><div data-slot="note-morph-reveal" data-visibility="sheet"[^>]*>[\s\S]*?Load more passages/,
+	);
+	// Closed-class Definition still folds to Sheet when usageTip is present.
 	expect(closedMarkup).toMatch(
 		/<section[^>]*data-visibility="sheet"[^>]*data-block-kind="definition"/,
 	);
 	expect(closedMarkup).toContain('data-slot="guide-usage-strip"');
 	expect(closedMarkup).toContain('data-deck-interactive="true"');
 
-	// Open-class Reading without usageTip keeps Definition visible on Card while still folding Seen in.
+	// Open-class Reading without usageTip keeps both Seen in and Definition visible on Card.
 	const openMarkup = renderToStaticMarkup(
 		renderNote({
 			noteData: readingFixture({ usageTip: undefined }),
 			capabilities: caps,
 		}),
 	);
-	expect(openMarkup).toMatch(
+	expect(openMarkup).not.toMatch(
 		/<section[^>]*data-visibility="sheet"[^>]*data-block-kind="source-contexts"/,
 	);
 	expect(openMarkup).not.toMatch(
@@ -465,6 +502,47 @@ test("Editorial Index Reading Card folds Seen in, closed-class Definition, and R
 	expect(openMarkup).toMatch(
 		/<section[^>]*data-card-band="utility"[^>]*data-block-kind="breakdown"/,
 	);
+
+	// PRON Reading Card renders PronounExplainTrigger cleanly once under items[0] (no duplicate card-only trigger).
+	const pronBase = readingFixture();
+	const firstPronContext = pronBase.sourceContexts.page[0];
+	if (!firstPronContext) throw new Error("Expected primary source context");
+	const pronNote = readingFixture({
+		reading: {
+			...pronBase.reading,
+			lemma: {
+				...pronBase.reading.lemma,
+				kind: "PRON",
+				canonicalForm: "sie",
+			},
+		},
+		sourceContexts: {
+			...pronBase.sourceContexts,
+			page: [
+				{
+					...firstPronContext,
+					sentenceId: "sentence-1" as Id<"sentences">,
+				},
+			],
+		},
+	});
+	const pronCardMarkup = renderToStaticMarkup(
+		renderNote({
+			noteData: pronNote,
+			capabilities: {
+				...caps,
+				sourceContexts: {
+					...caps.sourceContexts,
+					items: pronNote.sourceContexts.page,
+					hasMore: false,
+				},
+				explainPronoun: () => {},
+			},
+		}),
+	);
+	expect(
+		pronCardMarkup.match(/data-slot="pronoun-explain-trigger"/g),
+	).toHaveLength(1);
 });
 
 test("Card surfaces quiet PragmaticPills for non-neutral Readings and omits them for neutral ones", () => {

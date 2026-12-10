@@ -62,10 +62,11 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 						rows: [
 							{
 								label: "der (Masc)",
+								tone: "masculine",
 								cells: [
 									{
-										targetDsl: "-ling, -ismus, -or, -ig",
-										emphasis: "accent",
+										targetDsl:
+											"{m:-ling}, {m:-ismus}, {m:-or}, {m:-ig}",
 									},
 									{
 										text: "Days, months, seasons, weather, alcohols",
@@ -75,11 +76,11 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 							},
 							{
 								label: "die (Fem)",
+								tone: "feminine",
 								cells: [
 									{
 										targetDsl:
-											"-ung, -heit, -keit, -schaft, -tion, -tät, -ik",
-										emphasis: "changed",
+											"{f:-ung}, {f:-heit}, {f:-keit}, {f:-schaft}, {f:-tion}, {f:-tät}, {f:-ik}",
 									},
 									{
 										text: "Most -e nouns (~85%), numbers as nouns",
@@ -89,11 +90,11 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 							},
 							{
 								label: "das (Neut)",
+								tone: "neuter",
 								cells: [
 									{
 										targetDsl:
-											"-chen, -lein, -ment, -um, -nis*",
-										emphasis: "accent",
+											"{n:-chen}, {n:-lein}, {n:-ment}, {n:-um}, {n:-nis}*",
 									},
 									{
 										text: "Verb infinitives as nouns ('das Lesen'), colors, Ge- collectives",
@@ -108,11 +109,11 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 				],
 				examples: [
 					{
-						dsl: "==die== Mein==ung==, ==die== Frei==heit==, ==die== Na==tion==",
+						dsl: "{f:die} Mein{f:ung}, {f:die} Frei{f:heit}, {f:die} Na{f:tion}",
 						gloss: "opinion, freedom, nation (all feminine via suffix).",
 					},
 					{
-						dsl: "==das== Mäd==chen==, ==das== Schreib==en==, ==der== Früh==ling==",
+						dsl: "{n:das} Mäd{n:chen}, {n:das} Schreib{n:en}, {m:der} Früh{m:ling}",
 						gloss: "the girl (-chen → das), writing (infinitive → das), spring (-ling → der).",
 					},
 				],
@@ -148,10 +149,11 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 						rows: [
 							{
 								label: "der (М)",
+								tone: "masculine",
 								cells: [
 									{
-										targetDsl: "-ling, -ismus, -or, -ig",
-										emphasis: "accent",
+										targetDsl:
+											"{m:-ling}, {m:-ismus}, {m:-or}, {m:-ig}",
 									},
 									{
 										text: "Дни, месяцы, сезоны, осадки, алкоголь",
@@ -161,11 +163,11 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 							},
 							{
 								label: "die (Ж)",
+								tone: "feminine",
 								cells: [
 									{
 										targetDsl:
-											"-ung, -heit, -keit, -schaft, -tion, -tät, -ik",
-										emphasis: "changed",
+											"{f:-ung}, {f:-heit}, {f:-keit}, {f:-schaft}, {f:-tion}, {f:-tät}, {f:-ik}",
 									},
 									{
 										text: "Большинство слов на -e (~85%), цифры",
@@ -175,10 +177,11 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 							},
 							{
 								label: "das (Ср)",
+								tone: "neuter",
 								cells: [
 									{
-										targetDsl: "-chen, -lein, -ment, -um",
-										emphasis: "accent",
+										targetDsl:
+											"{n:-chen}, {n:-lein}, {n:-ment}, {n:-um}",
 									},
 									{
 										text: "Субстантивированные инфинитивы ('das Lesen'), цвета",
@@ -193,11 +196,11 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 				],
 				examples: [
 					{
-						dsl: "==die== Sonne, ==der== Mond, ==das== Buch",
+						dsl: "{f:die} Sonne, {m:der} Mond, {n:das} Buch",
 						gloss: "солнце (ж. р.!), луна (м. р.!), книга (ср. р.!) — классические расхождения с русским.",
 					},
 					{
-						dsl: "==die== Möglich==keit==, ==das== Ergeb==nis==, ==der== Optim==ismus==",
+						dsl: "{f:die} Möglich{f:keit}, {n:das} Ergeb{n:nis}, {m:der} Optim{m:ismus}",
 						gloss: "возможность (-keit → die), результат, оптимизм (-ismus → der).",
 					},
 				],
@@ -350,11 +353,11 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 				],
 				examples: [
 					{
-						dsl: "der Stuhl → ==die== St==ü==hl==e==; das Buch → ==die== B==ü==ch==er==",
+						dsl: "{m:der} Stuhl → ==die== St==ü==hl==e==; {n:das} Buch → ==die== B==ü==ch==er==",
 						gloss: "the chair → the chairs; the book → the books.",
 					},
 					{
-						dsl: "der Lehrer → ==die== Lehrer (==den== Lehrer==n== im Dativ)",
+						dsl: "{m:der} Lehrer → ==die== Lehrer (==den== Lehrer==n== im Dativ)",
 						gloss: "zero-ending plural still takes '-n' in Dative plural.",
 					},
 				],
@@ -474,7 +477,7 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 				],
 				examples: [
 					{
-						dsl: "die Lampe → ==die== Lamp==en==; das Kind → ==die== Kind==er==",
+						dsl: "{f:die} Lampe → ==die== Lamp==en==; {n:das} Kind → ==die== Kind==er==",
 						gloss: "лампа → лампы; ребёнок → дети.",
 					},
 				],

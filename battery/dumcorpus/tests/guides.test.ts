@@ -38,7 +38,7 @@ describe("Authored Guides catalog & CI gates (ADR 0058 + ADR 0060)", () => {
 			tokens: readonly { readonly text: string }[],
 		) => {
 			for (const token of tokens) {
-				expect(token.text).not.toMatch(/==|~~|\^\^/u);
+				expect(token.text).not.toMatch(/==|~~|\^\^|\{[mfnc]:|\}/u);
 			}
 		};
 		const assertLocalizedCopy = (
@@ -144,6 +144,33 @@ describe("Authored Guides catalog & CI gates (ADR 0058 + ADR 0060)", () => {
 		for (const es of esCorrelates) {
 			expect(es.seeGuideId).toBe("de/correlates");
 			expect(es.usageTip).toBeDefined();
+		}
+	});
+
+	test("de/gender compiles gender row tones and gender highlight roles in EN and RU", () => {
+		const gender = guidesForLanguage("de").find(
+			(guide) => guide.id === "de/gender",
+		);
+		expect(gender).toBeDefined();
+		for (const locale of ["en", "ru"] as const) {
+			const copy = gender?.copy[locale];
+			expect(copy?.tables?.[0]?.rows.map((row) => row.tone)).toEqual([
+				"masculine",
+				"feminine",
+				"neuter",
+			]);
+			const roles = copy?.examples.flatMap((example) =>
+				example.tokens.flatMap((token) => [
+					...(token.role ? [token.role] : []),
+					...(token.segments ?? []).flatMap((segment) =>
+						segment.role ? [segment.role] : [],
+					),
+				]),
+			);
+			expect(roles).toContain("masculine");
+			expect(roles).toContain("feminine");
+			expect(roles).toContain("neuter");
+			expect(roles).not.toContain("trigger");
 		}
 	});
 });
@@ -270,6 +297,137 @@ describe("Script-safe Example & ReferenceTable DSL compiler (ADR 0058 + ADR 0060
 		});
 		expect(validateGuideCatalog([missingPlainTarget]).join("\n")).toContain(
 			"ktiv male plainTarget",
+		);
+	});
+
+	test("grammatical gender DSL ({m:}, {f:}, {n:}, {c:}) compiles whole-word and sub-word spans, stays safe with Japanese ruby, rejects ar/he splits, and rejects unclosed/empty braces", () => {
+		const deFem = compileGuideExample("de", {
+			dsl: "{f:die} Mein{f:ung}, {f:die} Frei{f:heit}, {f:die} Na{f:tion}",
+			gloss: "opinion, freedom, nation.",
+		});
+		expect(deFem.tokens).toEqual([
+			{ text: "die", role: "feminine" },
+			{
+				text: "Meinung,",
+				segments: [
+					{ text: "Mein" },
+					{ text: "ung", role: "feminine" },
+					{ text: "," },
+				],
+			},
+			{ text: "die", role: "feminine" },
+			{
+				text: "Freiheit,",
+				segments: [
+					{ text: "Frei" },
+					{ text: "heit", role: "feminine" },
+					{ text: "," },
+				],
+			},
+			{ text: "die", role: "feminine" },
+			{
+				text: "Nation",
+				segments: [{ text: "Na" }, { text: "tion", role: "feminine" }],
+			},
+		]);
+
+		const deMixed = compileGuideExample("de", {
+			dsl: "{n:das} Mäd{n:chen}, {n:das} Schreib{n:en}, {m:der} Früh{m:ling}",
+			gloss: "the girl, writing, spring.",
+		});
+		expect(deMixed.tokens).toEqual([
+			{ text: "das", role: "neuter" },
+			{
+				text: "Mädchen,",
+				segments: [
+					{ text: "Mäd" },
+					{ text: "chen", role: "neuter" },
+					{ text: "," },
+				],
+			},
+			{ text: "das", role: "neuter" },
+			{
+				text: "Schreiben,",
+				segments: [
+					{ text: "Schreib" },
+					{ text: "en", role: "neuter" },
+					{ text: "," },
+				],
+			},
+			{ text: "der", role: "masculine" },
+			{
+				text: "Frühling",
+				segments: [
+					{ text: "Früh" },
+					{ text: "ling", role: "masculine" },
+				],
+			},
+		]);
+
+		const nlCommon = compileTargetTokens(
+			"nl",
+			"{c:de} tafel, {n:het} huis",
+		);
+		expect(nlCommon.tokens).toEqual([
+			{ text: "de", role: "common" },
+			{ text: "tafel," },
+			{ text: "het", role: "neuter" },
+			{ text: "huis" },
+		]);
+
+		// Whole-word gender highlights are script-safe on Arabic & Hebrew (plain strips diacritics and braces).
+		const arWhole = compileTargetTokens("ar", "{m:كِتَابٌ}");
+		expect(arWhole).toEqual({
+			tokens: [{ text: "كِتَابٌ", role: "masculine" }],
+			plain: "كتاب",
+		});
+		const heWhole = compileTargetTokens("he", "{f:יֶלֶד}", {
+			plain: "ילד",
+		});
+		expect(heWhole).toEqual({
+			tokens: [{ text: "יֶלֶד", role: "feminine" }],
+			plain: "ילד",
+		});
+
+		// Sub-word gender splits remain CI-banned on Arabic and Hebrew (ADR 0058).
+		expect(() => compileTargetTokens("ar", "ال{m:كِتَابُ}")).toThrow(
+			/Sub-word segments are forbidden/u,
+		);
+		expect(() => compileTargetTokens("he", "ב{f:בַּיִת}")).toThrow(
+			/Sub-word segments are forbidden/u,
+		);
+
+		// Japanese [...] furigana stays intact alongside gender braces.
+		const jaSafe = compileTargetTokens("ja", "{m:本[==ぼ==ん]}");
+		expect(jaSafe.tokens).toEqual([
+			{
+				text: "本",
+				segments: [
+					{
+						text: "本",
+						reading: "ぼん",
+						readingMark: { start: 0, end: 1, role: "trigger" },
+						role: "masculine",
+					},
+				],
+			},
+		]);
+
+		// Unclosed, empty, or nested gender braces fail compilation loudly.
+		expect(() => compileTargetTokens("de", "{m:der")).toThrow(
+			/Unclosed gender highlight/u,
+		);
+		expect(() => compileTargetTokens("de", "Früh{m:ling")).toThrow(
+			/Unclosed gender highlight/u,
+		);
+		expect(() => compileTargetTokens("de", "{m:}")).toThrow(
+			/Empty gender highlight/u,
+		);
+		expect(() => compileTargetTokens("de", "Mein{f:}")).toThrow(
+			/Empty gender highlight/u,
+		);
+		expect(() => compileTargetTokens("de", "{m:a{f:b}}")).toThrow(
+			/Unclosed or nested gender highlight/u,
 		);
 	});
 

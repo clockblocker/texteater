@@ -59,9 +59,9 @@ export const germanAdjectiveDeclensionGuides: readonly AuthoredGuide<"de">[] = [
 						caption:
 							"1. After der / dieser / jeder (Weak — only 5 '-e' cells, rest '-en')",
 						columns: [
-							{ label: "M", shortHeader: "M" },
-							{ label: "F", shortHeader: "F" },
-							{ label: "N", shortHeader: "N" },
+							{ label: "M", shortHeader: "M", tone: "masculine" },
+							{ label: "F", shortHeader: "F", tone: "feminine" },
+							{ label: "N", shortHeader: "N", tone: "neuter" },
 							{ label: "Pl", shortHeader: "Pl" },
 						],
 						rows: [
@@ -125,9 +125,9 @@ export const germanAdjectiveDeclensionGuides: readonly AuthoredGuide<"de">[] = [
 						caption:
 							"2. After ein / kein / mein (Mixed — only 3 bare 'ein∅' cells change)",
 						columns: [
-							{ label: "M", shortHeader: "M" },
-							{ label: "F", shortHeader: "F" },
-							{ label: "N", shortHeader: "N" },
+							{ label: "M", shortHeader: "M", tone: "masculine" },
+							{ label: "F", shortHeader: "F", tone: "feminine" },
+							{ label: "N", shortHeader: "N", tone: "neuter" },
 							{ label: "Pl", shortHeader: "Pl" },
 						],
 						rows: [
@@ -189,9 +189,9 @@ export const germanAdjectiveDeclensionGuides: readonly AuthoredGuide<"de">[] = [
 							defaultOpen: false,
 						},
 						columns: [
-							{ label: "M", shortHeader: "M" },
-							{ label: "F", shortHeader: "F" },
-							{ label: "N", shortHeader: "N" },
+							{ label: "M", shortHeader: "M", tone: "masculine" },
+							{ label: "F", shortHeader: "F", tone: "feminine" },
+							{ label: "N", shortHeader: "N", tone: "neuter" },
 							{ label: "Pl", shortHeader: "Pl" },
 						],
 						rows: [
@@ -324,9 +324,9 @@ export const germanAdjectiveDeclensionGuides: readonly AuthoredGuide<"de">[] = [
 						caption:
 							"1. После der / dieser / jeder (Слабое — всего 5 клеток '-e', остальные '-en')",
 						columns: [
-							{ label: "М", shortHeader: "М" },
-							{ label: "Ж", shortHeader: "Ж" },
-							{ label: "Ср", shortHeader: "Ср" },
+							{ label: "М", shortHeader: "М", tone: "masculine" },
+							{ label: "Ж", shortHeader: "Ж", tone: "feminine" },
+							{ label: "Ср", shortHeader: "Ср", tone: "neuter" },
 							{ label: "Мн", shortHeader: "Мн" },
 						],
 						rows: [
@@ -390,9 +390,9 @@ export const germanAdjectiveDeclensionGuides: readonly AuthoredGuide<"de">[] = [
 						caption:
 							"2. После ein / kein / mein (Смешанное — сдвигаются только 3 клетки 'ein∅')",
 						columns: [
-							{ label: "М", shortHeader: "М" },
-							{ label: "Ж", shortHeader: "Ж" },
-							{ label: "Ср", shortHeader: "Ср" },
+							{ label: "М", shortHeader: "М", tone: "masculine" },
+							{ label: "Ж", shortHeader: "Ж", tone: "feminine" },
+							{ label: "Ср", shortHeader: "Ср", tone: "neuter" },
 							{ label: "Мн", shortHeader: "Мн" },
 						],
 						rows: [
@@ -454,9 +454,9 @@ export const germanAdjectiveDeclensionGuides: readonly AuthoredGuide<"de">[] = [
 							defaultOpen: false,
 						},
 						columns: [
-							{ label: "М", shortHeader: "М" },
-							{ label: "Ж", shortHeader: "Ж" },
-							{ label: "Ср", shortHeader: "Ср" },
+							{ label: "М", shortHeader: "М", tone: "masculine" },
+							{ label: "Ж", shortHeader: "Ж", tone: "feminine" },
+							{ label: "Ср", shortHeader: "Ср", tone: "neuter" },
 							{ label: "Мн", shortHeader: "Мн" },
 						],
 						rows: [

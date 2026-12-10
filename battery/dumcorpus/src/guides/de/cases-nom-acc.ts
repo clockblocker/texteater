@@ -52,18 +52,24 @@ export const germanCaseGuidesCore: readonly AuthoredGuide<"de">[] = [
 						id: "de-nom-forms",
 						caption: "Nominative base forms",
 						columns: [
-							{ label: "M", shortHeader: "M" },
-							{ label: "F", shortHeader: "F" },
-							{ label: "N", shortHeader: "N" },
+							{ label: "M", shortHeader: "M", tone: "masculine" },
+							{ label: "F", shortHeader: "F", tone: "feminine" },
+							{ label: "N", shortHeader: "N", tone: "neuter" },
 							{ label: "Pl", shortHeader: "Pl" },
 						],
 						rows: [
 							{
 								label: "Definite",
 								cells: [
-									{ targetDsl: "der", emphasis: "accent" },
-									{ targetDsl: "die", emphasis: "accent" },
-									{ targetDsl: "das", emphasis: "accent" },
+									{
+										targetDsl: "der",
+										emphasis: "masculine",
+									},
+									{
+										targetDsl: "die",
+										emphasis: "feminine",
+									},
+									{ targetDsl: "das", emphasis: "neuter" },
 									{ targetDsl: "die", emphasis: "accent" },
 								],
 							},
@@ -122,18 +128,24 @@ export const germanCaseGuidesCore: readonly AuthoredGuide<"de">[] = [
 						id: "de-nom-forms",
 						caption: "Базовые формы Nominativ",
 						columns: [
-							{ label: "М", shortHeader: "М" },
-							{ label: "Ж", shortHeader: "Ж" },
-							{ label: "Ср", shortHeader: "Ср" },
+							{ label: "М", shortHeader: "М", tone: "masculine" },
+							{ label: "Ж", shortHeader: "Ж", tone: "feminine" },
+							{ label: "Ср", shortHeader: "Ср", tone: "neuter" },
 							{ label: "Мн", shortHeader: "Мн" },
 						],
 						rows: [
 							{
 								label: "Определённый",
 								cells: [
-									{ targetDsl: "der", emphasis: "accent" },
-									{ targetDsl: "die", emphasis: "accent" },
-									{ targetDsl: "das", emphasis: "accent" },
+									{
+										targetDsl: "der",
+										emphasis: "masculine",
+									},
+									{
+										targetDsl: "die",
+										emphasis: "feminine",
+									},
+									{ targetDsl: "das", emphasis: "neuter" },
 									{ targetDsl: "die", emphasis: "accent" },
 								],
 							},
@@ -227,9 +239,9 @@ export const germanCaseGuidesCore: readonly AuthoredGuide<"de">[] = [
 						id: "de-acc-diff",
 						caption: "What changes vs Nominative",
 						columns: [
-							{ label: "M", shortHeader: "M", tone: "trigger" },
-							{ label: "F", shortHeader: "F" },
-							{ label: "N", shortHeader: "N" },
+							{ label: "M", shortHeader: "M", tone: "masculine" },
+							{ label: "F", shortHeader: "F", tone: "feminine" },
+							{ label: "N", shortHeader: "N", tone: "neuter" },
 							{ label: "Pl", shortHeader: "Pl" },
 						],
 						rows: [
@@ -322,9 +334,9 @@ export const germanCaseGuidesCore: readonly AuthoredGuide<"de">[] = [
 						id: "de-acc-diff",
 						caption: "Что меняется относительно Nominativ",
 						columns: [
-							{ label: "М", shortHeader: "М", tone: "trigger" },
-							{ label: "Ж", shortHeader: "Ж" },
-							{ label: "Ср", shortHeader: "Ср" },
+							{ label: "М", shortHeader: "М", tone: "masculine" },
+							{ label: "Ж", shortHeader: "Ж", tone: "feminine" },
+							{ label: "Ср", shortHeader: "Ср", tone: "neuter" },
 							{ label: "Мн", shortHeader: "Мн" },
 						],
 						rows: [
