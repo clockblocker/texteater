@@ -3,10 +3,9 @@ import {
 	BAR_REM,
 	groundOf,
 	type NavigationTarget,
-	type PaneNode,
-	panesOf,
 	planNavigation,
 	restingCards,
+	topSheetOf,
 	type WorkspaceState,
 	workspaceReducer,
 } from "compass";
@@ -27,7 +26,6 @@ import { LensesHomeView } from "@/views/lenses/lenses-home-view";
 import { LibraryView } from "@/views/library-view";
 import { SettingsView } from "@/views/settings-view";
 import { Compass } from "@/workspace/compass/compass";
-import { topSheetOf } from "@/workspace/compass/sheets";
 import type { MenuItemView } from "@/workspace/compass/subject";
 import { useCompassWorkspace } from "@/workspace/compass/use-compass-workspace";
 import {
@@ -41,7 +39,7 @@ import { applicationRenderer } from "./application-renderer";
 import { ClipperHandoff } from "./clipper-handoff";
 import { connectWorkspaceHistory } from "./connect-workspace-history";
 import { QuickFindDialog } from "./quick-find-dialog";
-import { addressedPane, isSameSheet } from "./workspace-address";
+import { isSameSheet } from "./workspace-address";
 import { applicationWorkspaceAtom } from "./workspace-atoms";
 import {
 	WorkspaceControllerProvider,
@@ -82,12 +80,10 @@ import {
 
 /** Whether the workspace is still where it starts. */
 function atStart(state: WorkspaceState<WorkspaceSubject>): boolean {
-	const panes = panesOf(state.layout);
-	const pane = panes[0];
-	if (panes.length !== 1 || !pane || pane.covers.length) return false;
-	const ground = groundOf(pane);
+	if (state.covers.length > 0) return false;
+	const ground = groundOf(state);
 	return (
-		pane.line.length === 2 &&
+		state.line.length === 2 &&
 		ground.kind === "MenuItem" &&
 		ground.item === LIBRARY &&
 		ground.deck === null
@@ -105,12 +101,10 @@ function isEditableTarget(target: EventTarget | null): boolean {
 
 function frontDeckSubjectOf(
 	state: WorkspaceState<WorkspaceSubject>,
-	pane: PaneNode<WorkspaceSubject> | null,
 ): WorkspaceSubject | null {
-	if (!pane) return null;
-	const deck = topSheetOf(pane).deck;
+	const deck = topSheetOf(state).deck;
 	if (!deck) return null;
-	const resting = restingCards(state.layout, deck);
+	const resting = restingCards(state, deck);
 	if (resting.length === 0) return null;
 	const front =
 		resting.find((card) => card.id === deck.frontId) ?? resting[0] ?? null;
@@ -210,32 +204,29 @@ export function ApplicationWorkspace() {
 		latestWorkspace.current = workspace;
 	});
 
-	const pane = addressedPane(state);
-	const ground = pane ? groundOf(pane) : null;
-	const menuItemRung = pane?.line[1];
+	const ground = groundOf(state);
+	const menuItemRung = state.line[1];
 	const activeMenuItem =
 		menuItemRung?.kind === "MenuItem" ? menuItemRung.item : null;
 	const isAtMenuItemRoot =
-		pane !== null &&
-		pane.line.length === 2 &&
-		pane.covers.length === 0 &&
-		ground?.kind === "MenuItem";
+		state.line.length === 2 &&
+		state.covers.length === 0 &&
+		ground.kind === "MenuItem";
 	const activeGroundSubject =
-		ground?.kind === "Sheet" ? ground.presentation.subject : null;
+		ground.kind === "Sheet" ? ground.presentation.subject : null;
 	const activeGroundSubjectKey = activeGroundSubject
 		? workspaceSubjectKey(activeGroundSubject)
 		: null;
 	const activeLineSubjectKeys = useMemo(() => {
 		const keys = new Set<string>();
-		if (!pane) return keys;
-		for (const rung of pane.line) {
+		for (const rung of state.line) {
 			if (rung.kind === "Sheet") {
 				keys.add(workspaceSubjectKey(rung.presentation.subject));
 			}
 		}
 		return keys;
-	}, [pane]);
-	const mirroredDeckSubject = frontDeckSubjectOf(state, pane);
+	}, [state.line]);
+	const mirroredDeckSubject = frontDeckSubjectOf(state);
 
 	const isReadingTextRef = useRef(activeGroundSubject?.kind === "Scroll");
 	isReadingTextRef.current = activeGroundSubject?.kind === "Scroll";
@@ -243,25 +234,13 @@ export function ApplicationWorkspace() {
 
 	const applyNavigation = useCallback(
 		(target: NavigationTarget<WorkspaceSubject>) => {
+			cancelGesture.current?.();
 			const current = latestWorkspace.current.current();
-			if (current.held) {
-				cancelGesture.current?.();
-			}
-			const unheld = current.held
-				? workspaceReducer(current, { type: "CancelGesture" })
-				: current;
-			const targetPane = addressedPane(unheld);
-			if (!targetPane) return;
-			const commands = planNavigation(
-				unheld,
-				targetPane.id,
-				target,
-				isSameSheet,
-			);
+			const commands = planNavigation(current, target, isSameSheet);
 			if (commands.length === 0) return;
 			const next = commands.reduce(
 				workspaceReducer<WorkspaceSubject>,
-				unheld,
+				current,
 			);
 			if (next !== current) {
 				latestWorkspace.current.reset(next);
@@ -281,12 +260,8 @@ export function ApplicationWorkspace() {
 	);
 
 	const openSubjectAsCover = useCallback((subject: WorkspaceSubject) => {
-		const current = latestWorkspace.current.current();
-		const targetPane = addressedPane(current);
-		if (!targetPane) return;
 		latestWorkspace.current.dispatch({
 			type: "FollowLink",
-			paneId: targetPane.id,
 			subject,
 		});
 	}, []);
@@ -310,7 +285,7 @@ export function ApplicationWorkspace() {
 	);
 
 	const dockCoverToInspector = useCallback(
-		(_paneId: string, sheetId: string, subject: WorkspaceSubject) => {
+		(sheetId: string, subject: WorkspaceSubject) => {
 			const stack = registry.get(inspectorSubjectStackAtom);
 			const top = stack.at(-1);
 			const nextStack =

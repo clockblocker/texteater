@@ -142,12 +142,11 @@ function readSafeAreaBottomPx(): number {
 /**
  * Measures the clicked Segment, its containing Sentence, reading column, and
  * companion obstacles (e.g. sticky YouTube player), then solves the zero-jump
- * contextual Deck placement inside `paneId`.
- * Returns `null` in headless/unlaid-out DOM environments where Pane boxes are 0×0.
+ * contextual Deck placement inside `[data-deck-frame]`.
+ * Returns `null` in headless/unlaid-out DOM environments where the frame box is 0×0.
  */
 export function measureDeckAnchor({
 	root,
-	paneId,
 	from,
 	count,
 	expectedCount,
@@ -158,7 +157,6 @@ export function measureDeckAnchor({
 	allowScroll = true,
 }: {
 	readonly root: HTMLElement;
-	readonly paneId: string;
 	readonly from: HTMLElement;
 	readonly count: number;
 	readonly expectedCount?: number;
@@ -170,10 +168,7 @@ export function measureDeckAnchor({
 }): MeasuredDeckAnchor | null {
 	if (!from.isConnected) return null;
 	const frameRect = root.getBoundingClientRect();
-	const pane =
-		root.querySelector<HTMLElement>(`[data-deck-pane="${paneId}"]`) ?? root;
-	const paneRect = pane.getBoundingClientRect();
-	if (paneRect.width <= 0 || paneRect.height <= 0) return null;
+	if (frameRect.width <= 0 || frameRect.height <= 0) return null;
 
 	const segmentRect = from.getBoundingClientRect();
 	if (segmentRect.width <= 0 && segmentRect.height <= 0) return null;
@@ -182,7 +177,7 @@ export function measureDeckAnchor({
 	const scrollerRect = scroller?.getBoundingClientRect() ?? null;
 	const sentenceEl = from.closest<HTMLElement>("[data-sentence]");
 
-	// Compute unobstructed vertical bounds inside the Pane.
+	// Compute unobstructed vertical bounds inside the frame.
 	// Ignore stacked sticky media that explicitly auto-tucks on deckOpen (`data-tucks-on-deck="true"`).
 	const stickyHeader = scroller?.querySelector<HTMLElement>(
 		'[data-sticky-header="true"]:not([data-tucks-on-deck="true"])',
@@ -194,32 +189,32 @@ export function measureDeckAnchor({
 		stickyRect.left < segmentRect.right &&
 		stickyRect.right > segmentRect.left;
 	const effectiveScrollerTop = Math.max(
-		paneRect.top + barRem * rem,
-		scrollerRect ? scrollerRect.top : paneRect.top,
-		stickyOverlaps && stickyRect ? stickyRect.bottom : paneRect.top,
+		frameRect.top + barRem * rem,
+		scrollerRect ? scrollerRect.top : frameRect.top,
+		stickyOverlaps && stickyRect ? stickyRect.bottom : frameRect.top,
 	);
-	const safeTop = Math.max(0, effectiveScrollerTop - paneRect.top + 8);
+	const safeTop = Math.max(0, effectiveScrollerTop - frameRect.top + 8);
 	const safeBottomEdge = Math.min(
-		paneRect.bottom,
+		frameRect.bottom,
 		scrollerRect && scrollerRect.height > 0
 			? scrollerRect.bottom
-			: paneRect.bottom,
+			: frameRect.bottom,
 	);
 	const safeBottom = Math.max(
 		safeTop,
-		safeBottomEdge - paneRect.top - rem - readSafeAreaBottomPx(),
+		safeBottomEdge - frameRect.top - rem - readSafeAreaBottomPx(),
 	);
 
 	// Measure Segment, full split Unit, and visible Sentence vertical bands
 	// (including any padded cue pill wrapper so the Deck keeps crisp breathing room).
-	const segmentBand = toPaneBand(segmentRect, paneRect.top);
-	const unitBand = measureUnitBand(from, sentenceEl, paneRect.top);
+	const segmentBand = toPaneBand(segmentRect, frameRect.top);
+	const unitBand = measureUnitBand(from, sentenceEl, frameRect.top);
 	const sentenceFrame =
 		sentenceEl?.closest<HTMLElement>(
 			'[data-slot="transcript-cue-prose"]',
 		) ?? sentenceEl;
 	const rawSentence = sentenceFrame
-		? toPaneBand(sentenceFrame.getBoundingClientRect(), paneRect.top)
+		? toPaneBand(sentenceFrame.getBoundingClientRect(), frameRect.top)
 		: unitBand;
 	const sentenceBand: VerticalBand = {
 		top: Math.min(unitBand.top, Math.max(safeTop - 8, rawSentence.top)),
@@ -231,18 +226,18 @@ export function measureDeckAnchor({
 	const lineHeight = estimateLineHeight(from, sentenceEl, segmentBand);
 
 	// Measure reading column horizontal corridor & trim away from wide companion video docks.
-	const anchorLogical = toLogicalCorridor(segmentRect, paneRect, direction);
+	const anchorLogical = toLogicalCorridor(segmentRect, frameRect, direction);
 	const anchorInlineCenter = (anchorLogical.start + anchorLogical.end) / 2;
-	const columnEl = findColumnElement(from, pane);
+	const columnEl = findColumnElement(from, root);
 	const rawCorridor = toLogicalCorridor(
 		columnEl.getBoundingClientRect(),
-		paneRect,
+		frameRect,
 		direction,
 	);
 	const column = trimAroundObstacles(
 		rawCorridor,
 		scroller,
-		paneRect,
+		frameRect,
 		direction,
 		anchorInlineCenter,
 	);
@@ -253,8 +248,8 @@ export function measureDeckAnchor({
 		: 0;
 
 	const resolved = solveDeckAnchor({
-		paneWidth: paneRect.width,
-		paneHeight: paneRect.height,
+		frameWidth: frameRect.width,
+		frameHeight: frameRect.height,
 		rem,
 		openScale,
 		count,
@@ -275,11 +270,9 @@ export function measureDeckAnchor({
 	const anchorFrameX =
 		segmentRect.left + segmentRect.width / 2 - frameRect.left;
 	const anchorEdgeFrameY =
-		paneRect.top -
-		frameRect.top +
-		(resolved.side === "below"
+		resolved.side === "below"
 			? resolved.topPx
-			: resolved.topPx + resolved.visualHeightPx);
+			: resolved.topPx + resolved.visualHeightPx;
 
 	return {
 		resolved,

@@ -11,7 +11,7 @@ import type { WorkspaceCommand } from "compass";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { compassWorkspaceOf } from "./compass/use-compass-workspace";
 import { connectWorkspaceHistory } from "./connect-workspace-history";
-import { addressedPane, addressOf } from "./workspace-address";
+import { addressOf } from "./workspace-address";
 import { applicationWorkspaceAtom } from "./workspace-atoms";
 import { workspaceEntryOf } from "./workspace-history";
 import type { WorkspaceSubject } from "./workspace-subject";
@@ -52,22 +52,16 @@ function open(pathname: string) {
 	const disconnect = connectWorkspaceHistory(registry, () =>
 		cancelled.push("gesture"),
 	);
-	const paneId = () => workspace.current().activePaneId;
 	const send = (command: WorkspaceCommand<WorkspaceSubject>) =>
 		workspace.dispatch(command);
 	const top = () => {
-		const pane = addressedPane(workspace.current());
-		if (!pane) throw new Error("no Pane");
-		return pane.covers.at(-1) ?? pane.line.at(-1);
+		const state = workspace.current();
+		return state.covers.at(-1) ?? state.line.at(-1);
 	};
-	const shown = () => {
-		const pane = addressedPane(workspace.current());
-		return pane ? addressOf(pane) : null;
-	};
+	const shown = () => addressOf(workspace.current());
 	return {
 		workspace,
 		send,
-		paneId,
 		top,
 		shown,
 		cancelled,
@@ -122,7 +116,7 @@ test("a pasted Address opens there, one entry per Sheet, and Back takes them off
 test("a Link pushes; Back closes its Cover, and Forward follows it afresh with no Deck", async () => {
 	const app = open("/scroll/s1");
 	const length = window.history.length;
-	app.send({ type: "FollowLink", paneId: app.paneId(), subject: lemma });
+	app.send({ type: "FollowLink", subject: lemma });
 	const followed = app.top()?.id;
 	expect(window.location.pathname).toBe("/scroll/s1/lemma/l1");
 	expect(window.history.length).toBe(length + 1);
@@ -149,16 +143,16 @@ test("a Link pushes; Back closes its Cover, and Forward follows it afresh with n
 test("← on a Cover goes back an entry, and × goes back past every Cover", async () => {
 	const app = open("/scroll/s1");
 	const length = window.history.length;
-	app.send({ type: "FollowLink", paneId: app.paneId(), subject: lemma });
-	app.send({ type: "FollowLink", paneId: app.paneId(), subject: shadow });
-	app.send({ type: "FollowLink", paneId: app.paneId(), subject: lemma });
+	app.send({ type: "FollowLink", subject: lemma });
+	app.send({ type: "FollowLink", subject: shadow });
+	app.send({ type: "FollowLink", subject: lemma });
 	expect(window.history.length).toBe(length + 3);
 	const ahead = here();
 
 	app.send({ type: "GoBack", sheetId: app.top()?.id ?? "" });
 	await settle();
 	expect(window.location.pathname).toBe("/scroll/s1/lemma/l1/shadow/sh1");
-	app.send({ type: "ClearCovers", paneId: app.paneId() });
+	app.send({ type: "ClearCovers" });
 	await settle();
 	expect(window.location.pathname).toBe("/scroll/s1");
 	expect(workspaceEntryOf(window.history.state)?.index).toBe(2);
@@ -180,11 +174,10 @@ test("Back collapses a Cover whose Card is in a live Deck, as ← does", async (
 	});
 	const card = app.top()?.deck?.cards[0];
 	app.send({
-		type: "LiftCard",
+		type: "ExpandCard",
 		sheetId: ground?.id ?? "",
 		presentationId: card?.id ?? "",
 	});
-	app.send({ type: "Expand", paneId: app.paneId() });
 	expect(window.location.pathname).toBe("/scroll/s1/lemma/l1");
 
 	await back();
@@ -198,7 +191,6 @@ test("Next goes back to the Sections it keeps, then pushes the new Scroll", asyn
 	const index = workspaceEntryOf(window.history.state)?.index ?? -1;
 	app.send({
 		type: "WalkLine",
-		paneId: app.paneId(),
 		keep: 1,
 		to: [{ kind: "Scroll", target: { kind: "Scroll", scrollId: "s2" } }],
 	});
@@ -211,15 +203,12 @@ test("Next goes back to the Sections it keeps, then pushes the new Scroll", asyn
 	app.close();
 });
 
-test("a Card in hand is let go before Back moves the stack", async () => {
+test("Back cancels any active runtime gesture before moving the stack", async () => {
 	const app = open("/scroll/s1");
-	app.send({ type: "FollowLink", paneId: app.paneId(), subject: lemma });
-	app.send({ type: "LiftFresh", paneId: app.paneId(), subject: shadow });
-	expect(app.workspace.current().held).not.toBeNull();
+	app.send({ type: "FollowLink", subject: lemma });
 
 	await back();
 	expect(app.cancelled).toEqual(["gesture"]);
-	expect(app.workspace.current().held).toBeNull();
 	expect(app.shown()).toBe("/scroll/s1");
 	app.close();
 });
@@ -240,11 +229,10 @@ test("a Resolution Step renamed in place replaces its entry", () => {
 	const deck = app.top()?.deck;
 	const card = deck?.cards[0];
 	app.send({
-		type: "LiftCard",
+		type: "ExpandCard",
 		sheetId: ground?.id ?? "",
 		presentationId: card?.id ?? "",
 	});
-	app.send({ type: "Expand", paneId: app.paneId() });
 	const length = window.history.length;
 	expect(window.location.pathname).toBe("/scroll/s1/step/r/reading");
 
@@ -281,12 +269,8 @@ test("ReplaceTopCover updates the URL in place without growing history, and a si
 		kind: "Guide",
 		target: { kind: "Guide", guideId },
 	});
-	app.send({ type: "FollowLink", paneId: app.paneId(), subject: lemma });
-	app.send({
-		type: "FollowLink",
-		paneId: app.paneId(),
-		subject: guide("de/case-acc"),
-	});
+	app.send({ type: "FollowLink", subject: lemma });
+	app.send({ type: "FollowLink", subject: guide("de/case-acc") });
 	const historyLengthAfterOpen = window.history.length;
 	const indexAfterOpen = workspaceEntryOf(window.history.state)?.index;
 	expect(window.location.pathname).toBe(
@@ -302,7 +286,6 @@ test("ReplaceTopCover updates the URL in place without growing history, and a si
 	]) {
 		app.send({
 			type: "ReplaceTopCover",
-			paneId: app.paneId(),
 			subject: guide(id),
 		});
 		expect(window.history.length).toBe(historyLengthAfterOpen);

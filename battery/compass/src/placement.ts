@@ -1,21 +1,20 @@
 /**
- * Where a resting Note sits in its Pane, written once and read two ways:
- * as px, against a measured Pane box, for what a gesture computes, and as
- * CSS, against the Pane's element, for what the page draws. The CSS reads
- * the Pane through anchor positioning (`anchor()` and `anchor-size()`), so
- * the browser resolves a resting Note in the same layout pass as the Pane
- * it sits in: a zoom, a window resize or a Split resize never draws a Note
- * in its Pane's old box.
+ * Where a resting Note sits inside `[data-deck-frame]`, written once and read
+ * two ways: as px against a measured frame size for gesture math and
+ * `deck-geometry`, and as container-relative CSS (`%`, `rem`, `calc()`,
+ * `min()`, `max()`, and per-Deck CSS custom properties) for what the browser
+ * draws (web ADR 0012).
  *
- * A placement's lengths are expressions over the root size and the Pane's
- * size, so the two readings cannot drift apart.
+ * A placement's lengths are expressions over the root font size and the
+ * frame's inline/block axes (`100%`), so CSS and px readings cannot drift.
  */
 
 import type { Box, WritingDirection } from "./geometry";
 
 /**
- * A length against one Pane: `rem` root sizes plus `width` and `height`
- * times the Pane's, or a sum, a multiple, a least or a greatest of such.
+ * A length against the Compass frame: `rem` root sizes plus `width` and
+ * `height` fractions of the frame, or a sum, difference, multiple, least, or
+ * greatest of such.
  */
 export type Length =
 	| {
@@ -31,6 +30,7 @@ export type Length =
 			readonly fallback: Length;
 	  }
 	| { readonly kind: "sum"; readonly of: readonly Length[] }
+	| { readonly kind: "diff"; readonly a: Length; readonly b: Length }
 	| { readonly kind: "times"; readonly by: number; readonly of: Length }
 	| { readonly kind: "min" | "max"; readonly of: readonly Length[] };
 
@@ -38,43 +38,52 @@ export type Length =
 export function inRem(n: number): Length {
 	return { kind: "linear", rem: n, width: 0, height: 0 };
 }
+
 /** A CSS custom property in px, falling back to `fallback` when unset. */
 export function cssVar(name: string, fallback: Length): Length {
 	return { kind: "var", name, fallback };
 }
-/** The Pane's width. */
-export const paneWidth: Length = {
+
+/** The frame's inline width (`100%` on the inline axis). */
+export const frameWidth: Length = {
 	kind: "linear",
 	rem: 0,
 	width: 1,
 	height: 0,
 };
-/** The Pane's height. */
-export const paneHeight: Length = {
+
+/** The frame's block height (`100%` on the block axis). */
+export const frameHeight: Length = {
 	kind: "linear",
 	rem: 0,
 	width: 0,
 	height: 1,
 };
+
 export function plus(...of: readonly Length[]): Length {
 	return { kind: "sum", of };
 }
+
+export function minus(a: Length, b: Length): Length {
+	return { kind: "diff", a, b };
+}
+
 export function times(by: number, of: Length): Length {
 	return { kind: "times", by, of };
 }
-export function minus(a: Length, b: Length): Length {
-	return plus(a, times(-1, b));
-}
+
 export function least(...of: readonly Length[]): Length {
 	return { kind: "min", of };
 }
+
 export function greatest(...of: readonly Length[]): Length {
 	return { kind: "max", of };
 }
 
 /**
- * A Note's place in a Pane: how far its inline-start edge sits from the
- * Pane's, how far its top sits below the Pane's, and its size.
+ * A Note's place inside `[data-deck-frame]`: how far its inline-start edge
+ * sits from the frame's inline-start, how far its top sits below the frame's
+ * top, and its width and height.
  */
 export type Placement = {
 	readonly inlineStart: Length;
@@ -83,10 +92,18 @@ export type Placement = {
 	readonly height: Length;
 };
 
-/** A length in px, in a Pane `pane` px across at the `rem` given. */
+/** Frame dimensions (and optional origin) used to evaluate a `Placement` in px. */
+export type FrameBox = {
+	readonly left?: number;
+	readonly top?: number;
+	readonly width: number;
+	readonly height: number;
+};
+
+/** A length in px, inside a frame of `frame.width × frame.height` px at `rootPx`. */
 export function lengthPx(
 	length: Length,
-	pane: { readonly width: number; readonly height: number },
+	frame: { readonly width: number; readonly height: number },
 	rootPx: number,
 	vars?: Readonly<Record<string, number>>,
 ): number {
@@ -94,8 +111,8 @@ export function lengthPx(
 		case "linear":
 			return (
 				length.rem * rootPx +
-				length.width * pane.width +
-				length.height * pane.height
+				length.width * frame.width +
+				length.height * frame.height
 			);
 		case "px":
 			return length.value;
@@ -103,54 +120,60 @@ export function lengthPx(
 			const value = vars?.[length.name];
 			return typeof value === "number" && Number.isFinite(value)
 				? value
-				: lengthPx(length.fallback, pane, rootPx, vars);
+				: lengthPx(length.fallback, frame, rootPx, vars);
 		}
 		case "sum":
 			return length.of.reduce(
-				(total, term) => total + lengthPx(term, pane, rootPx, vars),
+				(total, term) => total + lengthPx(term, frame, rootPx, vars),
 				0,
 			);
+		case "diff":
+			return (
+				lengthPx(length.a, frame, rootPx, vars) -
+				lengthPx(length.b, frame, rootPx, vars)
+			);
 		case "times":
-			return length.by * lengthPx(length.of, pane, rootPx, vars);
+			return length.by * lengthPx(length.of, frame, rootPx, vars);
 		case "min":
 			return Math.min(
-				...length.of.map((term) => lengthPx(term, pane, rootPx, vars)),
+				...length.of.map((term) => lengthPx(term, frame, rootPx, vars)),
 			);
 		case "max":
 			return Math.max(
-				...length.of.map((term) => lengthPx(term, pane, rootPx, vars)),
+				...length.of.map((term) => lengthPx(term, frame, rootPx, vars)),
 			);
 	}
 }
 
 /**
- * A placement's box in px, in the coordinates `pane` was measured in. In
- * right-to-left text the inline-start edge is the Pane's right one.
+ * A placement's box in px, in the coordinates `frame` was measured in. In
+ * right-to-left text the inline-start edge is the frame's right edge.
  */
 export function placementBox(
 	placement: Placement,
-	pane: Box,
+	frame: FrameBox,
 	rootPx: number,
 	direction: WritingDirection = "ltr",
 	vars?: Readonly<Record<string, number>>,
 ): Box {
-	const start = lengthPx(placement.inlineStart, pane, rootPx, vars);
-	const width = lengthPx(placement.width, pane, rootPx, vars);
+	const leftOrigin = frame.left ?? 0;
+	const topOrigin = frame.top ?? 0;
+	const start = lengthPx(placement.inlineStart, frame, rootPx, vars);
+	const width = lengthPx(placement.width, frame, rootPx, vars);
 	return {
 		left:
 			direction === "rtl"
-				? pane.left + pane.width - start - width
-				: pane.left + start,
-		top: pane.top + lengthPx(placement.top, pane, rootPx, vars),
+				? leftOrigin + frame.width - start - width
+				: leftOrigin + start,
+		top: topOrigin + lengthPx(placement.top, frame, rootPx, vars),
 		width,
-		height: lengthPx(placement.height, pane, rootPx, vars),
+		height: lengthPx(placement.height, frame, rootPx, vars),
 	};
 }
 
 /**
- * The CSS that places a Note: logical, so it holds in either writing
- * direction. The Note must be absolutely positioned in a containing block
- * the Pane's element is inside of.
+ * Logical CSS positioning inside `[data-deck-frame]`. Every Note is absolutely
+ * positioned with `[data-deck-frame]` as its containing block.
  */
 export type PlacementStyle = {
 	readonly insetInlineStart: string;
@@ -160,17 +183,9 @@ export type PlacementStyle = {
 };
 
 /**
- * The anchor name a Pane's element carries, for `anchor-name`. Pane ids
- * are the model's to mint, so anything an ident cannot hold is replaced.
- */
-export function paneAnchor(paneId: string): string {
-	return `--pane-${paneId.replace(/[^A-Za-z0-9_-]/g, "_")}`;
-}
-
-/**
  * Deterministic CSS custom property names for a contextual Deck's resting
- * position and pile height, scoped by `deckId` so a hidden Ground Deck and
- * an open Cover Deck never collide.
+ * position and pile height, scoped by `deckId` so a hidden Ground Deck and an
+ * open Cover Deck never collide.
  */
 export function deckVarNames(deckId: string): {
 	readonly inlineStart: string;
@@ -185,98 +200,83 @@ export function deckVarNames(deckId: string): {
 	};
 }
 
-/**
- * Which property a length is printed for. An inset may read only the
- * anchor's edges on its own axis; a size reads the anchor's size.
- */
-type Context = "inline" | "block" | "size";
+type AxisContext = "inline" | "block";
 
-function cssOf(length: Length, anchor: string, context: Context): string {
-	switch (length.kind) {
-		case "linear":
-			return linearCss(length, anchor, context);
-		case "px":
-			return `${length.value.toString()}px`;
-		case "var":
-			return `var(${length.name}, ${cssOf(length.fallback, anchor, context)})`;
-		case "sum":
-			return `(${length.of.map((term) => cssOf(term, anchor, context)).join(" + ")})`;
-		case "times":
-			return `(${length.by.toString()} * ${cssOf(length.of, anchor, context)})`;
-		case "min":
-		case "max":
-			return `${length.kind}(${length.of.map((term) => cssOf(term, anchor, context)).join(", ")})`;
-	}
+function frameSizeCss(axis: "width" | "height", context: AxisContext): string {
+	if (context === "inline" && axis === "width") return "100%";
+	if (context === "block" && axis === "height") return "100%";
+	throw new Error(`A ${context} property cannot read the frame's ${axis}.`);
 }
 
-function linearCss(
-	length: Extract<Length, { kind: "linear" }>,
-	anchor: string,
-	context: Context,
-): string {
+function linearTerms(
+	length: Extract<Length, { readonly kind: "linear" }>,
+	context: AxisContext,
+): readonly string[] {
 	const terms: string[] = [];
 	if (length.rem !== 0) terms.push(`${length.rem.toString()}rem`);
 	for (const axis of ["width", "height"] as const) {
 		const by = length[axis];
 		if (by === 0) continue;
-		terms.push(
-			by === 1
-				? paneSizeCss(axis, anchor, context)
-				: `${by.toString()} * ${paneSizeCss(axis, anchor, context)}`,
-		);
+		const pct = frameSizeCss(axis, context);
+		terms.push(by === 1 ? pct : `${by.toString()} * ${pct}`);
 	}
-	if (terms.length === 0) return "0px";
-	return terms.length === 1 ? (terms[0] as string) : `(${terms.join(" + ")})`;
+	return terms;
 }
 
-/**
- * The Pane's width or height. `anchor-size()` reads it in a size; an inset
- * takes it as the distance between the anchor's two edges on its own axis,
- * the only anchor functions an inset can use everywhere.
- */
-function paneSizeCss(
-	axis: "width" | "height",
-	anchor: string,
-	context: Context,
-): string {
-	if (context === "size") return `anchor-size(${anchor} ${axis})`;
-	if (context === "inline" && axis === "width")
-		return `(anchor(${anchor} end) - anchor(${anchor} start))`;
-	if (context === "block" && axis === "height")
-		return `(anchor(${anchor} bottom) - anchor(${anchor} top))`;
-	throw new Error(`An ${context} inset cannot read its Pane's ${axis}.`);
+function cssInner(length: Length, context: AxisContext): string {
+	switch (length.kind) {
+		case "linear": {
+			const terms = linearTerms(length, context);
+			if (terms.length === 0) return "0px";
+			return terms.length === 1
+				? (terms[0] as string)
+				: `(${terms.join(" + ")})`;
+		}
+		case "px":
+			return `${length.value.toString()}px`;
+		case "var":
+			return `var(${length.name}, ${cssRoot(length.fallback, context)})`;
+		case "sum":
+			return `(${length.of.map((term) => cssInner(term, context)).join(" + ")})`;
+		case "diff":
+			return `(${cssInner(length.a, context)} - ${cssInner(length.b, context)})`;
+		case "times":
+			return `(${length.by.toString()} * ${cssInner(length.of, context)})`;
+		case "min":
+		case "max":
+			return `${length.kind}(${length.of.map((term) => cssInner(term, context)).join(", ")})`;
+	}
 }
 
-/** A placement as CSS against the Pane anchored as `anchor` (see `paneAnchor`). */
-export function placementStyle(
-	placement: Placement,
-	anchor: string,
-): PlacementStyle {
+function cssRoot(length: Length, context: AxisContext): string {
+	switch (length.kind) {
+		case "px":
+		case "var":
+		case "min":
+		case "max":
+			return cssInner(length, context);
+		case "linear": {
+			const terms = linearTerms(length, context);
+			if (terms.length === 0) return "0px";
+			if (terms.length === 1 && !terms[0]?.includes("*"))
+				return terms[0] as string;
+			return `calc(${terms.join(" + ")})`;
+		}
+		case "sum":
+			return `calc(${length.of.map((term) => cssInner(term, context)).join(" + ")})`;
+		case "diff":
+			return `calc(${cssInner(length.a, context)} - ${cssInner(length.b, context)})`;
+		case "times":
+			return `calc(${length.by.toString()} * ${cssInner(length.of, context)})`;
+	}
+}
+
+/** A resting placement as standard container-relative CSS inside `[data-deck-frame]`. */
+export function placementStyle(placement: Placement): PlacementStyle {
 	return {
-		insetInlineStart: `calc(anchor(${anchor} start) + ${cssOf(placement.inlineStart, anchor, "inline")})`,
-		top: `calc(anchor(${anchor} top) + ${cssOf(placement.top, anchor, "block")})`,
-		width: `calc(${cssOf(placement.width, anchor, "size")})`,
-		height: `calc(${cssOf(placement.height, anchor, "size")})`,
-	};
-}
-
-/**
- * A box measured in px, as CSS: for a Note held where a gesture put it
- * rather than where a Pane places it. `box` is in the coordinates of the
- * Note's containing block; in right-to-left text inline-start is measured
- * from that block's right edge.
- */
-export function boxStyle(
-	box: Box,
-	direction: WritingDirection,
-): PlacementStyle {
-	return {
-		insetInlineStart:
-			direction === "rtl"
-				? `calc(100% - ${(box.left + box.width).toString()}px)`
-				: `${box.left.toString()}px`,
-		top: `${box.top.toString()}px`,
-		width: `${box.width.toString()}px`,
-		height: `${box.height.toString()}px`,
+		insetInlineStart: cssRoot(placement.inlineStart, "inline"),
+		top: cssRoot(placement.top, "block"),
+		width: cssRoot(placement.width, "inline"),
+		height: cssRoot(placement.height, "block"),
 	};
 }

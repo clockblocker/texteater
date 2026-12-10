@@ -1,7 +1,6 @@
 import { expect, test } from "bun:test";
 import {
 	createWorkspace,
-	findPane,
 	groundOf,
 	type WorkspaceCommand,
 	type WorkspaceState,
@@ -178,18 +177,16 @@ function dealtCards(cards: readonly WorkspaceCardTarget[]) {
 	}));
 }
 
-/** A Scroll on the first Pane's Ground, with the click's Cards dealt on it. */
+/** A Scroll on the Ground, with the click's Cards dealt on it. */
 function deal(cards: readonly WorkspaceCardTarget[]) {
 	const start = run(
 		createWorkspace<WorkspaceSubject>(),
 		{
 			type: "StepUp",
-			paneId: "pane-1",
 			to: { kind: "MenuItem", item: "library" },
 		},
 		{
 			type: "StepUp",
-			paneId: "pane-1",
 			to: {
 				kind: "Sheet",
 				subject: {
@@ -201,20 +198,14 @@ function deal(cards: readonly WorkspaceCardTarget[]) {
 	);
 	return run(start, {
 		type: "Deal",
-		sheetId: groundOf(pane(start)).id,
+		sheetId: groundOf(start).id,
 		selection: "sentence-1:2",
 		cards: dealtCards(cards),
 	});
 }
 
-function pane(state: WorkspaceState<WorkspaceSubject>) {
-	const found = findPane(state.layout, "pane-1");
-	if (!found) throw new Error("no pane");
-	return found;
-}
-
 function deck(state: WorkspaceState<WorkspaceSubject>) {
-	const dealt = groundOf(pane(state)).deck;
+	const dealt = groundOf(state).deck;
 	if (!dealt) throw new Error("no Deck");
 	return dealt;
 }

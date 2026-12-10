@@ -2,8 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
 	createWorkspace,
 	deckHolding,
-	findPane,
-	type PaneNode,
 	restingCards,
 	type SheetRef,
 	sheetsOf,
@@ -17,42 +15,27 @@ type Subject = { readonly name: string };
 type State = WorkspaceState<Subject>;
 type Command = WorkspaceCommand<Subject>;
 
-const ROOT = "root";
 const note = (name: string): Subject => ({ name });
 
 function reduce(state: State, ...commands: readonly Command[]): State {
 	return commands.reduce(workspaceReducer<Subject>, state);
 }
 
-function pane(state: State, paneId = ROOT): PaneNode<Subject> {
-	const found = findPane(state.layout, paneId);
-	if (!found) throw new Error(`no Pane ${paneId}`);
-	return found;
-}
-
-function ground(state: State, paneId = ROOT): SheetRef<Subject> {
-	const first = sheetsOf(pane(state, paneId))[0];
+function ground(state: State): SheetRef<Subject> {
+	const first = sheetsOf(state)[0];
 	if (!first) throw new Error("no Ground");
 	return first;
 }
 
-function top(state: State, paneId = ROOT): SheetRef<Subject> {
-	return topSheetOf(pane(state, paneId));
+function top(state: State): SheetRef<Subject> {
+	return topSheetOf(state);
 }
 
 function atText(): State {
 	return reduce(
-		createWorkspace<Subject>({ paneId: ROOT }),
-		{
-			type: "StepUp",
-			paneId: ROOT,
-			to: { kind: "MenuItem", item: "Library" },
-		},
-		{
-			type: "StepUp",
-			paneId: ROOT,
-			to: { kind: "Sheet", subject: note("Text") },
-		},
+		createWorkspace<Subject>(),
+		{ type: "StepUp", to: { kind: "MenuItem", item: "Library" } },
+		{ type: "StepUp", to: { kind: "Sheet", subject: note("Text") } },
 	);
 }
 
@@ -60,8 +43,8 @@ describe("ReplaceTopCover", () => {
 	test("replaces the top Cover in place, keeping sheetId and stack depth while minting a fresh presentation and clearing its Deck", () => {
 		const initial = reduce(
 			atText(),
-			{ type: "FollowLink", paneId: ROOT, subject: note("Produkte") },
-			{ type: "FollowLink", paneId: ROOT, subject: note("Accusative") },
+			{ type: "FollowLink", subject: note("Produkte") },
+			{ type: "FollowLink", subject: note("Accusative") },
 		);
 		const accCover = top(initial);
 		const withDeck = reduce(initial, {
@@ -73,14 +56,11 @@ describe("ReplaceTopCover", () => {
 
 		const replaced = reduce(withDeck, {
 			type: "ReplaceTopCover",
-			paneId: ROOT,
 			subject: note("Dative"),
 		});
 
-		expect(pane(replaced).covers).toHaveLength(2);
-		expect(pane(replaced).covers[0]?.presentation.subject.name).toBe(
-			"Produkte",
-		);
+		expect(replaced.covers).toHaveLength(2);
+		expect(replaced.covers[0]?.presentation.subject.name).toBe("Produkte");
 		expect(top(replaced).sheetId).toBe(accCover.sheetId);
 		expect(top(replaced).presentation?.subject.name).toBe("Dative");
 		expect(top(replaced).presentation?.id).not.toBe(
@@ -92,8 +72,8 @@ describe("ReplaceTopCover", () => {
 	test("switching across 10 sibling peers keeps covers bounded and a single GoBack returns directly to the prior Cover", () => {
 		let state = reduce(
 			atText(),
-			{ type: "FollowLink", paneId: ROOT, subject: note("Produkte") },
-			{ type: "FollowLink", paneId: ROOT, subject: note("Nom") },
+			{ type: "FollowLink", subject: note("Produkte") },
+			{ type: "FollowLink", subject: note("Nom") },
 		);
 		const slotId = top(state).sheetId;
 
@@ -111,10 +91,9 @@ describe("ReplaceTopCover", () => {
 		]) {
 			state = reduce(state, {
 				type: "ReplaceTopCover",
-				paneId: ROOT,
 				subject: note(label),
 			});
-			expect(pane(state).covers).toHaveLength(2);
+			expect(state.covers).toHaveLength(2);
 			expect(top(state).sheetId).toBe(slotId);
 		}
 
@@ -124,7 +103,7 @@ describe("ReplaceTopCover", () => {
 			type: "GoBack",
 			sheetId: top(state).sheetId,
 		});
-		expect(pane(afterBack).covers).toHaveLength(1);
+		expect(afterBack.covers).toHaveLength(1);
 		expect(top(afterBack).presentation?.subject.name).toBe("Produkte");
 	});
 
@@ -138,69 +117,41 @@ describe("ReplaceTopCover", () => {
 		const cardA = ground(dealt).deck?.cards[0];
 		if (!cardA) throw new Error("expected dealt card");
 
-		const expanded = reduce(
-			dealt,
-			{
-				type: "LiftCard",
-				sheetId: ground(dealt).sheetId,
-				presentationId: cardA.id,
-			},
-			{ type: "Expand", paneId: ROOT },
-		);
+		const expanded = reduce(dealt, {
+			type: "ExpandCard",
+			sheetId: ground(dealt).sheetId,
+			presentationId: cardA.id,
+		});
 		const deckBefore = ground(expanded).deck;
 		if (!deckBefore) throw new Error("expected deck");
-		expect(restingCards(expanded.layout, deckBefore)).toHaveLength(1);
+		expect(restingCards(expanded, deckBefore)).toHaveLength(1);
 
 		const replaced = reduce(expanded, {
 			type: "ReplaceTopCover",
-			paneId: ROOT,
 			subject: note("Guide B"),
 		});
 		const deckAfter = ground(replaced).deck;
 		if (!deckAfter) throw new Error("expected deck after replace");
 		expect(deckAfter.frontId).toBe(cardA.id);
-		expect(restingCards(replaced.layout, deckAfter)).toHaveLength(2);
+		expect(restingCards(replaced, deckAfter)).toHaveLength(2);
 		expect(
-			deckHolding(replaced.layout, top(replaced).presentation?.id ?? ""),
+			deckHolding(replaced, top(replaced).presentation?.id ?? ""),
 		).toBeNull();
 
 		const closed = reduce(replaced, {
 			type: "GoBack",
 			sheetId: top(replaced).sheetId,
 		});
-		expect(pane(closed).covers).toHaveLength(0);
+		expect(closed.covers).toHaveLength(0);
 		expect(ground(closed).deck?.frontId).toBe(cardA.id);
 	});
 
-	test("falls back to pushing a Cover when the Pane has no Covers and is ignored while a Card is held or Pane is missing", () => {
-		const base = atText();
-		const pushed = reduce(base, {
+	test("falls back to pushing a Cover when there are no Covers", () => {
+		const pushed = reduce(atText(), {
 			type: "ReplaceTopCover",
-			paneId: ROOT,
 			subject: note("Accusative"),
 		});
-		expect(pane(pushed).covers).toHaveLength(1);
+		expect(pushed.covers).toHaveLength(1);
 		expect(top(pushed).presentation?.subject.name).toBe("Accusative");
-
-		const held = reduce(pushed, {
-			type: "LiftFresh",
-			paneId: ROOT,
-			subject: note("Floating"),
-		});
-		expect(
-			reduce(held, {
-				type: "ReplaceTopCover",
-				paneId: ROOT,
-				subject: note("Dative"),
-			}),
-		).toBe(held);
-
-		expect(
-			reduce(pushed, {
-				type: "ReplaceTopCover",
-				paneId: "missing-pane",
-				subject: note("Dative"),
-			}),
-		).toBe(pushed);
 	});
 });

@@ -1,81 +1,92 @@
 import { describe, expect, test } from "bun:test";
 import type { Box } from "./geometry";
 import {
-	boxStyle,
+	cssVar,
+	deckVarNames,
+	frameHeight,
+	frameWidth,
 	greatest,
 	inRem,
 	minus,
 	type Placement,
-	paneAnchor,
-	paneHeight,
-	paneWidth,
 	placementBox,
 	placementStyle,
 	times,
 } from "./placement";
 
-const PANE: Box = { left: 100, top: 50, width: 1200, height: 900 };
+const FRAME: Box = { left: 100, top: 50, width: 1200, height: 900 };
 
-/** Centred, 10rem wide, a bar's height down, filling the rest of the Pane. */
+/** Centred, 10rem wide, 2rem down, filling the rest of the frame. */
 const placement: Placement = {
-	inlineStart: times(0.5, minus(paneWidth, inRem(10))),
+	inlineStart: times(0.5, minus(frameWidth, inRem(10))),
 	top: inRem(2),
 	width: inRem(10),
-	height: greatest(inRem(0), minus(paneHeight, inRem(2))),
+	height: greatest(inRem(0), minus(frameHeight, inRem(2))),
 };
 
 describe("placementBox", () => {
-	test("reads a placement in px against a measured Pane", () => {
-		expect(placementBox(placement, PANE, 16)).toEqual({
+	test("reads a placement in px against a measured frame Box or size-only FrameBox", () => {
+		expect(placementBox(placement, FRAME, 16)).toEqual({
 			left: 100 + (1200 - 160) / 2,
 			top: 50 + 32,
 			width: 160,
 			height: 900 - 32,
 		});
+		expect(
+			placementBox(placement, { width: 1200, height: 900 }, 16),
+		).toEqual({
+			left: (1200 - 160) / 2,
+			top: 32,
+			width: 160,
+			height: 900 - 32,
+		});
 	});
 
-	test("measures inline-start from the Pane's right edge in right-to-left text", () => {
+	test("measures inline-start from the frame's right edge in right-to-left text", () => {
 		const start: Placement = { ...placement, inlineStart: inRem(1) };
-		expect(placementBox(start, PANE, 16, "rtl").left).toBe(
+		expect(placementBox(start, FRAME, 16, "rtl").left).toBe(
 			100 + 1200 - 16 - 160,
 		);
 	});
 });
 
 describe("placementStyle", () => {
-	const anchor = paneAnchor("pane-1");
-
-	test("reads the Pane through its anchor: edges in insets, its size in sizes", () => {
-		expect(placementStyle(placement, anchor)).toEqual({
-			insetInlineStart:
-				"calc(anchor(--pane-pane-1 start) + (0.5 * ((anchor(--pane-pane-1 end) - anchor(--pane-pane-1 start)) + (-1 * 10rem))))",
-			top: "calc(anchor(--pane-pane-1 top) + 2rem)",
-			width: "calc(10rem)",
-			height: "calc(max(0px, (anchor-size(--pane-pane-1 height) + (-1 * 2rem))))",
+	test("emits container-relative % and rem CSS with zero CSS Anchor Positioning", () => {
+		expect(placementStyle(placement)).toEqual({
+			insetInlineStart: "calc(0.5 * (100% - 10rem))",
+			top: "2rem",
+			width: "10rem",
+			height: "max(0px, (100% - 2rem))",
 		});
 	});
 
-	test("refuses a length an inset cannot read", () => {
+	test("wraps arithmetic var() fallbacks in calc() so they are valid at root and inside min()/max()", () => {
+		const withVar: Placement = {
+			...placement,
+			inlineStart: cssVar(
+				"--deck-inline-1",
+				times(0.5, minus(frameWidth, inRem(26))),
+			),
+		};
+		expect(placementStyle(withVar).insetInlineStart).toBe(
+			"var(--deck-inline-1, calc(0.5 * (100% - 26rem)))",
+		);
+	});
+
+	test("refuses cross-axis reads (e.g. frame width in a block property)", () => {
 		expect(() =>
-			placementStyle({ ...placement, top: paneWidth }, anchor),
+			placementStyle({ ...placement, top: frameWidth }),
+		).toThrow();
+		expect(() =>
+			placementStyle({ ...placement, width: frameHeight }),
 		).toThrow();
 	});
 
-	test("an anchor name holds only ident characters", () => {
-		expect(paneAnchor("pane 2/a")).toBe("--pane-pane_2_a");
-	});
-});
-
-describe("boxStyle", () => {
-	const box: Box = { left: 10, top: 20, width: 30, height: 40 };
-
-	test("places a measured box from the inline-start edge", () => {
-		expect(boxStyle(box, "ltr")).toEqual({
-			insetInlineStart: "10px",
-			top: "20px",
-			width: "30px",
-			height: "40px",
+	test("deckVarNames sanitizes non-ident characters", () => {
+		expect(deckVarNames("deck 2/a")).toEqual({
+			inlineStart: "--deck-inline-deck_2_a",
+			top: "--deck-top-deck_2_a",
+			pile: "--deck-pile-deck_2_a",
 		});
-		expect(boxStyle(box, "rtl").insetInlineStart).toBe("calc(100% - 40px)");
 	});
 });

@@ -7,7 +7,7 @@ import type { MenuItem } from "./compass/subject";
 import type { WorkspaceSubject } from "./workspace-subject";
 
 /**
- * The Menu's items: the Library and Settings beside it (tf-demo ADR 0008),
+ * The Menu's items: the Library, Lenses, and Settings (web ADR 0008),
  * and where the workspace starts.
  */
 export const LIBRARY = "library";
@@ -23,12 +23,10 @@ export const MENU_ITEMS: ReadonlySet<string> = new Set(
 	MENU.map(({ key }) => key),
 );
 
-/** Where the workspace starts: one Rooted Pane, at the Library. */
+/** Where the workspace starts: single-pane Ground at the Library. */
 export function initialWorkspace(): WorkspaceState<WorkspaceSubject> {
-	const fresh = createWorkspace<WorkspaceSubject>();
-	return workspaceReducer(fresh, {
+	return workspaceReducer(createWorkspace<WorkspaceSubject>(), {
 		type: "StepUp",
-		paneId: fresh.activePaneId,
 		to: { kind: "MenuItem", item: LIBRARY },
 	});
 }

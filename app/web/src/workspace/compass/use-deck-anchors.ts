@@ -1,13 +1,13 @@
 import {
+	BAR_REM,
 	type DeckPlacementOptions,
 	type DeckSide,
 	deckVarNames,
-	findPane,
+	findSheet,
 	HEADER_REM,
-	type LayoutNode,
-	type PaneNode,
-	panesOf,
 	restingCards,
+	sheetsOf,
+	type WorkspaceState,
 	type WritingDirection,
 } from "compass";
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react";
@@ -16,7 +16,6 @@ import {
 	type MeasuredDeckAnchor,
 	measureDeckAnchor,
 } from "./deck-anchor";
-import { sheetsOf } from "./sheets";
 
 /** Per-Deck motion metadata consumed once on initial deal mount (and reused on quiet dismiss). */
 export type DeckAnchorMeta = {
@@ -38,7 +37,6 @@ export type TailRevealMeta = {
 
 type StoredDeckAnchor = {
 	readonly deckId: string;
-	readonly paneId: string;
 	readonly sheetId: string;
 	readonly selection: string;
 	readonly count: number;
@@ -63,6 +61,8 @@ type StoredDeckAnchor = {
 	/** Whether the Deck's single composited fade layer has completed or cancelled its initial deal fade. */
 	deckEntered: boolean;
 };
+
+const COVER_BAR_REM = 0.75;
 
 function computeTailRevealStartY(
 	side: DeckSide,
@@ -147,16 +147,13 @@ function remeasureEntry<S>(
 	frame: HTMLElement,
 	entry: StoredDeckAnchor,
 	ctx: {
-		readonly layout: LayoutNode<S>;
+		readonly state: WorkspaceState<S>;
 		readonly rem: number;
 		readonly openScale: number;
 		readonly direction: WritingDirection;
-		readonly barRemOf: (pane: PaneNode<S> | null) => number;
 	},
 ): void {
-	const pane = findPane(ctx.layout, entry.paneId);
-	if (!pane) return;
-	const sheets = sheetsOf(pane);
+	const sheets = sheetsOf(ctx.state);
 	const sheet = sheets.find((s) => s.sheetId === entry.sheetId);
 	if (!sheet?.deck || sheet.deck.id !== entry.deckId) return;
 	if (!entry.from?.isConnected) {
@@ -167,16 +164,14 @@ function remeasureEntry<S>(
 		);
 	}
 	if (!entry.from) return;
-	const barRem = sheet.ground ? ctx.barRemOf(pane) : 0.75;
+	const barRem = sheet.ground ? BAR_REM : COVER_BAR_REM;
 	const isTop = sheets.at(-1)?.sheetId === sheet.sheetId;
 	const liveCount = Math.max(
 		1,
-		(isTop ? restingCards(ctx.layout, sheet.deck) : sheet.deck.cards)
-			.length,
+		(isTop ? restingCards(ctx.state, sheet.deck) : sheet.deck.cards).length,
 	);
 	const measured = measureDeckAnchor({
 		root: frame,
-		paneId: entry.paneId,
 		from: entry.from,
 		count: liveCount,
 		expectedCount: Math.max(liveCount, entry.expectedCount),
@@ -209,30 +204,29 @@ function remeasureEntry<S>(
  * `deckId` so a hidden Ground Deck and a Cover Deck never collide.
  *
  * Updates CSS vars directly on the DOM during `ResizeObserver` callbacks
- * (0 React re-renders, 0 `useNoteBox` false morphs) while CSS `anchor()` keeps
- * Frame 0 clamped strictly inside each Pane (ADR 0012).
+ * (0 React re-renders, 0 false slot FLIPs) while container-relative CSS clamps
+ * Frame 0 strictly inside `[data-deck-frame]` (ADR 0012).
  */
 export function useDeckAnchors<S>({
 	root,
-	layout,
+	state,
 	rem,
 	openScale,
 	direction,
-	barRemOf,
 }: {
 	readonly root: RefObject<HTMLDivElement | null>;
-	readonly layout: LayoutNode<S>;
+	readonly state: WorkspaceState<S>;
 	readonly rem: number;
 	readonly openScale: number;
 	readonly direction: WritingDirection;
-	readonly barRemOf: (pane: PaneNode<S> | null) => number;
 }) {
 	const store = useRef(new Map<string, StoredDeckAnchor>());
 	const lastInputKeyboardRef = useRef(false);
-	const latestRef = useRef({ layout, rem, openScale, direction, barRemOf });
-	latestRef.current = { layout, rem, openScale, direction, barRemOf };
+	const latestRef = useRef({ state, rem, openScale, direction });
+	latestRef.current = { state, rem, openScale, direction };
 
 	// Track whether the latest interaction inside the frame came from keyboard or pointer.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- subscribes to frame pointer/keyboard events to classify keyboard-initiated deals
 	useEffect(() => {
 		const frame = root.current;
 		if (!frame) return;
@@ -258,45 +252,44 @@ export function useDeckAnchors<S>({
 	}, [root]);
 
 	// Prune CSS custom properties for Decks that have been swept or closed.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- prunes DOM CSS custom properties for swept or closed Decks
 	useEffect(() => {
 		const liveIds = new Set<string>();
-		for (const pane of panesOf(layout)) {
-			for (const sheet of sheetsOf(pane)) {
-				if (sheet.deck) liveIds.add(sheet.deck.id);
-			}
+		for (const sheet of sheetsOf(state)) {
+			if (sheet.deck) liveIds.add(sheet.deck.id);
 		}
-		for (const deckId of [...store.current.keys()]) {
+		for (const deckId of store.current.keys()) {
 			if (!liveIds.has(deckId)) {
 				clearDeckVars(root.current, deckId);
 				store.current.delete(deckId);
 			}
 		}
-	}, [layout, root]);
+	}, [state, root]);
 
 	// Sync late `ReconcileDeck` additions after render + child layout effects so
 	// newly added tails get a StrictMode-safe one-shot reveal from behind the front Card.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- tracks newly added ReconcileDeck tails in mutable store for one-shot reveal
 	useLayoutEffect(() => {
 		const stepPx = HEADER_REM * latestRef.current.rem;
-		for (const pane of panesOf(layout)) {
-			const sheets = sheetsOf(pane);
-			const topSheetId = sheets.at(-1)?.sheetId ?? null;
-			for (const sheet of sheets) {
-				const deck = sheet.deck;
-				const entry = deck ? store.current.get(deck.id) : undefined;
-				if (!deck || !entry) continue;
-				const order = [...restingCards(layout, deck)].reverse();
-				syncDeckTailReveals(
-					entry,
-					order,
-					deck.frontId,
-					sheet.sheetId === topSheetId,
-					stepPx,
-				);
-			}
+		const sheets = sheetsOf(state);
+		const topSheetId = sheets.at(-1)?.sheetId ?? null;
+		for (const sheet of sheets) {
+			const deck = sheet.deck;
+			const entry = deck ? store.current.get(deck.id) : undefined;
+			if (!deck || !entry) continue;
+			const order = [...restingCards(state, deck)].reverse();
+			syncDeckTailReveals(
+				entry,
+				order,
+				deck.frontId,
+				sheet.sheetId === topSheetId,
+				stepPx,
+			);
 		}
-	}, [layout]);
+	}, [state]);
 
-	// Re-solve live contextual Deck vars on window or Pane resize (never scrolling!).
+	// Re-solve live contextual Deck vars on frame resize (never scrolling!).
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- subscribes to ResizeObserver to update contextual Deck CSS vars without re-renders
 	useEffect(() => {
 		const frame = root.current;
 		if (!frame || typeof ResizeObserver === "undefined") return;
@@ -314,7 +307,6 @@ export function useDeckAnchors<S>({
 	function anchorDeck({
 		deckId,
 		cardIds,
-		paneId,
 		sheetId,
 		selection,
 		from,
@@ -327,7 +319,6 @@ export function useDeckAnchors<S>({
 	}: {
 		readonly deckId: string;
 		readonly cardIds: readonly string[];
-		readonly paneId: string;
 		readonly sheetId: string;
 		readonly selection: string;
 		readonly from: HTMLElement;
@@ -347,7 +338,6 @@ export function useDeckAnchors<S>({
 		);
 		store.current.set(deckId, {
 			deckId,
-			paneId,
 			sheetId,
 			selection,
 			count,
@@ -375,7 +365,7 @@ export function useDeckAnchors<S>({
 		});
 	}
 
-	/** Placement options passed into `deckSlots`, `deckColumnIn`, and `returnBandIn`. */
+	/** Placement options passed into `deckSlots` and `deckColumnIn`. */
 	function optionsFor(
 		deckId: string,
 		count: number,
@@ -472,7 +462,6 @@ export function useDeckAnchors<S>({
 	 * CSS custom properties before React paints Frame 0.
 	 */
 	function prepareDeal(
-		paneId: string,
 		sheetId: string,
 		selection: string,
 		count: number,
@@ -490,20 +479,16 @@ export function useDeckAnchors<S>({
 		const frame = root.current;
 		if (!frame) return null;
 		const {
-			layout: curLayout,
+			state: curState,
 			rem: curRem,
 			openScale: curScale,
 			direction: curDir,
-			barRemOf: curBarRemOf,
 		} = latestRef.current;
-		const pane = findPane(curLayout, paneId);
-		if (!pane) return null;
-		const sheet = sheetsOf(pane).find((s) => s.sheetId === sheetId);
-		const barRem = sheet?.ground ? curBarRemOf(pane) : 0.75;
+		const sheet = findSheet(curState, sheetId);
+		const barRem = sheet?.ground ? BAR_REM : COVER_BAR_REM;
 		const resolvedExpected = Math.max(1, count, expectedCount ?? count);
 		const measured = measureDeckAnchor({
 			root: frame,
-			paneId,
 			from,
 			count: Math.max(1, count),
 			expectedCount: resolvedExpected,
@@ -522,7 +507,6 @@ export function useDeckAnchors<S>({
 				anchorDeck({
 					deckId,
 					cardIds,
-					paneId,
 					sheetId,
 					selection,
 					from,

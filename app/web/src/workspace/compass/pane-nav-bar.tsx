@@ -80,14 +80,12 @@ function menuItemIcon(key: string) {
 
 function DesktopTrail({
 	crumbs,
-	holding,
 	scrolled,
 	canOpenPopover,
 	chapterMenu,
 	onJumpToRung,
 }: {
 	readonly crumbs: readonly TrailCrumb[];
-	readonly holding: boolean;
 	readonly scrolled: boolean;
 	readonly canOpenPopover: boolean;
 	readonly chapterMenu: PaneChapterMenu | null;
@@ -99,11 +97,7 @@ function DesktopTrail({
 	if (!current) return null;
 
 	const quietAtTop = crumbs.length === 1 && !scrolled;
-	const currentColor = holding
-		? "text-link"
-		: quietAtTop
-			? "text-ink-muted"
-			: "text-ink";
+	const currentColor = quietAtTop ? "text-ink-muted" : "text-ink";
 
 	return (
 		<div className="flex min-w-0 flex-1 items-center gap-0.5">
@@ -181,14 +175,12 @@ function DesktopTrail({
 
 function MobileLocationTrigger({
 	crumbs,
-	holding,
 	scrolled,
 	canOpenPopover,
 	chapterMenu,
 	onJumpToRung,
 }: {
 	readonly crumbs: readonly TrailCrumb[];
-	readonly holding: boolean;
 	readonly scrolled: boolean;
 	readonly canOpenPopover: boolean;
 	readonly chapterMenu: PaneChapterMenu | null;
@@ -200,11 +192,7 @@ function MobileLocationTrigger({
 	// Show 2-line parent/current stack when nested inside a Section (e.g. Video Book -> Part 1).
 	const parent = crumbs.length >= 3 ? crumbs.at(-2) : null;
 	const quietAtTop = crumbs.length === 1 && !scrolled;
-	const currentColor = holding
-		? "text-link"
-		: quietAtTop
-			? "text-ink-muted"
-			: "text-ink";
+	const currentColor = quietAtTop ? "text-ink-muted" : "text-ink";
 
 	const labelContent = parent ? (
 		<span className="flex min-w-0 max-w-full flex-col items-center justify-center leading-none">
@@ -435,7 +423,6 @@ export function RootedNavBar({
 	trail,
 	menu,
 	activeMenuItem,
-	holding,
 	scrolled,
 	isReading = false,
 	onJumpToRung,
@@ -445,7 +432,6 @@ export function RootedNavBar({
 	readonly trail: readonly ReactNode[];
 	readonly menu: readonly MenuItem[];
 	readonly activeMenuItem: string | null;
-	readonly holding: boolean;
 	readonly scrolled: boolean;
 	readonly isReading?: boolean;
 	readonly onJumpToRung: (rungIndex: number) => void;
@@ -520,7 +506,6 @@ export function RootedNavBar({
 				{isWide ? (
 					<DesktopTrail
 						crumbs={visibleCrumbs}
-						holding={holding}
 						scrolled={scrolled}
 						canOpenPopover={canOpenPopover}
 						chapterMenu={chapterMenu}
@@ -529,7 +514,6 @@ export function RootedNavBar({
 				) : (
 					<MobileLocationTrigger
 						crumbs={visibleCrumbs}
-						holding={holding}
 						scrolled={scrolled}
 						canOpenPopover={canOpenPopover}
 						chapterMenu={chapterMenu}

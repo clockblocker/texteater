@@ -19,9 +19,9 @@ export function rootedPane(page: Page): Locator {
 	return frame(page).locator('[data-pane-kind="rooted"]');
 }
 
-/** The Rooted Pane's Ground, drawn over the Panes like every Note. */
+/** The Ground, drawn over the workspace frame like every Note. */
 export function rootedGround(page: Page): Locator {
-	return frame(page).locator('[data-form="ground"][data-pane="pane-1"]');
+	return frame(page).locator('[data-form="ground"]');
 }
 
 export function trail(page: Page): Locator {

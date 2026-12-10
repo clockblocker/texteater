@@ -1,12 +1,11 @@
 /**
- * Pure contextual placement solver for a dealt Deck inside its Pane.
+ * Pure contextual placement solver for a dealt Deck inside `[data-deck-frame]`.
  *
- * Instead of yanking reading prose upward toward a fixed `12rem` top shelf,
- * the solver brings the Deck to the clicked unit inside the active reading
- * column: below the sentence when comfortable space exists, flipping cleanly
- * above near the bottom of the viewport, narrowing to the clicked unit on
- * monster multi-line sentences, and requesting a minimal clamped scroll ONLY
- * when neither side fits on a tight screen.
+ * Brings the Deck to the clicked unit inside the active reading column: below
+ * the sentence when comfortable space exists, flipping cleanly above near the
+ * bottom of the viewport, narrowing to the clicked unit on monster multi-line
+ * sentences, and requesting a minimal clamped scroll ONLY when neither side
+ * fits on a tight screen.
  */
 
 import { type DeckSide, HARD_MIN_FRONT_CARD_REM } from "./deck-anchor-css";
@@ -19,37 +18,37 @@ export {
 	normalizeDeckPlacement,
 } from "./deck-anchor-css";
 
-/** Vertical interval in Pane-local px (top-down from the Pane's top edge). */
+/** Vertical interval in frame-local px (top-down from the frame's top edge). */
 export type VerticalBand = {
 	readonly top: number;
 	readonly bottom: number;
 };
 
-/** Horizontal interval in Pane-local logical `inlineStart` px. */
+/** Horizontal interval in frame-local logical `inlineStart` px. */
 export type InlineCorridor = {
 	readonly start: number;
 	readonly end: number;
 };
 
-/** Everything `solveDeckAnchor` needs, in Pane-local px. */
+/** Everything `solveDeckAnchor` needs, in frame-local px. */
 export type DeckAnchorInput = {
-	readonly paneWidth: number;
-	readonly paneHeight: number;
+	readonly frameWidth: number;
+	readonly frameHeight: number;
 	readonly rem: number;
 	readonly openScale: number;
 	/** Number of Cards currently in the Deck (1..4). */
 	readonly count: number;
 	/** Expected final Card count (e.g. 4 while a Resolving Deck is still growing). */
 	readonly expectedCount?: number;
-	/** Unobstructed top edge inside the Pane (below Pane bar / Cover heading / sticky header). */
+	/** Unobstructed top edge inside the frame (below Pane bar / Cover heading / sticky header). */
 	readonly safeTop: number;
-	/** Unobstructed bottom edge inside the Pane (above bottom foot air & iOS safe area). */
+	/** Unobstructed bottom edge inside the frame (above bottom foot air & iOS safe area). */
 	readonly safeBottom: number;
 	/** Active reading column horizontal corridor, already trimmed away from any companion dock. */
 	readonly column: InlineCorridor;
-	/** Logical `inlineStart` horizontal center of the clicked Segment, in Pane-local px. */
+	/** Logical `inlineStart` horizontal center of the clicked Segment, in frame-local px. */
 	readonly anchorInlineCenter: number;
-	/** Clicked Segment vertical span in Pane-local px. */
+	/** Clicked Segment vertical span in frame-local px. */
 	readonly segment: VerticalBand;
 	/** Full clicked unit vertical span (all members of a split unit, or `segment`). */
 	readonly unit: VerticalBand;
@@ -66,9 +65,9 @@ export type DeckAnchorInput = {
 };
 
 export type ResolvedDeckAnchor = {
-	/** Logical `inlineStart` in Pane-local px (unscaled Card edge). */
+	/** Logical `inlineStart` in frame-local px (unscaled Card edge). */
 	readonly inlineStartPx: number;
-	/** Visible top edge of the current `count`-Card Deck in Pane-local px (post-scroll if `scrollDeltaPx !== 0`). */
+	/** Visible top edge of the current `count`-Card Deck in frame-local px (post-scroll if `scrollDeltaPx !== 0`). */
 	readonly topPx: number;
 	/** Visible unscaled pile height of the current `count`-Card Deck in px. */
 	readonly pileHeightPx: number;
@@ -92,7 +91,7 @@ const MIN_FRONT_CARD_REM = 12.5;
 const IDEAL_FRONT_CARD_REM = 16;
 /** Vertical breathing gap between the clicked sentence/unit and the Deck's nearest edge. */
 export const ANCHOR_GAP_PX = 14;
-/** Minimum Pane-edge horizontal inset for unscaled Card coordinates. */
+/** Minimum frame-edge horizontal inset for unscaled Card coordinates. */
 const EDGE_PAD_X_PX = 16;
 /** Ignore sub-2px scroll nudges so clicks never micro-jiggle the page. */
 const SCROLL_DEADZONE_PX = 2;
@@ -110,9 +109,7 @@ const TAIL_SCALE_BY_DEPTH = [1, 0.975, 0.95, 0.925] as const;
 /**
  * Progressive resting scale for stacked Card Tails behind the open Card:
  * depth 0 (open) uses `openScale` (`1.0` at native text crispness), depth 1
- * rests at `0.975`, depth 2 at `0.95`, and depth 3+ at `0.925`, creating
- * layered stationery hierarchy without upscaling the front Card or truncating
- * long captions.
+ * rests at `0.975`, depth 2 at `0.95`, and depth 3+ at `0.925`.
  */
 export function tailScaleForDepth(depth: number, openScale: number): number {
 	if (depth <= 0) return openScale;
@@ -168,20 +165,23 @@ function unscaledPileForVisualBudget(
 }
 
 function solveInlineStart(input: DeckAnchorInput): number {
-	const cardW = cardWidthIn(input.paneWidth, input.rem, input.openScale);
+	const cardW = cardWidthIn(input.frameWidth, input.rem, input.openScale);
 	const scaledW = cardW * Math.max(1, input.openScale);
 	const overhangX = (scaledW - cardW) / 2;
 
-	const paneEdgePad = Math.min(
+	const frameEdgePad = Math.min(
 		EDGE_PAD_X_PX + overhangX,
-		Math.max(0, (input.paneWidth - cardW) / 2),
+		Math.max(0, (input.frameWidth - cardW) / 2),
 	);
-	const paneMin = paneEdgePad;
-	const paneMax = Math.max(paneMin, input.paneWidth - cardW - paneEdgePad);
+	const frameMin = frameEdgePad;
+	const frameMax = Math.max(
+		frameMin,
+		input.frameWidth - cardW - frameEdgePad,
+	);
 
 	const colStart = Math.max(0, input.column.start);
 	const colEnd = Math.min(
-		input.paneWidth,
+		input.frameWidth,
 		Math.max(colStart, input.column.end),
 	);
 	const colWidth = colEnd - colStart;
@@ -189,13 +189,11 @@ function solveInlineStart(input: DeckAnchorInput): number {
 	let minStart: number;
 	let maxStart: number;
 	if (colWidth >= scaledW) {
-		// Column fits the scaled Card: stay strictly inside prose column, optical-flush at edges.
-		minStart = clamp(colStart + overhangX, paneMin, paneMax);
-		maxStart = clamp(colEnd - cardW - overhangX, minStart, paneMax);
+		minStart = clamp(colStart + overhangX, frameMin, frameMax);
+		maxStart = clamp(colEnd - cardW - overhangX, minStart, frameMax);
 	} else {
-		// Narrow screen or tight split: center on the reading column, clamped strictly in Pane.
 		const centered = colStart + (colWidth - cardW) / 2;
-		minStart = maxStart = clamp(centered, paneMin, paneMax);
+		minStart = maxStart = clamp(centered, frameMin, frameMax);
 	}
 
 	return Math.round(
@@ -230,11 +228,16 @@ type SidePlacement = {
 	readonly reservedCount: number;
 };
 
-/**
- * Largest Card capacity in `[count .. expectedCount]` whose hard minimum
- * visual pile fits inside `availableVisual`, ensuring CSS clamping never
- * pushes a resolving Deck over its clicked sentence on tight viewports.
- */
+type SideFit = {
+	readonly side: DeckSide;
+	readonly topPx: number;
+	readonly pileHeightPx: number;
+	readonly visualHeightPx: number;
+	readonly columnTopPx: number;
+	readonly columnPileHeightPx: number;
+	readonly reservedCount: number;
+};
+
 function effectiveReservedCount(
 	count: number,
 	expectedCount: number,
@@ -348,7 +351,7 @@ function tryZeroScrollPlacement(
 	safeTop: number,
 	safeBottom: number,
 	metrics: PileScaleMetrics,
-): (SidePlacement & { readonly side: DeckSide }) | null {
+): SideFit | null {
 	const { below, above } = spacesAround(band, safeTop, safeBottom);
 	if (below >= preferMinVisual) {
 		return {

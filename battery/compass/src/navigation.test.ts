@@ -1,8 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
 	createWorkspace,
-	findPane,
-	type PaneNode,
 	type WorkspaceCommand,
 	type WorkspaceState,
 	workspaceReducer,
@@ -18,29 +16,19 @@ type Subject = { readonly name: string };
 type State = WorkspaceState<Subject>;
 type Command = WorkspaceCommand<Subject>;
 
-const ROOT = "root";
-
 function reduce(state: State, ...commands: readonly Command[]): State {
 	return commands.reduce(workspaceReducer<Subject>, state);
 }
 
-function pane(state: State): PaneNode<Subject> {
-	const found = findPane(state.layout, ROOT);
-	if (!found) throw new Error("no Pane");
-	return found;
-}
-
-/** A Rooted Pane at Menu › Library › each of `rungs`. */
+/** Menu › Library › each of `rungs`. */
 function at(...rungs: readonly string[]): State {
-	const library = reduce(createWorkspace<Subject>({ paneId: ROOT }), {
+	const library = reduce(createWorkspace<Subject>(), {
 		type: "StepUp",
-		paneId: ROOT,
 		to: { kind: "MenuItem", item: "library" },
 	});
 	return rungs.length
 		? reduce(library, {
 				type: "WalkLine",
-				paneId: ROOT,
 				keep: 0,
 				to: rungs.map((name) => ({ name })),
 			})
@@ -53,26 +41,22 @@ function follow(state: State, ...names: readonly string[]): State {
 		...names.map(
 			(name): Command => ({
 				type: "FollowLink",
-				paneId: ROOT,
 				subject: { name },
 			}),
 		),
 	);
 }
 
-/** Matching by Subject, as a fresh load does. */
 const bySubject = (
 	presentation: { readonly subject: Subject },
 	sheet: NavigationSheet<Subject>,
 ) => presentation.subject.name === sheet.subject.name;
 
-/** Matching by Presentation id, as Back and Forward do. */
 const byId = (
 	presentation: { readonly id: string },
 	sheet: NavigationSheet<Subject>,
 ) => presentation.id === sheet.presentationId;
 
-/** A target spelled as an address would: Menu › Library › rungs, then Covers. */
 function target(
 	rungs: readonly string[],
 	covers: readonly string[] = [],
@@ -92,18 +76,16 @@ function target(
 	};
 }
 
-/** What the Pane shows, as an address would spell it. */
 function spelled(state: State): string {
-	const p = pane(state);
 	return [
-		...p.line.map((rung) =>
+		...state.line.map((rung) =>
 			rung.kind === "Menu"
 				? "Menu"
 				: rung.kind === "MenuItem"
 					? rung.item
 					: rung.presentation.subject.name,
 		),
-		...p.covers.map((cover) => `+${cover.presentation.subject.name}`),
+		...state.covers.map((cover) => `+${cover.presentation.subject.name}`),
 	].join(" › ");
 }
 
@@ -112,12 +94,11 @@ function navigate(
 	to: NavigationTarget<Subject>,
 	same = bySubject,
 ): State {
-	return reduce(state, ...planNavigation(state, ROOT, to, same));
+	return reduce(state, ...planNavigation(state, to, same));
 }
 
-/** The workspace with a Deck dealt on its top Sheet. */
 function dealt(state: State, ...names: readonly string[]): State {
-	const top = pane(state).covers.at(-1)?.id ?? pane(state).line.at(-1)?.id;
+	const top = state.covers.at(-1)?.id ?? state.line.at(-1)?.id;
 	if (!top) throw new Error("no top Sheet");
 	return reduce(state, {
 		type: "Deal",
@@ -133,7 +114,6 @@ describe("planNavigation", () => {
 		expect(
 			planNavigation(
 				state,
-				ROOT,
 				target(["Section", "Scroll"], ["Lemma"]),
 				bySubject,
 			),
@@ -142,56 +122,43 @@ describe("planNavigation", () => {
 
 	test("one Cover too many leaves as going back would, collapsing to its live Deck", () => {
 		const withDeck = dealt(at("Scroll"), "Reading", "Lemma");
-		const card = pane(withDeck).line.at(-1)?.deck?.cards[0];
-		if (!card) throw new Error("no Card");
-		const opened = reduce(
-			withDeck,
-			{
-				type: "LiftCard",
-				sheetId: pane(withDeck).line.at(-1)?.id ?? "",
-				presentationId: card.id,
-			},
-			{ type: "Expand", paneId: ROOT },
-		);
-		const commands = planNavigation(
-			opened,
-			ROOT,
-			target(["Scroll"]),
-			bySubject,
-		);
+		const groundSheet = withDeck.line.at(-1);
+		const card = groundSheet?.deck?.cards[0];
+		if (!groundSheet || !card) throw new Error("no Card");
+		const opened = reduce(withDeck, {
+			type: "ExpandCard",
+			sheetId: groundSheet.id,
+			presentationId: card.id,
+		});
+		const commands = planNavigation(opened, target(["Scroll"]), bySubject);
 		expect(commands).toEqual([
-			{ type: "GoBack", sheetId: pane(opened).covers[0]?.id ?? "" },
+			{ type: "GoBack", sheetId: opened.covers[0]?.id ?? "" },
 		]);
 		const back = reduce(opened, ...commands);
-		expect(pane(back).covers).toEqual([]);
-		expect(pane(back).line.at(-1)?.deck?.frontId).toBe(card.id);
+		expect(back.covers).toEqual([]);
+		expect(back.line.at(-1)?.deck?.frontId).toBe(card.id);
 	});
 
 	test("a Cover the Pane lacks is followed as a fresh Link, with no Deck", () => {
-		const state = at("Scroll");
 		const forward = navigate(
-			state,
+			at("Scroll"),
 			target(["Scroll"], ["Lemma", "Source"]),
 		);
 		expect(spelled(forward)).toBe(
 			"Menu › library › Scroll › +Lemma › +Source",
 		);
-		expect(pane(forward).covers.every((cover) => cover.deck === null)).toBe(
-			true,
-		);
+		expect(forward.covers.every((cover) => cover.deck === null)).toBe(true);
 	});
 
 	test("a Ground below its target walks up the line in one step", () => {
 		const commands = planNavigation(
 			at("Series"),
-			ROOT,
 			target(["Series", "Season", "Scroll"]),
 			bySubject,
 		);
 		expect(commands).toEqual([
 			{
 				type: "WalkLine",
-				paneId: ROOT,
 				keep: 1,
 				to: [{ name: "Season" }, { name: "Scroll" }],
 			},
@@ -207,7 +174,7 @@ describe("planNavigation", () => {
 		expect(spelled(next)).toBe(
 			"Menu › library › Series › Season 2 › Scroll 2",
 		);
-		expect(pane(next).line[2]?.id).toBe(pane(state).line[2]?.id);
+		expect(next.line[2]?.id).toBe(state.line[2]?.id);
 	});
 
 	test("the Menu and its Items are rungs like any other", () => {
@@ -234,39 +201,35 @@ describe("planNavigation", () => {
 		expect(spelled(next)).toBe(
 			"Menu › library › Scroll › +Lemma › +Source",
 		);
-		expect(pane(next).line.at(-1)?.deck).toEqual(
-			pane(state).line.at(-1)?.deck,
-		);
-		expect(pane(next).covers[0]?.deck).toEqual(pane(state).covers[0]?.deck);
+		expect(next.line.at(-1)?.deck).toEqual(state.line.at(-1)?.deck);
+		expect(next.covers[0]?.deck).toEqual(state.covers[0]?.deck);
 	});
 
 	test("matching by id reopens a Sheet whose Presentation is gone, even with its Subject on top", () => {
 		const state = follow(at("Scroll"), "Lemma");
-		const lemma = pane(state).covers[0]?.presentation.id;
+		const lemma = state.covers[0]?.presentation.id;
 		const sheet = {
 			subject: { name: "Lemma" },
 			presentationId: "presentation-0",
 		};
 		const commands = planNavigation(
 			state,
-			ROOT,
 			{ line: target(["Scroll"]).line, covers: [sheet] },
 			byId,
 		);
 		const next = reduce(state, ...commands);
 		expect(spelled(next)).toBe("Menu › library › Scroll › +Lemma");
-		expect(pane(next).covers[0]?.presentation.id).not.toBe(lemma);
+		expect(next.covers[0]?.presentation.id).not.toBe(lemma);
 	});
 
-	test("a target that is no Ground line, or a Pane that is not there, gets no commands", () => {
+	test("a target that is no valid Ground line gets no commands", () => {
 		const state = at("Scroll");
 		expect(
-			planNavigation(state, ROOT, { line: [], covers: [] }, bySubject),
+			planNavigation(state, { line: [], covers: [] }, bySubject),
 		).toEqual([]);
 		expect(
 			planNavigation(
 				state,
-				ROOT,
 				{ line: [{ kind: "Menu" }, { kind: "Menu" }], covers: [] },
 				bySubject,
 			),
@@ -274,7 +237,6 @@ describe("planNavigation", () => {
 		expect(
 			planNavigation(
 				state,
-				ROOT,
 				{
 					line: [
 						{ kind: "Menu" },
@@ -288,8 +250,5 @@ describe("planNavigation", () => {
 				bySubject,
 			),
 		).toEqual([]);
-		expect(planNavigation(state, "nowhere", target([]), bySubject)).toEqual(
-			[],
-		);
 	});
 });

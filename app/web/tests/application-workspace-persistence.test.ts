@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
 	createWorkspace,
-	findPane,
+	encodeWorkspace,
 	groundOf,
 	type WorkspaceCommand,
 	type WorkspaceState,
@@ -17,10 +17,15 @@ import type { WorkspaceSubject } from "../src/workspace/workspace-subject";
 
 const MENU_ITEMS = new Set(["library", "settings"]);
 const KEY = "textfresser.workspace.compass.v1";
+const LEGACY_KEY = "tf-demo.workspace.compass.v1";
 
 const text: WorkspaceSubject = {
 	kind: "Scroll",
 	target: { kind: "Scroll", scrollId: "text-1", title: "Die Banken" },
+};
+const secondText: WorkspaceSubject = {
+	kind: "Scroll",
+	target: { kind: "Scroll", scrollId: "text-2", title: "Die Zweite" },
 };
 const reading = (requestId: string): WorkspaceSubject => ({
 	kind: "Note",
@@ -40,6 +45,9 @@ function memoryStorage(entries: Record<string, string> = {}) {
 		setItem: (key: string, value: string) => {
 			items.set(key, value);
 		},
+		removeItem: (key: string) => {
+			items.delete(key);
+		},
 	} satisfies ApplicationWorkspaceStorage & { items: Map<string, string> };
 }
 
@@ -50,26 +58,16 @@ function run(
 	return commands.reduce(workspaceReducer, state);
 }
 
-/** A Scroll on the Ground of the first Pane with a two-Card Deck dealt on it. */
+/** A Scroll on the Ground with a two-Card Deck dealt on it. */
 function dealtOnScroll() {
 	const start = run(
 		createWorkspace<WorkspaceSubject>(),
-		{
-			type: "StepUp",
-			paneId: "pane-1",
-			to: { kind: "MenuItem", item: "library" },
-		},
-		{
-			type: "StepUp",
-			paneId: "pane-1",
-			to: { kind: "Sheet", subject: text },
-		},
+		{ type: "StepUp", to: { kind: "MenuItem", item: "library" } },
+		{ type: "StepUp", to: { kind: "Sheet", subject: text } },
 	);
-	const pane = findPane(start.layout, "pane-1");
-	if (!pane) throw new Error("no pane");
 	return run(start, {
 		type: "Deal",
-		sheetId: groundOf(pane).id,
+		sheetId: groundOf(start).id,
 		selection: "sentence-1:2",
 		cards: [
 			{ key: "r:Reading", subject: reading("r") },
@@ -78,42 +76,81 @@ function dealtOnScroll() {
 	});
 }
 
+function legacySplitPayload(state: WorkspaceState<WorkspaceSubject>) {
+	return {
+		layout: {
+			kind: "Split",
+			id: "split-1",
+			direction: "horizontal",
+			children: [
+				{
+					kind: "Pane",
+					id: "pane-1",
+					line: state.line,
+					covers: state.covers,
+				},
+				{
+					kind: "Pane",
+					id: "pane-2",
+					line: [
+						{
+							id: "sheet-99",
+							kind: "Sheet",
+							presentation: {
+								id: "card-99",
+								subject: secondText,
+							},
+							deck: null,
+						},
+					],
+					covers: [],
+				},
+			],
+		},
+		activePaneId: "pane-2",
+		nextId: state.nextId + 10,
+	};
+}
+
 const fresh = () => createWorkspace<WorkspaceSubject>();
 
 describe("Workspace Persistence", () => {
-	test("a Deck, its Cards' keys and the id counter survive a reload", () => {
+	test("a Deck, its Cards' keys, and the id counter survive a reload", () => {
 		const state = dealtOnScroll();
 		const storage = memoryStorage();
 		saveApplicationWorkspace(state, storage);
 		const loaded = loadApplicationWorkspace(fresh, MENU_ITEMS, storage);
-		expect(loaded).toEqual({ ...state, held: null });
-		const pane = findPane(loaded.layout, "pane-1");
-		expect(
-			pane && groundOf(pane).deck?.cards.map((card) => card.key),
-		).toEqual(["r:Reading", "r:Lemma"]);
+		expect(loaded).toEqual(state);
+		expect(groundOf(loaded).deck?.cards.map((card) => card.key)).toEqual([
+			"r:Reading",
+			"r:Lemma",
+		]);
+		expect(JSON.parse(storage.items.get(KEY) ?? "null")).toEqual(
+			encodeWorkspace(state),
+		);
 	});
 
-	test("a held gesture is never saved: the workspace as the Lift found it is", () => {
-		const before = dealtOnScroll();
-		const pane = findPane(before.layout, "pane-1");
-		if (!pane) throw new Error("no Pane");
-		/* a Rooted Ground lifts and its Pane steps down while it is in hand */
-		const holding = run(before, {
-			type: "LiftSheet",
-			sheetId: groundOf(pane).id,
+	test("a legacy multi-pane Split payload collapses cleanly to its Rooted Pane", () => {
+		const state = dealtOnScroll();
+		const storage = memoryStorage({
+			[KEY]: JSON.stringify(legacySplitPayload(state)),
 		});
-		expect(holding.held).not.toBeNull();
-		expect(holding.layout).not.toEqual(before.layout);
-		const storage = memoryStorage();
-		saveApplicationWorkspace(holding, storage);
-		const saved = JSON.parse(storage.items.get(KEY) ?? "null");
-		expect(Object.keys(saved).sort()).toEqual([
-			"activePaneId",
-			"layout",
-			"nextId",
-		]);
-		expect(saved.layout).toEqual(before.layout);
-		expect(saved.nextId).toBe(holding.nextId);
+		const loaded = loadApplicationWorkspace(fresh, MENU_ITEMS, storage);
+		expect(loaded.line).toEqual(state.line);
+		expect(loaded.covers).toEqual(state.covers);
+		expect(loaded.nextId).toBe(state.nextId + 10);
+	});
+
+	test("migrates a legacy split stored under the tf-demo key", () => {
+		const state = dealtOnScroll();
+		const storage = memoryStorage({
+			[LEGACY_KEY]: JSON.stringify(legacySplitPayload(state)),
+		});
+		const loaded = loadApplicationWorkspace(fresh, MENU_ITEMS, storage);
+		expect(loaded.line).toEqual(state.line);
+		expect(loaded.covers).toEqual(state.covers);
+		expect(storage.items.has(KEY)).toBe(true);
+		expect(storage.items.has(LEGACY_KEY)).toBe(false);
 	});
 
 	test("the old version-2 key and anything malformed are ignored", () => {
@@ -131,7 +168,7 @@ describe("Workspace Persistence", () => {
 				nextId: 1,
 			}),
 			JSON.stringify({
-				...JSON.parse(JSON.stringify(dealtOnScroll())),
+				...encodeWorkspace(dealtOnScroll()),
 				nextId: "3",
 			}),
 		]) {
@@ -161,17 +198,22 @@ describe("Workspace Persistence", () => {
 		).toEqual(fresh());
 	});
 
-	test("an Active Pane that is gone falls back to the first Pane", () => {
+	test("a legacy save whose activePaneId is gone falls back to the Rooted Pane", () => {
 		const state = dealtOnScroll();
 		const storage = memoryStorage({
 			[KEY]: JSON.stringify({
-				layout: state.layout,
+				layout: {
+					kind: "Pane",
+					id: "pane-1",
+					line: state.line,
+					covers: state.covers,
+				},
 				activePaneId: "pane-99",
 				nextId: state.nextId,
 			}),
 		});
-		expect(
-			loadApplicationWorkspace(fresh, MENU_ITEMS, storage).activePaneId,
-		).toBe("pane-1");
+		expect(loadApplicationWorkspace(fresh, MENU_ITEMS, storage)).toEqual(
+			state,
+		);
 	});
 });

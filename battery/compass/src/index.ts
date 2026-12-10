@@ -6,13 +6,7 @@ export type {
 	VerticalBand,
 } from "./deck-anchor";
 export { solveDeckAnchor, tailScaleForDepth } from "./deck-anchor";
-export type {
-	Box,
-	DropRegions,
-	Place,
-	Region,
-	WritingDirection,
-} from "./geometry";
+export type { Box, Place, WritingDirection } from "./geometry";
 export {
 	BAR_REM,
 	CARD_WIDTH_REM,
@@ -23,27 +17,16 @@ export {
 	deckColumnIn,
 	deckPlacements,
 	deckSlots,
-	dropRegions,
 	groundPlacement,
 	HEADER_REM,
-	HYSTERESIS_PX,
-	handBoxIn,
-	inside,
 	isNarrow,
-	LOOSE_CARD_REM,
-	regionAt,
-	returnBandIn,
-	sameBoxes,
 	sheetZ,
 	Z,
 } from "./geometry";
 export type {
 	Cover,
 	DealtCard,
-	Deck,
-	HeldHome,
-	LayoutNode,
-	PaneNode,
+	KeyedCard,
 	Presentation,
 	Rung,
 	SheetRef,
@@ -53,16 +36,12 @@ export type {
 export {
 	createWorkspace,
 	deckHolding,
-	findPane,
 	findSheet,
 	groundOf,
-	heldHome,
-	isRooted,
 	openIds,
-	panesOf,
 	restingCards,
 	sheetsOf,
-	updatePane,
+	topSheetOf,
 	workspaceReducer,
 } from "./model";
 export type {
@@ -71,11 +50,6 @@ export type {
 	NavigationTarget,
 } from "./navigation";
 export { planNavigation } from "./navigation";
+export { decodeWorkspace, encodeWorkspace } from "./persistence";
 export type { Placement, PlacementStyle } from "./placement";
-export {
-	boxStyle,
-	deckVarNames,
-	paneAnchor,
-	placementBox,
-	placementStyle,
-} from "./placement";
+export { deckVarNames, placementBox, placementStyle } from "./placement";

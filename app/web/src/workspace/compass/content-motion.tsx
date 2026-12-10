@@ -1,11 +1,10 @@
 import { clampMorph } from "lego";
 import { motion, useMotionValue } from "motion/react";
-import { type CSSProperties, type RefObject, useLayoutEffect } from "react";
+import { type CSSProperties, useLayoutEffect } from "react";
 import type { ContentDrawing } from "@/presentation/presentation-content";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
 import type { Form } from "./subject";
-import { useHeadingEdgeSlide } from "./use-note-box";
 
 /**
  * How the Compass draws a Presentation's content: sets `--note-morph`
@@ -13,41 +12,23 @@ import { useHeadingEdgeSlide } from "./use-note-box";
  * Heading row height when scrolling folds or unfolds it (`HEADING_RESIZE`).
  */
 export function useContentMotion({
-	section,
 	form,
-	below,
-	held,
 }: {
-	/** The Note's element, which holds the Heading row and the scroller. */
-	section: RefObject<HTMLElement | null>;
-	form: Form;
-	/** A Card folded below the open one: its Heading sits at its lower edge. */
-	below: boolean;
-	held: boolean;
+	readonly form: Form;
 }): ContentDrawing {
-	const { transition, HEADING_EDGE, HEADING_RESIZE } = useDeckMotion();
+	const { transition, INSTANT, HEADING_RESIZE } = useDeckMotion();
 	const reduce = useDeckReducedMotion();
 	const targetMorph = clampMorph(form === "sheet" ? 1 : 0);
 	const morphProgress = useMotionValue(targetMorph);
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- keeps MotionValue aligned with discrete Card vs Sheet form until Phase 3C retires --note-morph
 	useLayoutEffect(() => {
 		morphProgress.jump(targetMorph);
 	}, [morphProgress, targetMorph]);
 
-	const rowSpec = reduce
-		? transition(HEADING_EDGE)
-		: transition(HEADING_RESIZE);
-	const { headingOffset, bodyOffset } = useHeadingEdgeSlide({
-		section,
-		form,
-		below,
-		held,
-		reduce,
-		HEADING_EDGE,
-		transition,
-	});
-
+	const rowSpec = reduce ? transition(INSTANT) : transition(HEADING_RESIZE);
 	const isSheet = form === "sheet";
+
 	return {
 		surface: (dom) => (
 			<motion.div
@@ -93,21 +74,10 @@ export function useContentMotion({
 							: "0rem",
 						opacity: face ? 1 : 0,
 					}}
-					style={
-						isSheet ? dom.style : { ...dom.style, y: headingOffset }
-					}
 				/>
 			);
 		},
-		/* Sheets never slide along the Card heading-edge axis; rendering a
-		   plain `<div>` avoids promoting the entire scrollable body into an
-		   extra transform-composited layer. */
-		scroller: (dom) =>
-			isSheet ? (
-				<div {...dom} />
-			) : (
-				<motion.div {...dom} style={{ ...dom.style, y: bodyOffset }} />
-			),
+		scroller: (dom) => <div {...dom} />,
 		fade: (dom) => <div {...dom} />,
 	};
 }

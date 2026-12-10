@@ -1,8 +1,7 @@
 {
 	"extends": "../../tooling/typescript/battery.json",
 	"compilerOptions": {
-		"jsx": "react-jsx",
-		"lib": ["ESNext", "DOM", "DOM.Iterable"],
+		"lib": ["ESNext"],
 		"types": ["node", "bun-types"]
 	},
 	"include": ["src"]

@@ -1,9 +1,7 @@
 import { ArrowLeftIcon, PanelRightIcon, XIcon } from "lucide-react";
 import {
-	createContext,
 	type ReactNode,
 	type RefObject,
-	useContext,
 	useEffect,
 	useLayoutEffect,
 	useRef,
@@ -27,24 +25,6 @@ import { RestingControls } from "./resting-controls";
  * truncation, and fluid sizing via `--note-title-size`, so this module needs
  * no deep descendant selector overrides.
  */
-
-/** How a Heading's title reads a press. */
-export type HeadingDesign = {
-	/**
-	 * On: pressing a link in the Heading and moving past the slop lifts the
-	 * Cover, and a release inside the slop follows the link. Off: a link,
-	 * and a little padding either side of it, never starts a drag.
-	 */
-	readonly linksDrag: boolean;
-};
-
-export const DEFAULT_HEADING_DESIGN: HeadingDesign = { linksDrag: true };
-
-const HeadingDesignContext = createContext(DEFAULT_HEADING_DESIGN);
-export const HeadingDesignProvider = HeadingDesignContext.Provider;
-export function useHeadingDesign(): HeadingDesign {
-	return useContext(HeadingDesignContext);
-}
 
 /**
  * `foldedAt`, for a Cover, whose Heading is its own: watches the Body's
@@ -87,19 +67,20 @@ export function useFolded(
 	return folded;
 }
 
-/** A control a Heading or a Pane bar draws: ←, ×, or a keyboard handle. */
+/** A control a Heading or top bar draws: ←, ×, or Dock. */
 export type HeadingControl = {
 	readonly label: string;
 	readonly enabled: boolean;
 	readonly onPress: () => void;
 };
 
-/**
- * Widens every link in the title by half a rem either side, so that the
- * padding is part of the link: it follows on a click and never drags.
- */
-const STILL_LINKS =
-	"[&_button]:relative [&_button]:before:absolute [&_button]:before:inset-y-0 [&_button]:before:-inset-x-2 [&_button]:before:content-['']";
+/** A focus-visible keyboard action exposed on a Deck Card (Open, Front, Close). */
+export type KeyHandleControl = {
+	readonly text: string;
+	readonly label: string;
+	readonly enabled: boolean;
+	readonly onPress: () => void;
+};
 
 /**
  * One unified Heading layout for a Note Presentation across Card and Cover
@@ -146,7 +127,6 @@ export function PresentationHeading({
 	readonly dock?: HeadingControl | null;
 	readonly children: ReactNode;
 }) {
-	const { linksDrag } = useHeadingDesign();
 	const titleBarRef = useRef<HTMLDivElement>(null);
 	const prevFoldedRef = useRef(folded);
 	const foldAnimRef = useRef<Animation | null>(null);
@@ -238,9 +218,8 @@ export function PresentationHeading({
 							data-title-fold-transition={
 								foldTransition || undefined
 							}
-							data-links={linksDrag ? "drag" : "still"}
 							style={headingTitleStyle(folded, tail)}
-							className={`col-start-2 row-start-1 min-w-0 ${linksDrag ? "" : STILL_LINKS}`}
+							className="col-start-2 row-start-1 min-w-0"
 						>
 							<RestingControls
 								resting={resting}
@@ -321,14 +300,14 @@ function ChromeButton({
 }
 
 /**
- * The keyboard's way to Lift and Expand: buttons that are out of sight
- * and out of the pointer's way until they have keyboard focus, then show
- * at the inline-end of the row they handle.
+ * Direct keyboard handles on a Deck Card (Open, Front, Close): out of sight
+ * and out of the pointer's way until they receive keyboard focus, then shown
+ * at the inline-end of the Card's top row.
  */
 export function KeyHandles({
 	controls,
 }: {
-	controls: readonly (HeadingControl & { readonly text: string })[];
+	readonly controls: readonly KeyHandleControl[];
 }) {
 	return (
 		<div className="pointer-events-none absolute end-2 top-2 z-10 flex gap-1">

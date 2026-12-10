@@ -7,18 +7,17 @@ import {
 	SettingsIcon,
 } from "lucide-react";
 import { motion } from "motion/react";
-import type { ReactNode, PointerEvent as ReactPointerEvent } from "react";
-import { type HeadingControl, KeyHandles } from "@/presentation/heading";
-import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
+import type { ReactNode } from "react";
+import type { HeadingControl } from "@/presentation/heading";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
 import { activeScrollProgressAtom } from "@/workspace/workspace-shell-atoms";
 import { RootedNavBar } from "./pane-nav-bar";
 import type { MenuItem } from "./subject";
 
-/** A Pane's own chrome: the Pane bar, and the lists a Ground's first rungs show. */
+/** The workspace's own chrome: the top bar, and the lists the Ground's first rungs show. */
 
 /**
- * A Rooted Ground's column, gutters included, on every rung: the Menu, a
+ * The Ground's column, gutters included, on every rung: the Menu, a
  * Menu Item, and a Scroll, whose reading column (`--container-note`) it is.
  */
 const GROUND_COLUMN_WIDTH = "var(--container-note)";
@@ -67,9 +66,9 @@ export function GroundList({
 	items,
 	onPick,
 }: {
-	title: string;
-	items: readonly { readonly key: string; readonly label: string }[];
-	onPick: (key: string) => void;
+	readonly title: string;
+	readonly items: readonly { readonly key: string; readonly label: string }[];
+	readonly onPick: (key: string) => void;
 }) {
 	return (
 		<div
@@ -116,19 +115,10 @@ export function GroundList({
 	);
 }
 
-/** How the Pane bar handles its Ground: held to lift, or not at all. */
-type BarHandle = "press" | "none";
-
 function paneBarSurfaceClass(scrolled: boolean): string {
 	return scrolled
 		? "border-hairline bg-paper/82 backdrop-blur-md backdrop-saturate-150 [@media(prefers-reduced-transparency:reduce)]:border-line [@media(prefers-reduced-transparency:reduce)]:bg-paper [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none"
 		: "border-transparent bg-paper";
-}
-
-function paneBarCursorClass(handle: BarHandle): string {
-	return handle === "press"
-		? "cursor-pointer touch-none"
-		: "touch-manipulation";
 }
 
 function ReadingProgressHairline({
@@ -153,97 +143,50 @@ function ReadingProgressHairline({
 }
 
 /**
- * The Rooted Pane bar: single compact translucent row with ← Back, interactive
- * location trail / chapter switcher, and ≡ App Menu (ADR 0006, 0008).
+ * The top navigation bar: single compact translucent row with ← Back,
+ * interactive location trail / chapter switcher, and ≡ App Menu (ADR 0006, 0008).
  */
 export function PaneBar({
-	rem,
 	covered,
-	handle,
-	holding,
 	scrolled = false,
 	isReading = false,
 	back,
-	keys,
 	trail,
 	menu = [],
 	activeMenuItem = null,
 	onJumpToRung,
 	onSelectMenuItem,
-	onPointerDown,
-	onPointerMove,
-	onStop,
 }: {
-	rem: number;
 	/** A Cover lies over the bar and carries its own. */
-	covered: boolean;
-	handle: BarHandle;
-	/** The hold is under way; see `GROUND_PRESS_MS`. */
-	holding: boolean;
+	readonly covered: boolean;
 	/** Whether the active Ground has scrolled past top (activates translucent glass + hairline). */
-	scrolled?: boolean;
+	readonly scrolled?: boolean;
 	/** Whether the active Ground is a reading text (shows `Aa` typography trigger). */
-	isReading?: boolean;
-	back: HeadingControl | null;
-	keys: readonly (HeadingControl & { readonly text: string })[];
-	trail: readonly ReactNode[];
-	menu?: readonly MenuItem[];
-	activeMenuItem?: string | null;
-	onJumpToRung?: (rungIndex: number) => void;
-	onSelectMenuItem?: (item: string) => void;
-	onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
-	onPointerMove: (event: ReactPointerEvent<HTMLElement>) => void;
-	onStop: () => void;
+	readonly isReading?: boolean;
+	readonly back: HeadingControl | null;
+	readonly trail: readonly ReactNode[];
+	readonly menu?: readonly MenuItem[];
+	readonly activeMenuItem?: string | null;
+	readonly onJumpToRung?: (rungIndex: number) => void;
+	readonly onSelectMenuItem?: (item: string) => void;
 }) {
-	const {
-		transition,
-		MORPH,
-		GROUND_FILL,
-		HOLD_RELEASE,
-		BAR_ENTER,
-		BAR_EXIT,
-	} = useDeckMotion();
-	const reduce = useDeckReducedMotion();
+	const { transition, BAR_ENTER, BAR_EXIT } = useDeckMotion();
 	const scrollProgress = useAtomValue(activeScrollProgressAtom);
 	const surfaceClass = paneBarSurfaceClass(scrolled);
-	const cursorClass = paneBarCursorClass(handle);
+	const opacitySpec = transition(covered ? BAR_EXIT : BAR_ENTER);
 	return (
 		<motion.div
 			data-pane-bar=""
-			data-handle={handle}
-			data-holding={holding}
 			data-scrolled={scrolled || undefined}
-			/* a Cover lies over the bar and carries its own, so the Pane's
+			/* a Cover lies over the bar and carries its own, so the top bar
 			   steps back under it rather than peek past its sides */
 			inert={covered}
 			initial={false}
-			animate={{ height: BAR_REM * rem, opacity: covered ? 0 : 1 }}
-			transition={{
-				height: MORPH,
-				opacity: transition(covered ? BAR_EXIT : BAR_ENTER),
-			}}
-			onPointerDown={onPointerDown}
-			onPointerMove={onPointerMove}
-			onPointerUp={onStop}
-			onPointerCancel={onStop}
-			onPointerLeave={onStop}
-			className={`@container absolute inset-x-0 top-0 border-b transition-[background-color,border-color] duration-180 ease-out select-none [-webkit-touch-callout:none] ${covered ? "pointer-events-none z-0" : "z-20"} ${surfaceClass} ${cursorClass}`}
+			animate={{ opacity: covered ? 0 : 1 }}
+			transition={opacitySpec}
+			style={{ height: `${BAR_REM.toString()}rem` }}
+			className={`@container absolute inset-x-0 top-0 touch-manipulation border-b transition-[background-color,border-color] duration-180 ease-out select-none [-webkit-touch-callout:none] ${covered ? "pointer-events-none z-0" : "z-20"} ${surfaceClass}`}
 		>
-			{/* the hold's countdown: it fills from the inline-start edge in
-			    exactly the press time, and drains fast when let go. Reduced,
-			    it deepens in place instead of sweeping across. Under the
-			    bar's words, over its paper */}
-			<motion.div
-				aria-hidden="true"
-				data-hold-fill=""
-				initial={false}
-				animate={{
-					transform: reduce || holding ? "scaleX(1)" : "scaleX(0)",
-					opacity: !reduce || holding ? 1 : 0,
-				}}
-				transition={transition(holding ? GROUND_FILL : HOLD_RELEASE)}
-				className="pointer-events-none absolute inset-0 -z-10 origin-left bg-link/15 rtl:origin-right"
-			/>
 			<div
 				className="size-full"
 				style={{
@@ -258,7 +201,6 @@ export function PaneBar({
 					trail={trail}
 					menu={menu}
 					activeMenuItem={activeMenuItem}
-					holding={holding}
 					scrolled={scrolled}
 					isReading={isReading}
 					onJumpToRung={onJumpToRung ?? (() => {})}
@@ -266,7 +208,6 @@ export function PaneBar({
 				/>
 			</div>
 			<ReadingProgressHairline progress={scrollProgress} />
-			{keys.length ? <KeyHandles controls={keys} /> : null}
 		</motion.div>
 	);
 }

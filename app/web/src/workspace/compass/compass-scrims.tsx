@@ -1,17 +1,12 @@
 import {
-	type Box,
-	boxStyle,
 	DECK_TOP_REM,
 	type DeckPlacementOptions,
 	deckSlots,
-	dropRegions,
-	type PaneNode,
 	type PlacementStyle,
 	type Presentation,
-	paneAnchor,
 	placementStyle,
+	type SheetRef,
 	sheetZ,
-	type WritingDirection,
 	Z,
 } from "compass";
 import {
@@ -28,19 +23,11 @@ import {
 	useLayoutEffect,
 	useRef,
 } from "react";
+import type { KeyHandleControl } from "@/presentation/heading";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
-import { DropZones } from "./drop-zones";
-import {
-	type DeckLayerHandle,
-	type Destination,
-	type Drag,
-	type Fate,
-	homeLabel,
-	type NoteHandle,
-} from "./gesture";
-import { PresentationView, type SheetActions } from "./presentation-view";
-import type { SheetView } from "./sheets";
+import type { DeckDrag, DeckLayerHandle, NoteHandle } from "./deck-gesture";
+import { CardPresentationView, type SheetActions } from "./presentation-view";
 import type { SubjectRenderer } from "./subject";
 import type { DeckAnchorMeta, TailRevealMeta } from "./use-deck-anchors";
 
@@ -50,10 +37,10 @@ const ignore = () => {};
  * Single composited fade layer for one Deck's Cards.
  *
  * Stays `position: static` as a CSS Grid item (`col-start-1 row-start-1`) inside
- * `[data-deck-frame]` so `position: absolute` children keep `[data-deck-frame]`
- * as their CSS Anchor Positioning containing block, while grid-item `z-index`
- * elevates the composited opacity group to `Z.deck` while fading and lowers it
- * to `coveredZ` strictly behind `<CoverScrim>` and Covers while covered.
+ * `[data-deck-frame]` so `position: absolute` children resolve container-relative
+ * percentages against `[data-deck-frame]`, while grid-item `z-index` elevates
+ * the composited opacity group to `Z.deck` while fading and lowers it to
+ * `coveredZ` strictly behind `<CoverScrim>` and Covers while covered.
  */
 export function DeckFadeLayer({
 	deckId,
@@ -139,6 +126,7 @@ export function DeckFadeLayer({
 	});
 	handleRef.current = { opacity, setFading, cancelEnter };
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- registers this Deck's fade layer handle with the Compass gesture registry
 	useEffect(() => {
 		const proxy: DeckLayerHandle = {
 			opacity,
@@ -152,6 +140,7 @@ export function DeckFadeLayer({
 	}, [deckId, opacity, registerDeckLayer]);
 
 	/* Initial cold deal entrance (skipped when mounted already covered). */
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- drives Motion cold deal group opacity fade on mount
 	useLayoutEffect(() => {
 		const meta = enterMetaRef.current;
 		if (covered || !meta || meta.keyboard || meta.warm) {
@@ -170,7 +159,7 @@ export function DeckFadeLayer({
 			finished = true;
 		};
 		activeEnterRef.current = { control, markFinished };
-		void control.then(() => {
+		void control.finished.then(() => {
 			if (finished) return;
 			finished = true;
 			if (activeEnterRef.current?.markFinished === markFinished) {
@@ -202,8 +191,9 @@ export function DeckFadeLayer({
 
 	/* Calm Deck handoff behind a Rising Sheet Cover: recedes on `DECK_COVER_HIDE`
 	   strictly behind `CoverScrim` + Cover, and returns as one opaque unit on
-	   `DECK_COVER_SHOW` (or `0ms` on Escape / LiftSheet). */
+	   `DECK_COVER_SHOW` (or `0ms` on Escape). */
 	const wasCoveredRef = useRef<boolean | null>(null);
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- drives Motion group opacity handoff when a Cover opens over or closes off this Deck
 	useLayoutEffect(() => {
 		const el = layerRef.current;
 		const prev = wasCoveredRef.current;
@@ -239,7 +229,7 @@ export function DeckFadeLayer({
 			const control = animate(opacity, 0, hideSpec);
 			activeCoverFadeRef.current = control;
 			let cancelled = false;
-			void control.then(() => {
+			void control.finished.then(() => {
 				if (cancelled) return;
 				if (activeCoverFadeRef.current === control) {
 					activeCoverFadeRef.current = null;
@@ -270,7 +260,7 @@ export function DeckFadeLayer({
 		const control = animate(opacity, 1, showSpec);
 		activeCoverFadeRef.current = control;
 		let cancelled = false;
-		void control.then(() => {
+		void control.finished.then(() => {
 			if (cancelled) return;
 			if (activeCoverFadeRef.current === control) {
 				activeCoverFadeRef.current = null;
@@ -313,77 +303,14 @@ export function DeckFadeLayer({
 	);
 }
 
-/** Drop zone overlays rendered across the shown Pane while a Card is held. */
-export function renderDropZones<S>({
-	shown,
-	restBoxes,
-	drag,
-	renderer,
-	rem,
-	barRemOf,
-	direction,
-	destination,
-	zonesShown,
-}: {
-	readonly shown: readonly PaneNode<S>[];
-	readonly restBoxes: Readonly<Record<string, Box>>;
-	readonly drag: Drag<S>;
-	readonly renderer: SubjectRenderer<S>;
-	readonly rem: number;
-	readonly barRemOf: (pane: PaneNode<S>) => number;
-	readonly direction: WritingDirection;
-	readonly destination: Destination | null;
-	readonly zonesShown: boolean;
-}): ReactNode[] {
-	return shown.flatMap((pane) => {
-		const box = restBoxes[pane.id];
-		return box
-			? [
-					<DropZones
-						key={`zones-${pane.id}`}
-						paneId={pane.id}
-						regions={dropRegions(
-							box,
-							renderer.columnRem(drag.card.subject),
-							rem,
-							{
-								barRem: barRemOf(pane),
-								direction,
-								edges: false,
-							},
-						)}
-						destination={destination}
-						homeLabel={homeLabel(drag)}
-						shown={zonesShown}
-					/>,
-				]
-			: [];
-	});
-}
-
-function resolveDeckCardFate(
-	held: boolean,
-	swiping: boolean,
-	swipeExpandArmed: boolean,
-	fate: Fate | null,
-): Fate | null {
-	if (!held) return null;
-	if (!swiping) return fate;
-	return swipeExpandArmed ? "open" : null;
-}
-
 /** Renders a Sheet's Deck Cards with depth hierarchy & contextual anchor motion. */
 export function renderDeckCards<S>({
 	sheet,
 	openIds,
 	covered = false,
 	openScale,
-	direction,
 	drag,
-	returning,
 	pastCommit,
-	destination,
-	fate,
 	renderer,
 	optionsFor,
 	enterMetaFor,
@@ -393,20 +320,17 @@ export function renderDeckCards<S>({
 	register,
 	cardActionsOf,
 	onExpandCard,
-	onLiftCard,
+	onBringToFront,
+	onCloseDeck,
 	onCardDown,
 }: {
-	readonly sheet: SheetView<S>;
+	readonly sheet: SheetRef<S>;
 	readonly openIds: ReadonlySet<string>;
 	/** When covered by a Cover above, keeps all Deck Cards seated intact at `opacity: 0`. */
 	readonly covered?: boolean;
 	readonly openScale: number;
-	readonly direction: WritingDirection;
-	readonly drag: Drag<S> | null;
-	readonly returning: boolean;
+	readonly drag: DeckDrag<S> | null;
 	readonly pastCommit: boolean;
-	readonly destination: Destination | null;
-	readonly fate: Fate | null;
 	readonly renderer: SubjectRenderer<S>;
 	readonly optionsFor: (
 		deckId: string,
@@ -431,16 +355,16 @@ export function renderDeckCards<S>({
 	) => void;
 	readonly cardActionsOf: (presentationId: string) => SheetActions<S>;
 	readonly onExpandCard: (sheetId: string, card: Presentation<S>) => void;
-	readonly onLiftCard: (card: Presentation<S>, sheet: SheetView<S>) => void;
+	readonly onBringToFront: (sheetId: string, card: Presentation<S>) => void;
+	readonly onCloseDeck: (sheetId: string) => void;
 	readonly onCardDown: (
 		event: ReactPointerEvent<HTMLElement>,
 		card: Presentation<S>,
-		sheet: SheetView<S>,
+		sheet: SheetRef<S>,
 	) => void;
 }): ReactNode[] {
 	const deck = sheet.deck;
 	if (!deck) return [];
-	const anchor = paneAnchor(sheet.paneId);
 	const cards = covered
 		? deck.cards
 		: deck.cards.filter((card) => !openIds.has(card.id));
@@ -451,110 +375,86 @@ export function renderDeckCards<S>({
 		openScale,
 		deckOptions ?? DECK_TOP_REM,
 	);
-	const swiping =
+	const swipingDeck =
 		!covered &&
 		drag?.phase === "swiping" &&
 		drag.deckSheet === sheet.sheetId;
-	const swipeDismissArmed =
-		swiping && pastCommit && drag?.swipeAction === "dismiss";
-	const swipeExpandArmed =
-		swiping && pastCommit && drag?.swipeAction === "expand";
-	const sweeps =
-		!covered &&
-		drag?.deckSheet === sheet.sheetId &&
-		(swiping ? swipeDismissArmed : destination?.kind === "sweep");
+	const dismissArmed =
+		swipingDeck && pastCommit && drag?.swipeAction === "dismiss";
+	const expandArmed =
+		swipingDeck && pastCommit && drag?.swipeAction === "expand";
 	const openIndex = slots.findIndex((slot) => slot.place === "open");
 	const openAt = openIndex === -1 ? Math.max(0, slots.length - 1) : openIndex;
 	const openIsLast = slots.at(-1)?.place === "open";
-	return slots.map(
-		({ card, place, depth, placement, z: restingZ }, index) => {
-			const held =
-				!covered &&
-				drag !== null &&
-				drag.phase !== "pressed" &&
-				drag.card.id === card.id;
-			const floating = held && !returning && !swiping;
-			const z = floating ? Z.held : restingZ;
-			const cardFate = resolveDeckCardFate(
-				held,
-				swiping,
-				swipeExpandArmed,
-				fate,
-			);
-			const name = renderer.label(card.subject);
-			return (
-				<PresentationView
-					key={card.id}
-					renderer={renderer}
-					card={card}
-					form="card"
-					place={place}
-					depth={depth}
-					growsFromTop={place === "open" && openIsLast}
-					enterMeta={covered ? null : enterMetaFor(deck.id, card.id)}
-					onEntered={() => markCardEntered(deck.id, card.id)}
-					tailReveal={
-						covered
-							? null
-							: tailRevealFor(deck.id, card.id, index, openAt)
-					}
-					onTailRevealed={() => markTailRevealed(deck.id, card.id)}
-					placement={
-						floating
-							? boxStyle(drag.origin, direction)
-							: placementStyle(placement, anchor)
-					}
-					z={z}
-					held={held}
-					lifted={floating && drag.lifted}
-					fate={cardFate}
-					swiping={swiping}
-					pastCommit={sweeps}
-					paneId={sheet.paneId}
-					sheetId={null}
-					ground={false}
-					covered={covered}
-					lit={null}
-					register={register}
-					keys={
-						covered
-							? []
-							: [
-									{
-										text: "Open",
-										label: `Open ${name} as a Cover`,
-										enabled: drag === null,
-										onPress: () =>
-											onExpandCard(sheet.sheetId, card),
-									},
-									{
-										text: "Lift",
-										label: `Lift ${name}`,
-										enabled: drag === null,
-										onPress: () => onLiftCard(card, sheet),
-									},
-								]
-					}
-					actions={cardActionsOf(card.id)}
-					onDown={
-						covered
-							? ignore
-							: (event) => onCardDown(event, card, sheet)
-					}
-				/>
-			);
-		},
-	);
+	return slots.map(({ card, place, depth, placement, z }, index) => {
+		const isLead = swipingDeck && drag?.card.id === card.id;
+		const name = renderer.label(card.subject);
+		const keys: KeyHandleControl[] = covered
+			? []
+			: [
+					{
+						text: "Open",
+						label: `Open ${name} as a Cover`,
+						enabled: drag === null,
+						onPress: () => onExpandCard(sheet.sheetId, card),
+					},
+					...(place !== "open"
+						? [
+								{
+									text: "Front",
+									label: `Bring ${name} to front`,
+									enabled: drag === null,
+									onPress: () =>
+										onBringToFront(sheet.sheetId, card),
+								},
+							]
+						: []),
+					{
+						text: "Close",
+						label: "Close deck",
+						enabled: drag === null,
+						onPress: () => onCloseDeck(sheet.sheetId),
+					},
+				];
+		return (
+			<CardPresentationView
+				key={card.id}
+				renderer={renderer}
+				card={card}
+				place={place}
+				depth={depth}
+				growsFromTop={place === "open" && openIsLast}
+				enterMeta={covered ? null : enterMetaFor(deck.id, card.id)}
+				onEntered={() => markCardEntered(deck.id, card.id)}
+				tailReveal={
+					covered
+						? null
+						: tailRevealFor(deck.id, card.id, index, openAt)
+				}
+				onTailRevealed={() => markTailRevealed(deck.id, card.id)}
+				placement={placementStyle(placement)}
+				z={z}
+				swiping={swipingDeck}
+				dismissArmed={dismissArmed}
+				expandArmed={isLead && expandArmed}
+				covered={covered}
+				register={register}
+				keys={keys}
+				actions={cardActionsOf(card.id)}
+				onDown={
+					covered ? ignore : (event) => onCardDown(event, card, sheet)
+				}
+			/>
+		);
+	});
 }
 
-/** Pane-scoped backdrop scrim dimmed beneath open modal Covers (never beneath inline Decks). */
+/** Backdrop scrim dimmed beneath open modal Covers (never beneath inline Decks). */
 export function CoverScrim({
-	paneId,
 	placement,
 	visible,
 	interactive,
 }: {
-	readonly paneId: string;
 	readonly placement: PlacementStyle;
 	readonly visible: boolean;
 	readonly interactive: boolean;
@@ -563,7 +463,6 @@ export function CoverScrim({
 		<div
 			aria-hidden="true"
 			data-scrim="cover"
-			data-pane={paneId}
 			style={{
 				...placement,
 				zIndex: visible ? sheetZ(1) : sheetZ(0),

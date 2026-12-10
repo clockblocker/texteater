@@ -1,9 +1,8 @@
-import { type PaneNode, planNavigation, type WorkspaceState } from "compass";
+import { planNavigation, type WorkspaceState } from "compass";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { locationAtom } from "@/lib/location-atoms";
 import { compassWorkspaceOf } from "./compass/use-compass-workspace";
 import {
-	addressedPane,
 	addressOf,
 	isSameSheet,
 	sheetIdsOf,
@@ -22,24 +21,11 @@ import {
 import type { WorkspaceSubject } from "./workspace-subject";
 
 type Stack = {
-	readonly pane: PaneNode<WorkspaceSubject>;
+	readonly state: WorkspaceState<WorkspaceSubject>;
 	readonly address: string;
 	readonly presentationIds: readonly string[];
 };
 
-/**
- * Keeps the browser's history in step with the Pane's Sheet Stack (tf-demo
- * ADR 0015) while the workspace is mounted, and returns the disconnect.
- *
- * On connect the page's entry takes the workspace's Address; an entry that
- * is not the workspace's own, as after a pasted link, becomes one entry per
- * Sheet, so Back takes them off as ← would. After every committed change,
- * never while a Card is in hand, `historyMove` says whether to push,
- * replace or go back. Back and Forward (`popstate`, which `locationAtom`
- * owns) cancel any gesture, then take the workspace to the entry's stack by
- * Presentation id: what Back leaves goes as ← would, and a Sheet Forward
- * brings back is followed afresh, with no Deck.
- */
 /**
  * Safety ceiling (ms) for an in-flight `history.go(delta)`: if the browser
  * clamps session history and never emits `popstate`, recover by syncing the
@@ -47,6 +33,17 @@ type Stack = {
  */
 const LANDING_TIMEOUT_MS = 250;
 
+/**
+ * Keeps the browser's history in step with the workspace's Sheet Stack (web
+ * ADR 0015) while the workspace is mounted, and returns the disconnect.
+ *
+ * On connect the page's entry takes the workspace's Address; an entry that
+ * is not the workspace's own, as after a pasted link, becomes one entry per
+ * Sheet, so Back takes them off as ← would. After every committed change,
+ * `historyMove` says whether to push, replace or go back. Back and Forward
+ * (`popstate`, which `locationAtom` owns) cancel any active gesture, then
+ * take the workspace to the entry's stack by Presentation id.
+ */
 export function connectWorkspaceHistory(
 	registry: AtomRegistry.AtomRegistry,
 	cancelGesture: () => void,
@@ -71,17 +68,16 @@ export function connectWorkspaceHistory(
 	}
 
 	function stackOf(state: WorkspaceState<WorkspaceSubject>): Stack | null {
-		const pane = addressedPane(state);
-		const address = pane && addressOf(pane);
-		return pane && address
-			? { pane, address, presentationIds: sheetIdsOf(pane) }
+		const address = addressOf(state);
+		return address
+			? { state, address, presentationIds: sheetIdsOf(state) }
 			: null;
 	}
 
 	function write(stack: Stack, entry: WorkspaceEntry, replace: boolean) {
 		registry.set(locationAtom, {
 			pathname:
-				addressOf(stack.pane, entry.presentationIds.length) ??
+				addressOf(stack.state, entry.presentationIds.length) ??
 				stack.address,
 			state: historyStateOf(entry),
 			replace,
@@ -107,7 +103,7 @@ export function connectWorkspaceHistory(
 	}
 
 	function commit(state: WorkspaceState<WorkspaceSubject>) {
-		if (navigating || landing !== null || state.held) return;
+		if (navigating || landing !== null) return;
 		const stack = stackOf(state);
 		if (!stack) return;
 		const entry = workspaceEntryOf(window.history.state);
@@ -183,35 +179,30 @@ export function connectWorkspaceHistory(
 		navigating = true;
 		try {
 			cancelGesture();
-			if (workspace.current().held)
-				workspace.dispatch({ type: "CancelGesture" });
-			const pane = addressedPane(workspace.current());
 			const wanted = landed
 				? withPresentationIds(target, landed.presentationIds)
 				: target;
-			if (pane) {
-				const commands = planNavigation(
-					workspace.current(),
-					pane.id,
-					wanted,
-					isSameSheet,
-				);
-				if (workspace.dispatchBatch) {
-					workspace.dispatchBatch(commands);
-				} else {
-					for (const command of commands) workspace.dispatch(command);
-				}
+			const commands = planNavigation(
+				workspace.current(),
+				wanted,
+				isSameSheet,
+			);
+			if (workspace.dispatchBatch) {
+				workspace.dispatchBatch(commands);
+			} else {
+				for (const command of commands) workspace.dispatch(command);
 			}
 		} finally {
 			navigating = false;
 		}
 		const stack = stackOf(workspace.current());
-		if (stack)
+		if (stack) {
 			write(
 				stack,
 				landedEntry(landed, left, stack.presentationIds),
 				true,
 			);
+		}
 	}
 
 	start();

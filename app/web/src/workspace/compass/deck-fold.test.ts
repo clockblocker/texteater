@@ -24,7 +24,7 @@ import {
 	takeUp,
 	travelOf,
 } from "./deck-fold";
-import type { DeckLayerHandle, NoteHandle } from "./gesture";
+import type { DeckLayerHandle, NoteHandle } from "./deck-gesture";
 
 const STEPS = [
 	"setup",
@@ -85,10 +85,8 @@ function makeCard({
 }): NoteHandle {
 	return {
 		box: () => box,
-		morphFrom: () => {},
 		x: motionValue(x),
 		y: motionValue(y),
-		rotate: motionValue(0),
 		scale: motionValue(scale),
 		opacity: motionValue(1),
 		restScale: () => restScale,

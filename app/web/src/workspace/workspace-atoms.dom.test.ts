@@ -7,7 +7,7 @@ import {
 	test,
 } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
-import { groundOf, panesOf, type WorkspaceState } from "compass";
+import { encodeWorkspace, groundOf, type WorkspaceState } from "compass";
 import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { initialWorkspace } from "./application-menu";
 import { compassWorkspaceOf } from "./compass/use-compass-workspace";
@@ -55,22 +55,12 @@ function saved(): unknown {
 	return raw === null ? null : JSON.parse(raw);
 }
 
-/** What the workspace saves of `state`, held gesture aside. */
-function savedOf(state: WorkspaceState<WorkspaceSubject>) {
-	return {
-		layout: state.layout,
-		activePaneId: state.activePaneId,
-		nextId: state.nextId,
-	};
-}
-
 function openScroll(
 	workspace: ReturnType<typeof mount>["workspace"],
 	scrollId: string,
 ) {
 	return workspace.dispatch({
 		type: "StepUp",
-		paneId: workspace.current().activePaneId,
 		to: { kind: "Sheet", subject: scroll(scrollId) },
 	});
 }
@@ -80,9 +70,8 @@ test("with nothing saved, the workspace starts at the Library and saves that", (
 	const start = workspace.current();
 	unmount();
 
-	expect(start.layout).toEqual(initialWorkspace().layout);
-	expect(start.held).toBeNull();
-	expect(saved()).toEqual(savedOf(start));
+	expect(start).toEqual(initialWorkspace());
+	expect(saved()).toEqual(encodeWorkspace(start));
 });
 
 test("a command goes through the reducer, reaches readers and is saved", () => {
@@ -90,14 +79,13 @@ test("a command goes through the reducer, reaches readers and is saved", () => {
 	const next = openScroll(workspace, "first");
 	unmount();
 
-	const pane = panesOf(next.layout)[0];
-	expect(pane && groundOf(pane)).toMatchObject({
+	expect(groundOf(next)).toMatchObject({
 		kind: "Sheet",
 		presentation: { subject: scroll("first") },
 	});
 	expect(registry.get(applicationWorkspaceAtom)).toBe(next);
 	expect(heard).toEqual([next]);
-	expect(saved()).toEqual(savedOf(next));
+	expect(saved()).toEqual(encodeWorkspace(next));
 });
 
 test("a handler reads its own command's result at once", () => {
@@ -106,15 +94,15 @@ test("a handler reads its own command's result at once", () => {
 	expect(workspace.current()).toBe(opened);
 
 	// The second command reduces the first one's result, not a render's.
-	const lifted = workspace.dispatch({
-		type: "LiftFresh",
-		paneId: workspace.current().activePaneId,
+	const followed = workspace.dispatch({
+		type: "FollowLink",
 		subject: scroll("second"),
 	});
 	unmount();
 
-	expect(workspace.current()).toBe(lifted);
-	expect(lifted.held?.checkpoint.layout).toBe(opened.layout);
+	expect(workspace.current()).toBe(followed);
+	expect(followed.line).toBe(opened.line);
+	expect(followed.covers).toHaveLength(1);
 });
 
 test("the next mount reads back what the last one saved", async () => {
@@ -127,26 +115,7 @@ test("the next mount reads back what the last one saved", async () => {
 	const loaded = second.workspace.current();
 	second.unmount();
 
-	expect(loaded).toEqual({ ...opened, held: null });
-});
-
-test("a Card in hand is not saved, and the next mount has none", async () => {
-	const first = mount();
-	const opened = openScroll(first.workspace, "first");
-	const lifted = first.workspace.dispatch({
-		type: "LiftFresh",
-		paneId: opened.activePaneId,
-		subject: scroll("second"),
-	});
-	first.unmount();
-	await settle();
-
-	expect(saved()).toEqual({ ...savedOf(opened), nextId: lifted.nextId });
-	const second = mount();
-	const loaded = second.workspace.current();
-	second.unmount();
-	expect(loaded.held).toBeNull();
-	expect(loaded.layout).toEqual(opened.layout);
+	expect(loaded).toEqual(opened);
 });
 
 test("resetting starts over and saves the start", () => {
@@ -156,8 +125,8 @@ test("resetting starts over and saves the start", () => {
 	const reset = workspace.current();
 	unmount();
 
-	expect(reset.layout).toEqual(initialWorkspace().layout);
-	expect(saved()).toEqual(savedOf(reset));
+	expect(reset).toEqual(initialWorkspace());
+	expect(saved()).toEqual(encodeWorkspace(reset));
 });
 
 test("a malformed save is replaced by the start on the first read", () => {
@@ -166,6 +135,6 @@ test("a malformed save is replaced by the start on the first read", () => {
 	const start = workspace.current();
 	unmount();
 
-	expect(start.layout).toEqual(initialWorkspace().layout);
-	expect(saved()).toEqual(savedOf(start));
+	expect(start).toEqual(initialWorkspace());
+	expect(saved()).toEqual(encodeWorkspace(start));
 });

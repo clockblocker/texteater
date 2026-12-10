@@ -9,13 +9,11 @@ import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { useContext } from "react";
 
 /**
- * The Panes, their Decks and the Held Card, as the battery's reducer keeps
- * them, held in an atom by whoever renders the Compass so it can also
- * persist them and send its own commands (tf-demo ADR 0014).
+ * Imperative reads and writes of the workspace atom, without the rendered
+ * snapshot. Held separately from `CompassWorkspace` so callers outside React
+ * render can dispatch through the same registry.
  */
-export type CompassWorkspace<S> = {
-	/** What renders. */
-	readonly state: WorkspaceState<S>;
+export type CompassWorkspaceHandle<S> = {
 	/**
 	 * What handlers read: the atom's value in the registry, which `dispatch`
 	 * writes at once, so a handler sees its own command's result before the
@@ -31,13 +29,29 @@ export type CompassWorkspace<S> = {
 	readonly reset: (state: WorkspaceState<S>) => void;
 };
 
+/**
+ * The single-pane Ground, Cover stack, and Decks as the battery's reducer keeps
+ * them, held in an atom by whoever renders the Compass so it can also persist
+ * them and send its own commands (web ADR 0014).
+ */
+export type CompassWorkspace<S> = {
+	/** What renders. */
+	readonly state: WorkspaceState<S>;
+	readonly current: () => WorkspaceState<S>;
+	readonly dispatch: (command: WorkspaceCommand<S>) => WorkspaceState<S>;
+	readonly dispatchBatch?: (
+		commands: readonly WorkspaceCommand<S>[],
+	) => WorkspaceState<S>;
+	readonly reset: (state: WorkspaceState<S>) => void;
+};
+
 type WorkspaceAtom<S> = Atom.Writable<WorkspaceState<S>>;
 
 /** The Compass's reads and writes of `atom`, straight through `registry`. */
 export function compassWorkspaceOf<S>(
 	registry: AtomRegistry.AtomRegistry,
 	atom: WorkspaceAtom<S>,
-): Omit<CompassWorkspace<S>, "state"> {
+): CompassWorkspaceHandle<S> {
 	return {
 		current: () => registry.get(atom),
 		dispatch: (command) => {

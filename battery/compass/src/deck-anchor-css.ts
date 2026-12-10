@@ -8,13 +8,13 @@ import {
 import {
 	cssVar,
 	deckVarNames,
+	frameWidth,
 	greatest,
 	inRem,
 	type Length,
 	least,
 	minus,
 	type Placement,
-	paneWidth,
 	plus,
 	times,
 } from "./placement";
@@ -29,8 +29,8 @@ export const HARD_MIN_FRONT_CARD_REM = 8;
  * Optional contextual anchoring parameters for a Deck's column.
  * When `deckId` is supplied, the column reads per-Deck CSS custom properties
  * (`--deck-inline-<id>`, `--deck-top-<id>`, `--deck-pile-<id>`) clamped strictly
- * inside the Pane's CSS anchor box, falling back cleanly to the classic
- * centered resting column (`topRem` / `PILE_HEIGHT_REM`) whenever unset.
+ * inside `[data-deck-frame]`, falling back cleanly to the centered resting
+ * column (`topRem` / `PILE_HEIGHT_REM`) whenever unset.
  */
 export type DeckPlacementOptions = {
 	readonly topRem?: number;
@@ -53,7 +53,7 @@ export type DeckPlacementOptions = {
 	readonly side?: DeckSide;
 	/** Top bar inset in rem (defaults to `BAR_REM`; smaller inside Covers). */
 	readonly barRem?: number;
-	/** Pane writing direction when reading px coordinates via `deckColumnIn` / `returnBandIn`. */
+	/** Writing direction when reading px coordinates via `deckColumnIn`. */
 	readonly direction?: WritingDirection;
 };
 
@@ -87,12 +87,12 @@ export function contextualDeckColumn({
 	const names = deckVarNames(deckId);
 	const edgePad = least(
 		inRem(1),
-		times(0.5, greatest(inRem(0), minus(paneWidth, width))),
+		times(0.5, greatest(inRem(0), minus(frameWidth, width))),
 	);
 	const desiredInline = cssVar(names.inlineStart, centeredInline);
 	const inlineStart = greatest(
 		edgePad,
-		least(desiredInline, minus(paneWidth, plus(width, edgePad))),
+		least(desiredInline, minus(frameWidth, plus(width, edgePad))),
 	);
 	const highest = inRem(Math.min(topRem, barRem));
 	const desiredTop = cssVar(names.top, inRem(topRem));

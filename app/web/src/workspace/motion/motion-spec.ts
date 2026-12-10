@@ -184,7 +184,7 @@ export const DECK_TAIL_REVEAL = spring(900, 60);
  *   while the underlying Deck recedes quietly on its single composited layer (`120ms`).
  * - Pointer collapse glides down asymmetrically faster (`180ms EASE_OUT`, `0 → +20px`,
  *   `scale 1 → 0.985`, `opacity 1 → 0`) while the intact Deck glides back (`160ms`).
- * - `Escape` and Cover heading lifts remove the Cover instantaneously (`0ms`);
+ * - `Escape` removes the Cover instantaneously (`0ms`);
  *   `prefers-reduced-motion` falls back to a calm `100ms` opacity crossfade.
  */
 export const COVER_ENTER = tween(240);
@@ -199,8 +199,8 @@ export const DECK_COVER_SHOW = tween(160);
 /** The Note's border colour following its arm state: a colour, so `ease`. */
 export const NOTE_BORDER = tween(160, EASE_COLOUR);
 
-/** Card selection changes the Heading's edge immediately; variants may add a slide. */
-export const HEADING_EDGE = tween(0);
+/** Zero-duration snap for reduced-motion layout transitions. */
+export const INSTANT = tween(0);
 
 /**
  * One Source Context unfolding. The
@@ -259,9 +259,6 @@ export const HEADING_RESIZE = tween(200);
 
 /* --------------------------------------------------------- drag tweens */
 
-/** Fade for a single loose Card or unbacked Cover dropped over void. */
-export const FLY_FADE = tween(220);
-
 /**
  * Apple-style exponential deceleration rate per millisecond (`0.992`, ~124 ms
  * projection horizon) used to project where a drag or flick will come to rest.
@@ -274,34 +271,6 @@ export const THROW_DECELERATION_RATE = 0.992;
  * few px as a throw, so a sample waits until this much time has passed.
  */
 export const VELOCITY_SAMPLE_MS = 8;
-
-/* ---------------------------------------------------------------- hold */
-
-/**
- * The long press on a Rooted Pane's bar that lifts its Ground content
- * (issue 480: about one second). Everything else lifts by a plain drag of
- * its bar; the Ground is the main thing, and moving it should not happen
- * by accident.
- */
-export const GROUND_PRESS_MS = 1000;
-/** A hold let go early: the fill drains on this, far faster than it filled. */
-export const HOLD_RELEASE = tween(160);
-
-/* ------------------------------------------------- gesture → transform */
-
-/** Crisp upright stationery: zero tilt (`0°`) across every drag, swipe, and flyout. */
-export const TILT_MAX = 0;
-const TILT_PER_PX = 1 / 16;
-
-export function leanFor(
-	dx: number,
-	max = TILT_MAX,
-	perPx = TILT_PER_PX,
-): number {
-	const most = Math.abs(max);
-	if (most === 0) return 0;
-	return Math.max(-most, Math.min(most, dx * perPx)) || 0;
-}
 
 /* ----------------------------------------------------------- deck swipe */
 

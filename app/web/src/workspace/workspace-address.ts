@@ -1,12 +1,8 @@
 import {
-	findPane,
-	isRooted,
 	type NavigationRung,
 	type NavigationSheet,
 	type NavigationTarget,
-	type PaneNode,
 	type Presentation,
-	panesOf,
 	planNavigation,
 	type Rung,
 	type WorkspaceState,
@@ -20,7 +16,7 @@ import {
 } from "./workspace-subject";
 
 /**
- * The Address: the URL path that spells the one Pane's Sheet Stack (tf-demo
+ * The Address: the URL path that spells the workspace's Sheet Stack (web
  * ADR 0015). The Ground line comes first, one rung per segment: `/menu`,
  * `/library`, `/settings`, or the Library's selections,
  * `/section/<id>/…/scroll/<id>`, with the Menu and the Library implied. Each
@@ -31,23 +27,9 @@ import {
  * for a Section or a Scroll that is a Cover without a focus.
  *
  * Only identity is spelled, as the opaque ids `workspaceSubjectKey` reads.
- * Decks, presentation context, titles, scroll positions and the Held Card
- * never are, so loading an Address deals nothing.
+ * Decks, presentation context, titles, and scroll positions never are, so
+ * loading an Address deals nothing.
  */
-
-/**
- * The Pane the Address spells: the Active Pane when it is Rooted, else the
- * first Rooted Pane. While splits are parked (tf-demo ADR 0013) it is the
- * only Pane.
- */
-export function addressedPane(
-	state: WorkspaceState<WorkspaceSubject>,
-): PaneNode<WorkspaceSubject> | null {
-	const active = findPane(state.layout, state.activePaneId);
-	return active && isRooted(active)
-		? active
-		: (panesOf(state.layout).find(isRooted) ?? null);
-}
 
 /**
  * Whether an open Presentation is the Sheet a target names: the same
@@ -73,39 +55,37 @@ export function openAddress(
 	pathname: string,
 ): WorkspaceState<WorkspaceSubject> {
 	const target = targetOf(pathname);
-	const pane = addressedPane(state);
-	if (!target || !pane) return state;
-	return planNavigation(state, pane.id, target, isSameSheet).reduce(
+	if (!target) return state;
+	return planNavigation(state, target, isSameSheet).reduce(
 		workspaceReducer<WorkspaceSubject>,
 		state,
 	);
 }
 
-/** What a Sheet is in a Pane's history: its Presentation's id, or the rung it is. */
-export function sheetIdsOf(pane: PaneNode<WorkspaceSubject>): string[] {
+/** What a Sheet is in workspace history: its Presentation's id, or the rung it is. */
+export function sheetIdsOf(state: WorkspaceState<WorkspaceSubject>): string[] {
 	return [
-		...pane.line.map((rung) =>
+		...state.line.map((rung) =>
 			rung.kind === "Menu"
 				? "menu"
 				: rung.kind === "MenuItem"
 					? rung.item
 					: rung.presentation.id,
 		),
-		...pane.covers.map((cover) => cover.presentation.id),
+		...state.covers.map((cover) => cover.presentation.id),
 	];
 }
 
 /**
- * The Address of a Rooted Pane's Sheet Stack, or of its bottom `depth`
- * Sheets. A Floating Pane has none.
+ * The Address of the workspace's Sheet Stack, or of its bottom `depth` Sheets.
  */
 export function addressOf(
-	pane: PaneNode<WorkspaceSubject>,
-	depth = pane.line.length + pane.covers.length,
+	state: WorkspaceState<WorkspaceSubject>,
+	depth = state.line.length + state.covers.length,
 ): string | null {
-	if (!isRooted(pane) || depth < 1) return null;
-	const line = pane.line.slice(0, depth);
-	const covers = pane.covers.slice(0, Math.max(0, depth - line.length));
+	if (depth < 1) return null;
+	const line = state.line.slice(0, depth);
+	const covers = state.covers.slice(0, Math.max(0, depth - line.length));
 	const segments = [
 		...lineSegments(line),
 		...covers.flatMap((cover) => coverSegments(cover.presentation.subject)),

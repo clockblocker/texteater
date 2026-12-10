@@ -244,7 +244,7 @@ export function shouldIgnoreSpaceToggle(event: KeyboardEvent): boolean {
 	) {
 		return true;
 	}
-	if (document.querySelector("[data-held]")) {
+	if (document.querySelector("[data-swiping]")) {
 		return true;
 	}
 	const target =
