@@ -43,7 +43,7 @@ import type {
 } from "./types.js";
 
 /** What one aspect brings back once it ran. */
-type AspectOutput<L extends SegmentLanguage = SegmentLanguage> = {
+export type AspectOutput<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly changes: readonly KnowledgeChange<L>[];
 	readonly paradigmChanges?: readonly Dumrel.ParadigmChange[];
 	readonly pendingRelations?: readonly PendingRelation<L>[];
@@ -53,15 +53,22 @@ type AspectOutput<L extends SegmentLanguage = SegmentLanguage> = {
 /** A Knowledge aspect, or a Variation Dimension of the Lemma Paradigm. */
 type JobAspect = KnowledgeAspect | Dumrel.DimensionId;
 
+/** One aspect (and optional leaf) that a job covers for failure and CatalogMiss reporting. */
+type JobTarget = {
+	readonly aspect: JobAspect;
+	readonly leaf?: string;
+};
+
 /**
  * One aspect, one translation language or one Variation Dimension to
- * produce. A job that fills more from the same call names them `alongside`,
- * and fails for each of them.
+ * produce. A job that fills more from the same call names them `alongside`
+ * (or `targets` when individual leaves differ), and fails for each of them.
  */
 export type ProductionJob<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly aspect: JobAspect;
 	readonly alongside?: readonly JobAspect[];
 	readonly leaf?: string;
+	readonly targets?: readonly JobTarget[];
 	readonly run: Effect.Effect<AspectOutput<L>, AspectError>;
 };
 
@@ -83,6 +90,15 @@ export type KnowledgeProductionHooks<
 		context: AspectContext<L>,
 		language: Dumrel.TranslationLanguage,
 	) => Effect.Effect<readonly KnowledgeChange<L>[], AspectError>;
+	readonly produceTranslations?: (
+		context: AspectContext<L>,
+		languages: readonly Dumrel.TranslationLanguage[],
+	) => Effect.Effect<AspectOutput<L>, AspectError>;
+	readonly produceMeaning?: (
+		context: AspectContext<L>,
+		languages: readonly Dumrel.TranslationLanguage[],
+		options: { readonly definitionFirst: boolean },
+	) => Effect.Effect<AspectOutput<L>, AspectError>;
 	readonly produceRelations: (
 		context: AspectContext<L>,
 		relations: readonly Dumrel.DirectSemanticRelation[],
@@ -119,9 +135,14 @@ export type KnowledgeProductionHooks<
 	) => readonly ProductionJob<L>[];
 };
 
-const aspectsOf = <L extends SegmentLanguage>(
+const targetsOf = <L extends SegmentLanguage>(
 	job: ProductionJob<L>,
-): readonly JobAspect[] => [job.aspect, ...(job.alongside ?? [])];
+): readonly JobTarget[] =>
+	job.targets ??
+	[job.aspect, ...(job.alongside ?? [])].map((aspect) => ({
+		aspect,
+		...(job.leaf === undefined ? {} : { leaf: job.leaf }),
+	}));
 
 const requestAspects = new Set<string>([
 	"transcription",
@@ -171,6 +192,137 @@ function buildPragmaticJob<L extends SegmentLanguage>(
 	};
 }
 
+type MeaningSelection = {
+	definitionSlot: number | null;
+	translationsSlot: number | null;
+	readonly languages: Dumrel.TranslationLanguage[];
+};
+
+function insertMeaningJobs<L extends SegmentLanguage>(
+	hooks: KnowledgeProductionHooks<L>,
+	context: AspectContext<L>,
+	jobs: ProductionJob<L>[],
+	selection: MeaningSelection,
+): void {
+	const { definitionSlot, translationsSlot, languages } = selection;
+	if (
+		definitionSlot !== null &&
+		languages.length > 0 &&
+		hooks.produceMeaning !== undefined
+	) {
+		const definitionFirst =
+			translationsSlot === null || definitionSlot <= translationsSlot;
+		const insertAt = Math.min(
+			definitionSlot,
+			translationsSlot ?? jobs.length,
+		);
+		const translationTargets: JobTarget[] = languages.map((leaf) => ({
+			aspect: "translations",
+			leaf,
+		}));
+		jobs.splice(insertAt, 0, {
+			aspect: definitionFirst ? "definition" : "translations",
+			targets: definitionFirst
+				? [{ aspect: "definition" }, ...translationTargets]
+				: [...translationTargets, { aspect: "definition" }],
+			run: hooks.produceMeaning(context, languages, { definitionFirst }),
+		});
+		return;
+	}
+	const insertions: {
+		readonly at: number;
+		readonly job: ProductionJob<L>;
+	}[] = [];
+	if (definitionSlot !== null) {
+		insertions.push({
+			at: definitionSlot,
+			job: {
+				aspect: "definition",
+				run: changesOnly(hooks.produceDefinition(context)),
+			},
+		});
+	}
+	if (
+		languages.length > 1 &&
+		translationsSlot !== null &&
+		hooks.produceTranslations !== undefined
+	) {
+		insertions.push({
+			at: translationsSlot,
+			job: {
+				aspect: "translations",
+				targets: languages.map((leaf) => ({
+					aspect: "translations",
+					leaf,
+				})),
+				run: hooks.produceTranslations(context, languages),
+			},
+		});
+	} else if (languages.length > 0 && translationsSlot !== null) {
+		for (const language of languages) {
+			insertions.push({
+				at: translationsSlot,
+				job: {
+					aspect: "translations",
+					leaf: language,
+					run: changesOnly(
+						hooks.produceTranslation(context, language),
+					),
+				},
+			});
+		}
+	}
+	insertions.sort((a, b) => a.at - b.at);
+	let offset = 0;
+	for (const { at, job } of insertions) {
+		jobs.splice(at + offset, 0, job);
+		offset++;
+	}
+}
+
+function collectTranslations(
+	selection: unknown,
+	applicable: Dumrel.KnowledgeRequestMask,
+	slot: number,
+	meaning: MeaningSelection,
+	skipped: string[],
+): void {
+	for (const language of Object.keys(selection ?? {})) {
+		const known = translationLanguageValues.find(
+			(value) => value === language,
+		);
+		if (
+			known === undefined ||
+			!(known in (applicable.translations ?? {}))
+		) {
+			skipped.push(`translations.${language}`);
+			continue;
+		}
+		if (meaning.translationsSlot === null) meaning.translationsSlot = slot;
+		meaning.languages.push(known);
+	}
+}
+
+function collectSemanticRelations(
+	selection: unknown,
+	applicable: Dumrel.KnowledgeRequestMask,
+	skipped: string[],
+): Dumrel.DirectSemanticRelation[] {
+	return Object.keys(selection ?? {}).flatMap((relation) => {
+		const direct = directSemanticRelationValues.find(
+			(value) => value === relation,
+		);
+		if (
+			direct === undefined ||
+			!(direct in (applicable.semanticRelations ?? {}))
+		) {
+			skipped.push(`semanticRelations.${relation}`);
+			return [];
+		}
+		return [direct];
+	});
+}
+
 /** The jobs a request asks for that the route applies, in the request's order. */
 function jobsOf<L extends SegmentLanguage>(
 	hooks: KnowledgeProductionHooks<L>,
@@ -182,6 +334,11 @@ function jobsOf<L extends SegmentLanguage>(
 	const jobs: ProductionJob<L>[] = [];
 	const skipped: string[] = [];
 	const pragmaticRequested: PragmaticAspect[] = [];
+	const meaning: MeaningSelection = {
+		definitionSlot: null,
+		translationsSlot: null,
+		languages: [],
+	};
 	for (const [aspect, selection] of Object.entries(request)) {
 		if (isPragmaticAspect(aspect)) {
 			if (hooks.producePragmatics) pragmaticRequested.push(aspect);
@@ -200,47 +357,23 @@ function jobsOf<L extends SegmentLanguage>(
 				});
 				break;
 			case "definition":
-				jobs.push({
-					aspect,
-					run: changesOnly(hooks.produceDefinition(context)),
-				});
+				if (meaning.definitionSlot === null)
+					meaning.definitionSlot = jobs.length;
 				break;
 			case "translations":
-				for (const language of Object.keys(selection ?? {})) {
-					const known = translationLanguageValues.find(
-						(value) => value === language,
-					);
-					if (
-						known === undefined ||
-						!(known in (applicable.translations ?? {}))
-					) {
-						skipped.push(`${aspect}.${language}`);
-						continue;
-					}
-					jobs.push({
-						aspect,
-						leaf: known,
-						run: changesOnly(
-							hooks.produceTranslation(context, known),
-						),
-					});
-				}
+				collectTranslations(
+					selection,
+					applicable,
+					jobs.length,
+					meaning,
+					skipped,
+				);
 				break;
 			case "semanticRelations": {
-				const relations = Object.keys(selection ?? {}).flatMap(
-					(relation) => {
-						const direct = directSemanticRelationValues.find(
-							(value) => value === relation,
-						);
-						if (
-							direct === undefined ||
-							!(direct in (applicable.semanticRelations ?? {}))
-						) {
-							skipped.push(`${aspect}.${relation}`);
-							return [];
-						}
-						return [direct];
-					},
+				const relations = collectSemanticRelations(
+					selection,
+					applicable,
+					skipped,
 				);
 				if (relations.length > 0)
 					jobs.push({
@@ -287,20 +420,20 @@ function jobsOf<L extends SegmentLanguage>(
 				break;
 		}
 	}
+	insertMeaningJobs(hooks, context, jobs, meaning);
 	const pragmaticJob = buildPragmaticJob(hooks, context, pragmaticRequested);
 	if (pragmaticJob) jobs.push(pragmaticJob);
 	return { jobs, skipped };
 }
 
 /** An aspect's error as its failure value. */
-const failureOf = <L extends SegmentLanguage>(
-	job: ProductionJob<L>,
-	aspect: JobAspect,
+const failureOf = (
+	target: JobTarget,
 	error: AspectError,
 ): KnowledgeFailure => ({
-	aspect,
-	...(job.leaf !== undefined
-		? { leaf: job.leaf }
+	aspect: target.aspect,
+	...(target.leaf !== undefined
+		? { leaf: target.leaf }
 		: error._tag === "KnowledgeUnresolved" && error.leaf !== undefined
 			? { leaf: error.leaf }
 			: {}),
@@ -408,9 +541,9 @@ export const produceKnowledgeWith = <
 				paradigmChanges: [],
 				pendingRelations: [],
 				failures: jobs.flatMap((job) =>
-					aspectsOf(job).map((aspect) => ({
+					targetsOf(job).map(({ aspect, leaf }) => ({
 						aspect,
-						...(job.leaf === undefined ? {} : { leaf: job.leaf }),
+						...(leaf === undefined ? {} : { leaf }),
 						code: "CatalogMiss",
 						message: `The authored ${family} ${kind} ${reading.lemma.canonicalForm} has no reviewed ${aspect}`,
 					})),
@@ -432,8 +565,8 @@ export const produceKnowledgeWith = <
 					Effect.catch((error: AspectError) =>
 						Effect.succeed<AspectOutput<L>>({
 							changes: [],
-							failures: aspectsOf(job).map((aspect) =>
-								failureOf(job, aspect, error),
+							failures: targetsOf(job).map((target) =>
+								failureOf(target, error),
 							),
 						}),
 					),

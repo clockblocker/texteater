@@ -24,8 +24,10 @@ import {
 } from "./structure.js";
 import {
 	produceDutchDefinition,
+	produceDutchMeaning,
 	produceDutchTranscription,
 	produceDutchTranslation,
+	produceDutchTranslations,
 } from "./text.js";
 import { produceDutchValency } from "./valency.js";
 
@@ -34,6 +36,8 @@ const dutchProductionHooks: KnowledgeProductionHooks<"nl"> = {
 	produceTranscription: produceDutchTranscription,
 	produceDefinition: produceDutchDefinition,
 	produceTranslation: produceDutchTranslation,
+	produceTranslations: produceDutchTranslations,
+	produceMeaning: produceDutchMeaning,
 	produceRelations: produceDutchRelations,
 	produceValency: produceDutchValency,
 	produceSource: produceDutchSource,

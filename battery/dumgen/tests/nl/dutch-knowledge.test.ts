@@ -71,16 +71,18 @@ describe("Dutch knowledge, translate & explain", () => {
 		const reading = parseNlReading(gram.attestation.surface.lemma, "⏳");
 		const luna = knowledgeLuna({
 			transcription: "ˈʋɑxtə(n)",
-			definition: "ergens blijven tot iemand of iets komt",
-			translations: {
+			meaning: {
+				definition: "ergens blijven tot iemand of iets komt",
 				registerAndTone: "neutral",
-				equivalents: [
-					[
-						{ kind: "Text", text: "wait" },
-						{ kind: "Preposition", text: "for" },
-						{ kind: "Slot", text: "something" },
+				translations: {
+					en: [
+						[
+							{ kind: "Text", text: "wait" },
+							{ kind: "Preposition", text: "for" },
+							{ kind: "Slot", text: "something" },
+						],
 					],
-				],
+				},
 			},
 			valency: "S op NP",
 			verbForms: {

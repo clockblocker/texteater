@@ -1,8 +1,12 @@
 /**
  * The text aspects Luna writes (#862): the transcription of the Lemma
  * headword as this Reading pronounces it, a German definition and a
- * translation per language, each in one call of its own (#890 refuted
- * the single call for all of them). A translation call writes its
+ * translation per language. When both definition and translations are
+ * requested together, `produceMeaning` writes them in one Beat 2 call
+ * (cutting tail latency and input tokens while keeping `transcription`
+ * separate, since #890 and A/Bs showed merging all four hurts reliability);
+ * when multiple translation languages are requested without definition,
+ * `produceTranslations` batches them in one call. A translation writes its
  * equivalents' own prepositions and slots as pieces (ADR 0055), in
  * parallel with the valency call. The Emoji Description bounds the
  * sense; the Sentence is evidence for the definition and translations
@@ -20,6 +24,13 @@ import {
 	write,
 } from "../context.js";
 import {
+	checkMeaningOutput,
+	checkMultiLanguageTranslations,
+} from "../meaning-output.js";
+import type { AspectOutput } from "../produce-engine.js";
+import {
+	meaningResponseSchema,
+	multiLanguageTranslationResponseSchema,
 	translationResponseSchema,
 	translationsOf,
 } from "../translation-output.js";
@@ -52,6 +63,34 @@ export const translationPrompt = [
 	translation.multiword,
 	translation.valency,
 	translation.output,
+].join("\n");
+
+/** Multi-language translation prompt when 2+ languages are requested without definition. */
+export const translationsPrompt = [
+	shared.reading,
+	shared.evidence,
+	translation.task,
+	translation.register,
+	translation.citation,
+	translation.form,
+	translation.multiword,
+	translation.valency,
+	translation.multiLanguageOutput,
+].join("\n");
+
+/** Combined Beat 2 primary meaning prompt (definition + requested translation languages). */
+export const meaningPrompt = [
+	shared.reading,
+	shared.evidence,
+	definition.task,
+	definition.multiword,
+	translation.task,
+	translation.register,
+	translation.citation,
+	translation.form,
+	translation.multiword,
+	translation.valency,
+	translation.meaningOutput,
 ].join("\n");
 
 const stringSchema = { type: "string", minLength: 1 } as const;
@@ -122,4 +161,31 @@ export const produceTranslation = (
 				},
 			]);
 		},
+	);
+
+export const produceTranslations = (
+	context: AspectContext<"de">,
+	languages: readonly Dumrel.TranslationLanguage[],
+): Effect.Effect<AspectOutput<"de">, AspectError> =>
+	write(
+		context,
+		"translations",
+		translationsPrompt,
+		{ languages },
+		multiLanguageTranslationResponseSchema(languages, 3),
+		(output) => checkMultiLanguageTranslations(context, output, languages),
+	);
+
+export const produceMeaning = (
+	context: AspectContext<"de">,
+	languages: readonly Dumrel.TranslationLanguage[],
+	options: { readonly definitionFirst: boolean },
+): Effect.Effect<AspectOutput<"de">, AspectError> =>
+	write(
+		context,
+		"meaning",
+		meaningPrompt,
+		{ languages },
+		meaningResponseSchema(languages, 3),
+		(output) => checkMeaningOutput(context, output, languages, options),
 	);

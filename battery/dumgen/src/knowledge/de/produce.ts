@@ -25,8 +25,10 @@ import {
 } from "./structure.js";
 import {
 	produceDefinition,
+	produceMeaning,
 	produceTranscription,
 	produceTranslation,
+	produceTranslations,
 } from "./text.js";
 import { produceValency } from "./valency.js";
 
@@ -35,6 +37,8 @@ const germanProductionHooks: KnowledgeProductionHooks<"de"> = {
 	produceTranscription,
 	produceDefinition,
 	produceTranslation,
+	produceTranslations,
+	produceMeaning,
 	produceRelations,
 	produceValency,
 	produceSource,

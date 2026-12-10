@@ -24,8 +24,10 @@ import {
 } from "../../src/knowledge/de/structure-prompts.js";
 import {
 	definitionPrompt,
+	meaningPrompt,
 	transcriptionPrompt,
 	translationPrompt,
+	translationsPrompt,
 } from "../../src/knowledge/de/text.js";
 import {
 	translationExamples,
@@ -58,11 +60,19 @@ test("every prompt anchors on the Emoji Description, and the Sentence is evidenc
 		transcriptionPrompt,
 		definitionPrompt,
 		translationPrompt,
+		translationsPrompt,
+		meaningPrompt,
 		valencyPrompt,
 		candidatePrompt,
 	])
 		expect(prompt).toContain("`emojiDescription`, one to four emoji");
-	for (const prompt of [definitionPrompt, translationPrompt, valencyPrompt])
+	for (const prompt of [
+		definitionPrompt,
+		translationPrompt,
+		translationsPrompt,
+		meaningPrompt,
+		valencyPrompt,
+	])
 		expect(prompt).toContain("The sentence is evidence");
 	expect(valencyPrompt).toContain("The pattern belongs to the one Lesart");
 });

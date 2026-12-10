@@ -74,6 +74,17 @@ export const translation = {
 		"Answer with a JSON object: first `registerAndTone`, a brief Reading-level note (never from the sentence's scene) naming the Reading's register, attitude, intensity, and manner (or \"neutral\" for an unmarked word); then `equivalents`, a JSON array of one equivalent, or up to three when the meaning has several equally usual ones, with the closest current equivalent matching that register, attitude, intensity, and manner first — never include a bare neutral hypernym in any slot for a marked or expressive Reading; each equivalent a word or a short phrase, never a sentence, written as the array of its pieces.",
 		rules.translation,
 	),
+	multiLanguageOutput: paragraph(
+		"translation.multiLanguageOutput",
+		"Answer with a JSON object: first `registerAndTone`, a brief Reading-level note (never from the sentence's scene) naming the Reading's register, attitude, intensity, and manner (or \"neutral\" for an unmarked word); then `translations`, an object with one key per language in `languages`, each mapping to a JSON array of one equivalent, or up to three when the meaning has several equally usual ones, with the closest current equivalent matching that register, attitude, intensity, and manner first — never include a bare neutral hypernym in any slot for a marked or expressive Reading; each equivalent a word or a short phrase, never a sentence, written as the array of its pieces.",
+		rules.translation,
+	),
+	meaningOutput: paragraph(
+		"translation.meaningOutput",
+		"Answer with a JSON object: `definition`, the concise German definition string alone; `registerAndTone`, a brief Reading-level note (never from the sentence's scene) naming the Reading's register, attitude, intensity, and manner (or \"neutral\" for an unmarked word); and `translations`, an object with one key per language in `languages`, each mapping to a JSON array of one equivalent, or up to three when the meaning has several equally usual ones, with the closest current equivalent matching that register, attitude, intensity, and manner first — never include a bare neutral hypernym in any slot for a marked or expressive Reading; each equivalent a word or a short phrase, never a sentence, written as the array of its pieces.",
+		rules.translation,
+		rules.meaning,
+	),
 } as const;
 
 /** Every registered paragraph, as dumcorpus's citation check reads it. */

@@ -100,6 +100,7 @@ export type KnowledgeLunaInput = {
 	readonly aspect: string;
 	readonly reading: { readonly lemma: string; readonly kind: string };
 	readonly language?: string;
+	readonly languages?: readonly string[];
 	readonly markedSentence?: string;
 };
 

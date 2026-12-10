@@ -1,11 +1,7 @@
 "use node";
 
 import { v } from "convex/values";
-import {
-	defaultSegmentProposerConfiguration,
-	type OperationTrace,
-	operations,
-} from "dumgen";
+import { type OperationTrace, operations } from "dumgen";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
@@ -27,7 +23,11 @@ import {
 	inspectedMutation,
 	runConvexEffect,
 } from "./model/convexEffect";
-import { deploymentDumgen, modelTransports } from "./model/deploymentDumgen";
+import {
+	definitionSegmentProposerConfiguration,
+	deploymentDumgen,
+	modelTransports,
+} from "./model/deploymentDumgen";
 import { inspectionFor } from "./model/inspectionAction";
 import { stripScrollAnalysisGraph } from "./model/scrollAnalysisStripping";
 
@@ -93,7 +93,8 @@ const segmentDefinition = Effect.fn("DefinitionText.segment")(function* (
 		.pipe(
 			Effect.provide(
 				deploymentDumgen({
-					fixedSegmentProposer: defaultSegmentProposerConfiguration,
+					fixedSegmentProposer:
+						definitionSegmentProposerConfiguration,
 				}),
 			),
 		);

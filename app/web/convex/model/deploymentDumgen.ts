@@ -210,15 +210,29 @@ export function segmentProposerConfiguration(
 /**
  * Folio and Scroll intake's syntactic proposer: `gpt-6.1-terra` with
  * `reasoning: { effort: "none" }` (near-Sol accuracy with a 95% cache-read
- * discount and tighter 30-sentence window p95). Click-side calls
- * (`clickDumgen`, Definition Text) stay pinned to Dumgen's `gpt-6-luna` /
- * `effort: "none"` default.
+ * discount and tighter 30-sentence window p95). Click-side resegmentation
+ * (`clickDumgen`) stays pinned to Dumgen's `gpt-6-luna` / `effort: "none"`
+ * default; Definition Text materialization uses `definitionSegmentProposerConfiguration`
+ * (`gpt-6-luna` / `effort: "none"` / `service_tier: "fast"`).
  */
 const intakeSegmentProposerConfiguration: LunaConfiguration = {
 	model: "gpt-6.1-terra",
 	settings: {
 		...defaultSegmentProposerConfiguration.settings,
 		reasoning: { effort: "none" },
+	},
+};
+
+/**
+ * Definition Text materialization's syntactic proposer: `gpt-6-luna` with
+ * reasoning off and `service_tier: "fast"` (8/8 unit parity vs default tier,
+ * -33% warm / -74% cold proposer latency).
+ */
+export const definitionSegmentProposerConfiguration: LunaConfiguration = {
+	model: defaultSegmentProposerConfiguration.model,
+	settings: {
+		...defaultSegmentProposerConfiguration.settings,
+		service_tier: "fast",
 	},
 };
 

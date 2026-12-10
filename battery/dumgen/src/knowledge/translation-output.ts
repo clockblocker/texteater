@@ -52,6 +52,57 @@ export const translationResponseSchema = (max: number) =>
 		additionalProperties: false,
 	}) as const;
 
+/** Multi-language translation answer: one shared register note + one array per requested language. */
+export const multiLanguageTranslationResponseSchema = (
+	languages: readonly Dumrel.TranslationLanguage[],
+	max: number,
+) =>
+	({
+		type: "object",
+		properties: {
+			registerAndTone: { type: "string", minLength: 1 },
+			translations: {
+				type: "object",
+				properties: Object.fromEntries(
+					languages.map((language) => [
+						language,
+						translationsOutputSchema(max),
+					]),
+				),
+				required: [...languages],
+				additionalProperties: false,
+			},
+		},
+		required: ["registerAndTone", "translations"],
+		additionalProperties: false,
+	}) as const;
+
+/** Combined Beat 2 primary meaning answer: definition + shared register note + requested languages. */
+export const meaningResponseSchema = (
+	languages: readonly Dumrel.TranslationLanguage[],
+	max: number,
+) =>
+	({
+		type: "object",
+		properties: {
+			definition: { type: "string", minLength: 1 },
+			registerAndTone: { type: "string", minLength: 1 },
+			translations: {
+				type: "object",
+				properties: Object.fromEntries(
+					languages.map((language) => [
+						language,
+						translationsOutputSchema(max),
+					]),
+				),
+				required: [...languages],
+				additionalProperties: false,
+			},
+		},
+		required: ["definition", "registerAndTone", "translations"],
+		additionalProperties: false,
+	}) as const;
+
 const isPieceKind = (kind: unknown): kind is Dumrel.TranslationPieceKind =>
 	translationPieceKindValues.some((known) => known === kind);
 

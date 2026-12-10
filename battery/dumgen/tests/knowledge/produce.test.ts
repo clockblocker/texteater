@@ -40,25 +40,25 @@ test("Luna writes the text, the forms and the frame; jev judges every choice (#8
 	const jev = knowledgeJev({ plurality: "HasPlural" });
 	const luna = knowledgeLuna({
 		transcription: "/ʃtʁaʊ̯s/",
-		definition: "Gebundene Blumen.",
-		translations: ({ language }: { language?: string }) => ({
+		meaning: {
+			definition: "Gebundene Blumen.",
 			registerAndTone: "neutral",
-			equivalents:
-				language === "en"
-					? texts("bouquet")
-					: [
-							[
-								{ kind: "Text", text: "букет" },
-								{ kind: "Preposition", text: "из" },
-								{ kind: "Slot", text: "чего-то" },
-							],
-							// A Preposition with no Slot after it is read as a Slot.
-							[
-								{ kind: "Text", text: "дарить" },
-								{ kind: "Preposition", text: "кому-то" },
-							],
-						],
-		}),
+			translations: {
+				en: texts("bouquet"),
+				ru: [
+					[
+						{ kind: "Text", text: "букет" },
+						{ kind: "Preposition", text: "из" },
+						{ kind: "Slot", text: "чего-то" },
+					],
+					// A Preposition with no Slot after it is read as a Slot.
+					[
+						{ kind: "Text", text: "дарить" },
+						{ kind: "Preposition", text: "кому-то" },
+					],
+				],
+			},
+		},
 		plural: ["Sträuße"],
 		valency: "-",
 	});
@@ -120,8 +120,7 @@ test("Luna writes the text, the forms and the frame; jev judges every choice (#8
 	);
 	expect(executors).toEqual({
 		transcription: "luna",
-		definition: "luna",
-		translations: "luna",
+		meaning: "luna",
 		plural: "luna",
 		plurality: "jev",
 		valency: "luna",
@@ -135,8 +134,11 @@ test("Luna writes the text, the forms and the frame; jev judges every choice (#8
 		inputs.find(({ aspect }) => aspect === "transcription"),
 	).not.toHaveProperty("markedSentence");
 	expect(
-		inputs.find(({ aspect }) => aspect === "definition")?.markedSentence,
+		inputs.find(({ aspect }) => aspect === "meaning")?.markedSentence,
 	).toBe("Sie bekam einen <TARGET>Strauß</TARGET>.");
+	expect(
+		inputs.find(({ aspect }) => aspect === "meaning")?.languages,
+	).toEqual(["en", "ru"]);
 	// Every prompt names the Emoji Description as the sense boundary (#623).
 	for (const input of inputs)
 		expect(input.reading).toMatchObject({ emojiDescription: "💐" });
@@ -146,11 +148,14 @@ test("each aspect is isolated: a failed one is a value, and its siblings land (#
 	const jev = knowledgeJev({ plurality: "HasPlural" });
 	const luna = knowledgeLuna({
 		transcription: "ʃtʁaʊ̯s",
-		definition: new Error("Luna is down"),
-		translations: ({ language }: { language?: string }) =>
-			language === "en"
-				? { registerAndTone: "neutral", equivalents: texts("bouquet") }
-				: { registerAndTone: "neutral", equivalents: ["букет"] },
+		meaning: {
+			definition: "",
+			registerAndTone: "neutral",
+			translations: {
+				en: texts("bouquet"),
+				ru: ["букет"],
+			},
+		},
 		plural: ["Sträuße", "zwei Wörter"],
 	});
 	const { result } = await produceOnce(
@@ -172,7 +177,11 @@ test("each aspect is isolated: a failed one is a value, and its siblings land (#
 		})),
 	).toEqual(
 		expect.arrayContaining([
-			{ aspect: "definition", leaf: undefined, code: "ProviderFailure" },
+			{
+				aspect: "definition",
+				leaf: undefined,
+				code: "InvalidModelOutput",
+			},
 			{ aspect: "translations", leaf: "ru", code: "InvalidModelOutput" },
 			{ aspect: "plural", leaf: undefined, code: "InvalidModelOutput" },
 		]),
@@ -254,24 +263,22 @@ test("the result reads in job order, however the jobs finish (#1122)", async () 
 	const jev = knowledgeJev({ plurality: "HasPlural" });
 	const luna = knowledgeLuna(
 		{
-			transcription: new Error("Luna is down"),
-			definition: "Gebundene Blumen.",
-			translations: {
+			transcription: "ʃtʁaʊ̯s",
+			meaning: {
+				definition: "Gebundene Blumen.",
 				registerAndTone: "neutral",
-				equivalents: texts("bouquet"),
+				translations: {
+					en: texts("bouquet"),
+				},
 			},
+			valency: new Error("Luna is down"),
 			plural: ["Sträuße", "zwei Wörter"],
 		},
 		{
-			delayMs: (aspect) =>
-				aspect === "transcription"
-					? 40
-					: aspect === "definition"
-						? 20
-						: 1,
+			delayMs: (aspect) => (aspect === "transcription" ? 30 : 1),
 		},
 	);
-	const finished: string[] = [];
+	const finished: string[][] = [];
 	const { result } = await produceOnce(
 		{ jev: jev.ask, luna: luna.ask },
 		knowledgeInput(noun, "💐", "Sie bekam einen Strauß.", ["Strauß"], {
@@ -279,25 +286,30 @@ test("the result reads in job order, however the jobs finish (#1122)", async () 
 				transcription: null,
 				definition: null,
 				translations: { en: null },
+				valency: null,
 			},
 			paradigm: { dimensions: ["plural"] },
 			onContribution: (changes) =>
 				Effect.sync(() => {
-					finished.push(...changes.map(({ aspect }) => aspect));
+					finished.push(changes.map(({ aspect }) => aspect));
 				}),
 		}),
 	);
-	// The later job finished first ...
-	expect(finished).toEqual(["translations", "definition"]);
+	// The later Beat 2 meaning job finished first in one atomic batch ...
+	expect(finished).toEqual([
+		["definition", "translations"],
+		["transcription"],
+	]);
 	// ... and the result still reads in the request's order.
 	expect(result.changes.map(({ aspect }) => aspect)).toEqual([
+		"transcription",
 		"definition",
 		"translations",
 	]);
 	expect(
 		result.failures.map(({ aspect, code }) => ({ aspect, code })),
 	).toEqual([
-		{ aspect: "transcription", code: "ProviderFailure" },
+		{ aspect: "valency", code: "ProviderFailure" },
 		{ aspect: "plural", code: "InvalidModelOutput" },
 	]);
 });

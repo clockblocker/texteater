@@ -12,6 +12,7 @@ import * as Effect from "effect/Effect";
 import { internal } from "../convex/_generated/api";
 import {
 	clickDumgen,
+	definitionSegmentProposerConfiguration,
 	deploymentDumgen,
 	intakeDumgen,
 	replaceModelTransports,
@@ -239,6 +240,21 @@ test("intakeDumgen defaults to gpt-6.1-terra/none while clickDumgen stays on gpt
 		expect(seenRequests.at(-1)?.configuration).toEqual(
 			defaultSegmentProposerConfiguration,
 		);
+
+		// 4. Definition Text proposer stays pinned to gpt-6-luna / effort=none / fast tier
+		const defTextUnderSolEnv = await runWith(
+			deploymentDumgen({
+				fixedSegmentProposer: definitionSegmentProposerConfiguration,
+			}),
+		);
+		expect(defTextUnderSolEnv.reasoningEnabled).toBe(false);
+		expect(seenRequests.at(-1)?.configuration).toEqual({
+			model: "gpt-6-luna",
+			settings: {
+				reasoning: { effort: "none" },
+				service_tier: "fast",
+			},
+		});
 	} finally {
 		restore();
 	}
