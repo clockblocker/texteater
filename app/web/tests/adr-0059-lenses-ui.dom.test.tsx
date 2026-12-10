@@ -8,7 +8,7 @@ import {
 	waitFor,
 	within,
 } from "@testing-library/react";
-import { createWorkspace, findPane, workspaceReducer } from "compass";
+import { createWorkspace, workspaceReducer } from "compass";
 import type { FunctionReturnType } from "convex/server";
 import type { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
@@ -242,15 +242,13 @@ describe("ADR 0059 workspace Lens URLs", () => {
 		];
 		const base = workspaceReducer(createWorkspace<WorkspaceSubject>(), {
 			type: "StepUp",
-			paneId: "pane-1",
 			to: { kind: "MenuItem", item: LENSES },
 		});
 		for (const path of paths) {
 			const parsed = targetOf(path);
 			expect(parsed).not.toBeNull();
 			const next = openAddress(base, path);
-			const pane = findPane(next.layout, next.activePaneId);
-			expect(pane ? addressOf(pane) : null).toBe(path);
+			expect(addressOf(next)).toBe(path);
 		}
 	});
 });

@@ -1,7 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-	type PaneNode,
-	panesOf,
 	type WorkspaceCommand,
 	type WorkspaceState,
 	workspaceReducer,
@@ -24,12 +22,6 @@ const shadow: WorkspaceSubject = {
 	kind: "Note",
 	target: { kind: "Shadow", shadowId: "x" },
 };
-
-function onlyPane(state: State): PaneNode<WorkspaceSubject> {
-	const pane = panesOf(state.layout)[0];
-	if (!pane) throw new Error("no Pane");
-	return pane;
-}
 
 /** The fresh workspace taken to `pathname`, as a load in a fresh context does. */
 function opened(pathname: string): State {
@@ -55,21 +47,20 @@ describe("the Address", () => {
 	])(
 		"%s opens a fresh workspace at the Sheet Stack it spells",
 		(pathname) => {
-			expect(addressOf(onlyPane(opened(pathname)))).toBe(pathname);
+			expect(addressOf(opened(pathname))).toBe(pathname);
 		},
 	);
 
 	test("a load keeps the Decks of the Sheets the stored workspace shares with the Address", () => {
 		const atScroll = opened("/scroll/s1");
-		const pane = onlyPane(atScroll);
 		const stored = [
 			{
 				type: "Deal",
-				sheetId: pane.line.at(-1)?.id ?? "",
+				sheetId: atScroll.line.at(-1)?.id ?? "",
 				selection: "click",
 				cards: [{ subject: shadow }],
 			},
-			{ type: "FollowLink", paneId: pane.id, subject: shadow },
+			{ type: "FollowLink", subject: shadow },
 		].reduce(
 			(state, command) =>
 				workspaceReducer(
@@ -78,20 +69,20 @@ describe("the Address", () => {
 				),
 			atScroll,
 		);
-		const deck = onlyPane(stored).line.at(-1)?.deck;
+		const deck = stored.line.at(-1)?.deck;
 		expect(deck).not.toBeNull();
 
 		const loaded = openAddress(stored, "/scroll/s1/reading/r1");
-		expect(addressOf(onlyPane(loaded))).toBe("/scroll/s1/reading/r1");
-		expect(onlyPane(loaded).line.at(-1)?.deck).toEqual(deck);
-		expect(onlyPane(loaded).covers[0]?.deck).toBeNull();
+		expect(addressOf(loaded)).toBe("/scroll/s1/reading/r1");
+		expect(loaded.line.at(-1)?.deck).toEqual(deck);
+		expect(loaded.covers[0]?.deck).toBeNull();
 		expect(openAddress(stored, "/")).toBe(stored);
 	});
 
 	test("the Menu and the Library are implied below the Library's selections", () => {
-		const pane = onlyPane(opened("/section/a/scroll/s1"));
+		const state = opened("/section/a/scroll/s1");
 		expect(
-			pane.line.map((rung) =>
+			state.line.map((rung) =>
 				rung.kind === "Sheet"
 					? workspaceSubjectKey(rung.presentation.subject)
 					: rung.kind,
@@ -100,8 +91,8 @@ describe("the Address", () => {
 	});
 
 	test("a Surface's form is one segment, whatever it holds", () => {
-		const pane = onlyPane(opened("/menu/surface/de/a%2Fb%20c"));
-		expect(pane.covers[0]?.presentation.subject.target).toEqual({
+		const state = opened("/menu/surface/de/a%2Fb%20c");
+		expect(state.covers[0]?.presentation.subject.target).toEqual({
 			kind: "Surface",
 			language: "de",
 			normalizedSurface: "a/b c",
@@ -109,15 +100,15 @@ describe("the Address", () => {
 	});
 
 	test("unencoded /guide/<lang>/<slug> URLs parse cleanly both at root and stacked on a Scroll (ADR 0060)", () => {
-		const rootGuide = onlyPane(opened("/guide/de/case-acc"));
+		const rootGuide = opened("/guide/de/case-acc");
 		expect(rootGuide.covers).toHaveLength(1);
 		expect(rootGuide.covers[0]?.presentation.subject.target).toEqual({
 			kind: "Guide",
 			guideId: "de/case-acc",
 		});
 
-		const stacked = onlyPane(
-			opened("/scroll/s1/guide/de/case-acc/guide/de/cat-case"),
+		const stacked = opened(
+			"/scroll/s1/guide/de/case-acc/guide/de/cat-case",
 		);
 		expect(
 			stacked.covers.map((c) => c.presentation.subject.target),
@@ -129,7 +120,6 @@ describe("the Address", () => {
 
 	test("Go to source keeps its occurrence; titles and presentation context are never spelled", () => {
 		const start = opened("/scroll/s1");
-		const paneId = start.activePaneId;
 		const state = [
 			{
 				kind: "Scroll",
@@ -150,14 +140,11 @@ describe("the Address", () => {
 				(subject) =>
 					({
 						type: "FollowLink",
-						paneId,
 						subject: subject as WorkspaceSubject,
 					}) as const,
 			)
 			.reduce(workspaceReducer<WorkspaceSubject>, start);
-		expect(addressOf(onlyPane(state))).toBe(
-			"/scroll/s1/source/s2/a2/lemma/l1",
-		);
+		expect(addressOf(state)).toBe("/scroll/s1/source/s2/a2/lemma/l1");
 		const read = targetOf("/scroll/s1/source/s2/a2/lemma/l1");
 		expect(read?.covers.map((cover) => cover.subject) as unknown).toEqual([
 			{
@@ -173,24 +160,28 @@ describe("the Address", () => {
 	});
 
 	test("a depth spells only the bottom Sheets, for the history beneath the top", () => {
-		const pane = onlyPane(opened("/section/a/scroll/s1/lemma/l1"));
-		expect([1, 2, 3, 4, 5].map((depth) => addressOf(pane, depth))).toEqual([
-			"/menu",
-			"/library",
-			"/section/a",
-			"/section/a/scroll/s1",
-			"/section/a/scroll/s1/lemma/l1",
-		]);
+		const state = opened("/section/a/scroll/s1/lemma/l1");
+		expect([1, 2, 3, 4, 5].map((depth) => addressOf(state, depth))).toEqual(
+			[
+				"/menu",
+				"/library",
+				"/section/a",
+				"/section/a/scroll/s1",
+				"/section/a/scroll/s1/lemma/l1",
+			],
+		);
 	});
 
 	test("a Sheet is its Presentation in the history, and the Menu's rungs are themselves", () => {
-		const pane = onlyPane(opened("/scroll/s1/lemma/l1"));
-		const ids = sheetIdsOf(pane);
+		const state = opened("/scroll/s1/lemma/l1");
+		const ids = sheetIdsOf(state);
 		expect(ids.slice(0, 2)).toEqual(["menu", "library"]);
 		expect(ids[2]).toBe(
-			pane.line[2]?.kind === "Sheet" ? pane.line[2].presentation.id : "",
+			state.line[2]?.kind === "Sheet"
+				? state.line[2].presentation.id
+				: "",
 		);
-		expect(ids[3]).toBe(pane.covers[0]?.presentation.id);
+		expect(ids[3]).toBe(state.covers[0]?.presentation.id);
 	});
 
 	test.each([

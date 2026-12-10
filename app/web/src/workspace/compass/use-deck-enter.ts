@@ -68,7 +68,7 @@ export function useDeckEnter({
 	element,
 	enterMeta,
 	tailReveal = null,
-	held,
+	swiping,
 	reduce,
 	restScale,
 	originY,
@@ -81,7 +81,7 @@ export function useDeckEnter({
 	readonly element: RefObject<HTMLElement | null>;
 	readonly enterMeta: DeckAnchorMeta | null;
 	readonly tailReveal?: TailRevealMeta | null;
-	readonly held: boolean;
+	readonly swiping: boolean;
 	readonly reduce: boolean;
 	readonly restScale: number;
 	readonly originY: 0 | 0.5 | 1;
@@ -130,9 +130,10 @@ export function useDeckEnter({
 	const tailRevealRef = useRef(tailReveal);
 	tailRevealRef.current = tailReveal;
 
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- drives Motion rigid-body deal entrance on mount and cleans up interrupted controls
 	useLayoutEffect(() => {
 		const meta = enterMetaRef.current;
-		if (!deckId || !meta || held) return;
+		if (!deckId || !meta || swiping) return;
 		/* Warm switches, keyboard deals, and reduced motion need 0ms transform enter;
 		   reduced-motion cold opacity fade is owned by <DeckFadeLayer>. */
 		if (meta.keyboard || meta.warm || reduce) {
@@ -172,14 +173,16 @@ export function useDeckEnter({
 		const onSettled = () => onEnteredRef.current?.();
 		activeEnterRef.current = { controls, markFinished, onSettled };
 
-		void Promise.all(controls).then(() => {
-			if (finished) return;
-			finished = true;
-			if (activeEnterRef.current?.markFinished === markFinished) {
-				activeEnterRef.current = null;
-			}
-			onSettled();
-		});
+		void Promise.all(controls.map((control) => control.finished)).then(
+			() => {
+				if (finished) return;
+				finished = true;
+				if (activeEnterRef.current?.markFinished === markFinished) {
+					activeEnterRef.current = null;
+				}
+				onSettled();
+			},
+		);
 
 		return () => {
 			if (finished) return;
@@ -200,7 +203,7 @@ export function useDeckEnter({
 		DECK_ENTER_SCROLL_OFFSET_PX,
 		deckId,
 		element,
-		held,
+		swiping,
 		originY,
 		reduce,
 		scale,
@@ -210,9 +213,10 @@ export function useDeckEnter({
 	]);
 
 	// Late `ReconcileDeck` tail card reveal: tucked behind front Card → resting slot in spring lockstep with `MORPH`.
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- drives one-shot spring reveal for late-arriving ReconcileDeck tail cards
 	useLayoutEffect(() => {
 		const reveal = tailRevealRef.current;
-		if (deckId || !tailDeckId || !reveal || held) return;
+		if (deckId || !tailDeckId || !reveal || swiping) return;
 		if (reduce || Math.abs(reveal.startY) < 0.5) {
 			onTailRevealedRef.current?.();
 			return;
@@ -228,14 +232,16 @@ export function useDeckEnter({
 		const onSettled = () => onTailRevealedRef.current?.();
 		activeEnterRef.current = { controls, markFinished, onSettled };
 
-		void Promise.all(controls).then(() => {
-			if (finished) return;
-			finished = true;
-			if (activeEnterRef.current?.markFinished === markFinished) {
-				activeEnterRef.current = null;
-			}
-			onSettled();
-		});
+		void Promise.all(controls.map((control) => control.finished)).then(
+			() => {
+				if (finished) return;
+				finished = true;
+				if (activeEnterRef.current?.markFinished === markFinished) {
+					activeEnterRef.current = null;
+				}
+				onSettled();
+			},
+		);
 
 		return () => {
 			if (finished) return;
@@ -246,7 +252,7 @@ export function useDeckEnter({
 			for (const c of controls) c.stop();
 			y.jump(0);
 		};
-	}, [DECK_TAIL_REVEAL, deckId, held, reduce, tailDeckId, transition, y]);
+	}, [DECK_TAIL_REVEAL, deckId, swiping, reduce, tailDeckId, transition, y]);
 
 	return cancel;
 }

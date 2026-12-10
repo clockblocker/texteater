@@ -11,7 +11,7 @@ import {
 	inlineSign,
 	type NoteHandle,
 	project,
-} from "./gesture";
+} from "./deck-gesture";
 
 /** Locked drag axis for a Deck Card swipe. */
 export type SwipeAxis = "inline" | "block";
@@ -299,12 +299,10 @@ export function bindDeckFold({
 			taken = true;
 			lead.x.stop();
 			lead.y.stop();
-			lead.rotate.jump(0);
 			for (const { h } of followers) {
 				h.x.stop();
 				h.y.stop();
 				h.scale?.stop();
-				h.rotate.jump(0);
 			}
 			deckLayer?.opacity.stop();
 		}
@@ -376,12 +374,10 @@ export function bindDeckFold({
 		stop();
 		settle(lead.x, 0, lead.x.getVelocity());
 		settle(lead.y, 0, lead.y.getVelocity());
-		lead.rotate.jump(0);
 		for (const { h, restScale } of followers) {
 			settle(h.x, 0, h.x.getVelocity());
 			settle(h.y, 0, h.y.getVelocity());
 			if (h.scale) settle(h.scale, restScale, h.scale.getVelocity());
-			h.rotate.jump(0);
 		}
 		if (deckLayer) {
 			if (deckLayer.opacity.get() < 1 - 1e-4) {

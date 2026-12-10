@@ -8,14 +8,11 @@ import {
 	type WorkspaceState,
 	workspaceReducer,
 } from "compass";
-import { motionValue } from "motion/react";
 import { StrictMode, useCallback, useRef, useState } from "react";
 import { Compass } from "../src/workspace/compass/compass";
-import type { NoteHandle } from "../src/workspace/compass/gesture";
-import { useNoteMoves } from "../src/workspace/compass/note-moves";
 import type { SubjectRenderer } from "../src/workspace/compass/subject";
+import { useCardSlotMotion } from "../src/workspace/compass/use-card-slot-motion";
 import type { CompassWorkspace } from "../src/workspace/compass/use-compass-workspace";
-import { useNoteBox } from "../src/workspace/compass/use-note-box";
 
 type TestSubject = {
 	readonly id: string;
@@ -51,6 +48,12 @@ const RENDERER: SubjectRenderer<TestSubject> = {
 										label: "Marktplatz",
 									},
 								},
+								{
+									subject: {
+										id: "card-2",
+										label: "Markt",
+									},
+								},
 							],
 							event.currentTarget,
 						)
@@ -68,12 +71,10 @@ function TestCompassHost() {
 	const initial = workspaceReducer(
 		workspaceReducer(createWorkspace<TestSubject>(), {
 			type: "StepUp",
-			paneId: "pane-1",
 			to: { kind: "MenuItem", item: "library" },
 		}),
 		{
 			type: "StepUp",
-			paneId: "pane-1",
 			to: { kind: "Sheet", subject: { id: "ground-1", label: "Reader" } },
 		},
 	);
@@ -140,7 +141,7 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		expect(ground.hasAttribute("inert")).toBe(false);
 		expect(ground.getAttribute("aria-hidden")).toBeNull();
 
-		// Deal a Deck: Ground stays un-dimmed and Escape dismisses immediately (0ms).
+		// Deal a Deck: Ground stays un-dimmed and Card KeyHandles expose Open / Front / Close.
 		const dealButton = view.container.querySelector<HTMLButtonElement>(
 			'[data-trigger-deck="ground-1"]',
 		);
@@ -148,9 +149,32 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		fireEvent.click(dealButton);
 		expect(view.container.querySelector('[data-scrim="deck"]')).toBeNull();
 		expect(
-			view.container.querySelector('[data-form="card"]'),
-		).not.toBeNull();
+			view.container.querySelectorAll('[data-form="card"]').length,
+		).toBe(2);
 		expect(coverScrim.className).toContain("opacity-0");
+
+		const openHandle = view.container.querySelector<HTMLButtonElement>(
+			'[data-form="card"][data-place="open"] [data-key-handle="open"]',
+		);
+		const closeHandle = view.container.querySelector<HTMLButtonElement>(
+			'[data-form="card"][data-place="open"] [data-key-handle="close"]',
+		);
+		const frontHandle = view.container.querySelector<HTMLButtonElement>(
+			'[data-form="card"][data-place="above"] [data-key-handle="front"]',
+		);
+		expect(openHandle?.className).toContain("rounded-sm");
+		expect(openHandle?.parentElement?.className).toContain("top-2");
+		expect(closeHandle).not.toBeNull();
+		expect(frontHandle).not.toBeNull();
+
+		// Pressing Front brings the rear Tail Card to the front.
+		if (!frontHandle) throw new Error("Missing front handle.");
+		fireEvent.click(frontHandle);
+		expect(
+			view.container
+				.querySelector('[data-form="card"][data-place="open"]')
+				?.getAttribute("aria-label"),
+		).toBe("Markt card");
 
 		// Escape dismisses a live Deck instantaneously even after pointer-click blur moves focus to document.body.
 		dealButton.blur();
@@ -214,12 +238,9 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		// Focus moved into the newly opened Cover.
 		expect(document.activeElement).toBe(cover);
 
-		// Chrome buttons expose 44px pseudo hit targets, fine-pointer hover guard, and concentric KeyHandles.
+		// Chrome buttons expose 44px pseudo hit targets and fine-pointer hover guard; Covers never expose Lift.
 		const clearButton = cover.querySelector<HTMLButtonElement>(
 			'[data-heading-chrome="clear"]',
-		);
-		const keyHandle = cover.querySelector<HTMLButtonElement>(
-			'[data-key-handle="lift"]',
 		);
 		expect(clearButton?.className).toContain("after:-inset-1.5");
 		expect(clearButton?.className).toContain("touch-manipulation");
@@ -227,8 +248,7 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		expect(clearButton?.className).toContain(
 			"[@media(hover:hover)_and_(pointer:fine)]:enabled:hover:bg-destructive/12",
 		);
-		expect(keyHandle?.className).toContain("rounded-sm");
-		expect(keyHandle?.parentElement?.className).toContain("top-2");
+		expect(cover.querySelector('[data-key-handle="lift"]')).toBeNull();
 
 		// Clicking an interactive textarea inside the Cover does not lose focus to [data-deck-frame].
 		const textarea = cover.querySelector<HTMLTextAreaElement>("textarea");
@@ -280,14 +300,14 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		);
 	});
 
-	test("resumes stalled offset animations under React StrictMode effect reconnect", async () => {
-		const COVER_PLACE: PlacementStyle = {
+	test("useCardSlotMotion settles FLIP slot offsets cleanly under React StrictMode", async () => {
+		const SLOT_A: PlacementStyle = {
 			insetInlineStart: "216px",
-			top: "12px",
-			width: "896px",
-			height: "788px",
+			top: "120px",
+			width: "416px",
+			height: "384px",
 		};
-		const CARD_PLACE: PlacementStyle = {
+		const SLOT_B: PlacementStyle = {
 			insetInlineStart: "456px",
 			top: "288px",
 			width: "416px",
@@ -295,28 +315,29 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		};
 		const probe: {
 			latestShownX: (() => number) | null;
-			latestWidth: (() => string) | null;
-			triggerCollapse: (() => void) | null;
+			latestShownY: (() => number) | null;
+			shiftSlot: (() => void) | null;
 		} = {
 			latestShownX: null,
-			latestWidth: null,
-			triggerCollapse: null,
+			latestShownY: null,
+			shiftSlot: null,
 		};
 
-		function BoxProbe() {
-			const [place, setPlace] = useState<PlacementStyle>(COVER_PLACE);
+		function SlotProbe() {
+			const [place, setPlace] = useState<PlacementStyle>(SLOT_A);
 			const ref = useRef<HTMLDivElement | null>(null);
-			probe.triggerCollapse = () => setPlace(CARD_PLACE);
-			const box = useNoteBox({
+			probe.shiftSlot = () => setPlace(SLOT_B);
+			const motion = useCardSlotMotion({
 				element: ref,
 				place,
-				preview: false,
+				covered: false,
 				reduce: false,
 				MORPH: { duration: 0.04, ease: "linear" },
-				restScale: place === CARD_PLACE ? 1.05 : 1,
+				restScale: place === SLOT_B ? 1 : 0.97,
+				originY: 0.5,
 			});
-			probe.latestShownX = () => box.shownX.get();
-			probe.latestWidth = () => box.width.get();
+			probe.latestShownX = () => motion.shownX.get();
+			probe.latestShownY = () => motion.shownY.get();
 			return (
 				<div
 					ref={ref}
@@ -333,52 +354,21 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 
 		render(
 			<StrictMode>
-				<BoxProbe />
+				<SlotProbe />
 			</StrictMode>,
 		);
 
 		act(() => {
-			probe.triggerCollapse?.();
+			probe.shiftSlot?.();
 		});
 
-		await act(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 140));
-		});
-
-		expect(Math.abs(probe.latestShownX?.() ?? 999)).toBeLessThan(1);
-		expect(probe.latestWidth?.()).toBe("416px");
-	});
-
-	test("foldOffset restores opacity to 1 after a Card grazed the leaving zone", async () => {
-		let runFold: ((handle: NoteHandle) => void) | null = null;
-
-		function MovesProbe() {
-			const moves = useNoteMoves();
-			runFold = (handle) => moves.foldOffset(handle);
-			return null;
-		}
-
-		render(<MovesProbe />);
-
-		const opacity = motionValue(0.5);
-		const handle: NoteHandle = {
-			x: motionValue(24),
-			y: motionValue(-12),
-			rotate: motionValue(3),
-			opacity,
-			box: () => ({ left: 456, top: 288, width: 416, height: 384 }),
-			morphFrom: () => {},
-		};
-
-		act(() => {
-			runFold?.(handle);
-		});
-
-		await act(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 260));
-		});
-
-		expect(opacity.get()).toBeCloseTo(1, 2);
+		await waitFor(
+			() => {
+				expect(Math.abs(probe.latestShownX?.() ?? 999)).toBeLessThan(1);
+				expect(Math.abs(probe.latestShownY?.() ?? 999)).toBeLessThan(1);
+			},
+			{ timeout: 500 },
+		);
 	});
 
 	test("Escape collapses an open Cover and a plain click on its Heading keeps it open", () => {
@@ -395,7 +385,7 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		const heading = cover?.querySelector<HTMLElement>("[data-heading]");
 		if (!cover || !heading) throw new Error("Expected open Cover heading.");
 
-		/* Pressing and releasing on the Cover Heading within slop must not lift or close it. */
+		/* Pressing and releasing on the Cover Heading keeps the Cover open. */
 		fireEvent.pointerDown(heading, {
 			button: 0,
 			pointerId: 7,

@@ -1,16 +1,18 @@
 import {
 	type DealtCard,
 	deckHolding,
-	findPane,
+	findSheet,
 	groundOf,
+	type KeyedCard,
 	type Presentation,
 	planNavigation,
 	restingCards,
+	type SheetRef,
+	topSheetOf,
 	type WorkspaceCommand,
 } from "compass";
 import { clearSentence, scrollByDelta } from "./clear-sentence";
-import { findSheet, type SheetView, topSheetOf } from "./sheets";
-import type { FollowOptions, KeyedCard } from "./subject";
+import type { FollowOptions } from "./subject";
 import type { CompassWorkspace } from "./use-compass-workspace";
 
 /** How a Deck leaves: physical swipe throw, quiet click-away retract, or 0ms Escape. */
@@ -26,6 +28,34 @@ type PreparedDeal = {
 	readonly scrollDeltaPx: number;
 };
 
+export type WorkspaceCommands<S> = {
+	readonly sweep: (
+		sheetId: string,
+		modeOrRun?: SweepMode | (() => Promise<unknown>),
+	) => void;
+	readonly openMenuItem: (item: string) => void;
+	readonly goToMenuItem: (item: string) => void;
+	readonly jumpToRung: (targetIndex: number) => void;
+	readonly select: (subject: S) => void;
+	readonly walk: (keep: number, to: readonly S[]) => void;
+	readonly deal: (
+		sheetId: string,
+		selection: string,
+		cards: readonly DealtCard<S>[],
+		from: HTMLElement,
+	) => void;
+	readonly reconcile: (
+		presentationId: string,
+		cards: readonly KeyedCard<S>[],
+	) => void;
+	readonly bringToFront: (sheetId: string, card: Presentation<S>) => void;
+	readonly follow: (subject: S, options?: FollowOptions) => void;
+	readonly expandCard: (sheetId: string, card: Presentation<S>) => void;
+	readonly back: () => void;
+	readonly coverBack: (sheetId: string) => void;
+	readonly clearCovers: () => void;
+};
+
 /**
  * The workspace commands a reader's actions send. Gestures decide when;
  * these decide what the reducer is told.
@@ -33,22 +63,21 @@ type PreparedDeal = {
 export function useWorkspaceCommands<S>({
 	workspace,
 	smooth,
-	deckTopOf,
+	deckTop,
 	expectedDeckCount,
 	prepareDeal,
 	cancelQuietSweep,
 	sweepAway,
 }: {
-	workspace: CompassWorkspace<S>;
+	readonly workspace: CompassWorkspace<S>;
 	/** Scrolls may glide: motion is not reduced. */
-	smooth: boolean;
+	readonly smooth: boolean;
 	/** Fallback Deck top in viewport px when contextual layout cannot measure. */
-	deckTopOf: (paneId: string) => number | null;
+	readonly deckTop: () => number | null;
 	/** Expected final Card count for a newly dealt Deck (`>= cards.length`). */
-	expectedDeckCount?: (cards: readonly DealtCard<S>[]) => number;
+	readonly expectedDeckCount?: (cards: readonly DealtCard<S>[]) => number;
 	/** Solves contextual Deck placement before `Deal` dispatches. */
-	prepareDeal?: (
-		paneId: string,
+	readonly prepareDeal?: (
 		sheetId: string,
 		selection: string,
 		count: number,
@@ -56,16 +85,16 @@ export function useWorkspaceCommands<S>({
 		expectedCount?: number,
 	) => PreparedDeal | null;
 	/** Cancels any in-flight quiet click-away dismiss before dealing a new Deck. */
-	cancelQuietSweep?: () => void;
+	readonly cancelQuietSweep?: () => void;
 	/** The Cards of a Deck leave for good; it ends once they have. */
-	sweepAway: (
+	readonly sweepAway: (
 		deckId: string,
 		cards: readonly Presentation<S>[],
 		mode: SweepMode,
 		end: () => void,
 		run?: () => Promise<unknown>,
 	) => void;
-}) {
+}): WorkspaceCommands<S> {
 	const { current, dispatch, dispatchBatch } = workspace;
 
 	function applyBatch(commands: readonly WorkspaceCommand<S>[]) {
@@ -80,16 +109,18 @@ export function useWorkspaceCommands<S>({
 	}
 
 	/** ← on a Ground: one rung down the line. The rung's Deck leaves with it. */
-	function stepDown(paneId: string) {
-		const pane = findPane(current().layout, paneId);
-		if (!pane || pane.covers.length || pane.line.length < 2) return;
-		dispatch({ type: "GoBack", sheetId: groundOf(pane).id });
+	function stepDown() {
+		const state = current();
+		if (state.covers.length > 0 || state.line.length < 2) return;
+		dispatch({ type: "GoBack", sheetId: groundOf(state).id });
 	}
+
 	/** ← on a Cover: Collapse when its Card is still on a live Deck, Close otherwise. */
-	function leaveCover(cover: SheetView<S>) {
+	function leaveCover(cover: SheetRef<S>) {
 		if (!cover.presentation) return;
 		dispatch({ type: "GoBack", sheetId: cover.sheetId });
 	}
+
 	/**
 	 * The Deck ends: Escape dispatches immediately (0ms), click-away retracts
 	 * quietly without locking input, and a swipe/flick carries throw momentum.
@@ -100,8 +131,8 @@ export function useWorkspaceCommands<S>({
 		sheetId: string,
 		modeOrRun?: SweepMode | (() => Promise<unknown>),
 	) {
-		const layout = current().layout;
-		const sheet = findSheet(layout, sheetId);
+		const state = current();
+		const sheet = findSheet(state, sheetId);
 		if (!sheet?.deck) return;
 		const deckId = sheet.deck.id;
 		const mode: SweepMode =
@@ -112,13 +143,13 @@ export function useWorkspaceCommands<S>({
 			dispatch({ type: "Sweep", sheetId });
 			return;
 		}
-		const cards = restingCards(layout, sheet.deck);
+		const cards = restingCards(state, sheet.deck);
 		sweepAway(
 			deckId,
 			cards,
 			mode,
 			() => {
-				const live = findSheet(current().layout, sheetId);
+				const live = findSheet(current(), sheetId);
 				if (live?.deck?.id === deckId) {
 					dispatch({ type: "Sweep", sheetId });
 				}
@@ -130,19 +161,16 @@ export function useWorkspaceCommands<S>({
 	return {
 		sweep,
 		/** The Menu's tap: a Menu Item is the Ground's next rung. */
-		openMenuItem: (paneId: string, item: string) => {
+		openMenuItem: (item: string) => {
 			dispatch({
 				type: "StepUp",
-				paneId,
 				to: { kind: "MenuItem", item },
 			});
 		},
 		/** Jump directly to a top-level Menu Item (e.g. Library or Settings) from any rung. */
-		goToMenuItem: (paneId: string, item: string) => {
-			const state = current();
+		goToMenuItem: (item: string) => {
 			const commands = planNavigation(
-				state,
-				paneId,
+				current(),
 				{
 					line: [{ kind: "Menu" }, { kind: "MenuItem", item }],
 					covers: [],
@@ -151,23 +179,22 @@ export function useWorkspaceCommands<S>({
 			);
 			applyBatch(commands);
 		},
-		/** Jump directly down the Rooted Pane's line to `targetIndex` (0 = Menu, 1 = MenuItem, …). */
-		jumpToRung: (paneId: string, targetIndex: number) => {
-			const pane = findPane(current().layout, paneId);
-			if (!pane || pane.covers.length > 0) return;
-			if (targetIndex < 0 || targetIndex >= pane.line.length - 1) return;
+		/** Jump directly down the Ground line to `targetIndex` (0 = Menu, 1 = MenuItem, …). */
+		jumpToRung: (targetIndex: number) => {
+			const state = current();
+			if (state.covers.length > 0) return;
+			if (targetIndex < 0 || targetIndex >= state.line.length - 1) return;
 			const commands: WorkspaceCommand<S>[] = [];
-			for (let i = pane.line.length - 1; i > targetIndex; i -= 1) {
-				const rung = pane.line[i];
+			for (let i = state.line.length - 1; i > targetIndex; i -= 1) {
+				const rung = state.line[i];
 				if (rung) commands.push({ type: "GoBack", sheetId: rung.id });
 			}
 			applyBatch(commands);
 		},
 		/** A Menu Item's selection: it is the Ground's content now. */
-		select: (paneId: string, subject: S) => {
+		select: (subject: S) => {
 			dispatch({
 				type: "StepUp",
-				paneId,
 				to: { kind: "Sheet", subject },
 			});
 		},
@@ -175,27 +202,24 @@ export function useWorkspaceCommands<S>({
 		 * A Ground walks its line: a Codex pick is one rung more, and next
 		 * at a Scroll's end replaces the rungs it does not share.
 		 */
-		walk: (paneId: string, keep: number, to: readonly S[]) => {
-			dispatch({ type: "WalkLine", paneId, keep, to });
+		walk: (keep: number, to: readonly S[]) => {
+			dispatch({ type: "WalkLine", keep, to });
 		},
 		/** A Segment clicked in a Sheet deals a Deck that belongs to that Sheet. */
 		deal: (
-			paneId: string,
 			sheetId: string,
 			selection: string,
 			cards: readonly DealtCard<S>[],
 			from: HTMLElement,
 		) => {
-			const layout = current().layout;
-			const pane = findPane(layout, paneId);
-			const top = pane ? topSheetOf(pane) : null;
-			if (!pane || !top || top.sheetId !== sheetId) return;
+			const state = current();
+			const top = topSheetOf(state);
+			if (top.sheetId !== sheetId) return;
 			cancelQuietSweep?.();
 			const warm = Boolean(
-				top.deck && restingCards(layout, top.deck).length > 0,
+				top.deck && restingCards(state, top.deck).length > 0,
 			);
 			const prepared = prepareDeal?.(
-				paneId,
 				sheetId,
 				selection,
 				cards.length,
@@ -203,8 +227,8 @@ export function useWorkspaceCommands<S>({
 				expectedDeckCount?.(cards),
 			);
 			if (!prepared) {
-				const deckTop = deckTopOf(paneId);
-				if (deckTop !== null) clearSentence(from, deckTop, smooth);
+				const topPx = deckTop();
+				if (topPx !== null) clearSentence(from, topPx, smooth);
 			}
 			const nextState = dispatch({
 				type: "Deal",
@@ -212,7 +236,7 @@ export function useWorkspaceCommands<S>({
 				selection,
 				cards,
 			});
-			const newDeck = findSheet(nextState.layout, sheetId)?.deck;
+			const newDeck = findSheet(nextState, sheetId)?.deck;
 			if (prepared && newDeck) {
 				prepared.onDealt(
 					newDeck.id,
@@ -231,10 +255,10 @@ export function useWorkspaceCommands<S>({
 		/**
 		 * A Presentation's Deck catches up with what it presents, such as
 		 * a Resolution's progress: the live Deck holding its slot takes
-		 * the Cards by key. It may run while a Card is in hand.
+		 * the Cards by key.
 		 */
 		reconcile: (presentationId: string, cards: readonly KeyedCard<S>[]) => {
-			const holder = deckHolding(current().layout, presentationId);
+			const holder = deckHolding(current(), presentationId);
 			if (!holder?.deck) return;
 			dispatch({
 				type: "ReconcileDeck",
@@ -253,52 +277,37 @@ export function useWorkspaceCommands<S>({
 		 * A Link pushes a fresh Presentation as a Cover (Go to source is one),
 		 * or replaces the active top Cover in place when `options.replace` is set.
 		 */
-		follow: (paneId: string, subject: S, options?: FollowOptions) => {
+		follow: (subject: S, options?: FollowOptions) => {
 			dispatch({
 				type: options?.replace ? "ReplaceTopCover" : "FollowLink",
-				paneId,
 				subject,
 			});
 		},
-		/** A Cover is a form, not a move: a dealt Card keeps its rank in its Deck. */
-		openCover: (paneId: string) => {
-			dispatch({ type: "Expand", paneId });
-		},
-		/** A Card on a Deck opens over it at once: the keyboard's Expand. */
+		/** A Card on a Deck expands atomically into a Cover (pull-up, double-tap, or keyboard Open). */
 		expandCard: (sheetId: string, card: Presentation<S>) => {
-			const sheet = findSheet(current().layout, sheetId);
-			if (!sheet) return;
-			const lifted = dispatch({
-				type: "LiftCard",
+			dispatch({
+				type: "ExpandCard",
 				sheetId,
 				presentationId: card.id,
 			});
-			if (!lifted.held) return;
-			dispatch({ type: "Expand", paneId: sheet.paneId });
 		},
-		/** The Pane bar's ← control: steps one rung down the Ground line. */
-		back: (paneId: string) => {
-			const pane = findPane(current().layout, paneId);
-			if (!pane || pane.covers.length) return;
-			stepDown(paneId);
+		/** The top bar's ← control: steps one rung down the Ground line. */
+		back: () => {
+			stepDown();
 		},
 		/** A Cover bar's ←: only the top Cover's is reachable. */
-		coverBack: (paneId: string, sheetId: string) => {
-			const pane = findPane(current().layout, paneId);
-			const top = pane ? topSheetOf(pane) : null;
-			if (!top || top.ground || top.sheetId !== sheetId) return;
+		coverBack: (sheetId: string) => {
+			const top = topSheetOf(current());
+			if (top.ground || top.sheetId !== sheetId) return;
 			leaveCover(top);
 		},
 		/**
-		 * A Cover's ×: every Cover in the Pane leaves at once, each as its ←
-		 * would, and the Ground is what remains.
+		 * A Cover's ×: every Cover leaves at once, each as its ← would,
+		 * and the Ground is what remains.
 		 */
-		clearCovers: (paneId: string) => {
-			const pane = findPane(current().layout, paneId);
-			if (!pane?.covers.length) return;
-			dispatch({ type: "ClearCovers", paneId });
+		clearCovers: () => {
+			if (current().covers.length === 0) return;
+			dispatch({ type: "ClearCovers" });
 		},
 	};
 }
-
-export type WorkspaceCommands<S> = ReturnType<typeof useWorkspaceCommands<S>>;

@@ -471,8 +471,8 @@ const boxOf = ({ left, top, right, bottom }: Box): Box => ({
 });
 
 function measureDeckTop(reader: HTMLElement): number | null {
-	const pane = reader.closest<HTMLElement>("[data-pane], [data-deck-pane]");
-	const cards = pane?.querySelectorAll<HTMLElement>('[data-form="card"]');
+	const frame = reader.closest<HTMLElement>("[data-deck-frame]");
+	const cards = frame?.querySelectorAll<HTMLElement>('[data-form="card"]');
 	if (!cards || cards.length === 0) return null;
 	let top = Number.POSITIVE_INFINITY;
 	for (const card of cards) {

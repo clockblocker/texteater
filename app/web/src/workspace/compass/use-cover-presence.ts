@@ -16,7 +16,7 @@ const EXIT_CEILING_MS = 320;
  * Rising Sheet presence lifecycle for modal Covers (`shape === "cover"`).
  *
  * Animates `y`, `scale`, and `opacity` directly on `<PresentationBox>` itself
- * (never on an ancestor wrapper, preserving CSS Anchor Positioning).
+ * (never on an ancestor wrapper).
  *
  * - Enter: newly pushed Covers jump to the recessed starting pose on Frame 0
  *   and start `COVER_ENTER` (`240ms EASE_OUT`) on the next `requestAnimationFrame`
@@ -24,9 +24,9 @@ const EXIT_CEILING_MS = 320;
  *   identity (`0 / 1 / 1`) on settle so the browser can demote temporary GPU
  *   layers. Revealed Covers (restored via `GoBack` or initial deep link) pass
  *   `skipEnter` to mount calmly settled on Frame 0.
- * - Exit: removes synchronously (`0ms`) when buried by another Cover, for
- *   keyboard `Escape`, or `LiftSheet`; otherwise glides downward asymmetrically
- *   faster (`180ms EASE_OUT`) while elevated and non-interactive (`pointer-events: none`),
+ * - Exit: removes synchronously (`0ms`) when buried by another Cover or for
+ *   keyboard `Escape`; otherwise glides downward asymmetrically faster
+ *   (`180ms EASE_OUT`) while elevated and non-interactive (`pointer-events: none`),
  *   and registers a flush callback so incoming Covers can finish any lingering
  *   exit synchronously without z-fighting.
  * - Reduced motion: calm `100ms` opacity fade with zero spatial movement.

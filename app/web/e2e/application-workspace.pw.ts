@@ -57,41 +57,26 @@ test("the URL spells the Ground line: the Library is its first selection and Set
 
 const STORAGE_KEY = "textfresser.workspace.compass.v1";
 
-/** Lift the open Card, carry it up and onto the frame's inline-end edge. */
-async function carryToInlineEnd(page: Page) {
+/** Pull the open Card upward past commit to expand it into a Cover (ADR 0016). */
+async function pullCardUpToExpand(page: Page) {
 	const open = frame(page).locator('[data-form="card"][data-place="open"]');
-	const heading = await open.locator("[data-heading]").boundingBox();
-	const box = await frame(page).boundingBox();
-	if (!heading || !box) throw new Error("Missing Card or frame geometry");
-	await page.mouse.move(
-		heading.x + heading.width / 2,
-		heading.y + heading.height / 2,
-	);
+	const box = await open.boundingBox();
+	if (!box) throw new Error("Missing Card geometry");
+	const startX = box.x + box.width / 2;
+	const startY = box.y + box.height / 2;
+	await page.mouse.move(startX, startY);
 	await page.mouse.down();
-	await page.mouse.move(heading.x + heading.width / 2, heading.y - 120, {
-		steps: 8,
-	});
-	await expect(frame(page).locator("[data-held]")).toHaveCount(1);
-	await page.mouse.move(box.x + box.width - 8, box.y + box.height / 3, {
-		steps: 12,
-	});
+	await page.mouse.move(startX, startY - 140, { steps: 10 });
+	await page.mouse.up();
 }
 
-test("an edge drop opens a Cover, and a legacy saved split comes back as its Rooted Pane", async ({
+test("an upward pull opens a Cover, and a legacy saved split comes back as its Rooted Pane", async ({
 	page,
 }) => {
 	await openBanken(page);
 	const dealt = await dealBanken(page);
 
-	await carryToInlineEnd(page);
-	await expect(frame(page).locator("[data-edge]")).toHaveCount(0);
-	await expect(
-		frame(page).locator('[data-zone="cover"][data-active="true"]'),
-	).toHaveCount(1);
-	/* held still, so letting go is no throw back to the Deck */
-	await page.waitForTimeout(250);
-	await page.mouse.up();
-	await expect(frame(page).locator("[data-held]")).toHaveCount(0);
+	await pullCardUpToExpand(page);
 	await expect(frame(page).locator("[data-deck-pane]")).toHaveCount(1);
 	await expect(covers(page)).toHaveCount(1);
 	await covers(page)
@@ -99,23 +84,27 @@ test("an edge drop opens a Cover, and a legacy saved split comes back as its Roo
 		.click();
 	await expect(cards(page)).toHaveCount(dealt);
 
-	/* a split saved before splits were parked: the Scroll's Reading Card
-	   open as a Floating Pane's Ground, and that Pane Active */
+	/* a legacy v1 split saved before single-pane collapse: the Scroll's Reading
+	   Card open as a Floating Pane's Ground, and that Pane Active */
 	await page.evaluate((key) => {
 		const saved = JSON.parse(localStorage.getItem(key) ?? "null");
-		const deck = saved?.layout?.line?.at(-1)?.deck;
+		const deck = saved?.line?.at(-1)?.deck;
 		const card = deck?.cards?.[0];
 		if (!card) throw new Error("The Deck did not persist.");
 		localStorage.setItem(
 			key,
 			JSON.stringify({
-				...saved,
 				layout: {
 					kind: "Split",
 					id: "split-900",
 					direction: "horizontal",
 					children: [
-						saved.layout,
+						{
+							kind: "Pane",
+							id: "pane-1",
+							line: saved.line,
+							covers: saved.covers ?? [],
+						},
 						{
 							kind: "Pane",
 							id: "pane-901",

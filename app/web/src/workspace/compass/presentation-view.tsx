@@ -5,7 +5,7 @@ import {
 	tailScaleForDepth,
 	Z,
 } from "compass";
-import { motion, PresenceContext } from "motion/react";
+import { motion, PresenceContext, useMotionValue } from "motion/react";
 import {
 	type PointerEvent as ReactPointerEvent,
 	type RefObject,
@@ -16,8 +16,8 @@ import {
 import { cardForm, type PresentationForm } from "@/presentation/form";
 import {
 	type HeadingControl,
+	type KeyHandleControl,
 	KeyHandles,
-	useHeadingDesign,
 } from "@/presentation/heading";
 import { PresentationBox } from "@/presentation/presentation-box";
 import { PresentationContent } from "@/presentation/presentation-content";
@@ -25,83 +25,54 @@ import { restingBorder } from "@/presentation/skin";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
 import { useContentMotion } from "./content-motion";
-import type { Fate, NoteHandle } from "./gesture";
+import type { NoteHandle } from "./deck-gesture";
 import type { Form, Place, SubjectRenderer, SubjectView } from "./subject";
+import { useCardSlotMotion } from "./use-card-slot-motion";
 import { useCoverPresence } from "./use-cover-presence";
 import type { DeckAnchorMeta, TailRevealMeta } from "./use-deck-anchors";
 import { useDeckEnter } from "./use-deck-enter";
-import { useNoteBox } from "./use-note-box";
 
 /**
- * What a Note's Segments and Links do, and how it updates its Deck. A
- * Card's Segments and Links do nothing, and a ghost does nothing at all.
+ * What a Note's Segments and Links do, and how it updates its Deck.
+ * A Card's Segments and Links do nothing, while its Deck still reconciles.
  */
-export type SheetActions<S> = Pick<
-	SubjectView<S>,
-	"deal" | "follow" | "liftOnDrag" | "reconcile" | "line" | "walk"
->;
+export type SheetActions<S> = {
+	readonly deal: SubjectView<S>["deal"];
+	readonly follow: SubjectView<S>["follow"];
+	readonly reconcile: SubjectView<S>["reconcile"];
+	readonly line: SubjectView<S>["line"];
+	readonly walk: SubjectView<S>["walk"];
+};
 
 export function inertActions<S>(): SheetActions<S> {
 	return {
 		deal: () => {},
 		follow: () => {},
-		liftOnDrag: () => {},
 		reconcile: () => {},
 		line: null,
 		walk: () => {},
 	};
 }
 
-/** What the gesture in progress says of a Note, for the page and its specs to read. */
-function gestureData({
-	held,
-	swiping,
-	fate,
-	pastCommit,
-}: {
-	held: boolean;
-	swiping: boolean;
-	fate: Fate | null;
-	pastCommit: boolean;
-}) {
-	return {
-		"data-held": held || undefined,
-		"data-arm": held && swiping ? "sweep" : undefined,
-		"data-fate": fate ?? undefined,
-		"data-past": pastCommit,
-		"data-swiping": swiping || undefined,
-	};
-}
-
-function cardOriginY(
-	form: Form,
-	place: Place,
-	growsFromTop: boolean,
-): 0 | 0.5 | 1 {
-	if (form === "card" && place === "above") return 0;
-	if (form === "card" && place === "below") return 1;
+function cardOriginY(place: Place, growsFromTop: boolean): 0 | 0.5 | 1 {
+	if (place === "above") return 0;
+	if (place === "below") return 1;
 	return growsFromTop ? 0 : 0.5;
 }
 
-function cardRestScale(
-	form: Form,
-	place: Place,
+function resolveCardBorder(
+	shape: PresentationForm,
 	depth: number,
-	lifted: boolean,
-	openScale: number,
-): number {
-	if (form !== "card" || lifted) return 1;
-	return tailScaleForDepth(place === "open" ? 0 : depth, openScale);
-}
-
-function resolveDataForm(
-	ground: boolean,
-	form: Form,
-	covered: boolean,
+	dismissArmed: boolean,
+	expandArmed: boolean,
 ): string {
-	if (ground) return "ground";
-	if (form === "card" && covered) return "covered-card";
-	return form;
+	if (dismissArmed) {
+		return "color-mix(in oklab, var(--destructive) 68%, var(--border-card-rest))";
+	}
+	if (expandArmed) {
+		return "color-mix(in oklab, var(--link) 62%, var(--border-card-rest))";
+	}
+	return restingBorder(shape, depth);
 }
 
 function restoreFocusIfEligible(
@@ -130,13 +101,11 @@ function restoreFocusIfEligible(
 function useCoverFocus({
 	activeCover,
 	cardId,
-	covered,
 	exiting,
 	section,
 }: {
 	readonly activeCover: boolean;
 	readonly cardId: string;
-	readonly covered: boolean;
 	readonly exiting: boolean;
 	readonly section: RefObject<HTMLElement | null>;
 }) {
@@ -146,7 +115,7 @@ function useCoverFocus({
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- coordinates DOM focus entry into an active Cover and restores prior focus on exit
 	useEffect(() => {
 		if (!activeCover) {
-			if (wasActiveCover.current && (!covered || exiting)) {
+			if (wasActiveCover.current && exiting) {
 				const restoreTo = previousFocus.current;
 				previousFocus.current = null;
 				wasActiveCover.current = false;
@@ -171,7 +140,7 @@ function useCoverFocus({
 		if (!container.contains(document.activeElement)) {
 			container.focus({ preventScroll: true });
 		}
-	}, [activeCover, cardId, covered, exiting, section]);
+	}, [activeCover, cardId, exiting, section]);
 
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- restores captured DOM focus if the Cover unmounts while still active
 	useEffect(
@@ -191,12 +160,10 @@ function useCoverFocus({
  * scroller to top when a peer Subject replaces the active Cover in place.
  */
 function useCoverScrollSync({
-	isCover,
 	cardId,
 	initialScrollTop,
 	section,
 }: {
-	readonly isCover: boolean;
 	readonly cardId: string;
 	readonly initialScrollTop: number;
 	readonly section: RefObject<HTMLElement | null>;
@@ -204,7 +171,6 @@ function useCoverScrollSync({
 	const lastCardIdRef = useRef<string | null>(null);
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs DOM scroller.scrollTop and ResizeObserver fallback when a Cover mounts or peer-replaces
 	useLayoutEffect(() => {
-		if (!isCover) return;
 		const scroller =
 			section.current?.querySelector<HTMLElement>("[data-scroller]");
 		if (!scroller) return;
@@ -244,117 +210,58 @@ function useCoverScrollSync({
 			scroller.removeEventListener("wheel", abort);
 			scroller.removeEventListener("touchstart", abort);
 		};
-	}, [cardId, initialScrollTop, isCover, section]);
-}
-
-/** The foundation's form for a Presentation the Compass holds this way. */
-function shapeOf(
-	form: Form,
-	place: Place,
-	ground: boolean,
-	/** It has a ←: a Cover draws its own bar. */
-	barred: boolean,
-): PresentationForm {
-	if (form === "card") return cardForm(place);
-	return ground ? "ground" : barred ? "cover" : "sheet";
-}
-
-function resolveBorderColor(
-	shape: PresentationForm,
-	depth: number,
-	leaves: boolean,
-	opens: boolean,
-): string {
-	if (leaves) {
-		return "color-mix(in oklab, var(--destructive) 68%, var(--border-card-rest))";
-	}
-	if (opens) {
-		return "color-mix(in oklab, var(--link) 62%, var(--border-card-rest))";
-	}
-	return restingBorder(shape, depth);
-}
-
-function resolveEffectiveZ(
-	z: number,
-	exiting: boolean,
-	instantExit: boolean,
-): number {
-	if (!exiting) return z;
-	return instantExit ? sheetZ(1) : Z.deck + 10;
-}
-
-function resolveAriaSuffix(ground: boolean, sheet: boolean): string {
-	if (ground) return "ground";
-	return sheet ? "sheet" : "card";
+	}, [cardId, initialScrollTop, section]);
 }
 
 function useCardUncoverReset({
 	covered,
-	form,
 	restScale,
 	x,
 	y,
-	rotate,
 	opacity,
 	scale,
 }: {
 	readonly covered: boolean;
-	readonly form: Form;
 	readonly restScale: number;
 	readonly x: { jump: (v: number) => void };
 	readonly y: { jump: (v: number) => void };
-	readonly rotate: { jump: (v: number) => void };
 	readonly opacity: { jump: (v: number) => void };
 	readonly scale: { jump: (v: number) => void };
 }) {
-	/* When a Deck Card was pulled upward to Expand (`growFromHand`), keep its
-	   live offset while `<DeckFadeLayer>` fades out, then reset cleanly on the
-	   first frame the Deck returns (`opacity: 0 → 1`). */
+	/* When a Deck Card was pulled upward to Expand, keep its live offset while
+	   `<DeckFadeLayer>` fades out, then reset cleanly on the first frame the
+	   Deck returns (`opacity: 0 → 1`). */
 	const wasCoveredRef = useRef(covered);
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- resets imperatively animated MotionValues when a covered Deck Card returns to view
 	useLayoutEffect(() => {
 		const wasCovered = wasCoveredRef.current;
 		wasCoveredRef.current = covered;
-		if (wasCovered && !covered && form === "card") {
+		if (wasCovered && !covered) {
 			x.jump(0);
 			y.jump(0);
-			rotate.jump(0);
 			opacity.jump(1);
 			scale.jump(restScale);
 		}
-	}, [covered, form, opacity, restScale, rotate, scale, x, y]);
+	}, [covered, opacity, restScale, scale, x, y]);
 }
 
-/**
- * Whether a press picks the Note up. A Sheet is handled by its bar, never
- * by its content: a Card is picked up from anywhere, a Sheet's body only
- * scrolls. A Cover's bar is its Heading.
- */
-function picksUp(
+/** Whether a pointer-down on a resting Deck Card starts a Deck gesture. */
+function canPickCard(
 	event: ReactPointerEvent<HTMLElement>,
-	{
-		form,
-		inactive,
-		linksDrag,
-	}: { form: Form; inactive: boolean; linksDrag: boolean },
+	inactive: boolean,
 ): boolean {
-	const target = event.target as HTMLElement;
-	/* a button is a click, except a link in a Cover's title while the
-	   links drag: that one is the Heading's to read past the slop */
-	if (
-		target.closest("button") &&
-		!(linksDrag && target.closest("[data-heading-title] button"))
-	)
-		return false;
 	if (inactive) return false;
-	/* a press on a scrollbar scrolls; it never picks the Note up (works in LTR and RTL) */
+	const target = event.target as HTMLElement;
+	if (target.closest("button")) return false;
+	/* A press on a scrollbar scrolls; it never picks the Card up (works in LTR and RTL). */
 	if (target.hasAttribute("data-scroller")) {
 		const rect = target.getBoundingClientRect();
 		if (rect.width > 0) {
 			const contentStart = rect.left + target.clientLeft;
 			const contentEnd = contentStart + target.clientWidth;
-			if (event.clientX < contentStart || event.clientX >= contentEnd)
+			if (event.clientX < contentStart || event.clientX >= contentEnd) {
 				return false;
+			}
 		} else {
 			const rtl = getComputedStyle(target).direction === "rtl";
 			const onScrollbar = rtl
@@ -363,159 +270,130 @@ function picksUp(
 			if (onScrollbar) return false;
 		}
 	}
-	return form === "card" || target.closest("[data-heading]") !== null;
+	return true;
+}
+
+function makeSubjectView<S>(
+	form: Form,
+	place: Place,
+	ground: boolean,
+	covered: boolean,
+	lit: string | null,
+	actions: SheetActions<S>,
+): SubjectView<S> {
+	return {
+		form,
+		place,
+		ground,
+		covered,
+		lit,
+		...actions,
+	};
 }
 
 /**
- * One Presentation in one of its forms (web ADR 0006 & ADR 0017):
- * - Deck Cards translate smoothly between slots via `useNoteBox` and emerge
- *   via `useDeckEnter`.
- * - Modal Covers enter and exit as decoupled Rising Sheets via
- *   `useCoverPresence`, preserving real browser borders, corners, and opaque
- *   paper surfaces on every frame.
+ * Ground Sheet presentation: static container-relative CSS on a plain
+ * `<article>` with zero MotionValues, zero FLIP hooks, and zero GPU compositing
+ * overhead (web ADR 0006, 0012).
  */
-export function PresentationView<S>({
+export function GroundPresentationView<S>({
 	renderer,
 	card,
-	form,
-	place,
-	depth = 0,
-	growsFromTop = false,
-	enterMeta = null,
-	onEntered,
-	tailReveal = null,
-	onTailRevealed,
 	placement,
-	z,
-	held,
-	lifted = false,
-	fate,
-	swiping = false,
-	pastCommit,
-	paneId,
 	sheetId,
-	ground,
-	covered = false,
+	covered,
 	lit,
-	register,
-	skipEnter = false,
-	initialScrollTop = 0,
+	actions,
+}: {
+	readonly renderer: SubjectRenderer<S>;
+	readonly card: Presentation<S>;
+	readonly placement: PlacementStyle;
+	readonly sheetId: string;
+	readonly covered: boolean;
+	readonly lit: string | null;
+	readonly actions: SheetActions<S>;
+}) {
+	const draw = useContentMotion({ form: "sheet" });
+	const subject = card.subject;
+	const view = makeSubjectView("sheet", "open", true, covered, lit, actions);
+
+	return (
+		<PresentationBox
+			as="article"
+			form="ground"
+			lift={0}
+			depth={0}
+			inert={covered || undefined}
+			aria-hidden={covered || undefined}
+			aria-label={`${renderer.label(subject)} ground`}
+			data-card-id={card.id}
+			data-form="ground"
+			data-sheet-id={sheetId}
+			style={{
+				...placement,
+				zIndex: sheetZ(0),
+			}}
+			className={`${covered ? "pointer-events-none" : "pointer-events-auto"} absolute outline-none`}
+		>
+			<PresentationContent
+				form="ground"
+				columnRem={renderer.columnRem(subject)}
+				heading={renderer.render(subject, view, "heading")}
+				body={renderer.render(subject, view, "body")}
+				chrome={{ back: null, clear: null, dock: null }}
+				grab={false}
+				keys={null}
+				draw={draw}
+			/>
+		</PresentationBox>
+	);
+}
+
+/**
+ * Modal Rising Sheet Cover presentation: static container-relative CSS +
+ * 3 GPU-only `useCoverPresence` MotionValues (`y`, `scale`, `opacity`), modal
+ * focus management, and scroll restoration across Cover stack transitions
+ * (web ADR 0006, 0017).
+ */
+export function CoverPresentationView<S>({
+	renderer,
+	card,
+	placement,
+	sheetId,
+	lit,
+	skipEnter,
+	initialScrollTop,
 	shouldExitInstantly,
 	registerExitFlush,
 	onExited,
-	back = null,
-	clear = null,
-	dock = null,
-	keys = [],
+	back,
+	clear,
+	dock,
 	actions,
-	onDown,
 }: {
-	renderer: SubjectRenderer<S>;
-	card: Presentation<S>;
-	form: Form;
-	place: Place;
-	/** Distance in slots from the open Card (`0` = open, `1..3+` = receding Tails). */
-	depth?: number;
-	/**
-	 * The open Card rests scaled from its top edge rather than its centre,
-	 * when no Card lies below it, so it leaves the Card Tail above it its
-	 * whole Heading row.
-	 */
-	growsFromTop?: boolean;
-	/** Anchor metadata for initial rigid-body emergence on a newly dealt Deck. */
-	enterMeta?: DeckAnchorMeta | null;
-	onEntered?: () => void;
-	/** Reveal metadata for a late `ReconcileDeck` tail card gliding out from behind the front Card. */
-	tailReveal?: TailRevealMeta | null;
-	onTailRevealed?: () => void;
-	/**
-	 * Where the Note sits: its Pane's placement for it at rest, or a
-	 * measured box while a gesture holds it.
-	 */
-	placement: PlacementStyle;
-	z: number;
-	held: boolean;
-	/** Lifted out of a Sheet or from nowhere (rather than picked off its Deck). */
-	lifted?: boolean;
-	/** In hand: what letting go now does to it. */
-	fate: Fate | null;
-	/** On a Deck being swiped: it moves with the Deck, whichever Card leads. */
-	swiping?: boolean;
-	/**
-	 * On a Deck a release now would sweep: swiped past the line, or its
-	 * Card carried into the dismiss zone.
-	 */
-	pastCommit: boolean;
-	paneId: string;
-	/** The Sheet this is, when it is one; a Deck can belong to it. */
-	sheetId: string | null;
-	/** A Ground fills its Pane and wears no Card chrome. */
-	ground: boolean;
-	/** A Sheet under another Sheet in the same Pane, or a Deck Card under a Cover. */
-	covered?: boolean;
-	/** The selection this Sheet's Deck was dealt for. */
-	lit: string | null;
-	register: (
-		id: string,
-		handle: NoteHandle | null,
-		expected?: NoteHandle,
-	) => void;
-	/** Mount a revealed/deep-linked Cover calmly settled on Frame 0 with no rise animation. */
-	skipEnter?: boolean;
-	/** Restored scroll offset for a previously buried Cover revealed via `GoBack`. */
-	initialScrollTop?: number;
-	/** Returns true when a departing Cover should remove synchronously (buried / Escape / LiftSheet). */
-	shouldExitInstantly?: () => boolean;
-	/** Registers a synchronous exit flush callback while a Cover is exiting. */
-	registerExitFlush?: (flush: (() => void) | null) => void;
-	/** Fires once a departing Cover finishes exiting its `<AnimatePresence>` layer. */
-	onExited?: () => void;
-	/** A Cover's ←, drawn in its Heading; a Ground's is on the Pane bar. */
-	back?: HeadingControl | null;
-	/** A Cover's ×, drawn in its Heading's inline-end gutter. */
-	clear?: HeadingControl | null;
-	/** Optional desktop Dock control to pin an open Cover into the Right Inspector. */
-	dock?: HeadingControl | null;
-	/** The keyboard's Lift and Expand for this Note. */
-	keys?: readonly (HeadingControl & { readonly text: string })[];
-	actions: SheetActions<S>;
-	onDown: (event: ReactPointerEvent<HTMLElement>) => void;
+	readonly renderer: SubjectRenderer<S>;
+	readonly card: Presentation<S>;
+	readonly placement: PlacementStyle;
+	readonly sheetId: string;
+	readonly lit: string | null;
+	readonly skipEnter: boolean;
+	readonly initialScrollTop: number;
+	readonly shouldExitInstantly?: () => boolean;
+	readonly registerExitFlush?: (flush: (() => void) | null) => void;
+	readonly onExited?: () => void;
+	readonly back: HeadingControl | null;
+	readonly clear: HeadingControl | null;
+	readonly dock: HeadingControl | null;
+	readonly actions: SheetActions<S>;
 }) {
-	const { transition, MORPH, OPEN_SCALE, NOTE_BORDER } = useDeckMotion();
 	const reduce = useDeckReducedMotion();
-	const design = useHeadingDesign();
 	const section = useRef<HTMLElement>(null);
-	const sheet = form === "sheet";
-	const shape = shapeOf(form, place, ground, back !== null);
-
-	const restScale = cardRestScale(form, place, depth, lifted, OPEN_SCALE);
-	const originY = cardOriginY(form, place, growsFromTop);
-	const {
-		handle,
-		insetInlineStart,
-		top,
-		width,
-		height,
-		x,
-		y,
-		shownX,
-		shownY,
-		rotate,
-		scale,
-		opacity,
-		setCancelEnter,
-	} = useNoteBox({
-		element: section,
-		place: placement,
-		preview: covered,
-		reduce,
-		MORPH,
-		restScale,
-		originY,
-	});
+	const y = useMotionValue(0);
+	const scale = useMotionValue(1);
+	const opacity = useMotionValue(1);
 
 	const { exiting } = useCoverPresence({
-		isCover: shape === "cover",
+		isCover: true,
 		reduce,
 		skipEnter,
 		y,
@@ -527,16 +405,150 @@ export function PresentationView<S>({
 	});
 
 	const instantExit = exiting && Boolean(shouldExitInstantly?.());
-	const inactive = covered || exiting;
-	const activeCover = shape === "cover" && !inactive;
-	const effectiveZ = resolveEffectiveZ(z, exiting, instantExit);
-	const activeCard = form === "card" && !covered;
+	const activeCover = !exiting;
+	const effectiveZ = exiting
+		? instantExit
+			? sheetZ(1)
+			: Z.deck + 10
+		: sheetZ(2);
+
+	useCoverFocus({
+		activeCover,
+		cardId: card.id,
+		exiting,
+		section,
+	});
+	useCoverScrollSync({
+		cardId: card.id,
+		initialScrollTop,
+		section,
+	});
+
+	const draw = useContentMotion({ form: "sheet" });
+	const subject = card.subject;
+	const view = makeSubjectView("sheet", "open", false, exiting, lit, actions);
+
+	return (
+		/* Isolate Cover's PresenceContext so only `useCoverPresence` drives
+		   unmount timing and descendant `<motion.*>` nodes never block exit. */
+		<PresenceContext.Provider value={null}>
+			<PresentationBox
+				as={motion.article}
+				form="cover"
+				lift={0}
+				depth={0}
+				ref={section}
+				tabIndex={activeCover ? -1 : undefined}
+				inert={exiting || undefined}
+				aria-hidden={exiting || undefined}
+				aria-label={`${renderer.label(subject)} sheet`}
+				data-card-id={card.id}
+				data-form="sheet"
+				data-exiting={exiting ? "true" : undefined}
+				data-sheet-id={sheetId}
+				style={{
+					...placement,
+					y,
+					scale,
+					opacity,
+					zIndex: effectiveZ,
+					...(instantExit ? { visibility: "hidden" as const } : {}),
+				}}
+				className={`${exiting ? "pointer-events-none" : "pointer-events-auto"} absolute outline-none transition-[box-shadow,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]`}
+			>
+				<PresentationContent
+					form="cover"
+					columnRem={renderer.columnRem(subject)}
+					heading={renderer.render(subject, view, "heading")}
+					body={renderer.render(subject, view, "body")}
+					chrome={{ back, clear, dock }}
+					grab={false}
+					keys={null}
+					scrollResetKey={card.id}
+					draw={draw}
+				/>
+			</PresentationBox>
+		</PresenceContext.Provider>
+	);
+}
+
+/**
+ * Resting Deck Card presentation: container-relative CSS slot placement,
+ * GPU-only FLIP slot translation (`useCardSlotMotion`), rigid-body deal
+ * emergence (`useDeckEnter`), ADR 0016 fold-to-close / expand-upward swipe
+ * handles, and direct keyboard handles (`Open`, `Front`, `Close`).
+ */
+export function CardPresentationView<S>({
+	renderer,
+	card,
+	place,
+	depth,
+	growsFromTop,
+	enterMeta,
+	onEntered,
+	tailReveal,
+	onTailRevealed,
+	placement,
+	z,
+	swiping,
+	dismissArmed,
+	expandArmed,
+	covered,
+	register,
+	keys,
+	actions,
+	onDown,
+}: {
+	readonly renderer: SubjectRenderer<S>;
+	readonly card: Presentation<S>;
+	readonly place: Place;
+	readonly depth: number;
+	readonly growsFromTop: boolean;
+	readonly enterMeta: DeckAnchorMeta | null;
+	readonly onEntered: () => void;
+	readonly tailReveal: TailRevealMeta | null;
+	readonly onTailRevealed: () => void;
+	readonly placement: PlacementStyle;
+	readonly z: number;
+	readonly swiping: boolean;
+	readonly dismissArmed: boolean;
+	readonly expandArmed: boolean;
+	readonly covered: boolean;
+	readonly register: (
+		id: string,
+		handle: NoteHandle | null,
+		expected?: NoteHandle,
+	) => void;
+	readonly keys: readonly KeyHandleControl[];
+	readonly actions: SheetActions<S>;
+	readonly onDown: (event: ReactPointerEvent<HTMLElement>) => void;
+}) {
+	const { transition, MORPH, OPEN_SCALE, NOTE_BORDER } = useDeckMotion();
+	const reduce = useDeckReducedMotion();
+	const section = useRef<HTMLElement>(null);
+	const shape = cardForm(place);
+	const restScale = tailScaleForDepth(
+		place === "open" ? 0 : depth,
+		OPEN_SCALE,
+	);
+	const originY = cardOriginY(place, growsFromTop);
+
+	const { handle, x, y, shownX, shownY, scale, opacity, setCancelEnter } =
+		useCardSlotMotion({
+			element: section,
+			place: placement,
+			covered,
+			reduce,
+			MORPH,
+			restScale,
+			originY,
+		});
 
 	const cancelEnter = useDeckEnter({
 		element: section,
-		enterMeta: activeCard ? enterMeta : null,
-		tailReveal: activeCard ? tailReveal : null,
-		held,
+		enterMeta: covered ? null : enterMeta,
+		tailReveal: covered ? null : tailReveal,
+		swiping,
 		reduce,
 		restScale,
 		originY,
@@ -550,138 +562,77 @@ export function PresentationView<S>({
 
 	useCardUncoverReset({
 		covered,
-		form,
 		restScale,
 		x,
 		y,
-		rotate,
 		opacity,
 		scale,
 	});
 
-	/* Register synchronously before paint so `useLift`'s `useEffect` sees live
-	   handles immediately, and never register covered Deck Cards or exiting Covers. */
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- registers this Presentation's imperative NoteHandle with the Compass gesture registry
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- registers this Deck Card's imperative NoteHandle with the gesture registry
 	useLayoutEffect(() => {
-		if (inactive) return;
+		if (covered) return;
 		const own = handle.current;
 		register(card.id, own);
 		return () => {
 			register(card.id, null, own);
 		};
-	}, [card.id, handle, inactive, register]);
+	}, [card.id, covered, handle, register]);
 
 	function down(event: ReactPointerEvent<HTMLElement>) {
-		if (picksUp(event, { form, inactive, linksDrag: design.linksDrag }))
-			onDown(event);
+		if (canPickCard(event, covered)) onDown(event);
 	}
-	useCoverFocus({
-		activeCover,
-		cardId: card.id,
-		covered,
-		exiting,
-		section,
-	});
-	useCoverScrollSync({
-		isCover: shape === "cover",
-		cardId: card.id,
-		initialScrollTop,
-		section,
-	});
 
-	const draw = useContentMotion({
-		section,
-		form,
-		below: place === "below" && form !== "sheet",
-		held,
-	});
-	/* a Cover's Heading is its lift handle, unless another Sheet covers it */
-	const grabs = shape === "cover" && !inactive;
-	/* Solid semantic border cue: red when dismissing/leaving, blue when
-	   expanding, resting border otherwise. Stationery stays 100% opaque. */
-	const borderColor = resolveBorderColor(
+	const draw = useContentMotion({ form: "card" });
+	const borderColor = resolveCardBorder(
 		shape,
 		depth,
-		pastCommit || fate === "leave",
-		fate === "open",
+		dismissArmed,
+		expandArmed,
 	);
-	const boxStyle = ground
-		? {
-				insetInlineStart,
-				top,
-				width,
-				height,
-				zIndex: effectiveZ,
-			}
-		: {
-				insetInlineStart,
-				top,
-				width,
-				height,
+	const subject = card.subject;
+	const view = makeSubjectView("card", place, false, covered, null, actions);
+
+	return (
+		<PresentationBox
+			as={motion.article}
+			form={shape}
+			lift={swiping ? 1 : 0}
+			depth={depth}
+			ref={section}
+			inert={covered || undefined}
+			aria-hidden={covered || undefined}
+			aria-label={`${renderer.label(subject)} card`}
+			data-card-id={card.id}
+			data-form={covered ? "covered-card" : "card"}
+			data-place={place}
+			data-swiping={swiping || undefined}
+			data-past={dismissArmed}
+			initial={false}
+			animate={{ borderColor }}
+			transition={transition(NOTE_BORDER)}
+			style={{
+				...placement,
 				x: shownX,
 				y: shownY,
-				rotate,
 				scale,
 				originY,
 				opacity,
-				zIndex: effectiveZ,
-				...(instantExit ? { visibility: "hidden" as const } : {}),
-			};
-	const subject = card.subject;
-	const view = (as: Form): SubjectView<S> => ({
-		form: as,
-		place,
-		ground,
-		covered: inactive,
-		lit,
-		...actions,
-	});
-
-	return (
-		/* Isolate Cover's PresenceContext so only `useCoverPresence` drives
-		   unmount timing and descendant `<motion.*>` nodes never block exit. */
-		<PresenceContext.Provider value={null}>
-			<PresentationBox
-				as={motion.article}
+				zIndex: z,
+			}}
+			onPointerDown={down}
+			className={`${covered ? "pointer-events-none" : "pointer-events-auto"} absolute outline-none transition-[box-shadow,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]`}
+		>
+			<PresentationContent
 				form={shape}
-				lift={held ? 1 : 0}
-				depth={depth}
-				ref={section}
-				tabIndex={activeCover ? -1 : undefined}
-				inert={inactive || undefined}
-				aria-hidden={inactive || undefined}
-				aria-label={`${renderer.label(subject)} ${resolveAriaSuffix(ground, sheet)}`}
-				data-card-id={card.id}
-				data-form={resolveDataForm(ground, form, covered)}
-				data-exiting={exiting ? "true" : undefined}
-				data-place={sheet ? undefined : place}
-				{...gestureData({ held, swiping, fate, pastCommit })}
-				data-pane={paneId}
-				data-sheet-id={sheetId ?? undefined}
-				/* The border is the arm state. Grounds keep a flat static box with
-				   no resting transform or border animation so full-viewport scroll
-				   layers avoid unnecessary GPU compositing surfaces. */
-				initial={false}
-				animate={ground ? undefined : { borderColor }}
-				transition={ground ? undefined : transition(NOTE_BORDER)}
-				style={boxStyle}
-				onPointerDown={down}
-				/* the shadow and surface plane follow form and lift as state: they
-				   are no part of a move, so they ride a short ease-out */
-				className={`${inactive ? "pointer-events-none" : "pointer-events-auto"} absolute outline-none transition-[box-shadow,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]`}
-			>
-				<PresentationContent
-					form={shape}
-					columnRem={renderer.columnRem(subject)}
-					heading={renderer.render(subject, view(form), "heading")}
-					body={renderer.render(subject, view(form), "body")}
-					chrome={{ back, clear, dock }}
-					grab={grabs}
-					keys={keys.length ? <KeyHandles controls={keys} /> : null}
-					scrollResetKey={shape === "cover" ? card.id : undefined}
-					draw={draw}
-				/>
-			</PresentationBox>
-		</PresenceContext.Provider>
+				columnRem={renderer.columnRem(subject)}
+				heading={renderer.render(subject, view, "heading")}
+				body={renderer.render(subject, view, "body")}
+				chrome={{ back: null, clear: null, dock: null }}
+				grab={false}
+				keys={keys.length ? <KeyHandles controls={keys} /> : null}
+				draw={draw}
+			/>
+		</PresentationBox>
 	);
 }

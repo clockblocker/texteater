@@ -21,11 +21,11 @@ import {
 	travelOf,
 } from "./deck-fold";
 import {
+	type DeckDrag,
 	type DeckLayerHandle,
-	type Drag,
 	inlineSign,
 	type NoteHandle,
-} from "./gesture";
+} from "./deck-gesture";
 import type { NoteMoves } from "./note-moves";
 
 /**
@@ -50,9 +50,9 @@ export function useDeckSwipe<S>({
 	readonly direction: WritingDirection;
 	readonly sweeps: boolean;
 	/** Every other resting Card on `d`'s Deck. */
-	readonly followersOf: (d: Drag<S>) => readonly NoteHandle[];
+	readonly followersOf: (d: DeckDrag<S>) => readonly NoteHandle[];
 	/** The Deck id and single composited `<DeckFadeLayer>` for `d`, if any. */
-	readonly deckLayerOf: (d: Drag<S>) => {
+	readonly deckLayerOf: (d: DeckDrag<S>) => {
 		readonly deckId: string | null;
 		readonly layer: DeckLayerHandle | null;
 	};
@@ -137,7 +137,7 @@ export function useDeckSwipe<S>({
 	}
 
 	/** Binds `d.card` and its sibling Cards into a fresh single-pull Deck fold. */
-	function startSwipe(d: Drag<S>, axis: SwipeAxis) {
+	function startSwipe(d: DeckDrag<S>, axis: SwipeAxis) {
 		scatterActive();
 		pullRef.current.jump(0);
 		if (reduce) return;
@@ -182,7 +182,7 @@ export function useDeckSwipe<S>({
 
 	/** Computes live `pull` along `axis`, updates the fold binding, and returns current verdict. */
 	function updateSwipe(
-		d: Drag<S>,
+		d: DeckDrag<S>,
 		axis: SwipeAxis,
 		moveX: number,
 		moveY: number,
@@ -225,7 +225,7 @@ export function useDeckSwipe<S>({
 	 * calmly (`≤ 40 px` exponential decay) while the single layer fades (`220 ms`).
 	 */
 	function commitDismiss(
-		d: Drag<S>,
+		d: DeckDrag<S>,
 		axis: SwipeAxis,
 		speedPxS: number,
 	): Promise<unknown> {
@@ -271,7 +271,7 @@ export function useDeckSwipe<S>({
 	 * `DRAG_SPRING` so lead, followers, and layer opacity return in lockstep
 	 * and stay catchable mid-flight.
 	 */
-	function putBack(d: Drag<S>, releaseVelocityPxS = 0) {
+	function putBack(d: DeckDrag<S>, releaseVelocityPxS = 0) {
 		stopPutBack();
 		const bound = bindingRef.current;
 		if (reduce || !bound) {

@@ -3,7 +3,6 @@ import { describe, expect, test } from "bun:test";
 import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import {
 	createWorkspace,
-	findPane,
 	sheetZ,
 	type WorkspaceCommand,
 	type WorkspaceState,
@@ -82,12 +81,10 @@ function createHost({
 		const initial = workspaceReducer(
 			workspaceReducer(createWorkspace<TestSubject>(), {
 				type: "StepUp",
-				paneId: "pane-1",
 				to: { kind: "MenuItem", item: "library" },
 			}),
 			{
 				type: "StepUp",
-				paneId: "pane-1",
 				to: {
 					kind: "Sheet",
 					subject: { id: "ground-scroll", label: "Reader" },
@@ -193,7 +190,6 @@ describe("Compass bounded Cover mounting, peer replacement, and compositor hygie
 		/* Push Cover #1 and scroll it down to 240px before burying it under 11 more Covers. */
 		host.dispatch({
 			type: "FollowLink",
-			paneId: "pane-1",
 			subject: { id: "cover-1", label: "Produkte" },
 		});
 		const cover1 = container.querySelector<HTMLElement>(
@@ -220,13 +216,11 @@ describe("Compass bounded Cover mounting, peer replacement, and compositor hygie
 		for (let i = 2; i <= 12; i += 1) {
 			host.dispatch({
 				type: "FollowLink",
-				paneId: "pane-1",
 				subject: { id: `cover-${i}`, label: `Cover ${i}` },
 			});
 		}
 
-		const pane = findPane(host.getState().layout, "pane-1");
-		expect(pane?.covers).toHaveLength(12);
+		expect(host.getState().covers).toHaveLength(12);
 
 		/* Only Cover #12 exists in the DOM; buried Covers #1..#11 are completely unmounted. */
 		const mountedCovers = container.querySelectorAll<HTMLElement>(
@@ -250,7 +244,7 @@ describe("Compass bounded Cover mounting, peer replacement, and compositor hygie
 		expect(Number(mountedCovers[0]?.style.zIndex)).toBeLessThan(Z.deck);
 
 		/* GoBack from Cover #12 → #11: departing Cover #12 glides out above settled #11. */
-		const topCover12Id = pane?.covers.at(-1)?.id ?? "";
+		const topCover12Id = host.getState().covers.at(-1)?.id ?? "";
 		host.dispatch({ type: "GoBack", sheetId: topCover12Id });
 
 		const active11 = container.querySelector<HTMLElement>(
@@ -269,7 +263,6 @@ describe("Compass bounded Cover mounting, peer replacement, and compositor hygie
 		/* Rapidly pushing Cover #13 while #12 is mid-exit flushes #12 synchronously (zero z-fighting!). */
 		host.dispatch({
 			type: "FollowLink",
-			paneId: "pane-1",
 			subject: { id: "cover-13", label: "Cover 13" },
 		});
 		expect(
@@ -315,12 +308,10 @@ describe("Compass bounded Cover mounting, peer replacement, and compositor hygie
 
 		host.dispatch({
 			type: "FollowLink",
-			paneId: "pane-1",
 			subject: { id: "produkte", label: "Produkte" },
 		});
 		host.dispatch({
 			type: "FollowLink",
-			paneId: "pane-1",
 			subject: { id: "de/case-acc", label: "Accusative", kind: "guide" },
 		});
 
@@ -356,8 +347,7 @@ describe("Compass bounded Cover mounting, peer replacement, and compositor hygie
 			if (!switchBtn) throw new Error(`Missing peer button on ${label}`);
 			fireEvent.click(switchBtn);
 
-			const pane = findPane(host.getState().layout, "pane-1");
-			expect(pane?.covers).toHaveLength(2);
+			expect(host.getState().covers).toHaveLength(2);
 			const activeCovers = container.querySelectorAll<HTMLElement>(
 				'[data-presentation="cover"]',
 			);
@@ -464,37 +454,29 @@ describe("Compass bounded Cover mounting, peer replacement, and compositor hygie
 
 			host.dispatch({
 				type: "FollowLink",
-				paneId: "pane-1",
 				subject: { id: "a", label: "Cover A" },
 			});
 			host.dispatch({
 				type: "FollowLink",
-				paneId: "pane-1",
 				subject: { id: "b", label: "Cover B" },
 			});
 			host.dispatch({
 				type: "ReplaceTopCover",
-				paneId: "pane-1",
 				subject: { id: "b2", label: "Cover B2" },
 			});
 			host.dispatch({
 				type: "ReplaceTopCover",
-				paneId: "pane-1",
 				subject: { id: "b3", label: "Cover B3" },
 			});
-			const b3SheetId =
-				findPane(host.getState().layout, "pane-1")?.covers.at(-1)?.id ??
-				"";
+			const b3SheetId = host.getState().covers.at(-1)?.id ?? "";
 			host.dispatch({ type: "GoBack", sheetId: b3SheetId });
 			host.dispatch({
 				type: "FollowLink",
-				paneId: "pane-1",
 				subject: { id: "c", label: "Cover C" },
 			});
-			host.dispatch({ type: "ClearCovers", paneId: "pane-1" });
+			host.dispatch({ type: "ClearCovers" });
 			host.dispatch({
 				type: "FollowLink",
-				paneId: "pane-1",
 				subject: { id: "final", label: "Final Cover" },
 			});
 

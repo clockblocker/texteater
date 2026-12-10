@@ -4,7 +4,7 @@ import {
 	animate,
 	type MotionValue,
 } from "motion/react";
-import { type RefObject, useRef } from "react";
+import { type RefObject, useEffect, useRef } from "react";
 import {
 	boundedReturnVelocity,
 	driftSpringFor,
@@ -16,9 +16,8 @@ import type { BoundFollower, SwipeAxis } from "./deck-fold";
 import {
 	type DeckLayerHandle,
 	inlineSign,
-	type MorphVelocity,
 	type NoteHandle,
-} from "./gesture";
+} from "./deck-gesture";
 import type { DeckAnchorMeta } from "./use-deck-anchors";
 import type { SweepMode } from "./use-workspace-commands";
 
@@ -125,7 +124,6 @@ export function useNoteMoves() {
 		transition,
 		SPRING,
 		DRAG_SPRING,
-		FLY_FADE,
 		DECK_DISMISS,
 		DECK_DISMISS_SCALE,
 		DECK_DISMISS_OFFSET_PX,
@@ -169,7 +167,6 @@ export function useNoteMoves() {
 			h.setPointerBlocked?.(false);
 			h.x.jump(0);
 			h.y.jump(0);
-			h.rotate.jump(0);
 			h.opacity.jump(1);
 			const restScale = h.restScale?.();
 			if (restScale !== undefined) h.scale?.jump(restScale);
@@ -179,7 +176,7 @@ export function useNoteMoves() {
 			return h.box();
 		},
 		/**
-		 * Committed Deck fold close (resurrected from D · Swipe actions):
+		 * Committed Deck fold close (web ADR 0016):
 		 * the folded Deck carries on at the hand's speed and slows to a calm
 		 * stop within `DECK_SWIPE_DRIFT_PX` (40 px) on a critically damped
 		 * exponential decay while the single composited `deckLayer` fades
@@ -213,7 +210,6 @@ export function useNoteMoves() {
 			for (const h of all) {
 				h.cancelEnter?.();
 				h.setPointerBlocked?.(true);
-				h.rotate.jump(0);
 			}
 			const fadeSpec = transition(
 				reduce ? DECK_REDUCED : DECK_SWIPE_EXIT_FADE,
@@ -221,11 +217,13 @@ export function useNoteMoves() {
 			const fade = deckLayer
 				? (() => {
 						deckLayer.setFading(true);
-						return Promise.resolve(
-							animate(deckLayer.opacity, 0, fadeSpec),
-						);
+						return animate(deckLayer.opacity, 0, fadeSpec).finished;
 					})()
-				: Promise.all(all.map((h) => animate(h.opacity, 0, fadeSpec)));
+				: Promise.all(
+						all.map(
+							(h) => animate(h.opacity, 0, fadeSpec).finished,
+						),
+					);
 
 			if (reduce) return fade;
 
@@ -250,7 +248,7 @@ export function useNoteMoves() {
 				for (const control of controls) control.stop();
 			});
 		},
-		/** Calm single-layer fade-out for a non-swipe Deck sweep (e.g. keyboard Lift drop). */
+		/** Calm single-layer fade-out for a non-swipe Deck sweep. */
 		fadeDeck(
 			cards: readonly NoteHandle[],
 			deckLayer: DeckLayerHandle | null,
@@ -258,21 +256,20 @@ export function useNoteMoves() {
 			for (const h of cards) {
 				h.cancelEnter?.();
 				h.setPointerBlocked?.(true);
-				h.rotate.jump(0);
 			}
 			const fadeSpec = transition(
 				reduce ? DECK_REDUCED : DECK_SWIPE_EXIT_FADE,
 			);
 			if (deckLayer) {
 				deckLayer.setFading(true);
-				return Promise.resolve(animate(deckLayer.opacity, 0, fadeSpec));
+				return animate(deckLayer.opacity, 0, fadeSpec).finished;
 			}
 			return Promise.all(
-				cards.map((h) => animate(h.opacity, 0, fadeSpec)),
+				cards.map((h) => animate(h.opacity, 0, fadeSpec).finished),
 			);
 		},
 		/**
-		 * Quiet asymmetric click-away dismiss (`90ms EASE_OUT`, `0°` tilt):
+		 * Quiet asymmetric click-away dismiss (`90ms EASE_OUT`):
 		 * blocks pointer events on Frame 0 so the reader can tap the next word
 		 * with zero latency, retracts Cards toward the anchor (`±4px`, `0.975`),
 		 * and fades the single composited `deckLayer` with zero bleed-through.
@@ -287,7 +284,6 @@ export function useNoteMoves() {
 			for (const h of cards) {
 				h.cancelEnter?.();
 				h.setPointerBlocked?.(true);
-				h.rotate.jump(0);
 			}
 			if (deckLayer) {
 				deckLayer.setFading(true);
@@ -321,7 +317,7 @@ export function useNoteMoves() {
 				}
 			}
 			return {
-				done: Promise.all(controls),
+				done: Promise.all(controls.map((control) => control.finished)),
 				stop: () => {
 					for (const control of controls) control.stop();
 					if (deckLayer) {
@@ -334,43 +330,6 @@ export function useNoteMoves() {
 				},
 			};
 		},
-		/** A single loose Card or unbacked Cover dropped over void fades in place. */
-		fade(h: NoteHandle): Promise<unknown> {
-			h.setPointerBlocked?.(true);
-			return Promise.resolve(
-				animate(
-					h.opacity,
-					0,
-					transition(reduce ? DECK_REDUCED : FLY_FADE),
-				),
-			);
-		},
-		/**
-		 * The Note stays exactly where the hand left it and grows from
-		 * there: its drag offset is folded into its box, carrying any fresh
-		 * release velocity so the next box it is given morphs seamlessly
-		 * from the hand.
-		 */
-		foldOffset(h: NoteHandle, velocity?: MorphVelocity) {
-			const at = h.box();
-			h.morphFrom(
-				{
-					...at,
-					left: at.left + h.x.get(),
-					top: at.top + h.y.get(),
-				},
-				velocity,
-			);
-			/* jump, not set: a set would hand the spring the drag's velocity */
-			h.x.jump(0);
-			h.y.jump(0);
-			h.rotate.jump(0);
-			if (h.opacity.get() < 1) h.opacity.jump(1);
-		},
-		/** The box jumps to `box`: a Sheet lifted by its bar emerges from the bar. */
-		jumpTo(h: NoteHandle, box: Box) {
-			h.morphFrom(box);
-		},
 	};
 }
 
@@ -380,28 +339,71 @@ export type NoteMoves = ReturnType<typeof useNoteMoves>;
  * Coordinates the three Deck sweep exit modes:
  * - `"quiet"` (click-away): asymmetric 90ms composited retract with Frame-0
  *   `pointer-events: none`, cancelable immediately on the next word click.
- * - `"throw"` (swipe/flick): upright velocity-carrying `flightDeck()` under settle.
- * - custom `run` (pre-started throw from `useRelease`): awaits `run` under settle.
+ * - `"throw"` (swipe/flick): single-layer fade / pre-started drift under a
+ *   bounded safety ceiling (`SETTLE_TIMEOUT_MS`) so a stalled animation never
+ *   leaves a Deck stuck on screen.
  */
 export function useSweepRunner<S>({
 	handles,
 	deckLayers,
 	moves,
 	metaFor,
-	settle,
 }: {
 	readonly handles: RefObject<Map<string, NoteHandle>>;
 	readonly deckLayers: RefObject<Map<string, DeckLayerHandle>>;
 	readonly moves: NoteMoves;
 	readonly metaFor: (deckId: string) => DeckAnchorMeta | null;
-	readonly settle: (run: () => Promise<unknown>, end: () => void) => void;
 }) {
+	const { SETTLE_TIMEOUT_MS } = useDeckMotion();
 	const quietCancelRef = useRef<(() => void) | null>(null);
+	const settleGenRef = useRef(0);
+	const settleTimerRef = useRef<number | undefined>(undefined);
+
+	function cancelSettle() {
+		settleGenRef.current += 1;
+		if (settleTimerRef.current !== undefined) {
+			window.clearTimeout(settleTimerRef.current);
+			settleTimerRef.current = undefined;
+		}
+	}
+
+	function settle(run: () => Promise<unknown>, end: () => void) {
+		cancelSettle();
+		const gen = settleGenRef.current;
+		let done = false;
+		const finish = () => {
+			if (done || settleGenRef.current !== gen) return;
+			done = true;
+			if (settleTimerRef.current !== undefined) {
+				window.clearTimeout(settleTimerRef.current);
+				settleTimerRef.current = undefined;
+			}
+			end();
+		};
+		if (typeof window !== "undefined") {
+			settleTimerRef.current = window.setTimeout(
+				finish,
+				SETTLE_TIMEOUT_MS,
+			);
+		}
+		void run().then(finish, finish);
+	}
 
 	function cancelQuietSweep() {
 		quietCancelRef.current?.();
 		quietCancelRef.current = null;
+		cancelSettle();
 	}
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- cancels active quiet/settle exit timers on unmount
+	useEffect(
+		() => () => {
+			quietCancelRef.current?.();
+			quietCancelRef.current = null;
+			cancelSettle();
+		},
+		[],
+	);
 
 	function sweepAway(
 		deckId: string,

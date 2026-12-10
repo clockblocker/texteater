@@ -12,8 +12,8 @@ import { StrictMode, useCallback, useRef, useState } from "react";
 import { Compass } from "../src/workspace/compass/compass";
 import { useContentMotion } from "../src/workspace/compass/content-motion";
 import type { SubjectRenderer } from "../src/workspace/compass/subject";
+import { useCardSlotMotion } from "../src/workspace/compass/use-card-slot-motion";
 import type { CompassWorkspace } from "../src/workspace/compass/use-compass-workspace";
-import { useNoteBox } from "../src/workspace/compass/use-note-box";
 
 type TestSubject = {
 	readonly id: string;
@@ -65,12 +65,10 @@ function TestCompassHost() {
 	const initial = workspaceReducer(
 		workspaceReducer(createWorkspace<TestSubject>(), {
 			type: "StepUp",
-			paneId: "pane-1",
 			to: { kind: "MenuItem", item: "library" },
 		}),
 		{
 			type: "StepUp",
-			paneId: "pane-1",
 			to: { kind: "Sheet", subject: { id: "ground-1", label: "Reader" } },
 		},
 	);
@@ -108,50 +106,45 @@ function TestCompassHost() {
 }
 
 describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
-	test("Cover-to-Card collapse updates width, height, and --note-morph across sibling reorder in StrictMode", async () => {
-		const COVER_PLACE: PlacementStyle = {
+	test("useCardSlotMotion snaps reduced-motion slot changes and useContentMotion keeps form synced across sibling reorder in StrictMode", async () => {
+		const SLOT_OPEN: PlacementStyle = {
 			insetInlineStart: "216px",
-			top: "12px",
-			width: "896px",
-			height: "788px",
+			top: "120px",
+			width: "416px",
+			height: "384px",
 		};
-		const CARD_PLACE: PlacementStyle = {
-			insetInlineStart: "456px",
-			top: "288px",
+		const SLOT_TAIL: PlacementStyle = {
+			insetInlineStart: "216px",
+			top: "64px",
 			width: "416px",
 			height: "384px",
 		};
 		const probe: {
-			box: { width: () => string; height: () => string } | null;
+			scale: (() => number) | null;
 			surfaceStyle: Record<string, unknown> | null;
 			toggle: (() => void) | null;
 		} = {
-			box: null,
+			scale: null,
 			surfaceStyle: null,
 			toggle: null,
 		};
 
-		function NoteItem({ asCover }: { asCover: boolean }) {
+		function NoteItem({ asOpen }: { readonly asOpen: boolean }) {
 			const ref = useRef<HTMLDivElement | null>(null);
-			const place = asCover ? COVER_PLACE : CARD_PLACE;
-			const box = useNoteBox({
+			const place = asOpen ? SLOT_OPEN : SLOT_TAIL;
+			const slot = useCardSlotMotion({
 				element: ref,
 				place,
-				preview: false,
+				covered: false,
 				reduce: true,
 				MORPH: { duration: 0, ease: "linear" },
-				restScale: asCover ? 1 : 1.05,
+				restScale: asOpen ? 1 : 0.97,
+				originY: asOpen ? 0.5 : 0,
 			});
 			const content = useContentMotion({
-				section: ref,
-				form: asCover ? "sheet" : "card",
-				below: false,
-				held: false,
+				form: asOpen ? "sheet" : "card",
 			});
-			probe.box = {
-				width: () => box.width.get(),
-				height: () => box.height.get(),
-			};
+			probe.scale = () => slot.scale.get();
 			const surface = content.surface?.(
 				{
 					className: "",
@@ -159,11 +152,11 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 					style: {},
 				},
 				{
-					form: asCover ? "cover" : "card",
-					mode: asCover ? "sheet" : "card",
-					sheet: asCover,
-					target: asCover ? 1 : 0,
-					progress: asCover ? 1 : 0,
+					form: asOpen ? "cover" : "card",
+					mode: asOpen ? "sheet" : "card",
+					sheet: asOpen,
+					target: asOpen ? 1 : 0,
+					progress: asOpen ? 1 : 0,
 				},
 			);
 			probe.surfaceStyle =
@@ -173,18 +166,17 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 		}
 
 		function ReorderHost() {
-			const [asCover, setAsCover] = useState(true);
-			probe.toggle = () => setAsCover((value) => !value);
-			/* Mirrors Compass moving the Note between Sheet order and Deck order. */
-			return asCover ? (
+			const [asOpen, setAsOpen] = useState(true);
+			probe.toggle = () => setAsOpen((value) => !value);
+			return asOpen ? (
 				<div>
-					<NoteItem key="note-1" asCover={true} />
+					<NoteItem key="note-1" asOpen={true} />
 					<div key="sibling" />
 				</div>
 			) : (
 				<div>
 					<div key="sibling" />
-					<NoteItem key="note-1" asCover={false} />
+					<NoteItem key="note-1" asOpen={false} />
 				</div>
 			);
 		}
@@ -195,26 +187,22 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 			</StrictMode>,
 		);
 
-		expect(probe.box?.width()).toBe("896px");
-		expect(probe.box?.height()).toBe("788px");
+		expect(probe.scale?.()).toBe(1);
 
 		act(() => {
 			probe.toggle?.();
 		});
 
-		/* Reduced-motion box dimensions snap synchronously despite StrictMode + reorder. */
-		expect(probe.box?.width()).toBe("416px");
-		expect(probe.box?.height()).toBe("384px");
-		await act(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 450));
+		expect(probe.scale?.()).toBe(0.97);
+		await waitFor(() => {
+			const morphValue = probe.surfaceStyle?.["--note-morph"] as
+				| { get: () => number }
+				| undefined;
+			expect(morphValue?.get()).toBeCloseTo(0, 2);
 		});
-		const morphValue = probe.surfaceStyle?.["--note-morph"] as
-			| { get: () => number }
-			| undefined;
-		expect(morphValue?.get()).toBeCloseTo(0, 2);
 	});
 
-	test("Card → Cover expand and collapse use a decoupled Rising Sheet with intact Deck handoff", async () => {
+	test("Card → Cover expand, collapse, Escape, and keyboard Close work cleanly with intact Deck handoff", async () => {
 		const view = render(<TestCompassHost />);
 		const dealButton = view.container.querySelector<HTMLButtonElement>(
 			'[data-trigger-deck="ground-1"]',
@@ -299,35 +287,14 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 		expect(deckLayer.dataset.covered).toBeUndefined();
 		expect(deckLayer.querySelectorAll('[data-form="card"]').length).toBe(1);
 
-		// Re-expand and keyboard-Lift the Cover: 0ms Cover exit and Deck Card enters held state.
-		const expandForLift = view.container.querySelector<HTMLButtonElement>(
-			'[data-form="card"] [data-key-handle="open"]',
+		// Keyboard Close handle sweeps the Deck instantaneously.
+		const closeHandle = view.container.querySelector<HTMLButtonElement>(
+			'[data-form="card"] [data-key-handle="close"]',
 		);
-		if (!expandForLift)
-			throw new Error("Expected Open handle before lift.");
-		fireEvent.click(expandForLift);
-		const liftButton = view.container.querySelector<HTMLButtonElement>(
-			'[data-presentation="cover"] [data-key-handle="lift"]',
-		);
-		if (!liftButton) throw new Error("Expected Cover Lift handle.");
-		fireEvent.click(liftButton);
-
+		if (!closeHandle) throw new Error("Expected Close handle on Card.");
+		fireEvent.click(closeHandle);
 		expect(
-			view.container.querySelectorAll('[data-presentation="cover"]')
-				.length,
-		).toBe(0);
-		expect(
-			view.container.querySelectorAll(
-				'[data-form="card"][data-held="true"]',
-			).length,
-		).toBe(1);
-
-		// Cancel keyboard Lift via Escape.
-		fireEvent.keyDown(window, { key: "Escape" });
-		expect(
-			view.container.querySelectorAll(
-				'[data-form="card"][data-held="true"]',
-			).length,
+			view.container.querySelectorAll('[data-form="card"]').length,
 		).toBe(0);
 	});
 
@@ -340,12 +307,10 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 			const initial = workspaceReducer(
 				workspaceReducer(createWorkspace<TestSubject>(), {
 					type: "StepUp",
-					paneId: "pane-1",
 					to: { kind: "MenuItem", item: "library" },
 				}),
 				{
 					type: "StepUp",
-					paneId: "pane-1",
 					to: {
 						kind: "Sheet",
 						subject: { id: "ground-1", label: "Reader" },
@@ -371,11 +336,7 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 			}, []);
 
 			controls.reconcile = () => {
-				const pane =
-					stateRef.current.layout.kind === "Pane"
-						? stateRef.current.layout
-						: null;
-				const deckId = pane?.line.at(-1)?.deck?.id;
+				const deckId = stateRef.current.line.at(-1)?.deck?.id;
 				if (!deckId) return;
 				dispatch({
 					type: "ReconcileDeck",

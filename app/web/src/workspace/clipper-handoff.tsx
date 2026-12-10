@@ -27,7 +27,7 @@ import {
 import { isValidYoutubeVideoId } from "../../shared/youtube";
 import { LIBRARY } from "./application-menu";
 import { compassWorkspaceOf } from "./compass/use-compass-workspace";
-import { addressedPane, isSameSheet } from "./workspace-address";
+import { isSameSheet } from "./workspace-address";
 import { applicationWorkspaceAtom } from "./workspace-atoms";
 import {
 	type WorkspaceSubject,
@@ -254,8 +254,8 @@ function postClipperReply(message: Record<string, unknown>): void {
 }
 
 /**
- * Navigates the active Rooted Pane's Ground to the newly imported Scroll or
- * video-book Section Codex, clearing any Covers above it.
+ * Navigates the workspace Ground to the newly imported Scroll or video-book
+ * Section Codex, clearing any Covers above it.
  */
 function openClippedTarget(
 	registry: AtomRegistry.AtomRegistry,
@@ -273,15 +273,8 @@ function openClippedTarget(
 	cancelGesture?: () => void,
 ): void {
 	const workspace = compassWorkspaceOf(registry, applicationWorkspaceAtom);
+	cancelGesture?.();
 	const current = workspace.current();
-	if (current.held) {
-		cancelGesture?.();
-	}
-	const unheld = current.held
-		? workspaceReducer(current, { type: "CancelGesture" })
-		: current;
-	const pane = addressedPane(unheld);
-	if (!pane) return;
 	const target: NavigationTarget<WorkspaceSubject> = {
 		line: [
 			{ kind: "Menu" },
@@ -295,14 +288,8 @@ function openClippedTarget(
 		],
 		covers: [],
 	};
-	const commands = planNavigation(unheld, pane.id, target, isSameSheet);
-	let next = commands.reduce(workspaceReducer<WorkspaceSubject>, unheld);
-	if (next.activePaneId !== pane.id) {
-		next = workspaceReducer(next, {
-			type: "ActivatePane",
-			paneId: pane.id,
-		});
-	}
+	const commands = planNavigation(current, target, isSameSheet);
+	const next = commands.reduce(workspaceReducer<WorkspaceSubject>, current);
 	if (next !== current) {
 		workspace.reset(next);
 	}

@@ -42,7 +42,7 @@ function rootedPane(page: Page): Locator {
 }
 
 function ground(page: Page): Locator {
-	return frame(page).locator('[data-form="ground"][data-pane="pane-1"]');
+	return frame(page).locator('[data-form="ground"]');
 }
 
 function trail(page: Page): Locator {

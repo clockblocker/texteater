@@ -227,7 +227,6 @@ function InspectorNoteTab({
 				}
 				onPushSubject(nextSubject);
 			},
-			liftOnDrag: () => {},
 			reconcile: () => {},
 			line: null,
 			walk: () => {},
