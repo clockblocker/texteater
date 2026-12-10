@@ -2,10 +2,11 @@
 	"name": "compass",
 	"private": true,
 	"version": "0.0.1",
-	"description": "The Compass workspace's pure Pane model and geometry.",
+	"description": "The Compass workspace's pure single-pane model, navigation planner, persistence codec, and container-relative CSS geometry.",
 	"type": "module",
 	"packageManager": "bun@1.4.2",
 	"license": "FSL-1.1-MIT",
+	"sideEffects": false,
 	"engines": {
 		"node": "24.x"
 	},

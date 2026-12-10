@@ -1,11 +1,11 @@
 import {
+	frameWidth,
 	greatest,
 	inRem,
 	type Length,
 	least,
 	lengthPx,
 	minus,
-	paneWidth,
 	times,
 } from "./placement";
 
@@ -17,34 +17,31 @@ export const CARD_WIDTH_REM = 26;
 export const PILE_HEIGHT_REM = 30;
 /** A Card's Heading row, which is all a folded Card shows. */
 export const HEADER_REM = 3;
-/** The Pane bar above a Ground: the trail and the ← or X control (44px). */
+/** The Pane bar above a Ground: the trail and the `←` control (44px). */
 export const BAR_REM = 2.75;
-/** How far below a Pane's top its Deck starts. */
+/** Default top offset for an unanchored Deck inside the frame. */
 export const DECK_TOP_REM = 12;
 
-/**
- * A Card's width in its Pane. It leaves room for the front Card's resting
- * scale and the return band's outline.
- */
+/** A Card's width inside the frame, leaving 1rem horizontal breathing room on each side. */
 export function cardWidth(openScale: number): Length {
 	return greatest(
 		inRem(0),
 		least(
 			inRem(CARD_WIDTH_REM),
-			times(1 / Math.max(1, openScale), minus(paneWidth, inRem(2))),
+			times(1 / Math.max(1, openScale), minus(frameWidth, inRem(2))),
 		),
 	);
 }
 
-/** A Card's width, in px, in a Pane `paneWidth` px wide; see `cardWidth`. */
+/** A Card's width in px inside a frame `frameWidthPx` wide; see `cardWidth`. */
 export function cardWidthIn(
-	paneWidthPx: number,
+	frameWidthPx: number,
 	rem: number,
 	openScale: number,
 ): number {
 	return lengthPx(
 		cardWidth(openScale),
-		{ width: paneWidthPx, height: 0 },
+		{ width: frameWidthPx, height: 0 },
 		rem,
 	);
 }

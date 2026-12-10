@@ -7,15 +7,14 @@ import {
 	tailScaleForDepth,
 	visualPileHeightPx,
 } from "./deck-anchor";
-import { deckColumnIn, deckSlots, returnBandIn } from "./geometry";
-import { deckVarNames, paneAnchor, placementStyle } from "./placement";
+import { deckColumnIn, deckSlots } from "./geometry";
+import { deckVarNames, placementStyle } from "./placement";
 
 describe("solveDeckAnchor", () => {
 	test("places a mid-screen desktop click below the sentence with 0px scroll, inside the reading column, and scaled visual bottom <= safeBottom", () => {
-		// Reproduces the user's screen recording: 1440×900 YouTube Scroll (prose left [164..768], video right [892..1276]).
 		const resolved = solveDeckAnchor({
-			paneWidth: 1440,
-			paneHeight: 900,
+			frameWidth: 1440,
+			frameHeight: 900,
 			rem: 16,
 			openScale: 1.05,
 			count: 3,
@@ -34,7 +33,6 @@ describe("solveDeckAnchor", () => {
 		expect(resolved.scrollDeltaPx).toBe(0);
 		expect(resolved.side).toBe("below");
 		expect(resolved.topPx).toBe(376 + ANCHOR_GAP_PX);
-		// Open card's 1.05 downward overhang stays strictly above safeBottom (884).
 		expect(
 			resolved.topPx +
 				visualPileHeightPx(resolved.pileHeightPx, 3, 16, 1.05),
@@ -42,15 +40,14 @@ describe("solveDeckAnchor", () => {
 		expect(resolved.topPx + resolved.visualHeightPx).toBeLessThanOrEqual(
 			884,
 		);
-		// Strictly inside prose column [164..768] (well clear of YouTube dock at 892!)
 		expect(resolved.inlineStartPx).toBeGreaterThanOrEqual(164);
 		expect(resolved.inlineStartPx + 416).toBeLessThanOrEqual(768);
 	});
 
 	test("flips cleanly above the sentence near the bottom of the viewport with 0px scroll and zero scaled overlap", () => {
 		const resolved = solveDeckAnchor({
-			paneWidth: 1280,
-			paneHeight: 820,
+			frameWidth: 1280,
+			frameHeight: 820,
 			rem: 16,
 			openScale: 1.05,
 			count: 3,
@@ -68,7 +65,6 @@ describe("solveDeckAnchor", () => {
 
 		expect(resolved.scrollDeltaPx).toBe(0);
 		expect(resolved.side).toBe("above");
-		// Rendered visual bottom (including 1.05 downward open-card overhang) clears sentence top by ANCHOR_GAP_PX.
 		expect(
 			resolved.topPx +
 				visualPileHeightPx(resolved.pileHeightPx, 3, 16, 1.05),
@@ -81,8 +77,8 @@ describe("solveDeckAnchor", () => {
 
 	test("falls back to the clicked unit band on monster multi-line sentences with 0px scroll", () => {
 		const resolved = solveDeckAnchor({
-			paneWidth: 1280,
-			paneHeight: 720,
+			frameWidth: 1280,
+			frameHeight: 720,
 			rem: 16,
 			openScale: 1.05,
 			count: 3,
@@ -92,7 +88,6 @@ describe("solveDeckAnchor", () => {
 			anchorInlineCenter: 500,
 			segment: { top: 200, bottom: 226 },
 			unit: { top: 200, bottom: 226 },
-			// 7-line sentence spanning 180..450 (leaves < 296px below sentence and < 296px above)
 			sentence: { top: 180, bottom: 450 },
 			lineHeight: 27,
 			scrollTop: 300,
@@ -109,8 +104,8 @@ describe("solveDeckAnchor", () => {
 
 	test("uses a minimal clamped scroll ONLY when neither side fits on a cramped viewport", () => {
 		const resolved = solveDeckAnchor({
-			paneWidth: 390,
-			paneHeight: 540,
+			frameWidth: 390,
+			frameHeight: 540,
 			rem: 16,
 			openScale: 1.05,
 			count: 4,
@@ -127,7 +122,6 @@ describe("solveDeckAnchor", () => {
 		});
 
 		expect(resolved.scrollDeltaPx).not.toBe(0);
-		// Shifted anchor stays strictly within [safeTop, safeBottom]
 		const shiftedTop = 270 - resolved.scrollDeltaPx;
 		expect(shiftedTop).toBeGreaterThanOrEqual(44);
 		expect(resolved.topPx).toBeGreaterThanOrEqual(44);
@@ -138,8 +132,8 @@ describe("solveDeckAnchor", () => {
 
 	test("never scrolls when allowScroll is false (resize re-solve)", () => {
 		const resolved = solveDeckAnchor({
-			paneWidth: 390,
-			paneHeight: 540,
+			frameWidth: 390,
+			frameHeight: 540,
 			rem: 16,
 			openScale: 1.05,
 			count: 4,
@@ -174,8 +168,8 @@ describe("solveDeckAnchor", () => {
 
 	test("single-Card Deck caps at Editorial Index ideal height rather than stretching to 30rem", () => {
 		const resolved = solveDeckAnchor({
-			paneWidth: 1440,
-			paneHeight: 900,
+			frameWidth: 1440,
+			frameHeight: 900,
 			rem: 16,
 			openScale: 1,
 			count: 1,
@@ -196,8 +190,8 @@ describe("solveDeckAnchor", () => {
 });
 
 describe("contextual CSS-var Deck placement", () => {
-	test("emits pure Pane-anchored CSS custom properties with centered fallback and evaluates identically in JS", () => {
-		const pane = { left: 0, top: 0, width: 1440, height: 900 };
+	test("emits container-relative CSS custom properties with centered fallback and evaluates identically in JS", () => {
+		const frame = { left: 0, top: 0, width: 1440, height: 900 };
 		const deckId = "deck-42";
 		const names = deckVarNames(deckId);
 		const vars = {
@@ -206,7 +200,7 @@ describe("contextual CSS-var Deck placement", () => {
 			[names.pile]: 420,
 		};
 
-		const col = deckColumnIn(pane, 16, 1.05, { deckId, vars, count: 3 });
+		const col = deckColumnIn(frame, 16, 1.05, { deckId, vars, count: 3 });
 		expect(col.left).toBe(200);
 		expect(col.top).toBe(390);
 		expect(col.width).toBe(416);
@@ -225,42 +219,31 @@ describe("contextual CSS-var Deck placement", () => {
 		expect(slots.map((s) => s.depth)).toEqual([2, 1, 0]);
 		const firstSlot = slots[0];
 		if (!firstSlot) throw new Error("Expected first slot");
-		const css = placementStyle(firstSlot.placement, paneAnchor("pane-1"));
+		const css = placementStyle(firstSlot.placement);
 		expect(css.insetInlineStart).toContain(names.inlineStart);
 		expect(css.top).toContain(names.top);
 		expect(css.height).toContain(names.pile);
+		expect(css.insetInlineStart).not.toContain("anchor(");
+		expect(css.width).not.toContain("anchor-size(");
 
-		// Return band encompasses the left-aligned contextual Deck column cleanly.
-		const band = returnBandIn(pane, 40, 16, 1.05, {
-			deckId,
-			vars,
-			count: 3,
-		});
-		expect(band.left).toBeLessThanOrEqual(col.left);
-		expect(band.left + band.width).toBeGreaterThanOrEqual(
-			col.left + col.width,
-		);
-		expect(band.top).toBe(col.top);
-
-		// Shrinking the Pane clamps height & top so even the 1.05-scaled open Card never clips past room.
-		const shrunkPane = { left: 0, top: 0, width: 1440, height: 640 };
-		const shrunk = deckColumnIn(shrunkPane, 16, 1.05, {
+		const shrunkFrame = { left: 0, top: 0, width: 1440, height: 640 };
+		const shrunk = deckColumnIn(shrunkFrame, 16, 1.05, {
 			deckId,
 			vars,
 			count: 3,
 		});
 		expect(
 			shrunk.top + visualPileHeightPx(shrunk.height, 3, 16, 1.05),
-		).toBeLessThanOrEqual(shrunkPane.height - 16 + 0.5);
+		).toBeLessThanOrEqual(shrunkFrame.height - 16 + 0.5);
 	});
 
 	test("resolving Deck on side 'above' locks front Reading Card top, height, and CSS strings across 1→4 ReconcileDeck growth with 0px gap", () => {
-		const pane = { left: 0, top: 0, width: 1280, height: 820 };
+		const frame = { left: 0, top: 0, width: 1280, height: 820 };
 		const deckId = "deck-above";
 		const names = deckVarNames(deckId);
 		const resolved = solveDeckAnchor({
-			paneWidth: 1280,
-			paneHeight: 820,
+			frameWidth: 1280,
+			frameHeight: 820,
 			rem: 16,
 			openScale: 1,
 			count: 1,
@@ -295,7 +278,6 @@ describe("contextual CSS-var Deck placement", () => {
 			{ id: "surface", subject: "surface" },
 			{ id: "attestation", subject: "attestation" },
 		];
-		const anchor = paneAnchor("pane-1");
 
 		const frontStyles: ReturnType<typeof placementStyle>[] = [];
 		for (const count of [1, 2, 3, 4]) {
@@ -309,12 +291,11 @@ describe("contextual CSS-var Deck placement", () => {
 			const slots = deckSlots(allCards.slice(0, count), null, 1, opts);
 			const open = slots.find((slot) => slot.card.id === "reading");
 			if (!open) throw new Error("Expected open reading slot");
-			frontStyles.push(placementStyle(open.placement, anchor));
-			const col = deckColumnIn(pane, 16, 1, opts);
+			frontStyles.push(placementStyle(open.placement));
+			const col = deckColumnIn(frame, 16, 1, opts);
 			expect(col.top + col.height).toBe(690 - ANCHOR_GAP_PX);
 			expect(col.top).toBeGreaterThanOrEqual(44);
 		}
-		// Bit-for-bit identical CSS strings on Reading across 1, 2, 3, and 4 cards.
 		expect(frontStyles[1]).toEqual(frontStyles[0]);
 		expect(frontStyles[2]).toEqual(frontStyles[0]);
 		expect(frontStyles[3]).toEqual(frontStyles[0]);
@@ -324,8 +305,8 @@ describe("contextual CSS-var Deck placement", () => {
 		const deckId = "deck-below";
 		const names = deckVarNames(deckId);
 		const resolved = solveDeckAnchor({
-			paneWidth: 1440,
-			paneHeight: 900,
+			frameWidth: 1440,
+			frameHeight: 900,
 			rem: 16,
 			openScale: 1,
 			count: 1,
@@ -360,7 +341,6 @@ describe("contextual CSS-var Deck placement", () => {
 			{ id: "surface", subject: "surface" },
 			{ id: "attestation", subject: "attestation" },
 		];
-		const anchor = paneAnchor("pane-1");
 		const heights = [1, 2, 3, 4].map((count) => {
 			const slots = deckSlots(allCards.slice(0, count), null, 1, {
 				deckId,
@@ -371,16 +351,15 @@ describe("contextual CSS-var Deck placement", () => {
 			});
 			const open = slots.find((slot) => slot.card.id === "reading");
 			if (!open) throw new Error("Expected open reading slot");
-			return placementStyle(open.placement, anchor).height;
+			return placementStyle(open.placement).height;
 		});
 		expect(heights[1]).toBe(heights[0]);
 		expect(heights[2]).toBe(heights[0]);
 		expect(heights[3]).toBe(heights[0]);
 
-		// Tight viewport gracefully caps reservedCount so CSS clamping never pushes over the sentence.
 		const tight = solveDeckAnchor({
-			paneWidth: 1280,
-			paneHeight: 540,
+			frameWidth: 1280,
+			frameHeight: 540,
 			rem: 16,
 			openScale: 1,
 			count: 1,
@@ -397,7 +376,6 @@ describe("contextual CSS-var Deck placement", () => {
 			maxScrollTop: 0,
 			allowScroll: false,
 		});
-		// below = 524 - 284 = 240px: fits hardMin(3)=224 but not hardMin(4)=272.
 		expect(tight.side).toBe("below");
 		expect(tight.reservedCount).toBe(3);
 		expect(tight.columnTopPx).toBe(270 + ANCHOR_GAP_PX);
