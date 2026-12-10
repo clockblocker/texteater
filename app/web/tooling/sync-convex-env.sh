@@ -19,7 +19,8 @@ set -eu
 provider_keys="TYPESAFE_API_KEY OPENAI_API_KEY CLICK_CALL_DEADLINE_MS TF_KNOWLEDGE_PRODUCTION"
 # Optional deployment overrides: pushed when set, silently skipped when unset.
 optional_keys="TF_SEGMENT_PROPOSER_MODEL TF_SEGMENT_PROPOSER_EFFORT TF_LUNA_AHEAD BETTER_AUTH_SECRET SITE_URL GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET"
-# Flags set to "1" on a local deployment only.
+# Flags set to "1" on a local deployment by default (an explicit shell value
+# like TF_ALLOW_ANONYMOUS=0 overrides the default for local auth testing).
 local_flags="TF_ADMIN TF_INSPECTION TF_ALLOW_ANONYMOUS"
 
 cd "$(dirname "$0")/.."
@@ -103,8 +104,9 @@ case " $* " in
 *" --prod "*) ;;
 *)
 	for name in $local_flags; do
+		eval "flag_value=\${$name:-1}"
 		echo "setting $name"
-		CONVEX_AGENT_MODE=anonymous npx convex env set "$name" 1 "$@"
+		CONVEX_AGENT_MODE=anonymous npx convex env set "$name" "$flag_value" "$@"
 	done
 	;;
 esac

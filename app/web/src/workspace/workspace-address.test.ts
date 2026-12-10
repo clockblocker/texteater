@@ -108,6 +108,25 @@ describe("the Address", () => {
 		});
 	});
 
+	test("unencoded /guide/<lang>/<slug> URLs parse cleanly both at root and stacked on a Scroll (ADR 0060)", () => {
+		const rootGuide = onlyPane(opened("/guide/de/case-acc"));
+		expect(rootGuide.covers).toHaveLength(1);
+		expect(rootGuide.covers[0]?.presentation.subject.target).toEqual({
+			kind: "Guide",
+			guideId: "de/case-acc",
+		});
+
+		const stacked = onlyPane(
+			opened("/scroll/s1/guide/de/case-acc/guide/de/cat-case"),
+		);
+		expect(
+			stacked.covers.map((c) => c.presentation.subject.target),
+		).toEqual([
+			{ kind: "Guide", guideId: "de/case-acc" },
+			{ kind: "Guide", guideId: "de/cat-case" },
+		]);
+	});
+
 	test("Go to source keeps its occurrence; titles and presentation context are never spelled", () => {
 		const start = opened("/scroll/s1");
 		const paneId = start.activePaneId;

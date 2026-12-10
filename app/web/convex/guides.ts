@@ -1,12 +1,13 @@
 import { v } from "convex/values";
+import { isGuideExplainLinkable } from "dumcorpus/grammar-concepts";
 import { resolveGuideCopy } from "../shared/guide-matcher";
-import type { GuideExample } from "../shared/guide-types";
 import {
 	internalMutation,
 	internalQuery,
 	mutation,
 	query,
 } from "./_generated/server";
+import { loadConceptAnnotation } from "./conceptAnnotations";
 import {
 	requireMutationActorId,
 	requireQueryActorId,
@@ -15,145 +16,45 @@ import {
 import { convexAuthoredCatalogPort } from "./model/authoredCatalog";
 import { explanationLanguageValidator } from "./model/coreValidators";
 import {
+	countVisitorFacetEncounters,
+	loadGuideEncounters,
+} from "./modules/notes/guideEncounters";
+import {
 	loadVisitorExplanationLanguage,
 	loadVisitorGuideStatuses,
 } from "./modules/notes/guideProjection";
+import {
+	buildGuideBreadcrumb,
+	buildGuideSiblings,
+	cloneGuideExampleBase,
+	cloneReferenceTable,
+	cloneTaxonomy,
+	collectChildGuides,
+	guideDetailValidator,
+	guideStatusValidator,
+	guideTaxonomyValidator,
+	sumFacetCounts,
+} from "./modules/notes/guideValidators";
 import {
 	matchGuideForSentenceSegment,
 	matchGuidesForAttestation,
 	matchPhraseGuideId,
 } from "./modules/notes/selectionGuideMatch";
 
-const highlightRoleValidator = v.union(
-	v.literal("trigger"),
-	v.literal("effect"),
-	v.literal("contrast"),
-);
+export { guideDetailValidator };
 
-const exampleSegmentValidator = v.object({
-	text: v.string(),
-	reading: v.optional(v.string()),
-	readingMark: v.optional(
-		v.object({
-			start: v.number(),
-			end: v.number(),
-			role: highlightRoleValidator,
-		}),
-	),
-	role: v.optional(highlightRoleValidator),
-});
-
-const morphHintValidator = v.union(
-	v.object({
-		kind: v.literal("root"),
-		root: v.string(),
-		pattern: v.optional(v.string()),
-	}),
-	v.object({
-		kind: v.literal("decomp"),
-		expr: v.string(),
-	}),
-);
-
-const exampleTokenValidator = v.object({
-	text: v.string(),
-	role: v.optional(highlightRoleValidator),
-	segments: v.optional(v.array(exampleSegmentValidator)),
-	morphHint: v.optional(morphHintValidator),
-	pitch: v.optional(v.string()),
-});
-
-const baseGuideExampleFields = {
-	tokens: v.array(exampleTokenValidator),
-	plainTarget: v.optional(v.string()),
-	translit: v.optional(v.string()),
-	literal: v.optional(v.string()),
-	gloss: v.string(),
-	variety: v.optional(v.string()),
-	ungrammatical: v.optional(v.literal(true)),
-};
-
-const guideExampleValidator = v.object({
-	...baseGuideExampleFields,
-	contrast: v.optional(v.object(baseGuideExampleFields)),
-});
-
-const guideBeatValidator = v.object({
-	heading: v.string(),
-	body: v.string(),
-});
-
-const guideStatusValidator = v.union(
-	v.literal("New"),
-	v.literal("Seen"),
-	v.literal("Dismissed"),
-	v.literal("Reopened"),
-);
-
-const relatedGuideSummaryValidator = v.object({
-	guideId: v.string(),
-	title: v.string(),
-	oneLiner: v.string(),
-	level: v.string(),
-});
-
-export const guideDetailValidator = v.object({
-	guideId: v.string(),
-	language: v.string(),
-	scope: v.union(
-		v.literal("LexicalUsage"),
-		v.literal("Grammar"),
-		v.literal("Orthography"),
-		v.literal("Contrast"),
-	),
-	level: v.union(
-		v.literal("A1"),
-		v.literal("A2"),
-		v.literal("B1"),
-		v.literal("B2"),
-		v.literal("C1"),
-	),
-	locale: explanationLanguageValidator,
-	title: v.string(),
-	oneLiner: v.string(),
-	beats: v.array(guideBeatValidator),
-	examples: v.array(guideExampleValidator),
-	l1Contrast: v.optional(v.string()),
-	relatedGuides: v.array(relatedGuideSummaryValidator),
-	status: guideStatusValidator,
-	seenCount: v.number(),
-});
-
-function cloneGuideExampleBase(ex: Omit<GuideExample, "contrast">) {
-	return {
-		tokens: ex.tokens.map((t) => ({
-			text: t.text,
-			...(t.role !== undefined ? { role: t.role } : {}),
-			...(t.segments
-				? { segments: t.segments.map((s) => ({ ...s })) }
-				: {}),
-			...(t.morphHint ? { morphHint: { ...t.morphHint } } : {}),
-			...(t.pitch !== undefined ? { pitch: t.pitch } : {}),
-		})),
-		...(ex.plainTarget !== undefined
-			? { plainTarget: ex.plainTarget }
-			: {}),
-		...(ex.translit !== undefined ? { translit: ex.translit } : {}),
-		...(ex.literal !== undefined ? { literal: ex.literal } : {}),
-		gloss: ex.gloss,
-		...(ex.variety !== undefined ? { variety: ex.variety } : {}),
-		...(ex.ungrammatical ? { ungrammatical: true as const } : {}),
-	};
-}
-
-/** Loads one full Authored Guide Sheet in the Visitor's Explanation Language. */
+/**
+ * Loads one full Authored Guide or Grammar Reference Category Hub Sheet in the
+ * Visitor's Explanation Language (ADR 0058 + ADR 0060).
+ */
 export const get = query({
 	args: {
 		guideId: v.string(),
 		visitorId: v.optional(v.string()),
+		facetFilter: v.optional(v.string()),
 	},
 	returns: v.union(v.null(), guideDetailValidator),
-	handler: async (ctx, { guideId, visitorId }) => {
+	handler: async (ctx, { guideId, visitorId, facetFilter }) => {
 		await requireSignedInOrAnonymous(ctx);
 		const actorId =
 			visitorId !== undefined ||
@@ -161,25 +62,57 @@ export const get = query({
 				? await requireQueryActorId(ctx, visitorId)
 				: undefined;
 		const catalog = convexAuthoredCatalogPort(ctx);
-		const [guide, explanationLanguage, stateRow] = await Promise.all([
-			catalog.guideById(guideId),
-			loadVisitorExplanationLanguage(ctx, actorId),
-			actorId
-				? ctx.db
-						.query("visitorGuideStates")
-						.withIndex("by_visitor_id_and_guide_id", (q) =>
-							q.eq("visitorId", actorId).eq("guideId", guideId),
-						)
-						.unique()
-				: Promise.resolve(null),
-		]);
+		const [guide, explanationLanguage, stateRow, personalAnnotation] =
+			await Promise.all([
+				catalog.guideById(guideId),
+				loadVisitorExplanationLanguage(ctx, actorId),
+				actorId
+					? ctx.db
+							.query("visitorGuideStates")
+							.withIndex("by_visitor_id_and_guide_id", (q) =>
+								q
+									.eq("visitorId", actorId)
+									.eq("guideId", guideId),
+							)
+							.unique()
+					: Promise.resolve(null),
+				loadConceptAnnotation(ctx, actorId, guideId),
+			]);
 		if (!guide) return null;
 
+		const allGuides = await catalog.guidesForLanguage(guide.language);
+		const byId = new Map(allGuides.map((item) => [item.id, item] as const));
 		const { locale, copy } = resolveGuideCopy(guide, explanationLanguage);
-		const relatedLoaded = await Promise.all(
-			(guide.relatedGuides ?? []).map((id) => catalog.guideById(id)),
+
+		const childGuides = collectChildGuides(guide, allGuides);
+		const childFacetKeys = childGuides.flatMap(
+			(child) => child.encounterFacets ?? [],
 		);
-		const relatedGuides = relatedLoaded.flatMap((related) => {
+		const isHub =
+			guide.taxonomy?.role === "category" ||
+			guide.taxonomy?.role === "group";
+		const queryFacets =
+			facetFilter !== undefined
+				? [facetFilter]
+				: (guide.encounterFacets ?? childFacetKeys);
+
+		const [encounters, facetCounts] = await Promise.all([
+			loadGuideEncounters(ctx, {
+				visitorId: actorId,
+				language: guide.language,
+				facetKeys: queryFacets,
+				balanced: isHub && facetFilter === undefined,
+			}),
+			countVisitorFacetEncounters(
+				ctx,
+				actorId,
+				guide.language,
+				childFacetKeys,
+			),
+		]);
+
+		const relatedGuides = (guide.relatedGuides ?? []).flatMap((id) => {
+			const related = byId.get(id);
 			if (!related) return [];
 			const resolved = resolveGuideCopy(related, explanationLanguage);
 			return [
@@ -187,20 +120,54 @@ export const get = query({
 					guideId: related.id,
 					title: resolved.copy.title,
 					oneLiner: resolved.copy.oneLiner,
-					level: related.level,
+					...(related.level !== undefined
+						? { level: related.level }
+						: {}),
 				},
 			];
+		});
+
+		const children = childGuides.map((child) => {
+			const resolved = resolveGuideCopy(child, explanationLanguage);
+			const primaryFacet = child.encounterFacets?.[0];
+			return {
+				guideId: child.id,
+				title: resolved.copy.title,
+				oneLiner: resolved.copy.oneLiner,
+				...(child.level !== undefined ? { level: child.level } : {}),
+				...(child.taxonomy?.nativeTerm !== undefined
+					? { nativeTerm: child.taxonomy.nativeTerm }
+					: {}),
+				...(child.taxonomy?.shortCode !== undefined
+					? { shortCode: child.taxonomy.shortCode }
+					: {}),
+				isSecondary: child.taxonomy?.parentId !== guide.id,
+				encounterCount: sumFacetCounts(
+					child.encounterFacets,
+					facetCounts,
+				),
+				...(primaryFacet !== undefined
+					? { encounterFacet: primaryFacet }
+					: {}),
+			};
 		});
 
 		return {
 			guideId: guide.id,
 			language: guide.language,
 			scope: guide.scope,
-			level: guide.level,
+			...(guide.level !== undefined ? { level: guide.level } : {}),
+			hasAnchors: guide.anchors.length > 0,
+			...(guide.taxonomy
+				? { taxonomy: cloneTaxonomy(guide.taxonomy) }
+				: {}),
 			locale,
 			title: copy.title,
 			oneLiner: copy.oneLiner,
 			beats: [...copy.beats],
+			...(copy.tables !== undefined
+				? { tables: copy.tables.map(cloneReferenceTable) }
+				: {}),
 			examples: copy.examples.map((ex) => ({
 				...cloneGuideExampleBase(ex),
 				...(ex.contrast
@@ -210,14 +177,26 @@ export const get = query({
 			...(copy.l1Contrast !== undefined
 				? { l1Contrast: copy.l1Contrast }
 				: {}),
+			...(guide.externalLinks !== undefined
+				? {
+						externalLinks: guide.externalLinks.map((link) => ({
+							...link,
+						})),
+					}
+				: {}),
 			relatedGuides,
+			breadcrumb: buildGuideBreadcrumb(guide, byId, explanationLanguage),
+			siblings: buildGuideSiblings(guide, allGuides, explanationLanguage),
+			children,
+			encounters,
+			personalAnnotation,
 			status: stateRow?.status ?? ("New" as const),
 			seenCount: stateRow?.seenCount ?? 0,
 		};
 	},
 });
 
-/** Lists all Authored Guides for a language with the Visitor's mastery status. */
+/** Lists all Authored Guides for a language with taxonomy, mastery status, and Visitor encounter counts. */
 export const listForLanguage = query({
 	args: {
 		language: v.string(),
@@ -228,10 +207,13 @@ export const listForLanguage = query({
 			guideId: v.string(),
 			language: v.string(),
 			scope: v.string(),
-			level: v.string(),
+			level: v.optional(v.string()),
+			hasAnchors: v.boolean(),
+			taxonomy: v.optional(guideTaxonomyValidator),
 			locale: explanationLanguageValidator,
 			title: v.string(),
 			oneLiner: v.string(),
+			encounterCount: v.number(),
 			status: guideStatusValidator,
 		}),
 	),
@@ -247,11 +229,15 @@ export const listForLanguage = query({
 			catalog.guidesForLanguage(language),
 			loadVisitorExplanationLanguage(ctx, actorId),
 		]);
-		const statuses = await loadVisitorGuideStatuses(
-			ctx,
-			actorId,
-			guides.map((g) => g.id),
-		);
+		const allFacets = guides.flatMap((g) => g.encounterFacets ?? []);
+		const [statuses, facetCounts] = await Promise.all([
+			loadVisitorGuideStatuses(
+				ctx,
+				actorId,
+				guides.map((g) => g.id),
+			),
+			countVisitorFacetEncounters(ctx, actorId, language, allFacets),
+		]);
 		return guides
 			.map((guide) => {
 				const { locale, copy } = resolveGuideCopy(
@@ -262,21 +248,34 @@ export const listForLanguage = query({
 					guideId: guide.id,
 					language: guide.language,
 					scope: guide.scope,
-					level: guide.level,
+					...(guide.level !== undefined
+						? { level: guide.level }
+						: {}),
+					hasAnchors: guide.anchors.length > 0,
+					...(guide.taxonomy
+						? { taxonomy: cloneTaxonomy(guide.taxonomy) }
+						: {}),
 					locale,
 					title: copy.title,
 					oneLiner: copy.oneLiner,
+					encounterCount: sumFacetCounts(
+						guide.encounterFacets,
+						facetCounts,
+					),
 					status: statuses.get(guide.id) ?? ("New" as const),
 				};
 			})
-			.sort((a, b) => a.guideId.localeCompare(b.guideId));
+			.sort(
+				(a, b) =>
+					(a.taxonomy?.order ?? 999) - (b.taxonomy?.order ?? 999) ||
+					a.guideId.localeCompare(b.guideId),
+			);
 	},
 });
 
 /**
- * Records that the Visitor saw a Guide cue. Same-Scroll-Burn-proof (ADR 0058):
- * repeated clicks in the same Scroll do not increment `seenCount`, and an
- * already `Dismissed` Guide is never downgraded to `Seen`.
+ * Records that the Visitor saw a proactive anchored Guide cue (ADR 0058 / ADR 0060).
+ * Strictly gated on `guide.anchors.length > 0`.
  */
 export const recordSeen = mutation({
 	args: {
@@ -294,6 +293,10 @@ export const recordSeen = mutation({
 	}),
 	handler: async (ctx, { guideId, scrollId, visitorId }) => {
 		const actorId = await requireMutationActorId(ctx, visitorId);
+		const guide = await convexAuthoredCatalogPort(ctx).guideById(guideId);
+		if (!guide || guide.anchors.length === 0) {
+			return { status: "Seen" as const, seenCount: 0 };
+		}
 		const now = Date.now();
 		const existing = await ctx.db
 			.query("visitorGuideStates")
@@ -370,7 +373,7 @@ export const dismiss = mutation({
 	},
 });
 
-/** Reopens a previously dismissed Guide so its cues surface again. */
+/** Reopens a previously dismissed Guide so its proactive cues surface again. */
 export const reopen = mutation({
 	args: {
 		guideId: v.string(),
@@ -405,11 +408,7 @@ export const reopen = mutation({
 	},
 });
 
-/**
- * Curated Guide lookup for Cmd-click Explainer on a Reader Segment (ADR 0058).
- * Returns `{ guideId }` when the clicked Segment (attested or unattested)
- * matches a curated Authored Guide, or `null` otherwise.
- */
+/** Curated Guide lookup for Cmd-click Explainer on a Reader Segment (ADR 0058). */
 export const forSentenceSegment = query({
 	args: {
 		sentenceId: v.string(),
@@ -451,7 +450,11 @@ export const forSentenceSegment = query({
 	},
 });
 
-/** Prepares Tier-2b `explain.usage`: explanationLanguage, catalog summaries, and dismissed matching Guide IDs. */
+/**
+ * Prepares Tier-2b `explain.usage`: explanationLanguage, filtered catalog
+ * summaries (excluding Category/Group hubs and 0-beat stubs per ADR 0060), and
+ * dismissed matching Guide IDs.
+ */
 export const loadUsageExplainContext = internalQuery({
 	args: {
 		visitorId: v.string(),
@@ -479,14 +482,16 @@ export const loadUsageExplainContext = internalQuery({
 			loadVisitorExplanationLanguage(ctx, visitorId),
 			catalog.guidesForLanguage(language),
 		]);
-		const catalogGuides = allGuides.map((guide) => {
-			const { copy } = resolveGuideCopy(guide, explanationLanguage);
-			return {
-				guideId: guide.id,
-				title: copy.title,
-				oneLiner: copy.oneLiner,
-			};
-		});
+		const catalogGuides = allGuides
+			.filter(isGuideExplainLinkable)
+			.map((guide) => {
+				const { copy } = resolveGuideCopy(guide, explanationLanguage);
+				return {
+					guideId: guide.id,
+					title: copy.title,
+					oneLiner: copy.oneLiner,
+				};
+			});
 
 		const dismissedIds = new Set<string>();
 		const attestationId = rawAttId

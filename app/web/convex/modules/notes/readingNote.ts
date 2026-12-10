@@ -31,6 +31,10 @@ import {
 	loadFormations,
 } from "./breakdown";
 import {
+	loadReadingConceptChips,
+	projectedConceptChipValidator,
+} from "./conceptChips";
+import {
 	projectedGuideCueValidator,
 	projectedUsageTipValidator,
 } from "./guideProjection";
@@ -181,6 +185,8 @@ export const readingNoteValidator = v.object({
 	usageTip: v.optional(projectedUsageTipValidator),
 	/** Layer-2b matched Authored Guides for this Reading & active Deck context (ADR 0058). */
 	guides: v.optional(v.array(projectedGuideCueValidator)),
+	/** Passive Grammar Reference Graph concept chips for Reading metadata, Valency, and ADP cases (ADR 0060). */
+	concepts: v.optional(v.array(projectedConceptChipValidator)),
 	/** Formations built on this Reading's Lemma, surfaced directly on the Reading Sheet (ADR 0059). */
 	formations: v.optional(formationsValidator),
 	/** Count of incoming unpromoted Pending Shadows matching this Reading's Lemma not yet rejected for it (ADR 0059). */
@@ -221,6 +227,29 @@ async function loadReadingTextLoads(
 			: Promise.resolve({ row: null, sentence: null }),
 	]);
 	return { definitionLoad, breakdownLoad };
+}
+
+function resolveGenerationActivity<T extends { readonly state: string }>(
+	status: "Absent" | "Partial" | "Full",
+	attempts: readonly T[],
+): {
+	readonly activity: "Idle" | "Loading" | "Failed";
+	readonly failedAttempt: T | undefined;
+} {
+	if (status === "Full") {
+		return { activity: "Idle", failedAttempt: undefined };
+	}
+	const activeAttempt = attempts.find(
+		({ state }) =>
+			state === "Waiting" || state === "Scheduled" || state === "Running",
+	);
+	const failedAttempt = attempts.find(({ state }) => state === "Failed");
+	const activity = activeAttempt
+		? "Loading"
+		: failedAttempt
+			? "Failed"
+			: "Idle";
+	return { activity, failedAttempt };
 }
 
 /** The Reading Note body with the first page of its Source Contexts. */
@@ -419,21 +448,24 @@ export async function loadUnitReadingNote(
 			? sentenceViews[breakdownSentenceIndex]
 			: undefined;
 
-	const activeAttempt = attempts.find(
-		({ state }) =>
-			state === "Waiting" || state === "Scheduled" || state === "Running",
-	);
-	const failedAttempt = attempts.find(({ state }) => state === "Failed");
 	const status: "Absent" | "Partial" | "Full" =
 		readingKnowledge?.status ?? "Absent";
-	const activity: "Idle" | "Loading" | "Failed" =
-		status === "Full"
-			? "Idle"
-			: activeAttempt
-				? "Loading"
-				: failedAttempt
-					? "Failed"
-					: "Idle";
+	const { activity, failedAttempt } = resolveGenerationActivity(
+		status,
+		attempts,
+	);
+
+	const readingConcepts = await loadReadingConceptChips(ctx, {
+		language: readingValue.lemma.language,
+		family: readingValue.lemma.family,
+		kind: readingValue.lemma.kind,
+		canonicalForm: readingValue.lemma.canonicalForm,
+		coreFeatures: readingValue.lemma.coreFeatures as Readonly<
+			Record<string, unknown>
+		>,
+		valency: knowledge.valency,
+		explanationLanguage: guideProjection.explanationLanguage,
+	});
 
 	return {
 		kind: "Reading" as const,
@@ -469,6 +501,7 @@ export async function loadUnitReadingNote(
 		...optionalExpletiveSlot(expletive),
 		...(reflexiveDrillDown ? { reflexiveDrillDown } : {}),
 		...formatGuideProjectionFields(guideProjection),
+		...(readingConcepts.length > 0 ? { concepts: readingConcepts } : {}),
 		...(formations.length > 0 ? { formations } : {}),
 		...(unpromotedIncomingCount > 0 ? { unpromotedIncomingCount } : {}),
 	};

@@ -472,6 +472,7 @@ export async function commitResolvedClick(
 		segmentIds: members.map(({ _id }) => _id),
 		attestationId,
 		readingId: reading._id,
+		surfaceId: surface._id,
 	});
 	const knownCore = assembleAttestationCore({
 		attestation,

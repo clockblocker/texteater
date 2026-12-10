@@ -2,9 +2,11 @@ import { translationLanguageValues } from "dumrel";
 import type { AuthoredMember } from "../inventories/member.js";
 import type {
 	CompiledAuthoredGuide,
+	ExampleToken,
 	GuideAnchor,
 	GuideExample,
 	GuidePredicate,
+	ReferenceTable,
 } from "./types.js";
 
 /** Maximum character length of a Card-safe Guide `oneLiner` (ADR 0058). */
@@ -12,6 +14,9 @@ export const MAX_GUIDE_ONE_LINER_LENGTH = 120;
 
 /** Maximum character length of a closed-class `AuthoredMember.usageTip` (ADR 0058). */
 export const MAX_USAGE_TIP_LENGTH = 140;
+
+/** Maximum columns allowed in a ReferenceTable (ADR 0060). */
+export const MAX_REFERENCE_TABLE_COLUMNS = 5;
 
 const ALLOWED_TRIGGER_PREFIXES = new Set([
 	"reading",
@@ -29,14 +34,17 @@ const ALLOWED_TRIGGER_PREFIXES = new Set([
 	"route",
 ]);
 
-/** Languages where `lemma:` triggers require Option A+ homograph narrowing. */
-const HOMOGRAPH_GUARDED_LANGUAGES = new Set(["he", "ar", "ru"]);
+/** Languages where `lemma:` triggers require Option A+ homograph narrowing (ADR 0058 / ADR 0060). */
+const HOMOGRAPH_GUARDED_LANGUAGES = new Set(["he", "ar", "ru", "ja"]);
 
 /** Languages where sub-word `segments` are CI-banned (ADR 0058). */
 const NO_SEGMENT_LANGUAGES = new Set(["ar", "he"]);
 
 /** Click-1 banned async fields in triggers/predicates. */
 const CLICK1_BANNED_KEY_PARTS = ["displayForm", "LemmaParadigm", "paradigm"];
+
+const COMBINING_MARK_START_RE = /^\p{Mn}/u;
+const HEBREW_NIQQUD_RE = /[\u0591-\u05C7]/u;
 
 function hasHomographNarrowing(predicate: GuidePredicate | undefined): boolean {
 	if (!predicate) return false;
@@ -51,6 +59,82 @@ function hasHomographNarrowing(predicate: GuidePredicate | undefined): boolean {
 	);
 }
 
+/**
+ * Validates Russian token invariants (ADR 0060): NFC normalization, no
+ * redundant combining acute accent on `ё`/`Ё`, and no segment starting with a
+ * combining mark (`\p{Mn}`).
+ */
+export function checkRussianTokens(
+	contextLabel: string,
+	tokens: readonly ExampleToken[],
+	issues: string[],
+): void {
+	for (const token of tokens) {
+		if (token.text !== token.text.normalize("NFC")) {
+			issues.push(
+				`${contextLabel}: Russian token "${token.text}" is not NFC-normalized`,
+			);
+		}
+		if (token.text.includes("ё\u0301") || token.text.includes("Ё\u0301")) {
+			issues.push(
+				`${contextLabel}: Russian token "${token.text}" puts redundant stress accent on ё`,
+			);
+		}
+		for (const segment of token.segments ?? []) {
+			if (segment.text !== segment.text.normalize("NFC")) {
+				issues.push(
+					`${contextLabel}: Russian segment "${segment.text}" is not NFC-normalized`,
+				);
+			}
+			if (
+				segment.text.includes("ё\u0301") ||
+				segment.text.includes("Ё\u0301")
+			) {
+				issues.push(
+					`${contextLabel}: Russian segment "${segment.text}" puts redundant stress accent on ё`,
+				);
+			}
+			if (COMBINING_MARK_START_RE.test(segment.text)) {
+				issues.push(
+					`${contextLabel}: Russian segment "${segment.text}" starts with a combining mark`,
+				);
+			}
+		}
+	}
+}
+
+function checkTokenSafety(
+	contextLabel: string,
+	language: string,
+	tokens: readonly ExampleToken[],
+	issues: string[],
+): void {
+	for (const token of tokens) {
+		if (NO_SEGMENT_LANGUAGES.has(language)) {
+			if (token.segments && token.segments.length > 0) {
+				issues.push(
+					`${contextLabel}: sub-word segments are forbidden on ${language} token "${token.text}" (ADR 0058)`,
+				);
+			}
+			if (language === "he" && token.text.includes("·")) {
+				issues.push(
+					`${contextLabel}: inline middle-dot forbidden in Hebrew token "${token.text}"`,
+				);
+			}
+		}
+		for (const segment of token.segments ?? []) {
+			if (COMBINING_MARK_START_RE.test(segment.text)) {
+				issues.push(
+					`${contextLabel}: segment "${segment.text}" starts with a combining mark (ADR 0060)`,
+				);
+			}
+		}
+	}
+	if (language === "ru") {
+		checkRussianTokens(contextLabel, tokens, issues);
+	}
+}
+
 function checkExample(
 	guideId: string,
 	language: string,
@@ -58,44 +142,128 @@ function checkExample(
 	example: GuideExample,
 	issues: string[],
 ): void {
+	const contextLabel = `${guideId} (${locale})`;
 	if (example.tokens.length === 0) {
-		issues.push(`${guideId} (${locale}): example must have >= 1 token`);
+		issues.push(`${contextLabel}: example must have >= 1 token`);
 	}
-	if (NO_SEGMENT_LANGUAGES.has(language)) {
-		checkSemiticExample(guideId, language, locale, example, issues);
+	checkTokenSafety(contextLabel, language, example.tokens, issues);
+	if (language === "he" && !example.plainTarget) {
+		issues.push(
+			`${contextLabel}: Hebrew example requires explicit ktiv male plainTarget (ADR 0058)`,
+		);
 	}
 	if (example.contrast) {
 		checkExample(guideId, language, locale, example.contrast, issues);
 	}
 }
 
-function checkSemiticExample(
-	guideId: string,
+function checkReferenceTableCell(
+	cellLabel: string,
 	language: string,
-	locale: string,
-	example: GuideExample,
+	cell: ReferenceTable["rows"][number]["cells"][number],
+	byId: ReadonlyMap<string, CompiledAuthoredGuide<string>>,
 	issues: string[],
-): void {
-	for (const token of example.tokens) {
-		if (token.segments && token.segments.length > 0) {
+): number {
+	const span = cell.colSpan ?? 1;
+	if (!Number.isInteger(span) || span < 1) {
+		issues.push(`${cellLabel}: invalid colSpan ${span}`);
+	}
+	if (cell.targetGuideId !== undefined && !byId.has(cell.targetGuideId)) {
+		issues.push(
+			`${cellLabel}: targetGuideId "${cell.targetGuideId}" references unknown guide`,
+		);
+	}
+	if (cell.target) {
+		checkTokenSafety(cellLabel, language, cell.target.tokens, issues);
+		if (
+			language === "he" &&
+			cell.target.tokens.some((token) =>
+				HEBREW_NIQQUD_RE.test(token.text),
+			) &&
+			!cell.plain &&
+			!cell.target.plain
+		) {
 			issues.push(
-				`${guideId} (${locale}): sub-word segments are forbidden on ${language} token "${token.text}" (ADR 0058)`,
-			);
-		}
-		if (language === "he" && token.text.includes("·")) {
-			issues.push(
-				`${guideId} (${locale}): inline middle-dot forbidden in Hebrew token "${token.text}"`,
+				`${cellLabel}: vocalized Hebrew cell requires explicit ktiv male plain form (ADR 0060)`,
 			);
 		}
 	}
-	if (language === "he" && !example.plainTarget) {
+	return span;
+}
+
+function checkReferenceTable(
+	guideId: string,
+	language: string,
+	locale: string,
+	table: ReferenceTable,
+	byId: ReadonlyMap<string, CompiledAuthoredGuide<string>>,
+	issues: string[],
+): void {
+	const label = `${guideId} (${locale})${table.id ? ` table:${table.id}` : ""}`;
+	if (
+		table.columns.length === 0 ||
+		table.columns.length > MAX_REFERENCE_TABLE_COLUMNS
+	) {
 		issues.push(
-			`${guideId} (${locale}): Hebrew example requires explicit ktiv male plainTarget (ADR 0058)`,
+			`${label}: ReferenceTable must have 1..${MAX_REFERENCE_TABLE_COLUMNS} columns, got ${table.columns.length} (ADR 0060)`,
+		);
+	}
+	if (table.groupHeaders) {
+		const groupSpan = table.groupHeaders.reduce(
+			(sum, header) => sum + header.colSpan,
+			0,
+		);
+		if (groupSpan !== table.columns.length) {
+			issues.push(
+				`${label}: groupHeaders colSpan sum ${groupSpan} does not match ${table.columns.length} columns`,
+			);
+		}
+	}
+	for (const [rowIdx, row] of table.rows.entries()) {
+		if (row.targetGuideId !== undefined && !byId.has(row.targetGuideId)) {
+			issues.push(
+				`${label} row ${rowIdx}: targetGuideId "${row.targetGuideId}" references unknown guide`,
+			);
+		}
+		let colSum = 0;
+		for (const [cellIdx, cell] of row.cells.entries()) {
+			colSum += checkReferenceTableCell(
+				`${label} row ${rowIdx} cell ${cellIdx}`,
+				language,
+				cell,
+				byId,
+				issues,
+			);
+		}
+		if (colSum !== table.columns.length) {
+			issues.push(
+				`${label} row ${rowIdx}: cell colSpan sum ${colSum} does not match ${table.columns.length} columns`,
+			);
+		}
+	}
+	for (const [chipIdx, chip] of (table.calloutChips ?? []).entries()) {
+		checkTokenSafety(
+			`${label} calloutChip ${chipIdx}`,
+			language,
+			chip.tokens,
+			issues,
 		);
 	}
 }
 
-function checkGuideCopy(guide: CompiledAuthoredGuide, issues: string[]): void {
+function checkGuideCopy(
+	guide: CompiledAuthoredGuide<string>,
+	byId: ReadonlyMap<string, CompiledAuthoredGuide<string>>,
+	issues: string[],
+): void {
+	const isHub =
+		guide.taxonomy?.role === "category" || guide.taxonomy?.role === "group";
+	const hasAnchors = guide.anchors.length > 0;
+	if (!isHub && guide.level === undefined) {
+		issues.push(
+			`${guide.id}: non-hub guide requires explicit CEFR level (ADR 0060)`,
+		);
+	}
 	for (const [locale, copy] of Object.entries(guide.copy)) {
 		if (!copy) continue;
 		if (copy.title.trim().length === 0) {
@@ -109,9 +277,20 @@ function checkGuideCopy(guide: CompiledAuthoredGuide, issues: string[]): void {
 				`${guide.id} (${locale}): oneLiner length ${copy.oneLiner.length} exceeds ${MAX_GUIDE_ONE_LINER_LENGTH}`,
 			);
 		}
-		if (copy.beats.length === 0 || copy.beats.length > 4) {
+		const minBeats = hasAnchors ? 1 : 0;
+		if (copy.beats.length < minBeats || copy.beats.length > 4) {
 			issues.push(
-				`${guide.id} (${locale}): expected 1..4 beats, got ${copy.beats.length}`,
+				`${guide.id} (${locale}): expected ${minBeats}..4 beats, got ${copy.beats.length}`,
+			);
+		}
+		for (const table of copy.tables ?? []) {
+			checkReferenceTable(
+				guide.id,
+				guide.language,
+				locale,
+				table,
+				byId,
+				issues,
 			);
 		}
 		for (const example of copy.examples) {
@@ -120,8 +299,32 @@ function checkGuideCopy(guide: CompiledAuthoredGuide, issues: string[]): void {
 	}
 }
 
+function checkExternalLinks(
+	guide: CompiledAuthoredGuide<string>,
+	issues: string[],
+): void {
+	for (const link of guide.externalLinks ?? []) {
+		if (!link.url.startsWith("https://")) {
+			issues.push(
+				`${guide.id}: externalLink "${link.url}" must use https:// (ADR 0060)`,
+			);
+		}
+		if (link.url.includes("canoo.net")) {
+			issues.push(
+				`${guide.id}: externalLink "${link.url}" uses retired canoo.net domain (ADR 0060)`,
+			);
+		}
+		if (link.label.trim().length === 0) {
+			issues.push(`${guide.id}: externalLink has empty label`);
+		}
+		if (link.source.trim().length === 0) {
+			issues.push(`${guide.id}: externalLink has empty source`);
+		}
+	}
+}
+
 function checkGuideAnchor(
-	guide: CompiledAuthoredGuide,
+	guide: CompiledAuthoredGuide<string>,
 	anchor: GuideAnchor,
 	issues: string[],
 ): void {
@@ -155,9 +358,81 @@ function checkGuideAnchor(
 	}
 }
 
+function checkSingleGuideTaxonomy(
+	guide: CompiledAuthoredGuide<string>,
+	byId: ReadonlyMap<string, CompiledAuthoredGuide<string>>,
+	issues: string[],
+): void {
+	const tax = guide.taxonomy;
+	if (!tax) return;
+	if (tax.parentId === guide.id) {
+		issues.push(`${guide.id}: taxonomy.parentId cannot reference self`);
+	} else if (tax.parentId !== undefined) {
+		const parent = byId.get(tax.parentId);
+		if (!parent) {
+			issues.push(
+				`${guide.id}: taxonomy.parentId references unknown guide "${tax.parentId}"`,
+			);
+		} else if (parent.language !== guide.language) {
+			issues.push(
+				`${guide.id}: taxonomy.parentId "${tax.parentId}" belongs to language "${parent.language}"`,
+			);
+		}
+	}
+	for (const secId of tax.secondaryParentIds ?? []) {
+		if (secId === guide.id || secId === tax.parentId) {
+			issues.push(
+				`${guide.id}: taxonomy.secondaryParentIds cannot repeat self or parentId ("${secId}")`,
+			);
+			continue;
+		}
+		const secParent = byId.get(secId);
+		if (!secParent) {
+			issues.push(
+				`${guide.id}: taxonomy.secondaryParentIds references unknown guide "${secId}"`,
+			);
+		} else if (secParent.language !== guide.language) {
+			issues.push(
+				`${guide.id}: taxonomy.secondaryParentIds "${secId}" belongs to language "${secParent.language}"`,
+			);
+		}
+	}
+}
+
+function checkGuideTaxonomy(
+	guides: readonly CompiledAuthoredGuide<string>[],
+	byId: ReadonlyMap<string, CompiledAuthoredGuide<string>>,
+	issues: string[],
+): void {
+	for (const guide of guides) {
+		checkSingleGuideTaxonomy(guide, byId, issues);
+	}
+	const visiting = new Set<string>();
+	const visited = new Set<string>();
+	const visitParent = (id: string) => {
+		if (visited.has(id)) return;
+		if (visiting.has(id)) {
+			issues.push(
+				`Cycle detected in taxonomy.parentId tree involving "${id}"`,
+			);
+			return;
+		}
+		visiting.add(id);
+		const parentId = byId.get(id)?.taxonomy?.parentId;
+		if (parentId !== undefined && byId.has(parentId)) {
+			visitParent(parentId);
+		}
+		visiting.delete(id);
+		visited.add(id);
+	};
+	for (const guide of guides) {
+		if (guide.taxonomy) visitParent(guide.id);
+	}
+}
+
 function checkGuideGraph(
-	guides: readonly CompiledAuthoredGuide[],
-	byId: ReadonlyMap<string, CompiledAuthoredGuide>,
+	guides: readonly CompiledAuthoredGuide<string>[],
+	byId: ReadonlyMap<string, CompiledAuthoredGuide<string>>,
 	issues: string[],
 ): void {
 	for (const guide of guides) {
@@ -194,11 +469,13 @@ function checkGuideGraph(
 		visited.add(id);
 	};
 	for (const guide of guides) visit(guide.id);
+
+	checkGuideTaxonomy(guides, byId, issues);
 }
 
 function checkMemberUsageTips(
 	members: readonly AuthoredMember[],
-	byId: ReadonlyMap<string, CompiledAuthoredGuide>,
+	byId: ReadonlyMap<string, CompiledAuthoredGuide<string>>,
 	issues: string[],
 ): void {
 	for (const member of members) {
@@ -227,17 +504,18 @@ function checkMemberUsageTips(
 
 /**
  * Validates the complete compiled Authored Guide catalog and any
- * `AuthoredMember.usageTip` / `seeGuideId` declarations against ADR 0058 CI
- * gates: unique IDs, acyclic `supersedes` DAG, valid references, `oneLiner` &
- * `usageTip` length caps, trigger prefixes, Click-1 bans, homograph guards,
- * and script-safe example invariants.
+ * `AuthoredMember.usageTip` / `seeGuideId` declarations against ADR 0058 &
+ * ADR 0060 CI gates: unique IDs, acyclic `supersedes` DAG, acyclic `taxonomy`
+ * tree, valid references, `oneLiner` & `usageTip` length caps, ReferenceTable
+ * column/colSpan/script invariants, trigger prefixes, Click-1 bans, homograph
+ * guards, Russian token checks, and `https://` external links.
  */
 export function validateGuideCatalog(
-	guides: readonly CompiledAuthoredGuide[],
+	guides: readonly CompiledAuthoredGuide<string>[],
 	members: readonly AuthoredMember[] = [],
 ): readonly string[] {
 	const issues: string[] = [];
-	const byId = new Map<string, CompiledAuthoredGuide>();
+	const byId = new Map<string, CompiledAuthoredGuide<string>>();
 
 	for (const guide of guides) {
 		if (byId.has(guide.id)) {
@@ -245,7 +523,11 @@ export function validateGuideCatalog(
 		} else {
 			byId.set(guide.id, guide);
 		}
-		checkGuideCopy(guide, issues);
+	}
+
+	for (const guide of guides) {
+		checkGuideCopy(guide, byId, issues);
+		checkExternalLinks(guide, issues);
 		for (const anchor of guide.anchors) {
 			checkGuideAnchor(guide, anchor, issues);
 		}

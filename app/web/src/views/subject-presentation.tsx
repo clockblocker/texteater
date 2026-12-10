@@ -148,6 +148,15 @@ function readingContextProps(subject: WorkspaceSubject) {
 	};
 }
 
+function fallbackGuideLabel(guideId: string): string {
+	const slug = guideId.includes("/")
+		? (guideId.split("/").at(-1) ?? guideId)
+		: guideId;
+	const clean = slug.replace(/^cat-/, "").replaceAll("-", " ").trim();
+	if (!clean) return "Guide";
+	return clean[0] ? `${clean[0].toUpperCase()}${clean.slice(1)}` : "Guide";
+}
+
 function lensLabel(
 	target: Extract<WorkspaceSubject, { readonly kind: "Lens" }>["target"],
 ): string {
@@ -183,7 +192,7 @@ export function subjectLabel(subject: WorkspaceSubject): string {
 		case "Scroll":
 			return target.title ?? "Text";
 		case "Guide":
-			return "Guide";
+			return target.title ?? fallbackGuideLabel(target.guideId);
 		case "Lens":
 			return lensLabel(target);
 		case "Contrast":
@@ -193,7 +202,7 @@ export function subjectLabel(subject: WorkspaceSubject): string {
 		case "Lemma":
 			return "Lemma";
 		case "Surface":
-			return "Surface";
+			return target.normalizedSurface || "Surface";
 		case "Attestation":
 			return "Attestation";
 		case "Shadow":

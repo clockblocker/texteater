@@ -153,6 +153,7 @@ function InspectorHeader({
 
 function InspectorNoteTab({
 	activeSubject,
+	previousSubject,
 	canGoBack,
 	autoDock,
 	onBack,
@@ -161,6 +162,7 @@ function InspectorNoteTab({
 	onOpenCover,
 }: {
 	readonly activeSubject: WorkspaceSubject | null;
+	readonly previousSubject: WorkspaceSubject | null;
 	readonly canGoBack: boolean;
 	readonly autoDock: boolean;
 	readonly onBack: () => void;
@@ -206,13 +208,19 @@ function InspectorNoteTab({
 							type="button"
 							aria-label="Previous note"
 							onClick={onBack}
-							className={ACTION_BUTTON_CLASS}
+							className={`${ACTION_BUTTON_CLASS} max-w-[10.5rem]`}
 						>
 							<ArrowLeftIcon
-								className="size-3.5 rtl:-scale-x-100"
+								className="size-3.5 shrink-0 rtl:-scale-x-100"
 								aria-hidden="true"
 							/>
-							<span>Back</span>
+							<span className="truncate">
+								{previousSubject
+									? (applicationRenderer.crumb?.(
+											previousSubject,
+										) ?? "Back")
+									: "Back"}
+							</span>
 						</button>
 					) : null}
 					<button
@@ -465,6 +473,12 @@ export function WorkspaceInspector({
 	const reduce = useDeckReducedMotion();
 
 	const pinnedSubject = subjectStack.at(-1) ?? null;
+	const previousSubject =
+		subjectStack.length > 1
+			? (subjectStack.at(-2) ?? null)
+			: subjectStack.length === 1 && autoDock
+				? mirroredDeckSubject
+				: null;
 	const activeSubject =
 		pinnedSubject ?? (autoDock ? mirroredDeckSubject : null);
 	const notebookCount = activeScroll?.encounteredWords.length ?? 0;
@@ -553,6 +567,7 @@ export function WorkspaceInspector({
 				{tab === "note" ? (
 					<InspectorNoteTab
 						activeSubject={activeSubject}
+						previousSubject={previousSubject}
 						canGoBack={subjectStack.length > 0}
 						autoDock={autoDock}
 						onBack={handleBack}

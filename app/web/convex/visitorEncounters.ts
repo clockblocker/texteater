@@ -18,6 +18,7 @@ export const advanceMemberEncounters = internalMutation({
 			segmentIds: args.segmentIds,
 			attestationId: args.attestationId,
 			readingId: attestation.readingId,
+			surfaceId: attestation.surfaceId,
 		});
 		return null;
 	},

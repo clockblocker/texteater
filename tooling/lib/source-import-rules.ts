@@ -202,6 +202,7 @@ export const runtimeCorpusEntries = new Set([
 	"dumcorpus/inflection",
 	"dumcorpus/adposition-cases",
 	"dumcorpus/runtime",
+	"dumcorpus/grammar-concepts",
 	"dumcorpus/guides",
 ]);
 const runtimeCorpusConsumers = [

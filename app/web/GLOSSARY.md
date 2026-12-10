@@ -229,6 +229,25 @@ A Visitor-specific freeform text about one exact Reading, kept separate from
 the Reading's shared Knowledge.
 _Avoid_: User Note, Knowledge Note
 
+**Concept Annotation**:
+A Visitor-specific freeform note about one Authored Guide or Grammar Reference
+Category Hub (`conceptAnnotations`), kept in a sibling table separate from
+Reading-scoped Personal Annotations. See [ADR 0060].
+_Avoid_: Guide Note, Shared Grammar Note
+
+**Encounter Facet**:
+A bounded grammatical feature key (`visitorEncounterFacets`, at most eight per
+Visitor Encounter, marked `salient` when overtly inflected) indexing a
+Visitor's met sentences for Reference Sheet `"Your encounters"` queries. See
+[ADR 0060].
+_Avoid_: Construction Tag, Feature Blob
+
+**Grammar Chip**:
+A quiet interactive pill on a Surface, Attestation, Reading, or Valency Note
+that opens the matching Authored Guide Sheet without entering Deck cue
+budgets. See [ADR 0060].
+_Avoid_: Feature Badge, Deck Cue
+
 **Source Context**:
 A projection of one Occurrence Attestation inside its source Sentence. It
 adds no linguistic identity. See [web ADR 0004] and [web ADR 0005].
@@ -415,6 +434,7 @@ _Avoid_: bubble, Caption, Region
 [ADR 0053]: ../../docs/adr/0053-list-each-adpositions-cases-in-an-authored-adp-case-table.md
 [ADR 0058]: ../../docs/adr/0058-author-pre-made-learner-guides-and-closed-class-usage-tips.md
 [ADR 0059]: ../../docs/adr/0059-enrich-knowledge-relations-and-structural-lenses.md
+[ADR 0060]: ../../docs/adr/0060-build-interlinked-grammar-reference-graph.md
 [Dumgen ADR 0001]: ../../battery/dumgen/docs/adr/0001-judge-each-sentence-before-conditional-stitching-and-local-segmentation.md
 [Dumgen ADR 0004]: ../../battery/dumgen/docs/adr/0004-make-segment-the-one-clickable-dto-produced-at-intake.md
 [Dumgen ADR 0007]: ../../battery/dumgen/docs/adr/0007-segment-text-into-biggest-units-and-break-multiword-lemmas-down-apart.md

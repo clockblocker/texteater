@@ -131,7 +131,7 @@ export async function loadProjectedGuides(
 			guideId: entry.guide.id,
 			language: entry.guide.language,
 			scope: entry.guide.scope,
-			level: entry.guide.level,
+			level: entry.guide.level ?? "A1",
 			title: copy.title,
 			oneLiner: copy.oneLiner,
 			locale,

@@ -28,6 +28,7 @@
 		"dist",
 		"src/styles.css",
 		"src/themes.css",
+		"src/guide-themes.css",
 		"src/note-morph.css",
 		"README.md",
 		"LICENSE"

@@ -110,6 +110,7 @@ async function stripSentenceSegmentChunk(
 	let deleted = 0;
 	let hitBudget = false;
 	const deletes: Promise<void>[] = [];
+	const deletedEncounterIds: Id<"visitorEncounters">[] = [];
 	const leftAttestationIds = new Set<Id<"attestations">>();
 	for (const [index, segment] of segments.entries()) {
 		const remaining = budget - deleted;
@@ -129,6 +130,7 @@ async function stripSentenceSegmentChunk(
 		}
 		if (encounters.length >= available) {
 			for (const encounter of encounters.slice(0, available)) {
+				deletedEncounterIds.push(encounter._id);
 				deletes.push(ctx.db.delete(encounter._id));
 			}
 			deleted += available;
@@ -136,6 +138,7 @@ async function stripSentenceSegmentChunk(
 			break;
 		}
 		for (const encounter of encounters) {
+			deletedEncounterIds.push(encounter._id);
 			deletes.push(ctx.db.delete(encounter._id));
 		}
 		deletes.push(ctx.db.delete(segment._id));
@@ -148,6 +151,22 @@ async function stripSentenceSegmentChunk(
 		}
 	}
 	if (deletes.length > 0) await Promise.all(deletes);
+	if (deletedEncounterIds.length > 0) {
+		const facetBuckets = await Promise.all(
+			deletedEncounterIds.map((encounterId) =>
+				ctx.db
+					.query("visitorEncounterFacets")
+					.withIndex("by_encounter_id", (q) =>
+						q.eq("encounterId", encounterId),
+					)
+					.collect(),
+			),
+		);
+		const facetRows = facetBuckets.flat();
+		if (facetRows.length > 0) {
+			await Promise.all(facetRows.map((row) => ctx.db.delete(row._id)));
+		}
+	}
 	deleted += await deleteEmptiedAttestations(ctx, leftAttestationIds);
 	return {
 		deleted,

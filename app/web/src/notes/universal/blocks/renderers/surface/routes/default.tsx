@@ -8,6 +8,7 @@ import {
 
 import { formatLemmaClassLine } from "../../../../caption/metadata";
 import type { SurfaceDefaultRenderer } from "../../../renderer";
+import { ConceptChipRow } from "../../common/concept-chips";
 import { featureSummary, genderTone } from "../../common/feature-values";
 import { RouteAside } from "../../common/features";
 import { LoadMore } from "../../common/load-more";
@@ -39,43 +40,59 @@ export const renderDefaultSurfaceRoutes = (({
 				{ordered.map((analysis) => {
 					const { lemma } = analysis.presented;
 					const isActive = analysis.analysisKey === activeAnalysisKey;
+					const shownInSubHeader =
+						isActive || (!active && noteData.analyses.length === 1);
 					const tone = genderTone(lemma) ?? "default";
 					const inflection = featureSummary(
 						analysis.presented.inflectionalFeatures,
 					);
+					const hasConcepts = Boolean(
+						analysis.concepts && analysis.concepts.length > 0,
+					);
+					const showRowConcepts = hasConcepts && !shownInSubHeader;
 					const row = (
-						<>
-							<LinkButton
-								aria-current={isActive ? "true" : undefined}
-								onClick={() =>
-									PresentationCapabilities.follow(
-										analysis.lemmaTarget,
-									)
-								}
-								tone={tone === "default" ? "link" : tone}
-							>
-								<RouteMark
-									hop="leadsTo"
-									className={
-										isActive ? "text-ink" : undefined
+						<div className="flex flex-col gap-1.5">
+							<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+								<LinkButton
+									aria-current={isActive ? "true" : undefined}
+									onClick={() =>
+										PresentationCapabilities.follow(
+											analysis.lemmaTarget,
+										)
 									}
+									tone={tone === "default" ? "link" : tone}
+								>
+									<RouteMark
+										hop="leadsTo"
+										className={
+											isActive ? "text-ink" : undefined
+										}
+									/>
+									<bdi>{lemma.canonicalForm}</bdi>
+								</LinkButton>
+								<RouteAside>
+									{[
+										formatLemmaClassLine(
+											lemma.family,
+											lemma.kind,
+										),
+										hasConcepts ? null : inflection,
+										analysis.presented.surfaceFeatures
+											.historicalStatus,
+									]
+										.filter(Boolean)
+										.join(" · ")}
+								</RouteAside>
+							</div>
+							{showRowConcepts ? (
+								<ConceptChipRow
+									concepts={analysis.concepts}
+									follow={PresentationCapabilities.follow}
+									dataSlot="surface-analysis-concepts"
+									className="pl-5"
 								/>
-								<bdi>{lemma.canonicalForm}</bdi>
-							</LinkButton>
-							<RouteAside>
-								{[
-									formatLemmaClassLine(
-										lemma.family,
-										lemma.kind,
-									),
-									inflection,
-									analysis.presented.surfaceFeatures
-										.historicalStatus,
-								]
-									.filter(Boolean)
-									.join(" · ")}
-							</RouteAside>
-						</>
+							) : null}
+						</div>
 					);
 					if (active && !isActive) {
 						return (

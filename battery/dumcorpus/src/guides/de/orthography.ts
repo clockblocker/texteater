@@ -12,7 +12,28 @@ export const germanOrthographyGuides: readonly AuthoredGuide<"de">[] = [
 				noteScopes: ["Surface", "Attestation"],
 			},
 		],
-		relatedGuides: ["de/wechselpraepositionen"],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-orthography",
+			order: 1,
+			nativeTerm: "Verschmelzungen",
+		},
+		encounterFacets: ["de:fusion:prep-article"],
+		externalLinks: [
+			{
+				label: "Verschmelzung von Präposition und Artikel (LEO)",
+				url: "https://dict.leo.org/grammatik/deutsch/Wort/Praeposition/Artikel.html",
+				source: "LEO Grammatik",
+				language: "de",
+			},
+			{
+				label: "Preposition Contractions (Dartmouth)",
+				url: "https://german.dartmouth.edu/grammar/prepositions.html",
+				source: "Dartmouth",
+				language: "en",
+			},
+		],
+		relatedGuides: ["de/wechselpraepositionen", "de/case-dat"],
 		priorityByL1: {
 			en: "Normal",
 			ru: "Normal",
@@ -92,6 +113,21 @@ export const germanOrthographyGuides: readonly AuthoredGuide<"de">[] = [
 				triggerKey: "tag:de:fusion:verb-du",
 				noteScopes: ["Surface", "Attestation"],
 				surfaceOnFront: true,
+			},
+		],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-orthography",
+			order: 2,
+			nativeTerm: "Klitika (Verb + du)",
+		},
+		encounterFacets: ["de:fusion:verb-du"],
+		externalLinks: [
+			{
+				label: "Klitisierung im Deutschen (Grammis IDS)",
+				url: "https://grammis.ids-mannheim.de/terminologie/1371",
+				source: "Grammis IDS",
+				language: "de",
 			},
 		],
 		priorityByL1: {
@@ -176,6 +212,27 @@ export const germanOrthographyGuides: readonly AuthoredGuide<"de">[] = [
 			{
 				triggerKey: "orthography:de:Historical",
 				noteScopes: ["Surface", "Attestation"],
+			},
+		],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-orthography",
+			order: 3,
+			nativeTerm: "ß / ss-Schreibung",
+		},
+		encounterFacets: ["de:orthography:historical-ss"],
+		externalLinks: [
+			{
+				label: "German Orthography Reform of 1996 (Wikipedia)",
+				url: "https://en.wikipedia.org/wiki/German_orthography_reform_of_1996",
+				source: "Wikipedia",
+				language: "en",
+			},
+			{
+				label: "s, ss und ß (LEO Grammatik)",
+				url: "https://dict.leo.org/grammatik/deutsch/Rechtschreibung/Regeln/Laute/s-ss-sz.html",
+				source: "LEO Grammatik",
+				language: "de",
 			},
 		],
 		priorityByL1: {

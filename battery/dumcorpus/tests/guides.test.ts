@@ -2,46 +2,74 @@ import { describe, expect, test } from "bun:test";
 import { compileAuthoredGuide } from "../src/guides/compile.js";
 import {
 	compileGuideExample,
+	compileTargetTokens,
 	stripArabicDiacritics,
 } from "../src/guides/example-dsl.js";
 import { authoredGuides, guidesForLanguage } from "../src/guides/registry.js";
 import {
+	checkRussianTokens,
 	MAX_GUIDE_ONE_LINER_LENGTH,
+	MAX_REFERENCE_TABLE_COLUMNS,
 	MAX_USAGE_TIP_LENGTH,
 	validateGuideCatalog,
 } from "../src/guides/validate.js";
 import { authoredMembers } from "../src/inventories.js";
 
-describe("Authored Guides catalog & CI gates (ADR 0058, #1416)", () => {
+describe("Authored Guides catalog & CI gates (ADR 0058 + ADR 0060)", () => {
 	test("validateGuideCatalog passes with zero issues over all authored guides and members", () => {
-		expect(authoredGuides.length).toBeGreaterThanOrEqual(18);
-		expect(guidesForLanguage("de").length).toBe(18);
+		const deGuides = guidesForLanguage("de");
+		expect(deGuides.length).toBeGreaterThanOrEqual(48);
+		const categories = deGuides.filter(
+			(guide) => guide.taxonomy?.role === "category",
+		);
+		expect(categories.length).toBe(7);
+		const taxonomyNodes = deGuides.filter(
+			(guide) => guide.taxonomy !== undefined,
+		);
+		expect(taxonomyNodes.length).toBeGreaterThanOrEqual(44);
 		expect(validateGuideCatalog(authoredGuides, authoredMembers)).toEqual(
 			[],
 		);
 	});
 
-	test("every German guide has en and ru copy with <= 120-char oneLiners and non-empty static tokens", () => {
-		for (const guide of guidesForLanguage("de")) {
-			expect(guide.copy.en).toBeDefined();
-			expect(guide.copy.ru).toBeDefined();
-			for (const locale of ["en", "ru"] as const) {
-				const copy = guide.copy[locale];
-				expect(copy).toBeDefined();
-				if (!copy) continue;
-				expect(copy.oneLiner.length).toBeLessThanOrEqual(
-					MAX_GUIDE_ONE_LINER_LENGTH,
-				);
+	test("every German guide has en and ru copy with <= 120-char oneLiners and clean compiled tokens", () => {
+		const assertCleanTokens = (
+			tokens: readonly { readonly text: string }[],
+		) => {
+			for (const token of tokens) {
+				expect(token.text).not.toMatch(/==|~~|\^\^/u);
+			}
+		};
+		const assertLocalizedCopy = (
+			hasAnchors: boolean,
+			copy: (typeof authoredGuides)[number]["copy"]["en"] | undefined,
+		) => {
+			expect(copy).toBeDefined();
+			if (!copy) return;
+			expect(copy.oneLiner.length).toBeLessThanOrEqual(
+				MAX_GUIDE_ONE_LINER_LENGTH,
+			);
+			if (hasAnchors) {
 				expect(copy.beats.length).toBeGreaterThanOrEqual(1);
 				expect(copy.examples.length).toBeGreaterThanOrEqual(1);
-				for (const example of copy.examples) {
-					expect(example.tokens.length).toBeGreaterThan(0);
-					// Ensure no unparsed DSL delimiters leaked into compiled token text
-					for (const token of example.tokens) {
-						expect(token.text).not.toMatch(/==|~~|\^\^/u);
-					}
+			}
+			for (const example of copy.examples) {
+				expect(example.tokens.length).toBeGreaterThan(0);
+				assertCleanTokens(example.tokens);
+			}
+			for (const table of copy.tables ?? []) {
+				expect(table.columns.length).toBeLessThanOrEqual(
+					MAX_REFERENCE_TABLE_COLUMNS,
+				);
+				for (const cell of table.rows.flatMap((row) => row.cells)) {
+					assertCleanTokens(cell.target?.tokens ?? []);
 				}
 			}
+		};
+		for (const guide of guidesForLanguage("de")) {
+			const hasAnchors = guide.anchors.length > 0;
+			assertLocalizedCopy(hasAnchors, guide.copy.en);
+			assertLocalizedCopy(hasAnchors, guide.copy.ru);
 		}
 	});
 
@@ -62,7 +90,7 @@ describe("Authored Guides catalog & CI gates (ADR 0058, #1416)", () => {
 	});
 });
 
-describe("Script-safe Example DSL compiler (ADR 0058)", () => {
+describe("Script-safe Example & ReferenceTable DSL compiler (ADR 0058 + ADR 0060)", () => {
 	test("German compiles whole-word highlights and sub-word inflectional segments", () => {
 		const compiled = compileGuideExample("de", {
 			dsl: "==Es== ~~gibt~~ ein~~en~~ guten Grund.",
@@ -76,7 +104,55 @@ describe("Script-safe Example DSL compiler (ADR 0058)", () => {
 		});
 	});
 
-	test("Japanese compiles kanji-only ruby readings without spaces", () => {
+	test("gloss-free compileTargetTokens handles dash placeholders and inline highlights", () => {
+		expect(compileTargetTokens("de", "—").tokens).toEqual([{ text: "—" }]);
+		expect(compileTargetTokens("de", "d==en== +~~n~~").tokens).toEqual([
+			{
+				text: "den",
+				segments: [{ text: "d" }, { text: "en", role: "trigger" }],
+			},
+			{
+				text: "+n",
+				segments: [{ text: "+" }, { text: "n", role: "effect" }],
+			},
+		]);
+	});
+
+	test("Japanese fixes greedy-ruby on leading kana, supports | explicit base, and parses readingMark", () => {
+		const leadingKana = compileTargetTokens("ja", "お水[みず]");
+		expect(leadingKana.tokens).toEqual([
+			{
+				text: "お水",
+				segments: [{ text: "お" }, { text: "水", reading: "みず" }],
+			},
+		]);
+
+		const explicitBase = compileTargetTokens("ja", "お|兄さん[にいさん]");
+		expect(explicitBase.tokens).toEqual([
+			{
+				text: "お兄さん",
+				segments: [
+					{ text: "お" },
+					{ text: "兄さん", reading: "にいさん" },
+				],
+			},
+		]);
+
+		const rendaku = compileTargetTokens("ja", "三[さん]本[==ぼ==ん]");
+		expect(rendaku.tokens).toEqual([
+			{
+				text: "三本",
+				segments: [
+					{ text: "三", reading: "さん" },
+					{
+						text: "本",
+						reading: "ぼん",
+						readingMark: { start: 0, end: 1, role: "trigger" },
+					},
+				],
+			},
+		]);
+
 		const compiled = compileGuideExample("ja", {
 			dsl: "食[た]べる ==こと== ができる",
 			gloss: "can eat",
@@ -88,13 +164,21 @@ describe("Script-safe Example DSL compiler (ADR 0058)", () => {
 		expect(compiled.tokens[1]).toEqual({ text: "こと", role: "trigger" });
 	});
 
-	test("Russian normalizes stressed text to NFC", () => {
+	test("Russian normalizes stressed text to NFC and rejects combining mark starting a segment or ё́", () => {
 		const nfd = "и\u0301";
 		const compiled = compileGuideExample("ru", {
 			dsl: `==${nfd}==`,
 			gloss: "stressed i",
 		});
 		expect(compiled.tokens[0]?.text).toBe(nfd.normalize("NFC"));
+
+		expect(() => compileTargetTokens("ru", "до==\u0301==м")).toThrow(
+			/combining mark/u,
+		);
+
+		const issues: string[] = [];
+		checkRussianTokens("ru/test", [{ text: "ё\u0301лка" }], issues);
+		expect(issues.join("\n")).toContain("redundant stress accent on ё");
 	});
 
 	test("Hebrew rejects sub-word segments, rejects middle-dot, and requires ktiv male plainTarget", () => {
@@ -131,18 +215,32 @@ describe("Script-safe Example DSL compiler (ADR 0058)", () => {
 		);
 	});
 
-	test("Arabic diacritic stripping preserves hamza carriers", () => {
+	test("Arabic diacritic stripping preserves hamza carriers and auto-populates ReferenceTable plain", () => {
 		expect(stripArabicDiacritics("أَكَلَ إِنْسَانٌ آدَمُ")).toBe("أكل إنسان آدم");
+		const span = compileTargetTokens("ar", "كِتَابٌ");
+		expect(span.plain).toBe("كتاب");
 	});
 });
 
-describe("validateGuideCatalog negative gates", () => {
-	test("catches supersedes cycles, Click-1 banned fields, and unguarded homograph lemma triggers", () => {
+describe("validateGuideCatalog negative gates (ADR 0058 + ADR 0060)", () => {
+	test("catches supersedes cycles, taxonomy cycles, Click-1 bans, ja homograph guard, >5 table cols, bad colSpan, and canoo.net", () => {
 		const cycleA = compileAuthoredGuide({
 			id: "de/cycle-a",
 			language: "de",
 			scope: "Grammar",
 			level: "A1",
+			taxonomy: {
+				role: "feature",
+				parentId: "de/cycle-b",
+				order: 1,
+			},
+			externalLinks: [
+				{
+					label: "Dead link",
+					url: "https://canoo.net/foo",
+					source: "canoo",
+				},
+			],
 			anchors: [
 				{
 					triggerKey: "feature:de:Lexeme:VERB:displayForm=foo",
@@ -155,6 +253,24 @@ describe("validateGuideCatalog negative gates", () => {
 					title: "A",
 					oneLiner: "A",
 					beats: [{ heading: "H", body: "B" }],
+					tables: [
+						{
+							id: "too-wide",
+							columns: [
+								{ label: "1" },
+								{ label: "2" },
+								{ label: "3" },
+								{ label: "4" },
+								{ label: "5" },
+								{ label: "6" },
+							],
+							rows: [
+								{
+									cells: [{ text: "only-one" }],
+								},
+							],
+						},
+					],
 					examples: [{ dsl: "Haus", gloss: "house" }],
 				},
 			},
@@ -164,44 +280,51 @@ describe("validateGuideCatalog negative gates", () => {
 			language: "de",
 			scope: "Grammar",
 			level: "A1",
+			taxonomy: {
+				role: "feature",
+				parentId: "de/cycle-a",
+				order: 2,
+			},
 			anchors: [],
 			supersedes: ["de/cycle-a"],
 			copy: {
 				en: {
 					title: "B",
 					oneLiner: "B",
-					beats: [{ heading: "H", body: "B" }],
-					examples: [{ dsl: "Haus", gloss: "house" }],
+					beats: [],
+					examples: [],
 				},
 			},
 		});
-		const unguardedHe = compileAuthoredGuide({
-			id: "he/unguarded",
-			language: "he",
+		const unguardedJa = compileAuthoredGuide({
+			id: "ja/unguarded",
+			language: "ja",
 			scope: "LexicalUsage",
 			level: "A1",
 			anchors: [
 				{
-					triggerKey: "lemma:he:Lexeme:NOUN:ספר",
+					triggerKey: "lemma:ja:Lexeme:NOUN:橋",
 					noteScopes: ["Reading"],
 				},
 			],
 			copy: {
 				en: {
-					title: "Sefer",
-					oneLiner: "Book vs barber.",
+					title: "Hashi",
+					oneLiner: "Bridge vs chopsticks.",
 					beats: [{ heading: "H", body: "B" }],
-					examples: [
-						{ dsl: "ספר", plainTarget: "ספר", gloss: "book" },
-					],
+					examples: [{ dsl: "橋[はし]", gloss: "bridge" }],
 				},
 			},
 		});
 
-		const issues = validateGuideCatalog([cycleA, cycleB, unguardedHe]);
+		const issues = validateGuideCatalog([cycleA, cycleB, unguardedJa]);
 		const joined = issues.join("\n");
 		expect(joined).toContain("Cycle detected in supersedes DAG");
+		expect(joined).toContain("Cycle detected in taxonomy.parentId tree");
 		expect(joined).toContain('Click-1 banned async field "displayForm"');
 		expect(joined).toContain("requires coreFeatures narrowing");
+		expect(joined).toContain("ReferenceTable must have 1..5 columns");
+		expect(joined).toContain("cell colSpan sum 1 does not match 6 columns");
+		expect(joined).toContain("retired canoo.net domain");
 	});
 });

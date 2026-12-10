@@ -2,17 +2,25 @@ import { NoteSection } from "lego";
 
 import { dirOf } from "../../../../../../../shared/text-direction";
 import type { GrammaticalDefaultRenderer } from "../../../renderer";
+import { ConceptChipRow } from "../../common/concept-chips";
 
 /**
  * The Fusion Block: every fused word this Attestation holds a piece of, or
  * whose hidden component it owns (ADR 0035), broken down into the words it
  * stands for (`im = in + dem`). The components this Attestation realizes are
- * marked; the others belong to a neighbouring Attestation.
+ * marked; the others belong to a neighbouring Attestation. Interweaves any
+ * matching Fusion grammar concept chip right beside the breakdown (ADR 0060).
  */
-export const renderDefaultAttestationFusion = (({ noteData }) => {
+export const renderDefaultAttestationFusion = (({
+	noteData,
+	PresentationCapabilities,
+}) => {
 	const { fusions, surface } = noteData.presented;
 	if (fusions.length === 0) return null;
 	const { language } = surface;
+	const fusionConcepts = (noteData.concepts ?? []).filter(
+		(chip) => chip.reason === "fusion",
+	);
 	return (
 		<NoteSection label="Fusion">
 			<ul className="grid gap-3">
@@ -20,9 +28,10 @@ export const renderDefaultAttestationFusion = (({ noteData }) => {
 					<li key={JSON.stringify(fusion.components)}>
 						<p
 							data-fusion-breakdown=""
+							data-target-lang={language}
 							lang={language}
 							dir={dirOf(language)}
-							className="text-ink"
+							className="target-script text-ink"
 						>
 							<bdi className="font-medium">{fusion.spelling}</bdi>
 							{" = "}
@@ -54,6 +63,14 @@ export const renderDefaultAttestationFusion = (({ noteData }) => {
 					</li>
 				))}
 			</ul>
+			{fusionConcepts.length > 0 ? (
+				<ConceptChipRow
+					concepts={fusionConcepts}
+					follow={PresentationCapabilities.follow}
+					dataSlot="fusion-concept-chips"
+					className="mt-2"
+				/>
+			) : null}
 		</NoteSection>
 	);
 }) satisfies GrammaticalDefaultRenderer<"Attestation">;

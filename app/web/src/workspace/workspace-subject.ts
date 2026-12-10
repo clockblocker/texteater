@@ -390,6 +390,7 @@ export function isWorkspaceSubject(value: unknown): value is WorkspaceSubject {
 		return (
 			typeof target.guideId === "string" &&
 			target.guideId.length > 0 &&
+			isOptionalString(target.title) &&
 			value.presentationContext === undefined
 		);
 	}

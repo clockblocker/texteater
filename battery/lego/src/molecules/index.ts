@@ -1,5 +1,7 @@
 export * from "./circular-progress";
 export { DensityScope } from "./density";
+export * from "./external-link-row";
+export * from "./grammar-chip";
 export * from "./icon-swap";
 export * from "./ipa";
 export * from "./link-button";
@@ -31,3 +33,5 @@ export {
 export * from "./note-translations";
 export * from "./quote";
 export * from "./reader-segment";
+export * from "./reference-table";
+export * from "./rule-callout";

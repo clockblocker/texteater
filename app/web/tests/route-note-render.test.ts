@@ -285,6 +285,263 @@ test("Surface capability objects remain accepted at the public seam", () => {
 	expect(sheet).not.toContain('role="alert"');
 });
 
+test("Surface Note glow-up renders clickable Grammar Chips, Anchor Strip, and Visitor SourceContexts (ADR 0060)", () => {
+	const enriched = {
+		kind: "Surface",
+		target: {
+			kind: "Surface",
+			language: "de",
+			normalizedSurface: "unterschiedlichen",
+		},
+		analyses: [
+			{
+				analysisKey: "surface-adj",
+				surfaceId: "surface-adj",
+				lemmaId: "lemma-adj",
+				presented: {
+					...presentedSurface(
+						"unterschiedlichen",
+						"unterschiedlich",
+						"ADJ",
+					),
+					inflectionalFeatures: {
+						case: "Dat",
+						gender: null,
+						number: "Plur",
+						degree: "Pos",
+					},
+				},
+				lemmaTarget: { kind: "Lemma", lemmaId: "lemma-adj" },
+				concepts: [
+					{
+						guideId: "de/case-dat",
+						title: "Dative",
+						shortLabel: "Dativ",
+						reason: "surface:case:Dat",
+					},
+					{
+						guideId: "de/adj-declension",
+						title: "Adjective endings",
+						shortLabel: "Adj endings",
+						reason: "surface:adj-declension",
+					},
+				],
+			},
+		],
+		anchorStrip: {
+			baseForm: "unterschiedlich",
+			currentForm: "unterschiedlichen",
+			stemDiff: { stem: "unterschiedlich", ending: "en" },
+			siblingSurfaces: [
+				{
+					surfaceKey:
+						"de:Lexeme:ADJ:unterschiedlich:unterschiedliche",
+					normalizedSurface: "unterschiedliche",
+				},
+			],
+		},
+		sourceContexts: [
+			{
+				attestationId: "att-1",
+				scrollId: "scroll-1",
+				sentencePosition: 0,
+				sentenceSnippet: "Mit unterschiedlichen Meinungen.",
+				segments: [
+					{ kind: "ResolvableText", text: "Mit" },
+					{ kind: "Whitespace", text: " " },
+					{ kind: "ResolvableText", text: "unterschiedlichen" },
+					{ kind: "Whitespace", text: " " },
+					{ kind: "ResolvableText", text: "Meinungen" },
+					{ kind: "Punctuation", text: "." },
+				],
+				memberSegmentIndices: [2],
+				origin: { kind: "Scroll" },
+				target: {
+					kind: "Scroll",
+					scrollId: "scroll-1",
+					focusAttestationId: "att-1",
+					title: "Mit unterschiedlichen Meinungen.",
+				},
+			},
+		],
+		continueCursor: "",
+		isDone: true,
+	} as unknown as NoteDataFor<"Surface">;
+
+	const markup = renderToStaticMarkup(
+		renderNote({
+			noteData: enriched,
+			capabilities: {
+				presentation: "Sheet",
+				activeAnalysisKey: "surface-adj" as Id<"surfaces">,
+				follow: () => {},
+			},
+		}),
+	);
+	expect(markup).toContain('data-slot="surface-concept-chips"');
+	expect(markup).not.toContain('data-slot="surface-analysis-concepts"');
+	expect(markup).toContain("Dativ");
+	expect(markup).toContain("Adj endings");
+	expect(markup).toContain('data-slot="surface-anchor-strip"');
+	expect(markup).toContain("unterschiedliche");
+	expect(markup).toContain('data-slot="surface-source-contexts"');
+	expect(markup).toContain("Your encounters");
+});
+
+test("Attestation Notes weave concepts into AttestationSubHeader and Fusion block without duplicating or showing raw UD soup", () => {
+	const fusion = {
+		spelling: "im",
+		components: [
+			{ span: "i", surface: "in" },
+			{ span: "m", surface: "dem" },
+		],
+	};
+	const attestation = {
+		kind: "Attestation",
+		target: { kind: "Attestation", attestationId: "attestation-1" },
+		source: {
+			scrollId: "text-1",
+			sentencePosition: 0,
+			sentenceSnippet: "Ich bin im Wald.",
+			segments: [
+				{ kind: "ResolvableText", text: "Ich" },
+				{ kind: "Whitespace", text: " " },
+				{ kind: "ResolvableText", text: "bin" },
+				{ kind: "Whitespace", text: " " },
+				{ kind: "ResolvableText", text: "i" },
+				{ kind: "ResolvableText", text: "m" },
+				{ kind: "Whitespace", text: " " },
+				{ kind: "ResolvableText", text: "Wald" },
+				{ kind: "Punctuation", text: "." },
+			],
+			memberSegmentIndices: [5, 7],
+			origin: { kind: "Scroll" },
+			target: {
+				kind: "Scroll",
+				scrollId: "text-1",
+				focusAttestationId: "attestation-1",
+				title: "Ich bin im Wald.",
+			},
+		},
+		presented: {
+			members: [
+				{ attested: "m", orthography: "Fused", fusion, component: 1 },
+				{ attested: "Wald", orthography: "Standard" },
+			],
+			valencyMembers: [],
+			realizationCoverage: "Full",
+			surface: {
+				...presentedSurface("Wald", "Wald", "NOUN"),
+				inflectionalFeatures: {
+					case: "Dat",
+					gender: "Masc",
+					number: "Sing",
+				},
+			},
+			fusions: [
+				{
+					...fusion,
+					realized: [1],
+					oneLiner: "„im“ ist „in dem“.",
+				},
+			],
+		},
+		concepts: [
+			{
+				guideId: "de/case-dat",
+				title: "Dative (Dativ)",
+				shortLabel: "Dat",
+				reason: "inflection",
+			},
+			{
+				guideId: "de/preposition-article-fusions",
+				title: "Preposition + article fusions",
+				shortLabel: "Preposition + article fusions",
+				reason: "fusion",
+			},
+		],
+		surfaceTarget: {
+			kind: "Surface",
+			language: "de",
+			normalizedSurface: "Wald",
+		},
+		reading: {
+			emojiDescription: "🌲",
+			target: { kind: "Reading", readingId: "reading-1" },
+		},
+	} as unknown as NoteDataFor<"Attestation">;
+
+	const markup = renderToStaticMarkup(renderNote({ noteData: attestation }));
+	expect(markup).toContain('data-slot="attestation-subheader"');
+	expect(markup).toContain('data-slot="attestation-concept-chips"');
+	expect(markup).toContain('data-slot="fusion-concept-chips"');
+	expect(markup).toContain("Preposition + article fusions");
+	// Fusion chip appears once (inside the Fusion block), not duplicated in AttestationSubHeader
+	expect(
+		markup.split("Preposition + article fusions").length - 1,
+	).toBeLessThanOrEqual(2);
+	// Raw UD inflection soup ("Dat · Masc · Sing") is suppressed when concepts are rendered
+	expect(markup).not.toContain("Dat · Masc · Sing");
+});
+
+test("Lemma Notes render LemmaSubHeader with quiet metadata and clickable concept chips, weaving participle concepts into Participial adjectives", () => {
+	const lemma = {
+		kind: "Lemma",
+		target: { kind: "Lemma", lemmaId: "lemma-sep" },
+		presented: {
+			...presentedLemma("aufstehen", "VERB"),
+			coreFeatures: { hasSepPrefix: "auf" },
+		},
+		participialAdjectives: [
+			{
+				readingId: "reading-part",
+				canonicalForm: "aufgestanden",
+				emojiDescription: "🧍",
+				target: { kind: "Reading", readingId: "reading-part" },
+			},
+		],
+		formations: [],
+		concepts: [
+			{
+				guideId: "de/separable-verbs",
+				title: "Separable Verbs (Trennbare Verben)",
+				shortLabel: "Separable Verbs",
+				reason: "core",
+			},
+			{
+				guideId: "de/participles",
+				title: "Participles (Partizip I & II)",
+				shortLabel: "Participles",
+				reason: "participle",
+			},
+		],
+		connections: {
+			surfaces: [],
+			readings: [
+				{
+					readingId: "reading-1",
+					emojiDescription: "🌅",
+					target: { kind: "Reading", readingId: "reading-1" },
+				},
+			],
+			sameWrittenForm: [],
+			continueCursor: "",
+			isDone: true,
+		},
+	} as unknown as NoteDataFor<"Lemma">;
+
+	const markup = renderToStaticMarkup(renderNote({ noteData: lemma }));
+	expect(markup).toContain('data-slot="lemma-subheader"');
+	expect(markup).toContain('data-slot="lemma-metadata"');
+	expect(markup).toContain("separable (auf-)");
+	expect(markup).toContain('data-slot="lemma-concept-chips"');
+	expect(markup).toContain("Separable Verbs");
+	expect(markup).toContain('data-slot="lemma-participle-concepts"');
+	expect(markup).toContain("Participles");
+	// Lemma metadata sits in LemmaSubHeader, not duplicated in a bottom NoteTags footer
+	expect(markup).not.toContain('data-slot="note-tags"');
+});
+
 function surfaceNote(): NoteDataFor<"Surface"> {
 	return {
 		kind: "Surface",

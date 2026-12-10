@@ -1,4 +1,4 @@
-import { LinkButton, NoteList, NoteSection } from "lego";
+import { GrammarChip, LinkButton, NoteList, NoteSection } from "lego";
 import { useState } from "react";
 import { ValencyGovernmentPivots } from "../../../../universal/blocks/government-pivots";
 import type { ReadingDefaultRenderer } from "../../../../universal/blocks/renderer";
@@ -74,6 +74,9 @@ function ReadingValencyBlock({
 
 	const folded = lines.length - FOLDED_AFTER;
 	const shown = open || folded <= 0 ? lines : lines.slice(0, FOLDED_AFTER);
+	const valencyChips = collectGermanValencyChips(
+		noteData.knowledge.valency ?? [],
+	);
 
 	return (
 		<NoteSection
@@ -104,6 +107,27 @@ function ReadingValencyBlock({
 					{open ? "Show less" : `Show ${folded} more`}
 				</button>
 			) : null}
+			{valencyChips.length > 0 ? (
+				<div
+					data-slot="valency-concept-chips"
+					className="mt-2 flex flex-wrap items-center gap-1.5"
+				>
+					{valencyChips.map((chip) => (
+						<GrammarChip
+							key={chip.guideId}
+							label={chip.label}
+							title={chip.title}
+							onClick={() =>
+								PresentationCapabilities.follow({
+									kind: "Guide",
+									guideId: chip.guideId,
+									title: chip.title,
+								})
+							}
+						/>
+					))}
+				</div>
+			) : null}
 			{noteData.reflexiveDrillDown ? (
 				<p className="mt-1.5" data-slot="reflexive-drill-down">
 					<LinkButton
@@ -133,4 +157,58 @@ function ReadingValencyBlock({
 			/>
 		</NoteSection>
 	);
+}
+
+const GERMAN_VALENCY_CASE_CHIPS: Readonly<
+	Record<
+		string,
+		{
+			readonly guideId: string;
+			readonly label: string;
+			readonly title: string;
+		}
+	>
+> = {
+	Acc: { guideId: "de/case-acc", label: "Akk", title: "Accusative case" },
+	Dat: { guideId: "de/case-dat", label: "Dat", title: "Dative case" },
+	Gen: { guideId: "de/case-gen", label: "Gen", title: "Genitive case" },
+};
+
+function collectGermanValencyChips(
+	patterns: readonly (readonly {
+		readonly kind: string;
+		readonly governedCase?: string;
+	}[])[],
+) {
+	const seen = new Set<string>();
+	const chips: {
+		readonly guideId: string;
+		readonly label: string;
+		readonly title: string;
+	}[] = [];
+	const push = (chip: {
+		readonly guideId: string;
+		readonly label: string;
+		readonly title: string;
+	}) => {
+		if (seen.has(chip.guideId)) return;
+		seen.add(chip.guideId);
+		chips.push(chip);
+	};
+	for (const pattern of patterns) {
+		for (const slot of pattern) {
+			if (slot.kind === "Reflexive") {
+				push({
+					guideId: "de/lexical-reflexive-sich",
+					label: "sich",
+					title: "Reflexive verbs with sich",
+				});
+			}
+			const governed = slot.governedCase
+				? GERMAN_VALENCY_CASE_CHIPS[slot.governedCase]
+				: undefined;
+			if (governed) push(governed);
+		}
+	}
+	return chips;
 }

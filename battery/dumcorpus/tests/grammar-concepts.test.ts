@@ -1,0 +1,307 @@
+import { describe, expect, test } from "bun:test";
+import {
+	extractEncounterFacets,
+	isGuideExplainLinkable,
+	MAX_ENCOUNTER_FACETS_PER_ENCOUNTER,
+	projectSurfaceAnchorStrip,
+	resolveGrammarConcepts,
+} from "../src/grammar-concepts/index.js";
+import { authoredGuides, guidesForLanguage } from "../src/guides/registry.js";
+
+describe("Grammar Reference Graph runtime helpers (ADR 0060)", () => {
+	const knownGuideIds = new Set(authoredGuides.map((g) => g.id));
+	const knownFacets = new Set(
+		authoredGuides.flatMap((g) => g.encounterFacets ?? []),
+	);
+
+	test("German declined adjective resolves case, plural, and ONE adj-declension chip (never faked Weak/Strong)", () => {
+		const chips = resolveGrammarConcepts({
+			language: "de",
+			family: "Lexeme",
+			kind: "ADJ",
+			canonicalForm: "unterschiedlich",
+			surface: { normalizedSurface: "unterschiedlichen" },
+			inflectionalFeatures: { case: "Dat", number: "Plur" },
+		});
+		const ids = chips.map((c) => c.guideId);
+		expect(ids).toContain("de/case-dat");
+		expect(ids).toContain("de/plural");
+		expect(ids).toContain("de/adj-declension");
+		expect(ids.filter((id) => id.includes("adj-declension")).length).toBe(
+			1,
+		);
+		for (const id of ids) expect(knownGuideIds.has(id)).toBe(true);
+	});
+
+	test("German strong past verb ('ging') resolves Präteritum + strong-verbs and suppresses plain Fin/Ind defaults", () => {
+		const pastChips = resolveGrammarConcepts({
+			language: "de",
+			family: "Lexeme",
+			kind: "VERB",
+			canonicalForm: "gehen",
+			surface: { normalizedSurface: "ging" },
+			inflectionalFeatures: {
+				verbForm: "Fin",
+				mood: "Ind",
+				tense: "Past",
+				person: "3",
+				number: "Sing",
+			},
+		});
+		expect(pastChips.map((c) => c.guideId)).toEqual([
+			"de/tense-praeteritum",
+			"de/strong-verbs",
+		]);
+
+		// Plain present indicative finite verb should emit zero routine tense/mood chips
+		const plainPres = resolveGrammarConcepts({
+			language: "de",
+			family: "Lexeme",
+			kind: "VERB",
+			canonicalForm: "machen",
+			surface: { normalizedSurface: "macht" },
+			inflectionalFeatures: {
+				verbForm: "Fin",
+				mood: "Ind",
+				tense: "Pres",
+				person: "3",
+				number: "Sing",
+			},
+		});
+		expect(plainPres).toEqual([]);
+	});
+
+	test("German verbal forms, fusions, n-Deklination, Reading metadata, and Valency resolve valid guide IDs", () => {
+		const scenarios = [
+			{
+				language: "de",
+				kind: "VERB",
+				canonicalForm: "kommen",
+				surface: { normalizedSurface: "käme" },
+				inflectionalFeatures: { mood: "Sub", tense: "Past" },
+				expectIds: ["de/konjunktiv-2", "de/strong-verbs"],
+			},
+			{
+				language: "de",
+				kind: "VERB",
+				canonicalForm: "sein",
+				surface: { normalizedSurface: "sei" },
+				inflectionalFeatures: { mood: "Sub", tense: "Pres" },
+				expectIds: ["de/konjunktiv-1"],
+			},
+			{
+				language: "de",
+				kind: "VERB",
+				canonicalForm: "anrufen",
+				coreFeatures: { hasSepPrefix: true },
+				valency: [[{ kind: "NP", governedCase: "Acc" }]],
+				expectIds: ["de/separable-verbs", "de/case-acc"],
+			},
+			{
+				language: "de",
+				kind: "VERB",
+				canonicalForm: "aufstehen",
+				coreFeatures: { hasSepPrefix: "auf" },
+				readingMeta: { hasParticipialAdjectives: true },
+				expectIds: ["de/separable-verbs", "de/participles"],
+			},
+			{
+				language: "de",
+				kind: "NOUN",
+				canonicalForm: "Mensch",
+				coreFeatures: { gender: "Masc" },
+				surface: { normalizedSurface: "Menschen" },
+				inflectionalFeatures: { case: "Acc", number: "Sing" },
+				expectIds: ["de/case-acc", "de/n-deklination", "de/gender"],
+			},
+			{
+				language: "de",
+				kind: "ADP",
+				canonicalForm: "in",
+				readingMeta: {
+					isTwoWayAdp: true,
+					adpAllowedCases: ["Acc", "Dat"],
+				},
+				attestation: {
+					fusions: [
+						{
+							spelling: "im",
+							components: [
+								{ span: "i", surface: "in" },
+								{ span: "m", surface: "dem" },
+							],
+						},
+					],
+				},
+				expectIds: [
+					"de/preposition-article-fusions",
+					"de/wechselpraepositionen",
+					"de/case-acc",
+					"de/case-dat",
+				],
+			},
+			{
+				language: "de",
+				kind: "ADV",
+				canonicalForm: "worauf",
+				expectIds: ["de/da-wo-compounds"],
+			},
+			{
+				language: "de",
+				kind: "PRON",
+				canonicalForm: "der",
+				coreFeatures: { pronType: "Rel" },
+				inflectionalFeatures: { case: "Dat", number: "Plur" },
+				expectIds: ["de/case-dat", "de/plural", "de/relative-pronouns"],
+			},
+		];
+
+		for (const scenario of scenarios) {
+			const chips = resolveGrammarConcepts(scenario);
+			const ids = chips.map((c) => c.guideId);
+			for (const expectedId of scenario.expectIds) {
+				expect(ids).toContain(expectedId);
+				expect(knownGuideIds.has(expectedId)).toBe(true);
+			}
+		}
+	});
+
+	test("extractEncounterFacets excludes ADR 0049 OR arrays & PRON.syncretic, marks salience, and caps <= 8", () => {
+		// Disjunctive OR array excluded at write time
+		const disjunctive = extractEncounterFacets({
+			language: "de",
+			kind: "NOUN",
+			canonicalForm: "Frau",
+			coreFeatures: { gender: "Fem" },
+			surface: { normalizedSurface: "Frau" },
+			inflectionalFeatures: {
+				case: ["Nom", "Acc", "Dat", "Gen"],
+				number: "Sing",
+			},
+		});
+		expect(disjunctive.some((f) => f.facetKey.startsWith("de:case:"))).toBe(
+			false,
+		);
+
+		// PRON.syncretic excluded at write time
+		const syncretic = extractEncounterFacets({
+			language: "de",
+			kind: "PRON",
+			canonicalForm: "sie",
+			coreFeatures: { pronType: "Prs", syncretic: true },
+			surface: { normalizedSurface: "sie" },
+			inflectionalFeatures: { case: "Acc", number: "Sing" },
+		});
+		expect(syncretic).toEqual([]);
+
+		// Salient masculine singular accusative vs non-salient neuter accusative
+		const mascAcc = extractEncounterFacets({
+			language: "de",
+			kind: "DET",
+			canonicalForm: "der",
+			coreFeatures: { pronType: "Art" },
+			surface: { normalizedSurface: "den" },
+			inflectionalFeatures: {
+				case: "Acc",
+				gender: "Masc",
+				number: "Sing",
+			},
+		});
+		expect(mascAcc.find((f) => f.facetKey === "de:case:acc")?.salient).toBe(
+			true,
+		);
+
+		const neutAcc = extractEncounterFacets({
+			language: "de",
+			kind: "DET",
+			canonicalForm: "der",
+			coreFeatures: { pronType: "Art" },
+			surface: { normalizedSurface: "das" },
+			inflectionalFeatures: {
+				case: "Acc",
+				gender: "Neut",
+				number: "Sing",
+			},
+		});
+		expect(neutAcc.find((f) => f.facetKey === "de:case:acc")?.salient).toBe(
+			false,
+		);
+
+		// Every emitted facet maps to at least one guide's encounterFacets, and <= 8 cap holds
+		const dense = extractEncounterFacets({
+			language: "de",
+			kind: "VERB",
+			canonicalForm: "anrufen",
+			coreFeatures: { hasSepPrefix: true },
+			surface: {
+				normalizedSurface: "rief",
+				spelling: { kind: "Variant", variantTags: ["Historical"] },
+			},
+			inflectionalFeatures: {
+				tense: "Past",
+				mood: "Ind",
+				passive: "Process",
+				expletive: "Subject",
+			},
+			valency: [[{ kind: "Reflexive" }]],
+		});
+		expect(dense.length).toBeLessThanOrEqual(
+			MAX_ENCOUNTER_FACETS_PER_ENCOUNTER,
+		);
+		for (const item of dense) {
+			expect(knownFacets.has(item.facetKey)).toBe(true);
+		}
+	});
+
+	test("projectSurfaceAnchorStrip produces suffix diff, stem change, and met siblings", () => {
+		const adj = projectSurfaceAnchorStrip({
+			language: "de",
+			kind: "ADJ",
+			canonicalForm: "unterschiedlich",
+			normalizedSurface: "unterschiedlichen",
+			siblingSurfaces: [
+				{
+					surfaceKey: "de:unterschiedliche",
+					normalizedSurface: "unterschiedliche",
+				},
+				{
+					surfaceKey: "de:unterschiedlichen",
+					normalizedSurface: "unterschiedlichen",
+				},
+			],
+		});
+		expect(adj).toEqual({
+			baseForm: "unterschiedlich",
+			currentForm: "unterschiedlichen",
+			stemDiff: { stem: "unterschiedlich", ending: "en" },
+			siblingSurfaces: [
+				{
+					surfaceKey: "de:unterschiedliche",
+					normalizedSurface: "unterschiedliche",
+				},
+			],
+		});
+
+		const strongVerb = projectSurfaceAnchorStrip({
+			language: "de",
+			kind: "VERB",
+			canonicalForm: "gehen",
+			normalizedSurface: "ging",
+		});
+		expect(strongVerb).toEqual({
+			baseForm: "gehen",
+			currentForm: "ging",
+			isStemChange: true,
+		});
+	});
+
+	test("isGuideExplainLinkable excludes Category hubs and 0-beat stubs while keeping full guides", () => {
+		const deGuides = guidesForLanguage("de");
+		const catCase = deGuides.find((g) => g.id === "de/cat-case");
+		const caseAcc = deGuides.find((g) => g.id === "de/case-acc");
+		expect(catCase).toBeDefined();
+		expect(caseAcc).toBeDefined();
+		if (catCase) expect(isGuideExplainLinkable(catCase)).toBe(false);
+		if (caseAcc) expect(isGuideExplainLinkable(caseAcc)).toBe(true);
+	});
+});

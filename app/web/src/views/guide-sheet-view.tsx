@@ -3,18 +3,18 @@ import { useQuery } from "@tanstack/react-query";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
-	Badge,
 	Button,
 	NoteFrame,
 	NoteLinesSkeleton,
 	NoteSection,
-	NoteTags,
 	NoteTitle,
 	NoteTitleRow,
+	RuleCallout,
 } from "lego";
-import { useEffect, useRef } from "react";
+import { ArrowLeft, ArrowRight, ChevronRight } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
-import { GuideExampleView } from "@/notes";
+import { GuideExampleView, PersonalAnnotationEditor } from "@/notes";
 import { NotFoundView } from "@/views/not-found-view";
 import {
 	HeadingSkeleton,
@@ -22,18 +22,26 @@ import {
 	useOwnsNoteEffects,
 } from "@/workspace/note-part";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
+import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
 import type { GuideTarget } from "../../shared/navigation";
+import {
+	GuideCategoryChildrenSection,
+	GuideEncountersSection,
+	GuideExternalLinksSection,
+	GuideReferenceTablesSection,
+} from "./guide-sheet-sections";
 
 export type GuideDetailData = NonNullable<
 	FunctionReturnType<typeof api.guides.get>
 >;
 
 /**
- * Full Authored Guide Sheet (ADR 0058), split cleanly into Heading + Body via
- * `useNotePart()` so Compass draws its title in the Cover handle and scrolls
- * the beats, script-safe examples, L1 contrast, related links, and mastery
- * toggle in the Body.
+ * Full 80/20 Authored Guide & Grammar Category Hub Sheet (ADR 0058 + ADR 0060),
+ * split cleanly into Heading + Body via `useNotePart()`.
+ *
+ * Strictly enforces the Proactive vs. Passive boundary: `recordSeen` and
+ * `"Got it ✓"` mastery controls run ONLY for anchored guides (`hasAnchors`).
  */
 export function GuideSheetView({
 	target,
@@ -46,20 +54,27 @@ export function GuideSheetView({
 	const part = useNotePart();
 	const ownsEffects = useOwnsNoteEffects();
 	const { follow } = useWorkspaceInteraction();
+	const [facetFilter, setFacetFilter] = useState<string | undefined>(
+		undefined,
+	);
 	const guideQuery = useQuery(
 		convexQuery(api.guides.get, {
 			guideId: target.guideId,
 			visitorId,
+			...(facetFilter ? { facetFilter } : {}),
 		}),
 	);
 	const recordSeen = useMutation(api.guides.recordSeen);
 	const dismissGuide = useMutation(api.guides.dismiss);
 	const reopenGuide = useMutation(api.guides.reopen);
+	const updateConceptAnnotation = useMutation(api.conceptAnnotations.update);
 	const recordedRef = useRef<string | null>(null);
 
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- records one Same-Scroll-Burn-proof impression when a Guide Sheet opens
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- records one Same-Scroll-Burn-proof impression when an anchored Guide Sheet opens
 	useEffect(() => {
-		if (!ownsEffects || !guideQuery.data) return;
+		if (!ownsEffects || !guideQuery.data?.hasAnchors) {
+			return;
+		}
 		const key = `${visitorId}:${guideQuery.data.guideId}`;
 		if (recordedRef.current === key) return;
 		recordedRef.current = key;
@@ -94,7 +109,9 @@ export function GuideSheetView({
 		if (part === "heading") {
 			return (
 				<NoteTitleRow>
-					<NoteTitle>Guide</NoteTitle>
+					<NoteTitle className="text-ink">
+						{target.title ?? "Guide"}
+					</NoteTitle>
 				</NoteTitleRow>
 			);
 		}
@@ -111,7 +128,19 @@ export function GuideSheetView({
 			guide={guide}
 			part={part}
 			presentation={presentation}
-			onFollowGuide={(guideId) => follow({ kind: "Guide", guideId })}
+			activeFacetFilter={facetFilter}
+			onFacetFilterChange={setFacetFilter}
+			onFollowGuide={(guideId, title) =>
+				follow({ kind: "Guide", guideId, ...(title ? { title } : {}) })
+			}
+			onFollowTarget={follow}
+			onSaveAnnotation={async (text) => {
+				await updateConceptAnnotation({
+					visitorId,
+					guideId: guide.guideId,
+					text,
+				});
+			}}
 			onDismiss={() =>
 				void dismissGuide({
 					guideId: guide.guideId,
@@ -128,35 +157,427 @@ export function GuideSheetView({
 	);
 }
 
+const SCOPE_LABELS: Readonly<Record<string, string>> = {
+	Grammar: "Grammar",
+	LexicalUsage: "Usage",
+	Orthography: "Spelling",
+	Pronunciation: "Pronunciation",
+};
+
+function compactSiblingLabel(sibling: {
+	readonly shortCode?: string;
+	readonly title: string;
+}): string {
+	if (sibling.shortCode) return sibling.shortCode;
+	const stripped = sibling.title.replace(/\s*\([^)]*\)\s*$/u, "").trim();
+	return stripped || sibling.title;
+}
+
+function shouldShowTopSiblingStrip(
+	siblings: GuideDetailData["siblings"],
+): boolean {
+	if (siblings.length <= 1) return false;
+	if (siblings.length <= 5) return true;
+	return (
+		siblings.length <= 6 &&
+		siblings.every((sibling) => Boolean(sibling.shortCode))
+	);
+}
+
+function guideEyebrowDetails(guide: GuideDetailData): {
+	readonly nativeDisplay: string | null;
+	readonly metaItems: readonly string[];
+} {
+	const isTaxonomy = guide.taxonomy !== undefined;
+	const isCategory = guide.taxonomy?.role === "category";
+	const nativeTerm = guide.taxonomy?.nativeTerm;
+	const nativeDisplay =
+		nativeTerm && nativeTerm !== guide.title
+			? guide.taxonomy?.nativeTermTranslit
+				? `${nativeTerm} (${guide.taxonomy.nativeTermTranslit})`
+				: nativeTerm
+			: null;
+	const metaItems: string[] = [];
+	if (guide.level) metaItems.push(guide.level);
+	if (isCategory && guide.children.length > 0) {
+		const noun = guide.children.length === 1 ? "topic" : "topics";
+		metaItems.push(`${guide.children.length} ${noun}`);
+	}
+	if (!isTaxonomy) {
+		metaItems.push(SCOPE_LABELS[guide.scope] ?? guide.scope);
+	}
+	return { nativeDisplay, metaItems };
+}
+
+function GuideSubHeader({
+	guide,
+	onFollowGuide,
+}: {
+	readonly guide: GuideDetailData;
+	readonly onFollowGuide: (guideId: string, title?: string) => void;
+}) {
+	const { nativeDisplay, metaItems } = guideEyebrowDetails(guide);
+	const showSiblingStrip = shouldShowTopSiblingStrip(guide.siblings);
+	const hasLead = guide.breadcrumb.length > 0 || nativeDisplay !== null;
+	const hasEyebrow = hasLead || metaItems.length > 0;
+	if (!hasEyebrow && !showSiblingStrip) return null;
+
+	return (
+		<div data-slot="guide-subheader" className="flex flex-col gap-2.5">
+			{hasEyebrow ? (
+				<nav
+					aria-label="Grammar context"
+					data-slot="guide-breadcrumb"
+					className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-5 text-ink-muted"
+				>
+					{guide.breadcrumb.map((crumb, index) => (
+						<span
+							key={crumb.guideId}
+							className="inline-flex items-center gap-1.5"
+						>
+							{index > 0 ? (
+								<ChevronRight
+									aria-hidden="true"
+									className="size-3 text-ink-faint"
+								/>
+							) : null}
+							<button
+								type="button"
+								onClick={() =>
+									onFollowGuide(crumb.guideId, crumb.title)
+								}
+								className="cursor-pointer rounded-sm text-ink-muted transition-colors hover:text-ink hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+							>
+								{crumb.nativeTerm ?? crumb.title}
+							</button>
+						</span>
+					))}
+					{nativeDisplay ? (
+						<span className="inline-flex items-center gap-1.5">
+							{guide.breadcrumb.length > 0 ? (
+								<ChevronRight
+									aria-hidden="true"
+									className="size-3 text-ink-faint"
+								/>
+							) : null}
+							<span
+								data-slot="guide-native-term"
+								className="text-ink-soft"
+							>
+								{nativeDisplay}
+							</span>
+						</span>
+					) : null}
+					{metaItems.map((item, index) => (
+						<span
+							key={item}
+							className="inline-flex items-center gap-1.5 text-ink-faint tabular-nums"
+						>
+							{hasLead || index > 0 ? (
+								<span aria-hidden="true">·</span>
+							) : null}
+							<span>{item}</span>
+						</span>
+					))}
+				</nav>
+			) : null}
+
+			{showSiblingStrip ? (
+				<GuideSiblingBar guide={guide} onFollowGuide={onFollowGuide} />
+			) : null}
+		</div>
+	);
+}
+
+function GuideSiblingBar({
+	guide,
+	onFollowGuide,
+}: {
+	readonly guide: GuideDetailData;
+	readonly onFollowGuide: (guideId: string, title?: string) => void;
+}) {
+	if (guide.siblings.length <= 1) return null;
+	return (
+		<nav
+			aria-label="Related topics in group"
+			data-slot="guide-sibling-bar"
+			className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-raised/50 p-0.5 ring-1 ring-hairline"
+		>
+			{guide.siblings.map((sibling) => {
+				const isCurrent =
+					sibling.isCurrent || sibling.guideId === guide.guideId;
+				const label = compactSiblingLabel(sibling);
+				return isCurrent ? (
+					<span
+						key={sibling.guideId}
+						aria-current="page"
+						title={sibling.title}
+						className="inline-flex shrink-0 items-center rounded-[6px] bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-ink shadow-xs ring-1 ring-hairline"
+					>
+						{label}
+					</span>
+				) : (
+					<button
+						key={sibling.guideId}
+						type="button"
+						title={sibling.title}
+						onClick={() =>
+							onFollowGuide(sibling.guideId, sibling.title)
+						}
+						className="inline-flex shrink-0 cursor-pointer touch-manipulation items-center rounded-[6px] px-2.5 py-1 text-xs whitespace-nowrap text-ink-muted transition-[color,background-color,scale] duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+					>
+						{label}
+					</button>
+				);
+			})}
+		</nav>
+	);
+}
+
+function GuideSiblingFooter({
+	guide,
+	onFollowGuide,
+}: {
+	readonly guide: GuideDetailData;
+	readonly onFollowGuide: (guideId: string, title?: string) => void;
+}) {
+	if (guide.siblings.length <= 1 || shouldShowTopSiblingStrip(guide.siblings))
+		return null;
+	const currentIndex = guide.siblings.findIndex(
+		(sibling) => sibling.isCurrent || sibling.guideId === guide.guideId,
+	);
+	if (currentIndex < 0) return null;
+	const prev = currentIndex > 0 ? guide.siblings[currentIndex - 1] : null;
+	const next =
+		currentIndex < guide.siblings.length - 1
+			? guide.siblings[currentIndex + 1]
+			: null;
+	if (!prev && !next) return null;
+	const parentCrumb = guide.breadcrumb[guide.breadcrumb.length - 1];
+
+	return (
+		<nav
+			aria-label="Adjacent topics in group"
+			data-slot="guide-sibling-footer"
+			className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4"
+		>
+			<div className="min-w-0">
+				{prev ? (
+					<button
+						type="button"
+						onClick={() => onFollowGuide(prev.guideId, prev.title)}
+						className="group inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-left text-xs text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					>
+						<ArrowLeft
+							aria-hidden="true"
+							className="size-3.5 shrink-0 text-ink-faint transition-transform group-hover:-translate-x-0.5 group-hover:text-ink"
+						/>
+						<span className="truncate font-medium">
+							{compactSiblingLabel(prev)}
+						</span>
+					</button>
+				) : parentCrumb ? (
+					<button
+						type="button"
+						onClick={() =>
+							onFollowGuide(
+								parentCrumb.guideId,
+								parentCrumb.title,
+							)
+						}
+						className="cursor-pointer rounded-sm text-xs text-ink-faint transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					>
+						All {parentCrumb.nativeTerm ?? parentCrumb.title}
+					</button>
+				) : null}
+			</div>
+			<div className="min-w-0 text-right">
+				{next ? (
+					<button
+						type="button"
+						onClick={() => onFollowGuide(next.guideId, next.title)}
+						className="group inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-right text-xs text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					>
+						<span className="truncate font-medium">
+							{compactSiblingLabel(next)}
+						</span>
+						<ArrowRight
+							aria-hidden="true"
+							className="size-3.5 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+						/>
+					</button>
+				) : null}
+			</div>
+		</nav>
+	);
+}
+
+function GuideBeatsSection({
+	beats,
+}: {
+	readonly beats: GuideDetailData["beats"];
+}) {
+	if (beats.length === 0) return null;
+	return (
+		<NoteSection label="How it works">
+			<ol className="flex flex-col gap-3.5">
+				{beats.map((beat, index) => (
+					<li key={`${index}:${beat.heading}`} className="flex gap-3">
+						<span
+							aria-hidden="true"
+							className="w-4 shrink-0 pt-0.5 text-xs font-medium text-ink-faint tabular-nums"
+						>
+							{index + 1}.
+						</span>
+						<div className="min-w-0 flex-1 space-y-0.5">
+							<h3 className="text-sm font-semibold text-ink">
+								{beat.heading}
+							</h3>
+							<p className="text-sm leading-relaxed text-ink-soft text-pretty">
+								{beat.body}
+							</p>
+						</div>
+					</li>
+				))}
+			</ol>
+		</NoteSection>
+	);
+}
+
+function GuideRelatedSection({
+	relatedGuides,
+	onFollowGuide,
+}: {
+	readonly relatedGuides: GuideDetailData["relatedGuides"];
+	readonly onFollowGuide: (guideId: string, title?: string) => void;
+}) {
+	if (relatedGuides.length === 0) return null;
+	return (
+		<NoteSection label="Related guides">
+			<ul
+				data-slot="guide-related-list"
+				className="flex flex-col divide-y divide-hairline"
+			>
+				{relatedGuides.map((related) => (
+					<li key={related.guideId}>
+						<button
+							type="button"
+							onClick={() =>
+								onFollowGuide(related.guideId, related.title)
+							}
+							className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start justify-between gap-2.5 rounded-md px-2 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover/55"
+						>
+							<div className="min-w-0 flex-1">
+								<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+									<span className="text-sm font-medium text-ink group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-4">
+										{related.title}
+									</span>
+									{related.level ? (
+										<span className="text-[11px] text-ink-faint">
+											{related.level}
+										</span>
+									) : null}
+								</div>
+								{related.oneLiner ? (
+									<p className="mt-0.5 line-clamp-1 text-xs text-ink-muted">
+										{related.oneLiner}
+									</p>
+								) : null}
+							</div>
+							<ChevronRight
+								aria-hidden="true"
+								className="mt-1 size-3.5 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+							/>
+						</button>
+					</li>
+				))}
+			</ul>
+		</NoteSection>
+	);
+}
+
+function GuideMasteryFooter({
+	hasAnchors,
+	isDismissed,
+	onDismiss,
+	onReopen,
+}: {
+	readonly hasAnchors: boolean;
+	readonly isDismissed: boolean;
+	readonly onDismiss?: () => void;
+	readonly onReopen?: () => void;
+}) {
+	if (!hasAnchors) return null;
+	return (
+		<div
+			data-slot="guide-mastery-controls"
+			className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-3"
+		>
+			<span className="text-xs text-ink-faint">
+				{isDismissed
+					? "Marked as known — Card cues are tucked away."
+					: "Keep showing subtle Card cues until this clicks."}
+			</span>
+			{isDismissed ? (
+				<Button
+					type="button"
+					variant="outline"
+					size="sm"
+					onClick={onReopen}
+				>
+					Show cues again
+				</Button>
+			) : (
+				<Button
+					type="button"
+					variant="secondary"
+					size="sm"
+					onClick={onDismiss}
+				>
+					Got it ✓
+				</Button>
+			)}
+		</div>
+	);
+}
+
 /** Pure presentational view of a loaded Guide Sheet, exported for DOM tests. */
 export function GuideSheetContent({
 	guide,
 	part = null,
 	presentation = "Sheet",
+	activeFacetFilter,
+	onFacetFilterChange,
 	onFollowGuide,
+	onFollowTarget,
+	onSaveAnnotation,
 	onDismiss,
 	onReopen,
 }: {
 	readonly guide: GuideDetailData;
 	readonly part?: "heading" | "body" | null;
 	readonly presentation?: "Card" | "Sheet";
-	readonly onFollowGuide: (guideId: string) => void;
+	readonly activeFacetFilter?: string;
+	readonly onFacetFilterChange?: (facetKey: string | undefined) => void;
+	readonly onFollowGuide: (guideId: string, title?: string) => void;
+	readonly onFollowTarget?: (target: WorkspaceTarget) => void;
+	readonly onSaveAnnotation?: (text: string) => Promise<void>;
 	readonly onDismiss?: () => void;
 	readonly onReopen?: () => void;
 }) {
+	const isCategory = guide.taxonomy?.role === "category";
+
 	const heading = (
-		<NoteTitleRow>
-			<div className="flex flex-wrap items-center gap-2">
-				<NoteTitle>{guide.title}</NoteTitle>
-				<Badge variant="outline">{guide.level}</Badge>
-				<Badge variant="secondary">{guide.scope}</Badge>
-			</div>
-		</NoteTitleRow>
+		<header>
+			<NoteTitleRow>
+				<NoteTitle className="text-ink">
+					<span>{guide.title}</span>
+				</NoteTitle>
+			</NoteTitleRow>
+		</header>
 	);
 
 	if (part === "heading") return heading;
-
-	const isDismissed = guide.status === "Dismissed";
 
 	return (
 		<NoteFrame
@@ -164,36 +585,34 @@ export function GuideSheetContent({
 			underHeading={part === "body"}
 			frameAs={part === null ? "article" : "div"}
 			data-slot="guide-sheet"
+			data-guide-role={guide.taxonomy?.role ?? "guide"}
 			frameLabel={part === null ? `${guide.title} Guide` : undefined}
 		>
 			{part === null ? heading : null}
 
-			<div
+			<GuideSubHeader guide={guide} onFollowGuide={onFollowGuide} />
+
+			<p
 				data-slot="guide-one-liner"
-				className="rounded-lg border border-border/70 bg-muted/30 px-3.5 py-2.5 text-sm font-medium leading-relaxed text-ink"
+				className="mt-2.5 text-[0.9375rem] leading-[1.55] text-ink-soft text-pretty"
 			>
 				{guide.oneLiner}
-			</div>
+			</p>
 
-			{guide.beats.length > 0 ? (
-				<NoteSection label="How it works">
-					<ol className="flex flex-col gap-3">
-						{guide.beats.map((beat, index) => (
-							<li
-								key={`${index}:${beat.heading}`}
-								className="flex flex-col gap-0.5"
-							>
-								<h3 className="text-sm font-semibold text-ink">
-									{beat.heading}
-								</h3>
-								<p className="text-sm leading-relaxed text-ink-soft">
-									{beat.body}
-								</p>
-							</li>
-						))}
-					</ol>
-				</NoteSection>
+			{guide.tables && guide.tables.length > 0 ? (
+				<GuideReferenceTablesSection
+					tables={guide.tables}
+					language={guide.language}
+					onFollowGuide={onFollowGuide}
+				/>
 			) : null}
+
+			<GuideBeatsSection beats={guide.beats} />
+
+			<GuideCategoryChildrenSection
+				childrenList={guide.children}
+				onFollowGuide={onFollowGuide}
+			/>
 
 			{guide.examples.length > 0 ? (
 				<NoteSection label="Examples">
@@ -211,70 +630,50 @@ export function GuideSheetContent({
 
 			{guide.l1Contrast ? (
 				<NoteSection label="Compare with your language">
-					<p
-						data-slot="guide-l1-contrast"
-						className="rounded-lg border border-border/60 bg-muted/20 px-3.5 py-2.5 text-sm leading-relaxed text-ink-soft"
-					>
+					<RuleCallout data-slot="guide-l1-contrast" tone="contrast">
 						{guide.l1Contrast}
-					</p>
+					</RuleCallout>
 				</NoteSection>
 			) : null}
 
-			{guide.relatedGuides.length > 0 ? (
-				<NoteSection label="Related guides">
-					<div className="flex flex-wrap gap-2">
-						{guide.relatedGuides.map((related) => (
-							<button
-								key={related.guideId}
-								type="button"
-								onClick={() => onFollowGuide(related.guideId)}
-								className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-muted/30 px-3 py-1 text-xs font-medium text-ink transition-colors hover:bg-muted"
-							>
-								<span>{related.title}</span>
-								<span className="text-ink-faint">
-									{related.level}
-								</span>
-							</button>
-						))}
-					</div>
-				</NoteSection>
-			) : null}
+			<GuideEncountersSection
+				guide={guide}
+				activeFacetFilter={activeFacetFilter}
+				onFacetFilterChange={onFacetFilterChange}
+				onFollowTarget={onFollowTarget}
+			/>
 
-			<div
-				data-slot="guide-mastery-controls"
-				className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-3"
-			>
-				<span className="text-xs text-ink-faint">
-					{isDismissed
-						? "Marked as known — Card cues are tucked away."
-						: "Keep showing subtle Card cues until this clicks."}
-				</span>
-				{isDismissed ? (
-					<Button
-						type="button"
-						variant="outline"
-						size="sm"
-						onClick={onReopen}
-					>
-						Show cues again
-					</Button>
-				) : (
-					<Button
-						type="button"
-						variant="secondary"
-						size="sm"
-						onClick={onDismiss}
-					>
-						Got it ✓
-					</Button>
-				)}
-			</div>
+			<GuideRelatedSection
+				relatedGuides={guide.relatedGuides}
+				onFollowGuide={onFollowGuide}
+			/>
 
-			<NoteTags>
-				<span>{guide.language.toUpperCase()}</span>
-				<span>{guide.level}</span>
-				<span>{guide.scope}</span>
-			</NoteTags>
+			<GuideExternalLinksSection links={guide.externalLinks} />
+
+			<PersonalAnnotationEditor
+				key={guide.guideId}
+				value={guide.personalAnnotation}
+				save={onSaveAnnotation ?? null}
+				sectionLabel={isCategory ? "Your notes & mental model" : ""}
+				ariaLabel={
+					isCategory ? "Your notes & mental model" : "Margin note"
+				}
+				placeholder={
+					isCategory
+						? "Your mental model, memory hooks, or tricky exceptions across this category…"
+						: "Margin note — your memory hook or own example…"
+				}
+				alwaysVisible={isCategory}
+			/>
+
+			<GuideSiblingFooter guide={guide} onFollowGuide={onFollowGuide} />
+
+			<GuideMasteryFooter
+				hasAnchors={guide.hasAnchors}
+				isDismissed={guide.status === "Dismissed"}
+				onDismiss={onDismiss}
+				onReopen={onReopen}
+			/>
 		</NoteFrame>
 	);
 }

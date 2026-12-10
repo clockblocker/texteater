@@ -18,12 +18,27 @@ _Avoid_: Authored Content, closed set, catalog member
 
 **Authored Guide**:
 A pre-made, L1-localized learner explanation in `dumcorpus/guides` for a
-recurring non-obvious grammatical or pragmatic trap, or a Linkable Concept
-Guide deep-linked by on-demand tutoring. Decoupled from Reading Knowledge
-(Dumrel) and Definition Texts (Web), matched via serializable trigger keys
-and predicates, and synced into host storage via `AuthoredCatalogPort`. See
-[ADR 0058].
+recurring non-obvious grammatical or pragmatic trap, a Linkable Concept Guide,
+or a Category Hub in the Grammar Reference Graph. Decoupled from Reading
+Knowledge (Dumrel) and Definition Texts (Web), matched proactively via
+serializable trigger keys and predicates when anchored or reached passively
+through Grammar Chips and reference navigation, and synced into host storage
+via `AuthoredCatalogPort`. See [ADR 0058] and [ADR 0060].
 _Avoid_: Grammar Essay, Explainer, Definition
+
+**Grammar Reference Graph**:
+The interlinked `Surface -> Feature -> Category` taxonomy layered onto
+`AuthoredGuide` via orthogonal `taxonomy` metadata, script-safe
+`ReferenceTable` diff tables, and pure `resolveGrammarConcepts` projection.
+See [ADR 0060].
+_Avoid_: Grammar Book, Wiki, Separate Reference Catalog
+
+**Reference Table**:
+A script-safe, build-compiled diff table on localized `AuthoredGuide` copy
+(`ReferenceTable`) that dims unmarked baseline cells so morphological or
+syntactic changes stand out, with at most five columns and no `rowSpan`. See
+[ADR 0060].
+_Avoid_: Paradigm Grid, HTML Table
 
 **Usage Tip**:
 An optional one-line L1 pragmatic hint (at most 140 characters, complete
@@ -254,6 +269,7 @@ _Avoid_: expletive `es` (an expletive fills no Slot), placeholder
 [ADR 0053]: ../../docs/adr/0053-list-each-adpositions-cases-in-an-authored-adp-case-table.md
 [ADR 0058]: ../../docs/adr/0058-author-pre-made-learner-guides-and-closed-class-usage-tips.md
 [ADR 0059]: ../../docs/adr/0059-enrich-knowledge-relations-and-structural-lenses.md
+[ADR 0060]: ../../docs/adr/0060-build-interlinked-grammar-reference-graph.md
 [de/ADR-0002]: ../../docs/adr/de/0002-treat-german-modals-as-verbs-and-confine-aux-to-grammar-readings.md
 [de/ADR-0003]: ../../docs/adr/de/0003-make-adjectival-german-participles-adj-linked-to-their-verb.md
 [de/ADR-0004]: ../../docs/adr/de/0004-store-german-plurals-and-principal-parts-as-forms-never-patterns.md

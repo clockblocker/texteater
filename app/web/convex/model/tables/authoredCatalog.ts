@@ -60,7 +60,7 @@ export const authoredCatalogGuideRowValidator = v.object({
 	guideId: v.string(),
 	language: v.string(),
 	scope: v.string(),
-	level: v.string(),
+	level: v.optional(v.string()),
 	guideJson: v.string(),
 });
 

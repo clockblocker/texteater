@@ -23,6 +23,7 @@ import { paneChapterMenuAtom } from "./compass/pane-header-meta";
 import {
 	buildCommandItems,
 	buildContentsItems,
+	buildGrammarItems,
 	buildLensItems,
 	buildLibraryItems,
 	buildNotebookItems,
@@ -80,7 +81,7 @@ function QuickFindSearchHeader({
 				placeholder={
 					effectiveScope === "scroll"
 						? "Find in this text…"
-						: "Jump to a text, command, or theme…"
+						: "Jump to a text, grammar guide, or command…"
 				}
 				aria-label="Quick find"
 				className="min-w-0 flex-1 bg-transparent text-sm text-ink placeholder:text-ink-placeholder focus:outline-none"
@@ -305,6 +306,13 @@ function QuickFindPanel({
 	const itemRefs = useRef(new Map<string, HTMLButtonElement>());
 
 	const libraryQuery = useQuery(convexQuery(api.library.list, { visitorId }));
+	const grammarLanguage = activeScroll?.language ?? "de";
+	const grammarQuery = useQuery(
+		convexQuery(api.guides.listForLanguage, {
+			language: grammarLanguage,
+			visitorId,
+		}),
+	);
 
 	const hasActiveText =
 		activeScroll !== null ||
@@ -330,6 +338,7 @@ function QuickFindPanel({
 	const notebookLimit =
 		effectiveScope === "scroll" ? 40 : normalized.length === 0 ? 4 : 10;
 	const libraryLimit = normalized.length === 0 ? 6 : 12;
+	const grammarLimit = normalized.length === 0 ? 7 : 12;
 
 	const rawGroups: QuickFindGroup[] = [];
 	if (hasActiveText) {
@@ -367,6 +376,17 @@ function QuickFindPanel({
 					entries: libraryQuery.data,
 					normalized,
 					limit: libraryLimit,
+					onNavigate,
+					onClose,
+				}),
+			},
+			{
+				id: "grammar",
+				label: "Grammar",
+				items: buildGrammarItems({
+					guides: grammarQuery.data,
+					normalized,
+					limit: grammarLimit,
 					onNavigate,
 					onClose,
 				}),

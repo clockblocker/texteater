@@ -43,14 +43,22 @@
 		padding-top: 0;
 	}
 
-	/* Reading sub-header: sits directly beneath the Heading row in Sheet
-	   (IPA, Listen pill, YouGlish, grammatical metadata), tucked away in Card. */
-	[data-slot="reading-subheader"] {
+	/* Note sub-headers: sit directly beneath the Heading row (IPA, Listen pill,
+	   grammatical metadata, concept chips, or Guide eyebrow), expanding cleanly
+	   into Sheet breathing room without crowding Card headers. */
+	:is(
+		[data-slot="reading-subheader"],
+		[data-slot="surface-subheader"],
+		[data-slot="lemma-subheader"],
+		[data-slot="attestation-subheader"],
+		[data-slot="guide-subheader"]
+	) {
 		padding-top: calc(0.375rem * var(--note-morph));
 		padding-bottom: calc(0.25rem * var(--note-morph));
 	}
 
-	[data-slot="reading-metadata"] > *:not(:last-child)::after {
+	:is([data-slot="reading-metadata"], [data-slot="lemma-metadata"])
+		> *:not(:last-child)::after {
 		content: "·" / "";
 		margin-inline: 0.45rem;
 		color: var(--ink-faint);

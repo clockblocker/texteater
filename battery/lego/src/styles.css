@@ -5,6 +5,7 @@
 @import "@fontsource-variable/newsreader/standard.css";
 @import "@fontsource-variable/newsreader/standard-italic.css";
 @import "./themes.css";
+@import "./guide-themes.css";
 @import "./note-morph.css";
 
 /* Utility classes used inside lego live next to this file, outside any
@@ -45,6 +46,35 @@
 	--font-ipa:
 		"Doulos SIL", "Charis SIL", "Gentium Plus", "Noto Sans", "Segoe UI",
 		system-ui, sans-serif;
+
+	/* Script-bucketed target-language stacks (ADR 0060): Latin uses Newsreader;
+	   Cyrillic uses Literata/Charter (never Newsreader, which lacks Cyrillic);
+	   Hebrew uses Frank Ruhl Libre (never Heebo); Arabic uses IBM Plex Sans
+	   Arabic; Japanese uses Hiragino/Yu/Noto Sans JP. */
+	--font-target-latin:
+		"Newsreader Variable", "Newsreader", "Iowan Old Style", "Charter",
+		Georgia, serif;
+	--font-target-cyrillic:
+		"Literata Variable", "Literata", "Charter", "Palatino Linotype",
+		Georgia, serif;
+	--font-target-he:
+		"Frank Ruhl Libre", "Noto Serif Hebrew", "Times New Roman", serif;
+	--font-target-ar:
+		"IBM Plex Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", sans-serif;
+	--font-target-ja: "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+
+	/* Editorial Guide & ReferenceTable semantic highlight tokens (OKLCH). */
+	--color-guide-trigger-bg: var(--guide-trigger-bg);
+	--color-guide-trigger-ink: var(--guide-trigger-ink);
+	--color-guide-effect-bg: var(--guide-effect-bg);
+	--color-guide-effect-ink: var(--guide-effect-ink);
+	--color-guide-contrast-bg: var(--guide-contrast-bg);
+	--color-guide-contrast-ink: var(--guide-contrast-ink);
+	--color-cell-baseline-ink: var(--cell-baseline-ink);
+	--color-cell-changed-bg: var(--cell-changed-bg);
+	--color-cell-changed-ink: var(--cell-changed-ink);
+	--color-cell-accent-bg: var(--cell-accent-bg);
+	--color-cell-accent-ink: var(--cell-accent-ink);
 
 	/* shadcn semantic palette */
 	--color-background: var(--background);
@@ -229,6 +259,47 @@
 	letter-spacing: var(--reader-tracking);
 	font-optical-sizing: auto;
 	max-width: var(--reader-measure);
+}
+
+/* Script-bucketed typography for target-language examples, diff tables, and
+   callout chips (ADR 0060). Applied via `[data-target-lang="..."]`. */
+[data-target-lang] {
+	--font-target: var(--font-target-latin);
+	--font-target-scale: 1;
+	--font-target-leading: 1.45;
+}
+[data-target-lang="ru"],
+[data-target-lang="uk"],
+[data-target-lang="bg"],
+[data-target-lang="sr"] {
+	--font-target: var(--font-target-cyrillic);
+	--font-target-scale: 1;
+	--font-target-leading: 1.45;
+	font-feature-settings:
+		"mark" 1,
+		"mkmk" 1;
+}
+[data-target-lang="he"] {
+	--font-target: var(--font-target-he);
+	--font-target-scale: 1.15;
+	--font-target-leading: 1.75;
+}
+[data-target-lang="ar"] {
+	--font-target: var(--font-target-ar);
+	--font-target-scale: 1.28;
+	--font-target-leading: 1.85;
+}
+[data-target-lang="ja"] {
+	--font-target: var(--font-target-ja);
+	--font-target-scale: 1;
+	--font-target-leading: 2.05;
+}
+
+@utility target-script {
+	font-family: var(--font-target, var(--font-target-latin));
+	font-size: calc(1em * var(--font-target-scale, 1));
+	line-height: var(--font-target-leading, 1.45);
+	font-optical-sizing: auto;
 }
 
 @media (prefers-contrast: more) {

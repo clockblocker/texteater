@@ -73,11 +73,13 @@ afterEach(() => {
 function mountQuickFind({
 	initialMode = "global",
 	entries = SAMPLE_ENTRIES,
+	guides = [],
 	extra,
 	configureRegistry,
 }: {
 	readonly initialMode?: QuickFindMode;
 	readonly entries?: readonly CodexEntry[];
+	readonly guides?: readonly Record<string, unknown>[];
 	readonly extra?: ReactNode;
 	readonly configureRegistry?: (registry: AtomRegistry.AtomRegistry) => void;
 } = {}) {
@@ -91,7 +93,13 @@ function mountQuickFind({
 		defaultOptions: {
 			queries: {
 				retry: false,
-				queryFn: async () => entries,
+				queryFn: async ({ queryKey }) => {
+					const name = String(queryKey[1] ?? "");
+					if (name.includes("guides:listForLanguage")) {
+						return guides;
+					}
+					return entries;
+				},
 			},
 		},
 	});
@@ -336,5 +344,68 @@ describe("QuickFindDialog", () => {
 		fireEvent.change(themeInput, { target: { value: "Theme: Paper" } });
 		fireEvent.keyDown(themeInput, { key: "Enter" });
 		expect(document.documentElement.dataset.theme).toBe("paper");
+	});
+
+	test("searches Grammar Reference guides by title or native term and opens Guide on Enter (ADR 0060)", async () => {
+		const { navigated, body } = mountQuickFind({
+			initialMode: "global",
+			guides: [
+				{
+					guideId: "de/cat-case",
+					language: "de",
+					scope: "Grammar",
+					locale: "en",
+					title: "German Cases",
+					oneLiner: "Four cases mark role, not word order.",
+					hasAnchors: false,
+					status: "Unseen",
+					seenCount: 0,
+					encounterCount: 4,
+					taxonomy: {
+						role: "category",
+						order: 1,
+						nativeTerm: "Kasus",
+					},
+				},
+				{
+					guideId: "de/case-acc",
+					language: "de",
+					scope: "Grammar",
+					level: "A1",
+					locale: "en",
+					title: "Accusative",
+					oneLiner: "Only masculine singular changes: der -> den.",
+					hasAnchors: false,
+					status: "Unseen",
+					seenCount: 0,
+					encounterCount: 2,
+					taxonomy: {
+						role: "feature",
+						parentId: "de/cat-case",
+						order: 2,
+						nativeTerm: "Akkusativ",
+					},
+				},
+			],
+		});
+		const input = body.getByRole("searchbox", { name: "Quick find" });
+		await waitFor(() =>
+			expect(body.getByText("German Cases")).toBeTruthy(),
+		);
+
+		fireEvent.change(input, { target: { value: "Akkusativ" } });
+		const match = await body.findByRole("button", { name: /Accusative/ });
+		expect(match.getAttribute("data-active")).toBe("true");
+		fireEvent.keyDown(input, { key: "Enter" });
+		expect(navigated).toEqual([
+			{
+				kind: "Guide",
+				target: {
+					kind: "Guide",
+					guideId: "de/case-acc",
+					title: "Accusative",
+				},
+			},
+		]);
 	});
 });

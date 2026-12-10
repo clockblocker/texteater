@@ -34,6 +34,7 @@ import {
 	RAIL_REDUCED,
 } from "./motion/motion-spec";
 import { THEME_PRESET_META } from "./reader-typography-popover";
+import { SidebarGrammarSection } from "./sidebar-grammar-section";
 import {
 	activeScrollInspectorAtom,
 	activeScrollProgressAtom,
@@ -438,6 +439,7 @@ function SidebarBody({
 					scrollProgress={scrollProgress}
 					onNavigate={onNavigate}
 				/>
+				<SidebarGrammarSection onNavigate={onNavigate} />
 				<SidebarContentsSection onCloseDrawer={onCloseDrawer} />
 			</div>
 			<SidebarThemeFooter />

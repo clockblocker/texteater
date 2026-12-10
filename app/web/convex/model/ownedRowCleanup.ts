@@ -162,6 +162,8 @@ export const READING_CLEANUP_EXEMPTIONS: Readonly<
 	resolutionSessions: "removed with their Sentence",
 	visitorEncounters:
 		"an Encounter's Reading is its Attestation's, so never pruned",
+	visitorEncounterFacets:
+		"a Facet's Reading is its Encounter's Attestation's, so never pruned",
 	authoredCatalogReadings:
 		"static reference catalog synced from dumcorpus/inventories",
 };
@@ -220,6 +222,13 @@ export const VISITOR_CLEANUP_PHASES = [
 		"by_visitor_id_and_reading_id",
 	),
 	ownedRows(
+		"ConceptAnnotations",
+		"visitorId",
+		"conceptAnnotations",
+		"visitorId",
+		"by_visitor_id_and_guide_id",
+	),
+	ownedRows(
 		"ReadingLanguageLayouts",
 		"visitorId",
 		"readingLanguageLayouts",
@@ -239,6 +248,13 @@ export const VISITOR_CLEANUP_PHASES = [
 		"visitorEncounters",
 		"visitorId",
 		"by_visitor_id_and_sentence_id_and_segment_id",
+	),
+	ownedRows(
+		"VisitorEncounterFacets",
+		"visitorId",
+		"visitorEncounterFacets",
+		"visitorId",
+		"by_visitor_id",
 	),
 	ownedRows(
 		"VisitorGuideStates",

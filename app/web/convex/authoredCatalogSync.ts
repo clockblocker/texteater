@@ -199,7 +199,9 @@ export const syncAuthoredCatalog = internalAction({
 						guideId: guide.id,
 						language: guide.language,
 						scope: guide.scope,
-						level: guide.level,
+						...(guide.level !== undefined
+							? { level: guide.level }
+							: {}),
 						guideJson: JSON.stringify(guide),
 					})),
 				},

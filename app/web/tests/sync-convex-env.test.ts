@@ -225,6 +225,66 @@ test("a key set nowhere is reported loudly while the local flags are still set",
 	expect(output.stderr).toContain("the repository root's .env.local");
 	expect(output.stdout).toContain("setting TF_ADMIN");
 	expect(output.stdout).toContain("setting TF_INSPECTION");
+	expect(output.stdout).toContain("setting TF_ALLOW_ANONYMOUS");
+});
+
+test("local dev enables TF_ALLOW_ANONYMOUS=1 by default and respects an explicit shell override", async () => {
+	scratch = await mkdtemp(join(tmpdir(), "tf-web-env-sync-anon-"));
+	const app = join(scratch, "app", "web");
+	const bin = join(scratch, "bin");
+	const home = join(scratch, "home");
+	const logFile = join(scratch, "flags.log");
+	await Promise.all([
+		mkdir(join(app, "tooling"), { recursive: true }),
+		mkdir(bin),
+		mkdir(home),
+	]);
+	const script = (await readFile(scriptPath, "utf8"))
+		.replace(/^provider_keys=".*"$/mu, 'provider_keys=""')
+		.replace(/^optional_keys=".*"$/mu, 'optional_keys=""');
+	const appScript = join(app, "tooling", "sync-convex-env.sh");
+	const npx = join(bin, "npx");
+	await Promise.all([
+		writeFile(appScript, script),
+		writeFile(
+			npx,
+			`#!/bin/sh\nprintf '%s=%s\\n' "$4" "$5" >> "${logFile}"\nexit 0\n`,
+		),
+	]);
+	await chmod(npx, 0o755);
+	const { TF_ALLOW_ANONYMOUS: _inherited, ...inherited } = process.env;
+
+	const defaultChild = Bun.spawn(["sh", appScript], {
+		cwd: scratch,
+		env: {
+			...inherited,
+			PATH: `${bin}:${process.env.PATH ?? ""}`,
+			HOME: home,
+			ZDOTDIR: home,
+		},
+		stdin: "ignore",
+		stdout: "pipe",
+		stderr: "pipe",
+	});
+	expect(await defaultChild.exited).toBe(0);
+	expect(await readFile(logFile, "utf8")).toContain("TF_ALLOW_ANONYMOUS=1\n");
+
+	await writeFile(logFile, "");
+	const overrideChild = Bun.spawn(["sh", appScript], {
+		cwd: scratch,
+		env: {
+			...inherited,
+			PATH: `${bin}:${process.env.PATH ?? ""}`,
+			HOME: home,
+			ZDOTDIR: home,
+			TF_ALLOW_ANONYMOUS: "0",
+		},
+		stdin: "ignore",
+		stdout: "pipe",
+		stderr: "pipe",
+	});
+	expect(await overrideChild.exited).toBe(0);
+	expect(await readFile(logFile, "utf8")).toContain("TF_ALLOW_ANONYMOUS=0\n");
 });
 
 test("an optional key is pushed when set and silently skipped when unset", async () => {

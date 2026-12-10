@@ -135,6 +135,27 @@ export const germanImpersonalGuides: readonly AuthoredGuide<"de">[] = [
 				noteScopes: ["Reading"],
 			},
 		],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-pronouns-syntax",
+			order: 4,
+			nativeTerm: "Subjekt-es",
+		},
+		encounterFacets: ["de:syntax:expletive-es"],
+		externalLinks: [
+			{
+				label: "Das Pronomen 'es' (LEO Grammatik)",
+				url: "https://dict.leo.org/grammatik/deutsch/Wort/Pronomen/Funktionsklassen/Personal/es.html",
+				source: "LEO Grammatik",
+				language: "de",
+			},
+			{
+				label: "Expletives 'es' (Grammis IDS)",
+				url: "https://grammis.ids-mannheim.de/systematische-grammatik/1472",
+				source: "Grammis IDS",
+				language: "de",
+			},
+		],
 		relatedGuides: ["de/es-gibt", "de/es-geht-um", "de/vorfeld-es"],
 		priorityByL1: {
 			en: "Normal",
@@ -214,7 +235,31 @@ export const germanImpersonalGuides: readonly AuthoredGuide<"de">[] = [
 		scope: "Grammar",
 		level: "B1",
 		anchors: [],
-		relatedGuides: ["de/subject-expletive-es", "de/es-gibt"],
+		taxonomy: {
+			role: "feature",
+			parentId: "de/cat-pronouns-syntax",
+			order: 5,
+			nativeTerm: "Vorfeld-es",
+		},
+		externalLinks: [
+			{
+				label: "Vorfeld-es (Grammis IDS)",
+				url: "https://grammis.ids-mannheim.de/systematische-grammatik/1472",
+				source: "Grammis IDS",
+				language: "de",
+			},
+			{
+				label: "Word Order & Vorfeld (Dartmouth)",
+				url: "https://german.dartmouth.edu/grammar/wordorder.html",
+				source: "Dartmouth",
+				language: "en",
+			},
+		],
+		relatedGuides: [
+			"de/subject-expletive-es",
+			"de/word-order",
+			"de/es-gibt",
+		],
 		priorityByL1: {
 			en: "High",
 			ru: "High",

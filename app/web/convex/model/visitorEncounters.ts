@@ -2,10 +2,24 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 
-/** Encounters one transaction advances before it hands the rest on. */
 const ENCOUNTER_ADVANCE_BATCH = 256;
-
 type VisitorEncounterContext = MutationCtx | QueryCtx;
+
+function scheduleFacetSync(
+	ctx: MutationCtx,
+	encounterIds: readonly Id<"visitorEncounters">[],
+	attestationId: Id<"attestations">,
+) {
+	if (encounterIds.length === 0) return Promise.resolve();
+	return ctx.scheduler.runAfter(
+		0,
+		internal.encounterFacets.syncForEncounters,
+		{
+			encounterIds: [...encounterIds],
+			attestationId,
+		},
+	);
+}
 
 async function findVisitorEncounter(
 	ctx: VisitorEncounterContext,
@@ -27,17 +41,9 @@ async function findVisitorEncounter(
 	return encounter ?? null;
 }
 
-/**
- * The Segments of one Sentence this Visitor has encountered, read as one
- * index range. A Visitor holds at most one Visitor Encounter per Segment, so
- * the range is bounded by the Sentence's Segments.
- */
 export async function loadEncounteredSegmentIds(
 	ctx: VisitorEncounterContext,
-	input: {
-		visitorId: string;
-		sentenceId: Id<"sentences">;
-	},
+	input: { visitorId: string; sentenceId: Id<"sentences"> },
 ) {
 	const encounters = await ctx.db
 		.query("visitorEncounters")
@@ -60,6 +66,7 @@ export async function ensureVisitorEncounter(
 		segmentId: Id<"segments">;
 		attestationId?: Id<"attestations">;
 		readingId?: Id<"readings">;
+		surfaceId?: Id<"surfaces">;
 	},
 ) {
 	const existing = await findVisitorEncounter(ctx, input);
@@ -73,104 +80,111 @@ export async function ensureVisitorEncounter(
 				"Visitor Encounter refers to a different committed Attestation.",
 			);
 		}
-		if (input.attestationId && !existing.attestationId) {
-			await ctx.db.patch(
-				existing._id,
-				await encounteredOccurrence(
-					ctx,
-					input.attestationId,
-					input.readingId,
-				),
+		const attId = input.attestationId ?? existing.attestationId;
+		if (
+			attId &&
+			(!existing.attestationId || existing.surfaceId === undefined)
+		) {
+			const occ = await encounteredOccurrence(
+				ctx,
+				attId,
+				input.readingId ?? existing.readingId,
+				input.surfaceId,
 			);
+			await ctx.db.patch(existing._id, occ);
+			if (!existing.attestationId) {
+				await scheduleFacetSync(ctx, [existing._id], attId);
+			}
 		}
 		return { encounterId: existing._id, created: false as const };
 	}
 
+	const occ = input.attestationId
+		? await encounteredOccurrence(
+				ctx,
+				input.attestationId,
+				input.readingId,
+				input.surfaceId,
+			)
+		: undefined;
 	const encounterId = await ctx.db.insert("visitorEncounters", {
 		requestId: input.requestId,
 		visitorId: input.visitorId,
 		scrollId: input.scrollId,
 		sentenceId: input.sentenceId,
 		segmentId: input.segmentId,
-		...(input.attestationId
-			? await encounteredOccurrence(
-					ctx,
-					input.attestationId,
-					input.readingId,
-				)
-			: {}),
+		...occ,
 		encounteredAt: Date.now(),
 	});
+	if (input.attestationId) {
+		await scheduleFacetSync(ctx, [encounterId], input.attestationId);
+	}
 	return { encounterId, created: true as const };
 }
 
-/**
- * The occurrence an Encounter advances to, with its Reading beside it so a
- * Reading Note can page this Visitor's Source Contexts by Reading.
- */
 async function encounteredOccurrence(
 	ctx: MutationCtx,
 	attestationId: Id<"attestations">,
-	knownReadingId?: Id<"readings">,
+	readingId?: Id<"readings">,
+	surfaceId?: Id<"surfaces">,
 ) {
-	if (knownReadingId !== undefined) {
-		return { attestationId, readingId: knownReadingId };
+	if (readingId !== undefined && surfaceId !== undefined) {
+		return { attestationId, readingId, surfaceId };
 	}
-	const attestation = await ctx.db.get(attestationId);
-	if (!attestation) {
+	const att = await ctx.db.get(attestationId);
+	if (!att) {
 		throw new Error("Visitor Encounter refers to a missing Attestation.");
 	}
-	return { attestationId, readingId: attestation.readingId };
+	return {
+		attestationId,
+		readingId: readingId ?? att.readingId,
+		surfaceId: surfaceId ?? att.surfaceId,
+	};
 }
 
-/**
- * Advances every Visitor's Encounter of an occurrence's member Segments to
- * that occurrence. An occurrence is encountered through any of its members,
- * whoever committed it, so each such Visitor finds it among their Source
- * Contexts. A commit with more Encounters than one batch hands the rest to a
- * scheduled continuation and returns `false`; returns `true` when all
- * unadvanced encounters were patched inline.
- */
 export async function advanceMemberEncounters(
 	ctx: MutationCtx,
 	input: {
 		readonly segmentIds: readonly Id<"segments">[];
 		readonly attestationId: Id<"attestations">;
 		readonly readingId?: Id<"readings">;
+		readonly surfaceId?: Id<"surfaces">;
 	},
 ): Promise<boolean> {
-	const occurrence = await encounteredOccurrence(
+	const occ = await encounteredOccurrence(
 		ctx,
 		input.attestationId,
 		input.readingId,
+		input.surfaceId,
 	);
+	const advanced: Id<"visitorEncounters">[] = [];
 	let budget = ENCOUNTER_ADVANCE_BATCH;
-	for (let index = 0; index < input.segmentIds.length; index += 1) {
-		const segmentId = input.segmentIds[index];
-		if (!segmentId) continue;
-		const unadvanced = await ctx.db
+	let done = true;
+	for (let i = 0; i < input.segmentIds.length; i += 1) {
+		const sid = input.segmentIds[i];
+		if (!sid) continue;
+		const rows = await ctx.db
 			.query("visitorEncounters")
 			.withIndex("by_segment_id_and_attestation_id", (q) =>
-				q.eq("segmentId", segmentId).eq("attestationId", undefined),
+				q.eq("segmentId", sid).eq("attestationId", undefined),
 			)
 			.take(budget);
-		await Promise.all(
-			unadvanced.map((encounter) =>
-				ctx.db.patch(encounter._id, occurrence),
-			),
-		);
-		budget -= unadvanced.length;
+		await Promise.all(rows.map((e) => ctx.db.patch(e._id, occ)));
+		for (const e of rows) advanced.push(e._id);
+		budget -= rows.length;
 		if (budget === 0) {
 			await ctx.scheduler.runAfter(
 				0,
 				internal.visitorEncounters.advanceMemberEncounters,
 				{
-					segmentIds: input.segmentIds.slice(index),
+					segmentIds: input.segmentIds.slice(i),
 					attestationId: input.attestationId,
 				},
 			);
-			return false;
+			done = false;
+			break;
 		}
 	}
-	return true;
+	await scheduleFacetSync(ctx, advanced, input.attestationId);
+	return done;
 }

@@ -17,7 +17,12 @@ export const renderDefaultAttestationRoutes = (({
 	Citation,
 }) => {
 	const { surface } = noteData.presented;
-	const inflection = featureSummary(surface.inflectionalFeatures);
+	const hasConcepts = Boolean(
+		noteData.concepts && noteData.concepts.length > 0,
+	);
+	const inflection = hasConcepts
+		? null
+		: featureSummary(surface.inflectionalFeatures);
 	const spelling =
 		surface.spelling.kind === "Canonical"
 			? null

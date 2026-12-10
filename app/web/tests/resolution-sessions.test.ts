@@ -89,8 +89,15 @@ describe("Resolution Session", () => {
 				({ requestId }) => requestId,
 			),
 		).toEqual(["request-0"]);
-		// Only request-1 starts a Knowledge run, scheduled with its watchdog.
+		// Request-1 schedules bounded encounter facet indexing plus one Knowledge run with its watchdog.
 		expect((await pendingScheduled(t)).slice(scheduledBefore)).toEqual([
+			{
+				name: "encounterFacets:syncForEncounters",
+				args: {
+					attestationId: committed.attestationId,
+					encounterIds: [expect.any(String)],
+				},
+			},
 			{
 				name: "knowledgeGenerationActions:runKnowledgeGeneration",
 				args: { attemptKey: "request-1" },
