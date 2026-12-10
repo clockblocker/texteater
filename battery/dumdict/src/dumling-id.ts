@@ -23,9 +23,14 @@ export function makeSurfaceId<L extends Dumling.Language>(
 	if (result.chain.language !== language)
 		throw new Error("Unit language does not match the dictionary");
 	const parsed = result.chain.value;
+	// A Syncretism's units are content, not identity (system ADR 0046): its
+	// view keeps `syncretic` and shares one SurfaceId with the full Syncretism.
+	const { syncretized: _units, ...identity } = parsed as typeof parsed & {
+		readonly syncretized?: unknown;
+	};
 	// The brand is type-only, so the ID is minted here from the parsed Surface.
 	return canonicalJson({
-		...parsed,
+		...identity,
 		lemma: lemmaIdentityKey(parsed.lemma),
 	}) as SurfaceId<L>;
 }

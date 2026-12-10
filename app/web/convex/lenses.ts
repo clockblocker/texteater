@@ -1,6 +1,6 @@
 import { isRecord } from "common-utils";
 import { v } from "convex/values";
-import { foldedCanonicalForm } from "../server/linguisticIdentity";
+import { parseUnitAs } from "../server/operationalParsing";
 import { mutation, query } from "./_generated/server";
 import { requireMutationActorId, requireQueryActorId } from "./model/actor";
 import { convexAuthoredCatalogPort } from "./model/authoredCatalog";
@@ -10,6 +10,7 @@ import {
 	findCanonicalReadingByKey,
 	findReadingRowByKey,
 } from "./model/dumdictTransaction";
+import { lemmaTableFields, readingValue } from "./model/occurrenceAttestations";
 import {
 	loadComparativeLens,
 	loadHubSpokeLens,
@@ -171,20 +172,10 @@ export const materializeAuthoredLensReading = mutation({
 		await requireMutationActorId(ctx, visitorId);
 		const existing = await findReadingRowByKey(ctx, readingKey);
 		if (existing) {
-			await completeAuthoredComponentKnowledge(ctx, {
-				unitKind: "Reading",
-				lemma: {
-					unitKind: "Lemma",
-					language: existing.lemma.language,
-					family: existing.lemma.family,
-					kind: existing.lemma.kind,
-					canonicalForm: existing.lemma.canonicalForm,
-					coreFeatures: existing.lemma.coreFeatures,
-				},
-				...(existing.canonical.emojiDescription !== undefined
-					? { emojiDescription: existing.canonical.emojiDescription }
-					: {}),
-			});
+			await completeAuthoredComponentKnowledge(
+				ctx,
+				readingValue(existing.canonical, existing.lemma),
+			);
 			return existing.canonical._id;
 		}
 		const catalog = convexAuthoredCatalogPort(ctx);
@@ -198,29 +189,16 @@ export const materializeAuthoredLensReading = mutation({
 		)
 			return null;
 
-		const lemmaVal = authored.lemma;
+		const parsedLemma = parseUnitAs(authored.lemma, "Lemma");
 		let canonicalLemma = await findCanonicalLemmaByKey(
 			ctx,
 			authored.lemmaKey,
 		);
 		if (!canonicalLemma) {
-			const lemmaId = await ctx.db.insert("lemmas", {
-				lemmaKey: authored.lemmaKey,
-				language: lemmaVal.language as "de" | "nl" | "en" | "he",
-				family: lemmaVal.family as
-					| "Lexeme"
-					| "Locution"
-					| "Saying"
-					| "Morpheme"
-					| "Foreign",
-				kind: lemmaVal.kind as never,
-				canonicalForm: String(lemmaVal.canonicalForm),
-				foldedCanonicalForm: foldedCanonicalForm({
-					language: lemmaVal.language as "de",
-					canonicalForm: String(lemmaVal.canonicalForm),
-				}),
-				coreFeatures: lemmaVal.coreFeatures,
-			});
+			const lemmaId = await ctx.db.insert(
+				"lemmas",
+				lemmaTableFields(parsedLemma, authored.lemmaKey),
+			);
 			await ctx.db.insert("dictionaryLemmas", { lemmaId });
 			canonicalLemma = await ctx.db.get(lemmaId);
 		}

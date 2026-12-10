@@ -307,7 +307,9 @@ export function extractGermanEncounterFacets(
 	};
 	const isSyncreticPronoun =
 		input.kind === "PRON" &&
-		(input.coreFeatures?.syncretic === true ||
+		((input.syncretic?.length ?? 0) > 0 ||
+			(input.surface?.syncretic?.length ?? 0) > 0 ||
+			input.coreFeatures?.syncretic === true ||
 			input.inflectionalFeatures?.syncretic === true);
 
 	emitNominalFacets(input, isSyncreticPronoun, emit);

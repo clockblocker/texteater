@@ -11,7 +11,13 @@ import type { SupportedTargetLanguage } from "../../../shared/supported-target-l
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { memoized } from "./noteHelpers";
-import { projectReadingValue } from "./projections";
+import {
+	parseStoredLemma,
+	projectReadingValue,
+	type StoredLemmaFields,
+} from "./projections";
+
+export { parseStoredLemma };
 
 export const MAX_RELATIONS_PER_NOTE = 50;
 const MAX_READINGS = 50;
@@ -53,14 +59,6 @@ type TargetedRelationProjection =
 			provenance: "direct" | "inferred";
 	  };
 
-type StoredLemmaFields = {
-	readonly language: string;
-	readonly family: string;
-	readonly kind: string;
-	readonly canonicalForm: string;
-	readonly coreFeatures: unknown;
-};
-
 type StoredRelationEdge<ReadingId extends string, LemmaId extends string> = {
 	readonly sourceReadingId: ReadingId;
 	readonly relation: string;
@@ -68,17 +66,6 @@ type StoredRelationEdge<ReadingId extends string, LemmaId extends string> = {
 	readonly targetLemmaId?: LemmaId;
 	readonly targetReadingId?: ReadingId;
 };
-
-export function parseStoredLemma(lemma: StoredLemmaFields): SupportedLemma {
-	return parseSupportedLemma({
-		unitKind: "Lemma",
-		language: lemma.language,
-		family: lemma.family,
-		kind: lemma.kind,
-		canonicalForm: lemma.canonicalForm,
-		coreFeatures: lemma.coreFeatures,
-	});
-}
 
 function createRelationNeighborhoodLoader(
 	ctx: QueryCtx,

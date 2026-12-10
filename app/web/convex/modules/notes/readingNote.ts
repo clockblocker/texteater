@@ -15,6 +15,7 @@ import type { QueryCtx } from "../../_generated/server";
 import { findBreakdownText } from "../../model/breakdownTexts";
 import {
 	explanationLanguageValidator,
+	lemmaValueValidator,
 	structuralShadowAspectValidator,
 } from "../../model/coreValidators";
 import { findDefinitionText } from "../../model/definitionTexts";
@@ -81,16 +82,10 @@ export { loadSourceContextPage, sourceContextPageValidator };
 
 const MAX_PENDING_RELATIONS = 100;
 
-const readingNoteLemmaValidator = v.object({
-	unitKind: v.literal("Lemma"),
+const readingNoteLemmaValidator = lemmaValueValidator.extend({
 	ownerKind: v.literal("Lemma"),
 	ownerKey: v.string(),
 	lemmaId: v.id("lemmas"),
-	language: v.string(),
-	family: v.string(),
-	kind: v.string(),
-	canonicalForm: v.string(),
-	coreFeatures: v.any(),
 });
 
 const readingNoteReadingValidator = v.object({
@@ -598,17 +593,13 @@ type SupportedUnitReading = Extract<
 type ReadingNoteIdentity<Value extends SupportedUnitReading> =
 	Value extends unknown
 		? Prettify<{
-				lemma: Prettify<{
-					unitKind: "Lemma";
-					language: Value["lemma"]["language"];
-					family: Value["lemma"]["family"];
-					kind: Value["lemma"]["kind"];
-					canonicalForm: Value["lemma"]["canonicalForm"];
-					coreFeatures: Value["lemma"]["coreFeatures"];
-					ownerKind: "Lemma";
-					ownerKey: string;
-					lemmaId: Id<"lemmas">;
-				}>;
+				lemma: Prettify<
+					Value["lemma"] & {
+						ownerKind: "Lemma";
+						ownerKey: string;
+						lemmaId: Id<"lemmas">;
+					}
+				>;
 				unitKind: "Reading";
 				emojiDescription: Value["emojiDescription"];
 				ownerKind: "Reading";

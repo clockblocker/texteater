@@ -21,6 +21,10 @@ import {
 	type AuthoredGrammaticalComponent,
 	convexAuthoredCatalogPort,
 } from "../model/authoredCatalog";
+import {
+	lemmaTableFields,
+	surfaceTableFields,
+} from "../model/occurrenceAttestations";
 import { moveLinksToStoredLemma } from "../model/pendingLinks";
 import type { AnyRecord } from "../model/readingKnowledge";
 import {
@@ -121,15 +125,7 @@ async function applyCreateLemma<L extends SupportedTargetLanguage>(
 		}
 	}
 	if (!canonical) {
-		const fields = {
-			lemmaKey,
-			language: lemma.language,
-			family: lemma.family,
-			kind: lemma.kind,
-			canonicalForm: lemma.canonicalForm,
-			foldedCanonicalForm: foldedCanonicalForm(lemma),
-			coreFeatures: lemma.coreFeatures,
-		};
+		const fields = lemmaTableFields(lemma, lemmaKey);
 		canonical = {
 			_id: await ctx.db.insert("lemmas", fields),
 			_creationTime: 0,
@@ -316,18 +312,7 @@ async function applyCreateOwnedSurface<L extends SupportedTargetLanguage>(
 	}
 	let surfaceDoc = canonical;
 	if (!surfaceDoc) {
-		const fields = {
-			surfaceKey: entry.id,
-			lemmaId,
-			language: surface.language,
-			normalizedSurface: surface.normalizedSurface,
-			spelling: surface.spelling,
-			surfaceFeatures: surface.surfaceFeatures,
-			...("inflectionalFeatures" in surface &&
-			surface.inflectionalFeatures !== undefined
-				? { inflectionalFeatures: surface.inflectionalFeatures }
-				: {}),
-		};
+		const fields = surfaceTableFields(surface, entry.id, lemmaId);
 		surfaceDoc = {
 			_id: await ctx.db.insert("surfaces", fields),
 			_creationTime: 0,

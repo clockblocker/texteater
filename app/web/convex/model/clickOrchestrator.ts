@@ -23,6 +23,7 @@ import { internal } from "../_generated/api";
 import type { Id } from "../_generated/dataModel";
 import type { ActionCtx } from "../_generated/server";
 import { requireJev, resegment } from "./deploymentDumgen";
+import { readingValue, surfaceValue } from "./occurrenceAttestations";
 import {
 	convexId,
 	parsedResolutionContext,
@@ -126,7 +127,10 @@ function createConvexPersistence(
 									resolution: readingCheckpointOf(
 										readingAvailable.readingResolution,
 									),
-									reading: readingAvailable.reading,
+									reading: readingValue(
+										readingAvailable.reading,
+										readingAvailable.reading.lemma,
+									),
 								},
 							},
 						}
@@ -141,12 +145,16 @@ function createConvexPersistence(
 							},
 						}
 					: {}),
-				reading: input.reading,
+				reading: readingValue(input.reading, input.reading.lemma),
 				readingKey: input.readingKey,
 				occurrence: {
 					...input.occurrence,
 					attestation: {
 						...input.occurrence.attestation,
+						surface: surfaceValue(
+							input.occurrence.attestation.surface,
+							input.occurrence.attestation.surface.lemma,
+						),
 						members: input.occurrence.attestation.members.map(
 							(member) => ({ ...member }),
 						),

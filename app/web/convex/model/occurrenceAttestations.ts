@@ -1,3 +1,4 @@
+import { foldedCanonicalForm } from "../../server/linguisticIdentity";
 import {
 	parseSupportedAttestation,
 	parseSupportedReading,
@@ -11,51 +12,240 @@ import { isSupportedTargetLanguage } from "../../shared/supported-target-languag
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { loadStoredSegments } from "./storedSegments";
-import type { StoredSurfaceSpelling } from "./validators";
+import type {
+	StoredLemmaValue,
+	StoredPlainLemma,
+	StoredPlainSurface,
+	StoredSurfaceSpelling,
+	StoredSurfaceValue,
+} from "./validators";
 
 type ServerCtx = QueryCtx | MutationCtx;
 
-type LemmaRecord = {
-	language: ScrollLanguage;
-	family: string;
-	kind: string;
-	canonicalForm: string;
-	coreFeatures: unknown;
+type PlainLemmaRecord = {
+	readonly language: ScrollLanguage;
+	readonly family: string;
+	readonly kind: string;
+	readonly canonicalForm: string;
+	readonly coreFeatures: unknown;
 };
 
-type SurfaceRecord = {
-	language: ScrollLanguage;
-	normalizedSurface: string;
-	spelling: StoredSurfaceSpelling;
-	surfaceFeatures: unknown;
-	inflectionalFeatures?: unknown;
+type LemmaRecord = PlainLemmaRecord & {
+	readonly syncretic?: readonly string[];
+	readonly syncretized?: readonly PlainLemmaRecord[];
+};
+
+type SurfaceSpellingInput =
+	| { readonly kind: "Canonical" }
+	| {
+			readonly kind: "Variant";
+			readonly variantTags: readonly (
+				| "Licensed"
+				| "Historical"
+				| "Regional"
+				| "Expressive"
+			)[];
+	  };
+
+type PlainSurfaceRecord = {
+	readonly language: ScrollLanguage;
+	readonly normalizedSurface: string;
+	readonly spelling: SurfaceSpellingInput;
+	readonly surfaceFeatures: unknown;
+	readonly inflectionalFeatures?: unknown;
+	readonly lemma?: LemmaRecord;
+};
+
+type SyncretizedSurfaceRecord = {
+	readonly language: ScrollLanguage;
+	readonly normalizedSurface: string;
+	readonly spelling: SurfaceSpellingInput;
+	readonly surfaceFeatures: unknown;
+	readonly inflectionalFeatures?: unknown;
+	readonly lemma: LemmaRecord;
+};
+
+type SurfaceRecord = PlainSurfaceRecord & {
+	readonly syncretic?: readonly string[];
+	readonly syncretized?: readonly SyncretizedSurfaceRecord[];
 };
 
 /** A Foreign Reading has no Emoji Description (ADR 0045). */
-type ReadingRecord = { emojiDescription?: string };
+type ReadingRecord =
+	| { readonly readingKey: string; readonly emojiDescription?: string }
+	| { readonly unitKind: "Reading"; readonly emojiDescription?: string }
+	| { readonly emojiDescription: string | undefined };
 
-export function lemmaValue(lemma: LemmaRecord) {
+function cloneFeatureBag(bag: unknown): unknown {
+	if (typeof bag !== "object" || bag === null || Array.isArray(bag)) {
+		return bag;
+	}
+	return Object.fromEntries(
+		Object.entries(bag as Record<string, unknown>).map(([name, value]) => [
+			name,
+			Array.isArray(value) ? [...value] : value,
+		]),
+	);
+}
+
+function cloneSpelling(spelling: SurfaceSpellingInput): StoredSurfaceSpelling {
+	return spelling.kind === "Variant"
+		? { kind: "Variant", variantTags: [...spelling.variantTags] }
+		: { kind: "Canonical" };
+}
+
+function clonePlainLemma(lemma: PlainLemmaRecord): StoredPlainLemma {
 	return {
-		unitKind: "Lemma" as const,
+		unitKind: "Lemma",
 		language: lemma.language,
 		family: lemma.family,
 		kind: lemma.kind,
 		canonicalForm: lemma.canonicalForm,
-		coreFeatures: lemma.coreFeatures,
+		coreFeatures: cloneFeatureBag(lemma.coreFeatures),
 	};
 }
 
-export function surfaceValue(surface: SurfaceRecord, lemma: LemmaRecord) {
+/**
+ * Extracts mutable ADR 0046 Syncretism fields (`syncretic` / `syncretized`) for
+ * a Lemma DB row or Convex transport payload.
+ */
+export function lemmaSyncretismFields(lemma: {
+	readonly canonicalForm: string;
+	readonly syncretic?: readonly string[];
+	readonly syncretized?: readonly PlainLemmaRecord[];
+}): {
+	syncretic?: string[];
+	syncretized?: StoredPlainLemma[];
+} {
 	return {
-		unitKind: "Surface" as const,
+		...(lemma.syncretic === undefined
+			? {}
+			: { syncretic: [...lemma.syncretic] }),
+		...(lemma.syncretized === undefined
+			? {}
+			: { syncretized: lemma.syncretized.map(clonePlainLemma) }),
+	};
+}
+
+function clonePlainSurface(
+	surface: SyncretizedSurfaceRecord,
+): StoredPlainSurface {
+	return {
+		unitKind: "Surface",
 		language: surface.language,
 		normalizedSurface: surface.normalizedSurface,
-		spelling: surface.spelling,
+		spelling: cloneSpelling(surface.spelling),
+		surfaceFeatures: cloneFeatureBag(surface.surfaceFeatures),
+		...(surface.inflectionalFeatures === undefined
+			? {}
+			: {
+					inflectionalFeatures: cloneFeatureBag(
+						surface.inflectionalFeatures,
+					),
+				}),
+		lemma: lemmaValue(surface.lemma),
+	};
+}
+
+/**
+ * Extracts mutable ADR 0046 Syncretism fields (`syncretic` / `syncretized`) for
+ * a Surface DB row or Convex transport payload.
+ */
+export function surfaceSyncretismFields(surface: {
+	readonly normalizedSurface: string;
+	readonly syncretic?: readonly string[];
+	readonly syncretized?: readonly SyncretizedSurfaceRecord[];
+}): {
+	syncretic?: string[];
+	syncretized?: StoredPlainSurface[];
+} {
+	return {
+		...(surface.syncretic === undefined
+			? {}
+			: { syncretic: [...surface.syncretic] }),
+		...(surface.syncretized === undefined
+			? {}
+			: { syncretized: surface.syncretized.map(clonePlainSurface) }),
+	};
+}
+
+export function lemmaTableFields(
+	lemma: {
+		readonly language: ScrollLanguage;
+		readonly family: Doc<"lemmas">["family"];
+		readonly kind: Doc<"lemmas">["kind"];
+		readonly canonicalForm: string;
+		readonly coreFeatures: unknown;
+		readonly syncretic?: readonly string[];
+		readonly syncretized?: readonly PlainLemmaRecord[];
+	},
+	lemmaKey: string,
+) {
+	return {
+		lemmaKey,
+		language: lemma.language,
+		family: lemma.family,
+		kind: lemma.kind,
+		canonicalForm: lemma.canonicalForm,
+		foldedCanonicalForm: foldedCanonicalForm(lemma),
+		coreFeatures: lemma.coreFeatures,
+		...lemmaSyncretismFields(lemma),
+	};
+}
+
+export function surfaceTableFields(
+	surface: {
+		readonly language: ScrollLanguage;
+		readonly normalizedSurface: string;
+		readonly spelling: SurfaceSpellingInput;
+		readonly surfaceFeatures: unknown;
+		readonly inflectionalFeatures?: unknown;
+		readonly syncretic?: readonly string[];
+		readonly syncretized?: readonly SyncretizedSurfaceRecord[];
+	},
+	surfaceKey: string,
+	lemmaId: Id<"lemmas">,
+) {
+	return {
+		surfaceKey,
+		lemmaId,
+		language: surface.language,
+		normalizedSurface: surface.normalizedSurface,
+		spelling: cloneSpelling(surface.spelling),
 		surfaceFeatures: surface.surfaceFeatures,
 		...(surface.inflectionalFeatures === undefined
 			? {}
 			: { inflectionalFeatures: surface.inflectionalFeatures }),
+		...surfaceSyncretismFields(surface),
+	};
+}
+
+export function lemmaValue(lemma: LemmaRecord): StoredLemmaValue {
+	return {
+		...clonePlainLemma(lemma),
+		...lemmaSyncretismFields(lemma),
+	};
+}
+
+export function surfaceValue(
+	surface: SurfaceRecord,
+	lemma: LemmaRecord,
+): StoredSurfaceValue {
+	return {
+		unitKind: "Surface",
+		language: surface.language,
+		normalizedSurface: surface.normalizedSurface,
+		spelling: cloneSpelling(surface.spelling),
+		surfaceFeatures: cloneFeatureBag(surface.surfaceFeatures),
+		...(surface.inflectionalFeatures === undefined
+			? {}
+			: {
+					inflectionalFeatures: cloneFeatureBag(
+						surface.inflectionalFeatures,
+					),
+				}),
 		lemma: lemmaValue(lemma),
+		...surfaceSyncretismFields(surface),
 	};
 }
 

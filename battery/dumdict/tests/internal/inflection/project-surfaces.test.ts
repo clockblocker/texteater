@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { syncretismView } from "dumling";
 import type * as Dumling from "dumling/types";
 
 import { makeSurfaceId } from "../../../src";
@@ -225,6 +226,15 @@ describe("syncretism", () => {
 			undescribed: false,
 			axes: { placement: { kind: "OneOf" } },
 		});
+	});
+
+	test("makeSurfaceId ignores syncretized units so a Surface Syncretism and its view share one ID (ADR 0046)", () => {
+		const fullId = makeSurfaceId("de", jedem);
+		const viewId = makeSurfaceId("de", syncretismView(jedem));
+		expect(fullId).toBe(viewId);
+		for (const unit of jedem.syncretized) {
+			expect(fullId).not.toBe(makeSurfaceId("de", unit));
+		}
 	});
 });
 

@@ -6,6 +6,8 @@ import {
 	familyValidator,
 	kindValidator,
 	languageValidator,
+	plainLemmaValueValidator,
+	plainSurfaceValueValidator,
 	realizationCoverageValidator,
 	structuralShadowAspectValidator,
 	surfaceSpellingValidator,
@@ -26,6 +28,10 @@ export const dictionaryTables = {
 		/** The Canonical Form case-folded for identity (system ADR 0002). */
 		foldedCanonicalForm: v.string(),
 		coreFeatures: v.any(),
+		/** Open Core Features of an ADR 0046 Lemma Syncretism. */
+		syncretic: v.optional(v.array(v.string())),
+		/** Plain candidate cells of an ADR 0046 Lemma Syncretism. */
+		syncretized: v.optional(v.array(plainLemmaValueValidator)),
 	})
 		.index("by_lemma_key", ["lemmaKey"])
 		.index("by_shadow_descriptor", [
@@ -43,6 +49,10 @@ export const dictionaryTables = {
 		spelling: surfaceSpellingValidator,
 		surfaceFeatures: v.any(),
 		inflectionalFeatures: v.optional(v.any()),
+		/** Open inflectional features of an ADR 0046 Surface Syncretism. */
+		syncretic: v.optional(v.array(v.string())),
+		/** Plain candidate Surfaces of an ADR 0046 Surface Syncretism. */
+		syncretized: v.optional(v.array(plainSurfaceValueValidator)),
 	})
 		.index("by_surface_key", ["surfaceKey"])
 		.index("by_lemma_id", ["lemmaId"])

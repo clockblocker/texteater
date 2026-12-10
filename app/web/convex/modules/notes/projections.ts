@@ -2,21 +2,45 @@ import type * as Dumling from "dumling/types";
 import { parseReadingKnowledge } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 
-import { parseSupportedReading } from "../../../server/operationalParsing";
+import {
+	parseSupportedLemma,
+	parseSupportedReading,
+} from "../../../server/operationalParsing";
 import type { SupportedTargetLanguage } from "../../../shared/supported-target-language";
+import { lemmaSyncretismFields } from "../../model/occurrenceAttestations";
+import type { StoredPlainLemma } from "../../model/validators";
 
 export { isUnitReadingFamily } from "./unitReadingFamilies";
+
+export type StoredLemmaFields = {
+	readonly language: string;
+	readonly family: string;
+	readonly kind: string;
+	readonly canonicalForm: string;
+	readonly coreFeatures: unknown;
+	readonly syncretic?: readonly string[];
+	readonly syncretized?: readonly StoredPlainLemma[];
+};
+
+/** Reconstructs and validates a stored Lemma at the database seam. */
+export function parseStoredLemma(
+	lemma: StoredLemmaFields,
+): Dumling.Lemma<SupportedTargetLanguage> {
+	return parseSupportedLemma({
+		unitKind: "Lemma",
+		language: lemma.language,
+		family: lemma.family,
+		kind: lemma.kind,
+		canonicalForm: lemma.canonicalForm,
+		coreFeatures: lemma.coreFeatures,
+		...lemmaSyncretismFields(lemma),
+	});
+}
 
 /** Reconstructs and validates the foundational Reading value at the database seam. */
 export function projectReadingValue(
 	reading: { readonly emojiDescription?: string },
-	lemma: {
-		readonly language: string;
-		readonly family: string;
-		readonly kind: string;
-		readonly canonicalForm: string;
-		readonly coreFeatures: unknown;
-	},
+	lemma: StoredLemmaFields,
 ): Dumling.Reading<SupportedTargetLanguage> {
 	return parseSupportedReading({
 		unitKind: "Reading",
@@ -27,6 +51,7 @@ export function projectReadingValue(
 			kind: lemma.kind,
 			canonicalForm: lemma.canonicalForm,
 			coreFeatures: lemma.coreFeatures,
+			...lemmaSyncretismFields(lemma),
 		},
 		...(reading.emojiDescription === undefined
 			? {}

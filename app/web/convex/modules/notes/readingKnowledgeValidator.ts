@@ -10,17 +10,10 @@ import {
 	translationPieceKindValues,
 	varietyValues,
 } from "dumrel";
-import { literalUnion } from "../../model/validators";
+import { lemmaValueValidator, literalUnion } from "../../model/validators";
 import { participleMeaningValidator } from "./relations";
 
-const readingValueLemmaValidator = v.object({
-	unitKind: v.literal("Lemma"),
-	language: v.string(),
-	family: v.string(),
-	kind: v.string(),
-	canonicalForm: v.string(),
-	coreFeatures: v.any(),
-});
+const readingValueLemmaValidator = lemmaValueValidator;
 
 /** A Unit Shadow a pending link names (ADR 0050). */
 const linkTargetShadowValidator = v.object({

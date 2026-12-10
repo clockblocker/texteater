@@ -46,12 +46,16 @@ export type GrammarConceptInput = {
 	readonly family?: string;
 	readonly kind?: string;
 	readonly canonicalForm?: string;
+	/** Open features of an ADR 0046 Lemma Syncretism (`lemma.syncretic`). */
+	readonly syncretic?: readonly string[];
 	readonly surface?: {
 		readonly normalizedSurface?: string;
 		readonly spelling?: {
 			readonly kind: "Canonical" | "Variant";
 			readonly variantTags?: readonly string[];
 		};
+		/** Open features of an ADR 0046 Surface Syncretism (`surface.syncretic`). */
+		readonly syncretic?: readonly string[];
 	};
 	readonly coreFeatures?: Readonly<Record<string, unknown>> | null;
 	readonly inflectionalFeatures?: Readonly<Record<string, unknown>> | null;

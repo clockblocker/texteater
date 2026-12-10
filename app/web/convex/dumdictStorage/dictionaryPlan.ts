@@ -2,27 +2,18 @@ import type { Infer } from "convex/values";
 import type { DumdictPlan } from "dumdict/planning";
 
 import type { SupportedTargetLanguage } from "../../shared/supported-target-language";
+import { lemmaValue, surfaceValue } from "../model/occurrenceAttestations";
 import type { dictionaryPlanValidator } from "../model/validators";
 
 export type DictionaryPlanResult = Infer<typeof dictionaryPlanValidator>;
 
-/** Copies a plan Reading; a Core value set (ihm's gender Masc, Neut) arrives readonly. */
+/** Copies a plan Reading; Core value sets and ADR 0046 Syncretism lists arrive readonly. */
 function mutableReading<
-	Reading extends { readonly lemma: { readonly coreFeatures: object } },
+	Reading extends { readonly lemma: Parameters<typeof lemmaValue>[0] },
 >(input: Reading) {
 	return {
 		...input,
-		lemma: {
-			...input.lemma,
-			coreFeatures: Object.fromEntries(
-				Object.entries(input.lemma.coreFeatures).map(
-					([name, value]) => [
-						name,
-						Array.isArray(value) ? [...value] : value,
-					],
-				),
-			),
-		},
+		lemma: lemmaValue(input.lemma),
 	};
 }
 
@@ -60,7 +51,10 @@ function mutablePreconditions<L extends SupportedTargetLanguage>(
 		switch (precondition.kind) {
 			case "lemmaExists":
 			case "lemmaMissing":
-				return { ...precondition, lemma: { ...precondition.lemma } };
+				return {
+					...precondition,
+					lemma: lemmaValue(precondition.lemma),
+				};
 			case "readingExists":
 			case "readingMissing":
 				return {
@@ -111,7 +105,7 @@ export function dictionaryPlanResult<L extends SupportedTargetLanguage>(
 						...change,
 						record: {
 							...change.record,
-							lemma: { ...change.record.lemma },
+							lemma: lemmaValue(change.record.lemma),
 						},
 						preconditions,
 					};
@@ -154,11 +148,11 @@ export function dictionaryPlanResult<L extends SupportedTargetLanguage>(
 						...change,
 						entry: {
 							...change.entry,
-							ownerLemma: { ...change.entry.ownerLemma },
-							surface: {
-								...change.entry.surface,
-								lemma: { ...change.entry.surface.lemma },
-							},
+							ownerLemma: lemmaValue(change.entry.ownerLemma),
+							surface: surfaceValue(
+								change.entry.surface,
+								change.entry.surface.lemma,
+							),
 							attestedTranslations: [
 								...change.entry.attestedTranslations,
 							],

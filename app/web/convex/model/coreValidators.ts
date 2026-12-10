@@ -205,7 +205,8 @@ export type StoredSurfaceSpelling = Infer<typeof surfaceSpellingValidator>;
 
 export const grundformValidator = v.union(v.boolean(), v.null());
 
-export const lemmaValueValidator = v.object({
+/** A plain Lemma without ADR 0046 Syncretism fields (used inside `syncretized`). */
+export const plainLemmaValueValidator = v.object({
 	unitKind: v.literal("Lemma"),
 	language: languageValidator,
 	family: v.string(),
@@ -213,6 +214,39 @@ export const lemmaValueValidator = v.object({
 	canonicalForm: v.string(),
 	coreFeatures: v.any(),
 });
+export type StoredPlainLemma = Infer<typeof plainLemmaValueValidator>;
+
+/**
+ * A Dumling Lemma, including ADR 0046 Syncretisms (`syncretic` names the open
+ * features; `syncretized` holds the plain candidate cells).
+ */
+export const lemmaValueValidator = plainLemmaValueValidator.extend({
+	syncretic: v.optional(v.array(v.string())),
+	syncretized: v.optional(v.array(plainLemmaValueValidator)),
+});
+export type StoredLemmaValue = Infer<typeof lemmaValueValidator>;
+
+/** A plain Surface without ADR 0046 Syncretism fields (used inside `syncretized`). */
+export const plainSurfaceValueValidator = v.object({
+	unitKind: v.literal("Surface"),
+	language: languageValidator,
+	normalizedSurface: v.string(),
+	spelling: surfaceSpellingValidator,
+	surfaceFeatures: v.any(),
+	inflectionalFeatures: v.optional(v.any()),
+	lemma: lemmaValueValidator,
+});
+export type StoredPlainSurface = Infer<typeof plainSurfaceValueValidator>;
+
+/**
+ * A Dumling Surface, including ADR 0046 Surface Syncretisms (`syncretic` names
+ * the open inflectional features; `syncretized` holds the plain candidate Surfaces).
+ */
+export const surfaceValueValidator = plainSurfaceValueValidator.extend({
+	syncretic: v.optional(v.array(v.string())),
+	syncretized: v.optional(v.array(plainSurfaceValueValidator)),
+});
+export type StoredSurfaceValue = Infer<typeof surfaceValueValidator>;
 
 /** A Foreign Reading has no Emoji Description (ADR 0045). */
 export const readingValueValidator = v.object({

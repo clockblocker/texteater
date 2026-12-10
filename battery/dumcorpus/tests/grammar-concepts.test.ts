@@ -183,7 +183,7 @@ describe("Grammar Reference Graph runtime helpers (ADR 0060)", () => {
 			false,
 		);
 
-		// PRON.syncretic excluded at write time
+		// PRON.syncretic excluded at write time (both legacy core flag and ADR 0046 top-level list)
 		const syncretic = extractEncounterFacets({
 			language: "de",
 			kind: "PRON",
@@ -193,6 +193,32 @@ describe("Grammar Reference Graph runtime helpers (ADR 0060)", () => {
 			inflectionalFeatures: { case: "Acc", number: "Sing" },
 		});
 		expect(syncretic).toEqual([]);
+
+		const lemmaSyncretism = extractEncounterFacets({
+			language: "de",
+			kind: "PRON",
+			canonicalForm: "einem",
+			syncretic: ["gender"],
+			coreFeatures: {
+				case: "Dat",
+				number: "Sing",
+				gender: null,
+				pronType: "Ind",
+			},
+			surface: { normalizedSurface: "einem" },
+			inflectionalFeatures: null,
+		});
+		expect(lemmaSyncretism).toEqual([]);
+
+		const surfaceSyncretism = extractEncounterFacets({
+			language: "de",
+			kind: "PRON",
+			canonicalForm: "jeder",
+			coreFeatures: { pronType: "Tot" },
+			surface: { normalizedSurface: "jedem", syncretic: ["gender"] },
+			inflectionalFeatures: { case: "Dat", number: "Sing", gender: null },
+		});
+		expect(surfaceSyncretism).toEqual([]);
 
 		// Salient masculine singular accusative vs non-salient neuter accusative
 		const mascAcc = extractEncounterFacets({

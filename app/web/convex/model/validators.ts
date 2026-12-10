@@ -9,8 +9,6 @@ import {
 	attestationMemberValidator,
 	familyValidator,
 	grundformValidator,
-	languageValidator,
-	lemmaValueValidator,
 	literalUnion,
 	orthographyValidator,
 	readingDecisionValidator,
@@ -19,6 +17,7 @@ import {
 	segmentInputValidator,
 	supportedTargetLanguageValidator,
 	surfaceSpellingValidator,
+	surfaceValueValidator,
 } from "./coreValidators";
 
 export {
@@ -36,11 +35,17 @@ export {
 	lemmaValueValidator,
 	literalUnion,
 	orthographyValidator,
+	plainLemmaValueValidator,
+	plainSurfaceValueValidator,
 	readingDecisionValidator,
 	readingValueValidator,
 	realizationCoverageValidator,
 	resolutionSessionGuardValidator,
+	type StoredLemmaValue,
+	type StoredPlainLemma,
+	type StoredPlainSurface,
 	type StoredSurfaceSpelling,
+	type StoredSurfaceValue,
 	type StructuralShadowAspect,
 	segmentInputValidator,
 	segmentKindValidator,
@@ -51,23 +56,13 @@ export {
 	structuralShadowAspectValidator,
 	supportedTargetLanguageValidator,
 	surfaceSpellingValidator,
+	surfaceValueValidator,
 	visitorError,
 } from "./coreValidators";
 
 export const translationLanguageValidator = literalUnion(
 	translationLanguageValues,
 );
-
-const surfaceValueValidator = v.object({
-	unitKind: v.literal("Surface"),
-	language: languageValidator,
-	normalizedSurface: v.string(),
-	spelling: surfaceSpellingValidator,
-
-	surfaceFeatures: v.any(),
-	inflectionalFeatures: v.optional(v.any()),
-	lemma: lemmaValueValidator,
-});
 
 const attestationValueValidator = v.object({
 	articleEvidence: v.optional(v.union(v.null(), articleEvidenceValidator)),

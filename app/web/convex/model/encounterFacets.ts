@@ -133,9 +133,15 @@ export async function syncEncounterFacets(
 		family: context.lemma.family,
 		kind: context.lemma.kind,
 		canonicalForm: context.lemma.canonicalForm,
+		...(context.lemma.syncretic !== undefined
+			? { syncretic: context.lemma.syncretic }
+			: {}),
 		surface: {
 			normalizedSurface: context.surface.normalizedSurface,
 			spelling: context.surface.spelling,
+			...(context.surface.syncretic !== undefined
+				? { syncretic: context.surface.syncretic }
+				: {}),
 		},
 		coreFeatures:
 			(context.lemma.coreFeatures as Readonly<
