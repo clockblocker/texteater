@@ -2,6 +2,8 @@
 
 import { v } from "convex/values";
 import type { Jev, Luna } from "dumgen";
+import { attitudeValues, registerValues } from "dumrel";
+import type * as Dumrel from "dumrel/types";
 import * as Effect from "effect/Effect";
 import {
 	dumgenTranslationAccumulator,
@@ -74,13 +76,27 @@ export async function accumulateTranslations(
 				internal.translationAccumulation.begin,
 				beginArgs,
 			),
-		run: ({ occurrence, reading, encounter, attestation }) =>
-			accumulate({
+		run: ({ occurrence, reading, encounter, attestation }) => {
+			const register = registerValues.find(
+				(known): known is Dumrel.Register =>
+					known === occurrence.register,
+			);
+			const attitude = attitudeValues.find(
+				(known): known is Dumrel.Attitude =>
+					known === occurrence.attitude,
+			);
+			return accumulate({
 				encounter,
 				reading,
 				attestation,
 				translations: occurrence.translations,
-			}),
+				...(occurrence.definition !== undefined
+					? { definition: occurrence.definition }
+					: {}),
+				...(register !== undefined ? { register } : {}),
+				...(attitude !== undefined ? { attitude } : {}),
+			});
+		},
 		publish: (occurrence, { changes }) => {
 			if (changes.length === 0) return Effect.succeed(null);
 			const publishArgs = {

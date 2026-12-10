@@ -6,6 +6,7 @@ import {
 	type TranslationAccumulation,
 } from "dumgen";
 import type * as Dumling from "dumling/types";
+import type * as Dumrel from "dumrel/types";
 import type * as Effect from "effect/Effect";
 import type { SupportedTargetLanguage } from "../shared/supported-target-language";
 import type { ClickEncounter } from "./clickResolution";
@@ -24,6 +25,9 @@ export type TranslationAccumulator<R = never> = (input: {
 	readonly attestation: Dumling.Attestation<SupportedTargetLanguage>;
 	/** The Reading's stored translations, by language, as the note holds them. */
 	readonly translations: AccumulateTranslationsInput["translations"];
+	readonly definition?: string;
+	readonly register?: Dumrel.Register;
+	readonly attitude?: Dumrel.Attitude;
 }) => Effect.Effect<TranslationAccumulation, never, R>;
 
 /**
@@ -45,4 +49,9 @@ export const dumgenTranslationAccumulator: TranslationAccumulator<
 			target: [...input.encounter.target.memberSegmentIndices],
 		},
 		translations: input.translations,
+		...(input.definition !== undefined
+			? { definition: input.definition }
+			: {}),
+		...(input.register !== undefined ? { register: input.register } : {}),
+		...(input.attitude !== undefined ? { attitude: input.attitude } : {}),
 	});

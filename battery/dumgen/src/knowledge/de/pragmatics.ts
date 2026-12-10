@@ -84,7 +84,7 @@ export const produceGermanPragmatics = (
 		const answers = yield* context.ask({
 			stage: "pragmatics",
 			state: judgeState(context, {
-				policy: "Judge the Reading's stable dictionary usage labels (register, inherent attitude, regional DACH variety) for its whole Emoji Description sense.",
+				policy: "Judge the Reading's stable dictionary usage labels (register, inherent attitude, regional DACH variety) for the Lemma itself in its Emoji Description sense — NEVER from the style, genre, or tone of `markedSentence`. An ordinary everyday word appearing inside a literary novel or casual speech is still Neutral; only pick Colloquial, Slang, Vulgar, Formal, Literary, or Archaic when Duden/DWDS would put that usage label on the headword itself. Proper names are Neutral.",
 			}),
 			questions,
 		});

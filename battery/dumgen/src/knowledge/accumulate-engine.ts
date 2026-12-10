@@ -19,7 +19,7 @@ import { InvalidModelOutput } from "../errors.js";
 import type { Jev } from "../jev-call.js";
 import type { Luna } from "../luna-call.js";
 import type { MarkTargetSegment } from "../resolve/reading-helpers.js";
-import { choice, choiceOf } from "../segment/ask.js";
+import { choice, choiceOf, noul, noulOf } from "../segment/ask.js";
 import type { SegmentLanguage } from "../segment/segmented-sentence.js";
 import {
 	type AspectContext,
@@ -51,8 +51,24 @@ export type TranslationAccumulationHooks = {
 	readonly coverageQuestion: {
 		readonly question: string;
 		readonly noMatch: string;
+		readonly flattens: string;
+		readonly flattensTrue: string;
+		readonly flattensFalse: string;
 	};
 	readonly occurrenceTranslationPrompt: string;
+};
+
+/**
+ * Threshold above which a batched `flattens_<index>` noul answer rejects a
+ * picked stored translation as register/intensity-flattened (triggering Luna).
+ */
+const FLATTENING_REJECT_THRESHOLD = 0.72;
+
+/** Optional stored Reading metadata that sharpens coverage judgment. */
+type StoredReadingContext = {
+	readonly definition?: string;
+	readonly register?: Dumrel.Register;
+	readonly attitude?: Dumrel.Attitude;
 };
 
 /** jev's request and Luna's, as the trace and a cache key them. */
@@ -128,6 +144,7 @@ const accumulateLanguage = <L extends SegmentLanguage>(
 	context: AspectContext<L>,
 	language: Dumrel.TranslationLanguage,
 	stored: readonly Dumrel.Translation[],
+	storedContext: StoredReadingContext,
 ): Effect.Effect<
 	{
 		readonly outcome: LanguageOutcome;
@@ -137,12 +154,52 @@ const accumulateLanguage = <L extends SegmentLanguage>(
 > =>
 	Effect.gen(function* () {
 		const options = distinctTranslations(stored, language);
+		const baseState = judgeState(context, {
+			language,
+			policy: { ...hooks.coveragePolicy },
+		});
+		const readingView: Record<string, EntryType> = {
+			...context.view,
+			...(storedContext.definition !== undefined
+				? { definition: storedContext.definition }
+				: {}),
+			...(storedContext.register !== undefined
+				? { register: storedContext.register }
+				: {}),
+			...(storedContext.attitude !== undefined
+				? { attitude: storedContext.attitude }
+				: {}),
+		};
+		const flattenQuestions = Object.fromEntries(
+			options.map((option, index) => {
+				const text = translationText(option);
+				return [
+					`flattens_${index}`,
+					noul(
+						hooks.coverageQuestion.flattens.replaceAll(
+							"{option}",
+							text,
+						),
+						{
+							true: hooks.coverageQuestion.flattensTrue.replaceAll(
+								"{option}",
+								text,
+							),
+							false: hooks.coverageQuestion.flattensFalse.replaceAll(
+								"{option}",
+								text,
+							),
+						},
+					),
+				];
+			}),
+		);
 		const answers = yield* context.ask({
 			stage: judgeStage,
-			state: judgeState(context, {
-				language,
-				policy: { ...hooks.coveragePolicy },
-			}),
+			state: {
+				...baseState,
+				reading: readingView,
+			},
 			questions: {
 				translation: choice(hooks.coverageQuestion.question, {
 					...Object.fromEntries(
@@ -153,20 +210,27 @@ const accumulateLanguage = <L extends SegmentLanguage>(
 					),
 					NoMatch: hooks.coverageQuestion.noMatch,
 				}),
+				...flattenQuestions,
 			},
 		});
 		const answer = choiceOf(answers, "translation").choice;
 		if (answer !== "NoMatch") {
-			const by = options.find((_, index) => optionId(index) === answer);
+			const pickedIndex = options.findIndex(
+				(_, index) => optionId(index) === answer,
+			);
+			const by = pickedIndex >= 0 ? options[pickedIndex] : undefined;
 			if (by === undefined)
 				return yield* new InvalidModelOutput({
 					stage: judgeStage,
 					message: `jev answered the translation with ${answer}, no option of it`,
 				});
-			return {
-				outcome: { outcome: "Covered", by: translationText(by) },
-				changes: [],
-			};
+			const flattensScore = noulOf(answers, `flattens_${pickedIndex}`);
+			if (flattensScore < FLATTENING_REJECT_THRESHOLD) {
+				return {
+					outcome: { outcome: "Covered", by: translationText(by) },
+					changes: [],
+				};
+			}
 		}
 		const written = yield* write(
 			context,
@@ -272,6 +336,17 @@ export const accumulateTranslationsWith = <
 				input.sentence.target,
 			),
 		);
+		const storedContext: StoredReadingContext = {
+			...(input.definition !== undefined
+				? { definition: input.definition }
+				: {}),
+			...(input.register !== undefined
+				? { register: input.register }
+				: {}),
+			...(input.attitude !== undefined
+				? { attitude: input.attitude }
+				: {}),
+		};
 		// Effect.forEach keeps the input order, so the result reads in
 		// language order however the calls finish.
 		const outputs = yield* Effect.forEach(
@@ -282,6 +357,7 @@ export const accumulateTranslationsWith = <
 					context,
 					language,
 					translations[language] ?? [],
+					storedContext,
 				).pipe(
 					Effect.map(({ outcome, changes }) => {
 						context.log.event({

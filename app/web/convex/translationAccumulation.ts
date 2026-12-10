@@ -1,5 +1,7 @@
 import { isRecord } from "common-utils";
 import { v } from "convex/values";
+import { attitudeValues, registerValues } from "dumrel";
+import type * as Dumrel from "dumrel/types";
 import { internalMutation, internalQuery } from "./_generated/server";
 import {
 	loadOccurrenceKnowledge,
@@ -27,6 +29,9 @@ export const begin = internalQuery({
 			encounter: v.any(),
 			attestation: v.any(),
 			translations: v.any(),
+			definition: v.optional(v.string()),
+			register: v.optional(v.string()),
+			attitude: v.optional(v.string()),
 		}),
 	),
 	handler: async (ctx, args) => {
@@ -49,15 +54,40 @@ export const begin = internalQuery({
 			}),
 		);
 		if (Object.keys(translations).length === 0) return null;
+		const definition =
+			isRecord(knowledge) &&
+			typeof knowledge.definition === "string" &&
+			knowledge.definition.trim() !== ""
+				? knowledge.definition.trim()
+				: undefined;
+		const register =
+			isRecord(knowledge) && isRegister(knowledge.register)
+				? knowledge.register
+				: undefined;
+		const attitude =
+			isRecord(knowledge) && isAttitude(knowledge.attitude)
+				? knowledge.attitude
+				: undefined;
 		return {
 			readingId: occurrence.reading._id,
 			reading: occurrence.publicReading,
 			encounter: occurrence.encounter,
 			attestation: occurrence.publicAttestation,
 			translations,
+			...(definition !== undefined ? { definition } : {}),
+			...(register !== undefined ? { register } : {}),
+			...(attitude !== undefined ? { attitude } : {}),
 		};
 	},
 });
+
+const isRegister = (value: unknown): value is Dumrel.Register =>
+	typeof value === "string" &&
+	registerValues.some((known) => known === value);
+
+const isAttitude = (value: unknown): value is Dumrel.Attitude =>
+	typeof value === "string" &&
+	attitudeValues.some((known) => known === value);
 
 /** A stored Translation: its pieces, each with its text (ADR 0055). */
 function isTranslation(value: unknown): boolean {

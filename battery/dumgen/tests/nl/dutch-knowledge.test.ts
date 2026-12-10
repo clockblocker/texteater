@@ -72,13 +72,16 @@ describe("Dutch knowledge, translate & explain", () => {
 		const luna = knowledgeLuna({
 			transcription: "ˈʋɑxtə(n)",
 			definition: "ergens blijven tot iemand of iets komt",
-			translations: [
-				[
-					{ kind: "Text", text: "wait" },
-					{ kind: "Preposition", text: "for" },
-					{ kind: "Slot", text: "something" },
+			translations: {
+				registerAndTone: "neutral",
+				equivalents: [
+					[
+						{ kind: "Text", text: "wait" },
+						{ kind: "Preposition", text: "for" },
+						{ kind: "Slot", text: "something" },
+					],
 				],
-			],
+			},
 			valency: "S op NP",
 			verbForms: {
 				preterite: ["wachtte"],

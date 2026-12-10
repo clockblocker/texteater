@@ -2,6 +2,7 @@
  * Dutch text aspects Luna writes: IPA transcription, Dutch definition, and
  * en/ru translations with Translation Pieces (ADR 0055).
  */
+import { isRecord } from "common-utils";
 import type * as Dumrel from "dumrel/types";
 import type * as Effect from "effect/Effect";
 import {
@@ -12,8 +13,8 @@ import {
 	write,
 } from "../context.js";
 import {
+	translationResponseSchema,
 	translationsOf,
-	translationsOutputSchema,
 } from "../translation-output.js";
 import type { KnowledgeChange } from "../types.js";
 import {
@@ -41,6 +42,7 @@ const translationPrompt = [
 	dutchShared.reading,
 	dutchShared.evidence,
 	dutchTranslation.task,
+	dutchTranslation.register,
 	dutchTranslation.citation,
 	dutchTranslation.form,
 	dutchTranslation.multiword,
@@ -97,9 +99,13 @@ export const produceDutchTranslation = (
 		"translations",
 		translationPrompt,
 		{ language },
-		translationsOutputSchema(3),
+		translationResponseSchema(3),
 		(output) => {
-			const translations = translationsOf("translations", output, 3);
+			const translations = translationsOf(
+				"translations",
+				isRecord(output) ? output.equivalents : undefined,
+				3,
+			);
 			if (!Array.isArray(translations)) return translations;
 			return checkedChanges(context, "translations", [
 				{

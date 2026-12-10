@@ -36,6 +36,22 @@ export const translationsOutputSchema = (max: number) =>
 		maxItems: max,
 	}) as const;
 
+/**
+ * Initial Knowledge Production's translation answer: a brief Reading-level
+ * register/attitude/intensity/manner note before the equivalents, keeping
+ * register calibration active without pulling in the sentence's scene.
+ */
+export const translationResponseSchema = (max: number) =>
+	({
+		type: "object",
+		properties: {
+			registerAndTone: { type: "string", minLength: 1 },
+			equivalents: translationsOutputSchema(max),
+		},
+		required: ["registerAndTone", "equivalents"],
+		additionalProperties: false,
+	}) as const;
+
 const isPieceKind = (kind: unknown): kind is Dumrel.TranslationPieceKind =>
 	translationPieceKindValues.some((known) => known === kind);
 

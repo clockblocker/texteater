@@ -132,7 +132,10 @@ async function runProductionAction(
 	const lunaAnswers: Record<string, unknown> = {
 		transcription: "baŋk",
 		definition: "Ein Geldinstitut.",
-		translations: [[{ kind: "Text", text: "bank" }]],
+		translations: {
+			registerAndTone: "neutral",
+			equivalents: [[{ kind: "Text", text: "bank" }]],
+		},
 		valency: "-",
 	};
 	// `Bank` has a plural, and it was formed from no other word, so it has
@@ -162,7 +165,10 @@ async function runProductionAction(
 		return {
 			output:
 				input.aspect === "translations" && input.language === "ru"
-					? [[{ kind: "Text", text: "банк" }]]
+					? {
+							registerAndTone: "neutral",
+							equivalents: [[{ kind: "Text", text: "банк" }]],
+						}
 					: lunaAnswers[input.aspect],
 			metadata: {
 				model: null,

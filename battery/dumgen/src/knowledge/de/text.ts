@@ -9,6 +9,7 @@
  * only (#623). No judge checks the text: a human spot-checks a sample
  * (#883 point 10).
  */
+import { isRecord } from "common-utils";
 import type * as Dumrel from "dumrel/types";
 import type * as Effect from "effect/Effect";
 import {
@@ -19,8 +20,8 @@ import {
 	write,
 } from "../context.js";
 import {
+	translationResponseSchema,
 	translationsOf,
-	translationsOutputSchema,
 } from "../translation-output.js";
 import type { KnowledgeChange } from "../types.js";
 import { definition, shared, transcription } from "./prompts.js";
@@ -45,6 +46,7 @@ export const translationPrompt = [
 	shared.reading,
 	shared.evidence,
 	translation.task,
+	translation.register,
 	translation.citation,
 	translation.form,
 	translation.multiword,
@@ -103,9 +105,13 @@ export const produceTranslation = (
 		"translations",
 		translationPrompt,
 		{ language },
-		translationsOutputSchema(3),
+		translationResponseSchema(3),
 		(output) => {
-			const translations = translationsOf("translations", output, 3);
+			const translations = translationsOf(
+				"translations",
+				isRecord(output) ? output.equivalents : undefined,
+				3,
+			);
 			if (!Array.isArray(translations)) return translations;
 			return checkedChanges(context, "translations", [
 				{

@@ -60,8 +60,10 @@ const bouquet = (translations: AccumulateTranslationsInput["translations"]) =>
 /** jev's pick per translation language, from the request's state. */
 const picking =
 	(picks: Readonly<Record<string, string>>): JevAnswerer =>
-	({ state }) =>
-		picks[String(state.language)] ?? "NoMatch";
+	({ state, question }) =>
+		question.type === "noul"
+			? { noul: 0 }
+			: (picks[String(state.language)] ?? "NoMatch");
 
 /** Luna's Sentence translation and equivalents per translation language. */
 const writing =

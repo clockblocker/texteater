@@ -41,21 +41,24 @@ test("Luna writes the text, the forms and the frame; jev judges every choice (#8
 	const luna = knowledgeLuna({
 		transcription: "/ʃtʁaʊ̯s/",
 		definition: "Gebundene Blumen.",
-		translations: ({ language }: { language?: string }) =>
-			language === "en"
-				? texts("bouquet")
-				: [
-						[
-							{ kind: "Text", text: "букет" },
-							{ kind: "Preposition", text: "из" },
-							{ kind: "Slot", text: "чего-то" },
+		translations: ({ language }: { language?: string }) => ({
+			registerAndTone: "neutral",
+			equivalents:
+				language === "en"
+					? texts("bouquet")
+					: [
+							[
+								{ kind: "Text", text: "букет" },
+								{ kind: "Preposition", text: "из" },
+								{ kind: "Slot", text: "чего-то" },
+							],
+							// A Preposition with no Slot after it is read as a Slot.
+							[
+								{ kind: "Text", text: "дарить" },
+								{ kind: "Preposition", text: "кому-то" },
+							],
 						],
-						// A Preposition with no Slot after it is read as a Slot.
-						[
-							{ kind: "Text", text: "дарить" },
-							{ kind: "Preposition", text: "кому-то" },
-						],
-					],
+		}),
 		plural: ["Sträuße"],
 		valency: "-",
 	});
@@ -145,7 +148,9 @@ test("each aspect is isolated: a failed one is a value, and its siblings land (#
 		transcription: "ʃtʁaʊ̯s",
 		definition: new Error("Luna is down"),
 		translations: ({ language }: { language?: string }) =>
-			language === "en" ? texts("bouquet") : ["букет"],
+			language === "en"
+				? { registerAndTone: "neutral", equivalents: texts("bouquet") }
+				: { registerAndTone: "neutral", equivalents: ["букет"] },
 		plural: ["Sträuße", "zwei Wörter"],
 	});
 	const { result } = await produceOnce(
@@ -251,7 +256,10 @@ test("the result reads in job order, however the jobs finish (#1122)", async () 
 		{
 			transcription: new Error("Luna is down"),
 			definition: "Gebundene Blumen.",
-			translations: texts("bouquet"),
+			translations: {
+				registerAndTone: "neutral",
+				equivalents: texts("bouquet"),
+			},
 			plural: ["Sträuße", "zwei Wörter"],
 		},
 		{

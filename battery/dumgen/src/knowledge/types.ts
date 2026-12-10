@@ -183,6 +183,14 @@ export type AccumulateTranslationsInput<
 			Record<Dumrel.TranslationLanguage, readonly Dumrel.Translation[]>
 		>
 	>;
+	/**
+	 * Optional stored Knowledge context (definition, register, attitude)
+	 * passed to the coverage judge so it can spot register/intensity
+	 * flattening against the Reading's full sense.
+	 */
+	readonly definition?: string;
+	readonly register?: Dumrel.Register;
+	readonly attitude?: Dumrel.Attitude;
 };
 
 /**

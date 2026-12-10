@@ -369,6 +369,77 @@ testEffect("bad input is a Defect, raised before anything is asked", () =>
 	}),
 );
 
+testEffect(
+	"a high flattens_i noul score rejects a register-flattened pick and forwards stored definition, register, and attitude to jev",
+	() =>
+		Effect.gen(function* () {
+			const jev = knowledgeJev({
+				translation: "t0",
+				flattens_0: { noul: 0.91 },
+			});
+			const luna = knowledgeLuna({
+				translationAccumulation: {
+					sentence: "Уже 4 часа дня, бухать.",
+					equivalents: texts("бухать", "квасить"),
+				},
+			});
+			const { reading, attestation, sentence } = knowledgeInput(
+				{
+					family: "Lexeme",
+					kind: "VERB",
+					canonicalForm: "saufen",
+					coreFeatures: { hasSepPrefix: null },
+				},
+				"🍻",
+				"Es ist 16 Uhr, saufen.",
+				["saufen"],
+			);
+			const { result, trace } = yield* accumulateOnce(
+				{ jev: jev.ask, luna: luna.ask },
+				{
+					language: "de",
+					reading,
+					attestation,
+					sentence,
+					translations: { ru: texts("пить") },
+					definition: "viel Alkohol trinken",
+					register: "Colloquial",
+					attitude: "Pejorative",
+				},
+			);
+			expect(jev.sent[0]?.state).toMatchObject({
+				reading: {
+					lemma: "saufen",
+					emojiDescription: "🍻",
+					definition: "viel Alkohol trinken",
+					register: "Colloquial",
+					attitude: "Pejorative",
+				},
+			});
+			expect(jev.sent[0]?.questions).toHaveProperty("flattens_0");
+			expect(luna.sent).toHaveLength(1);
+			expect(result.changes).toEqual([
+				{
+					kind: "Contribute",
+					aspect: "translations",
+					language: "ru",
+					value: texts("бухать", "квасить"),
+				},
+			]);
+			expect(trace?.events).toEqual([
+				{
+					name: "TranslationAccumulation",
+					data: {
+						language: "ru",
+						outcome: "Added",
+						written: ["бухать", "квасить"],
+						added: ["бухать", "квасить"],
+					},
+				},
+			]);
+		}),
+);
+
 test("every accumulation prompt paragraph cites the Rules it states at their current hashes (ADR 0037, #695)", () => {
 	const prompts = accumulationPromptTexts();
 	expect(prompts.length).toBeGreaterThan(5);

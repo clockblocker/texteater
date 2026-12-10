@@ -324,60 +324,78 @@ export function ReadingSubHeader({
 		return null;
 
 	return (
-		<NoteMorphReveal visibility="sheet">
-			<div
-				data-slot="reading-subheader"
-				className="flex flex-col gap-1.5"
-			>
-				{hasPronunciationRow ? (
-					<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
-						{showIpa && note.knowledge.transcription ? (
-							<Ipa transcription={note.knowledge.transcription} />
-						) : null}
-						{ttsLanguage && (showSpeaker || showYouglish) ? (
-							<ReadingHeadingAudioControls
-								tts={tts}
-								ttsLanguage={ttsLanguage}
-								cited={cited}
-								spoken={spoken}
-								ttsRequest={ttsRequest}
-								showYouglish={showYouglish}
-							/>
-						) : null}
-					</div>
-				) : null}
-				{metadata.length > 0 || hasPragmatics ? (
+		<>
+			{hasPragmatics ? (
+				<NoteMorphReveal visibility="card">
 					<div
-						data-slot="reading-metadata"
-						className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-[1.4] text-ink-muted"
+						data-slot="reading-card-pragmatics"
+						className="flex flex-wrap items-center gap-x-2 gap-y-0.5"
 					>
-						{metadata.map((item) => (
-							<span key={item}>{item}</span>
-						))}
 						<PragmaticPills
 							register={note.knowledge.register}
 							attitude={note.knowledge.attitude}
 							variety={note.knowledge.variety}
 						/>
 					</div>
-				) : null}
-				{subHeaderConcepts.length > 0 ? (
-					<ConceptChipRow
-						concepts={subHeaderConcepts}
-						follow={capabilities.follow}
-						dataSlot="reading-concept-chips"
-					/>
-				) : null}
-				{ttsError ? (
-					<p
-						role="status"
-						className="text-xs leading-snug text-destructive"
-					>
-						{ttsError}
-					</p>
-				) : null}
-			</div>
-		</NoteMorphReveal>
+				</NoteMorphReveal>
+			) : null}
+			<NoteMorphReveal visibility="sheet">
+				<div
+					data-slot="reading-subheader"
+					className="flex flex-col gap-1.5"
+				>
+					{hasPronunciationRow ? (
+						<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+							{showIpa && note.knowledge.transcription ? (
+								<Ipa
+									transcription={note.knowledge.transcription}
+								/>
+							) : null}
+							{ttsLanguage && (showSpeaker || showYouglish) ? (
+								<ReadingHeadingAudioControls
+									tts={tts}
+									ttsLanguage={ttsLanguage}
+									cited={cited}
+									spoken={spoken}
+									ttsRequest={ttsRequest}
+									showYouglish={showYouglish}
+								/>
+							) : null}
+						</div>
+					) : null}
+					{metadata.length > 0 || hasPragmatics ? (
+						<div
+							data-slot="reading-metadata"
+							className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-[1.4] text-ink-muted"
+						>
+							{metadata.map((item) => (
+								<span key={item}>{item}</span>
+							))}
+							<PragmaticPills
+								register={note.knowledge.register}
+								attitude={note.knowledge.attitude}
+								variety={note.knowledge.variety}
+							/>
+						</div>
+					) : null}
+					{subHeaderConcepts.length > 0 ? (
+						<ConceptChipRow
+							concepts={subHeaderConcepts}
+							follow={capabilities.follow}
+							dataSlot="reading-concept-chips"
+						/>
+					) : null}
+					{ttsError ? (
+						<p
+							role="status"
+							className="text-xs leading-snug text-destructive"
+						>
+							{ttsError}
+						</p>
+					) : null}
+				</div>
+			</NoteMorphReveal>
+		</>
 	);
 }
 

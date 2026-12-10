@@ -28,6 +28,8 @@ export const dutchDefinition = {
 
 export const dutchTranslation = {
 	task: "Translate the Reading's meaning into `language` (en: English, ru: Russian): give what a bilingual Dutch dictionary gives as this meaning's equivalent. Translate the meaning the emoji name, not another meaning of the Dutch word, even one this sentence suggests, and not the meaning of a neighbouring word.",
+	register:
+		'Match the Reading\'s register (colloquial, slang, vulgar, formal, literary, archaic), evaluative attitude (pejorative, affectionate, diminutive, jocular), intensity, and manner — never flatten a marked or expressive word into a bland neutral hypernym, and never spice up a neutral word. Apply the back-translation test: if any equivalent maps back to a plain neutral word instead of the Reading (for example «drinken» instead of «zuipen», or «mond» instead of «bek»), reject it and pick an equivalent that carries the same color, intensity, or manner — using a natural 2–3 word phrase when the target language has no single-word twin (en: booze, binge-drink, drink heavily; ru: бухать, квасить, пить запоем). Keep standard regional varieties (NL/BE) in clean everyday target language rather than caricaturing them into slang, prefer durable widely understood equivalents over ephemeral slang, never add parenthetical labels like "(vulgar)" or "(informal)" inside an equivalent, and keep coarse/vulgar parity truthful without euphemizing into polite words — in Russian, map everyday coarse words to colloquial/coarse equivalents (рожа, харя, жопа, дерьмо) rather than escalating to extreme profanity (мат) unless the source itself is extreme taboo obscenity. For Russian verbs, default to imperfective for ongoing activities (бухать, жрать, дрыхнуть) and perfective for punctual achievements (сдохнуть, нажраться).',
 	citation:
 		"Write each equivalent in its dictionary headword form and carry over none of the sentence's tense, person, number or degree: a verb in its infinitive, a noun in the singular unless plural-only, an adjective in its positive. Keep the Reading's word class: an adverb takes an adverb, never an adjective of the same root. A Dutch diminutive («hondje», «kopje») keeps its lexicalized or diminutive meaning («puppy» / «little dog», «cup»). The equivalent translates the target alone: it keeps any preposition it governs itself and a placeholder for its object, taking in no neighbouring word, negation, adverb or predicative from the sentence («De soep ruikt heerlijk»: smell, пахнуть; not smell delicious).",
 	valency:
@@ -35,7 +37,7 @@ export const dutchTranslation = {
 	form: "Never pick a word only because it looks or sounds like the Dutch one: beware Dutch–English/German false friends («slim» is clever, not slim; «bellen» is call, not bell; «winkel» is shop, not wrinkle). Keep proper names in their established form (transliterated into Cyrillic for ru, unless an established name exists: «Den Haag» → The Hague, Гаага).",
 	multiword:
 		"Translate a Locution or a Saying as a whole: by the target language's established expression with the same meaning when there is one, else by a plain paraphrase of that meaning. Never translate it word for word.",
-	output: "Answer with a JSON array of one equivalent, or up to three when the meaning has several equally usual ones, the most usual first; each a word or short phrase, never a sentence, written as the array of its pieces.",
+	output: "Answer with a JSON object: first `registerAndTone`, a brief Reading-level note (never from the sentence's scene) naming the Reading's register, attitude, intensity, and manner (or \"neutral\" for an unmarked word); then `equivalents`, a JSON array of one equivalent, or up to three when the meaning has several equally usual ones, with the closest current equivalent matching that register, attitude, intensity, and manner first — never include a bare neutral hypernym in any slot for a marked or expressive Reading; each equivalent a word or short phrase, never a sentence, written as the array of its pieces.",
 } as const;
 
 export const dutchRelationCandidates = {
@@ -93,10 +95,10 @@ export const dutchKindDefinitions = {
 } as const;
 
 export const dutchTranslationCoveragePolicy = {
-	task: "`reading` names one Reading of a Dutch Lemma: `lemma` is its Canonical Form, and its `emojiDescription` names the Reading's one meaning. `markedSentence` marks one occurrence of it with <TARGET>…</TARGET>. Each option is one translation of the Reading into `language` (en: English, ru: Russian) that its dictionary entry already gives.",
-	covers: "Picture the natural translation of the whole Dutch sentence into `language`, as a good translator writes it for a reader, not a word-for-word gloss. An option covers the occurrence when that translation renders the target with it, in this form or another inflected form of the same word.",
+	task: "`reading` names one Reading of a Dutch Lemma: `lemma` is its Canonical Form, and its `emojiDescription` names the Reading's one meaning (`definition`, `register`, and `attitude`, when present, give its stored dictionary sense and usage labels). `markedSentence` marks one occurrence of it with <TARGET>…</TARGET>. Each option is one translation of the Reading into `language` (en: English, ru: Russian) that its dictionary entry already gives.",
+	covers: "Picture the natural translation of the whole Dutch sentence into `language`, as a good translator writes it for a reader, keeping the target's register, evaluative attitude, intensity, and manner — not a word-for-word gloss or a sanitized neutral paraphrase. An option covers the occurrence when that translation renders the target with it, in this form or another inflected form of the same word (including Russian imperfective/perfective of the same stem).",
 	noMatch:
-		"When that translation renders the target with a word or phrase none of the options is, answer NoMatch rather than take the nearest option, also when an option is what a literal gloss would give, and also when there is only one option.",
+		"When that translation renders the target with a word or phrase none of the options is, answer NoMatch rather than take the nearest option — including when an option flattens a colloquial, slang, vulgar, pejorative, formal, literary, intense, or manner-specific target into a bland neutral hypernym (for example `drink` or `пить` for «zuipen», `mouth` or `рот` for «bek»), or misses the target's stylistic level in the other direction, even when there is only one option. For a neutral word or a standard regional word, a clean neutral equivalent covers it.",
 } as const;
 
 export const dutchTranslationCoverageQuestion = {
@@ -104,14 +106,21 @@ export const dutchTranslationCoverageQuestion = {
 		"Which option renders the target in the natural translation of this Dutch sentence into `language`? NoMatch if that translation renders it with a word or phrase no option is.",
 	noMatch:
 		"The natural translation renders the target with a word or phrase no option is",
+	flattens:
+		'Does the option "{option}" flatten or mismatch the register, attitude, intensity, or manner of `reading.lemma` in `markedSentence` (for example, rendering a colloquial, slang, vulgar, intense, literary, or manner-specific word as a bland neutral hypernym like drink/пить for «zuipen» or mouth/рот for «bek»)?',
+	flattensTrue:
+		'Yes — "{option}" flattens or mismatches the target\'s register, attitude, intensity, or manner here',
+	flattensFalse:
+		'No — "{option}" matches the target\'s register, attitude, intensity, and manner here (including a neutral equivalent for a neutral or standard regional word)',
 } as const;
 
 export const dutchOccurrenceTranslationPrompt = [
 	"`reading` names one Reading of a Dutch Lemma: `lemma` is its Canonical Form, `kind` its word class and `family` whether it is a word (Lexeme), a multiword expression (Locution) or a Saying. Its `emojiDescription`, one to four emoji, labels the Reading's meaning, and `markedSentence` marks one occurrence of it with <TARGET>…</TARGET>, which has that meaning.",
-	"First write `sentence`: the natural translation of `markedSentence` into `language` (en: English, ru: Russian), as a good translator writes it for a reader, not a word-for-word gloss. Then write `equivalents`: the words or phrases that translation renders the marked words with. Translate what the target does in this sentence, never a neighbouring word.",
+	"First write `sentence`: the natural translation of `markedSentence` into `language` (en: English, ru: Russian), as a good translator writes it for a reader, preserving `<TARGET>`'s register, evaluative attitude, intensity, and manner — never a word-for-word gloss or a sanitized neutral paraphrase. Then write `equivalents`: the words or phrases that translation renders the marked words with. Translate what the target does in this sentence, never a neighbouring word.",
+	dutchTranslation.register,
 	dutchTranslation.citation,
 	dutchTranslation.form,
 	dutchTranslation.multiword,
 	dutchTranslation.valency,
-	"Answer with a JSON object: `sentence`, the translation, and `equivalents`, an array of the one equivalent it uses, or up to three when the target has several equally usual renderings here, the one in `sentence` first; each a word or short phrase in its dictionary headword form, written as the array of its pieces.",
+	"Answer with a JSON object: `sentence`, the translation, and `equivalents`, an array of the one equivalent it uses, or up to three when the target has several equally usual renderings here, the one in `sentence` first — never include a bare neutral hypernym for a marked or expressive target; each a word or short phrase in its dictionary headword form, written as the array of its pieces.",
 ].join("\n");

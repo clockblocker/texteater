@@ -13,6 +13,7 @@ import type * as auth from "../auth.js";
 import type * as authoredCatalogMutations from "../authoredCatalogMutations.js";
 import type * as authoredCatalogSync from "../authoredCatalogSync.js";
 import type * as backfillLenses from "../backfillLenses.js";
+import type * as backfillTranslations from "../backfillTranslations.js";
 import type * as breakdownTextActions from "../breakdownTextActions.js";
 import type * as breakdownTexts from "../breakdownTexts.js";
 import type * as catalogGrowthSignals from "../catalogGrowthSignals.js";
@@ -201,6 +202,7 @@ declare const fullApi: ApiFromModules<{
   authoredCatalogMutations: typeof authoredCatalogMutations;
   authoredCatalogSync: typeof authoredCatalogSync;
   backfillLenses: typeof backfillLenses;
+  backfillTranslations: typeof backfillTranslations;
   breakdownTextActions: typeof breakdownTextActions;
   breakdownTexts: typeof breakdownTexts;
   catalogGrowthSignals: typeof catalogGrowthSignals;

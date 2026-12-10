@@ -20,7 +20,7 @@ import { type Cite, paragraphRegistry } from "../../prompt-paragraphs.js";
 /** The Rules the translation paragraphs cite, at the statement hashes they were checked against. */
 const rules = {
 	meaning: ["de/emoji-description-names-the-meaning", "5532d94dbbc3bb71"],
-	translation: ["de/translation-gives-the-equivalent", "993168732288b87e"],
+	translation: ["de/translation-gives-the-equivalent", "233124f2614cecaf"],
 	multiword: [
 		"de/multiword-unit-describes-its-whole-meaning",
 		"99996175abb4200d",
@@ -40,9 +40,14 @@ export const translation = {
 		rules.translation,
 		rules.meaning,
 	),
+	register: paragraph(
+		"translation.register",
+		'Match the Reading\'s register (colloquial, slang, vulgar, formal, literary, archaic), evaluative attitude (pejorative, affectionate, diminutive, jocular), intensity, and manner — never flatten a marked or expressive word into a bland neutral hypernym, and never spice up a neutral word. Apply the back-translation test: if any equivalent maps back to a plain neutral word instead of the Reading (for example «trinken» instead of «saufen», or «Mund» instead of «Fresse»), reject it and pick an equivalent that carries the same color, intensity, or manner — using a natural 2–3 word phrase when the target language has no single-word twin (en: booze, binge-drink, drink heavily; ru: бухать, квасить, пить запоем). Keep standard regional varieties in clean everyday target language rather than caricaturing them into slang («Jänner»: January, январь), prefer durable widely understood equivalents over ephemeral slang, never add parenthetical labels like "(vulgar)" or "(informal)" inside an equivalent, and keep coarse/vulgar parity truthful without euphemizing into polite words — in Russian, map everyday coarse words to colloquial/coarse equivalents (рожа, харя, жопа, дерьмо) rather than escalating to extreme profanity (мат) unless the source itself is extreme taboo obscenity. For Russian verbs, default to imperfective for ongoing activities (бухать, жрать, дрыхнуть) and perfective for punctual achievements (сдохнуть, нажраться).',
+		rules.translation,
+	),
 	citation: paragraph(
 		"translation.citation",
-		"Write each equivalent in its dictionary headword form and carry over none of the sentence's tense, person, number, case or degree: a verb in its infinitive, a noun in the singular unless it exists only in the plural, an adjective in its positive. A verb's equivalent keeps the reflexive or particle its meaning needs, and every equivalent keeps the Reading's word class: an adverb takes an adverb, never an adjective of the same root. The equivalent translates the target alone, in every language: it keeps the preposition it governs itself and a placeholder for the object it takes, and takes in nothing else, no neighbouring word and none of the object, negation, adverb or predicative this sentence adds («Die Suppe riecht herrlich»: smell, пахнуть; not smell wonderful, вкусно пахнуть).",
+		"Write each equivalent in its dictionary headword form and carry over none of the sentence's tense, person, number, case or degree: a verb in its infinitive, a noun in the singular unless it exists only in the plural, an adjective in its positive. A verb's equivalent keeps the reflexive or particle its meaning needs, and every equivalent keeps the Reading's word class: an adverb takes an adverb, never an adjective of the same root. A productive diminutive («Hündchen», «Bierchen») keeps its diminutive or affectionate nuance (doggy, little dog, собачка; cold one, пивко), distinct from a lexicalized noun («Mädchen», «Brötchen»). The equivalent translates the target alone, in every language: it keeps the preposition it governs itself and a placeholder for the object it takes, and takes in nothing else, no neighbouring word and none of the object, negation, adverb or predicative this sentence adds («Die Suppe riecht herrlich»: smell, пахнуть; not smell wonderful, вкусно пахнуть).",
 		rules.translation,
 		rules.headword,
 		rules.ownPart,
@@ -66,7 +71,7 @@ export const translation = {
 	),
 	output: paragraph(
 		"translation.output",
-		"Answer with a JSON array of one equivalent, or up to three when the meaning has several equally usual ones, the most usual first; each a word or a short phrase, never a sentence, written as the array of its pieces.",
+		"Answer with a JSON object: first `registerAndTone`, a brief Reading-level note (never from the sentence's scene) naming the Reading's register, attitude, intensity, and manner (or \"neutral\" for an unmarked word); then `equivalents`, a JSON array of one equivalent, or up to three when the meaning has several equally usual ones, with the closest current equivalent matching that register, attitude, intensity, and manner first — never include a bare neutral hypernym in any slot for a marked or expressive Reading; each equivalent a word or a short phrase, never a sentence, written as the array of its pieces.",
 		rules.translation,
 	),
 } as const;

@@ -466,3 +466,52 @@ test("Editorial Index Reading Card folds Seen in, closed-class Definition, and R
 		/<section[^>]*data-card-band="utility"[^>]*data-block-kind="breakdown"/,
 	);
 });
+
+test("Card surfaces quiet PragmaticPills for non-neutral Readings and omits them for neutral ones", () => {
+	const base = readingFixture();
+	const caps = {
+		presentation: "Card" as const,
+		knowledgeSettings: DEFAULT_KNOWLEDGE_SETTINGS,
+		sourceContexts: {
+			items: base.sourceContexts.page,
+			hasMore: false,
+			isLoading: false,
+			error: null,
+			loadMore: null,
+		},
+		personalAnnotation: { isSaving: false, error: null, save: null },
+		follow: () => {},
+	};
+
+	const markedMarkup = renderToStaticMarkup(
+		renderNote({
+			noteData: readingFixture({
+				knowledge: {
+					...base.knowledge,
+					register: "Vulgar",
+					attitude: "Pejorative",
+				},
+			}),
+			capabilities: caps,
+		}),
+	);
+	expect(markedMarkup).toContain('data-slot="reading-card-pragmatics"');
+	expect(markedMarkup).toMatch(
+		/data-visibility="card"[\s\S]*data-slot="reading-card-pragmatics"[\s\S]*vulgar[\s\S]*pejorative/,
+	);
+
+	const neutralMarkup = renderToStaticMarkup(
+		renderNote({
+			noteData: readingFixture({
+				knowledge: {
+					...base.knowledge,
+					register: "Neutral",
+					attitude: undefined,
+					variety: undefined,
+				},
+			}),
+			capabilities: caps,
+		}),
+	);
+	expect(neutralMarkup).not.toContain('data-slot="reading-card-pragmatics"');
+});

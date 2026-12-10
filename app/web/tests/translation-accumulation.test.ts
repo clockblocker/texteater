@@ -307,3 +307,47 @@ test("a run with nothing stored for the Visitor's languages, or nothing found mi
 	expect(calls).toBe(1);
 	expect(await noteKnowledge(t, readingId)).toEqual(knowledge);
 });
+
+test("begin forwards stored definition, register, and attitude alongside translations to the accumulator", async () => {
+	const t = createTestConvex();
+	const { attestationIds } = await seedReading(
+		t,
+		STRAUSS,
+		{
+			knowledge: {
+				definition: "viel Alkohol trinken",
+				register: "Colloquial",
+				attitude: "Pejorative",
+				translations: { ru: [[{ kind: "Text", text: "пить" }]] },
+			},
+		},
+		2,
+	);
+	const attestationId = attestationIds[1];
+	if (!attestationId) throw new Error("Expected an occurrence.");
+	const received: Array<{
+		definition?: string;
+		register?: string;
+		attitude?: string;
+	}> = [];
+	const accumulator: TranslationAccumulator = (input) => {
+		received.push({
+			definition: input.definition,
+			register: input.register,
+			attitude: input.attitude,
+		});
+		return Effect.succeed({ changes: [], failures: [] });
+	};
+	await accumulateTranslations(
+		context(t),
+		{ attestationId, languages: ["ru"] },
+		accumulator,
+	);
+	expect(received).toEqual([
+		{
+			definition: "viel Alkohol trinken",
+			register: "Colloquial",
+			attitude: "Pejorative",
+		},
+	]);
+});
