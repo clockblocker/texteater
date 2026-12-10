@@ -181,10 +181,10 @@ test("an Open Route's authored Readings go to the judge beside the stored ones, 
 	});
 	expect(jev.stages()).toEqual(["reading"]);
 	const question = jev.sent[0]?.questions.reading;
-	// Authored first, marked a…, then what is stored besides, each once.
+	// Authored first, marked a… with static scope, then stored c… bare emoji only.
 	expect(question?.type === "choice" ? question.criteria : {}).toEqual({
-		a0: causal,
-		a1: other,
+		a0: expect.stringContaining(`${causal} — `),
+		a1: expect.stringContaining(`${other} — `),
 		c2: "🧭",
 		NoMatch: expect.any(String),
 	});
@@ -193,6 +193,35 @@ test("an Open Route's authored Readings go to the judge beside the stored ones, 
 	);
 	expect(luna.sent).toEqual([]);
 	expect(trace?.resolution).toEqual({ outcome: "New", reason: "Judged" });
+});
+
+test("German pronominal adverb 'darauf' carries authored scope on a0 (and rival_0) while returning bare emoji", async () => {
+	const { lemma } = authoredLemma("darauf", "ADV");
+	const jev = fakeJev({ reading: "a0", rival_0: 0 });
+	const luna = writes("🎯");
+	const { result } = await readOnce(jev, luna, {
+		attestation: attestationOf(lemma, { inflectionalFeatures: null }),
+		sentence: sentenceOf(
+			"Mach dich darauf gefasst, dass du etwas findest.",
+		),
+		unit: unitOf([4], "Lexeme/ADV"),
+		candidates: [],
+	});
+	expect(result).toEqual({ _tag: "New", emojiDescription: "🔝" });
+	expect(luna.sent).toEqual([]);
+	const readingQuestion = jev.sent[0]?.questions.reading;
+	expect(readingQuestion?.type).toBe("choice");
+	const a0 =
+		readingQuestion?.type === "choice" ? readingQuestion.criteria.a0 : "";
+	expect(a0).toStartWith("🔝 — ");
+	expect(a0).toContain("auf + Sache");
+	expect(a0).toContain("folgenden Nebensatz");
+	const rival0 = jev.sent[0]?.questions.rival_0;
+	expect(rival0?.type).toBe("noul");
+	if (rival0?.type === "noul") {
+		expect(rival0.instructions).toContain("🔝 — ");
+		expect(rival0.instructions).toContain("folgenden Nebensatz");
+	}
 });
 
 test("an Open Route's Lemma whose authored Readings miss the sense gets a New one from Luna beside them (#877 R4)", async () => {

@@ -139,10 +139,15 @@ test("a 🪞 Reading whose Reflexive case nothing names fails its pattern", asyn
 	]);
 });
 
-test("a Reading without 🪞 converts an unattested sich into its ordinary Case object, drops it beside one, and keeps an attested optional reflexive", async () => {
+test("a Reading without 🪞 rejects an unattested sich with KnowledgeFailure, drops it beside an object, and keeps an attested optional reflexive", async () => {
 	const ordinary = await frame("↪", [subject, reflexive("Acc")]);
-	expect(frameOf(ordinary.result.changes)).toEqual([
-		[subject, { kind: "Case", governedCase: "Acc" }],
+	expect(frameOf(ordinary.result.changes)).toBeUndefined();
+	expect(ordinary.result.failures).toEqual([
+		expect.objectContaining({
+			aspect: "valency",
+			leaf: "Reflexive",
+			code: "Unresolved",
+		}),
 	]);
 	const object = { kind: "Case", governedCase: "Acc" } as const;
 	const beside = await frame("😳", [subject, reflexive("Acc"), object]);

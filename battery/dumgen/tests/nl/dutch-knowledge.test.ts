@@ -374,4 +374,72 @@ describe("Dutch knowledge, translate & explain", () => {
 		expect(jevSpy.sent).toHaveLength(0);
 		expect(lunaSpy.sent).toHaveLength(0);
 	});
+
+	test("non-🪞 Dutch Reading fails validation on an unattested Reflexive instead of coercing it to DirectObject", async () => {
+		const sent = nlSentence("Zij wast het kind.");
+		const lemma: Dumling.Lemma<"nl", "Lexeme", "VERB"> = {
+			unitKind: "Lemma",
+			language: "nl",
+			family: "Lexeme",
+			kind: "VERB",
+			canonicalForm: "wassen",
+			coreFeatures: { hasSepPrefix: null },
+		};
+		const attestation: Dumling.Attestation<"nl"> = {
+			unitKind: "Attestation",
+			members: [{ attested: "wast", orthography: "Standard" }],
+			realizationCoverage: "Full",
+			expletiveEvidence: null,
+			valencyEvidence: [],
+			surface: {
+				unitKind: "Surface",
+				language: "nl",
+				lemma,
+				normalizedSurface: "wast",
+				spelling: { kind: "Canonical" },
+				surfaceFeatures: null,
+				inflectionalFeatures: {
+					verbForm: "Fin",
+					mood: "Ind",
+					tense: "Pres",
+					person: "3",
+					number: "Sing",
+					expletive: null,
+					perfect: null,
+					future: null,
+					voice: null,
+					passive: null,
+				},
+			},
+		};
+		const produced = await Effect.runPromise(
+			operations.knowledge
+				.produce({
+					language: "nl",
+					reading: parseNlReading(lemma, "🧼"),
+					attestation,
+					sentence: { segments: sent.segments, target: [2] },
+					request: { valency: null },
+					origin: "New",
+				})
+				.pipe(
+					Effect.provide(
+						liveOver({
+							jev: fakeJev().ask,
+							luna: knowledgeLuna({ valency: "S zich" }).ask,
+						}),
+					),
+				),
+		);
+		expect(
+			produced.changes.find((c) => c.aspect === "valency"),
+		).toBeUndefined();
+		expect(produced.failures).toEqual([
+			expect.objectContaining({
+				aspect: "valency",
+				leaf: "Reflexive",
+				code: "Unresolved",
+			}),
+		]);
+	});
 });

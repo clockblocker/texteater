@@ -21,6 +21,7 @@ import {
 	resolveOnce,
 	sentenceOf,
 	unitOf,
+	writes,
 } from "./support.js";
 
 // The Luna request a click sends before jev answers, the canonical guess
@@ -176,7 +177,7 @@ test("a click with no stored answer for its request asks Luna, as a changed hint
 			),
 		},
 	]);
-	const luna = fakeLuna();
+	const luna = writes("schwimmen");
 	const { trace } = await resolveOnce(
 		{
 			jev: fakeJev({ aux_m0: "u0" }).ask,

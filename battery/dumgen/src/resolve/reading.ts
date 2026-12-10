@@ -45,8 +45,45 @@ import {
 import { validateUnitSegments } from "./target.js";
 import type { ReadingResolution, ResolveReadingInput } from "./types.js";
 
-/** One option the judge sees: an Emoji Description, and whether dumcorpus authors it. */
-type Option = { readonly description: string; readonly authored: boolean };
+/** One authored Reading option: its bare Emoji Description and concise static scope. */
+type AuthoredOption = {
+	readonly description: string;
+	readonly scope?: string;
+};
+
+/** One option the judge sees: an Emoji Description, whether dumcorpus authors it, and an optional static scope for authored options. */
+type Option = {
+	readonly description: string;
+	readonly authored: boolean;
+	readonly scope?: string;
+};
+
+const MAX_AUTHORED_SCOPE_LENGTH = 200;
+
+/**
+ * Derives a concise static scope string from an authored member's
+ * `knowledge.definition` so jev can distinguish authored function-word
+ * Readings without altering stored open-class candidates (ADR 0031).
+ */
+function authoredScope(definition: string | undefined): string | undefined {
+	if (definition === undefined) return undefined;
+	const cleaned = definition.replace(/\s+/gu, " ").trim();
+	if (cleaned.length === 0) return undefined;
+	if (cleaned.length <= MAX_AUTHORED_SCOPE_LENGTH) return cleaned;
+	const firstSentence = /^[^.!?]+[.!?]/u.exec(cleaned)?.[0]?.trim();
+	if (
+		firstSentence !== undefined &&
+		firstSentence.length <= MAX_AUTHORED_SCOPE_LENGTH
+	)
+		return firstSentence;
+	return `${cleaned.slice(0, MAX_AUTHORED_SCOPE_LENGTH - 1).trimEnd()}…`;
+}
+
+/** Choice/verification label shown to jev: bare emoji for stored `c…`, emoji + static scope for authored `a…`. */
+const optionLabel = (option: Option): string =>
+	option.authored && option.scope !== undefined
+		? `${option.description} — ${option.scope}`
+		: option.description;
 
 /**
  * Picks one of `options` with jev: on an Open Route the authored and stored
@@ -72,25 +109,28 @@ const pick = <L extends SegmentLanguage>(
 				: judgeQuestion.stored;
 		const verifyQuestions = open
 			? Object.fromEntries(
-					options.map((option, index) => [
-						`rival_${index}`,
-						noul(
-							judgeQuestion.verify.replaceAll(
-								"{emoji}",
-								option.description,
+					options.map((option, index) => {
+						const label = optionLabel(option);
+						return [
+							`rival_${index}`,
+							noul(
+								judgeQuestion.verify.replaceAll(
+									"{emoji}",
+									label,
+								),
+								{
+									true: judgeQuestion.verifyTrue.replaceAll(
+										"{emoji}",
+										label,
+									),
+									false: judgeQuestion.verifyFalse.replaceAll(
+										"{emoji}",
+										label,
+									),
+								},
 							),
-							{
-								true: judgeQuestion.verifyTrue.replaceAll(
-									"{emoji}",
-									option.description,
-								),
-								false: judgeQuestion.verifyFalse.replaceAll(
-									"{emoji}",
-									option.description,
-								),
-							},
-						),
-					]),
+						];
+					}),
 				)
 			: {};
 		const answers = yield* ask({
@@ -101,7 +141,7 @@ const pick = <L extends SegmentLanguage>(
 					...Object.fromEntries(
 						options.map((option, index) => [
 							idOf(option, index),
-							option.description,
+							optionLabel(option),
 						]),
 					),
 					...(open ? { NoMatch: judgeQuestion.noMatch } : {}),
@@ -231,28 +271,28 @@ const resolveClosedRouteReading = <L extends SegmentLanguage>(
 	route: Route,
 	lemma: Dumling.Lemma<L>,
 	state: { readonly markedSentence: string; readonly lemma: string },
-	authored: readonly string[],
+	authored: readonly AuthoredOption[],
 	answer: AnswerReading,
 ): Effect.Effect<ReadingResolution, ProviderFailure | InvalidModelOutput> =>
 	Effect.gen(function* () {
 		const [only] = authored;
 		if (only !== undefined && authored.length === 1)
-			return answer(only, "Authored");
+			return answer(only.description, "Authored");
 		if (authored.length > 1) {
 			const index = yield* pick(
 				ask,
 				config,
 				"authoredReading",
 				state,
-				authored.map((description) => ({
-					description,
+				authored.map((entry) => ({
+					...entry,
 					authored: true,
 				})),
 			);
 			const chosen = index === undefined ? undefined : authored[index];
 			if (chosen === undefined)
 				throw Error("An authored pick names an option");
-			return answer(chosen, "AuthoredJudged");
+			return answer(chosen.description, "AuthoredJudged");
 		}
 		const message = `No authored Reading of ${route.kind} ${lemma.canonicalForm}`;
 		log.resolution({ outcome: "CatalogMiss", reason: message });
@@ -262,7 +302,7 @@ const resolveClosedRouteReading = <L extends SegmentLanguage>(
 /** Deduplicated options the Open Route judge sees, plus their identity keys. */
 function openRouteOptions<L extends SegmentLanguage>(
 	config: ReadingLanguageConfig<L>,
-	authored: readonly string[],
+	authored: readonly AuthoredOption[],
 	candidates: readonly string[],
 	keyOf: (emojiDescription: string) => string,
 	reflexive: boolean,
@@ -271,12 +311,17 @@ function openRouteOptions<L extends SegmentLanguage>(
 	readonly options: readonly Option[];
 	readonly offered: ReadonlySet<string>;
 } {
-	const authoredKeys = new Set(authored.map(keyOf));
+	const authoredByKey = new Map(
+		authored.map((entry) => [keyOf(entry.description), entry]),
+	);
 	const options: Option[] = [];
 	const seenKeys = new Set<string>();
 	const offered = new Set<string>();
 	const marker = config.reflexivePolicy?.marker;
-	for (const description of [...authored, ...candidates]) {
+	for (const description of [
+		...authored.map((entry) => entry.description),
+		...candidates,
+	]) {
 		const key = keyOf(description);
 		if (seenKeys.has(key)) continue;
 		seenKeys.add(key);
@@ -287,7 +332,18 @@ function openRouteOptions<L extends SegmentLanguage>(
 		)
 			continue;
 		offered.add(key);
-		options.push({ description, authored: authoredKeys.has(key) });
+		const authoredEntry = authoredByKey.get(key);
+		options.push(
+			authoredEntry !== undefined
+				? {
+						description,
+						authored: true,
+						...(authoredEntry.scope === undefined
+							? {}
+							: { scope: authoredEntry.scope }),
+					}
+				: { description, authored: false },
+		);
 	}
 	return { options, offered };
 }
@@ -373,7 +429,7 @@ const resolveOpenRouteReading = <L extends SegmentLanguage>(
 	input: ResolveReadingInput<L>,
 	validated: ValidatedReadingInput<L>,
 	ask: Ask,
-	authored: readonly string[],
+	authored: readonly AuthoredOption[],
 	storedAs: (emojiDescription: string) => string | undefined,
 	answer: AnswerReading,
 ): Effect.Effect<
@@ -483,8 +539,13 @@ export const resolveReading = <L extends SegmentLanguage = SegmentLanguage>(
 				: { _tag: "New", emojiDescription };
 		};
 		const ask = yield* stageAsk;
-		const authored = authoredFor(lemma).map(
-			({ reading }) => reading.emojiDescription,
+		const authored: readonly AuthoredOption[] = authoredFor(lemma).map(
+			({ reading, knowledge }) => {
+				const scope = authoredScope(knowledge.definition);
+				return scope === undefined
+					? { description: reading.emojiDescription }
+					: { description: reading.emojiDescription, scope };
+			},
 		);
 		if (closedRoute(route))
 			return yield* resolveClosedRouteReading(

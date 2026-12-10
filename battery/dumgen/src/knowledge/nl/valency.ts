@@ -223,13 +223,15 @@ function settledReflexive(
 	reading: Dumling.Reading<"nl">,
 	pattern: readonly Dumrel.DutchValencyComplement[],
 	evidence: readonly DutchValencyEvidence[],
-): {
-	readonly pattern: Dumrel.DutchValencyComplement[];
-	readonly dropped?: {
-		readonly complement: unknown;
-		readonly reason: string;
-	};
-} {
+):
+	| {
+			readonly pattern: Dumrel.DutchValencyComplement[];
+			readonly dropped?: {
+				readonly complement: unknown;
+				readonly reason: string;
+			};
+	  }
+	| { readonly failure: KnowledgeFailure } {
 	const marked =
 		"emojiDescription" in reading &&
 		reading.emojiDescription.startsWith(reflexiveMarker);
@@ -261,7 +263,14 @@ function settledReflexive(
 					reason: `A Reading without ${reflexiveMarker} has no unattested Reflexive beside a DirectObject`,
 				},
 			};
-		return { pattern: [...rest, { kind: "DirectObject" }] };
+		return {
+			failure: {
+				aspect: "valency",
+				leaf: "Reflexive",
+				code: "Unresolved",
+				message: `A Reading without ${reflexiveMarker} cannot accept an unattested Reflexive complement`,
+			},
+		};
 	}
 
 	const reflexive: DutchReflexive = proposed ?? { kind: "Reflexive" };
@@ -310,6 +319,11 @@ export const extractDutchValencyPattern = (
 			[...kept, ...attested.added],
 			evidence,
 		);
+		if ("failure" in settled)
+			return {
+				pattern: null,
+				failures: [...attested.failures, settled.failure],
+			};
 		if (settled.dropped)
 			context.log.event({
 				name: "DroppedValencyComplements",

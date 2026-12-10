@@ -18,14 +18,15 @@
  * always includes its lexical `Reflexive` in every pattern (preferring the
  * occurrence's attested case when `anchorEvidence` is true, else Luna's). A
  * Reading without 🪞 keeps a `Reflexive` when attested in `valencyEvidence`,
- * and converts an unattested reflexive proposal into the ordinary Case object
- * (`Acc`/`Dat`) it stands for.
+ * and fails validation on an unattested reflexive proposal rather than
+ * silently converting it into an ordinary Case object (de/ADR-0009).
  */
 
 import {
 	germanGovernablePrepositions,
 	reflexiveMarker,
 } from "dumcorpus/inventories";
+import { foldCase } from "dumling";
 import type * as Dumling from "dumling/types";
 import { allowedComplementKinds, applyKnowledgeChange } from "dumrel";
 import type * as Dumrel from "dumrel/types";
@@ -57,6 +58,78 @@ import { examplesParagraph, notationParagraphs } from "./valency-prompts.js";
  * Table); a proposal or an attestation of any other is no pattern complement.
  */
 const governable = new Set<string>(germanGovernablePrepositions);
+
+/** Maps governable `da(r)-` / `dr-` pronominal adverbs to their underlying preposition. */
+const correlateAdverbPreposition: ReadonlyMap<string, string> = (() => {
+	const map = new Map<string, string>();
+	for (const preposition of germanGovernablePrepositions) {
+		const vowel = /^[aeiouäöü]/u.test(preposition);
+		map.set(`da${vowel ? "r" : ""}${preposition}`, preposition);
+		if (vowel) map.set(`dr${preposition}`, preposition);
+	}
+	return map;
+})();
+
+const WORD_TOKEN = /\p{L}+/gu;
+const DASS_OPEN = /^\s*da(?:ss|ß)(?!\p{L})/iu;
+const OB_OPEN = /^\s*ob(?!\p{L})/iu;
+const W_CLAUSE_OPEN =
+	/^\s*(?:was|wer|wen|wem|wessen|welch\p{L}*|wie|wann|warum|weshalb|weswegen|wieso|wo(?:r?(?:an|auf|aus|bei|durch|für|gegen|her|hin|hinter|in|mit|nach|neben|über|um|unter|von|vor|zu|zwischen))?)(?!\p{L})/iu;
+const NON_CORRELATED_CLAUSE_OPEN =
+	/^\s*(?:und|oder|aber|denn|sondern|doch|weil|da|obwohl|während|wenn|als|bevor|nachdem|falls|damit|sodass|sobald|solange|bis|seit|indem|ohne|um|statt|anstatt)(?!\p{L})/iu;
+const ZU_INFINITIVE_IN_CLAUSE =
+	/(?:^|[^\p{L}])(?:zu\s+\p{Ll}+n|\p{Ll}{2,}zu\p{Ll}+n)(?!\p{L})/u;
+
+function correlatedClauseToken(afterComma: string): string | undefined {
+	if (DASS_OPEN.test(afterComma)) return "dass";
+	if (OB_OPEN.test(afterComma)) return "ob";
+	if (W_CLAUSE_OPEN.test(afterComma)) return "w";
+	if (NON_CORRELATED_CLAUSE_OPEN.test(afterComma)) return undefined;
+	const clauseBody = afterComma.split(/[.!?;]/u, 1)[0] ?? "";
+	if (ZU_INFINITIVE_IN_CLAUSE.test(clauseBody)) return "zu+Inf";
+	return undefined;
+}
+
+/**
+ * Deterministic, zero-LLM detector for a `da(r)+<prep>` pronominal adverb
+ * anticipating a following post-comma subordinate clause (`darauf, dass …`,
+ * `darauf …, ob …`, `darauf …, … zu …`). Returns a concise structured hint
+ * only when detected so untouched sentences see zero prompt diff.
+ */
+export function detectGermanCorrelateHint(
+	markedSentence: string,
+	evidence: readonly ValencyEvidence[] = [],
+): string | undefined {
+	const plain = markedSentence.replace(/<\/?TARGET>/gu, "");
+	const attestedPreps = new Set(
+		evidence.flatMap(({ complement }) =>
+			complement.kind === "Preposition"
+				? [complement.preposition.canonicalForm]
+				: [],
+		),
+	);
+	let fallback: string | undefined;
+	for (const match of plain.matchAll(WORD_TOKEN)) {
+		const adverb = match[0];
+		const preposition = correlateAdverbPreposition.get(
+			foldCase(adverb, "de"),
+		);
+		if (preposition === undefined) continue;
+		const afterAdverb = plain.slice(match.index + adverb.length);
+		const commaIndex = afterAdverb.indexOf(",");
+		if (commaIndex < 0 || commaIndex > 60) continue;
+		const beforeComma = afterAdverb.slice(0, commaIndex);
+		if (/[.!?;]/u.test(beforeComma)) continue;
+		const clauseToken = correlatedClauseToken(
+			afterAdverb.slice(commaIndex + 1),
+		);
+		if (clauseToken === undefined) continue;
+		const hint = `«${adverb}» anticipates the following «${clauseToken}» clause — write correlated clause «${preposition} ${clauseToken}» (not «${preposition} A/D»).`;
+		if (attestedPreps.has(preposition)) return hint;
+		fallback ??= hint;
+	}
+	return fallback;
+}
 
 export const valencyPrompt = [
 	shared.reading,
@@ -315,7 +388,8 @@ function settledReflexive(
 	if (!marked) {
 		if (!proposed) return { pattern: [...pattern] };
 		// An attested reflexive on a non-🪞 Reading (optional reflexive like
-		// ausruhen) stays Reflexive; an unattested sich is the ordinary object.
+		// ausruhen) stays Reflexive; an unattested sich fails validation rather
+		// than being silently converted to an ordinary Case object (de/ADR-0009).
 		if (hasAnyReflexiveEvidence(evidence)) return { pattern: [...pattern] };
 		if (proposed.preposition !== undefined)
 			return {
@@ -339,10 +413,12 @@ function settledReflexive(
 				},
 			};
 		return {
-			pattern: [
-				...rest,
-				{ kind: "Case", governedCase: proposed.governedCase },
-			],
+			failure: {
+				aspect: "valency",
+				leaf: "Reflexive",
+				code: "Unresolved",
+				message: `A Reading without ${reflexiveMarker} cannot accept an unattested Reflexive (${proposed.governedCase}) complement`,
+			},
 		};
 	}
 	const attested = attestedReflexive(evidence);
@@ -381,11 +457,22 @@ export const extractGermanValencyPattern = (
 > =>
 	Effect.gen(function* () {
 		const stage = options.stage ?? "valency";
+		const allowed = [...allowedComplementKinds(context.lemma)];
+		const evidence =
+			"valencyEvidence" in context.attestation
+				? context.attestation.valencyEvidence
+				: [];
+		const correlateHint = allowed.includes("Clause")
+			? detectGermanCorrelateHint(context.markedSentence, evidence)
+			: undefined;
 		const proposed = yield* write(
 			context,
 			stage,
 			valencyPrompt,
-			{ complementKinds: [...allowedComplementKinds(context.lemma)] },
+			{
+				complementKinds: allowed,
+				...(correlateHint === undefined ? {} : { correlateHint }),
+			},
 			patternAnswer,
 			(output) => patternOf(stage, output),
 			{ strict: true },
@@ -396,10 +483,6 @@ export const extractGermanValencyPattern = (
 				name: "DroppedValencyComplements",
 				data: { dropped },
 			});
-		const evidence =
-			"valencyEvidence" in context.attestation
-				? context.attestation.valencyEvidence
-				: [];
 		const attested = options.anchorEvidence
 			? attestedPrepositions(context.lemma, kept, evidence)
 			: { added: [], failures: [] };
