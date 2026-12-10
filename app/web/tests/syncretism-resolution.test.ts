@@ -126,11 +126,9 @@ function jedemSurfaceSyncretism() {
 test("Lemma Syncretism (einem) survives checkpoint advance, restore, commit, reuse, facets, and Reading Note", async () => {
 	const t = createTestConvex();
 	const visitorId = "visitor-syncretism-lemma";
-	const { sentenceIds } = await submitText(
-		t,
-		[["ChatGPT", " ", "bietet", " ", "einem", " ", "an", "."]],
-		{ visitorId },
-	);
+	const { sentenceIds } = await submitText(t, [
+		["ChatGPT", " ", "bietet", " ", "einem", " ", "an", "."],
+	]);
 	const sentenceId = sentenceIds[0];
 	if (!sentenceId) throw new Error("Expected sentence");
 
@@ -254,11 +252,16 @@ test("Lemma Syncretism (einem) survives checkpoint advance, restore, commit, reu
 		sentenceId,
 		clickedSegmentIndex: clickedSegment.index,
 	});
+	const reusedLemma = context.reusable?.grammatical.attestation.surface.lemma;
 	expect(
-		context.reusable?.grammatical.attestation.surface.lemma.syncretic,
+		reusedLemma && "syncretic" in reusedLemma
+			? reusedLemma.syncretic
+			: undefined,
 	).toEqual(["gender"]);
 	expect(
-		context.reusable?.grammatical.attestation.surface.lemma.syncretized,
+		reusedLemma && "syncretized" in reusedLemma
+			? reusedLemma.syncretized
+			: undefined,
 	).toHaveLength(2);
 
 	// 5. Verify Reading Note query passes Convex returns validation with syncretic Lemma identity.
@@ -277,11 +280,9 @@ test("Lemma Syncretism (einem) survives checkpoint advance, restore, commit, reu
 test("Surface Syncretism (jedem) survives checkpoint advance, commit, reuse, facets, and Reading Note", async () => {
 	const t = createTestConvex();
 	const visitorId = "visitor-syncretism-surface";
-	const { sentenceIds } = await submitText(
-		t,
-		[["Das", " ", "hilft", " ", "jedem", "."]],
-		{ visitorId },
-	);
+	const { sentenceIds } = await submitText(t, [
+		["Das", " ", "hilft", " ", "jedem", "."],
+	]);
 	const sentenceId = sentenceIds[0];
 	if (!sentenceId) throw new Error("Expected sentence");
 
@@ -380,11 +381,16 @@ test("Surface Syncretism (jedem) survives checkpoint advance, commit, reuse, fac
 		sentenceId,
 		clickedSegmentIndex: clickedSegment.index,
 	});
-	expect(context.reusable?.grammatical.attestation.surface.syncretic).toEqual(
-		["gender"],
-	);
+	const reusedSurface = context.reusable?.grammatical.attestation.surface;
 	expect(
-		context.reusable?.grammatical.attestation.surface.syncretized,
+		reusedSurface && "syncretic" in reusedSurface
+			? reusedSurface.syncretic
+			: undefined,
+	).toEqual(["gender"]);
+	expect(
+		reusedSurface && "syncretized" in reusedSurface
+			? reusedSurface.syncretized
+			: undefined,
 	).toHaveLength(2);
 
 	const note = await t.query(api.readingNotes.get, {

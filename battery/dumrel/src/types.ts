@@ -40,15 +40,7 @@ export type {
 	Variety,
 } from "./generated/types.js";
 export type { LanguageGovernedCase } from "./languages/registry.js";
-export type {
-	GovernmentFacet,
-	GovernmentFacetEdge,
-	GovernmentFacetEntry,
-	GovernmentFacetGroup,
-	GovernmentFacetKind,
-	GovernmentLemmaGroup,
-	GovernmentProjectionResult,
-} from "./project-government.js";
+export type { GovernmentFacet } from "./project-government.js";
 
 import type { LanguageGovernedCase } from "./languages/registry.js";
 

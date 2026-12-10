@@ -216,7 +216,7 @@ export const applyCorrection = internalMutation({
 		}
 		const stored = await ctx.db.get(args.readingId);
 		if (!stored) {
-			return { status: "Rejected", message: "No such Reading." };
+			return { status: "Rejected" as const, message: "No such Reading." };
 		}
 		const reading = parseSupportedReading(args.reading);
 		if (readingIdentityKey(reading) !== stored.readingKey) {
@@ -236,12 +236,12 @@ export const applyCorrection = internalMutation({
 				: request;
 		if (outcome.status !== "committed") {
 			return {
-				status: "Rejected",
+				status: "Rejected" as const,
 				message:
 					("message" in outcome ? outcome.message : undefined) ??
 					"The translation correction could not be planned.",
 			};
 		}
-		return { status: "Committed" };
+		return { status: "Committed" as const };
 	},
 });

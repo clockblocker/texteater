@@ -1,6 +1,6 @@
 import { CheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import type { PaneChapterMenu } from "./pane-header-meta";
+import type { PaneChapterMenu } from "./pane-header-atoms";
 
 export type TrailCrumb = {
 	readonly rungIndex: number;

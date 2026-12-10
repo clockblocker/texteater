@@ -1,5 +1,5 @@
 import "./support/dom";
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, jest, test } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { useRef, useState } from "react";
 import type { YoutubeBookPartLink } from "../shared/youtube";
@@ -508,54 +508,59 @@ describe("YoutubePlayerDock sync & chapter continuity", () => {
 		).toBe("true");
 
 		// Simulate real YouTube iframe postMessage lag: seekTo(612) does not immediately update getCurrentTime().
-		yt.setAsyncSeekLag(true);
-		await act(async () => {
-			fireEvent.click(s2Btn);
-		});
+		jest.useFakeTimers();
+		try {
+			yt.setAsyncSeekLag(true);
+			await act(async () => {
+				fireEvent.click(s2Btn);
+			});
 
-		// Immediately optimistic on s2, AND stays locked on s2 even though playVideo() fired onStateChange(1)
-		// with stale pre-seek time 604.5s and a 120ms poll fires while still stale!
-		expect(
-			view.container
-				.querySelector('[data-sentence="s2"]')
-				?.getAttribute("data-active"),
-		).toBe("true");
-		expect(
-			view.container
-				.querySelector('[data-sentence="s1"]')
-				?.getAttribute("data-active"),
-		).toBe("false");
+			// Immediately optimistic on s2, AND stays locked on s2 even though playVideo() fired onStateChange(1)
+			// with stale pre-seek time 604.5s and a 120ms poll fires while still stale!
+			expect(
+				view.container
+					.querySelector('[data-sentence="s2"]')
+					?.getAttribute("data-active"),
+			).toBe("true");
+			expect(
+				view.container
+					.querySelector('[data-sentence="s1"]')
+					?.getAttribute("data-active"),
+			).toBe("false");
 
-		await act(async () => {
-			await new Promise((r) => setTimeout(r, 180));
-		});
-		expect(
-			view.container
-				.querySelector('[data-sentence="s2"]')
-				?.getAttribute("data-active"),
-		).toBe("true");
+			await act(async () => {
+				jest.advanceTimersByTime(180);
+			});
+			expect(
+				view.container
+					.querySelector('[data-sentence="s2"]')
+					?.getAttribute("data-active"),
+			).toBe("true");
 
-		// Simulate keyframe lead-in undershoot (611.6s = 400ms before s2 startMs 612s): still holds s2 cleanly!
-		yt.setTime(611.6);
-		await act(async () => {
-			await new Promise((r) => setTimeout(r, 160));
-		});
-		expect(
-			view.container
-				.querySelector('[data-sentence="s2"]')
-				?.getAttribute("data-active"),
-		).toBe("true");
+			// Simulate keyframe lead-in undershoot (611.6s = 400ms before s2 startMs 612s): still holds s2 cleanly!
+			yt.setTime(611.6);
+			await act(async () => {
+				jest.advanceTimersByTime(160);
+			});
+			expect(
+				view.container
+					.querySelector('[data-sentence="s2"]')
+					?.getAttribute("data-active"),
+			).toBe("true");
 
-		// Once YouTube crosses into s2 (612.2s), fence releases and normal playback tracking continues.
-		yt.setTime(612.2);
-		await act(async () => {
-			await new Promise((r) => setTimeout(r, 160));
-		});
-		expect(
-			view.container
-				.querySelector('[data-sentence="s2"]')
-				?.getAttribute("data-active"),
-		).toBe("true");
+			// Once YouTube crosses into s2 (612.2s), fence releases and normal playback tracking continues.
+			yt.setTime(612.2);
+			await act(async () => {
+				jest.advanceTimersByTime(160);
+			});
+			expect(
+				view.container
+					.querySelector('[data-sentence="s2"]')
+					?.getAttribute("data-active"),
+			).toBe("true");
+		} finally {
+			jest.useRealTimers();
+		}
 	});
 
 	test("reconcileYoutubeBridgeTime handles rapid double-seeks, zero-reset noise, manual iframe scrub, and timeout ceiling", () => {

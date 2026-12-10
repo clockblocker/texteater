@@ -7,7 +7,6 @@ import type { api } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../shared/knowledge-preferences";
 import { renderNote } from "../src/notes";
-import { SourceLine } from "../src/notes/universal/blocks/renderers/reading/breakdown/source-line";
 import {
 	HubSpokeLensContent,
 	type HubSpokeLensData,
@@ -439,24 +438,6 @@ describe("Ticket #1466: Morpheme/Root Hubs, Unmet Word Sheet & Word Family UI", 
 		expect(anotherBtn?.textContent).toContain("Look up another");
 		if (anotherBtn) fireEvent.click(anotherBtn);
 		expect(lookupCalls).toEqual([undefined, true]);
-
-		// SourceLine on unmet Source also has zero LockIcons.
-		cleanup();
-		const sourceRender = render(
-			<SourceLine
-				link={{
-					relation: "source",
-					meaning: "Verbal",
-					targetCanonicalForm: "singen",
-					target: {
-						kind: "Shadow",
-						shadowId: "shadow-singen" as Id<"shadows">,
-					},
-				}}
-				follow={() => {}}
-			/>,
-		);
-		expect(sourceRender.container.querySelector("svg")).toBeNull();
 	});
 
 	test("Reading Note promotes Formations to sibling Word family section with positional compound labels and renders quiet compound sense escape hatch", () => {

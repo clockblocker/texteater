@@ -3,6 +3,7 @@ import { reflexiveMarker } from "dumcorpus/runtime";
 import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
 import { readingIdentityKey } from "../../../server/linguisticIdentity";
+import { sharedLanguageAdapter } from "../../../shared/languages/registry";
 import { reflexiveSlotOf } from "../../../shared/reflexive-slot";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
@@ -31,30 +32,22 @@ export function formatGuideProjectionFields(
 	};
 }
 
-let cachedGermanReflexiveReadingKey: string | undefined;
+const cachedReflexiveReadingKeys = new Map<string, string>();
 
-function germanReflexiveReadingKey(): string {
-	cachedGermanReflexiveReadingKey ??= readingIdentityKey({
-		unitKind: "Reading",
-		emojiDescription: reflexiveMarker,
-		lemma: {
-			unitKind: "Lemma",
-			language: "de",
-			family: "Lexeme",
-			kind: "PRON",
-			canonicalForm: "sich",
-			coreFeatures: {
-				person: null,
-				polite: null,
-				poss: null,
-				pronType: "Prs",
-				case: null,
-				number: null,
-				gender: null,
-			},
-		},
-	});
-	return cachedGermanReflexiveReadingKey;
+function reflexiveReadingKeyFor(
+	language: string,
+	lemma: Dumling.Lemma,
+): string {
+	let cached = cachedReflexiveReadingKeys.get(language);
+	if (cached === undefined) {
+		cached = readingIdentityKey({
+			unitKind: "Reading",
+			emojiDescription: reflexiveMarker,
+			lemma,
+		});
+		cachedReflexiveReadingKeys.set(language, cached);
+	}
+	return cached;
 }
 
 export async function loadReflexiveDrillDown(
@@ -64,11 +57,13 @@ export async function loadReflexiveDrillDown(
 	valency: Dumrel.ReadingKnowledge["valency"],
 	emojiDescription?: string,
 ) {
-	if (language !== "de") return undefined;
+	const reflexiveLemma =
+		sharedLanguageAdapter(language)?.reflexiveDrillDownLemma;
+	if (!reflexiveLemma) return undefined;
 	if (reflexiveSlotOf(valency, emojiDescription, language) === null) {
 		return undefined;
 	}
-	const targetKey = germanReflexiveReadingKey();
+	const targetKey = reflexiveReadingKeyFor(language, reflexiveLemma);
 	if (ownerReadingKey === targetKey) return undefined;
 	const stored = await ctx.db
 		.query("readings")
@@ -76,7 +71,7 @@ export async function loadReflexiveDrillDown(
 		.unique();
 	if (!stored) return undefined;
 	return {
-		canonicalForm: "sich",
+		canonicalForm: reflexiveLemma.canonicalForm,
 		emojiDescription: stored.emojiDescription ?? reflexiveMarker,
 		target: {
 			kind: "Reading" as const,

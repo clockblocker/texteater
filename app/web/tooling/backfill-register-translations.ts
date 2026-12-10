@@ -318,7 +318,7 @@ while (scanned < maxReadings) {
 	const remaining = Number.isFinite(maxReadings)
 		? Math.min(50, maxReadings - scanned)
 		: 50;
-	const page = await convexRun<PageResult>(
+	const page: PageResult = await convexRun<PageResult>(
 		"backfillTranslations:listCandidates",
 		{ cursor, limit: remaining },
 	);

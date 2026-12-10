@@ -278,6 +278,10 @@ export function ThemeProvider({
 	);
 }
 
+export function useOptionalTheme(): ThemeProviderState | null {
+	return React.useContext(ThemeProviderContext) ?? null;
+}
+
 export function useTheme(): ThemeProviderState {
 	const context = React.useContext(ThemeProviderContext);
 	if (context === undefined) {

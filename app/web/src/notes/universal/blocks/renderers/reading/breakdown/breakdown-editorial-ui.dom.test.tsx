@@ -1,12 +1,18 @@
-import "./support/dom";
 import { afterEach, describe, expect, test } from "bun:test";
-import { cleanup, fireEvent, render } from "@testing-library/react";
-import type { Id } from "../convex/_generated/dataModel";
-import { formatMorphemeDisplayLetters } from "../shared/languages/morpheme-script";
-import { ConstituentsLine } from "../src/notes/universal/blocks/renderers/reading/breakdown/constituents-line";
-import { shouldShowMorphemesLine } from "../src/notes/universal/blocks/renderers/reading/breakdown/default";
-import { MorphemesLine } from "../src/notes/universal/blocks/renderers/reading/breakdown/morphemes-line";
-import type { WorkspaceTarget } from "../src/workspace/workspace-subject";
+import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import type { WorkspaceTarget } from "@/workspace/workspace-subject";
+import type { Id } from "../../../../../../../convex/_generated/dataModel";
+import { formatMorphemeDisplayLetters } from "../../../../../../../shared/languages/morpheme-script";
+
+if (typeof document === "undefined") {
+	GlobalRegistrator.register({ url: "http://localhost/" });
+}
+
+const { cleanup, fireEvent, render } = await import("@testing-library/react");
+const { ConstituentsLine } = await import("./constituents-line");
+const { shouldShowMorphemesLine } = await import("./default");
+const { MorphemesLine } = await import("./morphemes-line");
+const { SourceLine } = await import("./source-line");
 
 afterEach(() => {
 	cleanup();
@@ -498,5 +504,23 @@ describe("Ticket #1466: Editorial ConstituentsLine & Precision MorphemesLine", (
 				1,
 			),
 		).toBe("ة");
+	});
+
+	test("SourceLine on unmet Source renders with zero LockIcons", () => {
+		const sourceRender = render(
+			<SourceLine
+				link={{
+					relation: "source",
+					meaning: "Verbal",
+					targetCanonicalForm: "singen",
+					target: {
+						kind: "Shadow",
+						shadowId: "shadow-singen" as Id<"shadows">,
+					},
+				}}
+				follow={() => {}}
+			/>,
+		);
+		expect(sourceRender.container.querySelector("svg")).toBeNull();
 	});
 });

@@ -72,7 +72,6 @@ export {
 	modalVerbs,
 } from "./inventories/de/closed-verb-paradigms.js";
 export { germanConjunctionLocutions } from "./inventories/de/conjunction-locutions.js";
-export { germanConnectors } from "./inventories/de/connectors.js";
 export {
 	germanReflexiveForms,
 	reflexiveMarker,
@@ -92,22 +91,7 @@ export {
 export { selectGrammaticalAlternatives } from "./inventories/de/grammatical-navigation.js";
 export { germanInterfixes } from "./inventories/de/interfixes.js";
 export { germanIrregularPresents } from "./inventories/de/irregular-presents.js";
-export {
-	allMorphemeCatalogEntries,
-	dutchMorphemeCatalog,
-	germanMorphemeCatalog,
-	type MorphemeCatalogEntry,
-	type MorphemeCatalogKind,
-	type MorphemeCatalogPartRef,
-	type MorphemeCatalogSense,
-	type MorphemeCatalogTier,
-	type MorphemeLocalizedText,
-	type MorphemeSeparability,
-	morphemeCatalogFor,
-	morphemeCatalogLanguages,
-	morphemeKeyFor,
-	normalizeMorphemeForm,
-} from "./inventories/de/morpheme-catalog.js";
+export { allMorphemeCatalogEntries } from "./inventories/de/morpheme-catalog.js";
 export {
 	germanParticleMember,
 	germanParticles,
@@ -131,14 +115,7 @@ export {
 	germanSeparableParticles,
 	germanSeparablePrefixes,
 } from "./inventories/de/verb-prefixes.js";
-export type {
-	AuthoredMember,
-	ConnectorClauseOrder,
-	ConnectorDiscourseRelation,
-	FunctionalFacets,
-	ModalClauseType,
-	ModalPragmaticTone,
-} from "./inventories/member.js";
+export type { AuthoredMember } from "./inventories/member.js";
 export { dutchCorePrepositions } from "./inventories/nl/adpositions.js";
 export { dutchSplitAdverbParts } from "./inventories/nl/adverbs.js";
 export {
@@ -151,7 +128,6 @@ export {
 	dutchClitics,
 	dutchFusions,
 	dutchInseparablePrefixes,
-	dutchInterfixes,
 	dutchMorphemePolicy,
 	dutchReflexiveForms,
 	dutchSeparableParticles,

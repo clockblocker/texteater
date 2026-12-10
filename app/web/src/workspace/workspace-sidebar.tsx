@@ -24,7 +24,7 @@ import { centerInScroller } from "@/views/scroll-prose-list";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { api } from "../../convex/_generated/api";
 import { LENSES, LIBRARY, SETTINGS } from "./application-menu";
-import { paneChapterMenuAtom } from "./compass/pane-header-meta";
+import { paneChapterMenuAtom } from "./compass/pane-header-atoms";
 import {
 	DRAWER_ENTER,
 	DRAWER_EXIT,

@@ -6,6 +6,7 @@ import {
 	grammaticalComponentKey,
 } from "../../../shared/authored-catalog";
 import { SUBJECT_EXPLETIVE_ES_COMPONENT_KEY } from "../../../shared/languages/de";
+import { sharedLanguageAdapter } from "../../../shared/languages/registry";
 import type { QueryCtx } from "../../_generated/server";
 import type {
 	presentLemma,
@@ -21,8 +22,11 @@ export async function loadAuxiliaryDrillDowns(
 	ctx: QueryCtx,
 	attestation: Dumling.Attestation,
 ) {
+	const buildAuxLemma = sharedLanguageAdapter(
+		attestation.surface.language,
+	)?.auxiliaryDrillDownLemma;
 	if (
-		attestation.surface.language !== "de" ||
+		!buildAuxLemma ||
 		!("auxiliaryEvidence" in attestation) ||
 		!Array.isArray(attestation.auxiliaryEvidence) ||
 		attestation.auxiliaryEvidence.length === 0
@@ -38,14 +42,7 @@ export async function loadAuxiliaryDrillDowns(
 			const readingKey = readingIdentityKey({
 				unitKind: "Reading",
 				emojiDescription,
-				lemma: {
-					unitKind: "Lemma",
-					language: "de",
-					family: "Lexeme",
-					kind: "AUX",
-					canonicalForm,
-					coreFeatures: {},
-				},
+				lemma: buildAuxLemma(canonicalForm),
 			});
 			const stored = await ctx.db
 				.query("readings")

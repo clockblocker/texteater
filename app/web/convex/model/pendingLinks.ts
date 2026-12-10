@@ -269,7 +269,7 @@ async function moveOwnerLinks(
 	ctx: MutationCtx,
 	ownerReadingKey: string,
 	onlyLemmaKey: string,
-	resolve: Resolve,
+	resolve: ResolveLinkRoute,
 	ownerRefs: readonly Doc<"structuralShadowReferences">[],
 ): Promise<boolean> {
 	const loaded = await loadOwnerKnowledge(ctx, ownerReadingKey);
@@ -387,7 +387,7 @@ export async function processReferenceBatch(
 	const owners = [...refsByOwner.keys()];
 	const key = routeKey(input.lemma);
 	const onlyLemmaKey = lemmaIdentityKey(input.lemma);
-	const resolve: Resolve = (route) =>
+	const resolve: ResolveLinkRoute = (route) =>
 		routeKey(route) === key ? input.lemma : undefined;
 
 	for (

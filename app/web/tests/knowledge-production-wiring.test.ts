@@ -131,10 +131,13 @@ async function runProductionAction(
 	const aspects: string[] = [];
 	const lunaAnswers: Record<string, unknown> = {
 		transcription: "baŋk",
-		definition: "Ein Geldinstitut.",
-		translations: {
+		meaning: {
+			definition: "Ein Geldinstitut.",
 			registerAndTone: "neutral",
-			equivalents: [[{ kind: "Text", text: "bank" }]],
+			translations: {
+				en: [[{ kind: "Text", text: "bank" }]],
+				ru: [[{ kind: "Text", text: "банк" }]],
+			},
 		},
 		valency: "-",
 	};
@@ -160,16 +163,10 @@ async function runProductionAction(
 		usage: { input_tokens: 10, output_tokens: 1 },
 	});
 	const luna: LunaAsk = async (request) => {
-		const input = request.input as { aspect: string; language?: string };
+		const input = request.input as { aspect: string };
 		aspects.push(input.aspect);
 		return {
-			output:
-				input.aspect === "translations" && input.language === "ru"
-					? {
-							registerAndTone: "neutral",
-							equivalents: [[{ kind: "Text", text: "банк" }]],
-						}
-					: lunaAnswers[input.aspect],
+			output: lunaAnswers[input.aspect],
 			metadata: {
 				model: null,
 				usage: { input_tokens: 50, output_tokens: 5 },
@@ -219,13 +216,7 @@ test("the production producer runs Dumgen's knowledge.produce through the deploy
 	// Lemma Paradigm's, which tf-demo doesn't request until it stores one
 	// (#1232).
 	expect(aspects.sort()).toEqual(
-		[
-			"definition",
-			"transcription",
-			"translations",
-			"translations",
-			"valency",
-		].sort(),
+		["meaning", "transcription", "valency"].sort(),
 	);
 	expect((await rows(t, "knowledgeGenerationAttempts"))[0]).toMatchObject({
 		state: "Committed",

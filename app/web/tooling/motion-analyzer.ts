@@ -7,7 +7,7 @@
  * animations, flicker, and reduced-motion leaks).
  */
 
-export type MotionAnimationSample = {
+type MotionAnimationSample = {
 	readonly name: string;
 	readonly properties: readonly string[];
 	readonly playState: string;
@@ -37,7 +37,7 @@ export type MotionFrame = {
 	readonly elements: Readonly<Record<string, MotionElementSample>>;
 };
 
-export type MotionGlitchKind =
+type MotionGlitchKind =
 	| "ghost-swap"
 	| "abrupt-pop"
 	| "layout-shift"

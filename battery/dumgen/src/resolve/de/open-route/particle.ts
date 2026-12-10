@@ -14,7 +14,7 @@ import { fold, spellingOf } from "./shape.js";
  * The authored PART Lemmas whose Canonical Form is `form`, compared
  * without case; a Lemma's several Readings count once.
  */
-export const particlesSpelled = (form: string) => [
+export const particlesSpelled = (form: string): AuthoredMember<"de">[] => [
 	...new Map(
 		germanParticles
 			.filter((member) => fold(member.lemma.canonicalForm) === fold(form))

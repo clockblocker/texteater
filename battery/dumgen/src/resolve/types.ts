@@ -154,9 +154,7 @@ export type ReadingResolution =
 	  };
 
 /** One existing stored Lemma and its Readings offered to `resolve.dictionaryLookup`. */
-export type DictionaryLookupCandidate<
-	L extends SegmentLanguage = SegmentLanguage,
-> = {
+type DictionaryLookupCandidate<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly lemma: Dumling.Lemma<L>;
 	readonly readings: readonly {
 		readonly emojiDescription: string;

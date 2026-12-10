@@ -16,19 +16,19 @@ export const YOUGLISH_ERROR_CODES = {
 	GENERIC: 4,
 } as const;
 
-export type YouglishFetchDoneEvent = {
+type YouglishFetchDoneEvent = {
 	readonly query?: string;
 	readonly lang?: string;
 	readonly accent?: string;
 	readonly totalResult?: number;
 };
 
-export type YouglishVideoChangeEvent = {
+type YouglishVideoChangeEvent = {
 	readonly video?: string;
 	readonly trackNumber?: number;
 };
 
-export type YouglishErrorEvent = {
+type YouglishErrorEvent = {
 	readonly code?: number;
 };
 

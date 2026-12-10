@@ -1,10 +1,7 @@
-import { useAtomSet } from "@effect/atom-react";
-import { useTheme } from "lego";
-import { type CSSProperties, lazy, Suspense, useEffect } from "react";
+import { type CSSProperties, lazy, Suspense } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { useOnlineStatus } from "@/lib/offline-reading-cache";
 import { ApplicationWorkspace } from "@/workspace/application-workspace";
-import { shellNavActionsAtom } from "@/workspace/compass/pane-header-meta";
 
 const ResolutionInspector = import.meta.env.DEV
 	? lazy(() =>
@@ -47,26 +44,6 @@ function OfflinePill() {
 	);
 }
 
-/** Publishes theme actions to the Pane's unified App Menu. */
-function ShellNavActionsSync() {
-	const { resolvedTheme, resolvedPreset, setTheme, setPreset } = useTheme();
-	const setShellActions = useAtomSet(shellNavActionsAtom);
-	const isDark = resolvedTheme === "dark";
-
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- syncs app-shell theme actions into the shared workspace menu atom while mounted
-	useEffect(() => {
-		setShellActions({
-			isDark,
-			resolvedPreset,
-			toggleTheme: () => setTheme(isDark ? "light" : "dark"),
-			setPreset,
-		});
-		return () => setShellActions(null);
-	}, [isDark, resolvedPreset, setPreset, setShellActions, setTheme]);
-
-	return null;
-}
-
 /**
  * One workspace (ADR 0003): the Workspace owns all navigation without a shell
  * sidebar or extra mobile header in either development or production builds.
@@ -80,7 +57,6 @@ function App() {
 				style={WORKSPACE_VIEWPORT_STYLE}
 			>
 				<AuthGate>
-					<ShellNavActionsSync />
 					<ApplicationWorkspace />
 					<OfflinePill />
 				</AuthGate>

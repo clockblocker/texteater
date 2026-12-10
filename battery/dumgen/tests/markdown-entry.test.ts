@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { extractedTextFromMarkdown, type Scroll, splitScroll } from "dumgen";
+import {
+	extractedTextFromMarkdown,
+	type Scroll,
+	splitScroll,
+} from "../src/index.js";
 
 /**
  * The Markdown reader through Dumgen's public entry (#1205): a host whose

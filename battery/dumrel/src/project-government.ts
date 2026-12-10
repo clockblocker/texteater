@@ -17,7 +17,7 @@ import type {
  * - `Reflexive`: lexical reflexive government (`sich (Acc)`, `sich (Dat)`, `sich`)
  * - `Clause`: governed verbal/clausal complement (`ZuInfinitive`, `BareInfinitive`, `Dass`, `Ob`, `W`, etc.)
  */
-export type GovernmentFacetKind =
+type GovernmentFacetKind =
 	| "PrepositionCase"
 	| "Preposition"
 	| "Case"
@@ -40,19 +40,19 @@ export type GovernmentFacet = {
 };
 
 /** One governor Reading matched by a Government Facet. */
-export type GovernmentFacetEntry = {
+type GovernmentFacetEntry = {
 	readonly reading: Dumling.Reading;
 	readonly patternCount: number;
 };
 
 /** Pivot 1: `Governor-facet → Readings` (`auf + Acc`, `Dat`, `ZuInfinitive`, etc.). */
-export type GovernmentFacetGroup = {
+type GovernmentFacetGroup = {
 	readonly facet: GovernmentFacet;
 	readonly entries: readonly GovernmentFacetEntry[];
 };
 
 /** Pivot 2: `Governor Lemma → Preposition/Case-split Readings` (`bestehen`: `auf + Dat` vs `aus + Dat`). */
-export type GovernmentLemmaGroup = {
+type GovernmentLemmaGroup = {
 	readonly lemma: Dumling.Lemma;
 	readonly readings: readonly {
 		readonly reading: Dumling.Reading;
@@ -61,7 +61,7 @@ export type GovernmentLemmaGroup = {
 };
 
 /** One flat projected Government edge linking a governor Reading to its facet. */
-export type GovernmentFacetEdge = {
+type GovernmentFacetEdge = {
 	readonly source: Dumling.Reading;
 	readonly facet: GovernmentFacet;
 };

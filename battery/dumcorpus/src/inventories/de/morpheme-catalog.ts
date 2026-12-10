@@ -1,13 +1,6 @@
 import {
 	type MorphemeCatalogEntry,
-	type MorphemeCatalogKind,
-	type MorphemeCatalogPartRef,
-	type MorphemeCatalogSense,
-	type MorphemeCatalogTier,
-	type MorphemeLocalizedText,
-	type MorphemeSeparability,
 	morphemeKeyFor,
-	normalizeMorphemeForm,
 } from "../morpheme-catalog-types.js";
 import { dutchMorphemeCatalog } from "../nl/morpheme-catalog.js";
 import { germanCompoundParticleMorphemeCatalog } from "./morpheme-catalog-compound-particles.js";
@@ -17,16 +10,8 @@ import { germanInterfixMorphemeCatalog } from "./morpheme-catalog-interfixes.js"
 import { germanParticleMorphemeCatalog } from "./morpheme-catalog-particles.js";
 import { germanSuffixMorphemeCatalog } from "./morpheme-catalog-suffixes.js";
 
-export type {
-	MorphemeCatalogEntry,
-	MorphemeCatalogKind,
-	MorphemeCatalogPartRef,
-	MorphemeCatalogSense,
-	MorphemeCatalogTier,
-	MorphemeLocalizedText,
-	MorphemeSeparability,
-};
-export { dutchMorphemeCatalog, morphemeKeyFor, normalizeMorphemeForm };
+export type { MorphemeCatalogEntry };
+export { dutchMorphemeCatalog, morphemeKeyFor };
 
 /**
  * Complete curated German structural morpheme catalog covering 100% of

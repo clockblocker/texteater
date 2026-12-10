@@ -201,7 +201,7 @@ const cases: readonly {
 			[nom, { kind: "Clause", form: "Dass", preposition: adp("auf") }],
 		],
 		heading: "achten",
-		bullets: ["auf `jN` achten", "darauf, `dass …` achten"],
+		bullets: ["auf `jN` achten", "darauf achten, `dass …`"],
 	},
 	{
 		lemma: {

@@ -38,6 +38,7 @@ export {
 export type {
 	PronounExplainTarget,
 	ReadingArrivalCues,
+	ReadingInspectionAttributes,
 } from "./universal/note/capabilities";
 export type { NoteDataFor } from "./universal/note/data";
 export { isPrimaryMeaningPending } from "./universal/note/primary-knowledge";

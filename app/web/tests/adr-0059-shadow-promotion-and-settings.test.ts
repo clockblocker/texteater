@@ -361,7 +361,7 @@ describe("ADR 0059 3-Step Bounded Shadow Promotion Funnel & Settings Wiring (#14
 				},
 			}),
 		);
-		expect(markup).toContain("Not yet met in your reading");
+		expect(markup).toContain("Not in dictionary yet");
 		expect(markup).toContain("financial institution");
 		expect(markup).toContain("Near synonym");
 		expect(markup).toContain("savings bank");

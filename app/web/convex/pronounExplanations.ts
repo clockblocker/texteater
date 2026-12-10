@@ -27,10 +27,10 @@ import {
 import { inspectionEnabled } from "./deploymentFlags";
 import { requireMutationActorId, requireQueryActorId } from "./model/actor";
 import { supportedTargetLanguageValidator } from "./model/coreValidators";
+import { saveInspectionStep } from "./model/inspection";
 import { loadStoredSegments } from "./model/storedSegments";
 import { antecedentValidator } from "./model/tables/explanations";
 import { consumeRateLimit } from "./rateLimits";
-import { saveInspectionStep } from "./resolutionInspection";
 import { readableScroll } from "./scrollViews";
 
 /*

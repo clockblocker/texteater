@@ -1,5 +1,6 @@
 import type * as Dumrel from "dumrel/types";
 import { resolveGuideCopy } from "../../../shared/guide-matcher";
+import { sharedLanguageAdapter } from "../../../shared/languages/registry";
 import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { convexAuthoredCatalogPort } from "../../model/authoredCatalog";
@@ -17,41 +18,6 @@ export type MatchedSelectionGuide = {
 	readonly locale: Dumrel.TranslationLanguage;
 };
 
-type PhraseRule = {
-	readonly guideId: string;
-	readonly pattern: RegExp;
-};
-
-const GERMAN_SELECTION_PHRASE_RULES: readonly PhraseRule[] = [
-	{
-		guideId: "de/es-gibt",
-		pattern:
-			/\b(?:es\s+(?:gibt|gab|gäbe)|(?:gibt|gab|gäbe)\s+(?:es|'s)|es\s+hat\b.*\bgegeben)\b/iu,
-	},
-	{
-		guideId: "de/es-geht-um",
-		pattern: /\b(?:es\s+(?:geht|ging)\s+um|(?:geht|ging)\s+es\s+um)\b/iu,
-	},
-	{
-		guideId: "de/sich-lassen",
-		pattern:
-			/\b(?:(?:lässt|läßt|ließ|liess|lassen)\s+sich|sich\s+(?:lässt|läßt|ließ|liess|lassen))\b/iu,
-	},
-	{
-		guideId: "de/wuerde-konjunktiv",
-		pattern: /\b(?:würde|würdest|würden|würdet)\b/iu,
-	},
-	{
-		guideId: "de/preposition-article-fusions",
-		pattern:
-			/^(?:am|im|zum|zur|vom|beim|ins|ans|aufs|fürs|durchs|ums|überm|unterm|vorm|hinterm)$/iu,
-	},
-	{
-		guideId: "de/modal-particles",
-		pattern: /^(?:mal|doch|halt|eben|schon|wohl|ja|denn)$/iu,
-	},
-];
-
 /**
  * Pure phrase-level curated Guide lookup for raw selected text (0 ms / $0),
  * so selecting e.g. `"es gibt"`, `"es gab"`, `"am"`, or `"würde"` in a brand-new
@@ -63,8 +29,9 @@ export function matchPhraseGuideId(
 ): string | null {
 	const trimmed = selectedText.trim();
 	if (trimmed.length === 0 || trimmed.length > 80) return null;
-	if (language !== "de") return null;
-	for (const rule of GERMAN_SELECTION_PHRASE_RULES) {
+	const rules = sharedLanguageAdapter(language)?.selectionPhraseRules;
+	if (!rules) return null;
+	for (const rule of rules) {
 		if (rule.pattern.test(trimmed)) return rule.guideId;
 	}
 	return null;

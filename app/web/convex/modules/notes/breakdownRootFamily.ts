@@ -24,9 +24,9 @@ import { storedReflexiveSlot } from "./readingReflexive";
 import { unitReadingEmojiDescription } from "./unitReadingFamilies";
 
 /** Strict BFS bounds for Tier B Root Hubs so multi-hop expansion stays fast and bounded. */
-export const MAX_ROOT_HOP_DEPTH = 3;
-export const MAX_ROOT_HOP1_SEEDS = 25;
-export const MAX_ROOT_TOTAL_FORMATIONS = 80;
+const MAX_ROOT_HOP_DEPTH = 3;
+const MAX_ROOT_HOP1_SEEDS = 25;
+const MAX_ROOT_TOTAL_FORMATIONS = 80;
 
 function morphemePieceTargets(
 	piece: NonNullable<

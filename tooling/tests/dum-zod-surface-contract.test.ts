@@ -3,6 +3,7 @@ import { operationalEntrypoints } from "../dum-entrypoint-rss/inventory";
 
 const DUM_PUBLIC_ZOD_SURFACES = {
 	"dumrel/schema": [
+		"attitudeSchema",
 		"breakdownPartSchema",
 		"breakdownPieceSchema",
 		"breakdownPiecesSchema",
@@ -18,12 +19,14 @@ const DUM_PUBLIC_ZOD_SURFACES = {
 		"governmentProjectionSchema",
 		"governmentRelationSchema",
 		"hebrewValencyComplementSchema",
+		"keigoLevelSchema",
 		"knowledgeChangeSchema",
 		"knowledgeRequestMaskSchema",
 		"knowledgeRouteSchema",
 		"knowledgeSelectionInputSchema",
 		"knowledgeSettingsSchema",
 		"lemmaParadigmSchema",
+		"lexicalStratumSchema",
 		"linkTargetSchema",
 		"locutionTypeSchema",
 		"paradigmChangeSchema",
@@ -31,10 +34,12 @@ const DUM_PUBLIC_ZOD_SURFACES = {
 		"paradigmProvenanceSchema",
 		"paradigmVariantSchema",
 		"participleMeaningSchema",
+		"pendingCoreFeaturesFilterSchema",
 		"pendingSemanticRelationSchema",
 		"pluralPatternSchema",
 		"readingKnowledgeSchema",
 		"readingWithKnowledgeSchema",
+		"registerSchema",
 		"sayingTypeSchema",
 		"schemasFor",
 		"semanticProjectionInputSchema",
@@ -51,6 +56,7 @@ const DUM_PUBLIC_ZOD_SURFACES = {
 		"valencyComplementSchema",
 		"valencyFrameSchema",
 		"valencyPatternSchema",
+		"varietySchema",
 	],
 	"dumdict/schema": [
 		"changePreconditionSchema",

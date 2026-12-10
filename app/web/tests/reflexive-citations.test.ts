@@ -42,7 +42,12 @@ async function seeded() {
 		ctx.db.insert("accumulatedKnowledge", {
 			ownerReadingKey: readingIdentityKey(REMEMBER),
 			knowledge: {
-				valency: [[{ kind: "Reflexive", governedCase: "Acc" }]],
+				valency: [
+					[
+						{ kind: "Case", governedCase: "Nom" },
+						{ kind: "Reflexive", governedCase: "Acc" },
+					],
+				],
 			},
 			status: "Partial",
 			updatedAt: 1,

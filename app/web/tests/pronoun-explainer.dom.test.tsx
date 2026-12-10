@@ -169,7 +169,7 @@ const marks = () =>
 test("without the key, a pronoun reads and clicks as any word", async () => {
 	const { view, asked, clicked } = reader();
 	const er = view.getByText("Er");
-	fireEvent.mouseEnter(er);
+	fireEvent.pointerEnter(er);
 	expect(er.closest("button")?.dataset.state).toBe("unknown-preview");
 	expect(badge()).toBeNull();
 	fireEvent.click(er);
@@ -181,13 +181,13 @@ test("with the key held, a hovered pronoun is badged and a click asks to explain
 	const { view, asked, clicked } = reader();
 	await hold("keydown");
 	const hund = view.getByText("Hund");
-	fireEvent.mouseEnter(hund);
+	fireEvent.pointerEnter(hund);
 	// No other word previews or selects.
 	expect(hund.closest("button")?.dataset.state).toBeUndefined();
 	fireEvent.click(hund);
-	fireEvent.mouseLeave(hund);
+	fireEvent.pointerLeave(hund);
 	const er = view.getByText("Er");
-	fireEvent.mouseEnter(er);
+	fireEvent.pointerEnter(er);
 	expect(badge()?.textContent).toBe("?");
 	expect(er.closest("button")?.className).toContain("text-shadow");
 	fireEvent.click(er);
@@ -203,7 +203,7 @@ test("a resolved pronoun shows its pen marks at once, until the key is let go", 
 	const { view, asked } = reader(resolved);
 	await waitFor(() => expect(view.getByText("Er")).toBeTruthy());
 	await hold("keydown");
-	fireEvent.mouseEnter(view.getByText("Er"));
+	fireEvent.pointerEnter(view.getByText("Er"));
 	await waitFor(() => expect(marks()).toHaveLength(1));
 	expect(marks()[0]?.getAttribute("data-antecedent")).toBe("s1:2");
 	expect(asked).toEqual([]);
@@ -214,7 +214,7 @@ test("a resolved pronoun shows its pen marks at once, until the key is let go", 
 test("a pronoun that refers to nothing is badged with ∅ and draws no marks", async () => {
 	const { view } = reader([{ ...resolved[0], antecedents: [] }]);
 	await hold("keydown");
-	fireEvent.mouseEnter(view.getByText("Er"));
+	fireEvent.pointerEnter(view.getByText("Er"));
 	await waitFor(() => expect(badge()?.textContent).toBe("∅"));
 	expect(marks()).toHaveLength(0);
 });

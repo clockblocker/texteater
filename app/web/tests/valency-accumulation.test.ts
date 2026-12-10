@@ -194,7 +194,7 @@ async function recordEncounter(
 			segmentId: occurrence.segmentId,
 			attestationId,
 			readingId,
-			encounteredAt: Date.now(),
+			encounteredAt: 1_700_000_000_000,
 		});
 	});
 }

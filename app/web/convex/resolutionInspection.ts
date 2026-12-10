@@ -47,8 +47,6 @@ async function findInspectionDefinitionText(
 	return reading ? findDefinitionText(ctx, reading.readingKey) : null;
 }
 
-export { saveInspectionStep };
-
 export const beginAnalysis = internalMutation({
 	args: {
 		requestId: v.string(),
