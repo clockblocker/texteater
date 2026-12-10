@@ -51,3 +51,18 @@ test("dev reports how to stop the process occupying the Convex port", async () =
 		await rm(fixtureDirectory, { recursive: true, force: true });
 	}
 });
+
+test("dev syncs local Convex env flags (including anonymous mode) inside --start after Convex boots", async () => {
+	const manifest = JSON.parse(
+		await readFile(join(packageDirectory, "package.json"), "utf8"),
+	) as { scripts: { "dev:package": string } };
+	const startMatch = /--start\s+'([^']+)'/u.exec(
+		manifest.scripts["dev:package"],
+	);
+	expect(startMatch?.[1]).toBeDefined();
+	const startCommand = startMatch?.[1] ?? "";
+	expect(startCommand).toContain("tooling/sync-convex-env.sh");
+	expect(startCommand.indexOf("tooling/sync-convex-env.sh")).toBeLessThan(
+		startCommand.indexOf("vite"),
+	);
+});
