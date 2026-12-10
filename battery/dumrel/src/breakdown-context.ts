@@ -9,6 +9,7 @@ import type {
 	Source,
 } from "./generated/types.js";
 import { issue, type Path, prefixIssues } from "./issue.js";
+import { dumrelLanguagePacks } from "./languages/registry.js";
 
 /** A link target's route and Canonical Form, read alike from a Lemma or a Unit Shadow. */
 type LinkRoute = Pick<
@@ -177,9 +178,129 @@ export function parseBreakdownPieces(
 	return result;
 }
 
+function isLinkedLexicalConstituent(piece: BreakdownPiece): boolean {
+	return (
+		!("parts" in piece) &&
+		piece.target !== undefined &&
+		piece.target.family !== "Morpheme"
+	);
+}
+
+function isSuffixLikeTarget(target: LinkTarget): boolean {
+	return (
+		target.family === "Morpheme" &&
+		(target.kind === "Suffix" ||
+			target.kind === "Suffixoid" ||
+			target.kind === "Circumfix")
+	);
+}
+
+/**
+ * Checks optional `headPieceIndex` against `constituents` (ADR 0050, ADR 0059):
+ * a numeric index requires `constituents` and must name a linked non-Morpheme
+ * lexical constituent (never an interfix, affix, or unlinked filler).
+ */
+export function checkHeadPieceIndex(
+	headPieceIndex: number | null | undefined,
+	constituents: readonly BreakdownPiece[] | undefined,
+	path: Path,
+): ParsingError | undefined {
+	if (headPieceIndex === undefined || headPieceIndex === null)
+		return undefined;
+	if (!constituents)
+		return issue(
+			path,
+			"headPieceIndex requires breakdown.constituents to be present",
+		);
+	if (
+		!Number.isInteger(headPieceIndex) ||
+		headPieceIndex < 0 ||
+		headPieceIndex >= constituents.length
+	)
+		return issue(
+			path,
+			`headPieceIndex ${headPieceIndex} is out of range for ${constituents.length} constituents`,
+		);
+	const piece = constituents[headPieceIndex];
+	if (!piece || !isLinkedLexicalConstituent(piece))
+		return issue(
+			path,
+			"headPieceIndex must point to a linked lexical constituent, not a Morpheme or unlinked filler",
+		);
+	return undefined;
+}
+
+/**
+ * Deterministic `$0` compound headedness default (ADR 0050, ADR 0059):
+ * returns the rightmost linked lexical constituent index for head-final
+ * languages (`de`, `nl`, `en`), leftmost for head-initial (`he`), and `null`
+ * for suffix derivations, single-constituent non-prefixed words, or non-Lexeme
+ * multiword phrases. Used to group Formations (*As head* vs *As modifier*),
+ * never to filter them.
+ */
+export function defaultHeadPieceIndex(
+	language: Dumling.Language,
+	family: Dumling.Family,
+	constituents: readonly BreakdownPiece[] | undefined,
+): number | null {
+	if (family !== "Lexeme" || !constituents || constituents.length === 0) {
+		return null;
+	}
+	const pack = dumrelLanguagePacks[language];
+	const headedness =
+		"morphology" in pack
+			? (pack.morphology?.defaultHeadedness ?? "none")
+			: "none";
+	if (headedness === "none") return null;
+
+	// Suffix derivations and circumfix formations have no lexical compound head.
+	const linkedPieces = constituents.filter(
+		(
+			piece,
+		): piece is Exclude<
+			BreakdownPiece,
+			{ readonly parts: readonly LinkTarget[] }
+		> => !("parts" in piece) && piece.target !== undefined,
+	);
+	const lastLinked = linkedPieces.at(-1);
+	if (lastLinked?.target && isSuffixLikeTarget(lastLinked.target)) {
+		return null;
+	}
+
+	const lexicalIndices: number[] = [];
+	for (const [index, piece] of constituents.entries()) {
+		if (isLinkedLexicalConstituent(piece)) lexicalIndices.push(index);
+	}
+	if (lexicalIndices.length === 0) return null;
+	if (headedness === "rightmost") {
+		if (lexicalIndices.length >= 2) {
+			return lexicalIndices.at(-1) ?? null;
+		}
+		// Prefixed Lexeme (`un- + glücklich`, `ver- + stehen`): single lexical base is the head.
+		const onlyIndex = lexicalIndices[0];
+		if (
+			onlyIndex !== undefined &&
+			constituents
+				.slice(0, onlyIndex)
+				.some(
+					(piece) =>
+						!("parts" in piece) &&
+						piece.target !== undefined &&
+						piece.target.family === "Morpheme" &&
+						piece.target.kind === "Prefix",
+				)
+		) {
+			return onlyIndex;
+		}
+		return null;
+	}
+	return lexicalIndices.length >= 2 ? (lexicalIndices[0] ?? null) : null;
+}
+
 /**
  * A Breakdown checked against its owning Reading: at least one half, each
- * checked by {@link parseBreakdownPieces}.
+ * checked by {@link parseBreakdownPieces}, plus optional `headPieceIndex`
+ * validated against `constituents` (ADR 0050, ADR 0059).
  */
 export function parseBreakdown(
 	source: Dumling.Reading,
@@ -199,6 +320,15 @@ export function parseBreakdown(
 	}
 	if (Object.keys(result).length === 0)
 		return issue(path, "A Breakdown holds constituents, morphemes or both");
+	if (breakdown.headPieceIndex !== undefined) {
+		const headIssue = checkHeadPieceIndex(
+			breakdown.headPieceIndex,
+			result.constituents,
+			[...path, "headPieceIndex"],
+		);
+		if (headIssue) return headIssue;
+		result.headPieceIndex = breakdown.headPieceIndex;
+	}
 	return result;
 }
 

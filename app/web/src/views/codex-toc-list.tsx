@@ -40,12 +40,12 @@ function TocTrailingMeta({ entry }: { readonly entry: CodexEntry }) {
 			{timeRangeLabel ? (
 				<span
 					dir="ltr"
-					className="font-mono text-ink-faint transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted"
+					className="font-mono text-ink-faint transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted"
 				>
 					{timeRangeLabel}
 				</span>
 			) : entry.kind === "Section" ? (
-				<span className="inline-flex items-center gap-1 text-ink-faint transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted">
+				<span className="inline-flex items-center gap-1 text-ink-faint transition-colors duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted">
 					{entry.scrollCount !== undefined &&
 					entry.scrollCount > 0 ? (
 						<span>
@@ -59,7 +59,7 @@ function TocTrailingMeta({ entry }: { readonly entry: CodexEntry }) {
 						</span>
 					) : null}
 					<ChevronRightIcon
-						className="size-3.5 stroke-[1.75] text-ink-faint/80 transition-transform duration-150 ease-out rtl:-scale-x-100 [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:rtl:group-hover:-translate-x-0.5"
+						className="size-3.5 stroke-[1.75] text-ink-faint/80 transition-[translate] duration-150 ease-out rtl:-scale-x-100 motion-reduce:translate-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:rtl:group-hover:-translate-x-0.5"
 						aria-hidden="true"
 					/>
 				</span>
@@ -141,7 +141,7 @@ function CodexTocRow({
 				}
 				data-current={isActive || undefined}
 				onClick={() => onOpen(entry)}
-				className={`group relative -mx-3 grid w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation ${gridColsClass} items-start gap-x-2.5 rounded-xl px-3 py-3.5 text-start transition-[background-color,transform] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-surface-hover motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover ${
+				className={`group relative -mx-3 grid w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation ${gridColsClass} items-start gap-x-2.5 rounded-xl px-3 py-3.5 text-start transition-[background-color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-surface-hover [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover ${
 					isActive ? "bg-surface-selected/45" : ""
 				}`}
 			>

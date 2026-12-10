@@ -102,7 +102,7 @@ export function renderPane<S>(
 			aria-label={`Rooted pane ${pane.id}`}
 			/* the anchor its Notes are placed against */
 			style={{ anchorName: paneAnchor(pane.id) }}
-			className="relative h-full min-h-0 overflow-clip bg-paper"
+			className="relative col-start-1 row-start-1 h-full min-h-0 min-w-0 overflow-clip bg-paper"
 		>
 			<PaneBar
 				rem={rem}

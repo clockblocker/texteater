@@ -50,8 +50,11 @@ export type StemDescription<Core> = {
 	readonly definition: string;
 	readonly en: readonly string[];
 	readonly ru: readonly string[];
+	readonly register?: Dumrel.Register;
 	/** Direct synonym claims only; the rest is projected (ADR 0012). */
 	readonly synonyms?: readonly Dumling.Lemma<"de">[];
+	/** Direct exact-Reading synonym claims (ADR 0011, ADR 0059). */
+	readonly synonymReadings?: readonly Dumling.Reading<"de">[];
 };
 
 const cases = ["Nom", "Acc", "Dat", "Gen"] as const;
@@ -133,9 +136,18 @@ export function stemMember<Kind extends "PRON" | "DET">(input: {
 		coreFeatures: route.family === "Lexeme" ? route.coreFeatures : {},
 	} as Dumling.Lemma<"de", StemRoute<Kind>["family"]>;
 	const seen = new Set<string>();
+	const synonymReadings = input.description.synonymReadings?.length
+		? [...input.description.synonymReadings]
+		: undefined;
 	const synonym = input.description.synonyms?.length
 		? [...input.description.synonyms]
 		: undefined;
+	const semanticRelations = synonymReadings
+		? { targetKind: "reading" as const, synonym: synonymReadings }
+		: synonym
+			? { synonym }
+			: undefined;
+	const hasSynonym = Boolean(synonymReadings || synonym);
 	// A Locution with no Locution Type records that as a reviewed decision.
 	const locutionType =
 		route.family === "Locution"
@@ -161,16 +173,21 @@ export function stemMember<Kind extends "PRON" | "DET">(input: {
 					en: textTranslations(input.description.en),
 					ru: textTranslations(input.description.ru),
 				},
-				...(synonym ? { semanticRelations: { synonym } } : {}),
+				...(input.description.register
+					? { register: input.description.register }
+					: {}),
+				...(semanticRelations ? { semanticRelations } : {}),
 				...locutionType.knowledge,
 			},
 			coverage: {
 				definition: "Authored",
 				transcription: "Authored",
 				translations: { en: "Authored", ru: "Authored" },
-				semanticRelationTargetKind: "lemma",
+				semanticRelationTargetKind: synonymReadings
+					? "reading"
+					: "lemma",
 				semanticRelations: {
-					synonym: synonym ? "Authored" : "ReviewedEmpty",
+					synonym: hasSynonym ? "Authored" : "ReviewedEmpty",
 					nearSynonym: "ReviewedEmpty",
 					antonym: "ReviewedEmpty",
 					nearAntonym: "ReviewedEmpty",

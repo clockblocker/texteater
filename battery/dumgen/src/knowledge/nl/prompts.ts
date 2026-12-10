@@ -53,6 +53,12 @@ export const dutchRelationDefinitions = {
 		"antonym: its direct opposite, as a Dutch dictionary lists it; not one read off a definition's negation.",
 	nearAntonym:
 		"nearAntonym: a conventional contrast short of a direct opposite, never just another member of the same set.",
+	converse:
+		"converse: the matching opposite-perspective role pair describing the same situation from the other participant's side with equal valence or distinct roots; prefer causativeOf whenever one verb causes the state of a same-root verb.",
+	causativeOf:
+		"causativeOf: the base intransitive or stative verb whose state this transitive verb brings about, especially same-root pairs; preferred over converse for valence-changing pairs.",
+	passiveOf:
+		"passiveOf: the active verb whose action this lexical passive or mediopassive verb expresses.",
 	hypernym:
 		"hypernym: a broader category the dictionary lists as its superordinate term, not a catch-all such as «ding».",
 	holonym:

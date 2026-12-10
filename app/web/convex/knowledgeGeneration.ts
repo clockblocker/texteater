@@ -1,7 +1,6 @@
 import { canonicalJson } from "common-utils";
 import { type Infer, v } from "convex/values";
 import { checkApplyGeneratedKnowledgeRequest } from "dumdict/planning";
-import { translationLanguageValues } from "dumrel";
 import {
 	answeredRelationKinds,
 	knowledgeRequestComplete,
@@ -37,7 +36,10 @@ import {
 	nothingMissing,
 } from "./model/knowledgeCoverage";
 import { recordKnowledgeProductionRun } from "./model/knowledgeProductionRuns";
-import { scheduleKnowledgeGeneration } from "./model/knowledgeScheduling";
+import {
+	ensureReadingKnowledgeForActor,
+	scheduleKnowledgeGeneration,
+} from "./model/knowledgeScheduling";
 import { loadOccurrenceAttestation } from "./model/occurrenceAttestations";
 import { deleteExpiredTablesBatch } from "./model/ownedRowCleanup";
 import { withStoredLinkTargets } from "./model/pendingLinks";
@@ -93,53 +95,15 @@ export const ensureForReading = mutation({
 	args: {
 		visitorId: v.optional(v.string()),
 		readingId: v.id("readings"),
-		attestationId: v.id("attestations"),
+		attestationId: v.optional(v.id("attestations")),
 	},
 	returns: v.boolean(),
-	handler: async (ctx, { visitorId, readingId, attestationId }) => {
-		const actorId = await requireMutationActorId(ctx, visitorId);
-		const [attestation, reading, encounter] = await Promise.all([
-			ctx.db.get(attestationId),
-			ctx.db.get(readingId),
-			ctx.db
-				.query("visitorEncounters")
-				.withIndex("by_visitor_id_and_attestation_id", (q) =>
-					q
-						.eq("visitorId", actorId)
-						.eq("attestationId", attestationId),
-				)
-				.first(),
-		]);
-		if (
-			!attestation ||
-			attestation.readingId !== readingId ||
-			!reading ||
-			!encounter
-		) {
-			return false;
-		}
-		const [lemma, settings] = await Promise.all([
-			ctx.db.get(reading.lemmaId),
-			loadKnowledgeSettings(ctx, actorId),
-		]);
-		if (!lemma) return false;
-		const languages = translationLanguageValues.filter(
-			(language) => settings.translations[language],
-		);
-		await scheduleKnowledgeGeneration(ctx, {
-			attemptKey: `coverage:${encounter._id}:${languages.join(",") || "none"}`,
-			visitorId: actorId,
+	handler: async (ctx, { visitorId, readingId, attestationId }) =>
+		ensureReadingKnowledgeForActor(ctx, {
+			actorId: await requireMutationActorId(ctx, visitorId),
 			readingId,
 			attestationId,
-			known: {
-				reading,
-				lemma,
-				translationLanguages: languages,
-				inspectRequestId: undefined,
-			},
-		});
-		return true;
-	},
+		}),
 });
 
 const generationInputValidator = v.union(
@@ -155,6 +119,9 @@ const generationInputValidator = v.union(
 		checkedRelationKinds: v.array(directSemanticRelationValidator),
 		runNumber: v.number(),
 		translationLanguages: v.array(translationLanguageValidator),
+		semanticRelationsSettings: v.optional(
+			v.record(v.string(), v.boolean()),
+		),
 		/** Knowledge is Full: ask only for what this occurrence adds. */
 		topUpOnly: v.boolean(),
 		/**
@@ -199,7 +166,7 @@ export const begin = internalMutation({
 		const runNumber = await claimKnowledgeRun(ctx, attempt);
 		if (runNumber === null) return null;
 		const coverage = knowledgeCoverageOf(accumulated);
-		const [first, authorization] = await Promise.all([
+		const [first, authorization, settings] = await Promise.all([
 			ctx.db
 				.query("attestations")
 				.withIndex("by_reading_id", (q) =>
@@ -209,6 +176,7 @@ export const begin = internalMutation({
 			loadRelationPublicationAuthorization(ctx, {
 				skipControlWhenUnqualified: true,
 			}),
+			loadKnowledgeSettings(ctx, attempt.visitorId),
 		]);
 		return {
 			kind: "Generate",
@@ -219,6 +187,7 @@ export const begin = internalMutation({
 			checkedRelationKinds: [...coverage.checkedRelationKinds],
 			runNumber,
 			translationLanguages: [...missing.translationLanguages],
+			semanticRelationsSettings: settings.semanticRelations,
 			topUpOnly: !missing.base,
 			origin:
 				first?._id === attempt.attestationId

@@ -18,6 +18,23 @@ type CueSentence = NonNullable<
 	FunctionReturnType<typeof api.scrollViews.get>
 >["sentences"][number];
 
+function proseSurfaceClassFor(
+	isLifted: boolean,
+	isCharging: boolean,
+	isPlaybackActive: boolean,
+): string {
+	if (isLifted) {
+		return isPlaybackActive
+			? "-translate-y-px bg-[var(--cue-lifted-playing-bg)] shadow-[var(--shadow-lift-inline)] [--word-unknown:var(--ink)]"
+			: "-translate-y-px bg-[var(--cue-lifted-bg)] shadow-[var(--shadow-lift-inline)]";
+	}
+	if (isCharging) return "scale-[0.988] bg-[var(--cue-charge-bg)]";
+	if (isPlaybackActive) {
+		return "bg-[var(--cue-playing-bg)] [--word-unknown:var(--ink)]";
+	}
+	return "";
+}
+
 export function TimedTranscriptCueRow({
 	sentence,
 	stanzaStart,
@@ -74,18 +91,14 @@ export function TimedTranscriptCueRow({
 		: "idle";
 
 	const proseMotionClass = isCharging
-		? "duration-[265ms] ease-[cubic-bezier(0.45,0.05,0.55,0.95)]"
-		: "duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]";
+		? "duration-[265ms] ease-out"
+		: "duration-150 ease-out";
 
-	const proseSurfaceClass = isLifted
-		? isPlaybackActive
-			? "-translate-y-px bg-[var(--cue-lifted-playing-bg)] shadow-[var(--shadow-lift-inline)] [--word-unknown:var(--ink)]"
-			: "-translate-y-px bg-[var(--cue-lifted-bg)] shadow-[var(--shadow-lift-inline)]"
-		: isCharging
-			? "scale-[0.988] bg-[var(--cue-charge-bg)]"
-			: isPlaybackActive
-				? "bg-[var(--cue-playing-bg)] [--word-unknown:var(--ink)]"
-				: "[@media(hover:hover)_and_(pointer:fine)]:group-hover/cue:bg-[var(--cue-hover-bg)]";
+	const proseSurfaceClass = proseSurfaceClassFor(
+		isLifted,
+		isCharging,
+		isPlaybackActive,
+	);
 
 	const liftMeta: SentenceLiftRowMeta = {
 		sentenceId: sentence.sentenceId,
@@ -139,7 +152,7 @@ export function TimedTranscriptCueRow({
 				)}
 				<div
 					data-slot="transcript-cue-prose"
-					className={`relative min-w-0 rounded-lg px-3 py-[0.25rem] transition-[background-color,box-shadow,transform,opacity] motion-reduce:transition-none ${proseMotionClass} ${proseSurfaceClass}`}
+					className={`relative min-w-0 rounded-lg px-3 py-[0.25rem] transition-[background-color,box-shadow,translate,scale,opacity] ${proseMotionClass}${proseSurfaceClass ? ` ${proseSurfaceClass}` : ""}`}
 				>
 					<ReaderSentence
 						sentence={sentence}
@@ -213,7 +226,7 @@ function SentenceTtsGutterButton({
 				{isPlaying ? (
 					<span
 						data-seek-layer="rest"
-						className="col-start-1 row-start-1 inline-flex size-7 items-center justify-center rounded-full text-primary transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:scale-95 group-focus-visible/seek:opacity-0"
+						className="col-start-1 row-start-1 inline-flex size-7 items-center justify-center rounded-full text-primary transition-[opacity,scale] duration-150 ease-out [@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:opacity-0 [@media(hover:hover)_and_(pointer:fine)]:group-hover/seek:scale-95 group-focus-visible/seek:opacity-0"
 					>
 						<PlaybackEqualizer />
 					</span>
@@ -222,7 +235,7 @@ function SentenceTtsGutterButton({
 					data-seek-layer="play"
 					aria-hidden="true"
 					className={[
-						"col-start-1 row-start-1 inline-flex size-7 items-center justify-center rounded-full transition-[opacity,transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+						"col-start-1 row-start-1 inline-flex size-7 items-center justify-center rounded-full transition-[opacity,scale,background-color,color] duration-150 ease-out",
 						"group-focus-visible/seek:opacity-100 group-focus-visible/seek:scale-100 group-focus-visible/seek:ring-2 group-focus-visible/seek:ring-primary/50",
 						"group-active/seek:scale-[0.96]",
 						isLoading
@@ -235,7 +248,7 @@ function SentenceTtsGutterButton({
 					].join(" ")}
 				>
 					{isLoading ? (
-						<Loader2Icon className="size-3.5 animate-spin stroke-[1.75] motion-reduce:animate-none" />
+						<Loader2Icon className="size-3.5 animate-spin stroke-[1.75] motion-reduce:animate-pulse" />
 					) : isPlaying ? (
 						<SquareIcon className="size-2.5 fill-current stroke-none" />
 					) : (
@@ -317,7 +330,7 @@ export function TranscriptCueTimeButton({
 				<span
 					data-seek-layer="rest"
 					className={[
-						"col-start-1 row-start-1 inline-flex items-center gap-1 rounded-md px-0.5 py-0.5 transition-[opacity,color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none @min-[30rem]:gap-1.5 @min-[30rem]:px-1",
+						"col-start-1 row-start-1 inline-flex items-center gap-1 rounded-md px-0.5 py-0.5 transition-[opacity,color,background-color,scale] duration-150 ease-out @min-[30rem]:gap-1.5 @min-[30rem]:px-1",
 						"group-active/seek:scale-[0.96]",
 						restHideClass,
 						restToneClass,
@@ -349,7 +362,7 @@ export function TranscriptCueTimeButton({
 					data-seek-layer="play"
 					aria-hidden="true"
 					className={[
-						"col-start-1 row-start-1 hidden size-7 items-center justify-center rounded-full transition-[opacity,transform,background-color,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
+						"col-start-1 row-start-1 hidden size-7 items-center justify-center rounded-full transition-[opacity,scale,background-color,color] duration-150 ease-out",
 						"[@media(hover:hover)_and_(pointer:fine)]:inline-flex",
 						"pointer-events-none opacity-0 scale-95",
 						"group-focus-visible/seek:inline-flex group-focus-visible/seek:opacity-100 group-focus-visible/seek:scale-100 group-focus-visible/seek:ring-2 group-focus-visible/seek:ring-primary/50",

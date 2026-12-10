@@ -15,6 +15,7 @@ import {
 import type { WorkspaceCardTarget } from "@/workspace/workspace-controller";
 import type { Id } from "../../convex/_generated/dataModel";
 import {
+	resolvingReadingSeedFromSentence,
 	STORED_DEAL_WAIT_MS,
 	scheduleSegmentSelection,
 	segmentKey,
@@ -486,5 +487,126 @@ describe("scheduleSegmentSelection", () => {
 
 		expect(recorded).toEqual(["req-inspect"]);
 		registry.dispose();
+	});
+
+	test("threads Frame-0 initialSeed onto a single resolving front card (Decision A2)", async () => {
+		const registry = AtomRegistry.make();
+		const presented: Array<readonly WorkspaceCardTarget[]> = [];
+		const sentence = {
+			segments: [
+				{
+					index: 0,
+					kind: "ResolvableText" as const,
+					text: "die",
+					encountered: false,
+					attestationId: "att-1" as Id<"attestations">,
+				},
+				{
+					index: 1,
+					kind: "Whitespace" as const,
+					text: " ",
+					encountered: false,
+				},
+				{
+					index: 2,
+					kind: "ResolvableText" as const,
+					text: "Frau",
+					encountered: false,
+					attestationId: "att-1" as Id<"attestations">,
+				},
+			],
+		};
+
+		const outcome = await runCommandEffect(
+			scheduleSegmentSelection(
+				registry,
+				{
+					visitorId: "visitor-1",
+					sentenceId,
+					clickedSegmentIndex: 2,
+					anchorElement: { id: "anchor-2" },
+					seedContext: {
+						sentence,
+						language: "de",
+						scrollId: "scroll-1",
+						scrollTitle: "Kapitel 1",
+					},
+				},
+				{
+					selectSegment: async () => ({
+						...resolvingFor("session-seeded"),
+						unitRoute: "Unresolved" as const,
+						unitSegments: [0, 2],
+					}),
+					prefetchNotes: async () => {},
+					presentCards: (cards) => {
+						presented.push(cards);
+					},
+					createRequestId: () => "req-seeded",
+					inspect: false,
+				},
+			),
+		);
+
+		expect(AsyncResult.isSuccess(outcome)).toBe(true);
+		expect(presented).toHaveLength(1);
+		expect(presented[0]).toHaveLength(1);
+		expect(presented[0]?.[0]).toEqual({
+			key: "session-seeded:Reading",
+			target: {
+				kind: "ResolutionStep",
+				requestId: "session-seeded",
+				stepKind: "Reading",
+			},
+			presentationContext: {
+				initialSeed: {
+					segments: [
+						{ kind: "ResolvableText", text: "die" },
+						{ kind: "Whitespace", text: " " },
+						{ kind: "ResolvableText", text: "Frau" },
+					],
+					memberSegmentIndices: [0, 2],
+					clickedSegmentIndex: 2,
+					language: "de",
+					scrollId: "scroll-1",
+					scrollTitle: "Kapitel 1",
+				},
+			},
+		});
+		registry.dispose();
+	});
+
+	test("resolvingReadingSeedFromSentence falls back to the clicked index when ungrouped", () => {
+		const seed = resolvingReadingSeedFromSentence(
+			{
+				sentence: {
+					segments: [
+						{
+							index: 0,
+							kind: "ResolvableText",
+							text: "gehen",
+							encountered: false,
+						},
+						{
+							index: 1,
+							kind: "Punctuation",
+							text: ".",
+							encountered: false,
+						},
+					],
+				},
+				language: "de",
+			},
+			0,
+		);
+		expect(seed).toEqual({
+			segments: [
+				{ kind: "ResolvableText", text: "gehen" },
+				{ kind: "Punctuation", text: "." },
+			],
+			memberSegmentIndices: [0],
+			clickedSegmentIndex: 0,
+			language: "de",
+		});
 	});
 });

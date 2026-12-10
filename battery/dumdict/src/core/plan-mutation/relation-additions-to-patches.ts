@@ -7,6 +7,7 @@ import type {
 	StoreRevision,
 } from "../../domain-types";
 import type { PlannedRelationAddition } from "../plan-relation-maintenance";
+import type { ReadingTargetRelation } from "../relation-targets.js";
 
 type ReadingPatch<L extends Dumling.Language> = Extract<
 	PlannedChangeOp<L>,
@@ -27,7 +28,11 @@ export function relationAdditionsToPatches<L extends Dumling.Language>(
 	>();
 	const readingBuckets = new Map<
 		string,
-		{ reading: Dumling.Reading<L>; targets: Dumling.Reading<L>[] }
+		{
+			reading: Dumling.Reading<L>;
+			relation: ReadingTargetRelation;
+			targets: Dumling.Reading<L>[];
+		}
 	>();
 	for (const addition of additions) {
 		const key = `${readingIdentityKey(addition.reading)}\0${addition.relation}`;
@@ -37,6 +42,7 @@ export function relationAdditionsToPatches<L extends Dumling.Language>(
 			else
 				readingBuckets.set(key, {
 					reading: addition.reading,
+					relation: addition.relation,
 					targets: [addition.targetReading],
 				});
 		} else {
@@ -62,11 +68,11 @@ export function relationAdditionsToPatches<L extends Dumling.Language>(
 				}),
 		),
 		...[...readingBuckets.values()].map(
-			({ reading, targets }): ReadingPatch<L> =>
+			({ reading, relation, targets }): ReadingPatch<L> =>
 				patch(reading, revision, {
 					kind: "Contribute",
 					aspect: "semanticRelations",
-					relation: "synonym",
+					relation,
 					targetKind: "reading",
 					value: targets,
 				}),

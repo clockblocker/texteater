@@ -50,6 +50,7 @@ export function useLift<S>({
 	capture,
 	destinationAt$,
 	afterLooseLift,
+	markInstantCoverExit,
 }: {
 	root: RefObject<HTMLElement | null>;
 	workspace: CompassWorkspace<S>;
@@ -71,10 +72,12 @@ export function useLift<S>({
 	) => Destination | null;
 	/** A fresh Card's Lift is finished: the move that started it is read. */
 	afterLooseLift: (event: ReactPointerEvent<HTMLElement>) => void;
+	/** Marks a Cover for synchronous 0ms removal before lifting into the hand. */
+	markInstantCoverExit?: (paneId: string, sheetId: string) => void;
 }) {
 	const { OPEN_SCALE } = useDeckMotion();
 	const { current, dispatch } = workspace;
-	const { dragRef, settlingRef } = gesture;
+	const { dragRef } = gesture;
 	/** A fresh Card's Lift, finished once the Card has rendered and has a handle. */
 	const queueLift = useRef<{
 		card: Presentation<S>;
@@ -82,6 +85,17 @@ export function useLift<S>({
 		box: Box;
 		paneId: string;
 		event: ReactPointerEvent<HTMLElement>;
+	} | null>(null);
+	/** A Cover's Lift, finished once its restored Deck/loose Card registers a handle. */
+	const queueSheetLift = useRef<{
+		card: Presentation<S>;
+		lift: Lift;
+		box: Box;
+		paneId: string;
+		deckSheet: string | null;
+		home: HeldHome;
+		firstDestination: (d: Drag<S>) => Destination | null;
+		moveEvent?: ReactPointerEvent<HTMLElement>;
 	} | null>(null);
 
 	/** The box a Note is held in when it was lifted out of a Sheet or from nowhere. */
@@ -167,13 +181,15 @@ export function useLift<S>({
 		bar: HTMLElement | null,
 		firstDestination: (d: Drag<S>) => Destination | null = (d) =>
 			destinationAt$(lift.x, lift.y, d, performance.now()),
+		moveEvent?: ReactPointerEvent<HTMLElement>,
 	) {
-		if (dragRef.current || settlingRef.current) return;
+		if (dragRef.current) return;
 		const card = sheet.presentation;
 		if (!card) return;
 		gesture.endReturn();
 		const before = current().layout;
 		const holder = deckHolding(before, card.id);
+		if (!sheet.ground) markInstantCoverExit?.(sheet.paneId, sheet.sheetId);
 		const next = dispatch({ type: "LiftSheet", sheetId: sheet.sheetId });
 		if (!next.held) return;
 		/* the Deck it lands on is one taller than what it shows now */
@@ -185,14 +201,33 @@ export function useLift<S>({
 					deckColumnOf(holder.paneId)?.height,
 				)
 			: LOOSE_CARD_REM * rem;
-		if (sheet.ground) emergeFrom(card, bar);
+		const box = handBox(lift, sheet.paneId, height);
+		const deckSheet = holder?.sheetId ?? null;
+		const home = heldHome(next) ?? "close";
+		if (!sheet.ground) {
+			/* Decoupled Covers exit synchronously (`0ms`); wait one commit for
+			   the restored Deck Card or loose Card to register its live handle. */
+			gesture.setLoose({ card, box });
+			queueSheetLift.current = {
+				card,
+				lift,
+				box,
+				paneId: sheet.paneId,
+				deckSheet,
+				home,
+				firstDestination,
+				moveEvent,
+			};
+			return;
+		}
+		emergeFrom(card, bar);
 		startLift(
 			card,
 			lift,
-			handBox(lift, sheet.paneId, height),
+			box,
 			sheet.paneId,
-			holder?.sheetId ?? null,
-			heldHome(next) ?? "close",
+			deckSheet,
+			home,
 			firstDestination,
 		);
 	}
@@ -205,7 +240,7 @@ export function useLift<S>({
 		firstDestination: (d: Drag<S>) => Destination | null = (d) =>
 			destinationAt$(lift.x, lift.y, d, performance.now()),
 	) {
-		if (dragRef.current || settlingRef.current) return;
+		if (dragRef.current) return;
 		const pane = findPane(current().layout, sheet.paneId);
 		const card = sheet.presentation;
 		if (!pane || !card || pane.covers.length || pane.line.length < 2)
@@ -229,7 +264,8 @@ export function useLift<S>({
 		pending: PendingLift<S>,
 		event: ReactPointerEvent<HTMLElement>,
 	) {
-		if (dragRef.current || settlingRef.current) return;
+		if (dragRef.current) return;
+		gesture.endReturn();
 		const card = dispatch({
 			type: "LiftFresh",
 			paneId: pending.paneId,
@@ -249,6 +285,26 @@ export function useLift<S>({
 	}
 	/* an effect, not a layout effect: the Card registers its handle in one */
 	useEffect(() => {
+		const queuedSheet = queueSheetLift.current;
+		if (queuedSheet && gesture.loose?.card.id === queuedSheet.card.id) {
+			queueSheetLift.current = null;
+			startLift(
+				queuedSheet.card,
+				queuedSheet.lift,
+				queuedSheet.box,
+				queuedSheet.paneId,
+				queuedSheet.deckSheet,
+				queuedSheet.home,
+				queuedSheet.firstDestination,
+			);
+			if (!dragRef.current) {
+				gesture.setLoose(null);
+				return;
+			}
+			if (queuedSheet.deckSheet !== null) gesture.setLoose(null);
+			if (queuedSheet.moveEvent) afterLooseLift(queuedSheet.moveEvent);
+			return;
+		}
 		const queued = queueLift.current;
 		if (!queued || gesture.loose?.card.id !== queued.card.id) return;
 		queueLift.current = null;
@@ -267,8 +323,34 @@ export function useLift<S>({
 					performance.now(),
 				),
 		);
+		if (!dragRef.current) {
+			gesture.setLoose(null);
+			return;
+		}
 		afterLooseLift(queued.event);
 	});
 
-	return { liftSheet, liftGround, liftLoose };
+	function cancelPendingLift(pointerId?: number) {
+		const queuedSheet = queueSheetLift.current;
+		if (
+			queuedSheet &&
+			(pointerId === undefined ||
+				queuedSheet.lift.pointerId === pointerId)
+		) {
+			queueSheetLift.current = null;
+			gesture.setLoose(null);
+			if (current().held) dispatch({ type: "CancelGesture" });
+		}
+		const queued = queueLift.current;
+		if (
+			queued &&
+			(pointerId === undefined || queued.lift.pointerId === pointerId)
+		) {
+			queueLift.current = null;
+			gesture.setLoose(null);
+			if (current().held) dispatch({ type: "CancelGesture" });
+		}
+	}
+
+	return { liftSheet, liftGround, liftLoose, cancelPendingLift };
 }

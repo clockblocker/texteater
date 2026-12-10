@@ -56,6 +56,7 @@ import {
 } from "@/views/youtube-player-dock";
 import { paneChapterMenuAtom } from "@/workspace/compass/pane-header-meta";
 import {
+	useDealtSelection,
 	useGroundPlace,
 	useWorkspaceInteraction,
 } from "@/workspace/workspace-controller";
@@ -106,6 +107,7 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 		if (open) youtubeControllerRef.current?.pauseForWordLookup();
 	}, []);
 	const sentenceElementsRef = useRef(new Map<string, HTMLParagraphElement>());
+	const dealtSelection = useDealtSelection();
 	const selection = useSegmentSelection(visitorId);
 	const setChapterMenu = useAtomSet(paneChapterMenuAtom);
 	const segmentText = usePendingAction(api.orchestration.submitText);
@@ -202,6 +204,12 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 			sentence.sentenceId,
 			clickedSegmentIndex,
 			anchorElement,
+			{
+				sentence,
+				scrollId: target.scrollId,
+				scrollTitle: target.title,
+				language: scrollDetail?.language,
+			},
 		);
 	}
 
@@ -344,8 +352,7 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 								siblingParts={scrollDetail.siblingParts}
 								activeSentenceId={activePlaybackSentenceId}
 								deckOpen={
-									selection.selectedSegmentKey !== null ||
-									place.covered
+									dealtSelection !== null || place.covered
 								}
 								playbackHeld={
 									selection.selectedSegmentKey !== null ||
@@ -485,7 +492,7 @@ export function ScrollPresentation({
 		<div
 			ref={readerRef}
 			data-slot="text-reader"
-			className="@container w-full min-h-full flex-auto bg-paper text-ink [overflow-anchor:none] motion-reduce:[&_*]:transition-none"
+			className="@container w-full min-h-full flex-auto bg-paper text-ink [overflow-anchor:none]"
 		>
 			{companionMedia ? (
 				<div className={MEDIA_READER_LAYOUT_CLASS}>

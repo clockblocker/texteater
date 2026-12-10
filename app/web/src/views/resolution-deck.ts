@@ -8,6 +8,7 @@ import type { WorkspaceCardTarget } from "../workspace/workspace-controller";
 import type {
 	ReadingNotePresentationContext,
 	ResolutionStepKind,
+	ResolvingReadingSeed,
 	UnitRoute,
 	WorkspaceTarget,
 } from "../workspace/workspace-subject";
@@ -31,13 +32,11 @@ type CanonicalResolution = Extract<
  * keeps this one order, and deals only the Cards whose step says something
  * about how the click led to the Reading (shared/click-story.ts).
  *
- * The Deck a running Resolution keeps up to date. Its Cards are only ever
- * added, each under the key it keeps, and once dealt a Card is never taken
- * back: the Reading step from the click, the Attestation step as soon as
- * the unit or Grammar shows it says something, then the stored Notes under
- * the same keys at commit, with the Lemma and Surface joining them when
- * they say something. A failed Session keeps its steps; the Reading step
- * shows the failure.
+ * A running Resolution keeps a calm single Reading step Card until it
+ * reaches `Terminal / Complete`, then reconciles the front Reading Note and
+ * all canonical Tail Cards (`Lemma?`, `Surface?`, `Attestation?`) in one
+ * atomic batch after prefetch settles (Decision A2). A failed Session stays
+ * on the single Reading step Card, which shows the failure.
  */
 export function resolutionDeckCards(
 	note: ResolutionNote,
@@ -46,18 +45,12 @@ export function resolutionDeckCards(
 	if (lifecycle.state === "Terminal" && lifecycle.outcome === "Complete") {
 		return completedCards(note, lifecycle);
 	}
-	return stepCards(
-		note.target.requestId,
-		knownUnitRoute(note),
-		attestationKnownToSay(note),
-	);
+	return [readingStep(note.target.requestId, knownUnitRoute(note))];
 }
 
 /**
- * Whether what the Session knows so far makes its Attestation say
- * something: its stored unit, or the members jev judged (#1329), then
- * those Grammar read, with the same orthographies. Every later
- * stage asks this too, so a step dealt early is still dealt at commit.
+ * Fallback Attestation check used only when a completed Session has no
+ * canonical occurrence record (`!completion.canonical`).
  */
 function attestationKnownToSay(note: ResolutionNote): boolean {
 	const members = note.grammar?.members ?? note.judged?.members;
@@ -80,41 +73,22 @@ function resolutionDeckCardKey(
 	return `${requestId}:${role}`;
 }
 
-/**
- * The steps a running Resolution deals: the Reading, laid out by the unit's
- * route, and the Attestation once it says something, quoting the clicked
- * sentence as soon as the Session's first result arrives.
- */
-function stepCards(
-	requestId: string,
-	unitRoute: UnitRoute | undefined,
-	attestation: boolean,
-): readonly WorkspaceCardTarget[] {
-	return [
-		readingStep(requestId, unitRoute),
-		...(attestation
-			? [
-					{
-						key: resolutionDeckCardKey(requestId, "Attestation"),
-						target: {
-							kind: "ResolutionStep" as const,
-							requestId,
-							stepKind: "Attestation" as const,
-						},
-					},
-				]
-			: []),
-	];
-}
-
 function readingStep(
 	requestId: string,
 	unitRoute: UnitRoute | undefined,
+	initialSeed?: ResolvingReadingSeed,
 ): WorkspaceCardTarget {
+	const presentationContext =
+		unitRoute || initialSeed
+			? {
+					...(unitRoute ? { unitRoute } : {}),
+					...(initialSeed ? { initialSeed } : {}),
+				}
+			: undefined;
 	return {
 		key: resolutionDeckCardKey(requestId, "Reading"),
 		target: { kind: "ResolutionStep", requestId, stepKind: "Reading" },
-		...(unitRoute ? { presentationContext: { unitRoute } } : {}),
+		...(presentationContext ? { presentationContext } : {}),
 	};
 }
 
@@ -124,10 +98,10 @@ function completedCards(
 ): readonly WorkspaceCardTarget[] {
 	const requestId = note.target.requestId;
 	const { canonical } = completion;
-	const attestationDealt = attestationKnownToSay(note);
 	if (!canonical) {
 		// Without the whole occurrence, only its Reading and Attestation are
 		// known.
+		const attestationDealt = attestationKnownToSay(note);
 		return [
 			canonicalCard(
 				requestId,
@@ -159,13 +133,7 @@ function completedCards(
 	}
 	return canonicalResolutionDeckCards(
 		requestId,
-		{
-			...canonical,
-			steps: {
-				...canonical.steps,
-				attestation: canonical.steps.attestation || attestationDealt,
-			},
-		},
+		canonical,
 		note.route.clickedSegmentIndex,
 		{ resolutionRequestId: requestId },
 	);
@@ -235,13 +203,14 @@ function canonicalResolutionDeckCards(
 
 /**
  * The Deck a Segment Selection deals: a stored route's canonical Cards, or
- * the steps of the Session it started or joined: the Reading, and the
- * Attestation when the clicked unit is more than the clicked word.
+ * the single front Reading step Card of the Session it started or joined,
+ * seeded from the clicked Sentence so Frame 0 renders real words and quote.
  */
 export function segmentSelectionDeckCards(
 	requestId: string,
 	result: SegmentSelectionResult,
 	clickedSegmentIndex: number,
+	initialSeed?: ResolvingReadingSeed,
 ): readonly WorkspaceCardTarget[] {
 	if (result.kind === "Available")
 		return canonicalResolutionDeckCards(
@@ -251,11 +220,7 @@ export function segmentSelectionDeckCards(
 		);
 	const unitRoute =
 		result.unitRoute === "Unresolved" ? undefined : result.unitRoute;
-	return stepCards(
-		result.requestId,
-		unitRoute,
-		unitSaysSomething(result.unitSegments),
-	);
+	return [readingStep(result.requestId, unitRoute, initialSeed)];
 }
 
 function canonicalCard(

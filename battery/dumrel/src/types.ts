@@ -11,18 +11,23 @@ import type {
 } from "./generated/types.js";
 
 export type {
+	Attitude,
 	ConjugationClass,
 	DimensionId,
 	DirectSemanticRelation,
 	DutchValencyComplement,
 	GermanValencyComplement,
 	GovernedCase,
+	KeigoLevel,
+	LexicalStratum,
 	LinkTarget,
 	LocutionType,
 	ParadigmChange,
 	ParadigmProvenance,
+	PendingCoreFeaturesFilter,
 	PendingSemanticRelation,
 	PluralPattern,
+	Register,
 	SemanticRelation,
 	Source,
 	Translation,
@@ -32,8 +37,18 @@ export type {
 	UnitShadow,
 	ValencyComplement,
 	ValencyPattern,
+	Variety,
 } from "./generated/types.js";
 export type { LanguageGovernedCase } from "./languages/registry.js";
+export type {
+	GovernmentFacet,
+	GovernmentFacetEdge,
+	GovernmentFacetEntry,
+	GovernmentFacetGroup,
+	GovernmentFacetKind,
+	GovernmentLemmaGroup,
+	GovernmentProjectionResult,
+} from "./project-government.js";
 
 import type { LanguageGovernedCase } from "./languages/registry.js";
 
@@ -92,7 +107,9 @@ type SourceTargets<R extends Dumling.Reading, Target> = Target extends {
 	targetKind: "reading";
 }
 	? RelatedReading<R>[]
-	: RelatedLemma<R>[];
+	: Target extends { targetKind: "mixed" }
+		? (RelatedLemma<R> | RelatedReading<R>)[]
+		: RelatedLemma<R>[];
 
 /** An endonym names a PROPN Lemma: `Pressburg` stores `Bratislava`. */
 type EndonymTargets<R extends Dumling.Reading> =

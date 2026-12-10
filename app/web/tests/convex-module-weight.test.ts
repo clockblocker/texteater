@@ -15,9 +15,11 @@ import { build } from "esbuild";
  * - Bytes from the Dum packages are budgeted separately from the rest and stay
  *   O(1) with respect to authored inventories.
  */
-// Budgeted for 4 language packs (de, en, he, nl) in Dum validation + pure runtime helpers (no inventories).
-const MAX_DUM_PACKAGE_BYTES = 800 * 1024;
-const MAX_OTHER_BYTES = 640 * 1024;
+// Budgeted for 4 language packs (de, en, he, nl) in Dum validation + pure runtime helpers
+// (no inventories; ADR 0059 added converse/causativeOf/passiveOf, mixed targets, pragmatics,
+// composite government projection, split reading removal, and script-aware shadow matching).
+const MAX_DUM_PACKAGE_BYTES = 880 * 1024;
+const MAX_OTHER_BYTES = 680 * 1024;
 const FORBIDDEN_INPUTS = [
 	/node_modules\/effect\//,
 	/node_modules\/promptsmith\//,

@@ -249,6 +249,10 @@ test("reader and source quotations retain gender with selection, but not for an 
 			/data-slot="reader-segment"[^>]*\[--link:var\(--gender-feminine\)\]/g,
 		),
 	).toHaveLength(2);
+	expect(quote).toContain("underline");
+	expect(quote).toContain("decoration-current");
+	expect(quote).not.toContain("bg-[color-mix");
+	expect(quote).not.toContain("px-[0.26em]");
 });
 
 test("source quote rule receives only the occurrence members' gender tone", () => {

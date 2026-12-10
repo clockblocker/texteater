@@ -1,18 +1,29 @@
 import type { Box, Presentation } from "compass";
-import { animate } from "motion/react";
-import { useRef, useState } from "react";
+import {
+	type AnimationPlaybackControls,
+	animate,
+	type MotionValue,
+} from "motion/react";
+import { useEffect, useRef, useState } from "react";
+import { boundedReturnVelocity } from "@/workspace/motion/motion-spec";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
 import type { Destination, Drag, NoteHandle } from "./gesture";
 
+type SnapBackOptions = {
+	readonly waitMorph?: boolean;
+	readonly followers?: readonly NoteHandle[];
+	readonly velocity?: { readonly vx: number; readonly vy: number };
+};
+
 /**
- * The gesture in progress and how it winds down: the Card in hand, where
- * letting go would send it, and the settling a release starts. Each piece
- * is state, to render, and where handlers must see a change before the
- * next render, a ref.
+ * The gesture in progress and its interruptible settle lifecycle: the Card in
+ * hand, its previewed destination, and active return/exit animations. Every
+ * settle is generation-tagged and immediately interruptible on a fresh grab so
+ * input is never locked out.
  */
 export function useGestureState<S>() {
-	const { SPRING, SETTLE_TIMEOUT_MS } = useDeckMotion();
+	const { SPRING, DRAG_SPRING, SETTLE_TIMEOUT_MS } = useDeckMotion();
 	const reduce = useDeckReducedMotion();
 	const [drag, setDrag] = useState<Drag<S> | null>(null);
 	const dragRef = useRef<Drag<S> | null>(null);
@@ -26,21 +37,23 @@ export function useGestureState<S>() {
 	destinationRef.current = destination;
 	/** A swiped Deck a release now would sweep. */
 	const [pastCommit, setPastCommit] = useState(false);
-	/**
-	 * The gesture is over and the Note is on its way home. It stops being
-	 * boxed at the hand from this frame: the release is where it learns
-	 * its slot, not the teardown, so the box morphs to the slot while the
-	 * drag offset unwinds on its own spring and the two read as one move.
-	 * The Deck closes over it at once: it travels home under the Cards
-	 * that overlap it, so nothing happens on arrival.
-	 */
+	/** The gesture is over and the Note is on its way back to its slot. */
 	const [returning, setReturning] = useState(false);
-	/** `returning`, read by handlers: a returning Card can be taken back. */
 	const returningRef = useRef(false);
-	/** A release is settling; nothing new is picked up until it has. */
-	const settlingRef = useRef(false);
-	/** The return's own animations, so a fresh grab can take the Card back. */
-	const returnRun = useRef<{ stop: () => void }[]>([]);
+	/** Active return spring controls (lead + followers), stopped cleanly on re-grab. */
+	const returnRun = useRef<AnimationPlaybackControls[]>([]);
+	const settleGenRef = useRef(0);
+	const settleTimerRef = useRef<number | undefined>(undefined);
+	const pendingCommitRef = useRef<(() => void) | null>(null);
+
+	function clearSettleTimer() {
+		if (settleTimerRef.current !== undefined) {
+			window.clearTimeout(settleTimerRef.current);
+			settleTimerRef.current = undefined;
+		}
+	}
+
+	useEffect(() => () => clearSettleTimer(), []);
 
 	/** The gesture's state is gone: nothing in hand, nothing previewed. */
 	function tearDown() {
@@ -52,18 +65,25 @@ export function useGestureState<S>() {
 
 	/**
 	 * Wait for a release's animations, at most `SETTLE_TIMEOUT_MS`, then
-	 * commit what it decided and tear the gesture down.
+	 * commit what it decided and tear the gesture down. Stale settles from an
+	 * earlier generation are ignored cleanly.
 	 */
 	function settle(run: () => Promise<unknown>, then: () => void) {
-		settlingRef.current = true;
-		const timeout = new Promise((resolve) =>
-			window.setTimeout(resolve, SETTLE_TIMEOUT_MS),
-		);
+		const gen = ++settleGenRef.current;
+		clearSettleTimer();
+		pendingCommitRef.current = then;
+		const timeout = new Promise<void>((resolve) => {
+			settleTimerRef.current = window.setTimeout(
+				resolve,
+				SETTLE_TIMEOUT_MS,
+			);
+		});
 		void Promise.race([run(), timeout]).then(() => {
-			settlingRef.current = false;
-			then();
-			/* a Card picked up again while it was settling is in hand now,
-			   and tearing the drag down under it would drop it */
+			if (settleGenRef.current !== gen) return;
+			clearSettleTimer();
+			const commit = pendingCommitRef.current;
+			pendingCommitRef.current = null;
+			commit?.();
 			if (dragRef.current) return;
 			returnRun.current = [];
 			returningRef.current = false;
@@ -71,16 +91,23 @@ export function useGestureState<S>() {
 			tearDown();
 		});
 	}
+
 	/**
-	 * The Card goes back to the slot it was picked up from, and the Deck
-	 * closes over it at the release rather than on arrival: the frame it
-	 * gets its resting z back is then no event at all.
+	 * Returns `h` (and any swiped `followers`) to `(0, 0)` on the critically
+	 * damped `DRAG_SPRING` with sign-aware, bounded velocity handoff and zero
+	 * overshoot.
 	 */
-	function snapBack(h: NoteHandle, waitMorph = false) {
+	function snapBack(
+		h: NoteHandle,
+		{ waitMorph = false, followers = [], velocity }: SnapBackOptions = {},
+	) {
 		returningRef.current = true;
 		setReturning(true);
 		if (reduce) {
-			for (const value of [h.x, h.y, h.rotate]) value.jump(0);
+			for (const target of [h, ...followers]) {
+				for (const value of [target.x, target.y, target.rotate])
+					value.jump(0);
+			}
 			settle(
 				() => Promise.resolve(),
 				() => {},
@@ -89,11 +116,27 @@ export function useGestureState<S>() {
 		}
 		settle(
 			() => {
-				const run = [
-					animate(h.x, 0, SPRING),
-					animate(h.y, 0, SPRING),
-					animate(h.rotate, 0, SPRING),
-				];
+				const run: AnimationPlaybackControls[] = [];
+				const animateAxis = (
+					value: MotionValue<number>,
+					rawVelocityPxS: number,
+				) => {
+					const v = boundedReturnVelocity(
+						value.get(),
+						rawVelocityPxS,
+						DRAG_SPRING.stiffness,
+					);
+					const spec = v !== 0 ? { ...SPRING, velocity: v } : SPRING;
+					run.push(animate(value, 0, spec));
+				};
+				h.rotate.jump(0);
+				animateAxis(h.x, velocity ? velocity.vx : h.x.getVelocity());
+				animateAxis(h.y, velocity ? velocity.vy : h.y.getVelocity());
+				for (const other of followers) {
+					other.rotate.jump(0);
+					animateAxis(other.x, other.x.getVelocity());
+					animateAxis(other.y, other.y.getVelocity());
+				}
 				returnRun.current = run;
 				if (!waitMorph || !h.settled) return Promise.all(run);
 				const morph = new Promise<void>((resolve) => {
@@ -119,8 +162,6 @@ export function useGestureState<S>() {
 		pastCommit,
 		setPastCommit,
 		returning,
-		returningRef,
-		settlingRef,
 		tearDown,
 		/** A gesture is in hand under this pointer from now on. */
 		begin(d: Drag<S>, at: Destination | null) {
@@ -129,15 +170,21 @@ export function useGestureState<S>() {
 			setDestination(at);
 		},
 		/**
-		 * Forget a return in flight. A Card picked up again mid-return is
-		 * under the pointer from that frame on, and nothing that was taking
-		 * it home may still be writing.
+		 * Interrupts any active settle cleanly: stops all in-flight return
+		 * springs so a re-grab takes over from live coordinates, or flushes a
+		 * pending exit commit so nothing is left orphaned.
 		 */
 		endReturn() {
+			settleGenRef.current += 1;
+			clearSettleTimer();
 			for (const run of returnRun.current) run.stop();
 			returnRun.current = [];
+			const wasReturning = returningRef.current;
 			returningRef.current = false;
 			setReturning(false);
+			const commit = pendingCommitRef.current;
+			pendingCommitRef.current = null;
+			if (!wasReturning) commit?.();
 		},
 		settle,
 		snapBack,

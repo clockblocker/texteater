@@ -105,7 +105,7 @@ function LanguageSegmentControl({
 				return (
 					<label
 						key={option}
-						className={`inline-flex h-7 cursor-pointer touch-manipulation items-center rounded-[6px] px-2.5 text-xs transition-[background-color,color,box-shadow] duration-150 select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-link/50 has-[:disabled]:opacity-50 ${
+						className={`inline-flex h-7 cursor-pointer touch-manipulation items-center rounded-[6px] px-2.5 text-xs transition-[background-color,color,box-shadow,scale] duration-150 ease-out select-none active:scale-[0.97] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-link/50 has-[:disabled]:opacity-50 ${
 							selected
 								? "bg-popover font-medium text-ink shadow-xs ring-1 ring-hairline"
 								: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
@@ -167,7 +167,7 @@ function FileImportPanel({
 				onDragOver={handleDragOver}
 				onDragLeave={() => setIsDropActive(false)}
 				onDrop={handleDrop}
-				className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-5 py-8 text-center transition-[background-color,border-color] duration-150 ${
+				className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-5 py-8 text-center transition-[background-color,border-color] duration-150 ease-out ${
 					isDropActive
 						? "border-primary/60 bg-surface-selected/40"
 						: "border-line/85 bg-paper/55"
@@ -284,7 +284,7 @@ export function AddTextDialogContent({
 									aria-selected={selected}
 									disabled={isSubmitting}
 									onClick={() => setInputMode(tab.value)}
-									className={`inline-flex h-7 cursor-pointer touch-manipulation items-center rounded-[6px] px-2.5 text-xs transition-[background-color,color,box-shadow] duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 disabled:opacity-50 ${
+									className={`inline-flex h-7 cursor-pointer touch-manipulation items-center rounded-[6px] px-2.5 text-xs transition-[background-color,color,box-shadow,scale] duration-150 ease-out select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 disabled:opacity-50 ${
 										selected
 											? "bg-popover font-medium text-ink shadow-xs ring-1 ring-hairline"
 											: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
@@ -325,7 +325,7 @@ export function AddTextDialogContent({
 													.exampleText,
 											)
 										}
-										className="shrink-0 cursor-pointer rounded-xs text-xs text-ink-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 disabled:opacity-50"
+										className="shrink-0 cursor-pointer rounded-xs text-xs text-ink-muted transition-colors duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 disabled:opacity-50 [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 									>
 										Use example
 									</button>

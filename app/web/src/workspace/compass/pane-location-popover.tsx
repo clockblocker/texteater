@@ -39,7 +39,7 @@ export function LocationPopoverBody({
 									onJumpToRung(crumb.rungIndex);
 									onClose();
 								}}
-								className={`flex min-h-9 w-full touch-manipulation select-none items-start gap-2 rounded-lg px-2.5 py-1.5 text-start text-[0.8125rem] leading-[1.3] transition-[background-color,color,scale] duration-120 [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center ${
+								className={`flex min-h-9 w-full touch-manipulation select-none items-start gap-2 rounded-lg px-2.5 py-1.5 text-start text-[0.8125rem] leading-[1.3] transition-[background-color,color,scale] duration-150 ease-out [@media(pointer:coarse)]:min-h-11 [@media(pointer:coarse)]:items-center ${
 									isCurrent
 										? "bg-raised/75 font-[550] text-ink"
 										: "cursor-pointer text-ink-muted active:scale-[0.98] active:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
@@ -84,7 +84,7 @@ export function LocationPopoverBody({
 										chapterMenu.onSelectPart(part);
 										onClose();
 									}}
-									className={`flex min-h-9 w-full touch-manipulation select-none items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-[0.8125rem] leading-[1.3] tabular-nums transition-[background-color,color,scale] duration-120 [@media(pointer:coarse)]:min-h-11 ${
+									className={`flex min-h-9 w-full touch-manipulation select-none items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-start text-[0.8125rem] leading-[1.3] tabular-nums transition-[background-color,color,scale] duration-150 ease-out [@media(pointer:coarse)]:min-h-11 ${
 										active
 											? "bg-raised/75 font-[550] text-ink"
 											: "cursor-pointer text-ink-muted active:scale-[0.98] active:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"

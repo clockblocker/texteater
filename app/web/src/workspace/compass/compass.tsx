@@ -4,7 +4,6 @@ import {
 	coverPlacement,
 	DECK_TOP_REM,
 	deckColumnIn,
-	deckHolding,
 	findPane,
 	groundPlacement,
 	openIds,
@@ -17,10 +16,11 @@ import {
 	sheetZ,
 	Z,
 } from "compass";
-import { MotionConfig } from "motion/react";
+import { AnimatePresence, MotionConfig } from "motion/react";
 import {
 	type ReactNode,
 	type RefObject,
+	useCallback,
 	useLayoutEffect,
 	useMemo,
 	useRef,
@@ -32,10 +32,17 @@ import {
 } from "@/presentation/heading";
 import { VELOCITY_SAMPLE_MS } from "@/workspace/motion/motion-spec";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
-import { CoverScrim, renderDeckCards, renderDropZones } from "./compass-scrims";
+import {
+	CoverScrim,
+	DeckFadeLayer,
+	renderDeckCards,
+	renderDropZones,
+} from "./compass-scrims";
+import { buildCoverSheetProps } from "./compass-sheet-props";
 import type { DropReading } from "./destination";
 import { ReturnZone } from "./drop-zones";
 import {
+	type DeckLayerHandle,
 	type Fate,
 	fateOf,
 	inHandOf,
@@ -49,13 +56,7 @@ import {
 	PresentationView,
 	type SheetActions,
 } from "./presentation-view";
-import {
-	previewLayout,
-	type SheetView,
-	sheetsOf,
-	shownPanes,
-	topSheetOf,
-} from "./sheets";
+import { type SheetView, sheetsOf, shownPanes, topSheetOf } from "./sheets";
 import type { MenuItem, MenuItemView, SubjectRenderer } from "./subject";
 import type { CompassWorkspace } from "./use-compass-workspace";
 import { useDeckAnchors } from "./use-deck-anchors";
@@ -70,10 +71,9 @@ import { useWorkspaceCommands } from "./use-workspace-commands";
 /**
  * The Compass renderer: the battery's Pane algebra drawn as Panes with a
  * Ground beneath their Covers, the Decks their Sheets deal, and the Held
- * Card of a Lift (tf-demo ADR 0008). Every Presentation is one element in
- * every form (ADR 0006): the same `PresentationView` is a Card in a Deck,
- * the Held Card under the pointer, and the Sheet in a Pane; only its box
- * moves, and the Subject's parts read the form and adapt.
+ * Card of a Lift (tf-demo ADR 0008). Deck Cards keep one continuous element
+ * across rest, drag, and reorder, while modal Covers enter and exit as
+ * decoupled Rising Sheets over a calm intact Deck handoff (web ADR 0006).
  *
  * It is generic over the Subject. The application holds the workspace
  * (`useCompassWorkspace`) and says what a Subject is and looks like
@@ -134,34 +134,47 @@ function CompassRuntime<S>({
 		OPEN_SCALE,
 		COMMIT,
 		VELOCITY_STALE_MS,
-		THROW_PROJECTION_MS,
+		THROW_DECELERATION_RATE,
 		FLICK_SPEED,
 	} = useDeckMotion();
 	const tuning: ThrowTuning = {
 		sampleMs: VELOCITY_SAMPLE_MS,
 		staleMs: VELOCITY_STALE_MS,
-		projectionMs: THROW_PROJECTION_MS,
+		decelerationRate: THROW_DECELERATION_RATE,
 		flickSpeed: FLICK_SPEED,
 	};
-	const { label } = renderer;
 	const { layout, activePaneId } = workspace.state;
 	const root = useRef<HTMLDivElement>(null);
 	const handles = useRef(new Map<string, NoteHandle>());
+	const deckLayers = useRef(new Map<string, DeckLayerHandle>());
+	const instantExitSheetIdsRef = useRef(new Set<string>());
+	const instantRevealPanesRef = useRef(new Set<string>());
+	const registerDeckLayer = useCallback(
+		(deckId: string, handle: DeckLayerHandle | null) => {
+			if (handle) deckLayers.current.set(deckId, handle);
+			else deckLayers.current.delete(deckId);
+		},
+		[],
+	);
+	const markInstantCoverExit = useCallback(
+		(paneId: string, sheetId: string) => {
+			instantExitSheetIdsRef.current.add(sheetId);
+			instantRevealPanesRef.current.add(paneId);
+		},
+		[],
+	);
+	const markAnimatedCoverExit = useCallback((paneId: string) => {
+		instantRevealPanesRef.current.delete(paneId);
+	}, []);
 	const press = useRef<PagePress | null>(null);
 	const gesture = useGestureState<S>();
 	const { drag, destination, returning, pastCommit } = gesture;
 	const moves = useNoteMoves();
-	const displayLayout = useMemo(
-		() =>
-			moves.reduce && drag && !drag.lifted
-				? layout
-				: previewLayout(layout, drag ? drag.card : null, destination),
-		[layout, drag, destination, moves.reduce],
-	);
+	const shown = shownPanes(layout, activePaneId);
+	const paneKey = shown.map((pane) => pane.id).join(",");
 	const { paneBoxes, restBoxes, rem, direction, narrow } = usePaneBoxes(
 		root,
-		displayLayout,
-		activePaneId,
+		paneKey,
 	);
 	const fold = useGroundFold();
 	const anchors = useDeckAnchors({
@@ -172,7 +185,6 @@ function CompassRuntime<S>({
 		direction,
 		barRemOf: fold.barRemOf,
 	});
-	const shown = shownPanes(layout, activePaneId);
 	const open = useMemo(() => openIds(layout), [layout]);
 
 	function deckColumnOf(paneId: string): Box | null {
@@ -210,13 +222,18 @@ function CompassRuntime<S>({
 		};
 	}
 
+	const cancelDeckSwipeRef = useRef<() => void>(() => {});
 	const { cancelQuietSweep, sweepAway } = useSweepRunner<S>({
 		handles,
+		deckLayers,
 		moves,
-		direction,
 		metaFor: anchors.metaFor,
 		settle: gesture.settle,
 	});
+	const cancelActiveDeckMotion = useCallback(() => {
+		cancelDeckSwipeRef.current();
+		cancelQuietSweep();
+	}, [cancelQuietSweep]);
 
 	const commands = useWorkspaceCommands({
 		workspace,
@@ -226,8 +243,9 @@ function CompassRuntime<S>({
 			const column = deckColumnOf(paneId);
 			return frameBox && column ? frameBox.top + column.top : null;
 		},
+		expectedDeckCount: renderer.expectedDeckCount,
 		prepareDeal: anchors.prepareDeal,
-		cancelQuietSweep,
+		cancelQuietSweep: cancelActiveDeckMotion,
 		sweepAway,
 	});
 	const drags = useDrag({
@@ -237,6 +255,7 @@ function CompassRuntime<S>({
 		moves,
 		commands,
 		handles,
+		deckLayers,
 		sweeps,
 		direction,
 		paneBoxes,
@@ -245,7 +264,9 @@ function CompassRuntime<S>({
 		press,
 		linksDrag,
 		deckColumnOf,
+		markInstantCoverExit,
 	});
+	cancelDeckSwipeRef.current = drags.cancelDeckSwipe;
 	const keyboard = useKeyboardLift({
 		root,
 		gesture,
@@ -263,6 +284,19 @@ function CompassRuntime<S>({
 			cancelGestureRef.current = null;
 		};
 	});
+	function handleCoverBack(
+		paneId: string,
+		sheetId: string,
+		options?: { readonly instant?: boolean },
+	) {
+		if (options?.instant) markInstantCoverExit(paneId, sheetId);
+		else markAnimatedCoverExit(paneId);
+		commands.coverBack(paneId, sheetId);
+	}
+	function handleClearCovers(paneId: string) {
+		markAnimatedCoverExit(paneId);
+		commands.clearCovers(paneId);
+	}
 	const dismiss = useDismiss({
 		root,
 		workspace,
@@ -270,8 +304,8 @@ function CompassRuntime<S>({
 		dragging: () => gesture.dragRef.current !== null,
 		swallowClick: drags.swallowClick,
 		sweep: commands.sweep,
-		coverBack: commands.coverBack,
-		clearCovers: commands.clearCovers,
+		coverBack: handleCoverBack,
+		clearCovers: handleClearCovers,
 		cancelDrag: () => drags.cancelDrag(),
 	});
 
@@ -284,10 +318,16 @@ function CompassRuntime<S>({
 	const fate: Fate | null =
 		drag?.phase === "held" ? fateOf(drag, destination) : null;
 	const inert = inertActions<S>();
-	const register = (id: string, handle: NoteHandle | null) => {
-		if (handle) handles.current.set(id, handle);
-		else handles.current.delete(id);
-	};
+	const register = useCallback(
+		(id: string, handle: NoteHandle | null, expected?: NoteHandle) => {
+			if (handle) {
+				handles.current.set(id, handle);
+			} else if (!expected || handles.current.get(id) === expected) {
+				handles.current.delete(id);
+			}
+		},
+		[],
+	);
 	/** A Card's Segments and Links do nothing, but its Deck still keeps up with it. */
 	function cardActionsOf(presentationId: string): SheetActions<S> {
 		return {
@@ -325,16 +365,12 @@ function CompassRuntime<S>({
 		return root.current?.querySelector<HTMLElement>(selector) ?? null;
 	}
 
-	/**
-	 * The top Sheet's Deck: Cards in slots one Heading row apart. While a
-	 * ghost Cover hides the Deck, only the Card in hand is drawn, in the
-	 * place it has on the Deck it will show again.
-	 */
-	function renderDeck(sheet: SheetView<S>, heldOnly: boolean): ReactNode[] {
+	/** A Sheet's Deck: Cards in slots one Heading row apart (kept seated when covered). */
+	function renderDeck(sheet: SheetView<S>, covered: boolean): ReactNode[] {
 		return renderDeckCards({
 			sheet,
-			heldOnly,
 			openIds: open,
+			covered,
 			openScale: OPEN_SCALE,
 			direction,
 			drag,
@@ -346,6 +382,8 @@ function CompassRuntime<S>({
 			optionsFor: anchors.optionsFor,
 			enterMetaFor: anchors.enterMetaFor,
 			markCardEntered: anchors.markCardEntered,
+			tailRevealFor: anchors.tailRevealFor,
+			markTailRevealed: anchors.markTailRevealed,
 			register,
 			cardActionsOf,
 			onExpandCard: commands.expandCard,
@@ -354,200 +392,226 @@ function CompassRuntime<S>({
 		});
 	}
 
-	/** The drawn Rooted Pane from the display layout. */
-	const drawn = shown.flatMap((pane) => {
-		const at = findPane(displayLayout, pane.id);
-		return at ? [at] : [];
-	});
+	function renderSheetPresentation(
+		pane: PaneNode<S>,
+		sheet: SheetView<S>,
+		index: number,
+		sheetsCount: number,
+		anchor: string,
+		rendered: Set<string>,
+	): ReactNode {
+		const card = sheet.presentation;
+		if (!card) return null;
+		const isTop = index === sheetsCount - 1;
+		rendered.add(card.id);
+		const coverProps = buildCoverSheetProps({
+			paneId: pane.id,
+			sheet,
+			card,
+			isTop,
+			layout,
+			workspace,
+			label: renderer.label,
+			instantExitSheetIdsRef,
+			handleIn,
+			onCoverBack: handleCoverBack,
+			onClearCovers: handleClearCovers,
+			onDockCover,
+			onAnimatedCoverExit: markAnimatedCoverExit,
+			onLiftSheet: keyboard.liftSheet,
+		});
+		return (
+			<PresentationView
+				key={sheet.ground ? card.id : sheet.sheetId}
+				renderer={renderer}
+				card={card}
+				form="sheet"
+				place="open"
+				placement={placementStyle(
+					sheet.ground
+						? groundPlacement(fold.barRemOf(pane))
+						: coverPlacement(narrow),
+					anchor,
+				)}
+				z={sheetZ(index)}
+				held={false}
+				fate={null}
+				pastCommit={false}
+				paneId={pane.id}
+				sheetId={sheet.sheetId}
+				ground={sheet.ground}
+				covered={!isTop}
+				lit={isTop ? (sheet.deck?.selection ?? null) : null}
+				register={register}
+				{...coverProps}
+				actions={actionsOf(
+					pane.id,
+					sheet.sheetId,
+					card.id,
+					sheet.ground ? lineOf(pane) : null,
+				)}
+				onDown={
+					isTop
+						? (event) => drags.coverHeadingDown(event, sheet)
+						: ignore
+				}
+			/>
+		);
+	}
+
+	function renderPaneDeckLayer(
+		paneId: string,
+		sheet: SheetView<S>,
+		sheetIndex: number,
+		isTopDeck: boolean,
+		rendered: Set<string>,
+	): ReactNode {
+		const deck = sheet.deck;
+		if (!deck) return null;
+		const covered = !isTopDeck;
+		if (isTopDeck) {
+			for (const card of restingCards(layout, deck))
+				rendered.add(card.id);
+		}
+		return (
+			<DeckFadeLayer
+				key={`deck-layer-${deck.id}`}
+				deckId={deck.id}
+				covered={covered}
+				coveredZ={sheetZ(sheetIndex)}
+				enterMeta={anchors.deckEnterMetaFor(deck.id)}
+				onEntered={() => anchors.markDeckEntered(deck.id)}
+				shouldRevealInstantly={() =>
+					instantRevealPanesRef.current.has(paneId)
+				}
+				onCoverRevealHandled={() => {
+					instantRevealPanesRef.current.delete(paneId);
+				}}
+				registerDeckLayer={registerDeckLayer}
+			>
+				{renderDeck(sheet, covered)}
+			</DeckFadeLayer>
+		);
+	}
+
+	function renderPaneNotes(
+		pane: PaneNode<S>,
+		rendered: Set<string>,
+	): ReactNode[] {
+		const notes: ReactNode[] = [];
+		const anchor = paneAnchor(pane.id);
+		const sheets = sheetsOf(pane);
+		const top = topSheetOf(pane);
+		const hasCover = sheets.length > 1;
+		const paneCoverStyle = placementStyle(groundPlacement(0), anchor);
+		const groundSheet = sheets[0];
+		if (groundSheet) {
+			const groundNode = renderSheetPresentation(
+				pane,
+				groundSheet,
+				0,
+				sheets.length,
+				anchor,
+				rendered,
+			);
+			if (groundNode) notes.push(groundNode);
+			const groundDeck = renderPaneDeckLayer(
+				pane.id,
+				groundSheet,
+				0,
+				!hasCover,
+				rendered,
+			);
+			if (groundDeck) notes.push(groundDeck);
+		}
+		notes.push(
+			<CoverScrim
+				key={`cover-scrim-${pane.id}`}
+				paneId={pane.id}
+				placement={paneCoverStyle}
+				visible={hasCover}
+				interactive={hasCover && !showZones}
+			/>,
+		);
+		const coverNodes = sheets
+			.slice(1)
+			.map((sheet, offset) =>
+				renderSheetPresentation(
+					pane,
+					sheet,
+					offset + 1,
+					sheets.length,
+					anchor,
+					rendered,
+				),
+			);
+		notes.push(
+			<AnimatePresence key={`covers-${pane.id}`}>
+				{coverNodes}
+			</AnimatePresence>,
+		);
+		sheets.forEach((sheet, index) => {
+			if (index === 0) return;
+			const deckNode = renderPaneDeckLayer(
+				pane.id,
+				sheet,
+				index,
+				index === sheets.length - 1,
+				rendered,
+			);
+			if (deckNode) notes.push(deckNode);
+		});
+		const paneBox = paneBoxes[pane.id];
+		if (
+			showZones &&
+			paneBox &&
+			top.deck &&
+			drag?.deckSheet === top.sheetId
+		) {
+			notes.push(
+				<ReturnZone
+					key={`return-${top.sheetId}`}
+					box={returnBandIn(
+						paneBox,
+						renderer.columnRem(drag.card.subject),
+						rem,
+						OPEN_SCALE,
+						{
+							topRem: DECK_TOP_REM,
+							...anchors.optionsFor(
+								top.deck.id,
+								Math.max(
+									1,
+									restingCards(layout, top.deck).length,
+								),
+							),
+							narrow,
+						},
+					)}
+					active={destination?.kind === "return"}
+					shown={zonesShown}
+				/>,
+			);
+		}
+		return notes;
+	}
 
 	/**
-	 * Every Note, in whatever form it is in right now, with the box it
-	 * should occupy: each Pane's Ground and Covers, the top Sheet's Deck,
-	 * and a loose Card in hand. Read off the display layout, so a ghost is
-	 * drawn by the same path as the Sheet it previews, and the Deck under
-	 * a ghost Cover is hidden the way it would be. The Card in hand stays
-	 * in hand: a ghost of it is a second element of the same Subject.
+	 * Every Note in whatever form it holds right now:
+	 * 1. Ground (`z = sheetZ(0)`)
+	 * 2. Ground's `<DeckFadeLayer>` (intact Deck receding strictly below `<CoverScrim>`
+	 *    when covered and surfacing at `Z.deck` underneath any exiting Cover)
+	 * 3. `<CoverScrim>` (`z = sheetZ(1)` when open, `sheetZ(0)` when closing)
+	 * 4. `<AnimatePresence>` modal Covers keyed by `sheet.sheetId` (rising cleanly
+	 *    above `<CoverScrim>` and gliding out at `Z.deck + 10` on close)
+	 * 5. Cover Decks inside their own `<DeckFadeLayer>`s
+	 * 6. Any loose Card in hand (`Z.held`) and drop zones.
 	 */
-	// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: complexity baseline (#994): decompose to remove
 	function renderNotes(): ReactNode {
 		const notes: ReactNode[] = [];
 		const rendered = new Set<string>();
-		for (const pane of drawn) {
-			const anchor = paneAnchor(pane.id);
-			const sheets = sheetsOf(pane);
-			const top = topSheetOf(pane);
-			const real = findPane(layout, pane.id);
-			const realTop = real ? topSheetOf(real) : null;
-			const hasCover = sheets.length > 1;
-			const hasRealCover = (real?.covers.length ?? 0) > 0;
-			const paneCoverStyle = placementStyle(groundPlacement(0), anchor);
-			const pushCoverScrim = () => {
-				notes.push(
-					<CoverScrim
-						key={`cover-scrim-${pane.id}`}
-						paneId={pane.id}
-						placement={paneCoverStyle}
-						visible={hasCover}
-						interactive={hasRealCover && !showZones}
-					/>,
-				);
-			};
-			// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: complexity baseline (#994): decompose to remove
-			sheets.forEach((sheet, index) => {
-				const card = sheet.presentation;
-				if (card) {
-					const isTop = index === sheets.length - 1;
-					const ghost = sheet.preview;
-					if (!ghost) rendered.add(card.id);
-					/* a Cover's Heading is its bar: the ← and the handle ride
-					   the Note's own box rather than sitting beside it */
-					const grabs = isTop && !ghost;
-					const live = !ghost && isTop;
-					notes.push(
-						<PresentationView
-							key={
-								ghost
-									? `ghost-${pane.id}-${sheet.sheetId}`
-									: card.id
-							}
-							renderer={renderer}
-							card={card}
-							form="sheet"
-							place="open"
-							placement={placementStyle(
-								sheet.ground
-									? groundPlacement(fold.barRemOf(pane))
-									: coverPlacement(narrow),
-								anchor,
-							)}
-							z={sheetZ(index)}
-							held={false}
-							fate={null}
-							pastCommit={false}
-							paneId={pane.id}
-							sheetId={ghost ? null : sheet.sheetId}
-							ground={sheet.ground}
-							covered={!isTop}
-							preview={ghost}
-							lit={isTop ? (sheet.deck?.selection ?? null) : null}
-							register={ghost ? ignore : register}
-							back={
-								sheet.ground
-									? null
-									: {
-											label: deckHolding(layout, card.id)
-												? "Collapse back to card"
-												: "Close cover",
-											enabled: live,
-											onPress: () =>
-												commands.coverBack(
-													pane.id,
-													sheet.sheetId,
-												),
-										}
-							}
-							clear={
-								sheet.ground
-									? null
-									: {
-											label: "Close every Cover",
-											enabled: live,
-											onPress: () =>
-												commands.clearCovers(pane.id),
-										}
-							}
-							dock={
-								!sheet.ground && onDockCover
-									? {
-											label: "Dock to inspector",
-											enabled: live,
-											onPress: () =>
-												onDockCover(
-													pane.id,
-													sheet.sheetId,
-													card.subject,
-												),
-										}
-									: null
-							}
-							keys={
-								sheet.ground || !grabs
-									? []
-									: [
-											{
-												text: "Lift",
-												label: `Lift ${label(card.subject)}`,
-												enabled: true,
-												onPress: () => {
-													const heading = handleIn(
-														`[data-sheet-id="${sheet.sheetId}"] [data-heading]`,
-													);
-													if (heading)
-														keyboard.liftSheet(
-															sheet,
-															heading,
-														);
-												},
-											},
-										]
-							}
-							actions={
-								ghost
-									? inert
-									: actionsOf(
-											pane.id,
-											sheet.sheetId,
-											card.id,
-											sheet.ground ? lineOf(pane) : null,
-										)
-							}
-							onDown={
-								grabs
-									? (event) =>
-											drags.coverHeadingDown(event, sheet)
-									: ignore
-							}
-						/>,
-					);
-				}
-				if (index === 0) pushCoverScrim();
-			});
-			/* the Deck is the real top Sheet's; a ghost Cover hides it, and
-			   the Card in hand is the one thing still drawn from it. No
-			   full-pane dimming scrim beneath an inline Deck so the clicked
-			   sentence and companion media stay bright and unobstructed. */
-			const hidden = top.preview && !top.ground;
-			const deckCards =
-				realTop?.deck && !hidden
-					? restingCards(layout, realTop.deck)
-					: [];
-			if (!realTop?.deck) continue;
-			if (!hidden) for (const card of deckCards) rendered.add(card.id);
-			else if (drag) rendered.add(drag.card.id);
-			notes.push(...renderDeck(realTop, hidden));
-			const paneBox = paneBoxes[pane.id];
-			if (showZones && paneBox && drag?.deckSheet === realTop.sheetId)
-				notes.push(
-					<ReturnZone
-						key={`return-${realTop.sheetId}`}
-						box={returnBandIn(
-							paneBox,
-							renderer.columnRem(drag.card.subject),
-							rem,
-							OPEN_SCALE,
-							{
-								topRem: DECK_TOP_REM,
-								...anchors.optionsFor(
-									realTop.deck.id,
-									Math.max(1, deckCards.length),
-								),
-								narrow,
-							},
-						)}
-						active={destination?.kind === "return"}
-						shown={zonesShown}
-					/>,
-				);
+		for (const pane of shown) {
+			notes.push(...renderPaneNotes(pane, rendered));
 		}
 		/* a Card from nowhere, or a Sheet in hand whose Deck is hidden or
 		   gone: nothing above drew it, and the hand still holds it */
@@ -609,7 +673,7 @@ function CompassRuntime<S>({
 		keyboard,
 		handleIn,
 	};
-	const laidOut = drawn[0] ?? null;
+	const laidOut = shown[0] ?? null;
 	return (
 		<div
 			ref={root}
@@ -635,21 +699,17 @@ function CompassRuntime<S>({
 				fold.onScroll(event);
 			}}
 			onClickCapture={dismiss.pageClick}
-			className={`relative h-full min-h-0 overflow-clip ${drag && drag.phase !== "pressed" ? "cursor-grabbing" : ""}`}
+			className={`relative grid h-full min-h-0 grid-cols-1 grid-rows-1 overflow-clip ${drag && drag.phase !== "pressed" ? "cursor-grabbing" : ""}`}
 			onPointerMove={drags.frameMove}
 			onPointerUp={drags.frameUp}
 			onPointerCancel={drags.cancelDrag}
 		>
 			<HeadingDesignProvider value={{ linksDrag }}>
 				{laidOut ? renderPane(laidOut, paneScope) : null}
-				{/* every Note, in every form, placed over the Panes. No
-				    AnimatePresence: nothing here has an exit to play, and
-				    holding a swept Note for the frame it takes to find that
-				    out leaves the old deck standing over the new one. The
-				    layer draws no box, so the frame is every Note's
-				    containing block: a Note may anchor only to an element
-				    inside its containing block, and the Panes are in the
-				    frame. */}
+				{/* Every Note, in every form, placed over the Panes. The layer draws
+				    no box (`display: contents`) so `[data-deck-frame]` stays every
+				    Note's CSS Anchor Positioning containing block, while `<AnimatePresence>`
+				    stays scoped strictly to modal Covers per Pane (never swept Decks). */}
 				<div
 					data-deck-notes=""
 					className="pointer-events-none contents"

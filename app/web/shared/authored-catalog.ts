@@ -3,6 +3,19 @@ import type * as Dumrel from "dumrel/types";
 import type { CompiledAuthoredGuide, GuideTriggerRow } from "./guide-types";
 import { sharedLanguageAdapter } from "./languages/registry";
 
+export type AuthoredCatalogMorpheme = {
+	readonly morphemeKey: string;
+	readonly language: string;
+	readonly canonicalForm: string;
+	readonly kind: string;
+	readonly separability?: string;
+	readonly glossEn: string;
+	readonly glossRu: string;
+	readonly coreFunctionEn: string;
+	readonly coreFunctionRu: string;
+	readonly examples: readonly string[];
+};
+
 type AuthoredCatalogReading = {
 	readonly readingKey: string;
 	readonly lemmaKey: string;
@@ -11,6 +24,7 @@ type AuthoredCatalogReading = {
 	readonly reading: unknown;
 	readonly lemma: unknown;
 	readonly knowledge: unknown;
+	readonly functionalFacets?: unknown;
 	readonly usageTip?: Readonly<Record<Dumrel.TranslationLanguage, string>>;
 	readonly seeGuideId?: string;
 };
@@ -62,6 +76,13 @@ export type AuthoredCatalogPort = {
 	authoredReadingByKey?(
 		readingKey: string,
 	): Promise<AuthoredCatalogReading | null>;
+	morphemesForLanguage?(
+		language: string,
+	): Promise<readonly AuthoredCatalogMorpheme[]>;
+	morphemeByForm?(
+		language: string,
+		canonicalForm: string,
+	): Promise<AuthoredCatalogMorpheme | null>;
 	selectAuthoredArticle(
 		reading: unknown,
 	): Promise<AuthoredCatalogReading | null>;

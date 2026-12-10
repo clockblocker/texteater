@@ -76,7 +76,7 @@ describe("Convex API types the client reads", () => {
 
 	it("a Shadow Note names its relations and types its candidates", async () => {
 		expect(await inferred("ShadowPendingRelation")).toMatchInlineSnapshot(
-			`"type ShadowPendingRelation = { locatorKey: string; relation: SemanticRelation; }"`,
+			`"type ShadowPendingRelation = { locatorKey: string; relation: SemanticRelation; displayFormHint?: string; senseGlossHint?: string; }"`,
 		);
 		expect(await inferred("ShadowCandidateFamily")).toMatchInlineSnapshot(
 			`"type ShadowCandidateFamily = "Lexeme" | "Locution" | "Morpheme" | "Saying""`,

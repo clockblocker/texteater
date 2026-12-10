@@ -205,7 +205,22 @@ export const relationDefinitions = {
 	),
 	nearAntonym: paragraph(
 		"relations.nearAntonym",
-		"nearAntonym: a conventional contrast short of a direct opposite, never just another member of the same set, including a converse (kaufen: verkaufen) only when a dictionary lists it as Gegenteil.",
+		"nearAntonym: a conventional contrast short of a direct opposite, never just another member of the same set.",
+		rules.relations,
+	),
+	converse: paragraph(
+		"relations.converse",
+		"converse: the matching opposite-perspective role pair describing the same situation from the other participant's side with equal valence or distinct roots; prefer causativeOf whenever one verb causes the state of a same-root verb.",
+		rules.relations,
+	),
+	causativeOf: paragraph(
+		"relations.causativeOf",
+		"causativeOf: the base intransitive or stative verb whose state this transitive verb brings about, especially same-root or umlaut pairs; preferred over converse for valence-changing pairs.",
+		rules.relations,
+	),
+	passiveOf: paragraph(
+		"relations.passiveOf",
+		"passiveOf: the active verb whose action this lexical passive or mediopassive verb expresses.",
 		rules.relations,
 	),
 	hypernym: paragraph(

@@ -187,7 +187,7 @@ export function LibraryFilterStrip({
 					return (
 						<label
 							key={option.value}
-							className={`relative -mb-px inline-flex h-9 cursor-pointer touch-manipulation items-center border-b-[1.5px] text-[0.8125rem] transition-[color,border-color] duration-150 ease-out select-none before:absolute before:-inset-x-2 before:-inset-y-1 before:content-[''] has-[:focus-visible]:rounded-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-link/50 motion-reduce:transition-none ${
+							className={`relative -mb-px inline-flex h-9 cursor-pointer touch-manipulation items-center border-b-[1.5px] text-[0.8125rem] transition-[color,border-color,scale] duration-150 ease-out select-none active:scale-[0.97] before:absolute before:-inset-x-2 before:-inset-y-1 before:content-[''] has-[:focus-visible]:rounded-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-link/50 ${
 								selected
 									? "border-ink font-medium text-ink"
 									: "border-transparent font-normal text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
@@ -216,7 +216,7 @@ export function LibraryFilterStrip({
 					return (
 						<label
 							key={option.value}
-							className={`inline-flex h-6 cursor-pointer touch-manipulation items-center rounded-[6px] px-2.5 text-xs transition-[background-color,color,box-shadow] duration-150 ease-out select-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-link/50 motion-reduce:transition-none ${
+							className={`inline-flex h-6 cursor-pointer touch-manipulation items-center rounded-[6px] px-2.5 text-xs transition-[background-color,color,box-shadow,scale] duration-150 ease-out select-none active:scale-[0.97] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-link/50 ${
 								selected
 									? "bg-popover font-medium text-ink shadow-xs ring-1 ring-hairline"
 									: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
@@ -326,9 +326,9 @@ export function LibrarySections({
 			fixtureEntries &&
 			fixtureEntries.length > 0 ? (
 				<details className="group/fixtures mt-8 border-t border-hairline pt-4">
-					<summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-xs font-medium text-ink-muted transition-colors duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&::-webkit-details-marker]:hidden">
+					<summary className="inline-flex cursor-pointer list-none items-center gap-1.5 rounded-md py-1 text-xs font-medium text-ink-muted transition-colors duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&::-webkit-details-marker]:hidden">
 						<ChevronRightIcon
-							className="size-3.5 text-ink-faint transition-transform duration-150 ease-out group-open/fixtures:rotate-90 rtl:-scale-x-100 motion-reduce:transition-none"
+							className="size-3.5 text-ink-faint transition-[rotate] duration-150 ease-out group-open/fixtures:rotate-90 rtl:-scale-x-100 motion-reduce:transition-none"
 							aria-hidden="true"
 						/>
 						<span>E2E fixtures</span>

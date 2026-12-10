@@ -3,51 +3,12 @@ import {
 	animate,
 	type MotionValue,
 } from "motion/react";
-import { type RefObject, useLayoutEffect, useRef } from "react";
+import { type RefObject, useCallback, useLayoutEffect, useRef } from "react";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
-import type { DeckAnchorMeta } from "./use-deck-anchors";
+import type { DeckAnchorMeta, TailRevealMeta } from "./use-deck-anchors";
 
 function clamp(value: number, low: number, high: number): number {
 	return Math.min(Math.max(value, low), Math.max(low, high));
-}
-
-function selectEnterProfile(
-	meta: DeckAnchorMeta,
-	specs: {
-		readonly DECK_ENTER: ReturnType<typeof useDeckMotion>["DECK_ENTER"];
-		readonly DECK_ENTER_FADE: ReturnType<
-			typeof useDeckMotion
-		>["DECK_ENTER_FADE"];
-		readonly DECK_ENTER_SCALE: number;
-		readonly DECK_ENTER_OFFSET_PX: number;
-		readonly DECK_SWITCH: ReturnType<typeof useDeckMotion>["DECK_SWITCH"];
-		readonly DECK_SWITCH_FADE: ReturnType<
-			typeof useDeckMotion
-		>["DECK_SWITCH_FADE"];
-		readonly DECK_SWITCH_SCALE: number;
-		readonly DECK_SWITCH_OFFSET_PX: number;
-		readonly DECK_ENTER_SCROLL: ReturnType<
-			typeof useDeckMotion
-		>["DECK_ENTER_SCROLL"];
-		readonly DECK_ENTER_SCROLL_OFFSET_PX: number;
-	},
-) {
-	const scrolled = meta.scrollDeltaPx !== 0;
-	const k0 = meta.warm ? specs.DECK_SWITCH_SCALE : specs.DECK_ENTER_SCALE;
-	const baseOffset = scrolled
-		? specs.DECK_ENTER_SCROLL_OFFSET_PX
-		: meta.warm
-			? specs.DECK_SWITCH_OFFSET_PX
-			: specs.DECK_ENTER_OFFSET_PX;
-	const moveTween = scrolled
-		? specs.DECK_ENTER_SCROLL
-		: meta.warm
-			? specs.DECK_SWITCH
-			: specs.DECK_ENTER;
-	const fadeTween = meta.warm
-		? specs.DECK_SWITCH_FADE
-		: specs.DECK_ENTER_FADE;
-	return { k0, baseOffset, moveTween, fadeTween };
 }
 
 function computeEnterVector(
@@ -94,19 +55,19 @@ function computeEnterVector(
 }
 
 /**
- * Rigid-body origin-aware Deck emergence on initial deal mount.
+ * Rigid-body origin-aware cold Deck emergence (`110ms EASE_OUT`, `scale 0.975 → 1`,
+ * `±4px` along the anchor vector). Warm word-to-word switches and keyboard deals
+ * are `0ms` instant. Group opacity lives on `<DeckFadeLayer>` so individual Cards
+ * remain `opacity: 1` with zero bleed-through.
  *
- * Keeps CSS `transform-origin` constant (`originX: 0.5, originY`) and folds
- * the clicked word's `(anchorFrameX, anchorEdgeFrameY)` into each Card's
- * starting `(x, y)` so every stacked Card scales around the exact same
- * word-anchored point with zero inter-card shearing and zero settle snap.
- * Applies `data-tail-fade` during the opacity ramp so rear Tails never bleed
- * through the Card in front.
+ * A `finished` guard ensures effect cleanup only resets `x`/`y`/`scale` when
+ * an entrance animation was genuinely interrupted mid-flight — never clobbering
+ * live drag, retract, or flight MotionValues after enter settles or cancels.
  */
 export function useDeckEnter({
 	element,
 	enterMeta,
-	preview,
+	tailReveal = null,
 	held,
 	reduce,
 	restScale,
@@ -114,13 +75,12 @@ export function useDeckEnter({
 	x,
 	y,
 	scale,
-	opacity,
-	setTailFade,
 	onEntered,
+	onTailRevealed,
 }: {
 	readonly element: RefObject<HTMLElement | null>;
 	readonly enterMeta: DeckAnchorMeta | null;
-	readonly preview: boolean;
+	readonly tailReveal?: TailRevealMeta | null;
 	readonly held: boolean;
 	readonly reduce: boolean;
 	readonly restScale: number;
@@ -128,96 +88,66 @@ export function useDeckEnter({
 	readonly x: MotionValue<number>;
 	readonly y: MotionValue<number>;
 	readonly scale: MotionValue<number>;
-	readonly opacity: MotionValue<number>;
-	readonly setTailFade: (active: boolean) => void;
 	readonly onEntered?: () => void;
+	readonly onTailRevealed?: () => void;
 }): () => void {
 	const {
 		transition,
 		DECK_ENTER,
-		DECK_ENTER_FADE,
 		DECK_ENTER_SCALE,
 		DECK_ENTER_OFFSET_PX,
-		DECK_SWITCH,
-		DECK_SWITCH_FADE,
-		DECK_SWITCH_SCALE,
-		DECK_SWITCH_OFFSET_PX,
 		DECK_ENTER_SCROLL,
 		DECK_ENTER_SCROLL_OFFSET_PX,
-		DECK_REDUCED,
+		DECK_TAIL_REVEAL,
 	} = useDeckMotion();
-	const controlsRef = useRef<AnimationPlaybackControls[]>([]);
+	const activeEnterRef = useRef<{
+		readonly controls: readonly AnimationPlaybackControls[];
+		readonly markFinished: () => void;
+		readonly onSettled: () => void;
+	} | null>(null);
 	const onEnteredRef = useRef(onEntered);
 	onEnteredRef.current = onEntered;
+	const onTailRevealedRef = useRef(onTailRevealed);
+	onTailRevealedRef.current = onTailRevealed;
 	const restScaleRef = useRef(restScale);
 	restScaleRef.current = restScale;
 
-	const cancel = () => {
-		const running = controlsRef.current;
-		if (running.length === 0) return;
-		controlsRef.current = [];
-		for (const control of running) control.stop();
-		setTailFade(false);
-		opacity.jump(1);
+	const cancel = useCallback(() => {
+		const active = activeEnterRef.current;
+		if (!active) return;
+		activeEnterRef.current = null;
+		active.markFinished();
+		for (const control of active.controls) control.stop();
 		scale.jump(restScaleRef.current);
-		onEnteredRef.current?.();
-	};
+		active.onSettled();
+	}, [scale]);
 
 	const deckId = enterMeta?.deckId ?? null;
 	const enterMetaRef = useRef(enterMeta);
 	enterMetaRef.current = enterMeta;
 
+	const tailDeckId = tailReveal?.deckId ?? null;
+	const tailRevealRef = useRef(tailReveal);
+	tailRevealRef.current = tailReveal;
+
 	useLayoutEffect(() => {
 		const meta = enterMetaRef.current;
-		if (!deckId || !meta || preview || held) return;
-		if (meta.keyboard) {
+		if (!deckId || !meta || held) return;
+		/* Warm switches, keyboard deals, and reduced motion need 0ms transform enter;
+		   reduced-motion cold opacity fade is owned by <DeckFadeLayer>. */
+		if (meta.keyboard || meta.warm || reduce) {
 			onEnteredRef.current?.();
 			return;
 		}
 		const target = element.current;
 		if (!target) return;
 
-		if (reduce) {
-			if (meta.warm) {
-				onEnteredRef.current?.();
-				return;
-			}
-			setTailFade(true);
-			opacity.jump(0);
-			const fadeSpec = transition(DECK_REDUCED);
-			const fade = animate(opacity, 1, fadeSpec);
-			controlsRef.current = [fade];
-			let cancelled = false;
-			void fade.then(() => {
-				if (cancelled) return;
-				controlsRef.current = [];
-				setTailFade(false);
-				onEnteredRef.current?.();
-			});
-			return () => {
-				cancelled = true;
-				for (const c of controlsRef.current) c.stop();
-				controlsRef.current = [];
-				setTailFade(false);
-				opacity.jump(1);
-			};
-		}
-
-		const { k0, baseOffset, moveTween, fadeTween } = selectEnterProfile(
-			meta,
-			{
-				DECK_ENTER,
-				DECK_ENTER_FADE,
-				DECK_ENTER_SCALE,
-				DECK_ENTER_OFFSET_PX,
-				DECK_SWITCH,
-				DECK_SWITCH_FADE,
-				DECK_SWITCH_SCALE,
-				DECK_SWITCH_OFFSET_PX,
-				DECK_ENTER_SCROLL,
-				DECK_ENTER_SCROLL_OFFSET_PX,
-			},
-		);
+		const scrolled = meta.scrollDeltaPx !== 0;
+		const k0 = DECK_ENTER_SCALE;
+		const baseOffset = scrolled
+			? DECK_ENTER_SCROLL_OFFSET_PX
+			: DECK_ENTER_OFFSET_PX;
+		const moveSpec = transition(scrolled ? DECK_ENTER_SCROLL : DECK_ENTER);
 		const { startX, startY } = computeEnterVector(
 			target,
 			meta,
@@ -225,68 +155,98 @@ export function useDeckEnter({
 			k0,
 			baseOffset,
 		);
-		const moveSpec = transition(moveTween);
-		const fadeSpec = transition(fadeTween);
 
-		setTailFade(true);
 		x.jump(startX);
 		y.jump(startY);
 		scale.jump(k0 * restScaleRef.current);
-		opacity.jump(0);
 
 		const xCtrl = animate(x, 0, moveSpec);
 		const yCtrl = animate(y, 0, moveSpec);
 		const sCtrl = animate(scale, restScaleRef.current, moveSpec);
-		const oCtrl = animate(opacity, 1, fadeSpec);
-		controlsRef.current = [xCtrl, yCtrl, sCtrl, oCtrl];
+		const controls = [xCtrl, yCtrl, sCtrl];
 
-		let cancelled = false;
-		void oCtrl.then(() => {
-			if (cancelled) return;
-			setTailFade(false);
-		});
-		void Promise.all([xCtrl, yCtrl, sCtrl, oCtrl]).then(() => {
-			if (cancelled) return;
-			controlsRef.current = [];
-			setTailFade(false);
-			onEnteredRef.current?.();
+		let finished = false;
+		const markFinished = () => {
+			finished = true;
+		};
+		const onSettled = () => onEnteredRef.current?.();
+		activeEnterRef.current = { controls, markFinished, onSettled };
+
+		void Promise.all(controls).then(() => {
+			if (finished) return;
+			finished = true;
+			if (activeEnterRef.current?.markFinished === markFinished) {
+				activeEnterRef.current = null;
+			}
+			onSettled();
 		});
 
 		return () => {
-			cancelled = true;
-			for (const c of controlsRef.current) c.stop();
-			controlsRef.current = [];
-			setTailFade(false);
+			if (finished) return;
+			finished = true;
+			if (activeEnterRef.current?.markFinished === markFinished) {
+				activeEnterRef.current = null;
+			}
+			for (const c of controls) c.stop();
 			x.jump(0);
 			y.jump(0);
 			scale.jump(restScaleRef.current);
-			opacity.jump(1);
 		};
 	}, [
 		DECK_ENTER,
-		DECK_ENTER_FADE,
 		DECK_ENTER_OFFSET_PX,
 		DECK_ENTER_SCALE,
 		DECK_ENTER_SCROLL,
 		DECK_ENTER_SCROLL_OFFSET_PX,
-		DECK_REDUCED,
-		DECK_SWITCH,
-		DECK_SWITCH_FADE,
-		DECK_SWITCH_OFFSET_PX,
-		DECK_SWITCH_SCALE,
 		deckId,
 		element,
 		held,
-		opacity,
 		originY,
-		preview,
 		reduce,
 		scale,
-		setTailFade,
 		transition,
 		x,
 		y,
 	]);
+
+	// Late `ReconcileDeck` tail card reveal: tucked behind front Card → resting slot in spring lockstep with `MORPH`.
+	useLayoutEffect(() => {
+		const reveal = tailRevealRef.current;
+		if (deckId || !tailDeckId || !reveal || held) return;
+		if (reduce || Math.abs(reveal.startY) < 0.5) {
+			onTailRevealedRef.current?.();
+			return;
+		}
+		y.jump(reveal.startY);
+		const yCtrl = animate(y, 0, transition(DECK_TAIL_REVEAL));
+		const controls = [yCtrl];
+
+		let finished = false;
+		const markFinished = () => {
+			finished = true;
+		};
+		const onSettled = () => onTailRevealedRef.current?.();
+		activeEnterRef.current = { controls, markFinished, onSettled };
+
+		void Promise.all(controls).then(() => {
+			if (finished) return;
+			finished = true;
+			if (activeEnterRef.current?.markFinished === markFinished) {
+				activeEnterRef.current = null;
+			}
+			onSettled();
+		});
+
+		return () => {
+			if (finished) return;
+			finished = true;
+			if (activeEnterRef.current?.markFinished === markFinished) {
+				activeEnterRef.current = null;
+			}
+			for (const c of controls) c.stop();
+			y.jump(0);
+		};
+	}, [DECK_TAIL_REVEAL, deckId, held, reduce, tailDeckId, transition, y]);
 
 	return cancel;
 }

@@ -112,7 +112,7 @@ export function FolioRequest({ folio }: { readonly folio: FolioView }) {
 						failed ? <RotateCcwIcon /> : <MousePointerClickIcon />
 					}
 					busy={
-						<LoaderCircleIcon className="animate-spin motion-reduce:animate-none" />
+						<LoaderCircleIcon className="animate-spin motion-reduce:animate-pulse" />
 					}
 				/>
 				{running

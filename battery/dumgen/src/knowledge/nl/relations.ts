@@ -112,7 +112,7 @@ function relationQuestion(
 			...Object.fromEntries(
 				relations.map((relation) => [relation, null]),
 			),
-			None: dutchRelationJudgment.none,
+			Neither: dutchRelationJudgment.none,
 			Unsure: dutchRelationJudgment.unsure,
 		},
 	);
@@ -187,6 +187,15 @@ export const produceDutchRelations = (
 			},
 			(output) => textsOf("relationCandidates", output, maxCandidates),
 		);
+		const allowsSameLemma =
+			source.family === "Lexeme" &&
+			source.kind === "VERB" &&
+			relations.some(
+				(relation) =>
+					relation === "causativeOf" ||
+					relation === "passiveOf" ||
+					relation === "converse",
+			);
 		const candidates = [
 			...new Map(
 				written
@@ -199,8 +208,9 @@ export const produceDutchRelations = (
 					.filter(
 						(candidate) =>
 							candidate !== "" &&
-							foldCase(candidate, "nl") !==
-								foldCase(source.canonicalForm, "nl"),
+							(allowsSameLemma ||
+								foldCase(candidate, "nl") !==
+									foldCase(source.canonicalForm, "nl")),
 					)
 					.map((candidate) => [foldCase(candidate, "nl"), candidate]),
 			).values(),
@@ -249,7 +259,12 @@ export const produceDutchRelations = (
 				family === source.family &&
 				kind === source.kind &&
 				foldCase(candidate, "nl") ===
-					foldCase(source.canonicalForm, "nl");
+					foldCase(source.canonicalForm, "nl") &&
+				!(
+					relation === "causativeOf" ||
+					relation === "passiveOf" ||
+					relation === "converse"
+				);
 			const target = shadowOf(family, kind, candidate);
 			if (relation === undefined || target === undefined || self) {
 				rejected.push({ candidate, relation: answer.choice, kind });

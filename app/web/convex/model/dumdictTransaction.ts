@@ -60,9 +60,13 @@ export {
 } from "../dumdictStorage/queries";
 export {
 	DICTIONARY_REVISION,
+	findCanonicalLemmaByKey,
+	findCanonicalReadingByKey,
 	findReadingByKey,
+	findReadingRowByKey,
 	MAX_PLANNED_CHANGES,
 	ownedSurfaceExists,
+	pendingLocatorKey,
 	readingEntryExistsByKey,
 } from "../dumdictStorage/storage";
 export {

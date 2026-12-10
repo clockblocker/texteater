@@ -41,12 +41,25 @@ export type NoteHandle = {
 	readonly rotate: MotionValue<number>;
 	readonly scale?: MotionValue<number>;
 	readonly opacity: MotionValue<number>;
-	/** Enables the Exposed-Tail Clip Guard while a stacked Card fades. */
-	readonly setTailFade?: (active: boolean) => void;
+	/** Current resting scale of this Card in its Deck slot (`1.0` open, `0.97..` tails). */
+	readonly restScale?: () => number;
+	/** Vertical scale origin (`0` top, `0.5` center, `1` bottom) for exact top-edge fold alignment. */
+	readonly originY?: () => number;
 	/** Releases pointer capture on a quietly dismissing Card so prose clicks pass straight through. */
 	readonly setPointerBlocked?: (blocked: boolean) => void;
 	/** Cancels any in-flight deal entrance immediately when a gesture picks the Card up. */
 	readonly cancelEnter?: () => void;
+};
+
+/**
+ * A Deck's single composited fade layer: owns group opacity and stacking
+ * elevation while the Deck fades (cold enter, quiet dismiss, or swipe flight),
+ * keeping every individual Card opaque so stacked Cards never bleed through.
+ */
+export type DeckLayerHandle = {
+	readonly opacity: MotionValue<number>;
+	readonly setFading: (active: boolean) => void;
+	readonly cancelEnter: () => void;
 };
 
 /** Where letting go of the Held Card now would send it. */
@@ -72,11 +85,10 @@ export function sameDestination(
 
 /**
  * Where a gesture on a Note is. `pressed`: down, not yet past the slop,
- * so letting go is a tap. `swiping`: it started toward inline-start on a
- * Card on a Deck and carries the whole Deck toward its dismiss zone until
- * the finger lifts or pulls the Card loose. `held`: the Card is in hand
- * and goes where the pointer says; a Card off a Deck has three drop zones
- * (`deckZoneOf`). Nothing changes phase on a timer.
+ * so letting go is a tap. `swiping`: horizontal drag on a Deck Card carrying
+ * the whole Deck cohesively as one upright opaque unit (no mid-swipe
+ * tear-loose). `held`: vertical pull-up on a Deck Card, or a lifted Sheet/fresh
+ * Card in hand. Nothing changes phase on a timer.
  */
 type Phase = "pressed" | "swiping" | "held";
 
@@ -93,6 +105,8 @@ export type Drag<S> = {
 	readonly h: NoteHandle;
 	readonly pointerId: number;
 	readonly start: Sample;
+	/** Live on-screen offset at pointer-down so mid-return re-grabs never jump. */
+	readonly baseOffset: { readonly x: number; readonly y: number };
 	/** The box the Note holds while in hand; its drag offset is on top. */
 	readonly origin: Box;
 	/** The Pane the gesture started in. */
@@ -102,6 +116,14 @@ export type Drag<S> = {
 	/** Where a release with nothing under it sends the Note; see `HeldHome`. */
 	readonly home: HeldHome;
 	phase: Phase;
+	/** Locked axis during a Deck Card swipe (`"inline"` or `"block"`). */
+	swipeAxis?: "inline" | "block";
+	/** Active swipe outcome while `phase === "swiping"` (drives border arm cue). */
+	swipeAction?: "dismiss" | "expand" | "return";
+	/** Pointer slop owed before the Card tracks 1:1 (`0` when caught mid-return). */
+	swipeSlop?: number;
+	/** Live `pull` offset when caught mid-return (`0` on a fresh press). */
+	swipeStartPull?: number;
 	/** Lifted out of a Sheet or from nowhere, rather than picked off a Deck. */
 	readonly lifted: boolean;
 	/** Lifted from the keyboard: the arrow keys choose its destination. */
@@ -110,16 +132,6 @@ export type Drag<S> = {
 	last: Sample;
 	/** Where the hand was when `v` last took a reading. */
 	sampled: Sample;
-	/**
-	 * A Card torn off a swipe sits this far from the finger, where the
-	 * rubber band held it, and the gap closes on its own spring. `stop`
-	 * ends the catch-up.
-	 */
-	gap: {
-		readonly x: MotionValue<number>;
-		readonly y: MotionValue<number>;
-		readonly stop: () => void;
-	} | null;
 };
 
 /** A press that has started a Lift: the pointer, and where it went down. */
@@ -132,20 +144,22 @@ export type Lift = {
 /** The pointer id a keyboard Lift holds the Card by: no pointer has it. */
 export const KEYBOARD_POINTER = -1;
 
+interface FreshDragFields<S>
+	extends Omit<Drag<S>, "start" | "baseOffset" | "v" | "last" | "sampled"> {
+	readonly at: Sample;
+	readonly baseOffset?: { readonly x: number; readonly y: number };
+}
+
 /** A gesture that starts at a point and has not moved: velocity zero. */
-export function freshDrag<S>(
-	fields: Omit<Drag<S>, "start" | "v" | "last" | "sampled" | "gap"> & {
-		readonly at: Sample;
-	},
-): Drag<S> {
-	const { at, ...rest } = fields;
+export function freshDrag<S>(fields: FreshDragFields<S>): Drag<S> {
+	const { at, baseOffset = { x: 0, y: 0 }, ...rest } = fields;
 	return {
 		...rest,
 		start: at,
+		baseOffset,
 		v: { vx: 0, vy: 0 },
 		last: { ...at },
 		sampled: { ...at },
-		gap: null,
 	};
 }
 
@@ -156,8 +170,8 @@ export type ThrowTuning = {
 	readonly sampleMs: number;
 	/** A hand still this long has stopped: its speed is stale. */
 	readonly staleMs: number;
-	/** How far ahead a throw is carried on at the hand's speed. */
-	readonly projectionMs: number;
+	/** Exponential per-ms deceleration rate in `(0, 1)` for momentum projection. */
+	readonly decelerationRate: number;
 	/** The speed along the main axis, in px/ms, past which a move is a flick. */
 	readonly flickSpeed: number;
 };
@@ -190,9 +204,27 @@ export function sample<S>(
 }
 
 /**
- * Where the hand is headed: its travel so far, carried on at the speed
- * it is moving for `projectionMs`. A flick reads as the move it is the
- * start of, and a hand that has stopped carries nothing on.
+ * Apple-style exponential-decay momentum projection: given velocity `v` in
+ * px/ms and per-ms `decelerationRate` in `(0, 1)`, returns the additional
+ * distance in px the gesture coasts before resting: `(v * d) / (1 - d)`.
+ */
+export function project(v: number, decelerationRate = 0.992): number {
+	if (
+		!Number.isFinite(v) ||
+		v === 0 ||
+		!Number.isFinite(decelerationRate) ||
+		decelerationRate <= 0 ||
+		decelerationRate >= 1
+	) {
+		return 0;
+	}
+	return (v * decelerationRate) / (1 - decelerationRate);
+}
+
+/**
+ * Where the hand is headed: its live start offset plus travel so far, carried
+ * on through exponential decay (`project`). A hand that has stopped carries
+ * nothing on.
  */
 export function projected<S>(
 	d: Drag<S>,
@@ -202,8 +234,14 @@ export function projected<S>(
 	const fresh = now - d.last.t <= tuning.staleMs;
 	const { vx, vy } = fresh ? d.v : { vx: 0, vy: 0 };
 	return {
-		dx: d.last.x - d.start.x + vx * tuning.projectionMs,
-		dy: d.last.y - d.start.y + vy * tuning.projectionMs,
+		dx:
+			d.baseOffset.x +
+			(d.last.x - d.start.x) +
+			project(vx, tuning.decelerationRate),
+		dy:
+			d.baseOffset.y +
+			(d.last.y - d.start.y) +
+			project(vy, tuning.decelerationRate),
 	};
 }
 
@@ -231,15 +269,12 @@ export function flickOf<S>(
 }
 
 /**
- * Which of its three drop zones a Card carried off its Deck is headed
- * into, read off where the hand is headed (`projected`) rather than where
- * it is. A flick either way along the line is the dismiss zone, whatever
- * the travel. Otherwise the hand's longest reach decides: more than
- * `commit` px toward inline-start or down is the dismiss zone, more than
- * `commit` px toward inline-end or up is the expand zone, and anywhere
- * nearer is back on the Deck. The zone the hand is in holds it
- * `hysteresis` px longer. Without `dismisses`, the Deck's swipe-to-sweep
- * switched off, there is no dismiss zone.
+ * Calm 2-action Deck zone resolution (ADR 0016):
+ * - Horizontal flick either way along the line → dismiss (`sweep` in flick direction).
+ * - Carry toward inline-start past `commit` (dominating upward reach) → dismiss (`sweep` toward `"start"`).
+ * - Deliberate pull-up (`-dy > commit`, dominating dismiss reach) → expand (`sheet`).
+ * - Slow drag down or toward inline-end, or inside `commit` → back on the Deck (`return`).
+ * The active zone holds `hysteresis` px longer. Without `dismisses`, there is no dismiss zone.
  */
 export function deckZoneOf<S>(
 	d: Drag<S>,
@@ -258,7 +293,7 @@ export function deckZoneOf<S>(
 		readonly hysteresis: number;
 		readonly direction: WritingDirection;
 		readonly current: Destination | null;
-		/** The Pane the Card's Deck is in: the expand zone opens it there. */
+		/** The Pane the Card's Deck is in: pulling up expands it there. */
 		readonly paneId: string;
 		/** Whether a swipe sweeps the Deck; see `CompassProps.sweeps`. */
 		readonly dismisses: boolean;
@@ -271,7 +306,7 @@ export function deckZoneOf<S>(
 	const line = (kind: Destination["kind"]) =>
 		current?.kind === kind ? commit - hysteresis : commit;
 	const away = dismisses ? Math.max(-along, dy) : 0;
-	const open = Math.max(along, -dy);
+	const open = -dy;
 	if (away >= open && away > line("sweep"))
 		return { kind: "sweep", toward: "start" };
 	if (open > away && open > line("sheet")) return { kind: "sheet", paneId };
@@ -279,19 +314,33 @@ export function deckZoneOf<S>(
 }
 
 /**
- * Whether a swipe let go now would sweep its Deck: where the hand is
- * headed lies more than `commit` px toward inline-start. `sign` is
- * `inlineSign` of the writing direction. The swipe's preview and its
- * release both read this.
+ * Which end a horizontal Deck swipe commits toward, or `null` when short of
+ * commit: a fast horizontal flick dismisses either way (`"start"` or `"end"`),
+ * and a carry headed past `commit` px toward inline-start dismisses toward `"start"`.
  */
+function swipeToward<S>(
+	d: Drag<S>,
+	now: number,
+	tuning: ThrowTuning,
+	commit: number,
+	direction: WritingDirection,
+): "start" | "end" | null {
+	const flick = flickOf(d, now, tuning, direction);
+	if (flick) return flick;
+	return inlineSign(direction) * projected(d, now, tuning).dx < -commit
+		? "start"
+		: null;
+}
+
+/** Whether a horizontal swipe let go now would sweep its Deck. */
 export function pastCommit<S>(
 	d: Drag<S>,
 	now: number,
 	tuning: ThrowTuning,
 	commit: number,
-	sign: 1 | -1,
+	direction: WritingDirection,
 ): boolean {
-	return sign * projected(d, now, tuning).dx < -commit;
+	return swipeToward(d, now, tuning, commit, direction) !== null;
 }
 
 /** Two taps on one Card within this many ms are a double-click. */
@@ -318,8 +367,8 @@ export type Release =
 	 * there or rests on no Deck.
 	 */
 	| { readonly kind: "tap"; readonly toFront: string | null }
-	/** A swipe past the commit line: the whole Deck goes. */
-	| { readonly kind: "sweep" }
+	/** A horizontal swipe past commit or flicked either way: the whole Deck goes. */
+	| { readonly kind: "sweep"; readonly toward: "start" | "end" }
 	/** A swipe short of the commit line: the Deck springs back together. */
 	| { readonly kind: "snap" }
 	/** A Card in hand: it goes where the destination under it says. */
@@ -332,8 +381,8 @@ export type ReleaseLimits = {
 	readonly commit: number;
 	/** How far a press may move and still be a click, in px. */
 	readonly clickSlop: number;
-	/** `inlineSign` of the writing direction. */
-	readonly sign: 1 | -1;
+	/** The frame's writing direction. */
+	readonly direction: WritingDirection;
 };
 
 /**
@@ -346,16 +395,16 @@ export function releaseOf<S>(
 	offset: { readonly x: number; readonly y: number },
 	now: number,
 	layout: LayoutNode<S>,
-	{ tuning, commit, clickSlop, sign }: ReleaseLimits,
+	{ tuning, commit, clickSlop, direction }: ReleaseLimits,
 ): Release {
 	if (d.lifted && Math.hypot(offset.x, offset.y) < clickSlop + 2)
 		return { kind: "in-place" };
 	if (d.phase === "pressed")
 		return { kind: "tap", toFront: toFrontOf(d, layout) };
-	if (d.phase === "swiping")
-		return pastCommit(d, now, tuning, commit, sign)
-			? { kind: "sweep" }
-			: { kind: "snap" };
+	if (d.phase === "swiping") {
+		const toward = swipeToward(d, now, tuning, commit, direction);
+		return toward ? { kind: "sweep", toward } : { kind: "snap" };
+	}
 	return { kind: "commit" };
 }
 

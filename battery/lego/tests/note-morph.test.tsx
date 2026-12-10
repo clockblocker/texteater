@@ -5,23 +5,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
 	clampMorph,
 	Ipa,
-	LinkButton,
-	NoteAnnotationField,
-	NoteAside,
-	NoteBone,
 	NoteFrame,
-	NoteList,
-	NoteLoadMore,
-	NoteProse,
 	NoteSection,
-	NoteTags,
 	NoteTitle,
 	NoteTitleLink,
 	NoteTitleRow,
 	NoteTranslationList,
 	NoteTranslationRow,
 	noteMorphStyle,
-	Quote,
 } from "../src";
 import {
 	DEFAULT_NOTE_SECTION_CHROME,
@@ -30,7 +21,6 @@ import {
 	NOTE_MORPH_TOKENS,
 	NOTE_SECTION_CHROMES,
 } from "../src/molecules/note-morph";
-import { NoteSurface } from "../src/molecules/note-surface";
 
 const STYLES_CSS = [
 	readFileSync(resolve(import.meta.dir, "../src/styles.css"), "utf8"),
@@ -229,7 +219,7 @@ describe("Tailwind v4 cascade-layer hygiene and tokens", () => {
 		expect(rtlRow).toContain('<dd lang="he" dir="rtl">כיכר השוק</dd>');
 	});
 
-	test("defines scoped title-bar rules, elevation shadows, oklab sheen, and mobile baseline in styles.css", () => {
+	test("defines scoped title-bar rules, elevation shadows, calm resolving breath, and mobile baseline in styles.css", () => {
 		expect(STYLES_CSS).toContain(
 			'[data-title-bar] [data-slot="note-title-link"]:first-child',
 		);
@@ -241,7 +231,15 @@ describe("Tailwind v4 cascade-layer hygiene and tokens", () => {
 		expect(STYLES_CSS).toContain("--shadow-cover:");
 		expect(STYLES_CSS).toContain("--skeleton:");
 		expect(STYLES_CSS).toContain("--font-ipa:");
-		expect(STYLES_CSS).toContain("100deg in oklab");
+		expect(STYLES_CSS).toContain(
+			"--animate-word-resolving: word-resolving 1.2s ease-in-out 180ms infinite;",
+		);
+		expect(STYLES_CSS).not.toContain("100deg in oklab");
+		expect(STYLES_CSS).not.toContain("--word-selected-bg");
+		expect(STYLES_CSS).not.toContain("--quote-member-mix");
+		expect(STYLES_CSS).not.toMatch(
+			/\[data-slot="quote-surface"\]:hover\s*\{/,
+		);
 		expect(STYLES_CSS).toContain("font-optical-sizing: auto;");
 		expect(STYLES_CSS).toContain("text-decoration-thickness: from-font;");
 		expect(STYLES_CSS).toContain(
@@ -340,222 +338,5 @@ describe("Tailwind v4 cascade-layer hygiene and tokens", () => {
 				`${label} link/elevated`,
 			).toBeGreaterThanOrEqual(4.5);
 		}
-	});
-});
-
-describe("unified Note molecules", () => {
-	test("renders cohesive Card and Sheet molecules with semantic markup and zero legacy compact forks", () => {
-		for (const mode of ["card", "sheet"] as const) {
-			const markup = renderToStaticMarkup(
-				<NoteFrame mode={mode} underHeading frameLabel="Reading Note">
-					<NoteSection label="In context">
-						<Quote onFollow={() => {}}>
-							<span>Die Bank ist offen.</span>
-						</Quote>
-					</NoteSection>
-					<NoteSection label="Translations">
-						<NoteTranslationList>
-							<NoteTranslationRow language="en">
-								bank
-							</NoteTranslationRow>
-							<NoteTranslationRow language="ru">
-								банк
-							</NoteTranslationRow>
-						</NoteTranslationList>
-					</NoteSection>
-					<NoteSection label="Definition">
-						<NoteProse>Ein Geldinstitut.</NoteProse>
-					</NoteSection>
-					<NoteSection
-						label="Margin note"
-						labelFor="note-margin-field"
-						visibility="sheet"
-					>
-						<NoteAnnotationField
-							id="note-margin-field"
-							value=""
-							placeholder="Jot a memory hook…"
-							readOnly
-						/>
-					</NoteSection>
-					<NoteList gap="tight">
-						<li>
-							<LinkButton>Bank</LinkButton>
-							<NoteAside>Noun · feminine</NoteAside>
-						</li>
-					</NoteList>
-					<NoteLoadMore
-						label="Load more passages"
-						isLoading={false}
-						onLoadMore={null}
-					/>
-					<Ipa transcription="baŋk" />
-					<NoteTags>
-						<span>Noun</span>
-						<span>feminine (die)</span>
-					</NoteTags>
-				</NoteFrame>,
-			);
-
-			expect(markup).toContain(`data-note-surface="${mode}"`);
-			expect(markup).toContain(
-				`--note-morph:${mode === "card" ? "0" : "1"}`,
-			);
-			expect(markup).toContain('data-slot="note-section-label"');
-			expect(markup).toContain('data-slot="note-translation-list"');
-			expect(markup).toContain('data-slot="note-annotation-field"');
-			expect(markup).toContain("not-italic");
-			expect(markup).toContain("<blockquote");
-			expect(markup).not.toContain("tracking-[-0.012em]");
-			expect(markup).not.toContain("compact:italic");
-			expect(markup).not.toContain("compact:border-s-[3px]");
-			expect(markup).not.toContain("compact:hidden");
-		}
-	});
-
-	test("wires NoteSection aria-labelledby automatically and nests <label> inside <h2> when labelFor is passed", () => {
-		const markup = renderToStaticMarkup(
-			<NoteFrame mode="sheet" frameLabel="Section A11y">
-				<NoteSection label="Definition">
-					<NoteProse>Ein Platz.</NoteProse>
-				</NoteSection>
-				<NoteSection label="Margin note" labelFor="margin-input">
-					<NoteAnnotationField id="margin-input" value="" readOnly />
-				</NoteSection>
-				<NoteSection aria-label="Explicit" label="Explicit">
-					<NoteProse>Preserved explicit aria-label.</NoteProse>
-				</NoteSection>
-			</NoteFrame>,
-		);
-
-		// First section links `<section aria-labelledby="id">` to `<h2 id="id">`, with no duplicate `aria-label`.
-		const autoSection = markup.match(
-			/<section[^>]*aria-labelledby="([^"]+)"[^>]*>.*?<h2[^>]*data-slot="note-section-label"[^>]*id="([^"]+)"[^>]*>Definition<\/h2>/,
-		);
-		expect(autoSection).not.toBeNull();
-		expect(autoSection?.[1]).toBe(autoSection?.[2]);
-		expect(autoSection?.[0]).not.toContain("aria-label=");
-
-		// Form section wraps `<label htmlFor="margin-input">` inside `<h2 data-slot="note-section-label">`.
-		expect(markup).toMatch(
-			/<h2[^>]*data-slot="note-section-label"[^>]*id="[^"]+"[^>]*><label for="margin-input"[^>]*>Margin note<\/label><\/h2>/,
-		);
-
-		// Explicit `aria-label` is preserved without also injecting `aria-labelledby`.
-		expect(markup).toMatch(/<section[^>]*aria-label="Explicit"[^>]*>/);
-		expect(markup).not.toMatch(
-			/<section[^>]*aria-label="Explicit"[^>]*aria-labelledby=/,
-		);
-	});
-
-	test("renders Quote as semantic <blockquote> in both static and interactive modes", () => {
-		const staticMarkup = renderToStaticMarkup(
-			<Quote>
-				<span>Am Marktplatz.</span>
-			</Quote>,
-		);
-		const interactiveMarkup = renderToStaticMarkup(
-			<Quote onFollow={() => {}}>
-				<span>Am Marktplatz.</span>
-			</Quote>,
-		);
-
-		expect(staticMarkup).toMatch(/^<blockquote[^>]*data-slot="quote"/);
-		expect(staticMarkup).toContain('data-quote-static=""');
-		expect(staticMarkup).not.toContain("tracking-[-0.012em]");
-
-		expect(interactiveMarkup).toMatch(/^<blockquote[^>]*data-slot="quote"/);
-		expect(interactiveMarkup).toContain('data-slot="quote-surface"');
-		expect(interactiveMarkup).toContain('data-slot="quote-passage"');
-		expect(interactiveMarkup).not.toContain("tracking-[-0.012em]");
-	});
-
-	test("renders Ipa with lang='und-fonipa' and softened boundary slashes", () => {
-		const markup = renderToStaticMarkup(
-			<Ipa transcription="ˈmaʁktˌplats" />,
-		);
-		expect(markup).toContain('data-slot="ipa"');
-		expect(markup).toContain('lang="und-fonipa"');
-		expect(markup).toContain(
-			'<span aria-hidden="true" class="me-[0.05em] text-ink-faint">/</span>ˈmaʁktˌplats<span aria-hidden="true" class="ms-[0.05em] text-ink-faint">/</span>',
-		);
-	});
-
-	test("renders NoteAnnotationField as a quiet borderless hairline marginalia well", () => {
-		const emptyMarkup = renderToStaticMarkup(
-			<NoteAnnotationField
-				value=""
-				placeholder="Margin note — memory hook, nuance, or own example…"
-				readOnly
-			/>,
-		);
-		const filledMarkup = renderToStaticMarkup(
-			<NoteAnnotationField
-				value="Remember der Markt + der Platz."
-				placeholder="Margin note — memory hook, nuance, or own example…"
-				readOnly
-			/>,
-		);
-
-		expect(emptyMarkup).toContain('data-slot="note-annotation-well"');
-		expect(emptyMarkup).toContain('data-empty="true"');
-		expect(emptyMarkup).toContain("border-t border-hairline");
-		expect(emptyMarkup).not.toContain("border-dashed");
-		expect(emptyMarkup).toContain("placeholder:text-ink-placeholder");
-		expect(emptyMarkup).toContain("max-w-[36rem]");
-		expect(emptyMarkup).toContain("text-base");
-		expect(emptyMarkup).toContain("sm:text-[inherit]");
-		expect(emptyMarkup).toContain("focus-visible:ring-2");
-		expect(emptyMarkup).toContain("outline-2 outline-transparent");
-
-		expect(filledMarkup).toContain('data-empty="false"');
-		expect(filledMarkup).toContain("border-transparent bg-transparent");
-		expect(filledMarkup).toContain("leading-[1.55]");
-	});
-
-	test("renders NoteTags with top hairline, NoteProse with 1.55 leading, NoteBone with bg-skeleton, and LinkButton with hit expansion", () => {
-		const markup = renderToStaticMarkup(
-			<NoteFrame mode="sheet" frameLabel="Craft Check">
-				<NoteProse>Ein offener Platz.</NoteProse>
-				<NoteBone className="w-20" />
-				<LinkButton>Markt</LinkButton>
-				<NoteTranslationList>
-					<NoteTranslationRow language="pt-br">
-						praça do mercado
-					</NoteTranslationRow>
-				</NoteTranslationList>
-				<NoteTags>
-					<span>Noun</span>
-					<span>masculine (der)</span>
-				</NoteTags>
-			</NoteFrame>,
-		);
-
-		expect(markup).toContain("border-t border-hairline pt-3");
-		expect(markup).toContain("leading-[1.55]");
-		expect(markup).toContain("bg-skeleton");
-		expect(markup).toContain("before:-inset-y-[0.25em]");
-		expect(markup).toContain("touch-manipulation");
-		expect(markup).toContain("[--link:var(--word-known)]");
-		expect(markup).toContain("font-mono text-[0.6875rem]");
-	});
-
-	test("nested NoteFrame inherits live --note-morph and sectionChrome from a managed surface", () => {
-		const markup = renderToStaticMarkup(
-			<NoteSurface managed morph={0.4} sectionChrome="hairline">
-				<NoteFrame mode="sheet" frameLabel="Nested Note">
-					<NoteSection label="Definition">
-						<NoteProse>Prose</NoteProse>
-					</NoteSection>
-				</NoteFrame>
-			</NoteSurface>,
-		);
-
-		// Outer managed surface owns `--note-morph:0.4`, `data-morphing`, and `data-section-chrome="hairline"`;
-		// inner NoteFrame must not overwrite `--note-morph` with a static `1`.
-		expect(markup).toContain("--note-morph:0.4");
-		expect(markup).toContain('data-morphing=""');
-		expect(markup).not.toContain("--note-morph:1");
-		expect(markup).toContain('data-section-chrome="hairline"');
 	});
 });

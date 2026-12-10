@@ -6,21 +6,23 @@ import { type LinkTone, linkToneClasses } from "./link-tone";
 /* Consistent typography and rounded 2.5px tinted pseudo-rail across Card and
    Sheet; inline-start indent interpolates smoothly from 0.875rem (Card) to
    1.75rem (Sheet, aligned with a Mark's word) via `--note-quote-indent` in
-   `styles.css`. */
+   `note-morph.css`. Member `ReaderSegment` words share the exact underline-and-tone
+   grammar of selected words in reader prose, with zero background box or padding. */
 const passage =
-	"max-w-[38rem] py-0.5 text-start leading-[1.55] font-[430] text-ink-soft text-pretty [&_[data-slot=reader-segment]]:rounded-[0.28em] [&_[data-slot=reader-segment]]:bg-[color-mix(in_oklch,var(--link)_var(--quote-member-mix,14%),transparent)] [&_[data-slot=reader-segment]]:px-[0.26em] [&_[data-slot=reader-segment]]:py-[0.04em] [&_[data-slot=reader-segment]]:font-[520]";
+	"max-w-[38rem] py-0.5 text-start leading-[1.55] font-[430] text-ink-soft text-pretty [&_[data-slot=reader-segment]]:underline [&_[data-slot=reader-segment]]:decoration-current [&_[data-slot=reader-segment]]:decoration-[0.11em] [&_[data-slot=reader-segment]]:underline-offset-[0.22em] [&_[data-slot=reader-segment]]:[text-decoration-skip-ink:none]";
 
 /**
  * A quoted passage from a source Text. The passage itself is ordinary,
  * selectable text; the words that form the occurrence are rendered inside
- * it as `ReaderSegment` links, and the quote rail lights up while one of them
- * is hovered (on fine-pointer devices) or focused, echoing the reader.
+ * it as `ReaderSegment` links styled with the same coloured text and solid
+ * underline as selected words in reader prose, and the quote rail lights up
+ * while one of them is hovered (on fine-pointer devices) or focused.
  *
  * With `onFollow`, the quote as a whole leads where its members lead: the
  * rail and the empty space around the passage hover and click like a member
- * (the rail lights, the members underline), so the reader need not aim for a
- * word. The passage stays on top of that surface and keeps its selection,
- * which is why its plain runs must be elements, not bare text nodes.
+ * (lighting the rail with zero background wash), so the reader need not aim
+ * for a word. The passage stays on top of that surface and keeps its
+ * selection, which is why its plain runs must be elements, not bare text nodes.
  */
 export function Quote({
 	className,
@@ -60,7 +62,7 @@ export function Quote({
 				tabIndex={-1}
 				aria-hidden
 				title={followLabel}
-				className="absolute inset-0 cursor-pointer appearance-none rounded-e-md border-0 bg-transparent p-0 transition-colors duration-150 motion-reduce:transition-none"
+				className="absolute inset-0 cursor-pointer appearance-none rounded-e-md border-0 bg-transparent p-0"
 				onClick={(event) => {
 					if (event.detail > 0) event.currentTarget.blur();
 					onFollow();

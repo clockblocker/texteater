@@ -48,6 +48,20 @@ member (`AuthoredMember.usageTip`), optionally linking an Authored Guide via
 Authored Guide matches the same encounter. See [ADR 0058] and [ADR 0021].
 _Avoid_: Gloss, Definition, Usage Note
 
+**Functional Facets**:
+Prose-free typed non-identity enum coordinates co-located on Authored Inventory
+members and Open-Route Fixed Populations (discourse relation, clause order,
+modal-particle attitude, pro-form series, counter domain) that power Structural
+Lenses and filters without splitting Lemma identity. All L1 prose remains in
+Usage Tips and Authored Guides. See [ADR 0059], [ADR 0058] and [ADR 0021].
+_Avoid_: constructionTags, syntactic Core Feature
+
+**Morpheme Catalog**:
+Curated L1 glosses for high-frequency affixes, roots and templates in
+`dumcorpus`, synced into host storage so Root and Affix Hub Lenses carry
+concise explanations without generating open-world Morpheme Readings. See
+[ADR 0059].
+
 **Grammatical Navigation**:
 Selection of an Authored Inventory's reviewed members by preserving fixed
 Core Features and varying explicitly named coordinates. See [ADR 0019].
@@ -254,6 +268,7 @@ _Avoid_: expletive `es` (an expletive fills no Slot), placeholder
 [ADR 0052]: ../../docs/adr/0052-record-a-lexical-reflexive-on-the-reading-never-in-the-canonical-form.md
 [ADR 0053]: ../../docs/adr/0053-list-each-adpositions-cases-in-an-authored-adp-case-table.md
 [ADR 0058]: ../../docs/adr/0058-author-pre-made-learner-guides-and-closed-class-usage-tips.md
+[ADR 0059]: ../../docs/adr/0059-enrich-knowledge-relations-and-structural-lenses.md
 [ADR 0060]: ../../docs/adr/0060-build-interlinked-grammar-reference-graph.md
 [de/ADR-0002]: ../../docs/adr/de/0002-treat-german-modals-as-verbs-and-confine-aux-to-grammar-readings.md
 [de/ADR-0003]: ../../docs/adr/de/0003-make-adjectival-german-participles-adj-linked-to-their-verb.md

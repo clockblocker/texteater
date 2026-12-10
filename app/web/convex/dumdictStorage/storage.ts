@@ -57,8 +57,11 @@ export function withoutSemanticRelationTargets(value: unknown): unknown {
 	if (!knowledge) return undefined;
 	const result = withoutKeys(knowledge, ["semanticRelations"]);
 	const relations = knowledge.semanticRelations;
-	if (isRecord(relations) && relations.targetKind === "reading")
-		result.semanticRelations = { targetKind: "reading" };
+	if (
+		isRecord(relations) &&
+		(relations.targetKind === "reading" || relations.targetKind === "mixed")
+	)
+		result.semanticRelations = { targetKind: relations.targetKind };
 	return Object.keys(result).length === 0 ? undefined : result;
 }
 
@@ -263,25 +266,29 @@ async function loadCanonicalReadingKnowledge(
 	// The index orders edges by relation first; targets keep insertion order.
 	edges.sort((a, b) => a._creationTime - b._creationTime);
 	const targetKinds = new Set(edges.map(edgeTargetKind));
-	if (targetKinds.size > 1)
-		throw new Error(
-			"One Reading Knowledge value cannot mix Lemma- and Reading-targeted Semantic Relations.",
-		);
 	const preserved = withoutSemanticRelationTargets(storedKnowledge);
 	const previousRelations = isRecord(preserved)
 		? preserved.semanticRelations
 		: undefined;
+	const previousTargetKind =
+		isRecord(previousRelations) &&
+		(previousRelations.targetKind === "reading" ||
+			previousRelations.targetKind === "mixed")
+			? previousRelations.targetKind
+			: undefined;
 	const targetKind =
-		targetKinds.has("reading") ||
-		(isRecord(previousRelations) &&
-			previousRelations.targetKind === "reading")
-			? "reading"
-			: "lemma";
+		targetKinds.size > 1 || previousTargetKind === "mixed"
+			? "mixed"
+			: targetKinds.has("reading") || previousTargetKind === "reading"
+				? "reading"
+				: "lemma";
 	const semanticRelations: AnyRecord = {};
-	if (targetKind === "reading") semanticRelations.targetKind = "reading";
+	if (targetKind === "reading" || targetKind === "mixed") {
+		semanticRelations.targetKind = targetKind;
+	}
 	const resolvedTargets = await Promise.all(
 		edges.map(async (edge) => {
-			if (targetKind === "reading") {
+			if (edgeTargetKind(edge) === "reading") {
 				if (!edge.targetReadingId) return null;
 				const targetReading = await ctx.db.get(edge.targetReadingId);
 				if (!targetReading) return null;

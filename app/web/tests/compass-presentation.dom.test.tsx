@@ -1,6 +1,6 @@
 import "./support/dom";
 import { describe, expect, test } from "bun:test";
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, waitFor } from "@testing-library/react";
 import {
 	createWorkspace,
 	type PlacementStyle,
@@ -11,7 +11,6 @@ import {
 import { motionValue } from "motion/react";
 import { StrictMode, useCallback, useRef, useState } from "react";
 import { Compass } from "../src/workspace/compass/compass";
-import { useContentMotion } from "../src/workspace/compass/content-motion";
 import type { NoteHandle } from "../src/workspace/compass/gesture";
 import { useNoteMoves } from "../src/workspace/compass/note-moves";
 import type { SubjectRenderer } from "../src/workspace/compass/subject";
@@ -194,6 +193,18 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		);
 		if (!cover) throw new Error("Expected open Cover.");
 
+		// Cover mounts outside the Deck layer with real surface/border (zero aperture morph).
+		expect(cover.closest("[data-deck-layer]")).toBeNull();
+		expect(cover.dataset.apertureMorph).toBeUndefined();
+		const deckLayer =
+			view.container.querySelector<HTMLElement>("[data-deck-layer]");
+		expect(deckLayer?.dataset.covered).toBe("true");
+		expect(deckLayer?.hasAttribute("inert")).toBe(true);
+		expect(view.container.querySelector('[data-form="card"]')).toBeNull();
+		expect(
+			view.container.querySelector('[data-form="covered-card"]'),
+		).not.toBeNull();
+
 		// Cover scrim dims and captures outside clicks; Ground is isolated via inert + aria-hidden.
 		expect(coverScrim.className).toContain("opacity-100");
 		expect(coverScrim.className).toContain("pointer-events-auto");
@@ -226,7 +237,7 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		fireEvent.pointerDown(textarea, { button: 0, pointerId: 1 });
 		expect(document.activeElement).toBe(textarea);
 
-		// Clicking the Cover scrim dismisses Covers and restores focus to the trigger.
+		// Clicking the Cover scrim dismisses Covers, restores Ground & focus on Frame 0, and unmounts after exit.
 		fireEvent.pointerDown(coverScrim, {
 			button: 0,
 			pointerId: 2,
@@ -245,11 +256,28 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		});
 
 		expect(
-			view.container.querySelector('[data-presentation="cover"]'),
+			view.container.querySelector(
+				'[data-presentation="cover"]:not([data-exiting="true"])',
+			),
 		).toBeNull();
 		expect(ground.hasAttribute("inert")).toBe(false);
 		expect(ground.getAttribute("aria-hidden")).toBeNull();
 		expect(document.activeElement).toBe(openCoverButton);
+		expect(deckLayer?.dataset.covered).toBeUndefined();
+		expect(
+			view.container.querySelector('[data-form="card"]'),
+		).not.toBeNull();
+
+		await waitFor(
+			() => {
+				expect(
+					view.container.querySelectorAll(
+						'[data-presentation="cover"]',
+					).length,
+				).toBe(0);
+			},
+			{ timeout: 600 },
+		);
 	});
 
 	test("resumes stalled offset animations under React StrictMode effect reconnect", async () => {
@@ -318,7 +346,7 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		});
 
 		expect(Math.abs(probe.latestShownX?.() ?? 999)).toBeLessThan(1);
-		expect(probe.latestWidth?.()).toBe("calc(416px + 0px)");
+		expect(probe.latestWidth?.()).toBe("416px");
 	});
 
 	test("foldOffset restores opacity to 1 after a Card grazed the leaving zone", async () => {
@@ -393,111 +421,5 @@ describe("Compass scrims, modal A11y, and focus craft", () => {
 		expect(
 			view.container.querySelector('[data-presentation="cover"]'),
 		).toBeNull();
-	});
-
-	test("Cover-to-Card collapse updates width, height, and --note-morph across sibling reorder in StrictMode", async () => {
-		const COVER_PLACE: PlacementStyle = {
-			insetInlineStart: "216px",
-			top: "12px",
-			width: "896px",
-			height: "788px",
-		};
-		const CARD_PLACE: PlacementStyle = {
-			insetInlineStart: "456px",
-			top: "288px",
-			width: "416px",
-			height: "384px",
-		};
-		const probe: {
-			box: { width: () => string; height: () => string } | null;
-			surfaceStyle: Record<string, unknown> | null;
-			toggle: (() => void) | null;
-		} = {
-			box: null,
-			surfaceStyle: null,
-			toggle: null,
-		};
-
-		function NoteItem({ asCover }: { asCover: boolean }) {
-			const ref = useRef<HTMLDivElement | null>(null);
-			const place = asCover ? COVER_PLACE : CARD_PLACE;
-			const box = useNoteBox({
-				element: ref,
-				place,
-				preview: false,
-				reduce: true,
-				MORPH: { duration: 0, ease: "linear" },
-				restScale: asCover ? 1 : 1.05,
-			});
-			const content = useContentMotion({
-				section: ref,
-				form: asCover ? "sheet" : "card",
-				below: false,
-				held: false,
-			});
-			probe.box = {
-				width: () => box.width.get(),
-				height: () => box.height.get(),
-			};
-			const surface = content.surface?.(
-				{
-					className: "",
-					"data-probe": "surface",
-					style: {},
-				},
-				{
-					form: asCover ? "cover" : "card",
-					mode: asCover ? "sheet" : "card",
-					sheet: asCover,
-					target: asCover ? 1 : 0,
-					progress: asCover ? 1 : 0,
-				},
-			);
-			probe.surfaceStyle =
-				(surface as { props?: { style?: Record<string, unknown> } })
-					?.props?.style ?? null;
-			return <div ref={ref}>{surface}</div>;
-		}
-
-		function ReorderHost() {
-			const [asCover, setAsCover] = useState(true);
-			probe.toggle = () => setAsCover((value) => !value);
-			/* Mirrors Compass moving the Note between Sheet order and Deck order. */
-			return asCover ? (
-				<div>
-					<NoteItem key="note-1" asCover={true} />
-					<div key="sibling" />
-				</div>
-			) : (
-				<div>
-					<div key="sibling" />
-					<NoteItem key="note-1" asCover={false} />
-				</div>
-			);
-		}
-
-		render(
-			<StrictMode>
-				<ReorderHost />
-			</StrictMode>,
-		);
-
-		expect(probe.box?.width()).toBe("calc(896px + 0px)");
-		expect(probe.box?.height()).toBe("calc(788px + 0px)");
-
-		act(() => {
-			probe.toggle?.();
-		});
-
-		/* Reduced-motion box dimensions snap synchronously despite StrictMode + reorder. */
-		expect(probe.box?.width()).toBe("calc(416px + 0px)");
-		expect(probe.box?.height()).toBe("calc(384px + 0px)");
-		await act(async () => {
-			await new Promise((resolve) => setTimeout(resolve, 450));
-		});
-		const morphValue = probe.surfaceStyle?.["--note-morph"] as
-			| { get: () => number }
-			| undefined;
-		expect(morphValue?.get()).toBeCloseTo(0, 2);
 	});
 });

@@ -1,8 +1,10 @@
+import { convexQuery } from "@convex-dev/react-query";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { readingBlockLayoutQuery } from "@/lib/note-queries";
+import { api } from "../../convex/_generated/api";
 import { citationFor, registeredBlockMap } from "./renderer-registry";
 import type { NotePresentationCapabilitiesFor } from "./universal/blocks/renderer";
 import type { NoteData, NoteDataFor } from "./universal/note/data";
@@ -18,10 +20,6 @@ import {
 	renderUniversalNoteBody,
 	renderUniversalNoteHeading,
 } from "./universal/note/render";
-import {
-	NoteSkeletonFor,
-	type NoteSkeletonPart,
-} from "./universal/note/skeleton";
 
 type RenderNoteInputFor<K extends NoteKind> = {
 	readonly noteData: NoteDataFor<K>;
@@ -44,13 +42,12 @@ type NoteParts = {
 };
 
 /**
- * Hands the universal renderer a concrete layout. `part` names what a
- * stand-in shows while the layout loads: the whole Note, or its Body when the
- * host already draws the Heading.
+ * Hands the universal renderer a concrete layout. While a persisted Reading
+ * layout loads (or before a resolving Reading knows its route), falls back to
+ * the default configured layout immediately so Cards never flash a skeleton.
  */
 type LayoutAdapter = (
 	input: RenderNoteInput,
-	part: NoteSkeletonPart,
 	renderWithLayout: (layout: NoteBlockLayout) => ReactElement,
 ) => ReactElement;
 
@@ -63,7 +60,7 @@ function configureRenderNote(layoutAdapter: LayoutAdapter) {
 	});
 	return {
 		renderNote: (input: RenderNoteInput): ReactElement => {
-			return layoutAdapter(input, "Note", (layout) =>
+			return layoutAdapter(input, (layout) =>
 				renderUniversalNoteBody({
 					...universalInput(input),
 					layout,
@@ -74,7 +71,7 @@ function configureRenderNote(layoutAdapter: LayoutAdapter) {
 		renderNoteParts: (input: RenderNoteInput): NoteParts => {
 			return {
 				heading: renderUniversalNoteHeading(universalInput(input)),
-				body: layoutAdapter(input, "Body", (layout) =>
+				body: layoutAdapter(input, (layout) =>
 					renderUniversalNoteBody({
 						...universalInput(input),
 						layout,
@@ -107,11 +104,7 @@ function isReadingInput(
  * The application configures acquisition once. The universal renderer receives
  * only a concrete persisted layout after loading succeeds.
  */
-const acquireConfiguredLayout: LayoutAdapter = (
-	input,
-	part,
-	renderWithLayout,
-) => {
+const acquireConfiguredLayout: LayoutAdapter = (input, renderWithLayout) => {
 	if (!isReadingInput(input) || typeof window === "undefined") {
 		return renderWithLayout(defaultConfiguredLayout(input.noteData));
 	}
@@ -121,7 +114,6 @@ const acquireConfiguredLayout: LayoutAdapter = (
 	return (
 		<ReadingWithConfiguredLayout
 			input={input}
-			part={part}
 			renderWithLayout={renderWithLayout}
 		/>
 	);
@@ -129,33 +121,25 @@ const acquireConfiguredLayout: LayoutAdapter = (
 
 function ReadingWithConfiguredLayout({
 	input,
-	part,
 	renderWithLayout,
 }: {
 	readonly input: RenderNoteInputFor<"Reading">;
-	readonly part: NoteSkeletonPart;
 	readonly renderWithLayout: (layout: NoteBlockLayout) => ReactElement;
 }) {
 	const visitorId = useAnonymousVisitorId();
+	const routeUnknown = Boolean(input.noteData.pending?.routeUnknown);
 	const layoutQuery = useQuery({
-		...readingBlockLayoutQuery(visitorId, input.noteData.reading.lemma),
+		...(routeUnknown
+			? convexQuery(api.readingBlockLayouts.getFamilyKind, "skip")
+			: readingBlockLayoutQuery(visitorId, input.noteData.reading.lemma)),
 		// A resolving Reading laid out by its unit's route may change route
 		// once Grammar lands; it keeps its Blocks until the new layout loads.
 		placeholderData: keepPreviousData,
 	});
-	if (layoutQuery.isPending) {
-		// A Reading still resolving is bones in its own Blocks' places. On
-		// the default layout it keeps them when its stored one loads; the
-		// generic skeleton would swap every bone a round-trip after its deal.
-		if (input.noteData.pending)
-			return renderWithLayout(defaultConfiguredLayout(input.noteData));
-		return (
-			<NoteSkeletonFor
-				kind="Reading"
-				presentation={input.capabilities?.presentation ?? "Sheet"}
-				part={part}
-			/>
-		);
+	if (routeUnknown || layoutQuery.isPending) {
+		// Render immediately with the default configured layout so neither
+		// resolving Readings nor cached/Available clicks flash a skeleton.
+		return renderWithLayout(defaultConfiguredLayout(input.noteData));
 	}
 	if (layoutQuery.isError) {
 		return renderErrorNote(layoutQuery.error, "Reading Note unavailable");

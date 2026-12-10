@@ -225,7 +225,7 @@ function YoutubeListThumb({
 					loading="lazy"
 					decoding="async"
 					onError={() => setFailed(true)}
-					className="size-full object-cover transition-transform duration-200 ease-out motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:scale-[1.03]"
+					className="size-full object-cover transition-[scale] duration-200 ease-out [@media(hover:hover)_and_(pointer:fine)]:motion-safe:group-hover:scale-[1.03]"
 				/>
 			)}
 			{durationMs !== undefined ? (
@@ -462,7 +462,7 @@ function LibraryEntryRow({
 					entry.mediaKind === "youtube" ? "youtube" : undefined
 				}
 				onClick={() => onOpen(entry)}
-				className="group -mx-3 flex min-h-14 w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation items-center justify-between gap-4 rounded-xl px-3 py-3 text-start transition-[background-color,transform] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-surface-hover motion-reduce:transition-none sm:gap-5 sm:py-3.5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover"
+				className="group -mx-3 flex min-h-14 w-[calc(100%+1.5rem)] cursor-pointer touch-manipulation items-center justify-between gap-4 rounded-xl px-3 py-3 text-start transition-[background-color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99] active:bg-surface-hover sm:gap-5 sm:py-3.5 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover"
 			>
 				<div className="flex min-w-0 flex-1 items-start gap-3">
 					<LibraryEntryLeadingCue entry={entry} />
@@ -520,7 +520,7 @@ function LibraryEntryRow({
 					/>
 				) : isBookSection ? (
 					<ChevronRightIcon
-						className="size-4 shrink-0 stroke-[1.5] text-ink-faint transition-[transform,color] duration-150 ease-out rtl:-scale-x-100 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:rtl:group-hover:-translate-x-0.5"
+						className="size-4 shrink-0 stroke-[1.5] text-ink-faint transition-[translate,color] duration-150 ease-out rtl:-scale-x-100 motion-reduce:translate-none [@media(hover:hover)_and_(pointer:fine)]:group-hover:translate-x-0.5 [@media(hover:hover)_and_(pointer:fine)]:group-hover:text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:rtl:group-hover:-translate-x-0.5"
 						aria-hidden="true"
 					/>
 				) : null}

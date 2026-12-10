@@ -1,5 +1,7 @@
 import { CodexView } from "@/views/codex-view";
 import { GuideSheetView } from "@/views/guide-sheet-view";
+import { ContrastSheetView } from "@/views/lenses/contrast-sheet-view";
+import { LensSheetView } from "@/views/lenses/lens-sheet-view";
 import { ResolutionStepNoteView } from "@/views/resolution-note-view";
 import { RouteNoteView } from "@/views/route-note-view";
 import { ScrollView } from "@/views/scroll-view";
@@ -9,9 +11,11 @@ import {
 	activeAnalysisKeyOf,
 	activeReadingIdOf,
 	clickedSegmentIndexOf,
+	initialSeedOf,
 	unitRouteOf,
 	type WorkspaceSubject,
 	workspaceSubjectKey,
+	workspaceSubjectMountKey,
 } from "@/workspace/workspace-subject";
 
 /** Maps one workspace Subject to the view that presents it, as a Card or a Sheet. */
@@ -33,10 +37,26 @@ export function renderApplicationSubject(
 					presentation={presentation}
 				/>
 			);
+		case "Lens":
+			return (
+				<LensSheetView
+					key={workspaceSubjectKey(subject)}
+					target={target}
+					presentation={presentation}
+				/>
+			);
+		case "Contrast":
+			return (
+				<ContrastSheetView
+					key={workspaceSubjectKey(subject)}
+					target={target}
+					presentation={presentation}
+				/>
+			);
 		case "Reading":
 			return (
 				<UnitReadingNoteView
-					key={target.readingId}
+					key={workspaceSubjectMountKey(subject)}
 					target={target}
 					presentation={presentation}
 					{...readingContextProps(subject)}
@@ -79,19 +99,36 @@ export function renderApplicationSubject(
 					presentation={presentation}
 				/>
 			);
-		case "ResolutionStep":
+		case "ResolutionStep": {
+			const unitRoute =
+				"presentationContext" in subject
+					? unitRouteOf(subject.presentationContext)
+					: undefined;
+			const initialSeed =
+				"presentationContext" in subject
+					? initialSeedOf(subject.presentationContext)
+					: undefined;
+			if (target.stepKind === "Reading") {
+				return (
+					<UnitReadingNoteView
+						key={workspaceSubjectMountKey(subject)}
+						target={{ ...target, stepKind: "Reading" }}
+						presentation={presentation}
+						unitRoute={unitRoute}
+						initialSeed={initialSeed}
+					/>
+				);
+			}
 			return (
 				<ResolutionStepNoteView
 					key={`${target.requestId}:${target.stepKind}`}
 					target={target}
 					presentation={presentation}
-					unitRoute={
-						"presentationContext" in subject
-							? unitRouteOf(subject.presentationContext)
-							: undefined
-					}
+					unitRoute={unitRoute}
+					initialSeed={initialSeed}
 				/>
 			);
+		}
 	}
 }
 
@@ -120,6 +157,29 @@ function fallbackGuideLabel(guideId: string): string {
 	return clean[0] ? `${clean[0].toUpperCase()}${clean.slice(1)}` : "Guide";
 }
 
+function lensLabel(
+	target: Extract<WorkspaceSubject, { readonly kind: "Lens" }>["target"],
+): string {
+	switch (target.lensKind) {
+		case "hub":
+			return `${target.canonicalForm} family`;
+		case "matrix":
+			return target.lensId === "pronominaladverbien"
+				? "da-/wo- Matrix"
+				: "Verb Matrix";
+		case "comparative":
+			return target.axis === "causativeOf"
+				? "Causative ↔ Base"
+				: target.axis === "converse"
+					? "Converses"
+					: "Antonyms";
+		case "faceted":
+			return target.lensId === "government"
+				? "Valency & Government"
+				: target.lensId;
+	}
+}
+
 /**
  * What a Subject is called where the workspace names it: its aria-labels and
  * the Pane bar's trail. A Scroll goes by what the Library called it.
@@ -133,6 +193,10 @@ export function subjectLabel(subject: WorkspaceSubject): string {
 			return target.title ?? "Text";
 		case "Guide":
 			return target.title ?? fallbackGuideLabel(target.guideId);
+		case "Lens":
+			return lensLabel(target);
+		case "Contrast":
+			return "Compare";
 		case "Reading":
 			return "Reading";
 		case "Lemma":

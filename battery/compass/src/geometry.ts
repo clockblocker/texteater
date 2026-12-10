@@ -19,6 +19,16 @@ import {
 	type DeckPlacementOptions,
 	normalizeDeckPlacement,
 } from "./deck-anchor";
+import {
+	BAR_REM,
+	CARD_WIDTH_REM,
+	cardWidth,
+	cardWidthIn,
+	DECK_TOP_REM,
+	HEADER_REM,
+	PILE_HEIGHT_REM,
+	type WritingDirection,
+} from "./deck-metrics";
 import type { Edge, Presentation } from "./model";
 import {
 	greatest,
@@ -42,25 +52,23 @@ export type Box = {
 	readonly height: number;
 };
 
-export type WritingDirection = "ltr" | "rtl";
+export {
+	BAR_REM,
+	CARD_WIDTH_REM,
+	cardWidthIn,
+	DECK_TOP_REM,
+	HEADER_REM,
+	PILE_HEIGHT_REM,
+	type WritingDirection,
+};
 
 /* ---------------------------------------------------------------- sizes */
 
-/** A Card's width, and a Note's content column. */
-export const CARD_WIDTH_REM = 26;
-/** The whole Deck column: the front Card plus one Heading row per folded Card. */
-export const PILE_HEIGHT_REM = 30;
-/** A Card's Heading row, which is all a folded Card shows. */
-export const HEADER_REM = 3;
-/** The Pane bar above a Ground: the trail and the ← or X control (44px). */
-export const BAR_REM = 2.75;
 /**
  * A Card lifted from a Link or a Segment, or a Text lifted off its Ground,
  * rests in no Deck; this is the height it is held at.
  */
 export const LOOSE_CARD_REM = 18;
-/** How far below a Pane's top its Deck starts. */
-export const DECK_TOP_REM = 12;
 /** How far the return band reaches below the Deck's Cards. */
 const RETURN_PAD_REM = 3;
 /**
@@ -122,29 +130,6 @@ export function isNarrow(width: number, rem: number): boolean {
 
 /* ----------------------------------------------------------------- Deck */
 
-/**
- * A Card's width in its Pane. It leaves room for the front Card's resting
- * scale and the return band's outline.
- */
-function cardWidth(openScale: number): Length {
-	return greatest(
-		inRem(0),
-		least(
-			inRem(CARD_WIDTH_REM),
-			times(1 / Math.max(1, openScale), minus(paneWidth, inRem(2))),
-		),
-	);
-}
-
-/** A Card's width, in px, in a Pane `paneWidth` px wide; see `cardWidth`. */
-export function cardWidthIn(
-	paneWidth: number,
-	rem: number,
-	openScale: number,
-): number {
-	return lengthPx(cardWidth(openScale), { width: paneWidth, height: 0 }, rem);
-}
-
 /** How far below a Note's top edge the hand holds it, in px. */
 const HAND_GRIP_PX = 24;
 
@@ -202,20 +187,15 @@ export function cardHeightPx(
 }
 
 /**
- * The Deck's column in its Pane: where its Cards sit. Centered by default;
- * when `deckId` is given, tracks the Deck's contextual CSS custom properties
- * clamped inside the Pane's anchor box so zoom/resize/split-drag stay pure CSS.
+ * The full capacity column for `cap` Cards (`Math.max(count, reservedCount)`),
+ * before projecting to the subset of Cards currently visible.
  */
-function deckColumn(
+function deckCapacityColumn(
 	openScale: number,
-	topOrOptions: number | DeckPlacementOptions = DECK_TOP_REM,
+	options: DeckPlacementOptions,
+	cap: number,
 ): Placement {
-	const {
-		topRem = DECK_TOP_REM,
-		deckId,
-		count = 1,
-		barRem = BAR_REM,
-	} = normalizeDeckPlacement(topOrOptions);
+	const { topRem = DECK_TOP_REM, deckId, barRem = BAR_REM } = options;
 	const width = cardWidth(openScale);
 	const room = greatest(inRem(0), minus(paneHeight, inRem(DECK_FOOT_REM)));
 	const centeredInline = times(0.5, minus(paneWidth, width));
@@ -228,7 +208,7 @@ function deckColumn(
 			centeredInline,
 			openScale,
 			topRem,
-			count,
+			count: cap,
 			barRem,
 		});
 	}
@@ -250,6 +230,33 @@ function deckColumn(
 		),
 		width,
 		height,
+	};
+}
+
+/**
+ * The Deck's visible column in its Pane: where its currently resting Cards sit.
+ * Centered by default; when `deckId` is given, tracks the Deck's contextual CSS
+ * custom properties clamped inside the Pane's anchor box so zoom/resize stay pure CSS.
+ */
+function deckColumn(
+	openScale: number,
+	topOrOptions: number | DeckPlacementOptions = DECK_TOP_REM,
+): Placement {
+	const options = normalizeDeckPlacement(topOrOptions);
+	const n = Math.max(1, options.count ?? 1);
+	const cap = Math.max(n, options.reservedCount ?? n);
+	const capColumn = deckCapacityColumn(openScale, options, cap);
+	if (cap === n) return capColumn;
+	const offset = options.side === "above" ? cap - n : 0;
+	const cardH = cardHeight(cap, capColumn.height);
+	return {
+		inlineStart: capColumn.inlineStart,
+		top:
+			offset > 0
+				? plus(capColumn.top, inRem(offset * HEADER_REM))
+				: capColumn.top,
+		width: capColumn.width,
+		height: n === 1 ? cardH : plus(inRem((n - 1) * HEADER_REM), cardH),
 	};
 }
 
@@ -300,13 +307,16 @@ export function deckPlacements(
 	openScale: number,
 	topOrOptions: number | DeckPlacementOptions = DECK_TOP_REM,
 ): readonly Placement[] {
+	if (count <= 0) return [];
 	const options = normalizeDeckPlacement(topOrOptions);
-	const column = deckColumn(openScale, { ...options, count });
-	const height = cardHeight(count, column.height);
+	const cap = Math.max(count, options.reservedCount ?? count);
+	const capColumn = deckCapacityColumn(openScale, options, cap);
+	const height = cardHeight(cap, capColumn.height);
+	const offset = options.side === "above" ? cap - count : 0;
 	return Array.from({ length: count }, (_, index) => ({
-		inlineStart: column.inlineStart,
-		top: plus(column.top, inRem(index * HEADER_REM)),
-		width: column.width,
+		inlineStart: capColumn.inlineStart,
+		top: plus(capColumn.top, inRem((offset + index) * HEADER_REM)),
+		width: capColumn.width,
 		height,
 	}));
 }

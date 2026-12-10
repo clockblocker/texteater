@@ -247,44 +247,46 @@ test("a lookup that fails, or a stage that is not stored, asks Luna", async () =
 
 // Aber0 _1 es2 _3 regnet4 .5: code writes the conjunction's headword, and
 // with no stored or authored Reading of aber, Luna drafts its Emoji
-// Description beside jev with the standalone prompt.
-const aber = {
+// Description beside jev with the standalone prompt (unauthored CCONJ).
+const respektive = {
 	...merkwürdige,
-	sentence: sentenceOf("Aber es regnet."),
+	sentence: sentenceOf("Respektive es regnet."),
 	unit: unitOf([0], "Lexeme/CCONJ"),
 } satisfies ResolveGrammarInput;
 
-const storedAber: Dumling.Lemma<"de"> = {
+const storedRespektive: Dumling.Lemma<"de"> = {
 	unitKind: "Lemma",
 	language: "de",
 	family: "Lexeme",
 	kind: "CCONJ",
-	canonicalForm: "aber",
+	canonicalForm: "respektive",
 	coreFeatures: {},
 };
 
 test("a unit whose headword code writes has its emoji draft ahead, the request the click sends beside jev", async () => {
 	const luna = fakeLuna(() => "➕");
-	await clickOver(luna.ask, aber);
+	await clickOver(luna.ask, respektive);
 	const [sent] = luna.sent;
 	if (!sent) throw Error("Expected the click to draft with Luna");
 	expect(luna.sent).toHaveLength(1);
 	expect(luna.caps[0]).toBeGreaterThan(0);
-	expect(ahead(aber)).toEqual({
+	expect(ahead(respektive)).toEqual({
 		stage: "emojiDescription",
 		request: sent,
 		maxOutputTokens: luna.caps[0],
 	});
 	expect(sent.input).toEqual({
-		markedSentence: "<TARGET>Aber</TARGET> es regnet.",
-		lemma: "aber",
+		markedSentence: "<TARGET>Respektive</TARGET> es regnet.",
+		lemma: "respektive",
 	});
 });
 
 test("a unit whose headword code writes, where a stored Lemma's Readings may exist, has no request ahead", async () => {
 	const stored = {
-		...aber,
-		lemmaCandidates: [{ lemma: storedAber, foundUnder: ["Aber"] }],
+		...respektive,
+		lemmaCandidates: [
+			{ lemma: storedRespektive, foundUnder: ["Respektive"] },
+		],
 	};
 	const luna = fakeLuna(() => "➕");
 	await clickOver(luna.ask, stored);
@@ -296,7 +298,7 @@ test("a click whose emoji draft has a stored answer asks Luna nothing, and keeps
 	const luna = fakeLuna(() => "🔁");
 	const stored = await storedFor([
 		{
-			input: aber,
+			input: respektive,
 			body: completedResponse("➕", {
 				input_tokens: 400,
 				output_tokens: 4,
@@ -305,9 +307,9 @@ test("a click whose emoji draft has a stored answer asks Luna nothing, and keeps
 	]);
 	const { result, trace } = await clickOver(
 		storedLunaAsk(luna.ask, { stages: lunaAheadStages, find: stored.find }),
-		aber,
+		respektive,
 	);
-	expect(attested(result).surface.lemma.canonicalForm).toBe("aber");
+	expect(attested(result).surface.lemma.canonicalForm).toBe("respektive");
 	expect(result).toMatchObject({ drafted: "➕" });
 	expect(luna.sent).toEqual([]);
 	const drafted = trace?.calls.filter(

@@ -1,11 +1,18 @@
 import type * as Dumling from "dumling/types";
-import { type AuthoredMember, textTranslations } from "../member.js";
+import type * as Dumrel from "dumrel/types";
+import {
+	type AuthoredMember,
+	type FunctionalFacets,
+	textTranslations,
+} from "../member.js";
 import { type Preposition, prepositions } from "./prepositions.js";
 
 type Series = {
 	readonly prefix: string;
+	readonly seriesId: "da" | "hier" | "wo-int" | "wo-rel";
 	readonly linking: boolean;
 	readonly ipa: string;
+	readonly register?: Dumrel.Register;
 	/**
 	 * The series marker before the preposition's emoji: ❓ interrogative, 🧩
 	 * relative, and none on the demonstrative da(r)- and hier- forms. No Core
@@ -27,6 +34,7 @@ const relativeRu: Readonly<Record<string, string>> = {
 const series: readonly Series[] = [
 	{
 		prefix: "da",
+		seriesId: "da",
 		linking: true,
 		ipa: "da",
 		marker: "",
@@ -37,17 +45,19 @@ const series: readonly Series[] = [
 	},
 	{
 		prefix: "hier",
+		seriesId: "hier",
 		linking: false,
 		ipa: "hiːɐ̯",
+		register: "Formal",
 		marker: "",
 		definition: (form, preposition) =>
 			`„${form}“ ist ein Pronominaladverb aus „hier“ und „${preposition}“. Es ersetzt „${preposition} + Sache“ und verweist auf das eben Genannte oder Vorliegende, meist in formeller Sprache.`,
-		en: (preposition) =>
-			preposition.en.it.map((text) => `${text} (formal)`),
+		en: (preposition) => preposition.en.it,
 		ru: (preposition) => preposition.ru.it,
 	},
 	{
 		prefix: "wo",
+		seriesId: "wo-int",
 		linking: true,
 		ipa: "vo",
 		marker: "❓",
@@ -58,6 +68,7 @@ const series: readonly Series[] = [
 	},
 	{
 		prefix: "wo",
+		seriesId: "wo-rel",
 		linking: true,
 		ipa: "vo",
 		marker: "🧩",
@@ -109,6 +120,12 @@ function pronominalAdverb(
 				en: textTranslations(entry.en(preposition)),
 				ru: textTranslations(entry.ru(preposition)),
 			},
+			...(entry.register ? { register: entry.register } : {}),
+		},
+		functionalFacets: {
+			kind: "pronominalAdverb",
+			series: entry.seriesId,
+			preposition: preposition.text,
 		},
 		coverage: {
 			transcription: "Authored",
@@ -120,6 +137,7 @@ function pronominalAdverb(
 				nearSynonym: "ReviewedEmpty",
 				antonym: "ReviewedEmpty",
 				nearAntonym: "ReviewedEmpty",
+				converse: "ReviewedEmpty",
 			},
 		},
 	};
@@ -133,6 +151,7 @@ function adverbReading(
 	definition: string,
 	en: readonly string[],
 	ru: readonly string[],
+	functionalFacets?: FunctionalFacets,
 ): AuthoredMember<"de"> {
 	const lemma = {
 		unitKind: "Lemma",
@@ -153,6 +172,7 @@ function adverbReading(
 				ru: textTranslations(ru),
 			},
 		},
+		...(functionalFacets ? { functionalFacets } : {}),
 		coverage: {
 			transcription: "Authored",
 			definition: "Authored",
@@ -163,6 +183,7 @@ function adverbReading(
 				nearSynonym: "ReviewedEmpty",
 				antonym: "ReviewedEmpty",
 				nearAntonym: "ReviewedEmpty",
+				converse: "ReviewedEmpty",
 			},
 		},
 	};
@@ -180,6 +201,12 @@ const causalDarum = adverbReading(
 	"Bezeichnet den Grund, der sich aus dem Vorigen ergibt, aus diesem Grund, deshalb: Es regnete, darum blieben wir zu Hause.",
 	["that's why; therefore"],
 	["поэтому"],
+	{
+		kind: "connector",
+		discourseRelation: "Consecutive",
+		clauseOrder: "Inversion",
+		wordClass: "ADV",
+	},
 );
 
 /**
@@ -327,6 +354,11 @@ function reciprocalAdverb(reciprocal: Reciprocal): AuthoredMember<"de"> {
 		`„${form}“ ist ein reziprokes Pronominaladverb aus „${preposition.text}“ und „einander“. Es ersetzt „${preposition.text} + einander“ und bezeichnet eine wechselseitige Beziehung zwischen den Beteiligten: ${reciprocal.example}`,
 		[reciprocal.en],
 		[reciprocal.ru],
+		{
+			kind: "pronominalAdverb",
+			series: "einander",
+			preposition: preposition.text,
+		},
 	);
 }
 

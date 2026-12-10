@@ -35,7 +35,11 @@ export {
 	type CaptionToken,
 	captionText,
 } from "./universal/caption/wording";
-export type { PronounExplainTarget } from "./universal/note/capabilities";
+export type {
+	PronounExplainTarget,
+	ReadingArrivalCues,
+} from "./universal/note/capabilities";
 export type { NoteDataFor } from "./universal/note/data";
+export { isPrimaryMeaningPending } from "./universal/note/primary-knowledge";
 export { resolvingAttestationNoteParts } from "./universal/note/resolving-attestation";
 export { NoteSkeletonFor } from "./universal/note/skeleton";

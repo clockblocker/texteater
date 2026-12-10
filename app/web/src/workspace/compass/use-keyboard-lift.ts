@@ -42,7 +42,7 @@ export function useKeyboardLift<S>({
 	direction: WritingDirection;
 	reading: (card: Presentation<S>) => DropReading<S>;
 }) {
-	const { dragRef, settlingRef } = gesture;
+	const { dragRef } = gesture;
 	/** What a screen reader hears about the keyboard's Lift. */
 	const [announcement, setAnnouncement] = useState("");
 
@@ -141,7 +141,7 @@ export function useKeyboardLift<S>({
 		announcement,
 		/** A resting Card into the hand from its Deck. */
 		liftCard(card: Presentation<S>, sheet: SheetView<S>) {
-			if (dragRef.current || settlingRef.current) return;
+			if (dragRef.current) return;
 			const h = handles.current.get(card.id);
 			if (!h) return;
 			gesture.endReturn();

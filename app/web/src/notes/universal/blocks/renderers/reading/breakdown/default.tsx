@@ -1,11 +1,17 @@
 import { NoteList, NoteMorphReveal, NoteSection } from "lego";
+import { useState } from "react";
 
 import { ReaderSentence } from "@/views/reader-sentence";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
-import { isScrollLanguage } from "../../../../../../../shared/supported-target-language";
+import {
+	isScrollLanguage,
+	isSupportedTargetLanguage,
+} from "../../../../../../../shared/supported-target-language";
 import type { DefinitionCapabilities } from "../../../../note/capabilities";
 import type { NoteDataFor } from "../../../../note/data";
+import type { CitationPresenter } from "../../../citation";
 import type { ReadingDefaultRenderer } from "../../../renderer";
+import { FormationsSection } from "../../common/formations";
 import { ConstituentsLine } from "./constituents-line";
 import { MorphemesLine } from "./morphemes-line";
 import { SourceLine } from "./source-line";
@@ -43,6 +49,7 @@ function BreakdownSentence({
 						clicked.sentenceId,
 						index,
 						anchor,
+						{ sentence: clicked, language },
 					)
 				}
 			/>
@@ -60,39 +67,54 @@ function ReadingBreakdown({
 	breakdownText,
 	breakdownSelection,
 	sourceLinks,
+	formations,
 	readingId,
+	canonicalForm,
 	language,
 	family,
+	kind,
+	cite,
 	follow,
+	animateArrival,
 }: {
 	readonly breakdown: ReadingNoteData["breakdown"];
 	readonly breakdownText: ReadingNoteData["breakdownText"];
 	readonly breakdownSelection?: DefinitionCapabilities;
 	readonly sourceLinks: NonNullable<ReadingNoteData["sourceLinks"]>;
+	readonly formations: NonNullable<ReadingNoteData["formations"]>;
 	readonly readingId: string;
+	readonly canonicalForm: string;
 	readonly language: string;
 	readonly family: string;
+	readonly kind: string;
+	readonly cite: CitationPresenter;
 	readonly follow: Follow;
+	readonly animateArrival: boolean;
 }) {
+	const [arrived] = useState(() => animateArrival);
 	const constituents = breakdown?.constituents;
 	const morphemes = breakdown?.morphemes;
 	const interactiveBreakdown =
 		breakdownText && breakdownSelection ? breakdownText : undefined;
-	if (
-		!constituents &&
-		!interactiveBreakdown &&
-		!morphemes &&
-		sourceLinks.length === 0
-	) {
-		return null;
-	}
 	const sheetOnly =
 		!constituents && !interactiveBreakdown && sourceLinks.length === 0;
+	const onOpenHubLens = isSupportedTargetLanguage(language)
+		? () =>
+				follow({
+					kind: "Lens",
+					lensKind: "hub",
+					language,
+					canonicalForm,
+					family,
+					formKind: kind,
+				})
+		: undefined;
 	return (
 		<NoteSection
 			label="Parts"
 			data-block-kind="breakdown"
 			visibility={sheetOnly ? "sheet" : "always"}
+			className={arrived ? "note-arrival" : undefined}
 		>
 			{/* the morphemes line keeps room above its letters for the school
 			    marks, and that room is the gap: the lines read as one block */}
@@ -132,31 +154,65 @@ function ReadingBreakdown({
 						/>
 					</NoteMorphReveal>
 				) : null}
+				{formations.length > 0 ? (
+					<NoteMorphReveal visibility="sheet">
+						<FormationsSection
+							formations={formations}
+							follow={follow}
+							cite={cite}
+							onOpenHubLens={onOpenHubLens}
+							inline
+						/>
+					</NoteMorphReveal>
+				) : null}
 			</NoteList>
 		</NoteSection>
 	);
 }
 
 /**
- * What a Reading is built from (ADR 0050, ADR 0051): its Constituents one
- * level down, its morphemes under the school marks, and the Source an
- * unsegmentable formation names instead of Constituents. On a Sheet, a
- * phraseme's Constituents upgrade to a clickable Breakdown Sentence whose
- * pieces resolve through the click path; every other piece opens the Note
- * of the unit it links to.
+ * What a Reading is built from (ADR 0050, ADR 0051, ADR 0059): its Constituents
+ * one level down, its morphemes under the school marks, the Source an
+ * unsegmentable formation names instead of Constituents, and on Sheets, the
+ * Formations built on this word with a direct link to its Hub-Spoke Family Lens.
  */
 export const renderDefaultReadingBreakdown = (({
 	noteData,
 	PresentationCapabilities,
-}) => (
-	<ReadingBreakdown
-		breakdown={noteData.breakdown}
-		breakdownText={noteData.breakdownText}
-		breakdownSelection={PresentationCapabilities.breakdown}
-		sourceLinks={noteData.sourceLinks ?? []}
-		readingId={noteData.reading.readingId}
-		language={noteData.reading.lemma.language}
-		family={noteData.reading.lemma.family}
-		follow={PresentationCapabilities.follow}
-	/>
-)) satisfies ReadingDefaultRenderer;
+	Citation,
+}) => {
+	const sourceLinks = noteData.sourceLinks ?? [];
+	const formations = noteData.formations ?? [];
+	const interactiveBreakdown =
+		noteData.breakdownText && PresentationCapabilities.breakdown
+			? noteData.breakdownText
+			: undefined;
+	if (
+		!noteData.breakdown?.constituents &&
+		!interactiveBreakdown &&
+		!noteData.breakdown?.morphemes &&
+		sourceLinks.length === 0 &&
+		formations.length === 0
+	) {
+		return null;
+	}
+	return (
+		<ReadingBreakdown
+			breakdown={noteData.breakdown}
+			breakdownText={noteData.breakdownText}
+			breakdownSelection={PresentationCapabilities.breakdown}
+			sourceLinks={sourceLinks}
+			formations={formations}
+			readingId={noteData.reading.readingId}
+			canonicalForm={noteData.reading.lemma.canonicalForm}
+			language={noteData.reading.lemma.language}
+			family={noteData.reading.lemma.family}
+			kind={noteData.reading.lemma.kind}
+			cite={Citation}
+			follow={PresentationCapabilities.follow}
+			animateArrival={Boolean(
+				PresentationCapabilities.arrival?.secondary,
+			)}
+		/>
+	);
+}) satisfies ReadingDefaultRenderer;

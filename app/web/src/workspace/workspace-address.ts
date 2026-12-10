@@ -132,6 +132,29 @@ function lineSegments(line: readonly Rung<WorkspaceSubject>[]): string[] {
 		: [item.item, ...selections];
 }
 
+function lensCoverSegments(
+	target: Extract<WorkspaceSubject, { readonly kind: "Lens" }>["target"],
+): string[] {
+	switch (target.lensKind) {
+		case "faceted":
+			return target.facetKey !== undefined
+				? [
+						"lens",
+						"faceted",
+						target.language,
+						target.lensId,
+						target.facetKey,
+					]
+				: ["lens", "faceted", target.language, target.lensId];
+		case "matrix":
+			return ["lens", "matrix", target.language, target.lensId];
+		case "comparative":
+			return ["lens", "comparative", target.language, target.axis];
+		case "hub":
+			return ["lens", "hub", target.language, target.canonicalForm];
+	}
+}
+
 function coverSegments(subject: WorkspaceSubject): string[] {
 	const { target } = subject;
 	switch (target.kind) {
@@ -143,6 +166,10 @@ function coverSegments(subject: WorkspaceSubject): string[] {
 				: ["source", target.scrollId, target.focusAttestationId];
 		case "Guide":
 			return ["guide", target.guideId];
+		case "Lens":
+			return lensCoverSegments(target);
+		case "Contrast":
+			return ["contrast", target.language, target.readingIds.join(",")];
 		case "Reading":
 			return ["reading", target.readingId];
 		case "Lemma":
@@ -163,6 +190,8 @@ const COVERS = new Set([
 	"codex",
 	"source",
 	"guide",
+	"lens",
+	"contrast",
 	"reading",
 	"lemma",
 	"surface",
@@ -287,6 +316,21 @@ function readCover(reader: SegmentReader): WorkspaceSubject | null {
 				target: { kind: "Guide", guideId },
 			});
 		}
+		case "lens":
+			return readLensCover(id, reader);
+		case "contrast": {
+			const rawIds = reader.take();
+			if (!rawIds) return null;
+			const readingIds = rawIds.split(",").filter((s) => s.length > 0);
+			return asSubject({
+				kind: "Contrast",
+				target: {
+					kind: "Contrast",
+					language: id,
+					readingIds,
+				},
+			});
+		}
 		case "reading":
 			return note({ kind: "Reading", readingId: id });
 		case "lemma":
@@ -320,6 +364,64 @@ function readCover(reader: SegmentReader): WorkspaceSubject | null {
 		default:
 			return null;
 	}
+}
+
+function readLensCover(
+	lensKind: string,
+	reader: SegmentReader,
+): WorkspaceSubject | null {
+	const language = reader.take();
+	const key = reader.take();
+	if (!language || !key) return null;
+	if (lensKind === "faceted") {
+		const next = reader.peek();
+		const hasFacetKey = next !== undefined && !COVERS.has(next);
+		const facetKey = hasFacetKey ? reader.take() : undefined;
+		return asSubject({
+			kind: "Lens",
+			target: {
+				kind: "Lens",
+				lensKind: "faceted",
+				language,
+				lensId: key,
+				...(facetKey !== undefined ? { facetKey } : {}),
+			},
+		});
+	}
+	if (lensKind === "matrix") {
+		return asSubject({
+			kind: "Lens",
+			target: {
+				kind: "Lens",
+				lensKind: "matrix",
+				language,
+				lensId: key,
+			},
+		});
+	}
+	if (lensKind === "comparative") {
+		return asSubject({
+			kind: "Lens",
+			target: {
+				kind: "Lens",
+				lensKind: "comparative",
+				language,
+				axis: key,
+			},
+		});
+	}
+	if (lensKind === "hub") {
+		return asSubject({
+			kind: "Lens",
+			target: {
+				kind: "Lens",
+				lensKind: "hub",
+				language,
+				canonicalForm: key,
+			},
+		});
+	}
+	return null;
 }
 
 function note(target: Record<string, string>): WorkspaceSubject | null {

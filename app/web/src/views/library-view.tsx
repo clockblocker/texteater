@@ -273,7 +273,7 @@ export function LibraryView() {
 									aria-label="Quick find"
 									title="Quick find (⌘K)"
 									onClick={() => setQuickFind("global")}
-									className="inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-lg border border-hairline bg-popover/70 px-2.5 text-xs font-medium text-ink-muted transition-[background-color,color,border-color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.97] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+									className="inline-flex h-8 cursor-pointer touch-manipulation items-center gap-1.5 rounded-lg border border-hairline bg-popover/70 px-2.5 text-xs font-medium text-ink-muted transition-[background-color,color,border-color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 								>
 									<SearchIcon
 										className="size-3.5 shrink-0 stroke-[1.75]"
@@ -363,9 +363,9 @@ export function LibraryView() {
 			{isDragOver ? (
 				<div
 					aria-hidden="true"
-					className="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-paper/80 backdrop-blur-xs"
+					className="pointer-events-none fixed inset-0 z-40 grid place-items-center bg-paper/80 opacity-100 backdrop-blur-xs transition-opacity duration-150 ease-out starting:opacity-0"
 				>
-					<div className="rounded-xl border border-dashed border-link/50 bg-popover px-6 py-5 text-center shadow-[var(--shadow-popover)]">
+					<div className="scale-100 rounded-xl border border-dashed border-link/50 bg-popover px-6 py-5 text-center opacity-100 shadow-[var(--shadow-popover)] transition-[opacity,scale] duration-150 ease-out starting:opacity-0 motion-safe:starting:scale-[0.96]">
 						<p className="text-sm font-medium text-ink">
 							Drop .txt or .epub to add
 						</p>

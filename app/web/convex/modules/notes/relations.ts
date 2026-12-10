@@ -1,13 +1,18 @@
 import { isRecord } from "common-utils";
 import { type Infer, v } from "convex/values";
 import type * as Dumling from "dumling/types";
-import { parseReadingKnowledge, projectSources } from "dumrel";
+import {
+	attitudeValues,
+	parseReadingKnowledge,
+	projectSources,
+	registerValues,
+	varietyValues,
+} from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import {
 	lemmaIdentityKey,
 	readingIdentityKey,
 } from "../../../server/linguisticIdentity";
-import type { ReflexiveSlot } from "../../../shared/reflexive-slot";
 import {
 	isSupportedTargetLanguage,
 	type SupportedTargetLanguage,
@@ -21,16 +26,17 @@ import {
 	structuralShadowLocatorKey,
 	warnMalformedStoredRow,
 } from "../../model/shadows";
-import { semanticRelationValidator } from "../../model/validators";
+import {
+	literalUnion,
+	semanticRelationValidator,
+} from "../../model/validators";
 import {
 	createReadingOwnerLoader,
 	type ReadingOwnerLoader,
 } from "./noteHelpers";
 import { projectReadingValue } from "./projections";
-import {
-	reflexiveSlotValidator,
-	storedReflexiveSlot,
-} from "./readingReflexive";
+import { reflexiveSlotValidator } from "./readingReflexive";
+import { enrichRelationProjections } from "./relationEnrichment";
 import {
 	loadTargetedRelationProjections,
 	MAX_RELATIONS_PER_NOTE,
@@ -57,6 +63,17 @@ export const relationProjectionValidator = v.object({
 			readingId: v.id("readings"),
 		}),
 	),
+	targetReadingId: v.optional(v.id("readings")),
+	targetEmojiDescription: v.optional(v.string()),
+	targetGender: v.optional(v.string()),
+	targetKind: v.optional(v.string()),
+	targetGloss: v.optional(v.string()),
+	targetRegister: v.optional(literalUnion(registerValues)),
+	targetAttitude: v.optional(literalUnion(attitudeValues)),
+	targetVariety: v.optional(v.array(literalUnion(varietyValues))),
+	encounterCount: v.optional(v.number()),
+	isEncountered: v.optional(v.boolean()),
+	tier: v.optional(v.union(v.literal("tier1"), v.literal("tier2"))),
 });
 
 export const grammaticalAlternativeValidator = v.object({
@@ -75,27 +92,73 @@ export type GrammaticalAlternative = {
 	readonly canonicalForm: string;
 };
 
-type RelationProjection<
-	LemmaId extends string = string,
-	ReadingId extends string = string,
-> = {
-	readonly relation: Dumrel.SemanticRelation;
-	readonly targetCanonicalForm: string;
-	readonly targetReflexive: ReflexiveSlot | null;
-	readonly provenance: "direct" | "inferred";
-	readonly target:
-		| {
-				readonly kind: "Lemma";
-				readonly lemmaId: LemmaId;
-		  }
-		| { readonly kind: "Reading"; readonly readingId: ReadingId };
-};
+export interface LoadRelationProjectionsOptions
+	extends RelationProjectionOptions {
+	readonly visitorId?: string;
+	readonly preferredTranslationLanguages?: readonly Dumrel.TranslationLanguage[];
+}
+
+function appendPresentedRelation(
+	knowledge: PresentedRelations,
+	projection: Awaited<
+		ReturnType<typeof loadTargetedRelationProjections>
+	>["projections"][number],
+): void {
+	if (knowledge.targetKind === "mixed") {
+		const target =
+			projection.targetKind === "reading"
+				? projection.targetReading
+				: projection.targetLemma;
+		const bucket = knowledge[projection.relation];
+		if (bucket) bucket.push(target);
+		else knowledge[projection.relation] = [target];
+		return;
+	}
+	if (knowledge.targetKind === "reading") {
+		if (projection.targetKind === "reading") {
+			if (projection.relation === "endonym") return;
+			const bucket = knowledge[projection.relation];
+			if (bucket) bucket.push(projection.targetReading);
+			else knowledge[projection.relation] = [projection.targetReading];
+			return;
+		}
+		if (projection.relation === "endonym") {
+			const bucket = knowledge.endonym;
+			if (bucket) bucket.push(projection.targetLemma);
+			else knowledge.endonym = [projection.targetLemma];
+		}
+		return;
+	}
+	if (projection.targetKind !== "lemma") return;
+	const bucket = knowledge[projection.relation];
+	if (bucket) bucket.push(projection.targetLemma);
+	else knowledge[projection.relation] = [projection.targetLemma];
+}
+
+function buildPresentedRelations(
+	projections: readonly Awaited<
+		ReturnType<typeof loadTargetedRelationProjections>
+	>["projections"][number][],
+): PresentedRelations {
+	const hasReading = projections.some((p) => p.targetKind === "reading");
+	const hasLemma = projections.some((p) => p.targetKind === "lemma");
+	const knowledge: PresentedRelations =
+		hasReading && hasLemma
+			? { targetKind: "mixed" }
+			: hasReading
+				? { targetKind: "reading" }
+				: {};
+	for (const projection of projections) {
+		appendPresentedRelation(knowledge, projection);
+	}
+	return knowledge;
+}
 
 export async function loadRelationProjections(
 	ctx: QueryCtx,
 	readingOrId: Doc<"readings"> | Id<"readings">,
 	sourceLemma?: Doc<"lemmas">,
-	options?: RelationProjectionOptions,
+	options?: LoadRelationProjectionsOptions,
 ) {
 	const source =
 		typeof readingOrId === "string"
@@ -116,66 +179,11 @@ export async function loadRelationProjections(
 	const truncated =
 		loaded.truncated || loaded.projections.length > MAX_RELATIONS_PER_NOTE;
 	const projections = loaded.projections.slice(0, MAX_RELATIONS_PER_NOTE);
-	const readingMode = projections[0]?.targetKind === "reading";
-	if (
-		projections.some(
-			(projection) =>
-				(projection.targetKind === "reading") !== readingMode,
-		)
-	)
-		throw new Error(
-			"One Reading Note cannot mix Lemma- and Reading-targeted Semantic Relations.",
-		);
-	const resolved: RelationProjection<Id<"lemmas">, Id<"readings">>[] = [];
-	const knowledge: PresentedRelations = readingMode
-		? { targetKind: "reading" }
-		: {};
-	for (const projection of projections) {
-		if (projection.targetKind === "reading") {
-			const targetDoc =
-				loaded.readingDocsByUnit.get(projection.targetReading) ??
-				loaded.readingsByKey.get(
-					readingIdentityKey(projection.targetReading),
-				);
-			if (!targetDoc || knowledge.targetKind !== "reading") continue;
-			resolved.push({
-				relation: projection.relation,
-				targetCanonicalForm:
-					projection.targetReading.lemma.canonicalForm,
-				targetReflexive: storedReflexiveSlot(
-					loaded.accumulatedKnowledge.get(targetDoc.readingKey)
-						?.knowledge,
-					projection.targetReading.lemma.language,
-				),
-				provenance: projection.provenance,
-				target: {
-					kind: "Reading",
-					readingId: targetDoc._id,
-				},
-			});
-			const bucket = knowledge[projection.relation];
-			if (bucket) bucket.push(projection.targetReading);
-			else knowledge[projection.relation] = [projection.targetReading];
-			continue;
-		}
-		const targetDoc =
-			loaded.lemmaDocsByValue.get(projection.targetLemma) ??
-			loaded.lemmasByKey.get(lemmaIdentityKey(projection.targetLemma));
-		if (!targetDoc || knowledge.targetKind === "reading") continue;
-		resolved.push({
-			relation: projection.relation,
-			targetCanonicalForm: targetDoc.canonicalForm,
-			targetReflexive: null,
-			provenance: projection.provenance,
-			target: {
-				kind: "Lemma",
-				lemmaId: targetDoc._id,
-			},
-		});
-		const bucket = knowledge[projection.relation];
-		if (bucket) bucket.push(projection.targetLemma);
-		else knowledge[projection.relation] = [projection.targetLemma];
-	}
+	const knowledge = buildPresentedRelations(projections);
+	const resolved = await enrichRelationProjections(ctx, projections, loaded, {
+		visitorId: options?.visitorId,
+		preferredTranslationLanguages: options?.preferredTranslationLanguages,
+	});
 	return { knowledge, resolved, truncated };
 }
 
@@ -424,10 +432,24 @@ export async function loadGrammaticalAlternatives(
 	return [...alternatives];
 }
 
+type LemmaPresentedRelations = {
+	targetKind?: "lemma";
+} & { [K in Dumrel.SemanticRelation]?: Dumling.Lemma[] };
+
+type ReadingPresentedRelations = {
+	targetKind: "reading";
+	endonym?: Dumling.Lemma[];
+} & {
+	[K in Exclude<Dumrel.SemanticRelation, "endonym">]?: Dumling.Reading[];
+};
+
+type MixedPresentedRelations = {
+	targetKind: "mixed";
+} & {
+	[K in Dumrel.SemanticRelation]?: (Dumling.Lemma | Dumling.Reading)[];
+};
+
 export type PresentedRelations =
-	| ({ targetKind?: "lemma" } & Partial<
-			Record<Dumrel.SemanticRelation, Dumling.Lemma[]>
-	  >)
-	| ({ targetKind: "reading" } & Partial<
-			Record<Dumrel.SemanticRelation, Dumling.Reading[]>
-	  >);
+	| LemmaPresentedRelations
+	| ReadingPresentedRelations
+	| MixedPresentedRelations;

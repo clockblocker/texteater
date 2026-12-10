@@ -8,24 +8,22 @@ import { linkToneClasses } from "./link-tone";
  * Two independent axes describe a word in running text.
  *
  * `tone` is what the dictionary knows about it. It sets the colour and the
- * shape its underline would take: a hairline for a Unit or an unknown word,
- * a dashed rule while resolving. Idle words carry no rule at all; colour
- * alone marks them. A resolving word is not a colour but a motion: the
- * skeleton's band of light sweeping it from ink to blue. A word whose
- * resolution failed for good is dead
- * text: unknown ink, no rule, no pointer, whatever the interaction says.
+ * hairline thickness its preview underline takes. Idle words carry no rule at
+ * all; colour alone marks them. A resolving word keeps crisp regular ink and
+ * adds a calm delayed opacity breath (`word-resolving`) without painting any
+ * background fill. A word whose resolution failed for good is dead text:
+ * unknown ink, no rule, no pointer, whatever the interaction says.
  *
- * `interaction` is what the reader is doing with it. Previewed (hover or
- * focus) draws the tone's hairline rule; pressed locks the rule immediately on
- * pointer-down so split units acknowledge a tap on frame 0; selected firms it
- * into an unbroken rule plus a whisper `currentColor` ink halo
- * (`--word-selected-bg`) that keeps discontinuous split units visually united
- * against bright undimmed prose without mimicking browser selection (`--selection`).
- * `hover` lets CSS `:hover` and `:focus-visible` draw the previewed rule
- * where no React state tracks it, such as the members of a Quote.
+ * `interaction` is what the reader is doing with it, orthogonal to resolution
+ * progress. Previewed (hover or focus) draws the tone's hairline rule;
+ * pressed locks a crisp solid rule on pointer-down so split units acknowledge
+ * a tap on frame 0; selected holds that unbroken `currentColor` rule across
+ * pending lookup, active resolution, and the settled Deck with zero background
+ * box. `hover` lets CSS `:hover` and `:focus-visible` draw the previewed rule
+ * where no React state tracks it.
  */
 const readerSegmentVariants = cva(
-	"relative cursor-pointer appearance-none rounded-[3px] border-0 bg-transparent p-0 font-[inherit] tracking-[inherit] text-[inherit] leading-[inherit] underline-offset-[0.18em] transition-[color,background-color,border-color,outline-color,text-decoration-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] before:absolute before:inset-x-0 before:-inset-y-[0.2em] active:scale-[0.975] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-link disabled:cursor-wait motion-reduce:transition-none motion-reduce:active:scale-100",
+	"relative cursor-pointer appearance-none rounded-[3px] border-0 bg-transparent p-0 font-[inherit] tracking-[inherit] text-[inherit] leading-[inherit] underline-offset-[0.18em] transition-[color,border-color,outline-color,text-decoration-color,opacity,scale] duration-150 ease-out before:absolute before:inset-x-0 before:-inset-y-[0.2em] active:scale-[0.975] focus-visible:outline-2 focus-visible:outline-offset-[3px] focus-visible:outline-link disabled:cursor-wait",
 	{
 		variants: {
 			tone: {
@@ -33,7 +31,7 @@ const readerSegmentVariants = cva(
 				unknown:
 					"text-word-unknown decoration-current/40 decoration-[0.06em]",
 				resolving:
-					"word-sheen bg-ink bg-clip-text text-transparent decoration-dashed decoration-[0.09em] motion-reduce:animate-none motion-reduce:bg-none motion-reduce:text-word-resolving",
+					"text-word-unknown decoration-current/40 decoration-[0.06em]",
 				known: "text-link decoration-current/40 decoration-[0.06em]",
 				shadow: "text-word-shadow decoration-current/40 decoration-[0.06em]",
 				failed: "text-word-unknown cursor-default active:scale-100 disabled:cursor-default",
@@ -51,7 +49,7 @@ const readerSegmentVariants = cva(
 					"underline decoration-current decoration-[0.11em] underline-offset-[0.22em] [text-decoration-skip-ink:none]",
 				selected:
 					"underline decoration-current decoration-[0.12em] underline-offset-[0.22em] [text-decoration-skip-ink:none]",
-				hover: "hover:underline focus-visible:underline",
+				hover: "[@media(hover:hover)_and_(pointer:fine)]:hover:underline focus-visible:underline",
 			},
 		},
 		compoundVariants: [
@@ -78,7 +76,7 @@ const readerSegmentVariants = cva(
 			{
 				tone: "failed",
 				className:
-					"no-underline hover:no-underline focus-visible:no-underline",
+					"no-underline [@media(hover:hover)_and_(pointer:fine)]:hover:no-underline focus-visible:no-underline",
 			},
 		],
 		defaultVariants: { tone: "plain", interaction: "idle" },
@@ -113,20 +111,29 @@ export type ReaderSegmentInteraction = NonNullable<
  * cue when familiar from another text, and an underline for its interaction
  * state.
  */
+interface ReaderSegmentProps
+	extends React.ComponentProps<"button">,
+		VariantProps<typeof readerSegmentVariants> {
+	readonly familiar?: boolean;
+	/** Applies the unified delayed resolving opacity breath while keeping the segment's current tone. */
+	readonly pending?: boolean;
+}
+
 export function ReaderSegment({
 	className,
 	tone,
 	interaction,
 	gender,
 	familiar,
+	pending,
 	type = "button",
 	...props
-}: React.ComponentProps<"button"> &
-	VariantProps<typeof readerSegmentVariants> & {
-		readonly familiar?: boolean;
-	}) {
+}: ReaderSegmentProps) {
 	const resolvedTone = tone ?? "plain";
 	const isFamiliar = Boolean(familiar);
+	const isBreathing =
+		resolvedTone !== "failed" &&
+		(resolvedTone === "resolving" || Boolean(pending));
 	const familiarClass =
 		isFamiliar && resolvedTone === "plain"
 			? gender
@@ -145,6 +152,7 @@ export function ReaderSegment({
 			className={cn(
 				readerSegmentVariants({ tone, interaction, gender }),
 				familiarClass,
+				isBreathing && "word-resolving motion-reduce:animate-none",
 				className,
 			)}
 			{...props}

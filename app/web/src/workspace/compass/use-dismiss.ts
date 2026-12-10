@@ -59,7 +59,11 @@ export function useDismiss<S>({
 	/** A Lift started under this click: the click is not a click. */
 	swallowClick: RefObject<boolean>;
 	sweep: (sheetId: string, mode?: SweepMode) => void;
-	coverBack: (paneId: string, sheetId: string) => void;
+	coverBack: (
+		paneId: string,
+		sheetId: string,
+		options?: { readonly instant?: boolean },
+	) => void;
 	clearCovers: (paneId: string) => void;
 	cancelDrag: () => void;
 }) {
@@ -99,7 +103,7 @@ export function useDismiss<S>({
 				return;
 			}
 			if (pane && top && !top.ground) {
-				coverBack(pane.id, top.sheetId);
+				coverBack(pane.id, top.sheetId, { instant: true });
 			}
 		};
 		window.addEventListener("keydown", onKey);

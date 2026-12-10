@@ -9,6 +9,11 @@ export type KnowledgeSettings = {
 	locutionType?: boolean | undefined;
 	sayingType?: boolean | undefined;
 	formulaRole?: boolean | undefined;
+	register?: boolean | undefined;
+	attitude?: boolean | undefined;
+	variety?: boolean | undefined;
+	stratum?: boolean | undefined;
+	keigo?: boolean | undefined;
 	translations?:
 		| { en?: boolean | undefined; ru?: boolean | undefined }
 		| undefined;
@@ -18,6 +23,11 @@ export type KnowledgeSettings = {
 				nearSynonym?: boolean | undefined;
 				antonym?: boolean | undefined;
 				nearAntonym?: boolean | undefined;
+				converse?: boolean | undefined;
+				causativeOf?: boolean | undefined;
+				baseVerbOf?: boolean | undefined;
+				passiveOf?: boolean | undefined;
+				activeOf?: boolean | undefined;
 				hypernym?: boolean | undefined;
 				hyponym?: boolean | undefined;
 				meronym?: boolean | undefined;
@@ -36,6 +46,11 @@ export type KnowledgeRequestMask = {
 	locutionType?: null | undefined;
 	sayingType?: null | undefined;
 	formulaRole?: null | undefined;
+	register?: null | undefined;
+	attitude?: null | undefined;
+	variety?: null | undefined;
+	stratum?: null | undefined;
+	keigo?: null | undefined;
 	translations?: { en?: null | undefined; ru?: null | undefined } | undefined;
 	semanticRelations?:
 		| {
@@ -43,6 +58,11 @@ export type KnowledgeRequestMask = {
 				nearSynonym?: null | undefined;
 				antonym?: null | undefined;
 				nearAntonym?: null | undefined;
+				converse?: null | undefined;
+				causativeOf?: null | undefined;
+				baseVerbOf?: null | undefined;
+				passiveOf?: null | undefined;
+				activeOf?: null | undefined;
 				hypernym?: null | undefined;
 				hyponym?: null | undefined;
 				meronym?: null | undefined;
@@ -61,6 +81,9 @@ export type DirectSemanticRelation =
 	| "nearSynonym"
 	| "antonym"
 	| "nearAntonym"
+	| "converse"
+	| "causativeOf"
+	| "passiveOf"
 	| "hypernym"
 	| "holonym"
 	| "endonym";
@@ -74,6 +97,11 @@ export type SemanticRelation =
 	| "nearSynonym"
 	| "antonym"
 	| "nearAntonym"
+	| "converse"
+	| "causativeOf"
+	| "baseVerbOf"
+	| "passiveOf"
+	| "activeOf"
 	| "hypernym"
 	| "hyponym"
 	| "meronym"
@@ -205,6 +233,50 @@ type FormulaRole =
 	| "Reaction"
 	| "Initiation"
 	| "Transition";
+export type Register =
+	| "Vulgar"
+	| "Slang"
+	| "Colloquial"
+	| "Neutral"
+	| "Formal"
+	| "Literary"
+	| "Archaic";
+export type Attitude =
+	| "Pejorative"
+	| "Jocular"
+	| "Euphemistic"
+	| "Affectionate";
+export type Variety =
+	| "DE"
+	| "AT"
+	| "CH"
+	| "NL"
+	| "BE"
+	| "US"
+	| "GB"
+	| "AU"
+	| "MSA"
+	| "Classical"
+	| "EGY"
+	| "LEV"
+	| "GLF"
+	| "MAG"
+	| "Yleiskieli"
+	| "Puhekieli"
+	| "StadinSlangi"
+	| "Tokyo"
+	| "Kansai";
+export type LexicalStratum = "Wago" | "Kango" | "Gairaigo" | "Hybrid";
+export type KeigoLevel =
+	| "Plain"
+	| "Polite"
+	| "Honorific"
+	| "Humble"
+	| "PoliteHumble";
+export type PendingCoreFeaturesFilter = {
+	gender?: string | undefined;
+	hasSepPrefix?: (string | boolean) | undefined;
+};
 type DeUnitShadow =
 	| {
 			language: "de";
@@ -684,22 +756,66 @@ export type BreakdownPiece<L extends Dumling.Language = Dumling.Language> =
 export type Breakdown<L extends Dumling.Language = Dumling.Language> = {
 	constituents?: Array<BreakdownPiece<L>> | undefined;
 	morphemes?: Array<BreakdownPiece<L>> | undefined;
+	headPieceIndex?: (number | null) | undefined;
 };
 export type PendingSemanticRelation<
 	L extends Dumling.Language = Dumling.Language,
-> = { relation: DirectSemanticRelation; target: UnitShadow<L> };
+> = {
+	relation: DirectSemanticRelation;
+	target: UnitShadow<L>;
+	coreFeaturesFilter?: PendingCoreFeaturesFilter | undefined;
+	displayFormHint?: string | undefined;
+	senseGlossHint?: string | undefined;
+	rejectedReadingKeys?: Array<string> | undefined;
+};
 export type Source<L extends Dumling.Language = Dumling.Language> = {
 	target: LinkTarget<L>;
 	meaning?: ParticipleMeaning | undefined;
 };
 export type SemanticRelations<L extends Dumling.Language = Dumling.Language> =
-	| { targetKind: "reading"; synonym?: Array<Dumling.Reading<L>> | undefined }
+	| {
+			targetKind: "reading";
+			synonym?: Array<Dumling.Reading<L>> | undefined;
+			nearSynonym?: Array<Dumling.Reading<L>> | undefined;
+			antonym?: Array<Dumling.Reading<L>> | undefined;
+			nearAntonym?: Array<Dumling.Reading<L>> | undefined;
+			converse?: Array<Dumling.Reading<L>> | undefined;
+			causativeOf?: Array<Dumling.Reading<L>> | undefined;
+			passiveOf?: Array<Dumling.Reading<L>> | undefined;
+			hypernym?: Array<Dumling.Reading<L>> | undefined;
+			holonym?: Array<Dumling.Reading<L>> | undefined;
+			endonym?: Array<Dumling.Lemma<L>> | undefined;
+	  }
+	| {
+			targetKind: "mixed";
+			synonym?: Array<Dumling.Lemma<L> | Dumling.Reading<L>> | undefined;
+			nearSynonym?:
+				| Array<Dumling.Lemma<L> | Dumling.Reading<L>>
+				| undefined;
+			antonym?: Array<Dumling.Lemma<L> | Dumling.Reading<L>> | undefined;
+			nearAntonym?:
+				| Array<Dumling.Lemma<L> | Dumling.Reading<L>>
+				| undefined;
+			converse?: Array<Dumling.Lemma<L> | Dumling.Reading<L>> | undefined;
+			causativeOf?:
+				| Array<Dumling.Lemma<L> | Dumling.Reading<L>>
+				| undefined;
+			passiveOf?:
+				| Array<Dumling.Lemma<L> | Dumling.Reading<L>>
+				| undefined;
+			hypernym?: Array<Dumling.Lemma<L> | Dumling.Reading<L>> | undefined;
+			holonym?: Array<Dumling.Lemma<L> | Dumling.Reading<L>> | undefined;
+			endonym?: Array<Dumling.Lemma<L>> | undefined;
+	  }
 	| {
 			targetKind?: "lemma" | undefined;
 			synonym?: Array<Dumling.Lemma<L>> | undefined;
 			nearSynonym?: Array<Dumling.Lemma<L>> | undefined;
 			antonym?: Array<Dumling.Lemma<L>> | undefined;
 			nearAntonym?: Array<Dumling.Lemma<L>> | undefined;
+			converse?: Array<Dumling.Lemma<L>> | undefined;
+			causativeOf?: Array<Dumling.Lemma<L>> | undefined;
+			passiveOf?: Array<Dumling.Lemma<L>> | undefined;
 			hypernym?: Array<Dumling.Lemma<L>> | undefined;
 			holonym?: Array<Dumling.Lemma<L>> | undefined;
 			endonym?: Array<Dumling.Lemma<L>> | undefined;
@@ -721,6 +837,11 @@ export type ReadingKnowledge<L extends Dumling.Language = Dumling.Language> = {
 	locutionType?: LocutionType | undefined;
 	sayingType?: SayingType | undefined;
 	formulaRole?: FormulaRole | undefined;
+	register?: Register | undefined;
+	attitude?: Attitude | undefined;
+	variety?: Array<Variety> | undefined;
+	stratum?: LexicalStratum | undefined;
+	keigo?: KeigoLevel | undefined;
 };
 export type KnowledgeChange<L extends Dumling.Language = Dumling.Language> =
 	| {
@@ -742,9 +863,34 @@ export type KnowledgeChange<L extends Dumling.Language = Dumling.Language> =
 	| {
 			kind: "Contribute" | "Correct";
 			aspect: "semanticRelations";
-			relation: "synonym";
+			relation:
+				| "synonym"
+				| "nearSynonym"
+				| "antonym"
+				| "nearAntonym"
+				| "converse"
+				| "causativeOf"
+				| "passiveOf"
+				| "hypernym"
+				| "holonym";
 			targetKind: "reading";
 			value: Array<Dumling.Reading<L>>;
+	  }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "semanticRelations";
+			relation:
+				| "synonym"
+				| "nearSynonym"
+				| "antonym"
+				| "nearAntonym"
+				| "converse"
+				| "causativeOf"
+				| "passiveOf"
+				| "hypernym"
+				| "holonym";
+			targetKind: "mixed";
+			value: Array<Dumling.Lemma<L> | Dumling.Reading<L>>;
 	  }
 	| {
 			kind: "Contribute" | "Correct";
@@ -756,8 +902,32 @@ export type KnowledgeChange<L extends Dumling.Language = Dumling.Language> =
 	| {
 			kind: "Retract";
 			aspect: "semanticRelations";
-			relation: "synonym";
+			relation:
+				| "synonym"
+				| "nearSynonym"
+				| "antonym"
+				| "nearAntonym"
+				| "converse"
+				| "causativeOf"
+				| "passiveOf"
+				| "hypernym"
+				| "holonym";
 			targetKind: "reading";
+	  }
+	| {
+			kind: "Retract";
+			aspect: "semanticRelations";
+			relation:
+				| "synonym"
+				| "nearSynonym"
+				| "antonym"
+				| "nearAntonym"
+				| "converse"
+				| "causativeOf"
+				| "passiveOf"
+				| "hypernym"
+				| "holonym";
+			targetKind: "mixed";
 	  }
 	| {
 			kind: "Retract";
@@ -782,6 +952,7 @@ export type KnowledgeChange<L extends Dumling.Language = Dumling.Language> =
 			aspect: "breakdown";
 			part: BreakdownPart;
 			value: Array<BreakdownPiece<L>>;
+			headPieceIndex?: (number | null) | undefined;
 	  }
 	| { kind: "Retract"; aspect: "breakdown"; part: BreakdownPart }
 	| {
@@ -799,9 +970,30 @@ export type KnowledgeChange<L extends Dumling.Language = Dumling.Language> =
 			aspect: "formulaRole";
 			value: FormulaRole;
 	  }
+	| { kind: "Contribute" | "Correct"; aspect: "register"; value: Register }
+	| { kind: "Contribute" | "Correct"; aspect: "attitude"; value: Attitude }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "variety";
+			value: Array<Variety>;
+	  }
+	| {
+			kind: "Contribute" | "Correct";
+			aspect: "stratum";
+			value: LexicalStratum;
+	  }
+	| { kind: "Contribute" | "Correct"; aspect: "keigo"; value: KeigoLevel }
 	| {
 			kind: "Retract";
-			aspect: "locutionType" | "sayingType" | "formulaRole";
+			aspect:
+				| "locutionType"
+				| "sayingType"
+				| "formulaRole"
+				| "register"
+				| "attitude"
+				| "variety"
+				| "stratum"
+				| "keigo";
 	  };
 export type ParadigmChange<L extends Dumling.Language = Dumling.Language> =
 	| {

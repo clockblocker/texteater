@@ -1,3 +1,4 @@
+import type { SegmentSelectionSeedContext } from "@/hooks/use-segment-selection";
 import type {
 	NotePresentationContext,
 	WorkspaceTarget,
@@ -22,6 +23,18 @@ export type GuideCueCapabilities = {
 	readonly hasDeckTail?: boolean;
 	readonly dismiss?: (guideId: string) => void;
 	readonly reopen?: (guideId: string) => void;
+};
+
+/**
+ * One-shot opacity arrival cues owned by the Reading view across
+ * ResolutionStep -> Reading commit so Beat 1 (headword + emoji), Beat 2
+ * (Translations + Definition batch), and secondary blocks fade in once
+ * when they replace pending placeholders or arrive after Frame 0.
+ */
+export type ReadingArrivalCues = {
+	readonly headword?: boolean;
+	readonly meaning?: boolean;
+	readonly secondary?: boolean;
 };
 
 export type ReadingPresentationCapabilities = {
@@ -59,6 +72,8 @@ export type ReadingPresentationCapabilities = {
 	readonly explainPronoun?: (target: PronounExplainTarget) => void;
 	/** Mastery & front-Card fallback cues for Authored Guides (ADR 0058). */
 	readonly guides?: GuideCueCapabilities;
+	/** One-shot opacity arrival cues for Beat 1, Beat 2, and secondary blocks (Decision A3). */
+	readonly arrival?: ReadingArrivalCues;
 	readonly follow: (
 		target: WorkspaceTarget,
 		presentationContext?: NotePresentationContext,
@@ -72,6 +87,7 @@ export type DefinitionCapabilities = {
 		sentenceId: Id<"sentences">,
 		clickedSegmentIndex: number,
 		anchorElement: HTMLElement,
+		seedContext?: SegmentSelectionSeedContext,
 	) => Promise<void>;
 };
 

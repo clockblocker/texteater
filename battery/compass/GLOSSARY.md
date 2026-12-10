@@ -91,8 +91,9 @@ _Avoid_: dismiss a Card
 
 **Drop Zone**:
 Where letting go of a Held Card sends it. A Card carried off its Deck has
-three: back on the Deck, the dismiss zone toward inline-start or down, whose
-drop is a Sweep, and the expand zone toward inline-end or up, whose drop is an
+three outcomes under its calm two-action model: back on the Deck, the dismiss
+zone toward inline-start (or a horizontal flick either way), whose drop is a
+Sweep, and the expand zone on a deliberate upward pull, whose drop is an
 Expand to a Cover. See [web ADR 0016].
 _Avoid_: commit line, drop target
 

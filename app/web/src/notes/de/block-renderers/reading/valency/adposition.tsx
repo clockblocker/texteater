@@ -1,5 +1,5 @@
 import { GrammarChip, NoteSection } from "lego";
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 
 import type { ReadingDefaultRenderer } from "../../../../universal/blocks/renderer";
 import {
@@ -42,13 +42,39 @@ export const renderDeAdpositionValency = (({
 	);
 
 	return (
-		<NoteSection label="Valency">
+		<DeAdpositionValencyBlock
+			lines={lines}
+			language={lemma.language}
+			isTwoWay={isTwoWay}
+			follow={PresentationCapabilities.follow}
+			animateArrival={Boolean(
+				PresentationCapabilities.arrival?.secondary,
+			)}
+		/>
+	);
+}) satisfies ReadingDefaultRenderer;
+
+function DeAdpositionValencyBlock({
+	lines,
+	language,
+	isTwoWay,
+	follow,
+	animateArrival,
+}: {
+	readonly lines: readonly AdpositionLine[];
+	readonly language: string;
+	readonly isTwoWay: boolean;
+	readonly follow: Parameters<ReadingDefaultRenderer>[0]["PresentationCapabilities"]["follow"];
+	readonly animateArrival: boolean;
+}) {
+	const [arrived] = useState(() => animateArrival);
+	return (
+		<NoteSection
+			label="Valency"
+			className={arrived ? "note-arrival" : undefined}
+		>
 			{lines.map((line) => (
-				<p
-					key={lineKey(line)}
-					data-slot="valency-line"
-					lang={lemma.language}
-				>
+				<p key={lineKey(line)} data-slot="valency-line" lang={language}>
 					{line.parts.map((part, index) => (
 						<Fragment key={`${part.part}:${part.text}`}>
 							{index > 0 ? " " : null}
@@ -67,7 +93,7 @@ export const renderDeAdpositionValency = (({
 									<button
 										type="button"
 										onClick={() =>
-											PresentationCapabilities.follow({
+											follow({
 												kind: "Guide",
 												guideId: guide.guideId,
 												title: guide.title,
@@ -94,7 +120,7 @@ export const renderDeAdpositionValency = (({
 						label="Wo? Dat / Wohin? Akk"
 						title="Two-way prepositions (Wechselpräpositionen)"
 						onClick={() =>
-							PresentationCapabilities.follow({
+							follow({
 								kind: "Guide",
 								guideId: "de/wechselpraepositionen",
 								title: "Two-way prepositions",
@@ -105,7 +131,7 @@ export const renderDeAdpositionValency = (({
 			) : null}
 		</NoteSection>
 	);
-}) satisfies ReadingDefaultRenderer;
+}
 
 function lineKey(line: AdpositionLine): string {
 	return line.parts.map((part) => part.text).join(" ");

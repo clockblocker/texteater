@@ -375,7 +375,8 @@ export function relationsOf<
 	LemmaId extends string,
 >(input: {
 	readonly readingId: ReadingId;
-	readonly storedTargetKind: "lemma" | "reading" | undefined;
+	readonly storedTargetKind: "lemma" | "reading" | "mixed" | undefined;
+	readonly hasIncomingReadingEdge?: boolean;
 	readonly edges: readonly StoredRelationEdge<ReadingId, LemmaId>[];
 	readonly units: ReadonlyMap<ReadingId, SupportedReading>;
 	readonly lemmas: ReadonlyMap<LemmaId, StoredLemmaFields>;
@@ -385,12 +386,10 @@ export function relationsOf<
 	const own = input.edges.filter(
 		(edge) => edge.sourceReadingId === input.readingId,
 	);
-	const readingMode =
-		input.storedTargetKind === "reading" ||
-		own.some((edge) => edge.targetKind === "reading");
-	const relations: Record<string, unknown> = readingMode
-		? { targetKind: "reading" }
-		: {};
+	const resolved: {
+		readonly relation: string;
+		readonly value: SupportedReading | SupportedLemma;
+	}[] = [];
 	for (const edge of own) {
 		const value = relationTarget(
 			edge,
@@ -402,20 +401,43 @@ export function relationsOf<
 			if (input.truncated) continue;
 			throw new Error("Relation neighborhood has a missing target.");
 		}
-		const bucket = relations[edge.relation];
+		resolved.push({ relation: edge.relation, value });
+	}
+	const hasReadingTarget = resolved.some(
+		(r) => r.value.unitKind === "Reading",
+	);
+	const hasLemmaTarget = resolved.some((r) => r.value.unitKind === "Lemma");
+	const mixedMode =
+		input.storedTargetKind === "mixed" ||
+		(hasReadingTarget && hasLemmaTarget) ||
+		(input.hasIncomingReadingEdge === true && hasLemmaTarget);
+	const readingMode =
+		!mixedMode &&
+		(input.storedTargetKind === "reading" ||
+			hasReadingTarget ||
+			input.hasIncomingReadingEdge === true);
+	const relations: Record<string, unknown> = mixedMode
+		? { targetKind: "mixed" }
+		: readingMode
+			? { targetKind: "reading" }
+			: {};
+	for (const { relation, value } of resolved) {
+		const bucket = relations[relation];
 		if (Array.isArray(bucket)) bucket.push(value);
-		else relations[edge.relation] = [value];
+		else relations[relation] = [value];
 	}
 	return relations;
 }
 
 function storedSemanticRelationTargetKind(
 	knowledge: unknown,
-): "lemma" | "reading" | undefined {
+): "lemma" | "reading" | "mixed" | undefined {
 	if (!isRecord(knowledge) || !isRecord(knowledge.semanticRelations))
 		return undefined;
 	const { targetKind } = knowledge.semanticRelations;
-	return targetKind === "reading" || targetKind === "lemma"
+	return targetKind === "reading" ||
+		targetKind === "lemma" ||
+		targetKind === "mixed"
 		? targetKind
 		: undefined;
 }
@@ -433,15 +455,17 @@ async function loadRelationEntries(
 	accumulatedKnowledge: KnowledgeMap;
 }> {
 	const edgesBySource = new Map<Id<"readings">, RelationEdge[]>();
+	const incomingTargets = new Set<Id<"readings">>();
 	for (const edge of neighborhood.edges.values()) {
 		const list = edgesBySource.get(edge.sourceReadingId);
 		if (list) list.push(edge);
 		else edgesBySource.set(edge.sourceReadingId, [edge]);
+		if (edge.targetReadingId) incomingTargets.add(edge.targetReadingId);
 	}
 	const accumulatedKnowledge: KnowledgeMap = new Map();
 	const entries = await Promise.all(
 		[...units].map(async ([readingId, reading]) => {
-			const ownerReadingKey =
+			const key =
 				neighborhood.readings.get(readingId)?.readingKey ??
 				readingIdentityKey(reading);
 			const accumulated =
@@ -450,15 +474,16 @@ async function loadRelationEntries(
 					: await ctx.db
 							.query("accumulatedKnowledge")
 							.withIndex("by_owner_reading_key", (q) =>
-								q.eq("ownerReadingKey", ownerReadingKey),
+								q.eq("ownerReadingKey", key),
 							)
 							.unique();
-			accumulatedKnowledge.set(ownerReadingKey, accumulated);
+			accumulatedKnowledge.set(key, accumulated);
 			const relations = relationsOf({
 				readingId,
 				storedTargetKind: storedSemanticRelationTargetKind(
 					accumulated?.knowledge,
 				),
+				hasIncomingReadingEdge: incomingTargets.has(readingId),
 				edges: edgesBySource.get(readingId) ?? [],
 				units,
 				lemmas: neighborhood.lemmas,

@@ -1,5 +1,5 @@
 import "./support/dom";
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
 import { useRef } from "react";
@@ -420,5 +420,61 @@ describe("Quiet zero-scrim in-place sentence lift & background seek", () => {
 			});
 		});
 		expect(seeks).toEqual([8_000]);
+	});
+
+	test("raises visual lift charge delay to 220ms on word presses while keeping 85ms on empty row background", () => {
+		const delays: number[] = [];
+		const originalSetTimeout = globalThis.setTimeout;
+		const timerSpy = spyOn(globalThis, "setTimeout").mockImplementation(((
+			fn: TimerHandler,
+			delay?: number,
+			...args: unknown[]
+		) => {
+			delays.push(Number(delay ?? 0));
+			return originalSetTimeout(fn, delay, ...args);
+		}) as typeof setTimeout);
+		try {
+			const view = render(
+				<LiftHarness onSeek={() => {}} onTranslate={() => {}} />,
+			);
+			const row = view.container.querySelector<HTMLElement>(
+				'[data-slot="transcript-cue"]',
+			);
+			const word = view.container.querySelector<HTMLButtonElement>(
+				'[data-slot="reader-segment"]',
+			);
+			if (!row || !word) throw new Error("Missing elements");
+
+			act(() => {
+				fireEvent.pointerDown(word, {
+					pointerId: 10,
+					pointerType: "mouse",
+					button: 0,
+					clientX: 40,
+					clientY: 40,
+				});
+			});
+			expect(delays.slice(0, 2)).toEqual([220, 380]);
+			act(() => {
+				fireEvent.pointerCancel(word, { pointerId: 10 });
+			});
+
+			delays.length = 0;
+			act(() => {
+				fireEvent.pointerDown(row, {
+					pointerId: 11,
+					pointerType: "mouse",
+					button: 0,
+					clientX: 240,
+					clientY: 40,
+				});
+			});
+			expect(delays.slice(0, 2)).toEqual([85, 380]);
+			act(() => {
+				fireEvent.pointerCancel(row, { pointerId: 11 });
+			});
+		} finally {
+			timerSpy.mockRestore();
+		}
 	});
 });

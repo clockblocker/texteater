@@ -1,5 +1,6 @@
 import { NoteList, NoteSection } from "lego";
 import { useState } from "react";
+import { ValencyGovernmentPivots } from "../universal/blocks/government-pivots";
 import type { ReadingDefaultRenderer } from "../universal/blocks/renderer";
 import type { ValencyLinePart } from "../universal/blocks/valency-line";
 import { ValencyLineView } from "../universal/blocks/valency-line-view";
@@ -13,24 +14,19 @@ const FOLDED_AFTER = 4;
  * (`op iets wachten`, `zich iets herinneren`, `trots op iets`), folding long
  * lists behind `Show N more`.
  */
-export const renderNlReadingValency = ((context) => (
-	<DutchReadingValencyBlock context={context} />
-)) satisfies ReadingDefaultRenderer;
+type ValencyLineEntry = {
+	readonly key: string;
+	readonly parts: readonly ValencyLinePart[];
+};
 
 type ReadingContext = Parameters<ReadingDefaultRenderer>[0];
 
-function DutchReadingValencyBlock({
-	context: { noteData },
-}: {
-	readonly context: ReadingContext;
-}) {
-	const [open, setOpen] = useState(false);
+function dutchValencyLinesFor(
+	noteData: ReadingContext["noteData"],
+): readonly ValencyLineEntry[] {
 	const { lemma, emojiDescription } = noteData.reading;
 	const patterns = noteData.knowledge.valency ?? [];
-	const lines: {
-		readonly key: string;
-		readonly parts: readonly ValencyLinePart[];
-	}[] = [];
+	const lines: ValencyLineEntry[] = [];
 	const seen = new Set<string>();
 	for (const pattern of patterns) {
 		const parts = dutchValencyPatternLine(lemma, pattern, emojiDescription);
@@ -40,23 +36,57 @@ function DutchReadingValencyBlock({
 		seen.add(key);
 		lines.push({ key, parts });
 	}
+	return lines;
+}
+
+export const renderNlReadingValency = ((context) => {
+	const lines = dutchValencyLinesFor(context.noteData);
 	if (lines.length === 0) return null;
+	return (
+		<DutchReadingValencyBlock
+			lines={lines}
+			patterns={context.noteData.knowledge.valency ?? []}
+			language={context.noteData.reading.lemma.language}
+			follow={context.PresentationCapabilities.follow}
+			animateArrival={Boolean(
+				context.PresentationCapabilities.arrival?.secondary,
+			)}
+		/>
+	);
+}) satisfies ReadingDefaultRenderer;
+
+function DutchReadingValencyBlock({
+	lines,
+	patterns,
+	language,
+	follow,
+	animateArrival,
+}: {
+	readonly lines: readonly ValencyLineEntry[];
+	readonly patterns: NonNullable<
+		ReadingContext["noteData"]["knowledge"]["valency"]
+	>;
+	readonly language: string;
+	readonly follow: ReadingContext["PresentationCapabilities"]["follow"];
+	readonly animateArrival: boolean;
+}) {
+	const [open, setOpen] = useState(false);
+	const [arrived] = useState(() => animateArrival);
 
 	const folded = lines.length - FOLDED_AFTER;
 	const shown = open || folded <= 0 ? lines : lines.slice(0, FOLDED_AFTER);
 
 	return (
-		<NoteSection label="Valency">
+		<NoteSection
+			label="Valency"
+			className={arrived ? "note-arrival" : undefined}
+		>
 			<NoteList
 				gap="tight"
 				className="list-disc ps-4 marker:text-ink-faint"
 			>
 				{shown.map(({ key, parts }) => (
-					<li
-						key={key}
-						data-slot="valency-pattern"
-						lang={lemma.language}
-					>
+					<li key={key} data-slot="valency-pattern" lang={language}>
 						<ValencyLineView parts={parts} />
 					</li>
 				))}
@@ -71,6 +101,11 @@ function DutchReadingValencyBlock({
 					{open ? "Show less" : `Show ${folded} more`}
 				</button>
 			) : null}
+			<ValencyGovernmentPivots
+				language={language}
+				valency={patterns}
+				follow={follow}
+			/>
 		</NoteSection>
 	);
 }

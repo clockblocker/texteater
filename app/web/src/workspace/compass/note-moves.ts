@@ -5,14 +5,114 @@ import {
 	type MotionValue,
 } from "motion/react";
 import { type RefObject, useRef } from "react";
+import {
+	boundedReturnVelocity,
+	driftSpringFor,
+	type motionOf,
+} from "@/workspace/motion/motion-spec";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
-import { inlineSign, type MorphVelocity, type NoteHandle } from "./gesture";
+import type { BoundFollower, SwipeAxis } from "./deck-fold";
+import {
+	type DeckLayerHandle,
+	inlineSign,
+	type MorphVelocity,
+	type NoteHandle,
+} from "./gesture";
 import type { DeckAnchorMeta } from "./use-deck-anchors";
 import type { SweepMode } from "./use-workspace-commands";
 
 function clamp(value: number, low: number, high: number): number {
 	return Math.min(Math.max(value, low), Math.max(low, high));
+}
+
+function retractCardControls(
+	h: NoteHandle,
+	meta: DeckAnchorMeta | null,
+	fadeSelf: boolean,
+	scaleTarget: number,
+	offsetPx: number,
+	dismissSpec: ReturnType<typeof motionOf>,
+): AnimationPlaybackControls[] {
+	const box = h.box();
+	const dx =
+		meta && box.width > 0
+			? clamp(
+					(1 - scaleTarget) *
+						(meta.anchorFrameX - (box.left + box.width / 2)),
+					-8,
+					8,
+				)
+			: 0;
+	const dy = meta?.side === "above" ? offsetPx : -offsetPx;
+	const controls: AnimationPlaybackControls[] = [
+		animate(h.x, h.x.get() + dx, dismissSpec),
+		animate(h.y, h.y.get() + dy, dismissSpec),
+	];
+	if (h.scale) {
+		controls.push(
+			animate(h.scale, h.scale.get() * scaleTarget, dismissSpec),
+		);
+	}
+	if (fadeSelf) {
+		controls.push(animate(h.opacity, 0, dismissSpec));
+	}
+	return controls;
+}
+
+function startDriftControls({
+	lead,
+	followers,
+	axis,
+	drift,
+	alreadyFolded,
+	springSpec,
+}: {
+	readonly lead: NoteHandle;
+	readonly followers: readonly BoundFollower[];
+	readonly axis: SwipeAxis;
+	readonly drift: ReturnType<typeof driftSpringFor>;
+	readonly alreadyFolded: boolean;
+	readonly springSpec: ReturnType<typeof motionOf>;
+}): AnimationPlaybackControls[] {
+	const axisKey = axis === "inline" ? "x" : "y";
+	const controls: AnimationPlaybackControls[] = [];
+	const deltaX = axis === "inline" && drift ? drift.delta : 0;
+	const deltaY = axis === "block" && drift ? drift.delta : 0;
+	const leadEndX = lead.x.get() + deltaX;
+	const leadEndY = lead.y.get() + deltaY;
+
+	if (drift) {
+		const driftSpec = drift.spec;
+		controls.push(
+			animate(
+				lead[axisKey],
+				lead[axisKey].get() + drift.delta,
+				driftSpec,
+			),
+		);
+	}
+	for (const { h, target } of followers) {
+		if (alreadyFolded) {
+			if (drift) {
+				const driftSpec = drift.spec;
+				controls.push(
+					animate(
+						h[axisKey],
+						h[axisKey].get() + drift.delta,
+						driftSpec,
+					),
+				);
+			}
+			continue;
+		}
+		controls.push(animate(h.x, target.dx + leadEndX, springSpec));
+		controls.push(animate(h.y, target.dy + leadEndY, springSpec));
+		if (h.scale) {
+			controls.push(animate(h.scale, target.scale, springSpec));
+		}
+	}
+	return controls;
 }
 
 /**
@@ -24,137 +124,226 @@ export function useNoteMoves() {
 	const {
 		transition,
 		SPRING,
-		MORPH,
-		LEAVING,
-		FLY_DISTANCE,
-		FLY_ROTATE_TO,
-		FLY_TRAVEL,
-		FLY_ROTATE,
+		DRAG_SPRING,
 		FLY_FADE,
 		DECK_DISMISS,
 		DECK_DISMISS_SCALE,
 		DECK_DISMISS_OFFSET_PX,
 		DECK_REDUCED,
+		DECK_SWIPE_DRIFT_PX,
+		DECK_SWIPE_EXIT_FADE,
 	} = useDeckMotion();
 	const reduce = useDeckReducedMotion();
 
-	/** Back to rest on the drag spring; reduced, at once. */
-	function toRest(value: MotionValue<number>) {
-		if (reduce) value.jump(0);
-		else animate(value, 0, SPRING);
+	/** Moves `value` to `to` on critically damped `DRAG_SPRING` with bounded velocity handoff. */
+	function settleValue(
+		value: MotionValue<number>,
+		to: number,
+		rawVelocityPxS?: number,
+	) {
+		if (reduce) {
+			value.jump(to);
+			return null;
+		}
+		const v = boundedReturnVelocity(
+			value.get() - to,
+			rawVelocityPxS ?? value.getVelocity(),
+			DRAG_SPRING.stiffness,
+		);
+		const spec = v !== 0 ? { ...SPRING, velocity: v } : SPRING;
+		return animate(value, to, spec);
+	}
+
+	/** Back to rest (`0`) on critically damped `DRAG_SPRING` with bounded velocity handoff. */
+	function toRest(value: MotionValue<number>, rawVelocityPxS?: number) {
+		settleValue(value, 0, rawVelocityPxS);
 	}
 
 	return {
 		reduce,
 		toRest,
+		settleValue,
 		/** The drag transforms off: the Note sits in its box, upright and opaque. */
 		resetTransforms(h: NoteHandle) {
 			h.cancelEnter?.();
-			h.setTailFade?.(false);
 			h.setPointerBlocked?.(false);
 			h.x.jump(0);
 			h.y.jump(0);
 			h.rotate.jump(0);
 			h.opacity.jump(1);
-		},
-		/**
-		 * Put the Card's tilt back where it rests. Reduced motion takes it
-		 * there at once: the tilt says nothing the border and the label are
-		 * not already saying.
-		 */
-		settleTilt(h: NoteHandle) {
-			toRest(h.rotate);
+			const restScale = h.restScale?.();
+			if (restScale !== undefined) h.scale?.jump(restScale);
 		},
 		/** Where the Note is drawn now, drag offset aside. */
 		boxOf(h: NoteHandle): Box {
 			return h.box();
 		},
 		/**
-		 * A Card leaving for good on a physical swipe or flick, toward inline-start
-		 * unless `toward` says the other end. Reduced motion keeps the fade and
-		 * drops the travel. Applies the Exposed-Tail Clip Guard while fading.
+		 * Committed Deck fold close (resurrected from D · Swipe actions):
+		 * the folded Deck carries on at the hand's speed and slows to a calm
+		 * stop within `DECK_SWIPE_DRIFT_PX` (40 px) on a critically damped
+		 * exponential decay while the single composited `deckLayer` fades
+		 * evenly over `DECK_SWIPE_EXIT_FADE` (220 ms, zero inter-Card bleed).
+		 * If a quick flick committed before full gather, followers finish
+		 * folding smoothly onto `lead` while drifting out. Under reduced
+		 * motion, fades calmly in `DECK_REDUCED` with zero drift.
 		 */
-		flight(
-			h: NoteHandle,
-			direction: WritingDirection,
-			toward: "start" | "end" = "start",
-		): Promise<unknown> {
-			h.cancelEnter?.();
-			h.setTailFade?.(true);
-			h.setPointerBlocked?.(true);
-			if (reduce)
-				return Promise.resolve(
-					animate(h.opacity, 0, transition(DECK_REDUCED)),
-				);
-			const sign = inlineSign(direction) * (toward === "start" ? 1 : -1);
-			const travel = animate(
-				h.x,
-				h.x.get() - sign * FLY_DISTANCE,
-				transition(FLY_TRAVEL),
+		driftDeck({
+			lead,
+			followers,
+			deckLayer,
+			axis,
+			direction,
+			sign,
+			speedPxS,
+			alreadyFolded,
+		}: {
+			readonly lead: NoteHandle;
+			readonly followers: readonly BoundFollower[];
+			readonly deckLayer: DeckLayerHandle | null;
+			readonly axis: SwipeAxis;
+			readonly direction: WritingDirection;
+			/** Signed logical direction of the close (`-1` inline-start, `+1` down). */
+			readonly sign: -1 | 1;
+			/** Signed logical velocity along `axis` in px/s (positive in `sign` direction drifts). */
+			readonly speedPxS: number;
+			readonly alreadyFolded: boolean;
+		}): Promise<unknown> {
+			const all = [lead, ...followers.map((follower) => follower.h)];
+			for (const h of all) {
+				h.cancelEnter?.();
+				h.setPointerBlocked?.(true);
+				h.rotate.jump(0);
+			}
+			const fadeSpec = transition(
+				reduce ? DECK_REDUCED : DECK_SWIPE_EXIT_FADE,
 			);
-			return Promise.all([
-				animate(h.rotate, sign * FLY_ROTATE_TO, transition(FLY_ROTATE)),
-				animate(h.opacity, 0, transition(FLY_FADE)),
-			]).then(() => travel.stop());
+			const fade = deckLayer
+				? (() => {
+						deckLayer.setFading(true);
+						return Promise.resolve(
+							animate(deckLayer.opacity, 0, fadeSpec),
+						);
+					})()
+				: Promise.all(all.map((h) => animate(h.opacity, 0, fadeSpec)));
+
+			if (reduce) return fade;
+
+			const physicalSign =
+				axis === "inline" ? inlineSign(direction) * sign : sign;
+			const onward = Math.max(0, speedPxS * sign);
+			const drift = driftSpringFor(
+				physicalSign * onward,
+				DECK_SWIPE_DRIFT_PX,
+				DECK_SWIPE_EXIT_FADE.ms,
+			);
+			const controls = startDriftControls({
+				lead,
+				followers,
+				axis,
+				drift,
+				alreadyFolded,
+				springSpec: SPRING,
+			});
+
+			return fade.then(() => {
+				for (const control of controls) control.stop();
+			});
+		},
+		/** Calm single-layer fade-out for a non-swipe Deck sweep (e.g. keyboard Lift drop). */
+		fadeDeck(
+			cards: readonly NoteHandle[],
+			deckLayer: DeckLayerHandle | null,
+		): Promise<unknown> {
+			for (const h of cards) {
+				h.cancelEnter?.();
+				h.setPointerBlocked?.(true);
+				h.rotate.jump(0);
+			}
+			const fadeSpec = transition(
+				reduce ? DECK_REDUCED : DECK_SWIPE_EXIT_FADE,
+			);
+			if (deckLayer) {
+				deckLayer.setFading(true);
+				return Promise.resolve(animate(deckLayer.opacity, 0, fadeSpec));
+			}
+			return Promise.all(
+				cards.map((h) => animate(h.opacity, 0, fadeSpec)),
+			);
 		},
 		/**
-		 * Quiet asymmetric dismiss on click-away: retracts gently toward the
-		 * clicked word (`120ms EASE_OUT`, `0°` tilt) with `pointer-events: none`
-		 * so the reader can click another word on Frame 0 without input lock.
+		 * Quiet asymmetric click-away dismiss (`90ms EASE_OUT`, `0°` tilt):
+		 * blocks pointer events on Frame 0 so the reader can tap the next word
+		 * with zero latency, retracts Cards toward the anchor (`±4px`, `0.975`),
+		 * and fades the single composited `deckLayer` with zero bleed-through.
 		 */
-		retract(
-			h: NoteHandle,
+		retractDeck(
+			cards: readonly NoteHandle[],
+			deckLayer: DeckLayerHandle | null,
 			meta: DeckAnchorMeta | null,
 		): { readonly done: Promise<unknown>; readonly stop: () => void } {
-			h.cancelEnter?.();
-			h.setTailFade?.(true);
-			h.setPointerBlocked?.(true);
+			deckLayer?.cancelEnter();
 			const controls: AnimationPlaybackControls[] = [];
-			if (reduce) {
-				controls.push(animate(h.opacity, 0, transition(DECK_REDUCED)));
-			} else {
-				const dismissSpec = transition(DECK_DISMISS);
-				const box = h.box();
-				const dx =
-					meta && box.width > 0
-						? clamp(
-								(1 - DECK_DISMISS_SCALE) *
-									(meta.anchorFrameX -
-										(box.left + box.width / 2)),
-								-8,
-								8,
-							)
-						: 0;
-				const dy =
-					meta?.side === "above"
-						? DECK_DISMISS_OFFSET_PX
-						: -DECK_DISMISS_OFFSET_PX;
-				controls.push(animate(h.x, h.x.get() + dx, dismissSpec));
-				controls.push(animate(h.y, h.y.get() + dy, dismissSpec));
-				if (h.scale) {
+			for (const h of cards) {
+				h.cancelEnter?.();
+				h.setPointerBlocked?.(true);
+				h.rotate.jump(0);
+			}
+			if (deckLayer) {
+				deckLayer.setFading(true);
+				controls.push(
+					animate(
+						deckLayer.opacity,
+						0,
+						transition(reduce ? DECK_REDUCED : DECK_DISMISS),
+					),
+				);
+			} else if (reduce) {
+				for (const h of cards) {
 					controls.push(
-						animate(
-							h.scale,
-							h.scale.get() * DECK_DISMISS_SCALE,
+						animate(h.opacity, 0, transition(DECK_REDUCED)),
+					);
+				}
+			}
+			if (!reduce) {
+				const dismissSpec = transition(DECK_DISMISS);
+				for (const h of cards) {
+					controls.push(
+						...retractCardControls(
+							h,
+							meta,
+							!deckLayer,
+							DECK_DISMISS_SCALE,
+							DECK_DISMISS_OFFSET_PX,
 							dismissSpec,
 						),
 					);
 				}
-				controls.push(animate(h.opacity, 0, dismissSpec));
 			}
 			return {
 				done: Promise.all(controls),
 				stop: () => {
 					for (const control of controls) control.stop();
-					h.setTailFade?.(false);
-					h.setPointerBlocked?.(false);
+					if (deckLayer) {
+						deckLayer.opacity.jump(1);
+						deckLayer.setFading(false);
+					}
+					for (const h of cards) {
+						h.setPointerBlocked?.(false);
+					}
 				},
 			};
 		},
-		/** A Card that goes where it is: it fades. */
+		/** A single loose Card or unbacked Cover dropped over void fades in place. */
 		fade(h: NoteHandle): Promise<unknown> {
-			h.setTailFade?.(true);
-			return Promise.resolve(animate(h.opacity, 0, transition(FLY_FADE)));
+			h.setPointerBlocked?.(true);
+			return Promise.resolve(
+				animate(
+					h.opacity,
+					0,
+					transition(reduce ? DECK_REDUCED : FLY_FADE),
+				),
+			);
 		},
 		/**
 		 * The Note stays exactly where the hand left it and grows from
@@ -175,14 +364,8 @@ export function useNoteMoves() {
 			/* jump, not set: a set would hand the spring the drag's velocity */
 			h.x.jump(0);
 			h.y.jump(0);
-			if (reduce) {
-				h.rotate.jump(0);
-				h.opacity.jump(1);
-			} else {
-				animate(h.rotate, 0, MORPH);
-				if (h.opacity.get() < 1)
-					animate(h.opacity, 1, transition(LEAVING));
-			}
+			h.rotate.jump(0);
+			if (h.opacity.get() < 1) h.opacity.jump(1);
 		},
 		/** The box jumps to `box`: a Sheet lifted by its bar emerges from the bar. */
 		jumpTo(h: NoteHandle, box: Box) {
@@ -195,21 +378,21 @@ export type NoteMoves = ReturnType<typeof useNoteMoves>;
 
 /**
  * Coordinates the three Deck sweep exit modes:
- * - `"quiet"` (click-away): asymmetric 120ms retract with zero input lock,
- *   cancelable immediately if the reader taps a new word mid-retract.
- * - `"throw"` (swipe/flick): velocity-carrying `flight()` under gesture settle.
+ * - `"quiet"` (click-away): asymmetric 90ms composited retract with Frame-0
+ *   `pointer-events: none`, cancelable immediately on the next word click.
+ * - `"throw"` (swipe/flick): upright velocity-carrying `flightDeck()` under settle.
  * - custom `run` (pre-started throw from `useRelease`): awaits `run` under settle.
  */
 export function useSweepRunner<S>({
 	handles,
+	deckLayers,
 	moves,
-	direction,
 	metaFor,
 	settle,
 }: {
 	readonly handles: RefObject<Map<string, NoteHandle>>;
+	readonly deckLayers: RefObject<Map<string, DeckLayerHandle>>;
 	readonly moves: NoteMoves;
-	readonly direction: WritingDirection;
 	readonly metaFor: (deckId: string) => DeckAnchorMeta | null;
 	readonly settle: (run: () => Promise<unknown>, end: () => void) => void;
 }) {
@@ -232,33 +415,34 @@ export function useSweepRunner<S>({
 			settle(run, end);
 			return;
 		}
+		const cardHandles = cards.flatMap((card) => {
+			const h = handles.current.get(card.id);
+			return h ? [h] : [];
+		});
+		const layer = deckLayers.current.get(deckId) ?? null;
 		if (mode === "quiet") {
-			const meta = metaFor(deckId);
-			const retracts = cards.flatMap((card) => {
-				const h = handles.current.get(card.id);
-				return h ? [moves.retract(h, meta)] : [];
-			});
-			if (retracts.length === 0) {
+			if (cardHandles.length === 0) {
 				end();
 				return;
 			}
+			const retract = moves.retractDeck(
+				cardHandles,
+				layer,
+				metaFor(deckId),
+			);
 			let cancelled = false;
 			quietCancelRef.current = () => {
 				cancelled = true;
-				for (const r of retracts) r.stop();
+				retract.stop();
 			};
-			void Promise.all(retracts.map((r) => r.done)).then(() => {
+			void retract.done.then(() => {
 				if (cancelled) return;
 				quietCancelRef.current = null;
 				end();
 			});
 			return;
 		}
-		const fly = cards.flatMap((card) => {
-			const h = handles.current.get(card.id);
-			return h ? [moves.flight(h, direction)] : [];
-		});
-		settle(() => Promise.all(fly), end);
+		settle(() => moves.fadeDeck(cardHandles, layer), end);
 	}
 
 	return { cancelQuietSweep, sweepAway };

@@ -5,26 +5,24 @@ import {
 	restingCards,
 	type WritingDirection,
 } from "compass";
-import { animate } from "motion/react";
 import {
 	type PointerEvent as ReactPointerEvent,
 	type RefObject,
 	useEffect,
 	useRef,
 } from "react";
-import { LEAVING, LEAVING_OPACITY } from "@/workspace/motion/motion-spec";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
+import { type SwipeAxis, swipeReleaseOf } from "./deck-fold";
 import { type DropReading, destinationAt } from "./destination";
 import {
+	type DeckLayerHandle,
 	type Destination,
 	type Drag,
-	fateOf,
 	freshDrag,
 	inlineSign,
 	isDoubleTap,
 	type Lift,
 	type NoteHandle,
-	pastCommit,
 	releaseOf,
 	sameDestination,
 	sample,
@@ -70,6 +68,7 @@ export function useDrag<S>({
 	moves,
 	commands,
 	handles,
+	deckLayers,
 	sweeps,
 	direction,
 	paneBoxes,
@@ -78,6 +77,7 @@ export function useDrag<S>({
 	press,
 	linksDrag,
 	deckColumnOf,
+	markInstantCoverExit,
 }: {
 	root: RefObject<HTMLElement | null>;
 	workspace: CompassWorkspace<S>;
@@ -85,6 +85,7 @@ export function useDrag<S>({
 	moves: NoteMoves;
 	commands: WorkspaceCommands<S>;
 	handles: RefObject<Map<string, NoteHandle>>;
+	deckLayers: RefObject<Map<string, DeckLayerHandle>>;
 	/** Whether a swipe sweeps the Deck; see `CompassProps.sweeps`. */
 	sweeps: boolean;
 	direction: WritingDirection;
@@ -97,12 +98,12 @@ export function useDrag<S>({
 	linksDrag: boolean;
 	/** Where a Pane's Deck sits, in frame coordinates. */
 	deckColumnOf: (paneId: string) => Box | null;
+	/** Marks a Cover for synchronous 0ms removal before lifting into the hand. */
+	markInstantCoverExit?: (paneId: string, sheetId: string) => void;
 }) {
-	const { transition, ARM_SLOP, COMMIT, CLICK_SLOP, leanFor } =
-		useDeckMotion();
+	const { ARM_SLOP, COMMIT, CLICK_SLOP, VELOCITY_STALE_MS } = useDeckMotion();
 	const { current, dispatch } = workspace;
-	const { dragRef, settlingRef, returningRef } = gesture;
-	const sign = inlineSign(direction);
+	const { dragRef } = gesture;
 	/** Looks at a still hand again once its throw has gone stale; see `reassess`. */
 	const staleTimer = useRef<number | undefined>(undefined);
 	useEffect(() => () => window.clearTimeout(staleTimer.current), []);
@@ -127,9 +128,9 @@ export function useDrag<S>({
 		moves,
 		commands,
 		handles,
-		direction,
+		deckLayers,
 	});
-	const { liftSheet, liftGround, liftLoose } = useLift({
+	const { liftSheet, liftGround, liftLoose, cancelPendingLift } = useLift({
 		root,
 		workspace,
 		gesture,
@@ -142,30 +143,41 @@ export function useDrag<S>({
 		capture,
 		destinationAt$,
 		afterLooseLift: frameMove,
+		markInstantCoverExit,
 	});
 	const swipe = useDeckSwipe({
 		moves,
 		direction,
-		tuning,
+		sweeps,
 		followersOf,
-		snapBack: gesture.snapBack,
-		takeInHand,
+		deckLayerOf,
 	});
 
-	/** Every other Card on the Deck `d`'s Card rests in, and how many ranks away it is. */
-	function followersOf(d: Drag<S>): { h: NoteHandle; distance: number }[] {
+	/** Every other resting Card on the Deck `d`'s Card rests in. */
+	function followersOf(d: Drag<S>): NoteHandle[] {
 		if (d.deckSheet === null) return [];
 		const layout = current().layout;
 		const deck = findSheet(layout, d.deckSheet)?.deck;
 		if (!deck) return [];
 		const cards = restingCards(layout, deck);
-		const lead = cards.findIndex((card) => card.id === d.card.id);
-		return cards.flatMap((card, index) => {
+		return cards.flatMap((card) => {
 			const h = handles.current.get(card.id);
-			return card.id === d.card.id || !h
-				? []
-				: [{ h, distance: Math.abs(index - lead) }];
+			return card.id === d.card.id || !h ? [] : [h];
 		});
+	}
+
+	/** The Deck id and single composited `<DeckFadeLayer>` handle for `d`, if any. */
+	function deckLayerOf(d: Drag<S>): {
+		readonly deckId: string | null;
+		readonly layer: DeckLayerHandle | null;
+	} {
+		if (d.deckSheet === null) return { deckId: null, layer: null };
+		const deck = findSheet(current().layout, d.deckSheet)?.deck;
+		if (!deck) return { deckId: null, layer: null };
+		return {
+			deckId: deck.id,
+			layer: deckLayers.current.get(deck.id) ?? null,
+		};
 	}
 
 	/** Where letting go at client (`px`, `py`) sends `d`'s Card now. */
@@ -195,11 +207,7 @@ export function useDrag<S>({
 		}
 	}
 
-	/**
-	 * The Card is in hand from here on: its Deck's three zones read it, or
-	 * the drop regions. A Card off a Deck keeps its lean, since it goes on
-	 * leaning the way it is carried; anything else is held upright.
-	 */
+	/** The Card is in hand from here on, upright at 0° and fully opaque. */
 	function takeInHand(d: Drag<S>) {
 		const offDeck = !d.lifted && d.deckSheet !== null;
 		if (offDeck && d.deckSheet !== null)
@@ -209,7 +217,7 @@ export function useDrag<S>({
 				presentationId: d.card.id,
 			});
 		d.phase = "held";
-		if (!offDeck) moves.settleTilt(d.h);
+		d.h.rotate.jump(0);
 		gesture.setDrag({ ...d });
 	}
 
@@ -220,9 +228,6 @@ export function useDrag<S>({
 	 */
 	function reassess(d: Drag<S>, px: number, py: number, now: number) {
 		window.clearTimeout(staleTimer.current);
-		gesture.setPastCommit(
-			d.phase === "swiping" && pastCommit(d, now, tuning, COMMIT, sign),
-		);
 		const next = d.phase === "held" ? destinationAt$(px, py, d, now) : null;
 		gesture.setDestination((was) =>
 			sameDestination(was, next) ? was : next,
@@ -232,17 +237,7 @@ export function useDrag<S>({
 		if (now - d.last.t <= tuning.staleMs)
 			staleTimer.current = window.setTimeout(() => {
 				if (dragRef.current !== d) return;
-				const later = performance.now();
-				/* a throw that drifted off the swipe's axis and stopped
-				   there tears loose now: it is no throw any more */
-				if (d.phase === "swiping")
-					swipe.swipeDeck(
-						d,
-						d.last.x - d.start.x,
-						d.last.y - d.start.y,
-						later,
-					);
-				reassess(d, d.last.x, d.last.y, later);
+				reassess(d, d.last.x, d.last.y, performance.now());
 			}, tuning.staleMs + 1);
 	}
 
@@ -283,6 +278,8 @@ export function useDrag<S>({
 					y: fromHeading.y,
 				},
 				fromHeading.heading,
+				undefined,
+				event,
 			);
 		}
 		const pending = pendingLift.current;
@@ -301,31 +298,44 @@ export function useDrag<S>({
 		const d = dragRef.current;
 		if (!d || d.pointerId !== event.pointerId) return;
 		const { h } = d;
-		const dx = event.clientX - d.start.x;
-		const dy = event.clientY - d.start.y;
+		const moveX = event.clientX - d.start.x;
+		const moveY = event.clientY - d.start.y;
+		const dx = d.baseOffset.x + moveX;
+		const dy = d.baseOffset.y + moveY;
 		sample(d, event.clientX, event.clientY, event.timeStamp, tuning);
-		const stillCard = moves.reduce && !d.lifted && d.deckSheet !== null;
-		/* a swiped Card is placed by the swipe, on its rubber band; under
-		   reduced motion a Deck Card stays anchored in place so Card ↔ Cover
-		   and sweep transitions happen in one step without an intermediate hop */
-		if (d.phase !== "swiping" && !stillCard) {
-			h.x.set(dx + (d.gap?.x.get() ?? 0));
-			h.y.set(dy + (d.gap?.y.get() ?? 0));
-			/* a Card carried off its Deck leans the way it goes; the lean is
-			   decoration, so reduced motion holds it upright */
-			if (d.phase === "held" && !d.lifted && d.deckSheet !== null)
-				h.rotate.set(moves.reduce ? 0 : leanFor(h.x.get()));
-		}
-		/* past the slop the gesture is one thing or the other, and stays so:
-		   toward inline-start off a Deck it swipes the Deck toward its
-		   dismiss zone, any other way the Card is in hand */
-		if (d.phase === "pressed" && Math.hypot(dx, dy) > ARM_SLOP) {
-			if (swipe.startsSwipe(dx, dy) && sweeps && d.deckSheet !== null) {
+		const offDeck = !d.lifted && d.deckSheet !== null;
+		if (offDeck) {
+			if (d.phase === "pressed" && Math.hypot(moveX, moveY) > ARM_SLOP) {
+				const axis: SwipeAxis =
+					Math.abs(moveX) >= Math.abs(moveY) ? "inline" : "block";
 				d.phase = "swiping";
+				d.swipeAxis = axis;
+				swipe.startSwipe(d, axis);
 				gesture.setDrag({ ...d });
-			} else takeInHand(d);
+			}
+			if (d.phase === "swiping" && d.swipeAxis) {
+				const res = swipe.updateSwipe(
+					d,
+					d.swipeAxis,
+					moveX,
+					moveY,
+					d.swipeSlop ?? ARM_SLOP,
+					d.swipeStartPull ?? 0,
+				);
+				if (d.swipeAction !== res.action) {
+					d.swipeAction = res.action;
+					gesture.setDrag({ ...d });
+				}
+				gesture.setPastCommit(res.commits);
+			}
+			return;
 		}
-		if (d.phase === "swiping") swipe.swipeDeck(d, dx, dy, event.timeStamp);
+		if (d.phase === "pressed" && Math.hypot(moveX, moveY) > ARM_SLOP) {
+			takeInHand(d);
+		}
+		h.x.set(dx);
+		h.y.set(dy);
+		h.rotate.set(0);
 		reassess(d, event.clientX, event.clientY, event.timeStamp);
 	}
 
@@ -340,20 +350,67 @@ export function useDrag<S>({
 		pendingLift.current = null;
 		pendingHeading.current = null;
 		barHold.stop();
+		cancelPendingLift(pointerId);
 		const d = dragRef.current;
 		if (!d || (pointerId !== undefined && d.pointerId !== pointerId))
 			return null;
 		dragRef.current = null;
-		/* the release takes the Card from where it is, gap and all */
-		d.gap?.stop();
 		window.clearTimeout(staleTimer.current);
 		return d;
+	}
+
+	function finishDeckSwipe(
+		d: Drag<S>,
+		axis: SwipeAxis,
+		deckSheet: string,
+		fresh: boolean,
+	) {
+		const speedPxMs = fresh
+			? axis === "inline"
+				? d.v.vx * inlineSign(direction)
+				: d.v.vy
+			: 0;
+		const verdict = swipeReleaseOf(
+			axis,
+			swipe.currentPull(),
+			speedPxMs,
+			COMMIT,
+			sweeps,
+			{
+				speed: tuning.flickSpeed,
+				decelerationRate: tuning.decelerationRate,
+			},
+		);
+		gesture.setDrag(null);
+		gesture.setDestination(null);
+		gesture.setPastCommit(false);
+		if (verdict.commits && verdict.action === "dismiss") {
+			commands.sweep(deckSheet, () =>
+				swipe.commitDismiss(d, axis, speedPxMs * 1000),
+			);
+			return;
+		}
+		if (verdict.commits && verdict.action === "expand") {
+			swipe.commitExpand();
+			commands.expandCard(deckSheet, d.card);
+			return;
+		}
+		swipe.putBack(d, speedPxMs * 1000);
 	}
 
 	function frameUp(event: ReactPointerEvent<HTMLElement>) {
 		const d = letGo(event.pointerId);
 		if (!d) return;
 		const { h } = d;
+		const fresh =
+			!d.keyboard && event.timeStamp - d.last.t <= VELOCITY_STALE_MS;
+		if (d.phase === "swiping" && d.swipeAxis && d.deckSheet !== null) {
+			finishDeckSwipe(d, d.swipeAxis, d.deckSheet, fresh);
+			return;
+		}
+		const releaseVelocity = fresh
+			? { vx: d.v.vx * 1000, vy: d.v.vy * 1000 }
+			: undefined;
 		/* the release reads what the preview read: the commit line and
 		   `destinationAt` at this moment, so it does what was shown */
 		const what = releaseOf(
@@ -363,15 +420,16 @@ export function useDrag<S>({
 				: { x: h.x.get(), y: h.y.get() },
 			event.timeStamp,
 			current().layout,
-			{ tuning, commit: COMMIT, clickSlop: CLICK_SLOP, sign },
+			{ tuning, commit: COMMIT, clickSlop: CLICK_SLOP, direction },
 		);
 		switch (what.kind) {
 			case "in-place":
 				release.releaseInPlace(d);
 				return;
 			case "tap": {
-				/* never past the slop, so a tap: the few px it gave go back */
-				for (const value of [h.x, h.y]) moves.toRest(value);
+				/* never past the slop, so a tap: glide back from any live offset */
+				moves.toRest(h.x, releaseVelocity?.vx);
+				moves.toRest(h.y, releaseVelocity?.vy);
 				gesture.setDrag(null);
 				/* a second tap on the same Card soon after is a double-click:
 				   the first brought it to the front, this one expands it. The
@@ -395,7 +453,9 @@ export function useDrag<S>({
 				release.sweepByDrag(d);
 				return;
 			case "snap":
-				swipe.snapDeck(d);
+				gesture.setDrag(null);
+				gesture.setPastCommit(false);
+				swipe.putBack(d, 0);
 				return;
 			case "commit":
 				release.commitAt(
@@ -416,6 +476,13 @@ export function useDrag<S>({
 		if (!d) return;
 		if (root.current?.hasPointerCapture(d.pointerId))
 			root.current.releasePointerCapture(d.pointerId);
+		if (d.phase === "swiping") {
+			gesture.setDrag(null);
+			gesture.setDestination(null);
+			gesture.setPastCommit(false);
+			swipe.putBack(d, 0);
+			return;
+		}
 		if (d.lifted && d.home !== "slot") {
 			release.restore(d);
 			return;
@@ -425,24 +492,8 @@ export function useDrag<S>({
 		if (d.lifted && lifted) {
 			moves.resetTransforms(d.h);
 			gesture.tearDown();
-		} else if (d.phase === "swiping") swipe.snapDeck(d);
-		else gesture.snapBack(d.h);
+		} else gesture.snapBack(d.h);
 	}
-
-	/* a Card that would leave dims, so the loss shows before it happens */
-	const leaving =
-		gesture.drag?.phase === "held" &&
-		fateOf(gesture.drag, gesture.destination) === "leave";
-	useEffect(() => {
-		const d = dragRef.current;
-		if (d?.phase !== "held") return;
-		const controls = animate(
-			d.h.opacity,
-			leaving ? LEAVING_OPACITY : 1,
-			transition(LEAVING),
-		);
-		return () => controls.stop();
-	}, [leaving, transition, dragRef]);
 
 	return {
 		swallowClick,
@@ -450,31 +501,66 @@ export function useDrag<S>({
 		frameMove,
 		frameUp,
 		cancelDrag,
+		cancelDeckSwipe: swipe.cancelActive,
 		/** Start a keyboard Lift of `sheet`, held from `at`: see `useKeyboardLift`. */
 		liftSheet,
 		liftGround,
 		takeInHand,
 		commitAt: release.commitAt,
 		releaseInPlace: release.releaseInPlace,
-		/** A Card on the Deck goes under the pointer; nothing moves until it does. */
+		/**
+		 * A Card on the Deck goes under the pointer: catches an active return
+		 * on that Card with zero jump or slop, or scatters any other Card's
+		 * return cleanly before starting a fresh press.
+		 */
 		cardDown(
 			event: ReactPointerEvent<HTMLElement>,
 			card: Presentation<S>,
 			sheet: SheetView<S>,
 		) {
-			if (
-				event.button !== 0 ||
-				dragRef.current ||
-				(settlingRef.current && !returningRef.current)
-			)
-				return;
+			if (event.button !== 0 || dragRef.current) return;
 			const h = handles.current.get(card.id);
 			if (!h) return;
 			event.preventDefault();
 			capture(event.pointerId);
 			gesture.endReturn();
-			moves.resetTransforms(h);
-			gesture.setPastCommit(false);
+			const caught = swipe.canCatch(card.id)
+				? swipe.catchReturn(card.id)
+				: null;
+			if (!caught) {
+				swipe.scatterActive();
+				if (sheet.deck) {
+					deckLayers.current.get(sheet.deck.id)?.cancelEnter();
+					for (const sibling of restingCards(
+						current().layout,
+						sheet.deck,
+					)) {
+						handles.current.get(sibling.id)?.cancelEnter?.();
+					}
+				}
+				h.cancelEnter?.();
+				h.setPointerBlocked?.(false);
+				h.rotate.jump(0);
+				h.opacity.jump(1);
+			} else {
+				h.setPointerBlocked?.(false);
+				h.rotate.jump(0);
+			}
+			const baseOffset = { x: h.x.get(), y: h.y.get() };
+			const caughtVerdict = caught
+				? swipeReleaseOf(
+						caught.axis,
+						caught.startPull,
+						0,
+						COMMIT,
+						sweeps,
+						{
+							speed: tuning.flickSpeed,
+							decelerationRate: tuning.decelerationRate,
+						},
+					)
+				: null;
+			gesture.setPastCommit(Boolean(caughtVerdict?.commits));
 			gesture.begin(
 				freshDrag<S>({
 					card,
@@ -485,11 +571,23 @@ export function useDrag<S>({
 						y: event.clientY,
 						t: event.timeStamp,
 					},
+					baseOffset,
 					origin: moves.boxOf(h),
 					paneId: sheet.paneId,
 					deckSheet: sheet.sheetId,
 					home: "slot",
-					phase: "pressed",
+					phase: caught ? "swiping" : "pressed",
+					...(caught
+						? {
+								swipeAxis: caught.axis,
+								swipeAction: caughtVerdict?.action,
+								swipeSlop: 0,
+								swipeStartPull: caught.startPull,
+							}
+						: {
+								swipeSlop: ARM_SLOP,
+								swipeStartPull: 0,
+							}),
 					lifted: false,
 					keyboard: false,
 				}),

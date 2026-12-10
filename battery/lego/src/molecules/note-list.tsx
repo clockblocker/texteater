@@ -62,7 +62,7 @@ export function NoteLoadMore({
 			disabled={disabled}
 			onClick={() => void onLoadMore?.()}
 			className={cn(
-				"-mx-2 mt-3 flex w-fit cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm text-ink-muted transition-[color,background-color] duration-150 ease-out hover:bg-ink/[0.04] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent disabled:hover:text-ink-muted motion-reduce:transition-none [&_svg]:size-3.5",
+				"-mx-2 mt-3 flex w-fit cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-sm text-ink-muted transition-[color,background-color] duration-150 ease-out enabled:[@media(hover:hover)_and_(pointer:fine)]:hover:bg-ink/[0.04] enabled:[@media(hover:hover)_and_(pointer:fine)]:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 disabled:cursor-default disabled:opacity-60 [&_svg]:size-3.5",
 				className,
 			)}
 		>
@@ -70,7 +70,12 @@ export function NoteLoadMore({
 				data-icon="inline-start"
 				active={isLoading}
 				idle={<ChevronDownIcon />}
-				busy={<LoaderCircleIcon className="animate-spin" />}
+				busy={
+					<LoaderCircleIcon
+						data-slot="load-more-spinner"
+						className="animate-spin"
+					/>
+				}
 			/>
 			{isLoading ? "Loading…" : label}
 		</button>

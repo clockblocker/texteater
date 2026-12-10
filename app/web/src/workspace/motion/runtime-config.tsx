@@ -8,10 +8,7 @@ import * as spec from "./motion-spec";
 const DECK_MOTION = {
 	...spec,
 	transition: spec.motionOf,
-	/* the drag spring keeps its `fromRest` */
-	SPRING: spec.motionOf(
-		spec.spring(spec.DRAG_SPRING.stiffness, spec.DRAG_SPRING.damping, true),
-	),
+	SPRING: spec.motionOf(spec.DRAG_SPRING),
 	MORPH: spec.motionOf(spec.MORPH),
 	HEADING_EDGE: spec.tween(spec.HEADING_EDGE.ms),
 	OPEN_SCALE,
@@ -19,18 +16,10 @@ const DECK_MOTION = {
 	GROUND_FILL: spec.tween(spec.GROUND_PRESS_MS, "linear"),
 	ARM_SLOP: 8,
 	CLICK_SLOP: 4,
-	/** How far a Card off its Deck is carried, or thrown, to reach a zone. */
-	COMMIT: 88,
+	/** How far a Card on a Deck is pulled to fold-close or expand, in px. */
+	COMMIT: spec.DECK_SWIPE_THRESHOLD_PX,
 	VELOCITY_STALE_MS: 100,
-	leanFor: (dx: number) => spec.leanFor(dx, spec.TILT_MAX, 1 / 16),
-	deckFollowFor: (distance: number) =>
-		spec.deckFollowFor(
-			distance,
-			spec.DECK_FOLLOW,
-			spec.DECK_FOLLOW_FALLOFF,
-		),
-	DECK_FOLLOW_SPRING: spec.motionOf(spec.DECK_FOLLOW_SPRING),
-	TEAR_CATCH_UP: spec.motionOf(spec.TEAR_CATCH_UP),
+	leanFor: (dx: number) => spec.leanFor(dx, spec.TILT_MAX),
 	contextDelayFor: (nth: number) =>
 		Math.min(
 			spec.CONTEXT_STAGGER_MAX,

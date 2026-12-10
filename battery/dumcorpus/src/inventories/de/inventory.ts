@@ -1,5 +1,6 @@
 import type { LanguageInventory } from "../registry.js";
 import { adpositions } from "./adpositions.js";
+import { germanConnectors } from "./connectors.js";
 import { germanArticles, reviewedDeterminers } from "./determiner-paradigms.js";
 import { germanSyncretisms } from "./generated/syncretisms.js";
 import { member as bekommenRezipientenpassiv } from "./members/lexeme/auxiliary/bekommen-rezipientenpassiv.js";
@@ -66,6 +67,7 @@ export const sourceMembers = [
 	...whAdverbs,
 	...germanParticles,
 	...adpositions,
+	...germanConnectors,
 ];
 
 /**

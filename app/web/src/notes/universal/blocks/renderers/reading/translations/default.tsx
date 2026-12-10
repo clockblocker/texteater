@@ -8,6 +8,7 @@ import {
 } from "lego";
 import { Fragment, type ReactNode } from "react";
 
+import { isPrimaryMeaningPending } from "../../../../note/primary-knowledge";
 import type { ReadingDefaultRenderer } from "../../../renderer";
 import { ValencyPreposition, ValencySlot } from "../../../valency-pieces";
 
@@ -27,18 +28,15 @@ export const renderDefaultReadingTranslations = (({
 		(language) =>
 			PresentationCapabilities.knowledgeSettings.translations[language],
 	);
-	const rows = enabled.flatMap((language) => {
-		const values = noteData.knowledge.translations?.[language] ?? [];
-		return values.length > 0 ? [{ language, values }] : [];
-	});
-	const generating =
-		noteData.knowledge.translations === undefined &&
-		noteData.knowledgeState.activity === "Loading";
-	if (rows.length === 0 && (!generating || enabled.length === 0)) return null;
+	if (enabled.length === 0) return null;
 
-	if (rows.length === 0) {
-		// Translations are being generated: hold their rows so the block does
-		// not appear from nowhere once they land.
+	const pendingMeaning = isPrimaryMeaningPending(
+		noteData,
+		PresentationCapabilities.knowledgeSettings,
+	);
+	if (pendingMeaning) {
+		// Hold calm static rows until every enabled primary Meaning aspect
+		// (translations + definition) lands so Beat 2 reveals as one batch.
 		return (
 			<NoteSection
 				label=""
@@ -46,7 +44,7 @@ export const renderDefaultReadingTranslations = (({
 				data-block-kind="translations"
 				aria-busy="true"
 			>
-				<NoteTranslationList>
+				<NoteTranslationList key="pending">
 					{enabled.map((language) => (
 						<NoteTranslationRow key={language} language={language}>
 							<NoteBone className={boneWidth(language)} />
@@ -57,13 +55,26 @@ export const renderDefaultReadingTranslations = (({
 		);
 	}
 
+	const rows = enabled.flatMap((language) => {
+		const values = noteData.knowledge.translations?.[language] ?? [];
+		return values.length > 0 ? [{ language, values }] : [];
+	});
+	if (rows.length === 0) return null;
+
 	return (
 		<NoteSection
 			label=""
 			aria-label="Translations"
 			data-block-kind="translations"
 		>
-			<NoteTranslationList>
+			<NoteTranslationList
+				key="ready"
+				className={
+					PresentationCapabilities.arrival?.meaning
+						? "note-arrival"
+						: undefined
+				}
+			>
 				{rows.map(({ language, values }) => (
 					<NoteTranslationRow key={language} language={language}>
 						{values.map((value, index) => (

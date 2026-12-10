@@ -66,4 +66,18 @@ export const explanationTables = {
 			"language",
 			"surfacePattern",
 		]),
+	/**
+	 * Globally cached `explain.contrast` Lexicon Comparator results (ADR 0059),
+	 * keyed by `(sorted readingKeys, explanationLanguage, knowledgeFingerprint)`.
+	 */
+	contrastExplanations: defineTable({
+		cacheKey: v.string(),
+		language: v.string(),
+		explanationLanguage: explanationLanguageValidator,
+		readingKeys: v.array(v.string()),
+		knowledgeFingerprint: v.string(),
+		resultJson: v.string(),
+		createdAt: v.number(),
+		updatedAt: v.number(),
+	}).index("by_cache_key", ["cacheKey"]),
 };

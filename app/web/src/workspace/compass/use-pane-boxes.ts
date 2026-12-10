@@ -1,5 +1,5 @@
 import { type Box, isNarrow, sameBoxes, type WritingDirection } from "compass";
-import { type RefObject, useLayoutEffect, useState } from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { remPx } from "@/presentation/deck-geometry";
 import { directionOf, viewportWidth } from "./layout";
 
@@ -13,9 +13,8 @@ import { directionOf, viewportWidth } from "./layout";
  */
 export function usePaneBoxes(
 	frame: RefObject<HTMLElement | null>,
-	/** What is laid out now; a change re-measures. */
-	displayLayout: unknown,
-	activePaneId: string,
+	/** Stable identity of the shown Pane set (only changes when panes mount/unmount). */
+	paneKey: string,
 ) {
 	const [paneBoxes, setPaneBoxes] = useState<Readonly<Record<string, Box>>>(
 		{},
@@ -26,7 +25,11 @@ export function usePaneBoxes(
 	/** Below `md` (effective width of viewport and frame): compact placement for Covers and Decks (ADR 0008, 0013). */
 	const [narrow, setNarrow] = useState(false);
 
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- observes DOM frame and Pane geometry via ResizeObserver to keep gesture boxes and narrow mode current
+	const observerRef = useRef<ResizeObserver | null>(null);
+	const observedPanesRef = useRef<Set<Element>>(new Set());
+	const measureRef = useRef<() => void>(() => {});
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- keeps one persistent ResizeObserver on the frame so Card/Cover/Deck updates never tear down or re-measure Panes
 	useLayoutEffect(() => {
 		const root = frame.current;
 		if (!root) return;
@@ -56,13 +59,50 @@ export function usePaneBoxes(
 				sameBoxes(current, next) ? current : next,
 			);
 		};
-		measure();
+		measureRef.current = measure;
 		const observer = new ResizeObserver(measure);
+		observerRef.current = observer;
 		observer.observe(root);
-		for (const element of root.querySelectorAll("[data-deck-pane]"))
+		const panes = new Set<Element>();
+		for (const element of root.querySelectorAll("[data-deck-pane]")) {
 			observer.observe(element);
-		return () => observer.disconnect();
-	}, [frame, displayLayout, narrow, activePaneId]);
+			panes.add(element);
+		}
+		observedPanesRef.current = panes;
+		measure();
+		return () => {
+			observer.disconnect();
+			observerRef.current = null;
+			observedPanesRef.current.clear();
+		};
+	}, [frame]);
+
+	/* Reconcile observed `[data-deck-pane]` nodes ONLY when the shown Pane set changes. */
+	useLayoutEffect(() => {
+		const root = frame.current;
+		const observer = observerRef.current;
+		if (!root || !observer) return;
+		const live = new Set<Element>(
+			root.querySelectorAll("[data-deck-pane]"),
+		);
+		const prev = observedPanesRef.current;
+		let changed = false;
+		for (const element of prev) {
+			if (!live.has(element)) {
+				observer.unobserve(element);
+				prev.delete(element);
+				changed = true;
+			}
+		}
+		for (const element of live) {
+			if (!prev.has(element)) {
+				observer.observe(element);
+				prev.add(element);
+				changed = true;
+			}
+		}
+		if (changed) measureRef.current();
+	}, [frame, paneKey]);
 
 	return { paneBoxes, restBoxes: paneBoxes, rem, direction, narrow };
 }

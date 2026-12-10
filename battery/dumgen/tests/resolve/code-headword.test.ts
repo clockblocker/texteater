@@ -26,8 +26,8 @@ const luna = (canonicalForm: string) =>
 	);
 
 const conjunction = {
-	// Aber0 _1 es2 _3 regnet4 .5
-	sentence: sentenceOf("Aber es regnet."),
+	// Respektive0 _1 es2 _3 regnet4 .5 (an unauthored CCONJ whose headword code writes)
+	sentence: sentenceOf("Respektive es regnet."),
 	unit: unitOf([0], "Lexeme/CCONJ"),
 };
 
@@ -38,10 +38,10 @@ test("a conjunction jev judges spelled as written takes its lowercase word as he
 		conjunction,
 	);
 	const attestation = attested(result);
-	expect(attestation.surface.lemma.canonicalForm).toBe("aber");
-	expect(attestation.surface.normalizedSurface).toBe("aber");
+	expect(attestation.surface.lemma.canonicalForm).toBe("respektive");
+	expect(attestation.surface.normalizedSurface).toBe("respektive");
 	expect(attestation.members).toEqual([
-		{ attested: "Aber", orthography: "Standard" },
+		{ attested: "Respektive", orthography: "Standard" },
 	]);
 	expect(result).toMatchObject({ drafted: "➕" });
 	expect(trace?.calls.map(({ stage }) => stage).sort()).toEqual([
@@ -49,8 +49,8 @@ test("a conjunction jev judges spelled as written takes its lowercase word as he
 		"grammar",
 	]);
 	expect(writer.sent[0]?.input).toEqual({
-		markedSentence: "<TARGET>Aber</TARGET> es regnet.",
-		lemma: "aber",
+		markedSentence: "<TARGET>Respektive</TARGET> es regnet.",
+		lemma: "respektive",
 	});
 });
 
@@ -60,7 +60,7 @@ test("a stored Lemma of the code's headword needs no Luna call, so the judge of 
 		language: "de",
 		family: "Lexeme",
 		kind: "CCONJ",
-		canonicalForm: "aber",
+		canonicalForm: "respektive",
 		coreFeatures: {},
 	};
 	const writer = luna("never asked");
@@ -68,10 +68,10 @@ test("a stored Lemma of the code's headword needs no Luna call, so the judge of 
 		{ jev: fakeJev().ask, luna: writer.ask },
 		{
 			...conjunction,
-			lemmaCandidates: [{ lemma: stored, foundUnder: ["Aber"] }],
+			lemmaCandidates: [{ lemma: stored, foundUnder: ["Respektive"] }],
 		},
 	);
-	expect(attested(result).surface.lemma.canonicalForm).toBe("aber");
+	expect(attested(result).surface.lemma.canonicalForm).toBe("respektive");
 	expect(result).not.toHaveProperty("drafted");
 	expect(writer.sent).toEqual([]);
 	expect(trace?.calls.map(({ stage }) => stage)).toEqual(["grammar"]);
@@ -88,8 +88,8 @@ test("a member jev judges a Typo, or a spelling no dictionary gives first, sends
 				"markedSentence" in input && input.members.length === 0
 					? "➕"
 					: {
-							canonicalForm: "aber",
-							members: ["aber"],
+							canonicalForm: "respektive",
+							members: ["respektive"],
 							emojiDescription: "🔁",
 						},
 			{ delayMs: 20 },

@@ -15,7 +15,7 @@ import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import type { Id } from "../../convex/_generated/dataModel";
 import { applicationRenderer } from "./application-renderer";
 import type { SubjectView } from "./compass/subject";
-import { motionOf, RAIL_REDUCED, RAIL_TOGGLE } from "./motion/motion-spec";
+import { motionOf, RAIL_CONTENT, RAIL_REDUCED } from "./motion/motion-spec";
 import {
 	activeScrollInspectorAtom,
 	activeScrollProgressAtom,
@@ -28,9 +28,9 @@ import {
 	type WorkspaceSubject,
 	workspaceSubjectFor,
 	workspaceSubjectKey,
+	workspaceSubjectMountKey,
 } from "./workspace-subject";
 
-const INSPECTOR_WIDTH_PX = 360;
 const DESKTOP_INSPECTOR_QUERY = "(min-width: 1200px)";
 
 const INSPECTOR_TABS = [
@@ -47,7 +47,7 @@ const LANGUAGE_LABELS: Readonly<Record<string, string>> = {
 };
 
 const ACTION_BUTTON_CLASS =
-	"inline-flex h-7 cursor-pointer touch-manipulation items-center gap-1 rounded-md px-2 text-xs font-medium text-ink-muted transition-[background-color,color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.97] active:bg-[var(--surface-hover)] disabled:pointer-events-none disabled:opacity-45 motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink";
+	"inline-flex h-7 cursor-pointer touch-manipulation items-center gap-1 rounded-md px-2 text-xs font-medium text-ink-muted transition-[background-color,color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.97] active:bg-[var(--surface-hover)] disabled:pointer-events-none disabled:opacity-45 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink";
 
 /** Whether the viewport is wide enough (`>= 1200px`) for the Right Inspector. */
 export function isDesktopInspectorViewport(): boolean {
@@ -95,13 +95,24 @@ function InspectorHeader({
 	) => void;
 	readonly onClose: () => void;
 }) {
+	const activeIndex = Math.max(
+		0,
+		INSPECTOR_TABS.findIndex((item) => item.key === tab),
+	);
 	return (
 		<div className="flex h-[2.75rem] shrink-0 items-center justify-between gap-2 border-b border-hairline px-2.5">
 			<div
 				role="tablist"
 				aria-label="Inspector sections"
-				className="grid flex-1 grid-cols-3 gap-0.5 rounded-lg bg-raised/60 p-0.5 ring-1 ring-hairline"
+				className="relative grid flex-1 grid-cols-3 gap-0.5 rounded-lg bg-raised/60 p-0.5 ring-1 ring-hairline"
 			>
+				<span
+					aria-hidden="true"
+					style={{
+						translate: `calc(${activeIndex} * var(--seg-dir, 1) * (100% + 0.125rem)) 0`,
+					}}
+					className="pointer-events-none absolute inset-y-0.5 start-0.5 w-[calc((100%-0.5rem)/3)] rounded-[6px] bg-[var(--paper-elevated)] shadow-xs ring-1 ring-hairline transition-[translate] duration-150 ease-out motion-reduce:transition-none rtl:[--seg-dir:-1]"
+				/>
 				{INSPECTOR_TABS.map((item) => {
 					const selected = tab === item.key;
 					return (
@@ -111,9 +122,9 @@ function InspectorHeader({
 							role="tab"
 							aria-selected={selected}
 							onClick={() => onSelectTab(item.key)}
-							className={`inline-flex h-6 cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-[6px] px-2 text-xs transition-[background-color,color,box-shadow] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 motion-reduce:transition-none ${
+							className={`relative z-10 inline-flex h-6 cursor-pointer touch-manipulation items-center justify-center gap-1 rounded-[6px] px-2 text-xs transition-[color,scale] duration-150 ease-out select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 								selected
-									? "bg-[var(--paper-elevated)] font-medium text-ink shadow-xs ring-1 ring-hairline"
+									? "font-medium text-ink"
 									: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 							}`}
 						>
@@ -132,7 +143,7 @@ function InspectorHeader({
 				aria-label="Close inspector"
 				title="Close inspector (])"
 				onClick={onClose}
-				className="grid size-7 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md text-ink-muted transition-[background-color,color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.95] active:bg-[var(--surface-hover)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-4 [&_svg]:stroke-[1.75]"
+				className="grid size-7 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md text-ink-muted transition-[background-color,color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.95] active:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-4 [&_svg]:stroke-[1.75]"
 			>
 				<XIcon aria-hidden="true" />
 			</button>
@@ -216,7 +227,7 @@ function InspectorNoteTab({
 						type="button"
 						aria-pressed={autoDock}
 						onClick={onToggleAutoDock}
-						className={`inline-flex h-7 cursor-pointer touch-manipulation items-center gap-1.5 rounded-md px-2 text-xs transition-[background-color,color] duration-150 select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
+						className={`inline-flex h-7 cursor-pointer touch-manipulation items-center gap-1.5 rounded-md px-2 text-xs transition-[background-color,color,scale] duration-150 ease-out select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 							autoDock
 								? "bg-[var(--surface-selected)] font-medium text-ink"
 								: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
@@ -249,7 +260,7 @@ function InspectorNoteTab({
 
 			{activeSubject ? (
 				<div
-					key={workspaceSubjectKey(activeSubject)}
+					key={workspaceSubjectMountKey(activeSubject)}
 					className="flex min-h-0 flex-1 flex-col [--note-bg:var(--sidebar)]"
 				>
 					<PresentationContent
@@ -327,7 +338,7 @@ function InspectorNotebookTab({
 						<button
 							type="button"
 							onClick={() => onSelectWord(word)}
-							className="flex w-full cursor-pointer touch-manipulation flex-col items-start gap-0.5 rounded-lg px-2.5 py-2 text-start transition-[background-color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.985] active:bg-[var(--surface-hover)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-hover)]"
+							className="flex w-full cursor-pointer touch-manipulation flex-col items-start gap-0.5 rounded-lg px-2.5 py-2 text-start transition-[background-color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.985] active:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-hover)]"
 						>
 							<span className="w-full truncate text-[0.8125rem] font-medium text-ink">
 								<bdi>{word.text}</bdi>
@@ -519,23 +530,34 @@ export function WorkspaceInspector({
 		[setSubjectStack, setTab, subjectStack],
 	);
 
-	const railTransition = motionOf(reduce ? RAIL_REDUCED : RAIL_TOGGLE);
+	const isRtl =
+		typeof document !== "undefined" &&
+		document.documentElement.dir === "rtl";
+	const railTransition = motionOf(reduce ? RAIL_REDUCED : RAIL_CONTENT);
+	const railOpen = { transform: "translateX(0px)", opacity: 1 };
+	const railClosed = reduce
+		? { transform: "translateX(0px)", opacity: 0 }
+		: {
+				transform: isRtl ? "translateX(-6px)" : "translateX(6px)",
+				opacity: 0,
+			};
 
 	return (
-		<motion.aside
+		<aside
 			aria-label="Inspector"
 			data-slot="workspace-inspector"
 			inert={!open || undefined}
 			aria-hidden={!open || undefined}
-			initial={false}
-			animate={{
-				width: open ? INSPECTOR_WIDTH_PX : 0,
-				opacity: open ? 1 : 0,
-			}}
-			transition={railTransition}
-			className="hidden h-full shrink-0 overflow-hidden border-s border-hairline bg-[var(--sidebar)] min-[75rem]:flex"
+			className={`hidden h-full shrink-0 overflow-hidden bg-[var(--sidebar)] min-[75rem]:flex ${
+				open ? "w-[360px] border-s border-hairline" : "w-0 border-s-0"
+			}`}
 		>
-			<div className="flex h-full w-[360px] shrink-0 flex-col">
+			<motion.div
+				initial={false}
+				animate={open ? railOpen : railClosed}
+				transition={railTransition}
+				className="flex h-full w-[360px] shrink-0 flex-col"
+			>
 				<InspectorHeader
 					tab={tab}
 					notebookCount={notebookCount}
@@ -560,7 +582,7 @@ export function WorkspaceInspector({
 				) : (
 					<InspectorInfoTab />
 				)}
-			</div>
-		</motion.aside>
+			</motion.div>
+		</aside>
 	);
 }

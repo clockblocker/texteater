@@ -157,9 +157,10 @@ export function fusedRuns(
 }
 
 /**
- * A running resolution and a dead word show only that. Otherwise selection
- * outranks preview, and a selected or previewed group wears one look
- * whichever member was clicked or hovered.
+ * Reports a Segment's display state (`data-state` and `tone`). A running
+ * resolution reports `"resolving"` and a dead word reports `"failed"`, while
+ * `segmentInteraction` keeps `"selected"` orthogonal to `"resolving"` so a
+ * clicked word holds its steady underline from click through active resolution.
  */
 export function displayStateForSegment(
 	segment: SentenceSegmentView,
@@ -210,15 +211,15 @@ export function segmentTone(
 export function segmentInteraction(
 	state: SegmentDisplayState | undefined,
 	pressed = false,
+	selected = false,
 ): ReaderSegmentInteraction {
-	if (state === "selected") return "selected";
-	if (pressed && state !== "failed" && state !== "failed-preview") {
-		return "pressed";
-	}
+	if (state === "failed") return "idle";
+	if (state === "failed-preview") return "previewed";
+	if (state === "selected" || selected) return "selected";
+	if (pressed) return "pressed";
 	switch (state) {
 		case "unknown-preview":
 		case "unresolved-preview":
-		case "failed-preview":
 		case "known-preview":
 			return "previewed";
 		default:

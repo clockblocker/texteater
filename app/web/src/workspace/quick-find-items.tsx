@@ -7,7 +7,9 @@ import {
 	CheckIcon,
 	FileTextIcon,
 	GlobeIcon,
+	Grid2x2Icon,
 	HashIcon,
+	LayersIcon,
 	PanelLeftIcon,
 	PanelRightIcon,
 	PlayIcon,
@@ -24,7 +26,7 @@ import {
 import { centerInScroller } from "@/views/scroll-prose-list";
 import type { api } from "../../convex/_generated/api";
 import { formatTimeRangeMs } from "../../shared/youtube";
-import { LIBRARY, SETTINGS } from "./application-menu";
+import { LENSES, LIBRARY, SETTINGS } from "./application-menu";
 import type { PaneChapterMenu } from "./compass/pane-header-meta";
 import { THEME_PRESET_META } from "./reader-typography-popover";
 import type { ActiveScrollInspectorMeta } from "./workspace-shell-atoms";
@@ -425,6 +427,19 @@ export function buildCommandItems({
 			run: () => onSelectMenuItem(LIBRARY),
 		},
 		{
+			id: "cmd:lenses",
+			label: "Lenses",
+			keywords:
+				"lenses wordlists wortlisten grammar tables connectors particles valency",
+			icon: (
+				<LayersIcon
+					className="size-4 shrink-0 stroke-[1.75] text-ink-muted"
+					aria-hidden="true"
+				/>
+			),
+			run: () => onSelectMenuItem(LENSES),
+		},
+		{
 			id: "cmd:settings",
 			label: "Settings",
 			keywords: "settings preferences appearance audio account",
@@ -478,6 +493,134 @@ export function buildCommandItems({
 			) : undefined,
 			onSelect: () => {
 				spec.run();
+				onClose();
+			},
+		});
+	}
+	return items;
+}
+
+export function buildLensItems({
+	normalized,
+	onOpenCover,
+	onClose,
+}: {
+	readonly normalized: string;
+	readonly onOpenCover?: (subject: WorkspaceSubject) => void;
+	readonly onClose: () => void;
+}): QuickFindItem[] {
+	if (!onOpenCover) return [];
+	const specs: readonly {
+		readonly id: string;
+		readonly label: string;
+		readonly subtitle: string;
+		readonly keywords: string;
+		readonly subject: WorkspaceSubject;
+	}[] = [
+		{
+			id: "lens:de:konnektoren",
+			label: "Konnektoren",
+			subtitle: "Connectors by relation & clause order",
+			keywords:
+				"konnektoren connectors conjunctions weil obwohl deshalb trotzdem wortliste",
+			subject: workspaceSubjectFor({
+				kind: "Lens",
+				lensKind: "faceted",
+				language: "de",
+				lensId: "konnektoren",
+			}),
+		},
+		{
+			id: "lens:de:modalpartikeln",
+			label: "Modalpartikeln",
+			subtitle: "Modal particles by clause type & attitude",
+			keywords:
+				"modalpartikeln particles doch mal eben halt ja wohl bloß wortliste",
+			subject: workspaceSubjectFor({
+				kind: "Lens",
+				lensKind: "faceted",
+				language: "de",
+				lensId: "modalpartikeln",
+			}),
+		},
+		{
+			id: "lens:de:pronominaladverbien",
+			label: "da- / hier- / wo- Matrix",
+			subtitle: "Pronominal adverbs × prepositions",
+			keywords:
+				"da wo hier pronominaladverbien matrix darauf worauf damit womit",
+			subject: workspaceSubjectFor({
+				kind: "Lens",
+				lensKind: "matrix",
+				language: "de",
+				lensId: "pronominaladverbien",
+			}),
+		},
+		{
+			id: "lens:de:posture-motion",
+			label: "stellen · stehen · legen · liegen · sitzen",
+			subtitle: "Posture & placement prefix matrix",
+			keywords:
+				"stellen stehen legen liegen sitzen verb prefix matrix trennbar",
+			subject: workspaceSubjectFor({
+				kind: "Lens",
+				lensKind: "matrix",
+				language: "de",
+				lensId: "de-posture-motion",
+			}),
+		},
+		{
+			id: "lens:de:adpositions",
+			label: "Präpositionen & Kasus",
+			subtitle: "Adpositions by governed case",
+			keywords:
+				"präpositionen prepositions kasus akkusativ dativ genitiv wechselpräpositionen",
+			subject: workspaceSubjectFor({
+				kind: "Lens",
+				lensKind: "faceted",
+				language: "de",
+				lensId: "adpositions",
+			}),
+		},
+		{
+			id: "lens:de:government",
+			label: "Valency & Government (Rektio)",
+			subtitle: "Verbs & adjectives by governed preposition + case",
+			keywords:
+				"valency rektio government preposition case auf dativ akkusativ",
+			subject: workspaceSubjectFor({
+				kind: "Lens",
+				lensKind: "faceted",
+				language: "de",
+				lensId: "government",
+			}),
+		},
+	];
+
+	const items: QuickFindItem[] = [];
+	for (const spec of specs) {
+		if (
+			normalized.length === 0 ||
+			!matchesQuery(normalized, [
+				spec.label,
+				spec.subtitle,
+				spec.keywords,
+			])
+		) {
+			continue;
+		}
+		items.push({
+			id: spec.id,
+			label: spec.label,
+			subtitle: spec.subtitle,
+			icon: (
+				<Grid2x2Icon
+					className="size-3.5 shrink-0 stroke-[1.7] text-ink-muted"
+					aria-hidden="true"
+				/>
+			),
+			onSelect: () => {
+				onOpenCover(spec.subject);
 				onClose();
 			},
 		});

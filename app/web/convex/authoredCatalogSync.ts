@@ -21,6 +21,7 @@ type SyncAuthoredCatalogResult = {
 	readonly contentHash: string;
 	readonly counts: {
 		readonly readings: number;
+		readonly morphemes: number;
 		readonly fusions: number;
 		readonly shorthands: number;
 		readonly components: number;
@@ -44,6 +45,7 @@ export const syncAuthoredCatalog = internalAction({
 		contentHash: v.string(),
 		counts: v.object({
 			readings: v.number(),
+			morphemes: v.number(),
 			fusions: v.number(),
 			shorthands: v.number(),
 			components: v.number(),
@@ -56,6 +58,7 @@ export const syncAuthoredCatalog = internalAction({
 		const snapshot = buildAuthoredCatalogSnapshot();
 		const counts = {
 			readings: snapshot.readings.length,
+			morphemes: snapshot.morphemes.length,
 			fusions: snapshot.fusions.length,
 			shorthands: snapshot.shorthands.length,
 			components: snapshot.components.length,
@@ -98,12 +101,40 @@ export const syncAuthoredCatalog = internalAction({
 						readingJson: JSON.stringify(row.reading),
 						lemmaJson: JSON.stringify(row.lemma),
 						knowledgeJson: JSON.stringify(row.knowledge),
+						...(row.functionalFacets !== undefined
+							? {
+									functionalFacetsJson: JSON.stringify(
+										row.functionalFacets,
+									),
+								}
+							: {}),
 						...(row.usageTip
 							? { usageTipJson: JSON.stringify(row.usageTip) }
 							: {}),
 						...(row.seeGuideId
 							? { seeGuideId: row.seeGuideId }
 							: {}),
+					})),
+				},
+			);
+		}
+		for (const batch of chunks(snapshot.morphemes, INSERT_BATCH_SIZE)) {
+			await ctx.runMutation(
+				internal.authoredCatalogMutations.insertMorphemesBatch,
+				{
+					rows: batch.map((row) => ({
+						morphemeKey: row.morphemeKey,
+						language: row.language,
+						canonicalForm: row.canonicalForm,
+						kind: row.kind,
+						...(row.separability
+							? { separability: row.separability }
+							: {}),
+						glossEn: row.glossEn,
+						glossRu: row.glossRu,
+						coreFunctionEn: row.coreFunctionEn,
+						coreFunctionRu: row.coreFunctionRu,
+						examples: [...row.examples],
 					})),
 				},
 			);

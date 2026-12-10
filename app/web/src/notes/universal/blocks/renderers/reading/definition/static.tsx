@@ -4,6 +4,7 @@ import { ReaderSentence } from "@/views/reader-sentence";
 import { isScrollLanguage } from "../../../../../../../shared/supported-target-language";
 import { dirOf } from "../../../../../../../shared/text-direction";
 import type { DefinitionCapabilities } from "../../../../note/capabilities";
+import { isPrimaryMeaningPending } from "../../../../note/primary-knowledge";
 import type { ReadingDefaultRenderer } from "../../../renderer";
 
 type DefinitionText =
@@ -20,16 +21,14 @@ export const renderReadingDefinition = (({
 	noteData,
 	PresentationCapabilities,
 }) => {
-	const { knowledgeSettings, definition } = PresentationCapabilities;
+	const { knowledgeSettings, definition, arrival } = PresentationCapabilities;
 	if (!knowledgeSettings.definition) return null;
 	const language = noteData.reading.lemma.language;
 	const text = noteData.knowledge.definition;
 	const definitionText: DefinitionText | undefined = noteData.definitionText;
-	const generating =
-		text === undefined && noteData.knowledgeState.activity === "Loading";
-	if (text === undefined && !generating) return null;
+	const pendingMeaning = isPrimaryMeaningPending(noteData, knowledgeSettings);
 
-	if (generating) {
+	if (pendingMeaning) {
 		return (
 			<NoteSection
 				label=""
@@ -37,64 +36,44 @@ export const renderReadingDefinition = (({
 				data-block-kind="definition"
 				aria-busy="true"
 			>
-				<NoteLinesSkeleton
-					className="max-w-[36rem]"
-					widths={["w-full", "w-11/12", "w-1/2"]}
-				/>
-			</NoteSection>
-		);
-	}
-
-	if (definitionText?.state === "Failed") {
-		return (
-			<NoteSection
-				label=""
-				aria-label="Definition"
-				data-block-kind="definition"
-			>
-				<div
-					className="rounded-lg border border-destructive/40 px-2 py-1"
-					role="alert"
-				>
-					<NoteProse
-						as="div"
-						lang={language}
-						dir={dirOf(language)}
-						className="text-[length:var(--note-definition-size,0.9rem)] text-ink-soft"
-					>
-						{text}
-					</NoteProse>
-					<p className="mt-1 text-sm text-destructive">
-						{definitionText.failureMessage ??
-							"This definition could not be segmented."}
-					</p>
+				<div key="pending">
+					<NoteLinesSkeleton
+						className="max-w-[36rem]"
+						widths={["w-full", "w-11/12", "w-1/2"]}
+					/>
 				</div>
 			</NoteSection>
 		);
 	}
 
-	if (definitionText?.state === "Ready" && definition) {
-		return (
-			<NoteSection
-				label=""
-				aria-label="Definition"
-				data-block-kind="definition"
-			>
-				<DefinitionSentence
-					sentence={definitionText.sentence}
-					language={language}
-					capabilities={definition}
-				/>
-			</NoteSection>
-		);
-	}
+	if (text === undefined) return null;
 
-	return (
-		<NoteSection
-			label=""
-			aria-label="Definition"
-			data-block-kind="definition"
-		>
+	const content =
+		definitionText?.state === "Failed" ? (
+			<div
+				className="rounded-lg border border-destructive/40 px-2 py-1"
+				role="alert"
+			>
+				<NoteProse
+					as="div"
+					lang={language}
+					dir={dirOf(language)}
+					className="text-[length:var(--note-definition-size,0.9rem)] text-ink-soft"
+				>
+					{text}
+				</NoteProse>
+				<p className="mt-1 text-sm text-destructive">
+					{definitionText.failureMessage ??
+						"This definition could not be segmented."}
+				</p>
+			</div>
+		) : definitionText?.state === "Ready" && definition ? (
+			<DefinitionSentence
+				sentence={definitionText.sentence}
+				language={language}
+				capabilities={definition}
+			/>
+		) : (
 			<NoteProse
 				as="div"
 				lang={language}
@@ -103,6 +82,20 @@ export const renderReadingDefinition = (({
 			>
 				{text}
 			</NoteProse>
+		);
+
+	return (
+		<NoteSection
+			label=""
+			aria-label="Definition"
+			data-block-kind="definition"
+		>
+			<div
+				key="ready"
+				className={arrival?.meaning ? "note-arrival" : undefined}
+			>
+				{content}
+			</div>
 		</NoteSection>
 	);
 }) satisfies ReadingDefaultRenderer;
@@ -137,6 +130,7 @@ function DefinitionSentence({
 							clicked.sentenceId,
 							index,
 							anchor,
+							{ sentence: clicked, language },
 						)
 					}
 				/>

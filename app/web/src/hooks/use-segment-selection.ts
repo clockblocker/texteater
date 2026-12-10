@@ -17,14 +17,26 @@ import {
 } from "@/lib/command-scheduler";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { prefetchCardNotes } from "@/views/card-note-prefetch";
+import {
+	type SentenceSegmentView,
+	segmentGroups,
+} from "@/views/reader-sentence-segments";
 import { segmentSelectionDeckCards } from "@/views/resolution-deck";
 import {
 	useDealtSelection,
 	useWorkspaceInteraction,
 	type WorkspaceCardTarget,
 } from "@/workspace/workspace-controller";
+import type {
+	ResolvingReadingSeed,
+	ResolvingSeedSegment,
+} from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
+import {
+	isSupportedTargetLanguage,
+	SCROLL_TARGET_LANGUAGE,
+} from "../../shared/supported-target-language";
 
 export function segmentKey(sentenceId: string, segmentIndex: number): string {
 	return `${sentenceId}:${segmentIndex}`;
@@ -42,11 +54,62 @@ type SegmentSelectionResult = FunctionReturnType<
 
 const segmentSelectionScheduler = createCommandScheduler();
 
+type SegmentSelectionSeedSentence = {
+	readonly language?: string;
+	readonly segments: readonly SentenceSegmentView[];
+};
+
+export type SegmentSelectionSeedContext = {
+	readonly sentence: SegmentSelectionSeedSentence;
+	readonly scrollId?: string;
+	readonly scrollTitle?: string;
+	readonly language?: string;
+};
+
+/**
+ * Captures the clicked word/unit group and sentence segments already present
+ * on the client so Frame 0 of a resolving Reading Card renders the real words
+ * and SourceQuote before `getResolutionNote` round-trips.
+ */
+export function resolvingReadingSeedFromSentence(
+	context: SegmentSelectionSeedContext,
+	clickedSegmentIndex: number,
+): ResolvingReadingSeed | undefined {
+	const { segments } = context.sentence;
+	if (segments.length === 0 || !segments[clickedSegmentIndex]) {
+		return undefined;
+	}
+	const groups = segmentGroups(segments);
+	const memberSegmentIndices = [
+		...(groups.get(clickedSegmentIndex) ?? [clickedSegmentIndex]),
+	];
+	const seedSegments: ResolvingSeedSegment[] = segments.map((segment) => ({
+		kind: segment.kind,
+		text: segment.text,
+		...(segment.fusionGroup !== undefined
+			? { fusionGroup: segment.fusionGroup }
+			: {}),
+	}));
+	const rawLanguage = context.sentence.language ?? context.language;
+	const language = isSupportedTargetLanguage(rawLanguage)
+		? rawLanguage
+		: SCROLL_TARGET_LANGUAGE;
+	return {
+		segments: seedSegments,
+		memberSegmentIndices,
+		clickedSegmentIndex,
+		language,
+		...(context.scrollId ? { scrollId: context.scrollId } : {}),
+		...(context.scrollTitle ? { scrollTitle: context.scrollTitle } : {}),
+	};
+}
+
 interface SegmentSelectionRequest<Anchor = HTMLElement> {
 	readonly visitorId: string;
 	readonly sentenceId: Id<"sentences">;
 	readonly clickedSegmentIndex: number;
 	readonly anchorElement: Anchor;
+	readonly seedContext?: SegmentSelectionSeedContext;
 }
 
 interface SegmentSelectionDependencies<Anchor = HTMLElement> {
@@ -130,12 +193,19 @@ export function scheduleSegmentSelection<Anchor = HTMLElement>(
 						console.warn("Selection timing could not be recorded."),
 					);
 			}
+			const initialSeed = request.seedContext
+				? resolvingReadingSeedFromSentence(
+						request.seedContext,
+						request.clickedSegmentIndex,
+					)
+				: undefined;
 			// A repeat click joins the Visitor's running session, so a
 			// Resolving deck follows the returned requestId, not this one.
 			const cards = segmentSelectionDeckCards(
 				requestId,
 				result,
 				request.clickedSegmentIndex,
+				initialSeed,
 			);
 			if (result.kind === "Available") {
 				yield* tryCommandPromise(() => deps.prefetchNotes(cards)).pipe(
@@ -193,6 +263,7 @@ export function useSegmentSelection(visitorId: string) {
 		sentenceId: Id<"sentences">,
 		clickedSegmentIndex: number,
 		anchorElement: HTMLElement,
+		seedContext?: SegmentSelectionSeedContext,
 	): Promise<void> {
 		const runId = ++activeRunIdRef.current;
 		const selection = segmentKey(sentenceId, clickedSegmentIndex);
@@ -207,6 +278,7 @@ export function useSegmentSelection(visitorId: string) {
 					sentenceId,
 					clickedSegmentIndex,
 					anchorElement,
+					...(seedContext ? { seedContext } : {}),
 				},
 				{
 					selectSegment,

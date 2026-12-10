@@ -1,105 +1,45 @@
 @import "lego/styles.css";
 
-/* Under reduce, CSS transitions and animations end at once. Transitions get
-   a duration of 0s, never a tiny one: every element has transition-property
-   `all` by default, so a 0.01ms duration would turn each style write a script
-   makes (Motion) into a transition, and the browser would
-   paint its old value for a frame. Nothing here listens for transitionend. */
-@media (prefers-reduced-motion: reduce) {
-	:root:not([data-motion-preference="ignore"]) *,
-	:root:not([data-motion-preference="ignore"]) *::before,
-	:root:not([data-motion-preference="ignore"]) *::after {
-		animation-delay: 0s;
-		animation-duration: 0.01ms;
-		animation-iteration-count: 1;
-		scroll-behavior: auto;
-		transition-delay: 0s;
-		transition-duration: 0s;
-	}
-
-	/* Lego's local reduced-motion guards predate the app-level preference.
-	   Restore their ordinary motion when tf-demo explicitly ignores the system. */
-	:root[data-motion-preference="ignore"] .bone-sheen,
-	:root[data-motion-preference="ignore"] .word-sheen {
-		animation: var(--animate-bone);
-	}
-
-	:root[data-motion-preference="ignore"] [data-slot="reader-segment"],
-	:root[data-motion-preference="ignore"] [data-slot="quote"],
-	:root[data-motion-preference="ignore"] [data-slot="quote-surface"] {
-		transition-duration: 150ms;
-		transition-property:
-			color, background-color, border-color, outline-color,
-			text-decoration-color, fill, stroke, transform;
-	}
-
-	:root[data-motion-preference="ignore"] [data-slot="quote"]::before {
-		transition: background-color 150ms ease-out;
-	}
-
-	:root[data-motion-preference="ignore"] [data-slot="transcript-cue-prose"] {
-		transition:
-			background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
-			box-shadow 150ms cubic-bezier(0.23, 1, 0.32, 1),
-			transform 150ms cubic-bezier(0.23, 1, 0.32, 1),
-			opacity 150ms cubic-bezier(0.23, 1, 0.32, 1);
-	}
-
-	:root[data-motion-preference="ignore"]
-		[data-slot="sentence-seek-button"]
-		[data-seek-layer] {
-		transition:
-			opacity 150ms cubic-bezier(0.23, 1, 0.32, 1),
-			color 150ms cubic-bezier(0.23, 1, 0.32, 1),
-			background-color 150ms cubic-bezier(0.23, 1, 0.32, 1),
-			transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
-	}
-
-	:root[data-motion-preference="ignore"]
-		[data-slot="note-section"][data-visibility="sheet"],
-	:root[data-motion-preference="ignore"] [data-slot="note-morph-reveal"] {
-		transition: grid-template-rows 220ms cubic-bezier(0.23, 1, 0.32, 1);
-	}
-
-	@supports (height: calc-size(auto, size)) {
-		:root[data-motion-preference="ignore"]
-			[data-slot="note-section"][data-visibility="sheet"],
-		:root[data-motion-preference="ignore"] [data-slot="note-morph-reveal"] {
-			transition: none;
+/* Scope Tailwind's motion-reduce / motion-safe variants to respect the
+   app-level "Always play animations" setting (`data-motion-preference="ignore"`). */
+@custom-variant motion-reduce {
+	@media (prefers-reduced-motion: reduce) {
+		&:where(:root:not([data-motion-preference="ignore"]) *) {
+			@slot;
 		}
-	}
-
-	:root[data-motion-preference="ignore"]
-		[data-title-bar][data-title-fold-transition]
-		[data-slot="note-title-row"] {
-		transition:
-			font-size 200ms cubic-bezier(0.23, 1, 0.32, 1),
-			line-height 200ms cubic-bezier(0.23, 1, 0.32, 1);
-	}
-
-	:root[data-motion-preference="ignore"]
-		[data-title-bar][data-title-fold-transition]
-		[data-slot="note-title"] {
-		transition:
-			font-weight 200ms cubic-bezier(0.23, 1, 0.32, 1),
-			letter-spacing 200ms cubic-bezier(0.23, 1, 0.32, 1);
 	}
 }
 
-/* A word that arrives into a Note that was already showing its bone for it. */
-@keyframes note-arrive {
+@custom-variant motion-safe {
+	@media (prefers-reduced-motion: no-preference) {
+		@slot;
+	}
+	&:where(:root[data-motion-preference="ignore"] *) {
+		@slot;
+	}
+}
+
+/* Calm opacity-only fade substituted for spatial keyframes under reduced motion. */
+@keyframes tf-fade-in {
 	from {
 		opacity: 0;
-		transform: translateY(0.12em);
 	}
 	to {
 		opacity: 1;
-		transform: none;
+	}
+}
+
+/* Calm opacity-only arrival when a Reading beat or secondary block lands. */
+@keyframes note-arrive {
+	from {
+		opacity: 0;
+	}
+	to {
+		opacity: 1;
 	}
 }
 .note-arrival {
-	display: inline-block;
-	animation: note-arrive 180ms ease-out both;
+	animation: note-arrive 160ms var(--ease-out) both;
 }
 
 /* Staggered, restrained arrival for editorial context beats (subject -> body -> aside). */
@@ -114,7 +54,7 @@
 	}
 }
 .context-beat {
-	animation: context-settle 170ms cubic-bezier(0.23, 1, 0.32, 1) both;
+	animation: context-settle 170ms var(--ease-out) both;
 }
 .context-beat-2 {
 	animation-delay: 35ms;
@@ -123,9 +63,44 @@
 	animation-delay: 70ms;
 }
 
+/* Caret-origin entrance for range-anchored selection popovers once measured
+   (`data-placed="true"` avoids skewing initial `getBoundingClientRect()`). */
+@keyframes tf-popover-in {
+	from {
+		opacity: 0;
+		transform: translateY(var(--popover-enter-y, -4px)) scale(0.96);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+.tf-popover-enter[data-placed="true"] {
+	--popover-enter-y: -4px;
+	animation: tf-popover-in 150ms var(--ease-out) both;
+}
+.tf-popover-enter[data-placed="true"][data-placement="above"] {
+	--popover-enter-y: 4px;
+}
+
+/* Crisp checkmark scale-in confirmation ("Mark as done" -> "Done"). */
+@keyframes tf-check-confirm {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+.tf-check-confirm {
+	animation: tf-check-confirm 180ms var(--ease-out) both;
+}
+
 /* The pronoun explainer's pen: thin green hand-drawn strokes over the page
-   (src/views/pen-marks.tsx). They stand drawn at once; where motion is
-   allowed they draw in, loop first, then arrow, then its head. */
+   (src/views/pen-marks.tsx). They stand drawn at once under reduced motion;
+   where motion is allowed they draw in over 280ms total. */
 @theme {
 	--color-pen: oklch(0.55 0.14 152);
 }
@@ -147,30 +122,17 @@
 	}
 }
 
-@media (prefers-reduced-motion: no-preference) {
-	.pen-stroke {
-		stroke-dasharray: 1;
-		animation: pen-draw 300ms ease-out both;
-	}
-	.pen-stroke-arrow {
-		animation-delay: 180ms;
-	}
-	.pen-stroke-head {
-		animation-delay: 440ms;
-		animation-duration: 120ms;
-	}
-}
-
-:root[data-motion-preference="ignore"] .pen-stroke {
+.pen-stroke {
 	stroke-dasharray: 1;
-	animation: pen-draw 300ms ease-out both;
+	animation: pen-draw 200ms var(--ease-out) both;
 }
-:root[data-motion-preference="ignore"] .pen-stroke-arrow {
-	animation-delay: 180ms;
+.pen-stroke-arrow {
+	animation-delay: 80ms;
+	animation-duration: 160ms;
 }
-:root[data-motion-preference="ignore"] .pen-stroke-head {
-	animation-delay: 440ms;
-	animation-duration: 120ms;
+.pen-stroke-head {
+	animation-delay: 200ms;
+	animation-duration: 80ms;
 }
 
 /* Logical safe-area insets for notch, Dynamic Island, home indicator, and
@@ -223,7 +185,6 @@
 		var(--primary) 28%,
 		var(--paper)
 	);
-	--cue-hover-bg: color-mix(in oklab, var(--ink) 3.5%, transparent);
 	--cue-charge-bg: color-mix(in oklab, var(--ink) 5.5%, transparent);
 	--cue-seek-hover-bg: color-mix(in oklab, var(--ink) 7.5%, transparent);
 	--cue-seek-active-hover-bg: color-mix(
@@ -253,7 +214,7 @@
    so visual focus shifts smoothly from the word to the sentence band. */
 [data-slot="transcript-cue"][data-lift-charging] [data-slot="reader-segment"] {
 	text-decoration: none;
-	transform: none;
+	scale: none;
 }
 
 /* Fade the subtle vertical tick inside the sentence action capsule whenever an
@@ -287,7 +248,7 @@
 	height: 1px;
 	background-color: var(--hairline);
 	pointer-events: none;
-	transition: opacity 150ms ease-out;
+	transition: opacity 150ms var(--ease-out);
 }
 
 [data-slot="codex-list"]
@@ -329,37 +290,16 @@
 
 .tf-eq-bar-1 {
 	transform: scaleY(0.55);
+	animation: tf-eq-bar 780ms cubic-bezier(0.4, 0, 0.2, 1) -120ms infinite;
 }
 
 .tf-eq-bar-2 {
 	transform: scaleY(1);
+	animation: tf-eq-bar 620ms cubic-bezier(0.4, 0, 0.2, 1) -380ms infinite;
 }
 
 .tf-eq-bar-3 {
 	transform: scaleY(0.72);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-	.tf-eq-bar-1 {
-		animation: tf-eq-bar 780ms cubic-bezier(0.4, 0, 0.2, 1) -120ms infinite;
-	}
-	.tf-eq-bar-2 {
-		animation: tf-eq-bar 620ms cubic-bezier(0.4, 0, 0.2, 1) -380ms infinite;
-	}
-	.tf-eq-bar-3 {
-		animation: tf-eq-bar 910ms cubic-bezier(0.4, 0, 0.2, 1) -240ms infinite;
-	}
-}
-
-:root[data-motion-preference="ignore"] .tf-eq-bar-1 {
-	animation: tf-eq-bar 780ms cubic-bezier(0.4, 0, 0.2, 1) -120ms infinite;
-}
-
-:root[data-motion-preference="ignore"] .tf-eq-bar-2 {
-	animation: tf-eq-bar 620ms cubic-bezier(0.4, 0, 0.2, 1) -380ms infinite;
-}
-
-:root[data-motion-preference="ignore"] .tf-eq-bar-3 {
 	animation: tf-eq-bar 910ms cubic-bezier(0.4, 0, 0.2, 1) -240ms infinite;
 }
 
@@ -372,45 +312,66 @@
 	text-underline-offset: 0.22em;
 }
 
-/* Exposed-Tail Clip Guard: while a multi-Card Deck fades on enter, quiet
-   retract, or throw, clip occluded tail bodies to the exposed 3rem Heading
-   strip + 14px corner-radius backing so rear Cards never bleed through the
-   Card in front (preserves ADR 0006 single-element continuity). */
-[data-presentation="tail-above"][data-tail-fade] {
-	clip-path: inset(0 0 calc(100% - 3rem - var(--radius-xl)) 0);
-}
-
-[data-presentation="tail-below"][data-tail-fade] {
-	clip-path: inset(calc(100% - 3rem - var(--radius-xl)) 0 0 0);
-}
-
-:is(
-		[data-presentation="tail-above"],
-		[data-presentation="tail-below"]
-	)[data-tail-fade]
-	[data-scroller] {
-	visibility: hidden;
-}
-
-/* Quiet delayed pending breath on clicked words ONLY if selection lookup takes
-   longer than 150ms, keeping warm cached clicks 100% flash-free. */
-@keyframes tf-word-pending {
-	0%,
-	100% {
-		opacity: 1;
+/* Scoped reduced-motion policy: unless the reader explicitly chose
+   "Always play animations" (`data-motion-preference="ignore"`), drop smooth
+   scrolling, infinite loops, and spatial translate/scale motion while keeping
+   calm opacity and color transitions intact. */
+@media (prefers-reduced-motion: reduce) {
+	:root:not([data-motion-preference="ignore"]),
+	:root:not([data-motion-preference="ignore"]) [data-scroller] {
+		scroll-behavior: auto;
 	}
-	50% {
-		opacity: 0.62;
-	}
-}
 
-@media (prefers-reduced-motion: no-preference) {
-	[data-slot="reader-segment"][data-pending="true"] {
-		animation: tf-word-pending 900ms ease-in-out 150ms infinite;
+	:root:not([data-motion-preference="ignore"])
+		:is(.bone-sheen, .word-resolving, .tf-eq-bar) {
+		animation: none;
 	}
-}
 
-:root[data-motion-preference="ignore"]
-	[data-slot="reader-segment"][data-pending="true"] {
-	animation: tf-word-pending 900ms ease-in-out 150ms infinite;
+	:root:not([data-motion-preference="ignore"]) .pen-stroke {
+		animation: none;
+		stroke-dasharray: none;
+	}
+
+	:root:not([data-motion-preference="ignore"])
+		:is(
+			.note-arrival,
+			.context-beat,
+			.tf-popover-enter[data-placed="true"],
+			.tf-check-confirm
+		) {
+		animation-name: tf-fade-in;
+		animation-duration: 100ms;
+		animation-delay: 0s;
+	}
+
+	:root:not([data-motion-preference="ignore"])
+		:is(
+			button,
+			a,
+			label,
+			[role="button"],
+			[role="menuitem"],
+			[role="tab"]
+		):active,
+	:root:not([data-motion-preference="ignore"])
+		:is(
+			button,
+			a,
+			label,
+			[role="button"],
+			[role="menuitem"],
+			[role="tab"]
+		):active
+		> span {
+		scale: none;
+	}
+
+	:root:not([data-motion-preference="ignore"])
+		:is(
+			[data-slot="transcript-cue-prose"],
+			[data-slot="sentence-seek-button"] [data-seek-layer]
+		) {
+		scale: none;
+		translate: none;
+	}
 }

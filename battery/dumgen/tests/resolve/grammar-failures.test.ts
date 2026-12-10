@@ -175,7 +175,7 @@ testEffect(
 				operations.resolve
 					.grammar({
 						language: "de",
-						sentence: sentenceOf("Aber es regnet."),
+						sentence: sentenceOf("Respektive es regnet."),
 						unit: unitOf([0], "Lexeme/CCONJ"),
 						neighbours: {},
 						lemmaCandidates: [],

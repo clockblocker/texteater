@@ -24,6 +24,7 @@ import {
 	buildCommandItems,
 	buildContentsItems,
 	buildGrammarItems,
+	buildLensItems,
 	buildLibraryItems,
 	buildNotebookItems,
 	buildThemeItems,
@@ -92,10 +93,10 @@ function QuickFindSearchHeader({
 						type="button"
 						aria-pressed={effectiveScope === "global"}
 						onClick={() => onScopeChange("global")}
-						className={`h-6 cursor-pointer touch-manipulation rounded-[6px] px-2 text-xs select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
+						className={`h-6 cursor-pointer touch-manipulation rounded-[6px] px-2 text-xs transition-[background-color,color,box-shadow,scale] duration-150 ease-out select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 							effectiveScope === "global"
 								? "bg-popover font-medium text-ink shadow-xs ring-1 ring-hairline"
-								: "text-ink-muted hover:text-ink"
+								: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 						}`}
 					>
 						All
@@ -104,10 +105,10 @@ function QuickFindSearchHeader({
 						type="button"
 						aria-pressed={effectiveScope === "scroll"}
 						onClick={() => onScopeChange("scroll")}
-						className={`h-6 cursor-pointer touch-manipulation rounded-[6px] px-2 text-xs select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
+						className={`h-6 cursor-pointer touch-manipulation rounded-[6px] px-2 text-xs transition-[background-color,color,box-shadow,scale] duration-150 ease-out select-none active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 							effectiveScope === "scroll"
 								? "bg-popover font-medium text-ink shadow-xs ring-1 ring-hairline"
-								: "text-ink-muted hover:text-ink"
+								: "text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 						}`}
 					>
 						In this text
@@ -278,12 +279,14 @@ function QuickFindPanel({
 	onClose,
 	onSelectMenuItem,
 	onNavigate,
+	onOpenCover,
 }: {
 	readonly mode: ActiveQuickFindScope;
 	readonly onModeChange: (next: ActiveQuickFindScope) => void;
 	readonly onClose: () => void;
 	readonly onSelectMenuItem: (item: string) => void;
 	readonly onNavigate: (subject: WorkspaceSubject) => void;
+	readonly onOpenCover?: (subject: WorkspaceSubject) => void;
 }) {
 	const idPrefix = useId();
 	const visitorId = useAnonymousVisitorId();
@@ -385,6 +388,15 @@ function QuickFindPanel({
 					normalized,
 					limit: grammarLimit,
 					onNavigate,
+					onClose,
+				}),
+			},
+			{
+				id: "lenses",
+				label: "Lenses",
+				items: buildLensItems({
+					normalized,
+					onOpenCover,
 					onClose,
 				}),
 			},
@@ -504,9 +516,11 @@ function QuickFindPanel({
 export function QuickFindDialog({
 	onSelectMenuItem,
 	onNavigate,
+	onOpenCover,
 }: {
 	readonly onSelectMenuItem: (item: string) => void;
 	readonly onNavigate: (subject: WorkspaceSubject) => void;
+	readonly onOpenCover?: (subject: WorkspaceSubject) => void;
 }) {
 	const [mode, setMode] = useAtom(quickFindOpenAtom);
 	const isOpen = mode !== "closed";
@@ -522,8 +536,9 @@ export function QuickFindDialog({
 	return (
 		<Dialog open={isOpen} onOpenChange={handleOpenChange}>
 			<DialogContent
+				instant
 				showCloseButton={false}
-				className="top-[18%] translate-y-0 gap-0 overflow-hidden border border-hairline bg-popover p-0 shadow-[var(--shadow-popover)] ring-0 duration-0 data-open:animate-none data-closed:animate-none sm:max-w-[34rem]"
+				className="top-[18%] translate-y-0 gap-0 overflow-hidden border border-hairline bg-popover p-0 shadow-[var(--shadow-popover)] ring-0 sm:max-w-[34rem]"
 			>
 				<DialogHeader className="sr-only">
 					<DialogTitle>Quick find</DialogTitle>
@@ -538,6 +553,7 @@ export function QuickFindDialog({
 						onClose={close}
 						onSelectMenuItem={onSelectMenuItem}
 						onNavigate={onNavigate}
+						onOpenCover={onOpenCover}
 					/>
 				) : null}
 			</DialogContent>

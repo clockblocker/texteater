@@ -294,6 +294,7 @@ export function PresentationContent({
 									<>
 										<RestingControls
 											resting={layout.resting}
+											className="min-h-full"
 										>
 											{body}
 										</RestingControls>

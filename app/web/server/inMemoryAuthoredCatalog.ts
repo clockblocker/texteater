@@ -21,6 +21,23 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 	const byReadingKey = new Map(
 		snapshot.readings.map((row) => [row.readingKey, row] as const),
 	);
+	const morphemesByLanguage = new Map<
+		string,
+		(typeof snapshot.morphemes)[number][]
+	>();
+	const morphemeByLangForm = new Map<
+		string,
+		(typeof snapshot.morphemes)[number]
+	>();
+	for (const entry of snapshot.morphemes) {
+		const list = morphemesByLanguage.get(entry.language);
+		if (list) list.push(entry);
+		else morphemesByLanguage.set(entry.language, [entry]);
+		morphemeByLangForm.set(
+			`${entry.language}:${entry.canonicalForm.toLocaleLowerCase(entry.language)}`,
+			entry,
+		);
+	}
 	const fusionsByKey = new Map<string, (typeof snapshot.fusions)[number][]>();
 	for (const row of snapshot.fusions) {
 		const key = `${row.language}:${row.form}`;
@@ -81,6 +98,16 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 		},
 		async authoredReadingByKey(readingKey) {
 			return byReadingKey.get(readingKey) ?? null;
+		},
+		async morphemesForLanguage(language) {
+			return morphemesByLanguage.get(language) ?? [];
+		},
+		async morphemeByForm(language, canonicalForm) {
+			return (
+				morphemeByLangForm.get(
+					`${language}:${canonicalForm.toLocaleLowerCase(language)}`,
+				) ?? null
+			);
 		},
 		async selectAuthoredArticle(reading) {
 			const found = await this.authoredReading(reading);

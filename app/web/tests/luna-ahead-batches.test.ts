@@ -195,13 +195,13 @@ test("a click whose canonical request the completed batch answered asks Luna not
 	expect(fake.sent).toHaveLength(1);
 });
 
-// Aber0 _1 die2 _3 Geschichte4 _5 endet6 .7: code writes the
-// conjunction's headword, and with no stored or authored Reading of aber
+// Respektive0 _1 die2 _3 Geschichte4 _5 endet6 .7: code writes the
+// conjunction's headword, and with no stored or authored Reading of respektive
 // its click drafts the Emoji Description beside jev.
 const coded = (t: TestConvexDb) =>
 	submitText(
 		t,
-		[["Aber", " ", "die", " ", "Geschichte", " ", "endet", "."]],
+		[["Respektive", " ", "die", " ", "Geschichte", " ", "endet", "."]],
 		{
 			units: [
 				[
@@ -228,8 +228,8 @@ test("a unit whose headword code writes has its emoji draft asked ahead, and its
 	});
 	const draft = fake.sent[0]?.find(({ request }) => isEmojiDraft(request));
 	expect(draft?.request.input).toEqual({
-		markedSentence: "<TARGET>Aber</TARGET> die Geschichte endet.",
-		lemma: "aber",
+		markedSentence: "<TARGET>Respektive</TARGET> die Geschichte endet.",
+		lemma: "respektive",
 	});
 	expect(draft?.maxOutputTokens).toBe(128);
 	fake.end("completed", (request) =>

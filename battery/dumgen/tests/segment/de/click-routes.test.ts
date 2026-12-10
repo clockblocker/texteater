@@ -154,6 +154,6 @@ test("position-capitalized closed-class words still ask closed-class uses, inclu
 	const malQuestion = malVerb.judge.questionsOf("closed")?.cc_1;
 	expect(
 		malQuestion?.type === "choice" && Object.keys(malQuestion.criteria),
-	).toEqual(["modal", "adverb", "noun", "verb"]);
+	).toEqual(["modal", "once", "multiplicative", "noun", "verb"]);
 	expect(unitAt(malVerb.units, 0)?.route).toEqual(route("Lexeme", "VERB"));
 });

@@ -88,6 +88,12 @@ export type SubjectRenderer<S> = {
 	/** Whether `subject` is a reading text that exposes reading typography controls. */
 	readonly isReading?: (subject: S) => boolean;
 	/**
+	 * Expected final Card count (`>= cards.length`) for a newly dealt Deck.
+	 * Returning a higher count for in-flight resolving Decks locks the open
+	 * Card's height up front so late `ReconcileDeck` tails never shrink it.
+	 */
+	readonly expectedDeckCount?: (cards: readonly DealtCard<S>[]) => number;
+	/**
 	 * The content column a Subject lays out in as a Sheet, in rem, a rem of
 	 * air either side included: what a Pane it spawns opens to, and what
 	 * its Sheet's chrome sets its title on. A Card's is `CARD_WIDTH_REM`.

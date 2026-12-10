@@ -304,6 +304,21 @@ export const readingOwnedRows: Record<
 			locatorKey: `structure:${owner.readingKey}`,
 		}),
 	],
+	governmentEdges: async (ctx, owner) => [
+		await ctx.db.insert("governmentEdges", {
+			language: "de",
+			facetKey: "de:PrepCase:auf:Acc",
+			facetKind: "PrepositionCase",
+			prepositionForm: "auf",
+			governedCase: "Acc",
+			label: "auf + Acc",
+			ownerReadingKey: owner.readingKey,
+			ownerLemmaKey: `lemma:${owner.readingKey}`,
+			ownerCanonicalForm: "warten",
+			ownerKind: "VERB",
+			patternCount: 1,
+		}),
+	],
 	knowledgeChanges: async (ctx, owner) => [
 		await ctx.db.insert("knowledgeChanges", {
 			knowledgeChangeKey: `change:${owner.readingKey}`,

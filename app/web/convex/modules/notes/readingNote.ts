@@ -18,19 +18,18 @@ import {
 	structuralShadowAspectValidator,
 } from "../../model/coreValidators";
 import { findDefinitionText } from "../../model/definitionTexts";
-import {
-	parseStoredShadowDescriptor,
-	shadowIsCompatible,
-	structuralShadowLocatorKey,
-	warnMalformedStoredRow,
-} from "../../model/shadows";
 import { loadPersonalAnnotation } from "../../personalAnnotations";
 import {
 	projectSentenceViewBatch,
 	type SentenceViewRequest,
 	sentenceViewValidator,
 } from "../scroll/sentenceView";
-import { breakdownViewValidator, loadBreakdownView } from "./breakdown";
+import {
+	breakdownViewValidator,
+	formationsValidator,
+	loadBreakdownView,
+	loadFormations,
+} from "./breakdown";
 import {
 	loadReadingConceptChips,
 	projectedConceptChipValidator,
@@ -41,6 +40,8 @@ import {
 } from "./guideProjection";
 import { memoized } from "./noteHelpers";
 import {
+	countUnpromotedIncomingShadows,
+	loadStructuralReferencesForReading,
 	pendingRelationProjectionValidator,
 	projectPendingRelations,
 } from "./pendingRelations";
@@ -79,7 +80,6 @@ import type { UnitReadingFamily } from "./unitReadingFamilies";
 export { loadSourceContextPage, sourceContextPageValidator };
 
 const MAX_PENDING_RELATIONS = 100;
-const MAX_STRUCTURAL_REFERENCES = 200;
 
 const readingNoteLemmaValidator = v.object({
 	unitKind: v.literal("Lemma"),
@@ -187,6 +187,10 @@ export const readingNoteValidator = v.object({
 	guides: v.optional(v.array(projectedGuideCueValidator)),
 	/** Passive Grammar Reference Graph concept chips for Reading metadata, Valency, and ADP cases (ADR 0060). */
 	concepts: v.optional(v.array(projectedConceptChipValidator)),
+	/** Formations built on this Reading's Lemma, surfaced directly on the Reading Sheet (ADR 0059). */
+	formations: v.optional(formationsValidator),
+	/** Count of incoming unpromoted Pending Shadows matching this Reading's Lemma not yet rejected for it (ADR 0059). */
+	unpromotedIncomingCount: v.optional(v.number()),
 });
 
 async function loadUnitReading(ctx: QueryCtx, readingIdValue: string) {
@@ -197,6 +201,32 @@ async function loadUnitReading(ctx: QueryCtx, readingIdValue: string) {
 	const lemma = await ctx.db.get(reading.lemmaId);
 	if (!lemma || !isUnitReadingFamily(lemma.family)) return null;
 	return { reading, lemma };
+}
+
+async function loadReadingTextLoads(
+	ctx: QueryCtx,
+	readingKey: string,
+	family: string,
+) {
+	const [definitionLoad, breakdownLoad] = await Promise.all([
+		findDefinitionText(ctx, readingKey).then(async (row) => ({
+			row,
+			sentence:
+				row?.state === "Ready" && row.sentenceId
+					? await ctx.db.get(row.sentenceId)
+					: null,
+		})),
+		isPhrasemeFamily(family)
+			? findBreakdownText(ctx, readingKey).then(async (row) => ({
+					row,
+					sentence:
+						row && row.pendingConstituentsKey === undefined
+							? await ctx.db.get(row.sentenceId)
+							: null,
+				}))
+			: Promise.resolve({ row: null, sentence: null }),
+	]);
+	return { definitionLoad, breakdownLoad };
 }
 
 /** The Reading Note body with the first page of its Source Contexts. */
@@ -229,14 +259,14 @@ export async function loadUnitReadingNote(
 		structuralReferencesResult,
 		preparedSourceContexts,
 		personalAnnotation,
-		definitionLoad,
-		breakdownLoad,
+		textLoads,
 		visitorHistory,
 	] = await Promise.all([
 		readingKnowledgePromise,
 		loadRelationProjections(ctx, reading, lemma, {
 			sourceReading: readingValue,
 			sourceKnowledge: readingKnowledgePromise,
+			visitorId,
 		}),
 		loadGrammaticalAlternatives(ctx, reading, lemma, readingValue.lemma),
 		ctx.db
@@ -256,26 +286,12 @@ export async function loadUnitReadingNote(
 			},
 		),
 		loadPersonalAnnotation(ctx, visitorId, reading._id),
-		findDefinitionText(ctx, reading.readingKey).then(async (row) => ({
-			row,
-			sentence:
-				row?.state === "Ready" && row.sentenceId
-					? await ctx.db.get(row.sentenceId)
-					: null,
-		})),
-		isPhrasemeFamily(lemma.family)
-			? findBreakdownText(ctx, reading.readingKey).then(async (row) => ({
-					row,
-					sentence:
-						row && row.pendingConstituentsKey === undefined
-							? await ctx.db.get(row.sentenceId)
-							: null,
-				}))
-			: Promise.resolve({ row: null, sentence: null }),
+		loadReadingTextLoads(ctx, reading.readingKey, lemma.family),
 		loadVisitorEncounterHistory(ctx, reading._id, visitorId, {
 			getAttestation,
 		}),
 	]);
+	const { definitionLoad, breakdownLoad } = textLoads;
 	if (pendingRelations.length > MAX_PENDING_RELATIONS) {
 		throw new Error(
 			`A Reading Note supports at most ${MAX_PENDING_RELATIONS} pending Semantic Relations.`,
@@ -332,6 +348,8 @@ export async function loadUnitReadingNote(
 		expletive,
 		reflexiveDrillDown,
 		guideProjection,
+		formations,
+		unpromotedIncomingCount,
 	] = await Promise.all([
 		loadSourceLinks(
 			ctx,
@@ -379,6 +397,17 @@ export async function loadUnitReadingNote(
 			visitorId,
 			activeContext,
 		}),
+		loadFormations(
+			ctx,
+			{
+				language: lemma.language,
+				family: lemma.family,
+				kind: lemma.kind,
+				canonicalForm: lemma.canonicalForm,
+			},
+			{ visitorId },
+		),
+		countUnpromotedIncomingShadows(ctx, reading, lemma),
 	]);
 	const sourceContexts = finalizeSourceContextPage(
 		preparedSourceContexts,
@@ -459,6 +488,8 @@ export async function loadUnitReadingNote(
 		...(reflexiveDrillDown ? { reflexiveDrillDown } : {}),
 		...formatGuideProjectionFields(guideProjection),
 		...(readingConcepts.length > 0 ? { concepts: readingConcepts } : {}),
+		...(formations.length > 0 ? { formations } : {}),
+		...(unpromotedIncomingCount > 0 ? { unpromotedIncomingCount } : {}),
 	};
 }
 
@@ -605,61 +636,4 @@ function withResolvedSemanticRelations(
 	return Object.keys(semanticRelations).length === 0
 		? knowledge
 		: { ...knowledge, semanticRelations };
-}
-
-async function loadStructuralReferencesForReading(
-	ctx: QueryCtx,
-	ownerReadingKey: string,
-) {
-	const rows = await ctx.db
-		.query("structuralShadowReferences")
-		.withIndex("by_owner_reading_key", (q) =>
-			q.eq("ownerReadingKey", ownerReadingKey),
-		)
-		.take(MAX_STRUCTURAL_REFERENCES + 1);
-	if (rows.length > MAX_STRUCTURAL_REFERENCES) {
-		throw new Error(
-			`A Reading Note supports at most ${MAX_STRUCTURAL_REFERENCES} structural Shadow references.`,
-		);
-	}
-	const shadows = await Promise.all(
-		rows.map((reference) => ctx.db.get(reference.shadowId)),
-	);
-	const raw = rows.map((reference, index) => ({
-		locatorKey: reference.locatorKey,
-		shadow: shadows[index] ?? null,
-	}));
-	const projected = rows.flatMap((reference, index) => {
-		const shadow = shadows[index];
-		if (
-			!shadow ||
-			reference.locatorKey !==
-				structuralShadowLocatorKey(
-					ownerReadingKey,
-					reference.aspect,
-					reference.path,
-				)
-		) {
-			return [];
-		}
-		const parsed = parseStoredShadowDescriptor(shadow);
-		if (!parsed.ok) {
-			warnMalformedStoredRow("shadows", shadow._id, parsed.error);
-			return [];
-		}
-		const descriptor = parsed.value;
-		if (!shadowIsCompatible(shadow, descriptor)) return [];
-		return [
-			{
-				aspect: reference.aspect,
-				path: reference.path,
-				descriptor,
-				target: {
-					kind: "Shadow" as const,
-					shadowId: shadow._id,
-				},
-			},
-		];
-	});
-	return { projected, raw };
 }

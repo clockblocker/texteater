@@ -66,6 +66,55 @@ export type GuideTarget = {
 	readonly title?: string;
 };
 
+export type FacetedLensId =
+	| "konnektoren"
+	| "modalpartikeln"
+	| "adpositions"
+	| "wh-adverbs"
+	| "government";
+
+export type MatrixLensId = "pronominaladverbien" | "de-posture-motion";
+
+export type ComparativeLensAxis = "causativeOf" | "converse" | "antonym";
+
+/** A Structural Lens Sheet (`Wortliste`) opened as a Compass Cover or `/lens/...` deep-link (ADR 0059). */
+export type LensTarget =
+	| {
+			readonly kind: "Lens";
+			readonly lensKind: "faceted";
+			readonly language: SupportedTargetLanguage;
+			readonly lensId: FacetedLensId;
+			readonly facetKey?: string;
+	  }
+	| {
+			readonly kind: "Lens";
+			readonly lensKind: "matrix";
+			readonly language: SupportedTargetLanguage;
+			readonly lensId: MatrixLensId;
+	  }
+	| {
+			readonly kind: "Lens";
+			readonly lensKind: "comparative";
+			readonly language: SupportedTargetLanguage;
+			readonly axis: ComparativeLensAxis;
+	  }
+	| {
+			readonly kind: "Lens";
+			readonly lensKind: "hub";
+			readonly language: SupportedTargetLanguage;
+			readonly canonicalForm: string;
+			readonly family?: string;
+			readonly formKind?: string;
+			readonly shadowId?: string;
+	  };
+
+/** An on-demand Lexicon Contrast Sheet comparing 2–4 Readings side by side (ADR 0059). */
+export type ContrastTarget = {
+	readonly kind: "Contrast";
+	readonly language: SupportedTargetLanguage;
+	readonly readingIds: readonly string[];
+};
+
 /** @deprecated Prefer LemmaNoteTarget, SurfaceNoteTarget, or AttestationNoteTarget. */
 export type RouteNoteTarget =
 	| LemmaNoteTarget

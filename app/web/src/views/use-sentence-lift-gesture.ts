@@ -9,6 +9,7 @@ import {
 } from "react";
 
 const PRESS_CHARGE_DELAY_MS = 85;
+const WORD_PRESS_CHARGE_DELAY_MS = 220;
 const LIFT_COMMIT_TOUCH_MS = 350;
 const LIFT_COMMIT_MOUSE_MS = 380;
 const LONG_PRESS_MOVE_PX = 8;
@@ -393,6 +394,9 @@ export function useSentenceLiftGesture({
 			cancelSession();
 			const justDismissed =
 				performance.now() - dismissedAtRef.current < 80;
+			const startedOnWord = Boolean(
+				target.closest('[data-slot="reader-segment"]'),
+			);
 			const startedOnBackground =
 				!justDismissed &&
 				!target.closest(
@@ -423,6 +427,9 @@ export function useSentenceLiftGesture({
 				commitTimer: null,
 			};
 
+			const chargeDelay = startedOnWord
+				? WORD_PRESS_CHARGE_DELAY_MS
+				: PRESS_CHARGE_DELAY_MS;
 			const commitDelay =
 				event.pointerType === "touch"
 					? LIFT_COMMIT_TOUCH_MS
@@ -437,7 +444,7 @@ export function useSentenceLiftGesture({
 				) {
 					setChargingSentenceId(session.sentenceId);
 				}
-			}, PRESS_CHARGE_DELAY_MS);
+			}, chargeDelay);
 
 			session.commitTimer = setTimeout(() => {
 				if (

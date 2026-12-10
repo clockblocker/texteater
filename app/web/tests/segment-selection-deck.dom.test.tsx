@@ -131,7 +131,7 @@ const available = { kind: "Available", canonical };
 test("nothing a click carries puts another Card in front of the Reading", async () => {
 	for (const [reply, roles] of [
 		[resolving, ["Reading"]],
-		[resolvingUnit, ["Reading", "Attestation"]],
+		[resolvingUnit, ["Reading"]],
 		[available, ["Reading", "Lemma", "Surface", "Attestation"]],
 	] as const)
 		for (const [retiredSetting, altKey] of [

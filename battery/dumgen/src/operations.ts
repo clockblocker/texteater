@@ -11,10 +11,13 @@ import type * as Effect from "effect/Effect";
 import { runOperation } from "./call.js";
 import type { InvalidModelOutput, ProviderFailure } from "./errors.js";
 import { explainContext } from "./explain/context.js";
+import { explainContrast } from "./explain/contrast.js";
 import { explainPronoun } from "./explain/pronoun.js";
 import type {
 	Antecedent,
+	ContrastExplanation,
 	ExplainContextInput,
+	ExplainContrastInput,
 	ExplainPronounInput,
 	ExplainUsageInput,
 	PassageContext,
@@ -30,9 +33,12 @@ import type {
 	AccumulateValencyInput,
 	KnowledgeProduction,
 	ProduceKnowledgeInput,
+	ShadowPromotionDecision,
 	TranslationAccumulation,
 	ValencyAccumulation,
+	VerifyShadowPromotionsInput,
 } from "./knowledge/types.js";
+import { verifyShadowPromotions } from "./knowledge/verify-shadow-promotions.js";
 import {
 	type DetectLanguagesInput,
 	detectLanguages,
@@ -203,6 +209,15 @@ export const operations = {
 			input: ExplainUsageInput,
 		): Effect.Effect<UsageExplanation, ModelFailure, Luna> =>
 			runOperation("explain.usage", explainUsage(input)),
+		/**
+		 * Explicit user-triggered Lexicon Comparator (ADR 0023, ADR 0059):
+		 * contrasts 2–4 Readings in `into` (`en`/`ru`), short-circuiting at $0
+		 * when a curated ADR 0058 Contrast Guide already covers the set.
+		 */
+		contrast: (
+			input: ExplainContrastInput,
+		): Effect.Effect<ContrastExplanation, ModelFailure, Luna> =>
+			runOperation("explain.contrast", explainContrast(input)),
 	},
 	knowledge: {
 		/**
@@ -244,6 +259,22 @@ export const operations = {
 			runOperation(
 				"knowledge.accumulateValency",
 				accumulateValency(input),
+			),
+		/**
+		 * Step-3 bounded Shadow promotion verification (ADR 0023, ADR 0059):
+		 * verifies up to 10 `(PendingSemanticRelation, CandidateReading)` pairs
+		 * in one batched `jev` request, returning `Promote`, `Reject`, or `Unsure`.
+		 */
+		verifyShadowPromotions: (
+			input: VerifyShadowPromotionsInput,
+		): Effect.Effect<
+			readonly ShadowPromotionDecision[],
+			ModelFailure,
+			Jev
+		> =>
+			runOperation(
+				"knowledge.verifyShadowPromotions",
+				verifyShadowPromotions(input),
 			),
 	},
 };

@@ -12,6 +12,7 @@ import { type ZodType, z } from "zod/v4";
 import type {
 	ChangePrecondition,
 	CommitChangesRequest,
+	DumdictPendingSemanticRelation,
 	DumdictPlan,
 	LemmaRecord,
 	PendingEntryId,
@@ -146,15 +147,13 @@ function createSchemasFor<const L extends Dumling.Language>(
 			)
 		: baseLanguageReadingKnowledgeSchema;
 	const languagePendingSemanticRelationSchema = (
-		pendingSemanticRelationSchema as unknown as ZodType<{
-			relation: z.output<typeof directSemanticRelationSchema>;
-			target: Dumrel.UnitShadow<L>;
-		}>
+		pendingSemanticRelationSchema as unknown as ZodType<
+			DumdictPendingSemanticRelation<L>
+		>
 	).refine(
-		namedValidationPredicate<{
-			relation: z.output<typeof directSemanticRelationSchema>;
-			target: Dumrel.UnitShadow<L>;
-		}>(`dumdict.pending.target-language.${language}`),
+		namedValidationPredicate<DumdictPendingSemanticRelation<L>>(
+			`dumdict.pending.target-language.${language}`,
+		),
 		namedValidationError(`dumdict.pending.target-language.${language}`),
 	);
 

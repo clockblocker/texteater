@@ -88,27 +88,22 @@ function render(note: ResolutionNote) {
 	};
 }
 
-test("the judged Card shows jev's Core Features under the clicked words, still resolving", () => {
+test("the judged Card holds calm clicked words without premature Core Features before Beat 1 settles", () => {
 	const before = render(runningNote());
 	const { noteData, markup } = render(runningNote({ judged }));
 	expect(before.markup).not.toContain("<span>common</span>");
-	expect(noteData.reading.lemma.coreFeatures as unknown).toEqual(
-		judged.coreFeatures,
-	);
+	expect(noteData.reading.lemma.coreFeatures as unknown).toEqual({});
 	expect(noteData.pending?.headword).toEqual({
 		words: "Bnaken",
 		resolving: true,
 	});
-	expect(markup).toContain("<span>common</span>");
+	expect(markup).not.toContain("<span>common</span>");
 	expect(markup).toContain("Bnaken");
 });
 
-test("a member jev judged a Typo deals the Attestation before Grammar arrives", () => {
+test("a member jev judged a Typo keeps a calm single Reading step card until commit (Decision A2)", () => {
 	const keys = (note: ResolutionNote) =>
 		resolutionDeckCards(note).map(({ key }) => key);
 	expect(keys(runningNote())).toEqual(["request-1:Reading"]);
-	expect(keys(runningNote({ judged }))).toEqual([
-		"request-1:Reading",
-		"request-1:Attestation",
-	]);
+	expect(keys(runningNote({ judged }))).toEqual(["request-1:Reading"]);
 });

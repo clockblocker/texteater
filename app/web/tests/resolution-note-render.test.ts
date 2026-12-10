@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { Id } from "../convex/_generated/dataModel";
@@ -118,17 +119,25 @@ function renderStep(
 		presentation: "Card",
 	});
 	return renderToStaticMarkup(
-		createElement(WorkspaceInteractionProvider, {
-			interaction: { follow: () => {}, presentCards: () => {} },
-			children:
-				part === null
-					? frame
-					: createElement(NotePartProvider, { value: part }, frame),
-		}),
+		createElement(
+			QueryClientProvider,
+			{ client: new QueryClient() },
+			createElement(WorkspaceInteractionProvider, {
+				interaction: { follow: () => {}, presentCards: () => {} },
+				children:
+					part === null
+						? frame
+						: createElement(
+								NotePartProvider,
+								{ value: part },
+								frame,
+							),
+			}),
+		),
 	);
 }
 
-test("a running Resolution deals its Reading and Attestation steps under the keys they keep", () => {
+test("a running Resolution keeps a single front Reading step under the key it keeps (Decision A2)", () => {
 	for (const progress of [
 		"Starting",
 		"RouteAvailable",
@@ -158,19 +167,11 @@ test("a running Resolution deals its Reading and Attestation steps under the key
 				},
 				presentationContext: { unitRoute: unit.route },
 			},
-			{
-				key: "request-1:Attestation",
-				target: {
-					kind: "ResolutionStep",
-					requestId: "request-1",
-					stepKind: "Attestation",
-				},
-			},
 		]);
 	}
 });
 
-test("a Session that ends without an occurrence keeps the steps it dealt", () => {
+test("a Session that ends without an occurrence stays on the single Reading step", () => {
 	for (const lifecycle of [
 		{
 			state: "Terminal",
@@ -198,7 +199,7 @@ test("a Session that ends without an occurrence keeps the steps it dealt", () =>
 					updatedAt: 5,
 				}),
 			),
-		).toEqual(["request-1:Reading", "request-1:Attestation"]);
+		).toEqual(["request-1:Reading"]);
 });
 
 test("a completed Resolution converges the deck to canonical Notes", () => {
@@ -285,7 +286,12 @@ test("a converged deck hands the Resolution to the stored Reading Card", () => {
 	expect(cards[0]).toEqual({
 		key: "request-1:Reading",
 		target: { kind: "Reading", readingId: "reading-1" },
-		presentationContext: { resolutionRequestId: "request-1" },
+		presentationContext: {
+			resolutionRequestId: "request-1",
+			activeSurfaceId: "surface-1" as Id<"surfaces">,
+			activeAttestationId: "attestation-1" as Id<"attestations">,
+			hasDeckTail: true,
+		},
 	});
 });
 
@@ -324,7 +330,7 @@ test("a stored Resolution whose every step says something opens all four canonic
 		activeReadingId: readingId,
 	});
 
-	// A repeat click joins the running session, whose requestId differs.
+	// A repeat click joins the running session, whose requestId differs, keeping a single front Reading step (Decision A2).
 	expect(
 		segmentSelectionDeckCards(
 			"request-repeat",
@@ -348,14 +354,6 @@ test("a stored Resolution whose every step says something opens all four canonic
 				stepKind: "Reading",
 			},
 			presentationContext: { unitRoute: unit.route },
-		},
-		{
-			key: "request-running:Attestation",
-			target: {
-				kind: "ResolutionStep",
-				requestId: "request-running",
-				stepKind: "Attestation",
-			},
 		},
 	]);
 	// An Unresolved unit lays the Reading out by no route, and a unit of
@@ -386,19 +384,18 @@ test("a stored Resolution whose every step says something opens all four canonic
 	]);
 });
 
-test("before the Session's first result, the Reading step is laid out by the clicked unit's route", () => {
+test("before the Session's first result, the Reading step is laid out without premature emoji bones or fake metadata", () => {
 	const markup = renderResolving(null, unit.route);
 	expect(markup).toContain('data-note-kind="Reading"');
 	expect(markup).toContain('aria-label="Loading headword"');
-	expect(markup).toContain('aria-label="Loading icon"');
+	expect(markup).not.toContain('aria-label="Loading icon"');
 	expect(markup).toMatch(
 		/<section[^>]*aria-busy="true"[^>]*>(?:(?!<\/section>).)*?>Your contexts<\/h2>/,
 	);
-	// The route is named where the stored Note names it: in its tags.
-	expect(markup).toContain("<span>Noun</span>");
+	expect(markup).not.toContain("<span>Noun</span>");
 });
 
-test("before Grammar, the Reading step is headed by the clicked words, resolving", () => {
+test("before Beat 1 settles, the Reading step shows clicked words calmly in text-ink-soft (no word-sheen)", () => {
 	const markup = renderResolving({
 		kind: "ResolutionNote",
 		target: resolutionTarget,
@@ -415,13 +412,13 @@ test("before Grammar, the Reading step is headed by the clicked words, resolving
 	expect(markup).toMatch(
 		/data-resolving="true"[^>]*><bdi>Die Banken<\/bdi></,
 	);
-	expect(markup).toContain("word-sheen");
-	expect(markup).toContain("<span>Noun</span>");
+	expect(markup).toContain("text-ink-soft");
+	expect(markup).not.toContain("word-sheen");
 	expect(markup).not.toContain("Loading headword");
 	expect(markup).toContain("Banken</button>");
 });
 
-test("with no route known, the Reading step shows a Reading Note's bones under the clicked words", () => {
+test("with no route known, the Reading step still renders the unified Reading Note frame under the clicked words", () => {
 	const note = {
 		kind: "ResolutionNote" as const,
 		target: resolutionTarget,
@@ -435,7 +432,7 @@ test("with no route known, the Reading step shows a Reading Note's bones under t
 		updatedAt: 1,
 	};
 	expect(renderStep({ stepKind: "Reading", note: null }, "body")).toContain(
-		'aria-label="Loading Reading Note"',
+		'data-note-kind="Reading"',
 	);
 	expect(
 		renderStep({ stepKind: "Attestation", note: null }, "body"),
@@ -585,7 +582,7 @@ test("a Session that ended without an occurrence shows why in the Reading step",
 	expect(failed).toContain("Retry resolution");
 });
 
-test("the resolving Reading Note is the real Reading Note with bones for what has not arrived", () => {
+test("the resolving Reading Note settles Beat 1 cohesively once Grammar and Emoji both arrive (Decision A3)", () => {
 	const base = {
 		kind: "ResolutionNote" as const,
 		target: { kind: "Resolution" as const, requestId: "request-1" },
@@ -593,23 +590,27 @@ test("the resolving Reading Note is the real Reading Note with bones for what ha
 		source,
 		grammar,
 	};
-	// Without Grammar or a stored route, no route lays the Note out yet.
-	expect(
-		resolvingReadingNoteData({
-			requestId: "request-1",
-			note: {
-				...base,
-				lifecycle: {
-					state: "Active",
-					progress: "RouteAvailable",
-					activity: "Running",
-				},
-				grammar: undefined,
-				updatedAt: 1,
+	// Before Grammar or a stored route lands, resolvingReadingNoteData still returns the unified Reading model marked routeUnknown.
+	const unknownRoute = resolvingReadingNoteData({
+		requestId: "request-1",
+		note: {
+			...base,
+			lifecycle: {
+				state: "Active",
+				progress: "RouteAvailable",
+				activity: "Running",
 			},
-		}),
-	).toBeNull();
+			grammar: undefined,
+			updatedAt: 1,
+		},
+	});
+	expect(unknownRoute.pending?.routeUnknown).toBe(true);
+	expect(unknownRoute.pending?.headword).toEqual({
+		words: "Banken",
+		resolving: true,
+	});
 
+	// Grammar alone holds clicked words calmly until Emoji also lands (Beat 1).
 	const grammatical = renderResolving({
 		...base,
 		lifecycle: {
@@ -621,11 +622,10 @@ test("the resolving Reading Note is the real Reading Note with bones for what ha
 	});
 	expect(grammatical).toContain('data-note-kind="Reading"');
 	expect(grammatical).toContain('data-reading-title=""');
-	expect(grammatical).toContain('data-gender="Fem"');
-	expect(grammatical).toContain(">Bank<");
-	expect(grammatical).toContain("note-arrival");
+	expect(grammatical).not.toContain('data-gender="Fem"');
+	expect(grammatical).toContain("<bdi>Banken</bdi>");
 	expect(grammatical).not.toContain("word-sheen");
-	expect(grammatical).toContain('aria-label="Loading icon"');
+	expect(grammatical).not.toContain('aria-label="Loading icon"');
 	expect(grammatical).not.toContain("open its Lemma");
 	expect(grammatical).toContain('aria-label="Definition"');
 	expect(grammatical).toContain('aria-label="Translations"');
@@ -636,6 +636,7 @@ test("the resolving Reading Note is the real Reading Note with bones for what ha
 		/<span data-slot="reader-plain-segment"[^>]*>Die <\/span><button data-slot="reader-segment"[^>]*>Banken<\/button><span data-slot="reader-plain-segment"[^>]*>\.<\/span>/,
 	);
 
+	// Once Reading (emoji) arrives alongside Grammar, Beat 1 settles headword, gender, and emoji together.
 	const readable = renderResolving({
 		...base,
 		lifecycle: {
@@ -647,6 +648,8 @@ test("the resolving Reading Note is the real Reading Note with bones for what ha
 		updatedAt: 3,
 	});
 	expect(readable).not.toContain("Loading icon");
+	expect(readable).toContain('data-gender="Fem"');
+	expect(readable).toContain(">Bank<");
 	expect(readable).toContain("🏦");
 	expect(readable).toContain("note-arrival");
 	expect(readable).not.toContain("open its Lemma");

@@ -257,11 +257,11 @@ function reload(state: WorkspaceState<WorkspaceSubject>) {
 	);
 }
 
-test("a fresh click whose every step says something keeps the Deck's order while loading, at commit and after a reload", () => {
+test("a fresh click whose every step says something stays a single Reading card while loading, then commits all four in order (Decision A2)", () => {
 	const unit = { segments: [2, 4], route: unitRoute };
 	let state = click([2, 4]);
 	expect(order(state)).toEqual({
-		roles: ["Reading", "Attestation"],
+		roles: ["Reading"],
 		frontId: null,
 	});
 	for (const progress of PROGRESS) {
@@ -270,7 +270,7 @@ test("a fresh click whose every step says something keeps the Deck's order while
 			resolutionDeckCards(running(progress, { unit })),
 		);
 		expect(order(state)).toEqual({
-			roles: ["Reading", "Attestation"],
+			roles: ["Reading"],
 			frontId: null,
 		});
 	}
@@ -338,7 +338,7 @@ test("a Surface or Lemma that says something joins at commit, in its place", () 
 	}
 });
 
-test("Grammar's reading of a Typo deals the Attestation behind the Reading", () => {
+test("Grammar's reading of a Typo reveals the Attestation behind the Reading in one batch at commit (Decision A2)", () => {
 	let state = click([2]);
 	expect(roles(state)).toEqual(["Reading"]);
 	const typo = [{ attested: "verarbieten", orthography: "Typo" as const }];
@@ -351,7 +351,7 @@ test("Grammar's reading of a Typo deals the Attestation behind the Reading", () 
 		state,
 		resolutionDeckCards(running("GrammarAvailable", {}, typo)),
 	);
-	expect(roles(state)).toEqual(["Reading", "Attestation"]);
+	expect(roles(state)).toEqual(["Reading"]);
 	state = reconcile(
 		state,
 		resolutionDeckCards(
@@ -364,7 +364,7 @@ test("Grammar's reading of a Typo deals the Attestation behind the Reading", () 
 	expect(roles(state)).toEqual(["Reading", "Lemma", "Attestation"]);
 });
 
-test("an Attestation dealt at the click is never taken back", () => {
+test("when canonical steps say nothing, commit stays a single Reading card without a stale Attestation tail", () => {
 	const unit = { segments: [2, 4], route: unitRoute };
 	let state = click([2, 4]);
 	for (const progress of PROGRESS)
@@ -374,7 +374,7 @@ test("an Attestation dealt at the click is never taken back", () => {
 		);
 	// Grammar read the clicked word alone, and the stored occurrence agrees.
 	state = reconcile(state, resolutionDeckCards(complete(NO_STEP, { unit })));
-	expect(roles(state)).toEqual(["Reading", "Attestation"]);
+	expect(roles(state)).toEqual(["Reading"]);
 });
 
 test("a click on a stored occurrence deals the Cards whose step says something, in order, and keeps them after a reload", () => {

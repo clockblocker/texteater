@@ -141,7 +141,6 @@ export function YoutubePlayerDock({
 	>(null);
 	const [collapsed, setCollapsed] = useState(false);
 	const [stacked, setStacked] = useState(false);
-	const [dragOffsetY, setDragOffsetY] = useState(0);
 	const [embedError, setEmbedError] = useState<string | null>(null);
 
 	const playingRef = useRef(playing);
@@ -579,12 +578,10 @@ export function YoutubePlayerDock({
 				collapsed={collapsed}
 				videoHidden={videoHidden}
 				reduceMotion={reduceMotion}
-				dragOffsetY={dragOffsetY}
 				currentTimeMs={currentTimeMs}
 				offscreenDirection={offscreenDirection}
 				showSyncPill={showSyncPill}
 				siblingSuggestion={siblingSuggestion}
-				onDragOffsetChange={setDragOffsetY}
 				onCollapse={() => setCollapsed(true)}
 				onJumpBack={handleJumpBackToActive}
 				onOpenSibling={

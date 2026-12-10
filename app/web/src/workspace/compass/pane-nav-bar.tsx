@@ -51,7 +51,7 @@ const BAR_ICON_BUTTON_BASE =
 const BAR_ICON_BUTTON_CLASS = `inline-grid place-items-center ${BAR_ICON_BUTTON_BASE}`;
 
 const BAR_ICON_PILL_CLASS =
-	"grid size-7 place-items-center rounded-md transition-[background-color,color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-active/btn:scale-[0.95] group-active/btn:bg-raised group-focus-visible/btn:ring-2 group-focus-visible/btn:ring-link/50 group-data-[popup-open]/btn:bg-raised group-data-[popup-open]/btn:text-ink [@media(hover:hover)_and_(pointer:fine)]:group-hover/btn:bg-raised [@media(hover:hover)_and_(pointer:fine)]:group-hover/btn:text-ink [&_svg]:size-4 [&_svg]:stroke-[1.75]";
+	"grid size-7 place-items-center rounded-md transition-[background-color,color,scale] duration-150 ease-out group-active/btn:scale-[0.95] group-active/btn:bg-raised group-focus-visible/btn:ring-2 group-focus-visible/btn:ring-link/50 group-data-[popup-open]/btn:bg-raised group-data-[popup-open]/btn:text-ink [@media(hover:hover)_and_(pointer:fine)]:group-hover/btn:bg-raised [@media(hover:hover)_and_(pointer:fine)]:group-hover/btn:text-ink [&_svg]:size-4 [&_svg]:stroke-[1.75]";
 
 function menuItemIcon(key: string) {
 	if (key === "library") {
@@ -122,7 +122,7 @@ function DesktopTrail({
 						type="button"
 						data-trail-crumb={crumb.rungIndex}
 						onClick={() => onJumpToRung(crumb.rungIndex)}
-						className="min-w-[3.25rem] max-w-[16rem] cursor-pointer truncate rounded-md px-1.5 py-1 text-[0.8125rem] leading-none font-[450] tracking-[-0.005em] text-ink-muted touch-manipulation select-none transition-[background-color,color,scale] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+						className="min-w-[3.25rem] max-w-[16rem] cursor-pointer truncate rounded-md px-1.5 py-1 text-[0.8125rem] leading-none font-[450] tracking-[-0.005em] text-ink-muted touch-manipulation select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 					>
 						<bdi>{crumb.node}</bdi>
 					</button>
@@ -147,7 +147,7 @@ function DesktopTrail({
 								type="button"
 								data-location-trigger=""
 								aria-label="Open navigation and parts"
-								className={`inline-flex min-w-[6rem] max-w-[min(28rem,62%)] shrink-[0.25] cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[0.8125rem] leading-none font-[550] tracking-[-0.01em] tabular-nums touch-manipulation select-none transition-[background-color,color,scale] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 data-[popup-open]:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised ${currentColor}`}
+								className={`inline-flex min-w-[6rem] max-w-[min(28rem,62%)] shrink-[0.25] cursor-pointer items-center gap-1 rounded-md px-1.5 py-1 text-[0.8125rem] leading-none font-[550] tracking-[-0.01em] tabular-nums touch-manipulation select-none transition-[background-color,color,scale] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 data-[popup-open]:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised ${currentColor}`}
 							/>
 						}
 					>
@@ -170,7 +170,7 @@ function DesktopTrail({
 				</Popover>
 			) : (
 				<span
-					className={`min-w-0 truncate px-1.5 text-[0.8125rem] leading-none font-[550] tracking-[-0.01em] tabular-nums transition-colors duration-150 ${currentColor}`}
+					className={`min-w-0 truncate px-1.5 text-[0.8125rem] leading-none font-[550] tracking-[-0.01em] tabular-nums transition-colors duration-150 ease-out ${currentColor}`}
 				>
 					<bdi>{current.node}</bdi>
 				</span>
@@ -251,7 +251,7 @@ function MobileLocationTrigger({
 								type="button"
 								data-location-trigger=""
 								aria-label="Open navigation and parts"
-								className="inline-flex h-8 max-w-full min-w-0 cursor-pointer items-center justify-center rounded-md px-2 touch-manipulation select-none transition-[background-color,scale] duration-150 active:scale-[0.98] active:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 data-[popup-open]:bg-raised"
+								className="inline-flex h-8 max-w-full min-w-0 cursor-pointer items-center justify-center rounded-md px-2 touch-manipulation select-none transition-[background-color,scale] duration-150 ease-out active:scale-[0.98] active:bg-raised focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 data-[popup-open]:bg-raised"
 							/>
 						}
 					>

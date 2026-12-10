@@ -7,7 +7,11 @@ import {
 	workspaceReducer,
 } from "compass";
 import { motionValue } from "motion/react";
-import { leanFor, TILT_MAX } from "../motion/motion-spec";
+import {
+	boundedReturnVelocity,
+	leanFor,
+	TILT_MAX,
+} from "../motion/motion-spec";
 import { keyboardDestinations } from "./destination";
 import {
 	type Destination,
@@ -18,6 +22,7 @@ import {
 	inHandOf,
 	type NoteHandle,
 	pastCommit,
+	project,
 	projected,
 	type ReleaseLimits,
 	releaseOf,
@@ -28,7 +33,7 @@ import {
 const TUNING: ThrowTuning = {
 	sampleMs: 16,
 	staleMs: 100,
-	projectionMs: 150,
+	decelerationRate: 0.992,
 	flickSpeed: 0.5,
 };
 
@@ -94,13 +99,22 @@ function moveAlong(d: Drag<string>, dx: number, steps: number) {
 }
 
 describe("a throw", () => {
-	test("is carried on at the hand's speed while it is fresh", () => {
-		const d = dragOf();
+	test("projects momentum with exponential decay and guards boundary rates", () => {
+		expect(project(1, 0.992)).toBeCloseTo(124, 6);
+		expect(project(-0.5, 0.992)).toBeCloseTo(-62, 6);
+		expect(project(0, 0.992)).toBe(0);
+		expect(project(1, 0)).toBe(0);
+		expect(project(1, 1)).toBe(0);
+		expect(project(Number.NaN, 0.992)).toBe(0);
+	});
+
+	test("is carried on at the hand's speed while fresh, preserving mid-return baseOffset", () => {
+		const d = dragOf({ baseOffset: { x: -40, y: 0 } });
 		moveAlong(d, 16, 5);
 		const ahead = projected(d, 80, TUNING);
-		expect(ahead.dx).toBeGreaterThan(80);
-		/* a hand still for longer than staleMs carries nothing on */
-		expect(projected(d, 300, TUNING).dx).toBe(80);
+		expect(ahead.dx).toBeGreaterThan(40);
+		/* a hand still for longer than staleMs carries nothing on, keeping baseOffset + travel */
+		expect(projected(d, 300, TUNING).dx).toBe(40);
 	});
 
 	test("toward inline-start is leftward in left-to-right text and rightward in right-to-left", () => {
@@ -122,6 +136,15 @@ describe("a throw", () => {
 		moveAlong(fast, -16, 5);
 		expect(flickOf(fast, 400, TUNING, "ltr")).toBeNull();
 	});
+
+	test("bounds return velocity sign-aware so snap-back keeps momentum without overshoot", () => {
+		/* stiffness 625 => omega = 25; at x = -60, inward cap is +1500 px/s */
+		expect(boundedReturnVelocity(-60, -500, 625)).toBe(-500);
+		expect(boundedReturnVelocity(-60, 500, 625)).toBe(500);
+		expect(boundedReturnVelocity(-60, 3000, 625)).toBe(1500);
+		expect(boundedReturnVelocity(60, -3000, 625)).toBe(-1500);
+		expect(boundedReturnVelocity(0.1, 800, 625)).toBe(0);
+	});
 });
 
 describe("a release", () => {
@@ -129,7 +152,7 @@ describe("a release", () => {
 		tuning: TUNING,
 		commit: 60,
 		clickSlop: 4,
-		sign: 1,
+		direction: "ltr",
 	};
 	const still = { x: 0, y: 0 };
 	const { layout } = createWorkspace<string>();
@@ -217,17 +240,38 @@ describe("a release", () => {
 		});
 	});
 
-	test("of a swipe headed past the commit line toward inline-start sweeps", () => {
+	test("of a slow swipe past commit toward inline-start sweeps, and mirrors in RTL", () => {
 		const d = dragOf({ phase: "swiping" });
-		moveAlong(d, -16, 5);
-		expect(pastCommit(d, 80, TUNING, 60, 1)).toBe(true);
-		expect(releaseOf(d, still, 80, layout, limits)).toEqual({
+		for (let step = 1; step <= 10; step++)
+			sample(d, 100 - 8 * step, 100, step * 100, TUNING);
+		/* 80 px toward left, stale velocity => slow carry */
+		expect(pastCommit(d, 2000, TUNING, 60, "ltr")).toBe(true);
+		expect(releaseOf(d, still, 2000, layout, limits)).toEqual({
 			kind: "sweep",
+			toward: "start",
 		});
-		/* in right-to-left text inline-start is to the right */
+		/* in right-to-left text, slow leftward drag is inline-end and snaps back */
 		expect(
-			releaseOf(d, still, 80, layout, { ...limits, sign: -1 }),
+			releaseOf(d, still, 2000, layout, { ...limits, direction: "rtl" }),
 		).toEqual({ kind: "snap" });
+	});
+
+	test("of a fast horizontal flick either way sweeps in the flick direction", () => {
+		const left = dragOf({ phase: "swiping" });
+		moveAlong(left, -16, 3);
+		expect(releaseOf(left, still, 48, layout, limits)).toEqual({
+			kind: "sweep",
+			toward: "start",
+		});
+		expect(
+			releaseOf(left, still, 48, layout, { ...limits, direction: "rtl" }),
+		).toEqual({ kind: "sweep", toward: "end" });
+		const right = dragOf({ phase: "swiping" });
+		moveAlong(right, 16, 3);
+		expect(releaseOf(right, still, 48, layout, limits)).toEqual({
+			kind: "sweep",
+			toward: "end",
+		});
 	});
 
 	test("of a swipe short of the line, or gone still, snaps back", () => {
@@ -239,7 +283,7 @@ describe("a release", () => {
 		const slow = dragOf({ phase: "swiping" });
 		moveAlong(slow, -8, 5);
 		/* 40 px travelled; the throw that carried it past 60 has gone stale */
-		expect(pastCommit(slow, 80, TUNING, 60, 1)).toBe(true);
+		expect(pastCommit(slow, 80, TUNING, 60, "ltr")).toBe(true);
 		expect(releaseOf(slow, still, 400, layout, limits)).toEqual({
 			kind: "snap",
 		});
@@ -283,16 +327,21 @@ describe("a Card carried off its Deck", () => {
 	};
 	const later = 2000;
 
-	test("near its Deck goes back on it", () => {
-		expect(zone(carried(30, -20), later)).toEqual({ kind: "return" });
+	test("near its Deck or slowly toward inline-end returns to the Deck", () => {
+		for (const [dx, dy] of [
+			[30, -20],
+			[120, 0],
+			[120, 40],
+		] as const)
+			expect(zone(carried(dx, dy), later)).toEqual({ kind: "return" });
 	});
 
-	test("well toward inline-start or down is in the dismiss zone", () => {
+	test("well toward inline-start or pulled down is in the dismiss zone", () => {
 		for (const [dx, dy] of [
+			[-120, 0],
 			[-120, 20],
+			[-120, -60],
 			[0, 120],
-			[-80, 120],
-			[60, 120],
 		] as const)
 			expect(zone(carried(dx, dy), later)).toEqual({
 				kind: "sweep",
@@ -300,12 +349,11 @@ describe("a Card carried off its Deck", () => {
 			});
 	});
 
-	test("well toward inline-end or up is in the expand zone", () => {
+	test("pulled deliberately upward is in the expand zone", () => {
 		for (const [dx, dy] of [
-			[120, 0],
 			[0, -120],
 			[-80, -120],
-			[120, 60],
+			[120, -120],
 		] as const)
 			expect(zone(carried(dx, dy), later)).toEqual({
 				kind: "sheet",
@@ -313,12 +361,15 @@ describe("a Card carried off its Deck", () => {
 			});
 	});
 
-	test("mirrors in right-to-left text", () => {
+	test("mirrors inline-start dismiss in right-to-left text while keeping pull-up expand", () => {
 		expect(zone(carried(120, 0), later, "rtl")).toEqual({
 			kind: "sweep",
 			toward: "start",
 		});
 		expect(zone(carried(-120, 0), later, "rtl")).toEqual({
+			kind: "return",
+		});
+		expect(zone(carried(0, -120), later, "rtl")).toEqual({
 			kind: "sheet",
 			paneId: "pane-1",
 		});
@@ -337,7 +388,6 @@ describe("a Card carried off its Deck", () => {
 		expect(zone(carried(-120, 0), later, "ltr", false)).toEqual({
 			kind: "return",
 		});
-		/* down with no Sweep is no Expand either */
 		expect(zone(carried(0, 120), later, "ltr", false)).toEqual({
 			kind: "return",
 		});
@@ -348,7 +398,7 @@ describe("a Card carried off its Deck", () => {
 	});
 
 	test("holds the zone it is in a little longer than it took to enter", () => {
-		const d = carried(55, 0);
+		const d = carried(0, -55);
 		const at = (current: Destination | null) =>
 			deckZoneOf(d, later, {
 				tuning: TUNING,
@@ -365,12 +415,12 @@ describe("a Card carried off its Deck", () => {
 });
 
 describe("the lean", () => {
-	test("turns the way the Card goes, either way, and no further than its most", () => {
-		expect(leanFor(0)).toBe(0);
-		expect(leanFor(-160)).toBeCloseTo(-10, 9);
-		expect(leanFor(160)).toBeCloseTo(10, 9);
-		expect(leanFor(-10_000)).toBe(-TILT_MAX);
-		expect(leanFor(10_000)).toBe(TILT_MAX);
+	test("keeps Cards strictly upright (0°) at every displacement", () => {
+		expect(TILT_MAX).toBe(0);
+		for (const dx of [0, -160, 160, -10_000, 10_000]) {
+			const angle = leanFor(dx);
+			expect(Object.is(angle, 0)).toBe(true);
+		}
 	});
 });
 

@@ -40,7 +40,7 @@ function PopoverContent({
 					data-slot="popover-content"
 					data-nav-popover=""
 					className={cn(
-						"z-50 min-w-[15rem] max-w-[min(22rem,calc(100vw-1rem))] origin-(--transform-origin) rounded-xl border border-line bg-popover/94 p-1.5 text-popover-foreground shadow-card-rest backdrop-blur-xl backdrop-saturate-150 outline-none overscroll-contain transition-[transform,opacity] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] data-starting-style:scale-[0.96] data-starting-style:-translate-y-1 data-starting-style:opacity-0 data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-ending-style:duration-100 [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none",
+						"z-50 min-w-[15rem] max-w-[min(22rem,calc(100vw-1rem))] origin-(--transform-origin) rounded-xl border border-line bg-popover/94 p-1.5 text-popover-foreground shadow-card-rest backdrop-blur-xl backdrop-saturate-150 outline-none overscroll-contain transition-[translate,scale,opacity] duration-150 ease-out data-starting-style:scale-[0.96] data-starting-style:opacity-0 data-[side=bottom]:data-starting-style:-translate-y-1 data-[side=top]:data-starting-style:translate-y-1 data-[side=left]:data-starting-style:translate-x-1 data-[side=right]:data-starting-style:-translate-x-1 data-ending-style:scale-[0.97] data-ending-style:opacity-0 data-ending-style:duration-100 [@media(prefers-reduced-transparency:reduce)]:bg-popover [@media(prefers-reduced-transparency:reduce)]:backdrop-blur-none",
 						className,
 					)}
 					{...props}

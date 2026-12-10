@@ -40,14 +40,32 @@ function request(
 export const dutchKnowledgePolicy: KnowledgePolicy<"nl"> = {
 	Lexeme: {
 		ADJ: request(
-			select("synonym", "nearSynonym", "antonym", "nearAntonym"),
+			select(
+				"synonym",
+				"nearSynonym",
+				"antonym",
+				"nearAntonym",
+				"converse",
+			),
 			formed,
 		),
 		ADP: request(
-			select("synonym", "nearSynonym", "antonym", "nearAntonym"),
+			select(
+				"synonym",
+				"nearSynonym",
+				"antonym",
+				"nearAntonym",
+				"converse",
+			),
 		),
 		ADV: request(
-			select("synonym", "nearSynonym", "antonym", "nearAntonym"),
+			select(
+				"synonym",
+				"nearSynonym",
+				"antonym",
+				"nearAntonym",
+				"converse",
+			),
 		),
 		AUX: request(
 			select("synonym", "nearSynonym", "antonym", "nearAntonym"),
@@ -66,6 +84,7 @@ export const dutchKnowledgePolicy: KnowledgePolicy<"nl"> = {
 				"nearSynonym",
 				"antonym",
 				"nearAntonym",
+				"converse",
 				"hypernym",
 				"holonym",
 			),
@@ -92,6 +111,8 @@ export const dutchKnowledgePolicy: KnowledgePolicy<"nl"> = {
 				"nearSynonym",
 				"antonym",
 				"nearAntonym",
+				"converse",
+				"causativeOf",
 				"hypernym",
 			),
 			formed,
@@ -99,15 +120,33 @@ export const dutchKnowledgePolicy: KnowledgePolicy<"nl"> = {
 	},
 	Locution: {
 		ADJ: request(
-			select("synonym", "nearSynonym", "antonym", "nearAntonym"),
+			select(
+				"synonym",
+				"nearSynonym",
+				"antonym",
+				"nearAntonym",
+				"converse",
+			),
 			{ ...framed, ...locution },
 		),
 		ADP: request(
-			select("synonym", "nearSynonym", "antonym", "nearAntonym"),
+			select(
+				"synonym",
+				"nearSynonym",
+				"antonym",
+				"nearAntonym",
+				"converse",
+			),
 			locution,
 		),
 		ADV: request(
-			select("synonym", "nearSynonym", "antonym", "nearAntonym"),
+			select(
+				"synonym",
+				"nearSynonym",
+				"antonym",
+				"nearAntonym",
+				"converse",
+			),
 			locution,
 		),
 		CCONJ: request(select("synonym", "antonym", "nearAntonym"), locution),
@@ -120,7 +159,13 @@ export const dutchKnowledgePolicy: KnowledgePolicy<"nl"> = {
 			{ ...locution, ...formula },
 		),
 		NOUN: request(
-			select("synonym", "nearSynonym", "antonym", "nearAntonym"),
+			select(
+				"synonym",
+				"nearSynonym",
+				"antonym",
+				"nearAntonym",
+				"converse",
+			),
 			{ ...framed, ...locution },
 		),
 		NUM: request(select("synonym"), locution),
@@ -133,7 +178,14 @@ export const dutchKnowledgePolicy: KnowledgePolicy<"nl"> = {
 			locution,
 		),
 		VERB: request(
-			select("synonym", "nearSynonym", "antonym", "nearAntonym"),
+			select(
+				"synonym",
+				"nearSynonym",
+				"antonym",
+				"nearAntonym",
+				"converse",
+				"causativeOf",
+			),
 			{ ...framed, ...locution },
 		),
 	},

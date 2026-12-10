@@ -14,6 +14,11 @@ import type {
 } from "../domain-types";
 import { compareLemmas } from "./identity";
 import { resolveShadow } from "./link-target";
+import {
+	isReadingTargetRelation,
+	type ReadingTargetRelation,
+	relationTargetsOf,
+} from "./relation-targets.js";
 
 export type RelationRequest<L extends Dumling.Language> = {
 	sourceReading: Dumling.Reading<L>;
@@ -55,7 +60,7 @@ type PlannedLemmaRelation<L extends Dumling.Language> = {
 };
 type PlannedReadingRelation<L extends Dumling.Language> = {
 	reading: Dumling.Reading<L>;
-	relation: "synonym";
+	relation: ReadingTargetRelation;
 	targetKind: "reading";
 	targetReading: Dumling.Reading<L>;
 	targetLemma?: never;
@@ -93,7 +98,7 @@ type RejectedPlan = Extract<
 	RelationMaintenancePlan<Dumling.Language>,
 	{ status: "rejected" }
 >;
-type SourceTargetKind = "lemma" | "reading";
+type SourceTargetKind = "lemma" | "reading" | "mixed";
 
 type PlanningState<L extends Dumling.Language> = {
 	readonly lemmas: readonly Dumling.Lemma<L>[];
@@ -126,30 +131,25 @@ function indexEdge<L extends Dumling.Language>(edge: Edge<L>): IndexedEdge<L> {
 function existingEdges<L extends Dumling.Language>(
 	readings: readonly ReadingEntry<L>[],
 ): IndexedEdge<L>[] {
-	return readings.flatMap((entry): IndexedEdge<L>[] => {
-		const relations = entry.knowledge?.semanticRelations;
-		if (!relations) return [];
-		if (relations.targetKind === "reading") {
-			return (relations.synonym ?? []).map((targetReading) =>
-				indexEdge({
-					reading: entry.reading,
-					relation: "synonym",
-					targetKind: "reading",
-					targetReading,
-				}),
-			);
-		}
-		return directRelationsFor(entry.reading.lemma.language).flatMap(
-			(relation) =>
-				(relations[relation] ?? []).map((targetLemma) =>
-					indexEdge({
+	return readings.flatMap((entry): IndexedEdge<L>[] =>
+		relationTargetsOf(
+			entry.knowledge?.semanticRelations,
+			entry.reading.lemma.language,
+		).map((item) =>
+			item.targetKind === "reading"
+				? indexEdge({
 						reading: entry.reading,
-						relation,
-						targetLemma,
+						relation: item.relation,
+						targetKind: "reading",
+						targetReading: item.target,
+					})
+				: indexEdge({
+						reading: entry.reading,
+						relation: item.relation,
+						targetLemma: item.target,
 					}),
-				),
-		);
-	});
+		),
+	);
 }
 
 function addActiveRelation(
@@ -280,7 +280,11 @@ function resolveShadowRequest<L extends Dumling.Language>(
 			"invalidDraft",
 			"One Reading Knowledge value cannot mix Lemma- and Reading-targeted Semantic Relations.",
 		);
-	const target = resolveShadow(record.pending.target, state.lemmas);
+	const target = resolveShadow(
+		record.pending.target,
+		state.lemmas,
+		record.pending.coreFeaturesFilter,
+	);
 	let next = target.kind === "Lemma" ? target.lemma : undefined;
 	if (next && sameLemma(next, sourceLemma)) {
 		if (strict)
@@ -365,19 +369,19 @@ function resolveDirectRequest<L extends Dumling.Language>(
 	sourceTargetKind: SourceTargetKind,
 	state: PlanningState<L>,
 ): RejectedPlan | undefined {
-	const requestTargetKind: SourceTargetKind =
+	const requestTargetKind: "lemma" | "reading" =
 		request.target.kind === "reading" ? "reading" : "lemma";
-	if (sourceTargetKind !== requestTargetKind)
+	if (sourceTargetKind !== "mixed" && sourceTargetKind !== requestTargetKind)
 		return rejected(
 			"invalidDraft",
 			"One Reading Knowledge value cannot mix Lemma- and Reading-targeted Semantic Relations.",
 		);
 
 	if (request.target.kind === "reading") {
-		if (request.relation !== "synonym")
+		if (!isReadingTargetRelation(request.relation))
 			return rejected(
 				"invalidDraft",
-				"Reading-targeted direct claims currently support Synonym only.",
+				"Endonym direct claims must target a Lemma.",
 			);
 		const targetReading = state.entryByReadingKey.get(
 			readingIdentityKey(request.target.reading),
@@ -396,7 +400,7 @@ function resolveDirectRequest<L extends Dumling.Language>(
 			state,
 			indexEdge({
 				reading: request.sourceReading,
-				relation: "synonym",
+				relation: request.relation,
 				targetKind: "reading",
 				targetReading,
 			}),
@@ -513,9 +517,7 @@ export function planRelationMaintenance<L extends Dumling.Language>(input: {
 				"Relation source Reading is missing from the planning inventory.",
 			);
 		const sourceTargetKind: SourceTargetKind =
-			sourceEntry.knowledge?.semanticRelations?.targetKind === "reading"
-				? "reading"
-				: "lemma";
+			sourceEntry.knowledge?.semanticRelations?.targetKind ?? "lemma";
 
 		const failure =
 			request.target.kind === "shadow"

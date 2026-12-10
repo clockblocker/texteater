@@ -32,7 +32,7 @@ test("relation candidates are judged in one request that states the policy once;
 		relation_3: { choice: "synonym", confidence: 0.95 },
 		relation_4: { choice: "hypernym", confidence: 0.9 },
 		relation_5: { choice: "Unsure", confidence: 0.6 },
-		relation_6: { choice: "None", confidence: 0.9 },
+		relation_6: { choice: "Neither", confidence: 0.9 },
 	};
 	const jev = knowledgeJev((id) =>
 		id.startsWith("kind_")

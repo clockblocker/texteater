@@ -28,6 +28,7 @@ import {
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type {
 	ResolutionStepTarget,
+	ResolvingReadingSeed,
 	UnitRoute,
 } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
@@ -39,11 +40,14 @@ export function ResolutionStepNoteView({
 	target,
 	presentation = "Sheet",
 	unitRoute,
+	initialSeed,
 }: {
 	target: ResolutionStepTarget;
 	presentation?: Presentation;
 	/** The clicked unit's route, from the Segment Selection that dealt this Card. */
 	unitRoute?: UnitRoute;
+	/** Client-side click seed so Frame 0 renders real words and SourceQuote. */
+	initialSeed?: ResolvingReadingSeed;
 }) {
 	const visitorId = useAnonymousVisitorId();
 	const retryResolution = useConvexMutation(
@@ -72,6 +76,7 @@ export function ResolutionStepNoteView({
 			presentation={presentation}
 			note={note}
 			unitRoute={unitRoute}
+			initialSeed={initialSeed}
 			onRetry={() =>
 				retryResolution({ requestId: target.requestId, visitorId })
 			}
@@ -80,18 +85,26 @@ export function ResolutionStepNoteView({
 }
 
 /**
- * The Deck holding this Resolution's Cards keeps up with it, Card by Card.
- * At commit the stored Notes are loaded before they are dealt, so the Lemma
- * and Surface arrive filled in and the steps hand over without their bones
- * flashing.
+ * Reconciles the Deck holding this Resolution's Cards in one single atomic
+ * batch once the Session reaches `Terminal / Complete` (Decision A2). While
+ * running, the Deck stays a calm 1-card view; at commit, every canonical Note
+ * is prefetched under its exact view query key before `ReconcileDeck` swaps
+ * the front Card in place and appends all Tail Cards together.
  */
-function useResolutionDeck(note: ResolutionNote | null) {
+export function useResolutionDeck(note: ResolutionNote | null) {
 	const { presentCards } = useWorkspaceInteraction();
 	const ownsEffects = useOwnsNoteEffects();
 	const queryClient = useQueryClient();
 	const visitorId = useAnonymousVisitorId();
 	useEffect(() => {
-		if (!note || !ownsEffects) return;
+		if (
+			!note ||
+			!ownsEffects ||
+			note.lifecycle.state !== "Terminal" ||
+			note.lifecycle.outcome !== "Complete"
+		) {
+			return;
+		}
 		const cards = resolutionDeckCards(note);
 		let current = true;
 		void prefetchCardNotes(queryClient, visitorId, cards).then(() => {
@@ -104,7 +117,7 @@ function useResolutionDeck(note: ResolutionNote | null) {
 }
 
 /** Whether the Session ended without an occurrence: Unresolved, or failed for good. */
-function failedSession(note: ResolutionNote): boolean {
+export function failedSession(note: ResolutionNote): boolean {
 	return (
 		note.lifecycle.state === "Terminal" &&
 		note.lifecycle.outcome !== "Complete"
@@ -122,6 +135,7 @@ export function ResolutionStepNoteFrame({
 	presentation,
 	note,
 	unitRoute,
+	initialSeed,
 	onRetry,
 }: {
 	stepKind: ResolutionStepTarget["stepKind"];
@@ -130,6 +144,7 @@ export function ResolutionStepNoteFrame({
 	/** Null until the Session's first result arrives. */
 	note: ResolutionNote | null;
 	unitRoute?: UnitRoute;
+	initialSeed?: ResolvingReadingSeed;
 	onRetry?: () => Promise<unknown>;
 }) {
 	if (stepKind === "Attestation")
@@ -150,6 +165,7 @@ export function ResolutionStepNoteFrame({
 				requestId,
 				note,
 				...(unitRoute ? { unitRoute } : {}),
+				...(initialSeed ? { initialSeed } : {}),
 			}}
 			presentation={presentation}
 		/>
@@ -201,7 +217,7 @@ function ResolvingAttestationNote({
  * clicked words, still, and why. A Session that failed for good can be
  * retried; an Unresolved unit cannot.
  */
-function ResolutionFailure({
+export function ResolutionFailure({
 	note,
 	presentation,
 	onRetry,

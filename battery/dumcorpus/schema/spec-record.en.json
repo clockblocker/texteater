@@ -2236,6 +2236,18 @@
 											},
 											"morphemes": {
 												"$ref": "#/$defs/__schema254"
+											},
+											"headPieceIndex": {
+												"anyOf": [
+													{
+														"type": "integer",
+														"minimum": 0,
+														"maximum": 9007199254740991
+													},
+													{
+														"type": "null"
+													}
+												]
 											}
 										},
 										"additionalProperties": false
@@ -2252,676 +2264,134 @@
 													"synonym": {
 														"type": "array",
 														"items": {
-															"anyOf": [
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema37"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema60"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema74"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema80"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema88"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema97"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema101"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema107"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema113"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema121"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema127"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema133"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema142"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema149"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema154"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema158"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema165"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema178"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema184"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema189"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema195"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema202"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema208"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema214"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema218"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema222"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema226"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema230"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema234"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema238"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema242"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																},
-																{
-																	"type": "object",
-																	"properties": {
-																		"unitKind": {
-																			"type": "string",
-																			"const": "Reading"
-																		},
-																		"lemma": {
-																			"$ref": "#/$defs/__schema246"
-																		},
-																		"emojiDescription": {
-																			"$ref": "#/$defs/__schema259"
-																		}
-																	},
-																	"required": [
-																		"unitKind",
-																		"lemma",
-																		"emojiDescription"
-																	],
-																	"additionalProperties": false
-																}
-															]
+															"$ref": "#/$defs/__schema259"
+														}
+													},
+													"nearSynonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema259"
+														}
+													},
+													"antonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema259"
+														}
+													},
+													"nearAntonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema259"
+														}
+													},
+													"converse": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema259"
+														}
+													},
+													"causativeOf": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema259"
+														}
+													},
+													"passiveOf": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema259"
+														}
+													},
+													"hypernym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema259"
+														}
+													},
+													"holonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema259"
+														}
+													},
+													"endonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema257"
+														}
+													}
+												},
+												"required": [
+													"targetKind"
+												],
+												"additionalProperties": false
+											},
+											{
+												"type": "object",
+												"properties": {
+													"targetKind": {
+														"type": "string",
+														"const": "mixed"
+													},
+													"synonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema261"
+														}
+													},
+													"nearSynonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema261"
+														}
+													},
+													"antonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema261"
+														}
+													},
+													"nearAntonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema261"
+														}
+													},
+													"converse": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema261"
+														}
+													},
+													"causativeOf": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema261"
+														}
+													},
+													"passiveOf": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema261"
+														}
+													},
+													"hypernym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema261"
+														}
+													},
+													"holonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema261"
+														}
+													},
+													"endonym": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema257"
 														}
 													}
 												},
@@ -2961,6 +2431,24 @@
 															"$ref": "#/$defs/__schema257"
 														}
 													},
+													"converse": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema257"
+														}
+													},
+													"causativeOf": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema257"
+														}
+													},
+													"passiveOf": {
+														"type": "array",
+														"items": {
+															"$ref": "#/$defs/__schema257"
+														}
+													},
 													"hypernym": {
 														"type": "array",
 														"items": {
@@ -2988,7 +2476,7 @@
 										"minItems": 1,
 										"type": "array",
 										"items": {
-											"$ref": "#/$defs/__schema260"
+											"$ref": "#/$defs/__schema262"
 										}
 									},
 									"source": {
@@ -3051,6 +2539,53 @@
 											"Initiation",
 											"Transition"
 										]
+									},
+									"register": {
+										"type": "string",
+										"enum": [
+											"Vulgar",
+											"Slang",
+											"Colloquial",
+											"Neutral",
+											"Formal",
+											"Literary",
+											"Archaic"
+										]
+									},
+									"attitude": {
+										"type": "string",
+										"enum": [
+											"Pejorative",
+											"Jocular",
+											"Euphemistic",
+											"Affectionate"
+										]
+									},
+									"variety": {
+										"minItems": 1,
+										"type": "array",
+										"items": {
+											"$ref": "#/$defs/__schema264"
+										}
+									},
+									"stratum": {
+										"type": "string",
+										"enum": [
+											"Wago",
+											"Kango",
+											"Gairaigo",
+											"Hybrid"
+										]
+									},
+									"keigo": {
+										"type": "string",
+										"enum": [
+											"Plain",
+											"Polite",
+											"Honorific",
+											"Humble",
+											"PoliteHumble"
+										]
 									}
 								},
 								"additionalProperties": false
@@ -3058,10 +2593,10 @@
 							"paradigm": {
 								"type": "object",
 								"propertyNames": {
-									"$ref": "#/$defs/__schema262"
+									"$ref": "#/$defs/__schema265"
 								},
 								"additionalProperties": {
-									"$ref": "#/$defs/__schema263"
+									"$ref": "#/$defs/__schema266"
 								},
 								"description": "The forms, or the marker, this Reading licenses per Variation Dimension of its Lemma's Paradigm: plural (Pizzen, or NoPlural), preterite (stand auf), present1, present2, present3, pastParticiple, subjunctivePast."
 							},
@@ -3069,40 +2604,55 @@
 								"type": "object",
 								"properties": {
 									"transcription": {
-										"$ref": "#/$defs/__schema264"
+										"$ref": "#/$defs/__schema267"
 									},
 									"displayForm": {
-										"$ref": "#/$defs/__schema264"
+										"$ref": "#/$defs/__schema267"
 									},
 									"definition": {
-										"$ref": "#/$defs/__schema264"
+										"$ref": "#/$defs/__schema267"
 									},
 									"translations": {
-										"$ref": "#/$defs/__schema265"
+										"$ref": "#/$defs/__schema268"
 									},
 									"breakdown": {
-										"$ref": "#/$defs/__schema264"
+										"$ref": "#/$defs/__schema267"
 									},
 									"semanticRelations": {
-										"$ref": "#/$defs/__schema266"
+										"$ref": "#/$defs/__schema269"
 									},
 									"valency": {
-										"$ref": "#/$defs/__schema264"
+										"$ref": "#/$defs/__schema267"
 									},
 									"source": {
-										"$ref": "#/$defs/__schema264"
+										"$ref": "#/$defs/__schema267"
 									},
 									"locutionType": {
-										"$ref": "#/$defs/__schema264"
+										"$ref": "#/$defs/__schema267"
 									},
 									"sayingType": {
-										"$ref": "#/$defs/__schema264"
+										"$ref": "#/$defs/__schema267"
 									},
 									"formulaRole": {
-										"$ref": "#/$defs/__schema264"
+										"$ref": "#/$defs/__schema267"
+									},
+									"register": {
+										"$ref": "#/$defs/__schema267"
+									},
+									"attitude": {
+										"$ref": "#/$defs/__schema267"
+									},
+									"variety": {
+										"$ref": "#/$defs/__schema267"
+									},
+									"stratum": {
+										"$ref": "#/$defs/__schema267"
+									},
+									"keigo": {
+										"$ref": "#/$defs/__schema267"
 									},
 									"paradigm": {
-										"$ref": "#/$defs/__schema267"
+										"$ref": "#/$defs/__schema270"
 									}
 								},
 								"additionalProperties": false,
@@ -8479,17 +8029,699 @@
 			"minLength": 1
 		},
 		"__schema259": {
+			"anyOf": [
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema37"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema60"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema74"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema80"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema88"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema97"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema101"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema107"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema113"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema121"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema127"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema133"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema142"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema149"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema154"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema158"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema165"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema178"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema184"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema189"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema195"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema202"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema208"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema214"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema218"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema222"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema226"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema230"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema234"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema238"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema242"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				},
+				{
+					"type": "object",
+					"properties": {
+						"unitKind": {
+							"type": "string",
+							"const": "Reading"
+						},
+						"lemma": {
+							"$ref": "#/$defs/__schema246"
+						},
+						"emojiDescription": {
+							"$ref": "#/$defs/__schema260"
+						}
+					},
+					"required": [
+						"unitKind",
+						"lemma",
+						"emojiDescription"
+					],
+					"additionalProperties": false
+				}
+			]
+		},
+		"__schema260": {
 			"type": "string",
 			"minLength": 1
 		},
-		"__schema260": {
+		"__schema261": {
+			"anyOf": [
+				{
+					"$ref": "#/$defs/__schema257"
+				},
+				{
+					"$ref": "#/$defs/__schema259"
+				}
+			]
+		},
+		"__schema262": {
 			"minItems": 1,
 			"type": "array",
 			"items": {
-				"$ref": "#/$defs/__schema261"
+				"$ref": "#/$defs/__schema263"
 			}
 		},
-		"__schema261": {
+		"__schema263": {
 			"anyOf": [
 				{
 					"type": "object",
@@ -8565,7 +8797,31 @@
 				}
 			]
 		},
-		"__schema262": {
+		"__schema264": {
+			"type": "string",
+			"enum": [
+				"DE",
+				"AT",
+				"CH",
+				"NL",
+				"BE",
+				"US",
+				"GB",
+				"AU",
+				"MSA",
+				"Classical",
+				"EGY",
+				"LEV",
+				"GLF",
+				"MAG",
+				"Yleiskieli",
+				"Puhekieli",
+				"StadinSlangi",
+				"Tokyo",
+				"Kansai"
+			]
+		},
+		"__schema265": {
 			"type": "string",
 			"enum": [
 				"plural",
@@ -8578,14 +8834,14 @@
 				"preteritePlur"
 			]
 		},
-		"__schema263": {
+		"__schema266": {
 			"minItems": 1,
 			"type": "array",
 			"items": {
 				"$ref": "#/$defs/__schema0"
 			}
 		},
-		"__schema264": {
+		"__schema267": {
 			"type": "string",
 			"enum": [
 				"Authored",
@@ -8593,71 +8849,80 @@
 			],
 			"description": "Authored: the Knowledge holds this aspect. ReviewedEmpty: a person reviewed it and it has none."
 		},
-		"__schema265": {
+		"__schema268": {
 			"type": "object",
 			"properties": {
 				"en": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"ru": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				}
 			},
 			"additionalProperties": false
 		},
-		"__schema266": {
+		"__schema269": {
 			"type": "object",
 			"properties": {
 				"synonym": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"nearSynonym": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"antonym": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"nearAntonym": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
+				},
+				"converse": {
+					"$ref": "#/$defs/__schema267"
+				},
+				"causativeOf": {
+					"$ref": "#/$defs/__schema267"
+				},
+				"passiveOf": {
+					"$ref": "#/$defs/__schema267"
 				},
 				"hypernym": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"holonym": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"endonym": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				}
 			},
 			"additionalProperties": false
 		},
-		"__schema267": {
+		"__schema270": {
 			"type": "object",
 			"properties": {
 				"plural": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"preterite": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"present1": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"present2": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"present3": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"pastParticiple": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"subjunctivePast": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				},
 				"preteritePlur": {
-					"$ref": "#/$defs/__schema264"
+					"$ref": "#/$defs/__schema267"
 				}
 			},
 			"additionalProperties": false,

@@ -1,3 +1,4 @@
+import { isRecord } from "common-utils";
 import type { ReadingEntry, ReadingKnowledgeChange } from "dumdict/planning";
 
 import type * as Dumrel from "dumrel/types";
@@ -31,66 +32,109 @@ export type SemanticRelationChange<
 type RelationEdgeEdit = {
 	readonly kind: SemanticRelationChange["kind"];
 	readonly relation: Dumrel.DirectSemanticRelation;
-	readonly targetKind: "lemma" | "reading";
+	readonly targetKind: "lemma" | "reading" | "mixed";
 	readonly targets: readonly unknown[];
 };
 
+type ResolvedEdgeTarget =
+	| {
+			readonly kind: "reading";
+			readonly id: Id<"readings">;
+			readonly key: string;
+	  }
+	| {
+			readonly kind: "lemma";
+			readonly id: Id<"lemmas">;
+			readonly key: string;
+	  };
+
+function isReadingUnit(target: unknown): boolean {
+	return isRecord(target) && target.unitKind === "Reading";
+}
+
 /** Resolves direct relation targets to their row IDs, deduplicated in order. */
-async function relationTargetIds(
+async function resolveEdgeTargets(
 	ctx: MutationCtx,
 	edit: RelationEdgeEdit,
 	source: { readingId: Id<"readings">; lemmaId: Id<"lemmas"> },
-): Promise<Array<Id<"readings"> | Id<"lemmas">>> {
-	if (edit.targetKind === "reading") {
-		const targetKeys = [
-			...new Set(
-				edit.targets.map((target) => readingIdentityKey(target)),
-			),
-		];
-		const targets = await Promise.all(
-			targetKeys.map((key) => findReadingRowByKey(ctx, key)),
-		);
-		const ids = targets.map((target) => {
-			if (!target)
+): Promise<ResolvedEdgeTarget[]> {
+	const seen = new Set<string>();
+	const resolved: ResolvedEdgeTarget[] = [];
+	for (const target of edit.targets) {
+		const targetIsReading =
+			edit.targetKind === "reading" ||
+			(edit.targetKind === "mixed" && isReadingUnit(target));
+		if (targetIsReading) {
+			if (edit.relation === "endonym") {
+				throw new Error("Endonym direct claims must target a Lemma.");
+			}
+			const readingKey = readingIdentityKey(target);
+			const dedupeKey = `reading:${readingKey}`;
+			if (seen.has(dedupeKey)) continue;
+			seen.add(dedupeKey);
+			const row = await findReadingRowByKey(ctx, readingKey);
+			if (!row) {
 				throw new Error(
 					"A Semantic Relation target Reading is missing.",
 				);
-			return target.canonical._id;
-		});
-		if (ids.includes(source.readingId))
-			throw new Error("A Reading cannot relate directly to itself.");
-		return ids;
-	}
-	const targetKeys = [
-		...new Set(edit.targets.map((target) => lemmaIdentityKey(target))),
-	];
-	const targets = await Promise.all(
-		targetKeys.map((key) => findLemmaByKey(ctx, key)),
-	);
-	const ids = targets.map((target) => {
-		if (!target)
+			}
+			if (row.canonical._id === source.readingId) {
+				throw new Error("A Reading cannot relate directly to itself.");
+			}
+			resolved.push({
+				kind: "reading",
+				id: row.canonical._id,
+				key: `reading:${row.canonical._id}`,
+			});
+			continue;
+		}
+		const lemmaKey = lemmaIdentityKey(target);
+		const dedupeKey = `lemma:${lemmaKey}`;
+		if (seen.has(dedupeKey)) continue;
+		seen.add(dedupeKey);
+		const row = await findLemmaByKey(ctx, lemmaKey);
+		if (!row) {
 			throw new Error("A Semantic Relation target Lemma is missing.");
-		return target.canonical._id;
-	});
-	if (ids.includes(source.lemmaId))
-		throw new Error("A Reading cannot relate directly to its own Lemma.");
-	return ids;
+		}
+		if (row.canonical._id === source.lemmaId) {
+			throw new Error(
+				"A Reading cannot relate directly to its own Lemma.",
+			);
+		}
+		resolved.push({
+			kind: "lemma",
+			id: row.canonical._id,
+			key: `lemma:${row.canonical._id}`,
+		});
+	}
+	return resolved;
+}
+
+function existingEdgeKey(edge: {
+	readonly targetKind?: "lemma" | "reading";
+	readonly targetReadingId?: Id<"readings">;
+	readonly targetLemmaId?: Id<"lemmas">;
+}): string | null {
+	if (edgeTargetKind(edge) === "reading") {
+		return edge.targetReadingId ? `reading:${edge.targetReadingId}` : null;
+	}
+	return edge.targetLemmaId ? `lemma:${edge.targetLemmaId}` : null;
 }
 
 /**
  * Stores one relation edit as edges whose creation order is the relation's
  * target order: Contribute appends the targets it lacks, Correct replaces
  * the targets in its own order, and Retract removes the relation.
+ * Supports Lemma, Reading, and Mixed target modes (ADR 0011, ADR 0059).
  */
 export async function syncRelationEdges(
 	ctx: MutationCtx,
 	source: { readingId: Id<"readings">; lemmaId: Id<"lemmas"> },
 	edit: RelationEdgeEdit,
 ): Promise<void> {
-	if (edit.targetKind === "reading" && edit.relation !== "synonym")
-		throw new Error(
-			"Reading-targeted direct claims currently support Synonym only.",
-		);
+	if (edit.targetKind === "reading" && edit.relation === "endonym") {
+		throw new Error("Endonym direct claims must target a Lemma.");
+	}
 	const existing = await ctx.db
 		.query("semanticRelationEdges")
 		.withIndex("by_source_reading_id_and_relation", (q) =>
@@ -104,63 +148,59 @@ export async function syncRelationEdges(
 			`A Reading supports at most ${MAX_RELATIONS_PER_READING} Semantic Relation edges.`,
 		);
 	}
-	if (existing.some((edge) => edgeTargetKind(edge) !== edit.targetKind))
-		throw new Error(
-			"One Reading Knowledge value cannot mix Lemma- and Reading-targeted Semantic Relations.",
-		);
 	if (edit.kind === "Retract") {
 		await Promise.all(existing.map((edge) => ctx.db.delete(edge._id)));
 		return;
 	}
-	const targetIds = await relationTargetIds(ctx, edit, source);
-	const storedIds = existing.map((edge) =>
-		edit.targetKind === "reading"
-			? edge.targetReadingId
-			: edge.targetLemmaId,
-	);
-	let inserted: readonly (Id<"readings"> | Id<"lemmas">)[];
+	const targetEntries = await resolveEdgeTargets(ctx, edit, source);
+	const storedKeys = existing.map(existingEdgeKey);
+	let inserted: readonly ResolvedEdgeTarget[];
 	if (edit.kind === "Correct") {
 		if (
-			storedIds.length === targetIds.length &&
-			storedIds.every((id, index) => id === targetIds[index])
+			storedKeys.length === targetEntries.length &&
+			storedKeys.every((key, index) => key === targetEntries[index]?.key)
 		)
 			return;
 		await Promise.all(existing.map((edge) => ctx.db.delete(edge._id)));
-		inserted = targetIds;
+		inserted = targetEntries;
 	} else {
-		const stored = new Set<string | undefined>(storedIds);
-		inserted = targetIds.filter((id) => !stored.has(id));
+		const stored = new Set<string | null>(storedKeys);
+		inserted = targetEntries.filter((entry) => !stored.has(entry.key));
 	}
 	// Sequential inserts give the edges their target order (read by creation time).
-	for (const targetId of inserted)
+	for (const entry of inserted) {
 		await ctx.db.insert(
 			"semanticRelationEdges",
-			edit.targetKind === "reading"
+			entry.kind === "reading"
 				? {
 						sourceReadingId: source.readingId,
 						targetKind: "reading",
-						targetReadingId: targetId as Id<"readings">,
+						targetReadingId: entry.id,
 						relation: edit.relation,
 					}
 				: {
 						sourceReadingId: source.readingId,
 						targetKind: "lemma",
-						targetLemmaId: targetId as Id<"lemmas">,
+						targetLemmaId: entry.id,
 						relation: edit.relation,
 					},
 		);
+	}
 }
 
 export function relationEdgeEdit(change: {
 	readonly kind: SemanticRelationChange["kind"];
 	readonly relation: Dumrel.DirectSemanticRelation;
-	readonly targetKind?: "lemma" | "reading";
+	readonly targetKind?: "lemma" | "reading" | "mixed";
 	readonly value?: readonly unknown[];
 }): RelationEdgeEdit {
 	return {
 		kind: change.kind,
 		relation: change.relation,
-		targetKind: change.targetKind === "reading" ? "reading" : "lemma",
+		targetKind:
+			change.targetKind === "reading" || change.targetKind === "mixed"
+				? change.targetKind
+				: "lemma",
 		targets: change.value ?? [],
 	};
 }
@@ -171,7 +211,10 @@ export function knowledgeRelationEdits<
 >(knowledge: ReadingEntry<L>["knowledge"]): RelationEdgeEdit[] {
 	const relations = knowledge?.semanticRelations;
 	if (!relations) return [];
-	const targetKind = relations.targetKind === "reading" ? "reading" : "lemma";
+	const targetKind: "lemma" | "reading" | "mixed" =
+		relations.targetKind === "reading" || relations.targetKind === "mixed"
+			? relations.targetKind
+			: "lemma";
 	return Object.entries(relations).flatMap(([relation, targets]) =>
 		relation === "targetKind" || !Array.isArray(targets)
 			? []

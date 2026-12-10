@@ -66,7 +66,7 @@ export type RootMatcherRule = {
 	readonly collapseGeminateConsonants?: boolean;
 };
 
-/** Per-language script-safe morphology hooks (#1394). */
+/** Per-language script-safe morphology hooks (#1394, ADR 0050, ADR 0059). */
 type LanguageMorphology = {
 	/** Script-safe letter folding for alignment and root matching. */
 	readonly fold?: (text: string) => string;
@@ -81,6 +81,22 @@ type LanguageMorphology = {
 	};
 	/** Whether a Postfix (e.g. Russian `-ся`) may stand after a word's Ending. */
 	readonly allowPostfixAfterEnding?: boolean;
+	/**
+	 * Default compound headedness for `$0` deterministic `headPieceIndex`
+	 * derivation when a Breakdown carries no explicit `headPieceIndex` (ADR 0050, ADR 0059).
+	 */
+	readonly defaultHeadedness?: "rightmost" | "leftmost" | "none";
+	/**
+	 * Language-pack opt-in for `ultimateRoot` indexing (`ru`/`fi`/`ar`/`he` ON;
+	 * `de`/`ja` OFF) (ADR 0059).
+	 */
+	readonly ultimateRootOptIn?: boolean;
+	/**
+	 * Script-safe Step-2 Pending Shadow pre-filter comparing a Pending Shadow's
+	 * `displayFormHint` against a candidate Reading's stored `displayForm` or
+	 * `canonicalForm` (ADR 0059).
+	 */
+	readonly displayFormCompatible?: (hint: string, stored: string) => boolean;
 };
 
 /**

@@ -17,6 +17,8 @@ type LoadedNoteData = NonNullable<
 export type ReadingNotePending = {
 	/** No Reading or Lemma exists yet: identities are placeholders and must not be followed. */
 	readonly identity: true;
+	/** The Unit's linguistic route has not landed yet, so the model borrows a neutral fallback route until Judgement or Grammar settles. */
+	readonly routeUnknown?: boolean;
 	/** The Emoji Description has not been generated yet. */
 	readonly emojiDescription: boolean;
 	/** The emoji arrived while this Presentation was showing its bone, so it animates in. */

@@ -5,6 +5,8 @@ import {
 	type RefObject,
 	useContext,
 	useEffect,
+	useLayoutEffect,
+	useRef,
 	useState,
 } from "react";
 import { remPx } from "./deck-geometry";
@@ -139,6 +141,45 @@ export function PresentationHeading({
 	readonly children: ReactNode;
 }) {
 	const { linksDrag } = useHeadingDesign();
+	const titleBarRef = useRef<HTMLDivElement>(null);
+	const prevFoldedRef = useRef(folded);
+	const foldAnimRef = useRef<Animation | null>(null);
+
+	/* Compositor-only settle when a settled Cover folds or unfolds on scroll:
+	   glyph size switches cleanly once (zero per-frame re-rasterization jank)
+	   while transform + opacity glide on the GPU. */
+	useLayoutEffect(() => {
+		const prev = prevFoldedRef.current;
+		prevFoldedRef.current = folded;
+		if (prev === folded || !foldTransition) return;
+		const row = titleBarRef.current?.querySelector<HTMLElement>(
+			'[data-slot="note-title-row"]',
+		);
+		if (!row || typeof row.animate !== "function") return;
+		const reduced =
+			typeof window !== "undefined" &&
+			window.matchMedia?.("(prefers-reduced-motion: reduce)").matches &&
+			document.documentElement.dataset.motionPreference !== "ignore";
+		if (reduced) return;
+		foldAnimRef.current?.cancel();
+		const dy = folded ? 6 : -6;
+		const fromScale = folded ? 1.08 : 0.92;
+		foldAnimRef.current = row.animate(
+			[
+				{
+					transform: `translate3d(0, ${dy}px, 0) scale(${fromScale})`,
+					opacity: 0.78,
+				},
+				{ transform: "translate3d(0, 0, 0) scale(1)", opacity: 1 },
+			],
+			{ duration: 200, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+		);
+		return () => {
+			foldAnimRef.current?.cancel();
+			foldAnimRef.current = null;
+		};
+	}, [folded, foldTransition]);
+
 	const gutter = headingGutterCss();
 	const trailingTrack = dock ? `minmax(${gutter}, auto)` : gutter;
 	const bottomPad = folded
@@ -179,6 +220,7 @@ export function PresentationHeading({
 							</div>
 						) : null}
 						<div
+							ref={titleBarRef}
 							data-heading-title=""
 							data-title-bar=""
 							data-title-fold-transition={

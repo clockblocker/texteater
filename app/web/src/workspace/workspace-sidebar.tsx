@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CircularProgress, THEME_PRESETS, useTheme } from "lego";
 import {
 	BookOpenIcon,
+	LayersIcon,
 	PanelLeftCloseIcon,
 	SearchIcon,
 	SettingsIcon,
@@ -22,15 +23,15 @@ import {
 import { centerInScroller } from "@/views/scroll-prose-list";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { api } from "../../convex/_generated/api";
-import { LIBRARY, SETTINGS } from "./application-menu";
+import { LENSES, LIBRARY, SETTINGS } from "./application-menu";
 import { paneChapterMenuAtom } from "./compass/pane-header-meta";
 import {
 	DRAWER_ENTER,
 	DRAWER_EXIT,
 	DRAWER_SCRIM,
 	motionOf,
+	RAIL_CONTENT,
 	RAIL_REDUCED,
-	RAIL_TOGGLE,
 } from "./motion/motion-spec";
 import { THEME_PRESET_META } from "./reader-typography-popover";
 import { SidebarGrammarSection } from "./sidebar-grammar-section";
@@ -47,19 +48,18 @@ import {
 	workspaceSubjectKey,
 } from "./workspace-subject";
 
-const SIDEBAR_WIDTH_PX = 236;
 const DESKTOP_SIDEBAR_QUERY = "(min-width: 1024px)";
 const MAX_READING_ITEMS = 5;
 
 const ROW_BASE_CLASS =
-	"flex min-h-8 w-full cursor-pointer touch-manipulation items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-start text-[0.8125rem] leading-[1.3] transition-[background-color,color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.985] motion-reduce:transition-none [@media(pointer:coarse)]:min-h-10";
+	"flex min-h-8 w-full cursor-pointer touch-manipulation items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-start text-[0.8125rem] leading-[1.3] transition-[background-color,color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.985] [@media(pointer:coarse)]:min-h-10";
 
 const ROW_ACTIVE_CLASS = "bg-surface-sidebar-active font-medium text-ink";
 const ROW_IDLE_CLASS =
 	"text-ink-muted [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink";
 
 const HEADER_ICON_BUTTON_CLASS =
-	"grid size-7 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md text-ink-muted transition-[background-color,color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.95] active:bg-[var(--surface-hover)] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-4 [&_svg]:stroke-[1.75]";
+	"grid size-7 shrink-0 cursor-pointer touch-manipulation place-items-center rounded-md text-ink-muted transition-[background-color,color,scale] duration-150 ease-out select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.95] active:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:bg-[var(--surface-hover)] [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink [&_svg]:size-4 [&_svg]:stroke-[1.75]";
 
 /** Whether the viewport is wide enough (`>= 1024px`) for the persistent desktop rail. */
 export function isDesktopSidebarViewport(): boolean {
@@ -160,6 +160,7 @@ function SidebarPrimaryNav({
 	readonly onSelectMenuItem: (item: string) => void;
 }) {
 	const libraryActive = isAtMenuItemRoot && activeMenuItem === LIBRARY;
+	const lensesActive = isAtMenuItemRoot && activeMenuItem === LENSES;
 	const settingsActive = isAtMenuItemRoot && activeMenuItem === SETTINGS;
 
 	return (
@@ -175,6 +176,18 @@ function SidebarPrimaryNav({
 					aria-hidden="true"
 				/>
 				<span className="min-w-0 truncate">Library</span>
+			</button>
+			<button
+				type="button"
+				aria-current={lensesActive ? "page" : undefined}
+				onClick={() => onSelectMenuItem(LENSES)}
+				className={`${ROW_BASE_CLASS} ${lensesActive ? ROW_ACTIVE_CLASS : ROW_IDLE_CLASS}`}
+			>
+				<LayersIcon
+					className="size-4 shrink-0 stroke-[1.75] text-ink-muted"
+					aria-hidden="true"
+				/>
+				<span className="min-w-0 truncate">Lenses</span>
 			</button>
 			<button
 				type="button"
@@ -362,7 +375,7 @@ function SidebarThemeFooter() {
 							aria-pressed={active}
 							title={meta.label}
 							onClick={() => setPreset(preset)}
-							className={`size-4 cursor-pointer touch-manipulation rounded-full transition-transform duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.9] motion-reduce:transition-none ${
+							className={`size-4 cursor-pointer touch-manipulation rounded-full transition-[opacity,scale] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/60 active:scale-[0.95] ${
 								active
 									? "ring-2 ring-primary ring-offset-2 ring-offset-[var(--sidebar)]"
 									: "opacity-85 [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-100"
@@ -498,54 +511,66 @@ export function WorkspaceSidebar({
 		setQuickFind("global");
 	};
 
-	const railTransition = motionOf(reduce ? RAIL_REDUCED : RAIL_TOGGLE);
+	const railTransition = motionOf(reduce ? RAIL_REDUCED : RAIL_CONTENT);
 	const scrimTransition = motionOf(reduce ? RAIL_REDUCED : DRAWER_SCRIM);
 	const drawerEnter = motionOf(reduce ? RAIL_REDUCED : DRAWER_ENTER);
 	const drawerExit = motionOf(reduce ? RAIL_REDUCED : DRAWER_EXIT);
 	const isRtl =
 		typeof document !== "undefined" &&
-		getComputedStyle(document.documentElement).direction === "rtl";
-	const drawerOffscreenX = reduce
-		? 0
+		document.documentElement.dir === "rtl";
+	const railOpen = { transform: "translateX(0px)", opacity: 1 };
+	const railClosed = reduce
+		? { transform: "translateX(0px)", opacity: 0 }
+		: {
+				transform: isRtl ? "translateX(6px)" : "translateX(-6px)",
+				opacity: 0,
+			};
+	const drawerOffscreenTransform = reduce
+		? "translateX(0%)"
 		: isRtl
-			? SIDEBAR_WIDTH_PX
-			: -SIDEBAR_WIDTH_PX;
+			? "translateX(100%)"
+			: "translateX(-100%)";
 	const drawerInitial = {
-		x: drawerOffscreenX,
+		transform: drawerOffscreenTransform,
 		opacity: reduce ? 0 : 1,
 	};
 
 	return (
 		<>
-			{/* Desktop collapsible left rail (>= 1024px) */}
-			<motion.aside
+			{/* Desktop collapsible left rail (>= 1024px): 0ms column snap, GPU inner glide */}
+			<aside
 				aria-label="Sidebar"
 				data-slot="workspace-sidebar"
 				inert={!desktopOpen || undefined}
 				aria-hidden={!desktopOpen || undefined}
-				initial={false}
-				animate={{
-					width: desktopOpen ? SIDEBAR_WIDTH_PX : 0,
-					opacity: desktopOpen ? 1 : 0,
-				}}
-				transition={railTransition}
-				className="hidden h-full shrink-0 overflow-hidden border-e border-hairline bg-[var(--sidebar)] lg:flex"
+				className={`hidden h-full shrink-0 overflow-hidden bg-[var(--sidebar)] lg:flex ${
+					desktopOpen
+						? "w-[236px] border-e border-hairline"
+						: "w-0 border-e-0"
+				}`}
 			>
-				<SidebarBody
-					isDrawer={false}
-					activeMenuItem={activeMenuItem}
-					isAtMenuItemRoot={isAtMenuItemRoot}
-					activeGroundSubjectKey={activeGroundSubjectKey}
-					activeLineSubjectKeys={activeLineSubjectKeys}
-					readingEntries={readingEntries}
-					scrollProgress={scrollProgress}
-					onSelectMenuItem={handleSelectMenuItem}
-					onNavigate={handleNavigate}
-					onQuickFind={handleQuickFind}
-					onCollapse={() => setDesktopOpen(false)}
-					onCloseDrawer={closeDrawer}
-				/>
-			</motion.aside>
+				<motion.div
+					initial={false}
+					animate={desktopOpen ? railOpen : railClosed}
+					transition={railTransition}
+					className="flex h-full w-[236px] shrink-0"
+				>
+					<SidebarBody
+						isDrawer={false}
+						activeMenuItem={activeMenuItem}
+						isAtMenuItemRoot={isAtMenuItemRoot}
+						activeGroundSubjectKey={activeGroundSubjectKey}
+						activeLineSubjectKeys={activeLineSubjectKeys}
+						readingEntries={readingEntries}
+						scrollProgress={scrollProgress}
+						onSelectMenuItem={handleSelectMenuItem}
+						onNavigate={handleNavigate}
+						onQuickFind={handleQuickFind}
+						onCollapse={() => setDesktopOpen(false)}
+						onCloseDrawer={closeDrawer}
+					/>
+				</motion.div>
+			</aside>
 
 			{/* Mobile overlay drawer (< 1024px) */}
 			<AnimatePresence>
@@ -567,12 +592,12 @@ export function WorkspaceSidebar({
 							data-slot="workspace-sidebar-drawer"
 							initial={drawerInitial}
 							animate={{
-								x: 0,
+								transform: "translateX(0%)",
 								opacity: 1,
 								transition: drawerEnter,
 							}}
 							exit={{
-								x: drawerOffscreenX,
+								transform: drawerOffscreenTransform,
 								opacity: reduce ? 0 : 1,
 								transition: drawerExit,
 							}}
