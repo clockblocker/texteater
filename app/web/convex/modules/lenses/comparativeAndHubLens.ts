@@ -1,5 +1,6 @@
 import { isRecord } from "common-utils";
 import type * as Dumrel from "dumrel/types";
+import type { Doc } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { convexAuthoredCatalogPort } from "../../model/authoredCatalog";
 import {

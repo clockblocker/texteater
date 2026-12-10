@@ -156,7 +156,7 @@ describe("multi-language Notes presentation, Com gender, and RTL/BiDi", () => {
 			}),
 		);
 		expect(fusionMarkup).toContain(
-			'data-fusion-breakdown="" lang="he" dir="rtl"',
+			'data-fusion-breakdown="" data-target-lang="he" lang="he" dir="rtl"',
 		);
 	});
 

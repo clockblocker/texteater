@@ -352,7 +352,7 @@ type _HeReadingFitsHeHeader = Expect<
 type _EnAttestationFitsEnHeader = Expect<
 	Attestation<"en"> extends AttestationHeader<"en"> ? true : false
 >;
-export function genericHeaders<L extends Language>(
+function _genericHeaders<L extends Language>(
 	lemma: Lemma<L>,
 	surface: Surface<L>,
 	reading: Reading<L>,
@@ -364,3 +364,4 @@ export function genericHeaders<L extends Language>(
 	const ah: AttestationHeader = attestation;
 	return { lh, sh, rh, ah };
 }
+void _genericHeaders;

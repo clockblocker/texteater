@@ -30,7 +30,7 @@ export type MorphemeLocalizedText = {
 };
 
 /** One sense of a polysemous or multi-POS structural morpheme (e.g. DE `-er` noun vs verb). */
-export type MorphemeCatalogSense = {
+type MorphemeCatalogSense = {
 	readonly label?: MorphemeLocalizedText;
 	readonly gloss: MorphemeLocalizedText;
 	readonly coreFunction: MorphemeLocalizedText;
@@ -70,7 +70,7 @@ export type MorphemeCatalogEntry = {
 };
 
 /** NFC-normalizes and trims a morpheme canonical form while preserving case, hyphens, and diacritics. */
-export function normalizeMorphemeForm(form: string): string {
+function normalizeMorphemeForm(form: string): string {
 	return form.normalize("NFC").trim();
 }
 

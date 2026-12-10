@@ -95,7 +95,7 @@ export function folioBySentence(
 }
 
 /** Shared hook firing `api.folios.request` with optional DEV timing capture. */
-export function useRequestFolioAction() {
+function useRequestFolioAction() {
 	const visitorId = useAnonymousVisitorId();
 	const inspect = useInspectionEnabled();
 	const request = useMutation(api.folios.request);

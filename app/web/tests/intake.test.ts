@@ -438,8 +438,9 @@ test("a mixed paste keeps its Extracted Text, segments only its German Sentences
 		ER,
 		{ segments: [2, 4], route: VERB },
 	]);
-	// Code rules the Hebrew Sentence out, so segmentation never reads it;
-	// the Latin-script ones it cut beside detection were dropped.
+	// Code rules the Hebrew Sentence out, and cooperative cancellation stops
+	// non-target Latin-script Sentences once language detection finishes; only
+	// the German Sentences reach segmentation.
 	expect(
 		segmentationRequests(jev).some((request) =>
 			asksAbout(request, 'ד"ר כהן צחק.'),
@@ -448,6 +449,11 @@ test("a mixed paste keeps its Extracted Text, segments only its German Sentences
 	expect(
 		segmentationRequests(jev).some((request) =>
 			asksAbout(request, "Read the text."),
+		),
+	).toBe(false);
+	expect(
+		segmentationRequests(jev).some((request) =>
+			asksAbout(request, "Er gibt auf."),
 		),
 	).toBe(true);
 	expect(
@@ -506,8 +512,8 @@ test("an undetermined Sentence with no surroundings is stored with no language, 
 			units: [],
 		},
 	]);
-	// Segmentation read it beside detection, and its cut was dropped.
-	expect(segmentationRequests(jev).length).toBeGreaterThan(0);
+	// Cooperative cancellation skips segmentation once detection returns Unknown.
+	expect(segmentationRequests(jev)).toHaveLength(0);
 });
 
 test("re-running intake from the stored Extracted Text rebuilds the same Scroll", async () => {

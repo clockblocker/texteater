@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setSystemTime, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -170,6 +170,8 @@ describe("pushCompiledBundle", () => {
 
 	test("times out wait_for_schema when schemaWaitTimeoutMs elapses", async () => {
 		const fixture = makeBundleFixture();
+		const baseTime = new Date("2026-01-01T00:00:00.000Z");
+		setSystemTime(baseTime);
 		const mockFetch = (async (input: string | URL) => {
 			const url = new URL(String(input));
 			if (url.pathname === "/api/deploy2/start_push") {
@@ -179,7 +181,7 @@ describe("pushCompiledBundle", () => {
 				);
 			}
 			if (url.pathname === "/api/deploy2/wait_for_schema") {
-				await new Promise((resolve) => setTimeout(resolve, 10));
+				setSystemTime(new Date(baseTime.getTime() + 10));
 				return new Response(JSON.stringify({ type: "inProgress" }), {
 					status: 200,
 				});
@@ -199,6 +201,7 @@ describe("pushCompiledBundle", () => {
 				}),
 			).rejects.toThrow("Timed out waiting 5ms");
 		} finally {
+			setSystemTime();
 			fixture.cleanup();
 		}
 	});

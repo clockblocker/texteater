@@ -54,6 +54,7 @@ test("built operational entrypoint has no schema or compiler dependency", async 
 		"normalizeForm",
 		"parseTableSchemaFor",
 		"parseUnit",
+		"plainFormKey",
 		"readingIdentityKey",
 		"routeOf",
 		"sameLemma",

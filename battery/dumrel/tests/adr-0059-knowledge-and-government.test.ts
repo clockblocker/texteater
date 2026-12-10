@@ -8,15 +8,11 @@ import {
 	isCoreHomographRisk,
 	isDisplayFormCompatible,
 	isPairedStructuralRelation,
-	languagePackRelationPresets,
 	matchesCoreFeaturesFilter,
 	parseReadingKnowledge,
-	projectGovernment,
-	projectPrepositionalGovernment,
 	projectSemanticRelations,
 	rootFamilyModelFor,
 	selectKnowledge,
-	usesUltimateRoot,
 } from "dumrel";
 import {
 	isArabicDisplayFormCompatible,
@@ -24,7 +20,13 @@ import {
 	isJapaneseDisplayFormCompatible,
 	isRussianDisplayFormCompatible,
 } from "../src/display-form-compatibility.js";
-import { validateRelationSpecs } from "../src/relations.js";
+import { projectGovernment } from "../src/project-government.js";
+import { projectPrepositionalGovernment } from "../src/project-prepositional-government.js";
+import {
+	languagePackRelationPresets,
+	validateRelationSpecs,
+} from "../src/relations.js";
+import { usesUltimateRoot } from "../src/shadow-matching.js";
 import { aufLemma, houseLemma, houseReading, prefixLemma } from "./fixtures.js";
 
 function germanVerb(

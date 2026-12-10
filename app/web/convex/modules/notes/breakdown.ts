@@ -31,20 +31,11 @@ import { memoized } from "./noteHelpers";
 import { unitReadingEmojiDescription } from "./unitReadingFamilies";
 
 export {
-	type FormationItemView,
-	type FormationsView,
 	formationsValidator,
-	type LoadFormationsOptions,
 	loadFormations,
 	MAX_FORMATION_REFERENCES,
 } from "./breakdownFormations";
-export {
-	loadRootFamilyFormations,
-	MAX_ROOT_HOP_DEPTH,
-	MAX_ROOT_HOP1_SEEDS,
-	MAX_ROOT_TOTAL_FORMATIONS,
-	type RootFamilyResult,
-} from "./breakdownRootFamily";
+export { loadRootFamilyFormations } from "./breakdownRootFamily";
 export {
 	type BreakdownView,
 	breakdownViewValidator,

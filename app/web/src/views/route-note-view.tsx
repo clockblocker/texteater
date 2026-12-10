@@ -87,7 +87,7 @@ export function RouteNoteView({
 				part={hosted ? "Body" : "Note"}
 			/>
 		);
-	} else if (data?.kind !== target.kind) {
+	} else if (!data || data.kind !== target.kind) {
 		heading = hosted ? (
 			<PlainTitle>{`${target.kind} Note not found`}</PlainTitle>
 		) : null;
@@ -118,23 +118,26 @@ export function RouteNoteView({
 			/>
 		);
 	} else if (data.kind === "Attestation") {
-		const attestationInput = {
-			noteData: data,
-			capabilities: {
-				...routeNoteCapabilities(follow, presentation),
-				guides,
-				...(presentation === "Card" ? { explainPronoun } : {}),
-				...(clickedSegmentIndex === undefined
-					? {}
-					: { clickedSegmentIndex }),
-			},
+		const attestationCapabilities = {
+			...routeNoteCapabilities(follow, presentation),
+			guides,
+			...(presentation === "Card" ? { explainPronoun } : {}),
+			...(clickedSegmentIndex === undefined
+				? {}
+				: { clickedSegmentIndex }),
 		};
 		if (hosted) {
-			const parts = renderNoteParts(attestationInput);
+			const parts = renderNoteParts({
+				noteData: data,
+				capabilities: attestationCapabilities,
+			});
 			heading = parts.heading;
 			body = parts.body;
 		} else {
-			body = renderNote(attestationInput);
+			body = renderNote({
+				noteData: data,
+				capabilities: attestationCapabilities,
+			});
 		}
 	} else {
 		heading = hosted

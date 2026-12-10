@@ -67,4 +67,58 @@ export const germanSharedLanguageAdapter = defineSharedLanguageAdapter({
 			? SUBJECT_EXPLETIVE_ES_COMPONENT_KEY
 			: null;
 	},
+	auxiliaryDrillDownLemma: (canonicalForm) => ({
+		unitKind: "Lemma",
+		language: "de",
+		family: "Lexeme",
+		kind: "AUX",
+		canonicalForm,
+		coreFeatures: {},
+	}),
+	reflexiveDrillDownLemma: {
+		unitKind: "Lemma",
+		language: "de",
+		family: "Lexeme",
+		kind: "PRON",
+		canonicalForm: "sich",
+		coreFeatures: {
+			person: null,
+			polite: null,
+			poss: null,
+			pronType: "Prs",
+			case: null,
+			number: null,
+			gender: null,
+		},
+	},
+	selectionPhraseRules: [
+		{
+			guideId: "de/es-gibt",
+			pattern:
+				/\b(?:es\s+(?:gibt|gab|gäbe)|(?:gibt|gab|gäbe)\s+(?:es|'s)|es\s+hat\b.*\bgegeben)\b/iu,
+		},
+		{
+			guideId: "de/es-geht-um",
+			pattern:
+				/\b(?:es\s+(?:geht|ging)\s+um|(?:geht|ging)\s+es\s+um)\b/iu,
+		},
+		{
+			guideId: "de/sich-lassen",
+			pattern:
+				/\b(?:(?:lässt|läßt|ließ|liess|lassen)\s+sich|sich\s+(?:lässt|läßt|ließ|liess|lassen))\b/iu,
+		},
+		{
+			guideId: "de/wuerde-konjunktiv",
+			pattern: /\b(?:würde|würdest|würden|würdet)\b/iu,
+		},
+		{
+			guideId: "de/preposition-article-fusions",
+			pattern:
+				/^(?:am|im|zum|zur|vom|beim|ins|ans|aufs|fürs|durchs|ums|überm|unterm|vorm|hinterm)$/iu,
+		},
+		{
+			guideId: "de/modal-particles",
+			pattern: /^(?:mal|doch|halt|eben|schon|wohl|ja|denn)$/iu,
+		},
+	],
 });

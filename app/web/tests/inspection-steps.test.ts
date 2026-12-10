@@ -105,7 +105,10 @@ test("an inspected submission shows its root and its code steps", async () => {
 		},
 	});
 	expect(payload("Persist submitted text")).toMatchObject({
-		input: { submissionKey: "submission", sourceText: "Die Banken." },
+		input: {
+			submissionKey: "paste:v1:visitor-1:submission",
+			sourceText: "Die Banken.",
+		},
 		output: { scrollId: expect.any(String) },
 	});
 	// Dumgen's calls carry their prompts and answers under DEV inspection (#885).
@@ -124,9 +127,9 @@ test("an inspected submission shows its root and its code steps", async () => {
 
 test("a failed inspected submission fails its root", async () => {
 	const t = createTestConvex();
-	// The key already names another Scroll, so storing fails.
+	// The scoped key already names another Scroll, so storing fails.
 	await submitText(t, [["Die", " ", "Bank", "."]], {
-		submissionKey: "taken",
+		submissionKey: "paste:v1:visitor-1:taken",
 	});
 	const providers = fakeTypeSafe();
 	try {

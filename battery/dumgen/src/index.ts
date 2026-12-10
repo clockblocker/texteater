@@ -43,9 +43,6 @@ export { InvalidModelOutput, ProviderFailure } from "./errors.js";
 export type {
 	ContextDifficulty,
 	ContrastExplanation,
-	ContrastItem,
-	ContrastMinimalPair,
-	ExplainContrastEntry,
 	ExplainContrastInput,
 	ExplainPronounInput,
 	PassageSentence,
@@ -55,7 +52,6 @@ export type {
 	AccumulateTranslationsInput,
 	AccumulateValencyInput,
 	ShadowPromotionDecision,
-	ShadowPromotionPair,
 	TranslationAccumulation,
 	ValencyAccumulation,
 	VerifyShadowPromotionsInput,
@@ -89,7 +85,6 @@ export {
 	lunaRequestAhead,
 } from "./resolve/luna-ahead.js";
 export type {
-	DictionaryLookupCandidate,
 	DictionaryLookupResolution,
 	GrammarResolution,
 	JudgedGrammar,

@@ -51,13 +51,13 @@ test("the public renderer preserves ordered German Reading output, workspace com
 	expect(markup).toContain("To experience happiness.");
 	expect(markup).toContain("Remember the reflexive form.");
 	expect(markup.match(/<textarea/g)).toHaveLength(1);
-	// The title link, the quote surface, the quoted member, and the Shadow relation.
-	expect(markup.match(/<button[^>]*type="button"/g)).toHaveLength(4);
+	// The title link, the quote surface, the quoted member, the Shadow relation, two grammar chips, and the Valency pivot chip.
+	expect(markup.match(/<button[^>]*type="button"/g)).toHaveLength(7);
 	expect(markup).not.toContain("href=");
 	expect(markup.indexOf('data-reading-title=""')).toBeLessThan(
-		markup.indexOf(">Your contexts</h2>"),
+		markup.indexOf(">Seen in</h2>"),
 	);
-	expect(markup.indexOf(">Your contexts</h2>")).toBeLessThan(
+	expect(markup.indexOf(">Seen in</h2>")).toBeLessThan(
 		markup.indexOf('data-block-kind="translations"'),
 	);
 	expect(markup.indexOf('data-block-kind="translations"')).toBeLessThan(
@@ -164,7 +164,12 @@ function readingNote(): ReadingNote {
 			transcription: "zɪç",
 			translations: { en: [[{ kind: "Text", text: "to be happy" }]] },
 			definition: "To experience happiness.",
-			valency: [[{ kind: "Reflexive", governedCase: "Acc" }]],
+			valency: [
+				[
+					{ kind: "Case", governedCase: "Nom" },
+					{ kind: "Reflexive", governedCase: "Acc" },
+				],
+			],
 		},
 		knowledgeUpdatedAt: null,
 		definitionText: { state: "Plain" },
@@ -177,6 +182,7 @@ function readingNote(): ReadingNote {
 				targetCanonicalForm: "traurig",
 				targetFamily: "Lexeme",
 				targetKind: "ADJ",
+				tier: "tier1",
 				target: { kind: "Shadow", shadowId: "shadow-1" },
 			},
 		],

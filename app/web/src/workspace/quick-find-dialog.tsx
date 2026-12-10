@@ -19,7 +19,7 @@ import {
 } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { api } from "../../convex/_generated/api";
-import { paneChapterMenuAtom } from "./compass/pane-header-meta";
+import { paneChapterMenuAtom } from "./compass/pane-header-atoms";
 import {
 	buildCommandItems,
 	buildContentsItems,

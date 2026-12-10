@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 
-export type MotionSceneStep = {
+type MotionSceneStep = {
 	readonly id: string;
 	readonly label: string;
 	readonly description: string;
@@ -36,7 +36,7 @@ export type MotionSceneDefinition = {
 
 export type MotionSceneMeta = Omit<MotionSceneDefinition, "Component">;
 
-export type MotionWorkbenchHandle = {
+type MotionWorkbenchHandle = {
 	readonly scenes: readonly MotionSceneMeta[];
 	readonly currentSceneId: string;
 	readonly getStep: () => string;

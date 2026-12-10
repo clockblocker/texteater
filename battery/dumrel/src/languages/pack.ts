@@ -70,7 +70,7 @@ export type RootMatcherRule = {
  * Policy controlling whether an unbound `UnitShadow` may auto-bind to a single
  * stored Lemma by `(language, family, kind, canonicalForm)` (ADR 0050, ADR 0059).
  */
-export type CoreFeatureHomographPolicy =
+type CoreFeatureHomographPolicy =
 	| "guarded-homographs"
 	| "never-auto-bind-unpointed-lexemes"
 	| "safe-unless-multi-lemma";

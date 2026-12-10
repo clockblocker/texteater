@@ -260,14 +260,14 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 		renderNote({ noteData: note, capabilities }),
 	);
 
-	// Reading Note section order: heading -> sub-header -> Seen in -> Translations -> Definition -> Parts -> Margin note
+	// Reading Note section order: heading -> sub-header -> Seen in -> Translations -> Definition -> Built from -> Margin note
 	const positions = [
 		markup.indexOf('data-reading-title=""'),
 		markup.indexOf('data-slot="reading-subheader"'),
 		markup.indexOf(">Seen in</h2>"),
 		markup.indexOf('data-block-kind="translations"'),
 		markup.indexOf('data-block-kind="definition"'),
-		markup.indexOf(">Parts</h2>"),
+		markup.indexOf(">Built from</h2>"),
 		markup.indexOf('data-block-kind="personal-annotation"'),
 	];
 	for (let i = 1; i < positions.length; i++) {
@@ -289,34 +289,41 @@ test("Reading Note renders in lookup priority order with humanized labels, A11y 
 		/data-breakdown-line="constituents"[^>]*lang="de"[^>]*dir="ltr"/,
 	);
 
-	// MorphemesLine renders directly in Sheet (zero morph wrapper), scaled, quiet resting marks, focus-visible & min-w-6
+	// 1-to-1 redundant MorphemesLine is suppressed when Constituents already show Markt + platz;
+	// non-redundant MorphemesLine renders directly in Sheet (zero morph wrapper) with accessible toolbar.
 	expect(markup).not.toContain('data-slot="note-morph-reveal"');
-	expect(markup).toContain(
-		'data-breakdown-line="morphemes" lang="de" dir="ltr" class="text-[1.0625em] tracking-[0.02em]"',
+	expect(markup).not.toContain('data-breakdown-line="morphemes"');
+	const morphemeNote = readingFixture({
+		breakdown: {
+			constituents: undefined,
+			morphemes: note.breakdown?.morphemes,
+		},
+	});
+	const morphemeMarkup = renderToStaticMarkup(
+		renderNote({ noteData: morphemeNote, capabilities }),
 	);
-	const morphemesHtml =
-		markup.match(
-			/data-breakdown-line="morphemes".*?<\/div><\/div><\/div>/,
+	const morphemesSlice =
+		morphemeMarkup.match(
+			/data-breakdown-line="morphemes"[\s\S]*?<\/section>/,
 		)?.[0] ?? "";
-	expect(morphemesHtml).toContain("opacity:0.32");
-	expect(morphemesHtml).toContain(
-		"min-w-6 cursor-pointer touch-manipulation pt-[0.45em]",
+	expect(morphemesSlice).toContain(
+		'data-breakdown-line="morphemes" lang="de" dir="ltr"',
 	);
-	expect(morphemesHtml).toContain("focus-visible:outline-link");
-	expect(morphemesHtml).not.toContain("outline-none");
+	expect(morphemesSlice).toContain('data-slot="morphemes-toolbar"');
+	expect(morphemesSlice).toContain("focus-visible:outline-link");
+	expect(morphemesSlice).not.toContain("outline-none");
 
 	// ConstituentsLine: tactile pill chips separated by `+`, omits redundant `, shown as`
-	expect(markup).toContain('data-chip=""');
+	expect(markup).toContain('data-constituent-chip=""');
 	expect(markup).toContain(">+</span>");
 	expect(markup).not.toContain("Markt, shown as Markt");
-	expect(markup).toContain('aria-label="Platz, shown as platz"');
 
 	// SourceLine: no faux italic, leads aria-label with visible word
 	const sourceLineHtml =
 		markup.match(/data-breakdown-line="source".*?<\/div>/)?.[0] ?? "";
 	expect(sourceLineHtml).toContain("font-normal text-ink-soft");
 	expect(sourceLineHtml).not.toContain("italic");
-	expect(sourceLineHtml).toContain('aria-label="handeln, pending note"');
+	expect(sourceLineHtml).toContain('aria-label="handeln, look up word"');
 
 	// Calm copy & form semantics (headless Margin note keeps sr-only label + aria-label)
 	expect(markup).toContain("Load more passages");
@@ -532,9 +539,23 @@ test("Editorial Index Reading Card keeps primary Seen in quote visible, folds en
 		reading: {
 			...pronBase.reading,
 			lemma: {
-				...pronBase.reading.lemma,
+				unitKind: "Lemma",
+				ownerKind: "Lemma",
+				ownerKey: "lemma:sie",
+				lemmaId: pronBase.reading.lemma.lemmaId,
+				language: "de",
+				family: "Lexeme",
 				kind: "PRON",
 				canonicalForm: "sie",
+				coreFeatures: {
+					person: null,
+					polite: null,
+					poss: null,
+					pronType: "Prs",
+					case: null,
+					number: null,
+					gender: null,
+				},
 			},
 		},
 		sourceContexts: {

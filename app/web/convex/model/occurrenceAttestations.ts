@@ -162,7 +162,7 @@ function clonePlainSurface(
  * Extracts mutable ADR 0046 Syncretism fields (`syncretic` / `syncretized`) for
  * a Surface DB row or Convex transport payload.
  */
-export function surfaceSyncretismFields(surface: {
+function surfaceSyncretismFields(surface: {
 	readonly normalizedSurface: string;
 	readonly syncretic?: readonly string[];
 	readonly syncretized?: readonly SyncretizedSurfaceRecord[];

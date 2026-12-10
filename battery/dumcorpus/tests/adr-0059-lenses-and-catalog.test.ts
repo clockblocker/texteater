@@ -1,26 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import { zeroEndingCanonicalForm } from "dumling";
 import { authoredGuides } from "../src/guides.js";
+import { germanConnectors } from "../src/inventories/de/connectors.js";
+import {
+	dutchMorphemeCatalog,
+	germanMorphemeCatalog,
+	morphemeCatalogFor,
+	morphemeCatalogLanguages,
+	morphemeKeyFor,
+} from "../src/inventories/de/morpheme-catalog.js";
+import { dutchInterfixes } from "../src/inventories/nl/morphology.js";
 import {
 	allMorphemeCatalogEntries,
 	authoredMembers,
 	dutchInseparablePrefixes,
-	dutchInterfixes,
-	dutchMorphemeCatalog,
 	dutchMorphemePolicy,
 	dutchSeparableParticles,
 	germanCitationEndings,
-	germanConnectors,
 	germanHyphenPrefixes,
 	germanInterfixes,
-	germanMorphemeCatalog,
 	germanParticles,
 	germanPrefixes,
 	germanSeparableParticles,
 	germanSuffixes,
-	morphemeCatalogFor,
-	morphemeCatalogLanguages,
-	morphemeKeyFor,
 } from "../src/inventories.js";
 
 type CatalogEntry = (typeof allMorphemeCatalogEntries)[number];

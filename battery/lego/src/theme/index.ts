@@ -5,5 +5,6 @@ export {
 } from "./bootstrap";
 export {
 	ThemeProvider,
+	useOptionalTheme,
 	useTheme,
 } from "./provider";

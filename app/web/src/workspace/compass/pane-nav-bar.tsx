@@ -9,6 +9,7 @@ import {
 	PopoverContent,
 	PopoverTrigger,
 	THEME_PRESETS,
+	useOptionalTheme,
 } from "lego";
 import {
 	ArrowLeftIcon,
@@ -37,11 +38,7 @@ import {
 	sidebarOpenAtom,
 } from "@/workspace/workspace-shell-atoms";
 import { isDesktopSidebarViewport } from "@/workspace/workspace-sidebar";
-import {
-	type PaneChapterMenu,
-	paneChapterMenuAtom,
-	shellNavActionsAtom,
-} from "./pane-header-meta";
+import { type PaneChapterMenu, paneChapterMenuAtom } from "./pane-header-atoms";
 import { LocationPopoverBody, type TrailCrumb } from "./pane-location-popover";
 import type { MenuItem } from "./subject";
 
@@ -272,9 +269,9 @@ function AppNavMenuButton({
 	readonly activeMenuItem: string | null;
 	readonly onSelectMenuItem: (item: string) => void;
 }) {
-	const shellActions = useAtomValue(shellNavActionsAtom);
+	const theme = useOptionalTheme();
 	const hasMenuItems = menu.length > 0;
-	if (!hasMenuItems && !shellActions) return null;
+	if (!hasMenuItems && !theme) return null;
 
 	return (
 		<NavMenu>
@@ -315,7 +312,7 @@ function AppNavMenuButton({
 					);
 				})}
 
-				{shellActions ? (
+				{theme ? (
 					<>
 						{hasMenuItems ? <NavMenuSeparator /> : null}
 						<div className="px-2.5 pt-1 pb-0.5 text-[0.6875rem] font-medium text-ink-faint select-none">
@@ -323,14 +320,11 @@ function AppNavMenuButton({
 						</div>
 						{THEME_PRESETS.map((preset) => {
 							const meta = THEME_PRESET_META[preset];
-							const active =
-								shellActions.resolvedPreset === preset;
+							const active = theme.resolvedPreset === preset;
 							return (
 								<NavMenuItem
 									key={preset}
-									onClick={() =>
-										shellActions.setPreset(preset)
-									}
+									onClick={() => theme.setPreset(preset)}
 								>
 									<span
 										aria-hidden="true"

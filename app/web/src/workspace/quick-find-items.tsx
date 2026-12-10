@@ -1,4 +1,3 @@
-import type { FunctionReturnType } from "convex/server";
 import { CircularProgress, THEME_PRESETS, type ThemePreset } from "lego";
 import {
 	BookMarkedIcon,
@@ -24,10 +23,9 @@ import {
 	splitYoutubeBookHeading,
 } from "@/views/codex-entries";
 import { centerInScroller } from "@/views/scroll-prose-list";
-import type { api } from "../../convex/_generated/api";
 import { formatTimeRangeMs } from "../../shared/youtube";
 import { LENSES, LIBRARY, SETTINGS } from "./application-menu";
-import type { PaneChapterMenu } from "./compass/pane-header-meta";
+import type { PaneChapterMenu } from "./compass/pane-header-atoms";
 import { THEME_PRESET_META } from "./reader-typography-popover";
 import type { ActiveScrollInspectorMeta } from "./workspace-shell-atoms";
 import {
@@ -314,9 +312,18 @@ export function buildLibraryItems({
 	return items;
 }
 
-export type QuickFindGuideEntry = FunctionReturnType<
-	typeof api.guides.listForLanguage
->[number];
+export type QuickFindGuideEntry = {
+	readonly guideId: string;
+	readonly title: string;
+	readonly oneLiner?: string;
+	readonly level?: string;
+	readonly encounterCount: number;
+	readonly taxonomy?: {
+		readonly role: string;
+		readonly nativeTerm?: string;
+		readonly shortCode?: string;
+	};
+};
 
 export function buildGrammarItems({
 	guides,

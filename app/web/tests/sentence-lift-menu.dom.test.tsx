@@ -1,5 +1,13 @@
 import "./support/dom";
-import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import {
+	afterEach,
+	beforeEach,
+	describe,
+	expect,
+	jest,
+	spyOn,
+	test,
+} from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { MotionGlobalConfig } from "motion/react";
 import { useRef } from "react";
@@ -11,6 +19,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	jest.useRealTimers();
 	cleanup();
 	MotionGlobalConfig.skipAnimations = false;
 });
@@ -129,6 +138,7 @@ describe("Quiet zero-scrim in-place sentence lift & background seek", () => {
 		);
 		if (!row) throw new Error("Missing cue row");
 
+		jest.useFakeTimers();
 		act(() => {
 			fireEvent.pointerDown(row, {
 				pointerId: 1,
@@ -140,7 +150,7 @@ describe("Quiet zero-scrim in-place sentence lift & background seek", () => {
 		});
 
 		await act(async () => {
-			await new Promise((r) => setTimeout(r, 420));
+			jest.advanceTimersByTime(420);
 		});
 
 		// Zero full-screen scrim and zero cloned modal card — real row stays live in place!
@@ -285,6 +295,7 @@ describe("Quiet zero-scrim in-place sentence lift & background seek", () => {
 		);
 		if (!row) throw new Error("Missing cue row");
 
+		jest.useFakeTimers();
 		act(() => {
 			fireEvent.pointerDown(row, {
 				pointerId: 3,
@@ -301,7 +312,7 @@ describe("Quiet zero-scrim in-place sentence lift & background seek", () => {
 		});
 
 		await act(async () => {
-			await new Promise((r) => setTimeout(r, 420));
+			jest.advanceTimersByTime(420);
 		});
 
 		expect(

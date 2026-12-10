@@ -90,6 +90,7 @@ function buildRichReadingNote(): ReadingNote {
 			variety: ["DE", "AT"],
 			valency: [
 				[
+					{ kind: "Case", governedCase: "Nom" },
 					{
 						kind: "Preposition",
 						preposition: {
@@ -324,9 +325,9 @@ describe("ADR 0059 Reading Note rich Relations, Formations, and Valency pivots",
 		const caseCaption = view.getByText("· case");
 		expect(caseCaption.className).not.toContain("sr-only");
 
-		// Reading-level Formations split As head / As modifier and open Hub-Spoke Lens.
-		expect(view.getByText(/Compounds \(as head\)/)).toBeTruthy();
-		expect(view.getByText(/Compounds \(as modifier\)/)).toBeTruthy();
+		// Reading-level Formations split positional head / modifier labels and open Hub-Spoke Lens.
+		expect(view.getByText(/Compounds \(…stellen\)/)).toBeTruthy();
+		expect(view.getByText(/Compounds \(stellen…\)/)).toBeTruthy();
 		fireEvent.click(view.getByRole("button", { name: /Open family lens/ }));
 		expect(followed.at(-1)).toEqual({
 			kind: "Lens",

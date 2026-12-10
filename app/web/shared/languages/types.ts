@@ -76,6 +76,15 @@ export type SharedLanguageAdapter<
 	readonly extraGuideTriggers?: (
 		input: GuideCandidateInput,
 	) => readonly string[];
+	/** Builds the AUX Lexeme Lemma used to look up auxiliary drill-down Readings. */
+	readonly auxiliaryDrillDownLemma?: (canonicalForm: string) => Dumling.Lemma;
+	/** Lexical reflexive pronoun Lemma used for Reading Note reflexive drill-downs. */
+	readonly reflexiveDrillDownLemma?: Dumling.Lemma;
+	/** Phrase-level curated Guide lookup rules for raw selected text (ADR 0058). */
+	readonly selectionPhraseRules?: readonly {
+		readonly guideId: string;
+		readonly pattern: RegExp;
+	}[];
 };
 
 export function defineSharedLanguageAdapter<

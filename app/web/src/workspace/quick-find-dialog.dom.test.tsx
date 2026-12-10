@@ -7,7 +7,7 @@ import type { ReactNode } from "react";
 import type { Id } from "../../convex/_generated/dataModel";
 import type { CodexEntry } from "../views/codex-entries";
 import { SETTINGS } from "./application-menu";
-import { paneChapterMenuAtom } from "./compass/pane-header-meta";
+import { paneChapterMenuAtom } from "./compass/pane-header-atoms";
 import {
 	activeScrollInspectorAtom,
 	inspectorOpenAtom,

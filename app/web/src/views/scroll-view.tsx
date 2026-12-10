@@ -37,7 +37,7 @@ import {
 	type YoutubePlaybackHandle,
 	YoutubePlayerDock,
 } from "@/views/youtube-player-dock";
-import { paneChapterMenuAtom } from "@/workspace/compass/pane-header-meta";
+import { paneChapterMenuAtom } from "@/workspace/compass/pane-header-atoms";
 import {
 	useDealtSelection,
 	useGroundPlace,

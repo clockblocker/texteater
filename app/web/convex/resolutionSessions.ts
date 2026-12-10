@@ -18,6 +18,7 @@ import {
 	requireMutationActorId,
 	requireSignedInOrAnonymous,
 } from "./model/actor";
+import { saveInspectionStep } from "./model/inspection";
 import { scheduleKnowledgeGeneration } from "./model/knowledgeScheduling";
 import {
 	resolutionActivityValidator,
@@ -63,7 +64,6 @@ import {
 	loadResolutionContext,
 	resolutionContextValidator,
 } from "./resolutionContext";
-import { saveInspectionStep } from "./resolutionInspection";
 
 const CLEANUP_BATCH_SIZE = 200;
 /**

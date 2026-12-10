@@ -137,7 +137,7 @@ export type UsageExplanation =
 	  };
 
 /** One Reading summary passed into `operations.explain.contrast` (ADR 0059). */
-export type ExplainContrastEntry = {
+type ExplainContrastEntry = {
 	readonly readingKey: string;
 	readonly canonicalForm: string;
 	readonly emojiDescription?: string;

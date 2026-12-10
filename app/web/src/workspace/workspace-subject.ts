@@ -5,8 +5,6 @@
  * back through.
  */
 import { isRecord } from "common-utils";
-import type { FunctionReturnType } from "convex/server";
-import type { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
 import type {
 	AttestationNoteTarget,
@@ -91,17 +89,19 @@ export type ReadingNotePresentationContext = {
 	readonly hasDeckTail?: boolean;
 };
 
-type SegmentSelectionResult = FunctionReturnType<
-	typeof api.resolutionSessions.selectSegment
->;
+const UNIT_ROUTE_FAMILIES = new Set([
+	"Lexeme",
+	"Locution",
+	"Saying",
+	"Foreign",
+]);
 
 /** The route intake stored for a clicked unit, when it stored one. */
-export type UnitRoute = Exclude<
-	NonNullable<
-		Extract<SegmentSelectionResult, { kind: "Resolving" }>["unitRoute"]
-	>,
-	"Unresolved"
->;
+export type UnitRoute = {
+	readonly language: SupportedTargetLanguage;
+	readonly family: "Lexeme" | "Locution" | "Saying" | "Foreign";
+	readonly kind: string;
+};
 
 const SEED_SEGMENT_KINDS = new Set([
 	"ResolvableText",
@@ -498,6 +498,7 @@ function isUnitRoute(value: unknown): value is UnitRoute {
 		isRecord(value) &&
 		isSupportedTargetLanguage(value.language) &&
 		typeof value.family === "string" &&
+		UNIT_ROUTE_FAMILIES.has(value.family) &&
 		typeof value.kind === "string"
 	);
 }

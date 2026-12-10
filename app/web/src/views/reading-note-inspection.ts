@@ -1,4 +1,4 @@
-import type { ReadingInspectionAttributes } from "@/notes/universal/note/capabilities";
+import type { ReadingInspectionAttributes } from "@/notes";
 
 /** Projects Reading Note settlement & correlation metadata for NoteFrame inspection hooks. */
 export function readingInspectionAttributes(options: {

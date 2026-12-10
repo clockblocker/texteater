@@ -269,7 +269,7 @@ export async function loadDictionaryCandidatesForDescriptor(
  * `Source` (e.g. `verrückt <- verrücken`) so Citation Lookup never invents a
  * ghost drifted sense on the base word (ADR 0050).
  */
-export async function loadContextHintForReading(
+async function loadContextHintForReading(
 	ctx: QueryCtx,
 	contextReadingId: Id<"readings"> | undefined,
 ): Promise<string | undefined> {

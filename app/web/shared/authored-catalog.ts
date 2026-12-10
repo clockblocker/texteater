@@ -2,7 +2,7 @@ import type * as Dumling from "dumling/types";
 import type { CompiledAuthoredGuide, GuideTriggerRow } from "./guide-types";
 import { sharedLanguageAdapter } from "./languages/registry";
 
-export type LocalizedCopy = {
+type LocalizedCopy = {
 	readonly en: string;
 	readonly ru: string;
 };
@@ -55,7 +55,7 @@ export function morphemeCatalogKey(
 	return `${language}:${kind}:${normalizeMorphemeCanonicalForm(canonicalForm)}`;
 }
 
-export type AuthoredCatalogReading = {
+type AuthoredCatalogReading = {
 	readonly readingKey: string;
 	readonly lemmaKey: string;
 	readonly language: string;

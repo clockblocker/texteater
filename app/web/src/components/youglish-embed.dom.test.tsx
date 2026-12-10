@@ -7,6 +7,7 @@ import {
 	test,
 } from "bun:test";
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import {
 	resetYouglishWidgetApiLoaderForTests,
@@ -16,9 +17,10 @@ import {
 	type YouglishWidgetInstance,
 	type YouglishWidgetOptions,
 } from "@/lib/youglish-widget-api";
-import { ReadingSubHeader } from "@/notes/universal/blocks/renderers/reading/heading/default";
+import { type NoteDataFor, renderNote } from "@/notes";
 import type { Id } from "../../convex/_generated/dataModel";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../../shared/knowledge-preferences";
+import { DEFAULT_DE_READING_LANGUAGE_LAYOUT } from "../../shared/reading-block-layout";
 import { YouglishEmbed } from "./youglish-embed";
 
 type MockWidgetRecord = {
@@ -89,23 +91,45 @@ function installMockYouglishApi(options?: {
 	win.YG = { Widget: FakeWidget };
 }
 
-function readingHeadingNote(citation = "der Aufstieg") {
+function readingHeadingNote(
+	canonicalForm = "Aufstieg",
+	gender: "Masc" | "Fem" = "Masc",
+): NoteDataFor<"Reading"> {
 	return {
+		kind: "Reading",
+		target: { kind: "Reading", readingId: "reading-1" as Id<"readings"> },
 		reading: {
+			unitKind: "Reading",
+			ownerKind: "Reading",
+			ownerKey: `reading:${canonicalForm}`,
+			readingId: "reading-1" as Id<"readings">,
 			emojiDescription: "⛰️",
 			lemma: {
+				unitKind: "Lemma",
+				ownerKind: "Lemma",
+				ownerKey: `lemma:${canonicalForm}`,
 				lemmaId: "lemma-1" as Id<"lemmas">,
-				canonicalForm: citation,
+				canonicalForm,
 				language: "de",
 				family: "Lexeme",
 				kind: "NOUN",
-				coreFeatures: { gender: "Masculine" },
+				coreFeatures: { gender },
 			},
 		},
+		knowledgeState: { status: "Full", activity: "Idle" },
+		personalAnnotation: "",
 		knowledge: {
 			transcription: "ˈaʊ̯fʃtiːk",
-			displayForm: null,
 		},
+		knowledgeUpdatedAt: null,
+		definitionText: { state: "Plain" },
+		relations: [],
+		relationsTruncated: false,
+		grammaticalAlternatives: [],
+		pendingRelations: [],
+		structuralReferences: [],
+		sourceLinks: [],
+		sourceContexts: { page: [], continueCursor: "", isDone: true },
 	};
 }
 
@@ -292,12 +316,21 @@ describe("YouglishEmbed", () => {
 describe("ReadingSubHeader YouGlish toggle", () => {
 	test("keeps YouGlish collapsed until clicked, strips article for lookup, and auto-closes on citation change", async () => {
 		installMockYouglishApi();
+		const queryClient = new QueryClient({
+			defaultOptions: {
+				queries: {
+					retry: false,
+					queryFn: async () => DEFAULT_DE_READING_LANGUAGE_LAYOUT,
+				},
+			},
+		});
 		const view = render(
-			<ReadingSubHeader
-				note={readingHeadingNote("der Aufstieg")}
-				capabilities={sheetCapabilities("Sheet")}
-				citation={[{ kind: "Words", text: "der Aufstieg" }]}
-			/>,
+			<QueryClientProvider client={queryClient}>
+				{renderNote({
+					noteData: readingHeadingNote("Aufstieg", "Masc"),
+					capabilities: sheetCapabilities("Sheet"),
+				})}
+			</QueryClientProvider>,
 		);
 
 		expect(
@@ -325,11 +358,12 @@ describe("ReadingSubHeader YouGlish toggle", () => {
 
 		// Navigating to another citation auto-closes the embed so it never burns quota uninvited.
 		view.rerender(
-			<ReadingSubHeader
-				note={readingHeadingNote("die Dämmerung")}
-				capabilities={sheetCapabilities("Sheet")}
-				citation={[{ kind: "Words", text: "die Dämmerung" }]}
-			/>,
+			<QueryClientProvider client={queryClient}>
+				{renderNote({
+					noteData: readingHeadingNote("Dämmerung", "Fem"),
+					capabilities: sheetCapabilities("Sheet"),
+				})}
+			</QueryClientProvider>,
 		);
 
 		expect(

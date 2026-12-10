@@ -29,7 +29,7 @@ export const picked = (choice: string): Answer => ({
 	probabilities: { [choice]: 1 },
 });
 
-export const nouled = (noul: number): Answer => ({
+const nouled = (noul: number): Answer => ({
 	type: "noul",
 	noul,
 });

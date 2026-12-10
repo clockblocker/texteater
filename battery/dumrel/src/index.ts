@@ -21,18 +21,13 @@ export {
 } from "./paradigm.js";
 export { paradigmDimensions, variantIdOf } from "./paradigm-policy.js";
 export { parseReadingKnowledge } from "./parse-reading-knowledge.js";
-export {
-	extractGovernmentFacets,
-	projectGovernment,
-} from "./project-government.js";
-export { projectPrepositionalGovernment } from "./project-prepositional-government.js";
+export { extractGovernmentFacets } from "./project-government.js";
 export { projectSemanticRelations } from "./project-semantic-relations.js";
 export { projectSources } from "./project-sources.js";
 export { propagateMorphemes } from "./propagate-morphemes.js";
 export {
 	directRelationsFor,
 	isPairedStructuralRelation,
-	languagePackRelationPresets,
 } from "./relations.js";
 export { selectKnowledge } from "./select-knowledge.js";
 export {
@@ -41,7 +36,6 @@ export {
 	isDisplayFormCompatible,
 	matchesCoreFeaturesFilter,
 	rootFamilyModelFor,
-	usesUltimateRoot,
 } from "./shadow-matching.js";
 export { translationText } from "./translation.js";
 export { allowedComplementKinds } from "./valency-policy.js";
@@ -52,7 +46,6 @@ export {
 	keigoLevelValues,
 	lexicalStratumValues,
 	locutionTypeValues,
-	pairedStructuralRelationValues,
 	registerValues,
 	sayingTypeValues,
 	semanticRelationValues,
