@@ -71,12 +71,16 @@ export type GrammarConceptInput = {
 			readonly canonicalForm: string;
 			readonly emojiDescription?: string;
 		}[];
+		readonly valencyEvidence?: readonly {
+			readonly complement?: GrammarConceptValencyComplementLike;
+		}[];
 	};
 	readonly valency?: readonly (readonly GrammarConceptValencyComplementLike[])[];
 	readonly breakdown?: {
 		readonly kind?: string;
 	};
 	readonly readingMeta?: {
+		readonly emojiDescription?: string;
 		readonly isTwoWayAdp?: boolean;
 		readonly adpAllowedCases?: readonly string[];
 		readonly hasParticipialAdjectives?: boolean;

@@ -88,6 +88,53 @@ describe("Authored Guides catalog & CI gates (ADR 0058 + ADR 0060)", () => {
 			);
 		}
 	});
+
+	test("de/correlates guide and da(r)- / es 👉 usageTips pass catalog invariants while keeping da(r)- markerless", () => {
+		const correlates = guidesForLanguage("de").find(
+			(guide) => guide.id === "de/correlates",
+		);
+		expect(correlates).toBeDefined();
+		expect(correlates?.priorityByL1).toEqual({ en: "High", ru: "Low" });
+		expect(correlates?.anchors.map((anchor) => anchor.triggerKey)).toEqual([
+			"reading:de:Lexeme:PRON:es:👉",
+			"tag:de:valency:correlated-clause",
+		]);
+		expect(correlates?.encounterFacets).toEqual(["de:syntax:correlate"]);
+
+		const daAdverbs = authoredMembers.filter(
+			(member) =>
+				member.lemma.language === "de" &&
+				member.functionalFacets?.kind === "pronominalAdverb" &&
+				member.functionalFacets.series === "da",
+		);
+		expect(daAdverbs.length).toBeGreaterThanOrEqual(15);
+		for (const adverb of daAdverbs) {
+			expect(adverb.seeGuideId).toBe("de/correlates");
+			expect(adverb.usageTip?.en.length).toBeLessThanOrEqual(
+				MAX_USAGE_TIP_LENGTH,
+			);
+			expect(adverb.usageTip?.ru.length).toBeLessThanOrEqual(
+				MAX_USAGE_TIP_LENGTH,
+			);
+		}
+		const darauf = daAdverbs.find(
+			(member) => member.lemma.canonicalForm === "darauf",
+		);
+		expect(darauf?.reading.emojiDescription).toBe("🔝");
+
+		const esCorrelates = authoredMembers.filter(
+			(member) =>
+				member.lemma.language === "de" &&
+				member.lemma.kind === "PRON" &&
+				member.lemma.canonicalForm === "es" &&
+				member.reading.emojiDescription === "👉",
+		);
+		expect(esCorrelates).toHaveLength(2);
+		for (const es of esCorrelates) {
+			expect(es.seeGuideId).toBe("de/correlates");
+			expect(es.usageTip).toBeDefined();
+		}
+	});
 });
 
 describe("Script-safe Example & ReferenceTable DSL compiler (ADR 0058 + ADR 0060)", () => {

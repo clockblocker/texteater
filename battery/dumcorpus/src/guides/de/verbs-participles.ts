@@ -30,7 +30,7 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 				beats: [
 					{
 						heading: "Result, not action",
-						body: "Compare 'Das Geschäft wird um 9 geöffnet' (is opened / process) vs 'Das Geschäft ist geöffnet' (is open / state). The participle behaves much like an adjective.",
+						body: "Compare 'Das Geschäft wird um 9 geöffnet' (is opened / process) vs 'Das Geschäft ist geöffnet' (is open / state). The participle behaves much like an adjective. The same stative vs. causative contrast appears in pairs like 'auf etwas gefasst sein' (state: be braced/ready) vs. 'sich auf etwas gefasst machen' (action: brace oneself).",
 					},
 				],
 				examples: [
@@ -51,7 +51,7 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 				beats: [
 					{
 						heading: "Состояние, а не процесс",
-						body: "Сравните 'Der Laden wird geöffnet' (процесс — «открывается») и 'Der Laden ist geöffnet' (результат — «открыт»). Причастие здесь ведёт себя почти как краткое прилагательное.",
+						body: "Сравните 'Der Laden wird geöffnet' (процесс — «открывается») и 'Der Laden ist geöffnet' (результат — «открыт»). Причастие здесь ведёт себя почти как краткое прилагательное. Тот же контраст состояния и действия виден в парах вроде 'auf etwas gefasst sein' (быть готовым) против 'sich auf etwas gefasst machen' (приготовиться к чему-либо).",
 					},
 				],
 				examples: [

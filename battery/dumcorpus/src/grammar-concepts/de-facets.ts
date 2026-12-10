@@ -3,7 +3,9 @@ import {
 	GERMAN_CASE_TO_FACET,
 	GERMAN_DA_WO_COMPOUNDS,
 	GERMAN_TWO_WAY_PREPOSITIONS,
+	hasGermanCorrelatedClause,
 	hasSeparablePrefix,
+	isGermanCorrelateEs,
 	isGermanErsatzinfinitiv,
 	isGermanStrongVerbShift,
 	isGermanWeakMasculineDeclension,
@@ -253,7 +255,9 @@ function emitCoreFacets(
 		emit("de:verb:separable", true);
 	}
 	const pronType = scalarString(core, "pronType");
-	if (pronType === "Prs" && !isSyncreticPronoun)
+	if (isGermanCorrelateEs(input)) {
+		emit("de:syntax:correlate", true);
+	} else if (pronType === "Prs" && !isSyncreticPronoun)
 		emit("de:pron:personal", false);
 	else if (pronType === "Rel" && !isSyncreticPronoun) {
 		emit("de:pron:relative", true);
@@ -280,6 +284,9 @@ function emitCoreFacets(
 			if (complement.kind === "Reflexive")
 				emit("de:verb:reflexive", true);
 		}
+	}
+	if (hasGermanCorrelatedClause(input)) {
+		emit("de:syntax:correlate", true);
 	}
 }
 

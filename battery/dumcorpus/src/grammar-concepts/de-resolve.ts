@@ -5,7 +5,9 @@ import {
 	GERMAN_CASE_TO_GUIDE,
 	GERMAN_DA_WO_COMPOUNDS,
 	GERMAN_TWO_WAY_PREPOSITIONS,
+	hasGermanCorrelatedClause,
 	hasSeparablePrefix,
+	isGermanCorrelateEs,
 	isGermanErsatzinfinitiv,
 	isGermanStrongVerbShift,
 	isGermanWeakMasculineDeclension,
@@ -208,6 +210,9 @@ function emitAdpAndValencyChips(
 			}
 		}
 	}
+	if (hasGermanCorrelatedClause(input)) {
+		push("de/correlates", "valency", "de:syntax:correlate");
+	}
 }
 
 function emitCoreAndValencyChips(
@@ -227,7 +232,9 @@ function emitCoreAndValencyChips(
 		push("de/participles", "participle", "de:verb:participle");
 	}
 	const pronType = scalarString(core, "pronType");
-	if (pronType === "Prs") {
+	if (isGermanCorrelateEs(input)) {
+		push("de/correlates", "core", "de:syntax:correlate");
+	} else if (pronType === "Prs") {
 		push("de/personal-pronouns", "core", "de:pron:personal");
 	} else if (pronType === "Rel") {
 		push("de/relative-pronouns", "core", "de:pron:relative");
