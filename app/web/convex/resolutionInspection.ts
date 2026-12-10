@@ -15,10 +15,9 @@ import { inspectionEnabled } from "./deploymentFlags";
 import { requireMutationActorId, requireQueryActorId } from "./model/actor";
 import { findDefinitionText } from "./model/definitionTexts";
 import {
-	type CapturedInspectionStep,
-	inspectionPayloadChunks,
 	inspectionScopeValidator,
 	inspectionStepValidator,
+	saveInspectionStep,
 } from "./model/inspection";
 import { deleteExpiredTablesBatch } from "./model/ownedRowCleanup";
 import {
@@ -47,30 +46,7 @@ async function findInspectionDefinitionText(
 	return reading ? findDefinitionText(ctx, reading.readingKey) : null;
 }
 
-export async function saveInspectionStep(
-	ctx: MutationCtx,
-	requestId: string,
-	step: CapturedInspectionStep,
-) {
-	const existing = await ctx.db
-		.query("inspectionSteps")
-		.withIndex("by_request_id_and_id", (q) =>
-			q.eq("requestId", requestId).eq("id", step.id),
-		)
-		.unique();
-	if (existing) return;
-	const { payloadJson, ...summary } = step;
-	const stepId = await ctx.db.insert("inspectionSteps", {
-		requestId,
-		...summary,
-	});
-	const chunks = inspectionPayloadChunks(payloadJson);
-	await Promise.all(
-		chunks.map((text, part) =>
-			ctx.db.insert("inspectionPayloads", { stepId, part, text }),
-		),
-	);
-}
+export { saveInspectionStep };
 
 export const beginAnalysis = internalMutation({
 	args: {
@@ -390,7 +366,9 @@ export const recordSelectionTiming = mutation({
 						? "Select segment · reuse stored result"
 						: click.selectionKind === "PronounExplanation"
 							? "Explain pronoun · schedule run"
-							: "Select segment · schedule resolution",
+							: click.selectionKind === "FolioProcessing"
+								? "Make folio clickable · schedule run"
+								: "Select segment · schedule resolution",
 				owner: "app/web · browser → Convex (round trip)",
 				startedAt: args.startedAt,
 				durationMs: args.durationMs,

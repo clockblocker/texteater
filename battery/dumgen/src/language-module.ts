@@ -99,6 +99,21 @@ export type LanguageModule<L extends SegmentLanguage = SegmentLanguage> = {
 			sentence: string,
 			ask: Ask,
 		) => Effect.Effect<SentenceSegmentation, AskFailure>;
+		/**
+		 * Optional batch Segment stage: resolves unambiguous Sentences
+		 * synchronously and batches all remaining Sentences' ambiguous runs
+		 * into a single `segments` jev request.
+		 */
+		readonly prepareSegmentsBatch?: (sentences: readonly string[]) => {
+			readonly immediate: ReadonlyMap<number, SentenceSegmentation>;
+			readonly pending: readonly number[];
+			readonly resolvePending: (
+				ask: Ask,
+			) => Effect.Effect<
+				ReadonlyMap<number, SentenceSegmentation>,
+				AskFailure
+			>;
+		};
 		/** The Segments code alone cuts, for a Sentence whose Segment stage failed. */
 		readonly writtenSegments: (sentence: string) => SentenceSegmentation;
 		/** The unit stage: the Sentence's biggest units, each with its route or `Unresolved`. */

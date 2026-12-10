@@ -202,6 +202,55 @@ testEffect(
 		}),
 );
 
+testEffect(
+	"splitLayer gives jev and Luna independent permit pools so slow Luna calls never block fast jev calls",
+	() =>
+		Effect.gen(function* () {
+			const traces: OperationTrace[] = [];
+			const budget = yield* Effect.provide(
+				RequestBudget,
+				RequestBudget.splitLayer({ jev: 1, luna: 1 }),
+			);
+			const lunaGate = gatedSend();
+			const jevDone = Promise.withResolvers<void>();
+			const fiber = yield* Effect.forkChild(
+				runOperation(
+					"segment.inUnits",
+					Effect.all(
+						[
+							callModel(
+								budget,
+								exchange("propose", lunaGate.send, "luna"),
+							),
+							callModel(
+								budget,
+								exchange(
+									"segments",
+									async () => {
+										jevDone.resolve();
+										return "jev-answer";
+									},
+									"jev",
+								),
+							),
+						],
+						{ concurrency: "unbounded" },
+					),
+				).pipe(
+					Effect.provideService(TraceSink, (trace) =>
+						traces.push(trace),
+					),
+				),
+			);
+			yield* Effect.promise(() => lunaGate.started);
+			// jev completes even while Luna holds its 1-permit pool.
+			yield* Effect.promise(() => jevDone.promise);
+			lunaGate.answer("luna-answer");
+			yield* Fiber.join(fiber);
+			expect(traces[0]?.waits).toEqual([]);
+		}),
+);
+
 testEffect("an operation's trace reads its times from Effect's Clock", () =>
 	Effect.gen(function* () {
 		const { call, operation, traces } = yield* makeOperations(1);

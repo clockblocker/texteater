@@ -38,7 +38,29 @@ import type {
 	SentenceOutcome,
 } from "./operation-trace.js";
 
-/** The requests one Dumgen keeps in flight, jev and Luna together. */
+/** One concurrency pool: its permit count, semaphore, and live demand. */
+export type PermitPool = {
+	readonly permits: number;
+	readonly semaphore: Semaphore.Semaphore;
+	/** Calls holding or waiting for a permit, so a call knows it queued. */
+	demand: number;
+};
+
+function makePermitPool(permits: number, label = "requestBudget"): PermitPool {
+	if (!Number.isInteger(permits) || permits < 1)
+		throw Error(`${label} is a positive integer`);
+	return {
+		permits,
+		semaphore: Semaphore.makeUnsafe(permits),
+		demand: 0,
+	};
+}
+
+/**
+ * The requests one Dumgen keeps in flight: either one shared pool (`layer`)
+ * or independent per-executor pools (`splitLayer`) so fast jev calls and slow
+ * Luna calls never starve one another.
+ */
 export class RequestBudget extends Context.Service<
 	RequestBudget,
 	{
@@ -46,18 +68,23 @@ export class RequestBudget extends Context.Service<
 		readonly semaphore: Semaphore.Semaphore;
 		/** Calls holding or waiting for a permit, so a call knows it queued. */
 		demand: number;
+		readonly jev?: PermitPool;
+		readonly luna?: PermitPool;
 	}
 >()("dumgen/RequestBudget") {
-	/** A fresh budget of `permits`, a positive integer, each time it is built. */
+	/** A fresh shared budget of `permits`, a positive integer, each time it is built. */
 	static readonly layer = (permits: number) =>
+		Layer.sync(RequestBudget, () => makePermitPool(permits));
+
+	/** Independent jev and Luna permit pools, each a positive integer. */
+	static readonly splitLayer = (options: {
+		readonly jev: number;
+		readonly luna: number;
+	}) =>
 		Layer.sync(RequestBudget, () => {
-			if (!Number.isInteger(permits) || permits < 1)
-				throw Error("requestBudget is a positive integer");
-			return {
-				permits,
-				semaphore: Semaphore.makeUnsafe(permits),
-				demand: 0,
-			};
+			const jev = makePermitPool(options.jev, "jevRequestBudget");
+			const luna = makePermitPool(options.luna, "lunaRequestBudget");
+			return { ...jev, jev, luna };
 		});
 }
 
@@ -244,8 +271,9 @@ export function callModel<Response, Output>(
 		const log = yield* CallLog;
 		const sentence = yield* CurrentSentence;
 		const payloads = yield* TracePayloads;
+		const pool = (executor === "jev" ? budget.jev : budget.luna) ?? budget;
 		const queuedAt = yield* Clock.monotonicTimeNanos;
-		const queued = budget.demand >= budget.permits;
+		const queued = pool.demand >= pool.permits;
 		const holding = Effect.uninterruptibleMask((restore) =>
 			// biome-ignore lint/complexity/noExcessiveCognitiveComplexity: complexity baseline (#994): decompose to remove
 			Effect.gen(function* () {
@@ -343,7 +371,7 @@ export function callModel<Response, Output>(
 				return yield* exit;
 			}),
 		);
-		return yield* withPermit(budget, holding);
+		return yield* withPermit(pool, holding);
 	});
 }
 
@@ -352,7 +380,7 @@ export function callModel<Response, Output>(
  * waits for the permit and while it holds it.
  */
 export function withPermit<A, E, R>(
-	budget: RequestBudget["Service"],
+	budget: PermitPool,
 	effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, E, R> {
 	return Effect.suspend(() => {

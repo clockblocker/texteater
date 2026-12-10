@@ -52,7 +52,16 @@ export const segmentUnitsWithEngine = Effect.fnUntraced(function* <
 	let proposal: SyntacticProposal = EMPTY_PROPOSAL;
 	let proposerSucceeded = false;
 
-	if (propose !== undefined) {
+	if (sentence.pieces.length === 1) {
+		// A 1-piece sentence can never form a multi-piece unit (length >= 2),
+		// so skip the Step 1 LLM proposer call and proceed directly to routing.
+		proposal = {
+			clauses: [{ start: 1, end: 1 }],
+			proposals: [],
+			borderline: [],
+		};
+		proposerSucceeded = propose !== undefined;
+	} else if (propose !== undefined) {
 		const proposed = yield* Effect.result(
 			propose({
 				stage: "propose",

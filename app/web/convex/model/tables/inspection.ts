@@ -14,6 +14,7 @@ const inspectionClickFields = {
 		v.literal("Resolving"),
 		v.literal("Analysis"),
 		v.literal("PronounExplanation"),
+		v.literal("FolioProcessing"),
 	),
 	resolutionState: v.optional(v.string()),
 	finishedAt: v.optional(v.number()),

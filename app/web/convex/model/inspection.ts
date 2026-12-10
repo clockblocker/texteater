@@ -42,6 +42,31 @@ export function inspectionPayloadChunks(text: string): string[] {
 	return chunks;
 }
 
+export async function saveInspectionStep(
+	ctx: MutationCtx,
+	requestId: string,
+	step: CapturedInspectionStep,
+) {
+	const existing = await ctx.db
+		.query("inspectionSteps")
+		.withIndex("by_request_id_and_id", (q) =>
+			q.eq("requestId", requestId).eq("id", step.id),
+		)
+		.unique();
+	if (existing) return;
+	const { payloadJson, ...summary } = step;
+	const stepId = await ctx.db.insert("inspectionSteps", {
+		requestId,
+		...summary,
+	});
+	const chunks = inspectionPayloadChunks(payloadJson);
+	await Promise.all(
+		chunks.map((text, part) =>
+			ctx.db.insert("inspectionPayloads", { stepId, part, text }),
+		),
+	);
+}
+
 /**
  * Whether a request asked for Resolution Inspector capture. Schedulers read
  * this once and pass the answer into the scheduled action's arguments, so the

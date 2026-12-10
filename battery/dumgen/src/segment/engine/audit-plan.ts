@@ -504,7 +504,9 @@ export function buildStep2bPlan<
 		sentence,
 		prePass,
 		audit,
+		rescueChoices,
 		rescuePairs,
+		questions,
 		askedRouteGroups,
 	});
 

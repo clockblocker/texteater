@@ -15,8 +15,11 @@ import {
 	type EngineSentence,
 	type NormalizedCandidate,
 	type PrePassResult,
+	type QuestionMap,
+	type RescueChoiceSpec,
 	type RescuePairSpec,
 	type SpeculativeRouteSpec,
+	STRUCTURAL_RELATIONS,
 } from "./types.js";
 
 export type AuditPlanChecks = {
@@ -245,16 +248,212 @@ function queuePrimarySpecAlternatives(params: {
 	}
 }
 
+function isParticleSubkind(
+	subkind: NormalizedCandidate["verbSubkind"],
+): boolean {
+	return subkind === "separable-particle" || subkind === "phrasal-particle";
+}
+
+function choiceTargetIds(
+	questions: QuestionMap | undefined,
+	qid: string,
+): number[] {
+	const q = questions?.[qid];
+	if (q?.type !== "choice") return [];
+	const ids: number[] = [];
+	for (const key of Object.keys(q.criteria)) {
+		if (!key.startsWith("p")) continue;
+		const id = Number(key.slice(1));
+		if (Number.isInteger(id)) ids.push(id);
+	}
+	return ids;
+}
+
+function bumpCount(map: Map<number, number>, id: number): void {
+	map.set(id, (map.get(id) ?? 0) + 1);
+}
+
+type ContentionCounts = {
+	readonly artDep: Map<number, number>;
+	readonly artHead: Map<number, number>;
+	readonly auxDep: Map<number, number>;
+	readonly particleHead: Map<number, number>;
+	readonly anyArticle: Set<number>;
+};
+
+function collectEarlierStagePieces(
+	prePass: PrePassResult,
+	rescuePairs: readonly RescuePairSpec[],
+	guaranteed: Set<number>,
+): Set<number> {
+	const sayingIds = new Set<number>();
+	const earlierClaimed = new Set<number>();
+	for (const c of prePass.candidates) {
+		if (c.relation === "saying") {
+			addAllIds(sayingIds, c.members);
+			addAllIds(earlierClaimed, c.members);
+		} else if (STRUCTURAL_RELATIONS.has(c.relation)) {
+			addAllIds(earlierClaimed, c.members);
+		}
+	}
+	for (const rp of rescuePairs) {
+		if (rp.kind !== "prefix-article") addAllIds(earlierClaimed, rp.members);
+	}
+	for (const u of prePass.forcedUnits) {
+		addAllIds(earlierClaimed, u.members);
+		if (u.members.length >= 2 && !u.members.some((id) => sayingIds.has(id)))
+			addAllIds(guaranteed, u.members);
+	}
+	return earlierClaimed;
+}
+
+function collectCandidateContention(
+	candidates: readonly NormalizedCandidate[],
+	counts: ContentionCounts,
+): void {
+	for (const c of candidates) {
+		if (c.dependent === null || c.head === null) continue;
+		if (c.relation === "article-head") {
+			bumpCount(counts.artDep, c.dependent);
+			bumpCount(counts.artHead, c.head);
+			counts.anyArticle.add(c.dependent);
+			counts.anyArticle.add(c.head);
+		} else if (c.relation === "verbal-complex") {
+			if (isParticleSubkind(c.verbSubkind)) {
+				bumpCount(counts.particleHead, c.head);
+			} else {
+				bumpCount(counts.auxDep, c.dependent);
+			}
+		}
+	}
+}
+
+function collectRescueContention(
+	rescueChoices: readonly RescueChoiceSpec[],
+	rescuePairs: readonly RescuePairSpec[],
+	questions: QuestionMap | undefined,
+	counts: ContentionCounts,
+): void {
+	for (const rp of rescuePairs) {
+		if (rp.kind !== "prefix-article") continue;
+		const [art, noun] = rp.members;
+		if (art !== undefined) {
+			bumpCount(counts.artDep, art);
+			counts.anyArticle.add(art);
+		}
+		if (noun !== undefined) {
+			bumpCount(counts.artHead, noun);
+			counts.anyArticle.add(noun);
+		}
+	}
+	for (const rc of rescueChoices) {
+		const targets = choiceTargetIds(questions, rc.id);
+		if (rc.kind === "article") {
+			bumpCount(counts.artDep, rc.piece);
+			counts.anyArticle.add(rc.piece);
+			for (const t of targets) {
+				bumpCount(counts.artHead, t);
+				counts.anyArticle.add(t);
+			}
+		} else if (rc.kind === "auxiliary") {
+			bumpCount(counts.auxDep, rc.piece);
+		} else if (rc.kind === "particle") {
+			for (const t of targets) bumpCount(counts.particleHead, t);
+		}
+	}
+}
+
+function isGuaranteedPrimaryMerge(
+	c: NormalizedCandidate,
+	audit: AuditPlanChecks,
+	earlierClaimed: ReadonlySet<number>,
+	counts: ContentionCounts,
+): boolean {
+	if (
+		c.origin !== "primary" ||
+		c.dependent === null ||
+		c.head === null ||
+		audit.auditQuestionOf.has(c.key)
+	) {
+		return false;
+	}
+	const { dependent: dep, head } = c;
+	if (earlierClaimed.has(dep) || earlierClaimed.has(head)) return false;
+	if (c.relation === "article-head") {
+		return counts.artDep.get(dep) === 1 && counts.artHead.get(head) === 1;
+	}
+	if (c.relation === "verbal-complex") {
+		if (counts.anyArticle.has(dep) || counts.anyArticle.has(head)) {
+			return false;
+		}
+		return isParticleSubkind(c.verbSubkind)
+			? counts.particleHead.get(head) === 1
+			: counts.auxDep.get(dep) === 1;
+	}
+	return false;
+}
+
+/**
+ * Pieces that Step 3 assembly is statically guaranteed to merge into a
+ * multi-piece unit regardless of jev answers, so speculative singleton
+ * questions (`r_<id>`, `id_<id>`, `ta_<id>`) would never be read.
+ */
+function guaranteedNonSingletonPieces(params: {
+	readonly prePass: PrePassResult;
+	readonly audit: AuditPlanChecks;
+	readonly rescueChoices: readonly RescueChoiceSpec[];
+	readonly rescuePairs: readonly RescuePairSpec[];
+	readonly questions?: QuestionMap;
+}): Set<number> {
+	const { prePass, audit, rescueChoices, rescuePairs, questions } = params;
+	const guaranteed = new Set<number>();
+	const earlierClaimed = collectEarlierStagePieces(
+		prePass,
+		rescuePairs,
+		guaranteed,
+	);
+	const counts: ContentionCounts = {
+		artDep: new Map(),
+		artHead: new Map(),
+		auxDep: new Map(),
+		particleHead: new Map(),
+		anyArticle: new Set(),
+	};
+	collectCandidateContention(prePass.candidates, counts);
+	collectRescueContention(rescueChoices, rescuePairs, questions, counts);
+	for (const c of prePass.candidates) {
+		if (
+			isGuaranteedPrimaryMerge(c, audit, earlierClaimed, counts) &&
+			c.dependent !== null &&
+			c.head !== null
+		) {
+			guaranteed.add(c.dependent);
+			guaranteed.add(c.head);
+		}
+	}
+	return guaranteed;
+}
+
 export function queueSpeculativeRoutes<L extends Dumling.Language, P>(params: {
 	readonly profile: LanguageSegmentationProfile<L, P>;
 	readonly sentence: EngineSentence;
 	readonly prePass: PrePassResult;
 	readonly audit: AuditPlanChecks;
+	readonly rescueChoices?: readonly RescueChoiceSpec[];
 	readonly rescuePairs: readonly RescuePairSpec[];
+	readonly questions?: QuestionMap;
 	readonly askedRouteGroups: Map<string, SpeculativeRouteSpec>;
 }): void {
-	const { profile, sentence, prePass, audit, rescuePairs, askedRouteGroups } =
-		params;
+	const {
+		profile,
+		sentence,
+		prePass,
+		audit,
+		rescueChoices = [],
+		rescuePairs,
+		questions,
+		askedRouteGroups,
+	} = params;
 	const fixedPreview = new Map<string, string>();
 	for (const u of prePass.forcedUnits) {
 		if (u.fixedRoute) fixedPreview.set(groupKey(u.members), u.fixedRoute);
@@ -266,7 +465,18 @@ export function queueSpeculativeRoutes<L extends Dumling.Language, P>(params: {
 		askedRouteGroups,
 	);
 
-	for (const piece of sentence.pieces) queueSpecGroup([piece.id], "Lexeme");
+	const skipSingletons = guaranteedNonSingletonPieces({
+		prePass,
+		audit,
+		rescueChoices,
+		rescuePairs,
+		...(questions ? { questions } : {}),
+	});
+	for (const piece of sentence.pieces) {
+		if (!skipSingletons.has(piece.id)) {
+			queueSpecGroup([piece.id], "Lexeme");
+		}
+	}
 	for (const u of prePass.forcedUnits) {
 		if (!u.fixedRoute && u.members.length >= 2) {
 			queueSpecGroup(u.members, u.family, u.narrowedRouteKeys);

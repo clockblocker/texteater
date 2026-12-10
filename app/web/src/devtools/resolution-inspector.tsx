@@ -36,6 +36,31 @@ import "./resolution-inspector.css";
 
 type Step = Doc<"inspectionSteps">;
 type Click = Doc<"inspectionClicks">;
+type SelectionKind = Click["selectionKind"];
+
+const SELECTION_KIND_LABEL: Record<SelectionKind, string> = {
+	Analysis: "Sentence splitting & analysis",
+	FolioProcessing: "Make folio clickable",
+	PronounExplanation: "Pronoun explanation",
+	Available: "Stored result",
+	Resolving: "Resolution",
+};
+
+const DURATION_LABEL: Record<SelectionKind, string> = {
+	Analysis: "Analysis duration",
+	FolioProcessing: "Folio processed",
+	PronounExplanation: "Pronoun explained",
+	Available: "Reading resolved",
+	Resolving: "Reading resolved",
+};
+
+const INSPECTION_HINT: Partial<Record<SelectionKind, string>> = {
+	Analysis:
+		"Expand “Split text into sentences” for sentence boundaries. The “segment” operation contains language and validity judgments, whitespace repairs, segmentation rules, and the resulting segments. Detailed traces show each model call’s inputs and outputs.",
+	FolioProcessing:
+		"Each folio window runs language detection and segmentation in units side by side, then stores the resulting segments. Detailed traces show each model call’s inputs and outputs.",
+};
+
 const clock = (epoch: number) =>
 	new Date(epoch).toLocaleTimeString([], {
 		hour: "2-digit",
@@ -125,7 +150,7 @@ export function ResolutionInspector() {
 							<p className="inspection-empty">
 								{generatingOnly
 									? "No generating runs yet. Stored-result selections are hidden by the filter."
-									: "Submit or re-analyze a text to inspect sentence splitting and segmentation, or click a word to inspect its resolution. New runs are recorded even while this panel is closed."}
+									: "Submit or re-analyze a text, make a folio clickable, or click a word to inspect its resolution. New runs are recorded even while this panel is closed."}
 							</p>
 						) : (
 							results.map((click) => (
@@ -152,15 +177,11 @@ export function ResolutionInspector() {
 											{click.sentence}
 										</span>
 										<span className="inspection-click-kind">
-											{click.selectionKind === "Analysis"
-												? "Sentence splitting & analysis"
-												: click.selectionKind ===
-														"PronounExplanation"
-													? "Pronoun explanation"
-													: click.selectionKind ===
-															"Available"
-														? "Stored result"
-														: "Resolution"}
+											{
+												SELECTION_KIND_LABEL[
+													click.selectionKind
+												]
+											}
 											<ChevronRightIcon size={14} />
 										</span>
 									</button>
@@ -324,6 +345,7 @@ function InspectionDetail({
 	);
 	const total = end - start;
 	const resolvedMs = detail.finishedAt ? detail.finishedAt - start : null;
+	const hint = INSPECTION_HINT[detail.click.selectionKind];
 	return (
 		<>
 			<DialogHeader className="inspection-heading">
@@ -357,12 +379,7 @@ function InspectionDetail({
 					<span>
 						{resolvedMs === null
 							? "Captured duration"
-							: detail.click.selectionKind === "Analysis"
-								? "Analysis duration"
-								: detail.click.selectionKind ===
-										"PronounExplanation"
-									? "Pronoun explained"
-									: "Reading resolved"}{" "}
+							: DURATION_LABEL[detail.click.selectionKind]}{" "}
 						<strong>{time(resolvedMs ?? total)}</strong>
 					</span>
 					<span className="inspection-chain-reference">
@@ -385,15 +402,7 @@ function InspectionDetail({
 				</div>
 			</DialogHeader>
 			<div className="inspection-scroll">
-				{detail.click.selectionKind === "Analysis" && (
-					<p className="inspection-empty">
-						Expand “Split text into sentences” for sentence
-						boundaries. The “segment” operation contains language
-						and validity judgments, whitespace repairs, segmentation
-						rules, and the resulting segments. Detailed traces show
-						each model call’s inputs and outputs.
-					</p>
-				)}
+				{hint && <p className="inspection-empty">{hint}</p>}
 				{showDetailedTraces ? (
 					<DetailedTraces
 						steps={orderedSteps}

@@ -31,6 +31,7 @@ import {
 	segmentGermanSentence,
 	writtenGermanSegments,
 } from "../segment/de/segments.js";
+import { prepareGermanSegmentsBatch } from "../segment/de/segments-batch.js";
 import { segmentGermanUnits } from "../segment/de/units.js";
 import {
 	selectionTranslationPrompt,
@@ -48,6 +49,7 @@ export function germanLanguage(options: LanguageOptions): LanguageModule<"de"> {
 	return {
 		segment: {
 			segments: segmentGermanSentence,
+			prepareSegmentsBatch: prepareGermanSegmentsBatch,
 			writtenSegments: writtenGermanSegments,
 			units: (segmentation, ask, propose) =>
 				segmentGermanUnits(segmentation, ask, propose, inventory),

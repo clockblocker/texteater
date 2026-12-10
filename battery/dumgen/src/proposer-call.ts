@@ -10,6 +10,7 @@
  * under `CallLog`.
  */
 import { isRecord } from "common-utils";
+import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -62,6 +63,45 @@ function modelMismatchProblem(
 }
 
 /**
+ * How long concurrent cold-cache proposer calls wait behind the first primer
+ * request so OpenAI's prefill populates the explicit prompt cache once instead
+ * of stampeding N parallel cold writes. OpenAI's explicit cache writes during
+ * prefill (~250–300 ms in production traces) and lives 30 minutes (`ttl_30m`).
+ */
+const PROPOSER_CACHE_WARMUP_MS = 350;
+const PROPOSER_CACHE_WARM_TTL_MS = 20 * 60_000;
+
+/** Process-wide warm-cache expiry timestamps keyed by `${model}:${promptLen}`. */
+const warmProposerCacheUntil = new Map<string, number>();
+
+type WarmingEntry = {
+	readonly startedAt: number;
+	done: boolean;
+	readonly waiters: Set<() => void>;
+};
+
+function awaitWarmingEntry(entry: WarmingEntry): Effect.Effect<void> {
+	return Effect.callback<void>((resume) => {
+		if (entry.done) {
+			resume(Effect.void);
+			return;
+		}
+		const notify = () => resume(Effect.void);
+		entry.waiters.add(notify);
+		return Effect.sync(() => {
+			entry.waiters.delete(notify);
+		});
+	});
+}
+
+function releaseWarmingEntry(entry: WarmingEntry): void {
+	if (entry.done) return;
+	entry.done = true;
+	for (const notify of entry.waiters) notify();
+	entry.waiters.clear();
+}
+
+/**
  * The syntactic proposer service `segment.inUnits` reads. `propose` is absent
  * when disabled (e.g., pure-jev fallback or tests without an OpenAI key).
  */
@@ -92,6 +132,7 @@ export class SegmentProposer extends Context.Service<
 					? reasoning.effort
 					: undefined;
 			const reasoningEnabled = effort !== undefined && effort !== "none";
+			const warmingByKey = new Map<string, WarmingEntry>();
 			return SegmentProposer.of({
 				reasoningEnabled,
 				propose: (proposeRequest) => {
@@ -106,54 +147,123 @@ export class SegmentProposer extends Context.Service<
 						},
 						configuration,
 					);
-					return callModel(budget, {
-						stage: proposeRequest.stage,
-						executor: "luna",
-						request,
-						send: (signal) =>
-							transport.ask(request, {
-								stage: proposeRequest.stage,
-								signal,
-								...(maxOutputTokens === undefined
-									? {}
-									: { maxOutputTokens }),
-							}),
-						tokens: (response) => lunaTokens(response.metadata),
-						check: (response) => {
-							const mismatch = modelMismatchProblem(
-								configuration.model,
-								response.metadata,
+					const cacheKey = `${configuration.model}:${proposeRequest.systemPrompt.length}`;
+					let sawCacheActivity = false;
+					const runCall = () =>
+						callModel(budget, {
+							stage: proposeRequest.stage,
+							executor: "luna",
+							request,
+							send: (signal) =>
+								transport.ask(request, {
+									stage: proposeRequest.stage,
+									signal,
+									...(maxOutputTokens === undefined
+										? {}
+										: { maxOutputTokens }),
+								}),
+							tokens: (response) => {
+								const tok = lunaTokens(response.metadata);
+								if (
+									proposeRequest.cachePrompt &&
+									(tok.cachedInputTokens > 0 ||
+										tok.cacheWriteTokens > 0)
+								) {
+									sawCacheActivity = true;
+								}
+								return tok;
+							},
+							check: (response) => {
+								const mismatch = modelMismatchProblem(
+									configuration.model,
+									response.metadata,
+								);
+								if (mismatch !== undefined) {
+									return new InvalidModelOutput({
+										stage: proposeRequest.stage,
+										message: mismatch,
+									});
+								}
+								const problem = isRecord(response.metadata)
+									? response.metadata.problem
+									: undefined;
+								if (
+									response.output === undefined &&
+									typeof problem === "string"
+								) {
+									return new InvalidModelOutput({
+										stage: proposeRequest.stage,
+										message: problem,
+									});
+								}
+								const parsed = parseSyntacticProposal(
+									response.output,
+								);
+								if (parsed === undefined) {
+									return new InvalidModelOutput({
+										stage: proposeRequest.stage,
+										message:
+											"Syntactic proposer output did not match SyntacticProposal",
+									});
+								}
+								return parsed;
+							},
+						});
+
+					if (!proposeRequest.cachePrompt) return runCall();
+					return Effect.gen(function* () {
+						const now = yield* Clock.currentTimeMillis;
+						const warmUntil =
+							warmProposerCacheUntil.get(cacheKey) ?? 0;
+						const runAndRecordWarm = () =>
+							runCall().pipe(
+								Effect.tap(() =>
+									sawCacheActivity
+										? Effect.map(
+												Clock.currentTimeMillis,
+												(finishedAt) => {
+													warmProposerCacheUntil.set(
+														cacheKey,
+														finishedAt +
+															PROPOSER_CACHE_WARM_TTL_MS,
+													);
+												},
+											)
+										: Effect.void,
+								),
 							);
-							if (mismatch !== undefined) {
-								return new InvalidModelOutput({
-									stage: proposeRequest.stage,
-									message: mismatch,
-								});
+						if (warmUntil > now) return yield* runAndRecordWarm();
+						const existing = warmingByKey.get(cacheKey);
+						if (existing !== undefined) {
+							const remaining =
+								PROPOSER_CACHE_WARMUP_MS -
+								(now - existing.startedAt);
+							if (remaining > 0) {
+								yield* awaitWarmingEntry(existing).pipe(
+									Effect.timeoutOrElse({
+										duration: remaining,
+										orElse: () => Effect.void,
+									}),
+								);
 							}
-							const problem = isRecord(response.metadata)
-								? response.metadata.problem
-								: undefined;
-							if (
-								response.output === undefined &&
-								typeof problem === "string"
-							) {
-								return new InvalidModelOutput({
-									stage: proposeRequest.stage,
-									message: problem,
-								});
-							}
-							const parsed = parseSyntacticProposal(
-								response.output,
-							);
-							if (parsed === undefined) {
-								return new InvalidModelOutput({
-									stage: proposeRequest.stage,
-									message:
-										"Syntactic proposer output did not match SyntacticProposal",
-								});
-							}
-							return parsed;
-						},
+							return yield* runAndRecordWarm();
+						}
+						const entry: WarmingEntry = {
+							startedAt: now,
+							done: false,
+							waiters: new Set(),
+						};
+						warmingByKey.set(cacheKey, entry);
+						return yield* runAndRecordWarm().pipe(
+							Effect.ensuring(
+								Effect.sync(() => {
+									if (warmingByKey.get(cacheKey) === entry) {
+										warmingByKey.delete(cacheKey);
+									}
+									releaseWarmingEntry(entry);
+								}),
+							),
+						);
 					});
 				},
 			});

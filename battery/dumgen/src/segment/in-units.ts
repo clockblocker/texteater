@@ -35,7 +35,10 @@
  * trace records its outcome and events under each index and its calls
  * under the first.
  */
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import * as Exit from "effect/Exit";
+import * as Fiber from "effect/Fiber";
 import * as Result from "effect/Result";
 import { CallLog, CurrentSentence, callFailureOf } from "../call.js";
 import { type Jev, stageAsk } from "../jev-call.js";
@@ -55,10 +58,22 @@ import type {
 } from "./segmented-sentence.js";
 import { stitchedText } from "./stitched-text.js";
 
+/**
+ * Optional signal allowing a host (such as `analyzeParagraphs`, once
+ * `language.detect` finishes) to cancel Sentences that no longer need
+ * segmentation while other Sentences continue unaffected.
+ */
+export type SentenceCancelSignal = {
+	readonly isCancelled: (sentence: number) => boolean;
+	readonly onCancel: (listener: (sentence: number) => void) => () => void;
+};
+
 export type InUnitsInput = {
 	readonly language: SegmentLanguage;
 	/** As `splitText` gives them: non-blank Sentences, paragraph by paragraph. */
 	readonly paragraphs: readonly { readonly sentences: readonly string[] }[];
+	/** Optional per-sentence cancellation signal (0-based across paragraphs). */
+	readonly cancelSignal?: SentenceCancelSignal;
 };
 
 /**
@@ -104,14 +119,28 @@ function reportUnresolved(
 		});
 }
 
+/** A Sentence skipped because the caller cancelled it (e.g. detected in another language). */
+const cancelledSentence = (text: string): Outcome => ({
+	segmented: {
+		text: stitchedText(text),
+		segments: [],
+		units: [],
+	},
+	report: () => undefined,
+});
+
 /** One Sentence's body, its calls placed under its first index as the `CurrentSentence`. */
 const segmentSentence = Effect.fnUntraced(function* (
 	module: LanguageModule,
 	text: string,
+	preCut?: Effect.Effect<Result.Result<SentenceSegmentation, AskFailure>>,
 ): Effect.fn.Return<Outcome, never, Jev | SegmentProposer | CallLog> {
 	const ask = yield* stageAsk;
 	const propose = yield* stagePropose;
-	const cut = yield* Effect.result(module.segment.segments(text, ask));
+	const cut =
+		preCut !== undefined
+			? yield* preCut
+			: yield* Effect.result(module.segment.segments(text, ask));
 	if (Result.isFailure(cut))
 		return failedSentence(
 			cut.failure,
@@ -149,6 +178,53 @@ const segmentSentence = Effect.fnUntraced(function* (
 });
 
 /**
+ * Runs one distinct Sentence's segmentation unless every occurrence of it has
+ * been cancelled via `cancelSignal`, interrupting its in-flight fiber if
+ * cancellation arrives mid-flight.
+ */
+const runCancellableSentence = Effect.fnUntraced(function* (
+	module: LanguageModule,
+	text: string,
+	occurrences: readonly number[],
+	cancelSignal: SentenceCancelSignal | undefined,
+	preCut?: Effect.Effect<Result.Result<SentenceSegmentation, AskFailure>>,
+): Effect.fn.Return<Outcome, never, Jev | SegmentProposer | CallLog> {
+	const allCancelled = () =>
+		cancelSignal !== undefined &&
+		occurrences.every((index) => cancelSignal.isCancelled(index));
+	if (allCancelled()) return cancelledSentence(text);
+	if (cancelSignal === undefined) {
+		return yield* segmentSentence(module, text, preCut);
+	}
+	const fiber = yield* Effect.forkChild(
+		segmentSentence(module, text, preCut),
+	);
+	const waitCancelled = Effect.callback<void>((resume) => {
+		let fired = false;
+		const checkCancel = () => {
+			if (!fired && allCancelled()) {
+				fired = true;
+				resume(Effect.void);
+			}
+		};
+		const unsubscribe = cancelSignal.onCancel(checkCancel);
+		checkCancel();
+		return Effect.sync(unsubscribe);
+	});
+	const exit = yield* Effect.raceFirst(
+		Fiber.await(fiber),
+		waitCancelled.pipe(
+			Effect.andThen(Fiber.interrupt(fiber)),
+			Effect.as<Exit.Exit<Outcome, never> | undefined>(undefined),
+		),
+	);
+	if (exit === undefined) return cancelledSentence(text);
+	if (Exit.isSuccess(exit)) return exit.value;
+	if (Cause.hasInterruptsOnly(exit.cause)) return cancelledSentence(text);
+	return yield* Effect.failCause(exit.cause);
+});
+
+/**
  * The body of `segment.inUnits`. A language with no module, or a blank
  * Sentence, is a Defect raised before anything is asked.
  */
@@ -179,17 +255,110 @@ export const segmentText = Effect.fnUntraced(function* (
 	const placed = input.paragraphs.map(({ sentences }) =>
 		sentences.map((text) => ({ text, sentence: position++ })),
 	);
-	// Each distinct Sentence once, under the index it first has, reported
-	// as it finishes; a repeat is reported once all have.
+	// Each distinct Sentence once, under the index it first has, dispatched
+	// longest-first (LPT) so heavy tail Sentences start immediately instead of
+	// queuing behind short Sentences, and reported as each finishes; a repeat
+	// is reported once all have.
 	const log = yield* CallLog;
 	const first = new Map<string, number>();
-	for (const { text, sentence } of placed.flat())
+	const occurrencesByText = new Map<string, number[]>();
+	for (const { text, sentence } of placed.flat()) {
 		if (!first.has(text)) first.set(text, sentence);
+		const list = occurrencesByText.get(text);
+		if (list) list.push(sentence);
+		else occurrencesByText.set(text, [sentence]);
+	}
+	const distinct = [...first.entries()].map(([text, sentence], slot) => ({
+		slot,
+		text,
+		sentence,
+		occurrences: occurrencesByText.get(text) ?? [sentence],
+	}));
+
+	// Batch ambiguous Segment-stage questions across the window into one jev
+	// call while unambiguous Sentences proceed immediately in parallel.
+	const preparedBatch = module.segment.prepareSegmentsBatch?.(
+		distinct.map(({ text }) => text),
+	);
+	const pendingSet = new Set(preparedBatch?.pending ?? []);
+	let pendingBatchFiber:
+		| Fiber.Fiber<
+				Result.Result<
+					ReadonlyMap<number, SentenceSegmentation>,
+					AskFailure
+				>
+		  >
+		| undefined;
+	if (preparedBatch && preparedBatch.pending.length > 0) {
+		const onlySlot =
+			preparedBatch.pending.length === 1
+				? preparedBatch.pending[0]
+				: undefined;
+		const onlySentence =
+			onlySlot !== undefined ? distinct[onlySlot]?.sentence : undefined;
+		const runBatch = Effect.gen(function* () {
+			const ask = yield* stageAsk;
+			return yield* Effect.result(preparedBatch.resolvePending(ask));
+		});
+		pendingBatchFiber = yield* Effect.forkChild(
+			onlySentence !== undefined
+				? runBatch.pipe(
+						Effect.provideService(CurrentSentence, onlySentence),
+					)
+				: runBatch,
+		);
+	}
+
+	// Longest-first order (unambiguous Sentences first among ties so the
+	// prompt-cache primer starts at t=0 without waiting on batched `segments`).
+	const ordered = [...distinct].sort(
+		(a, b) =>
+			Number(pendingSet.has(a.slot)) - Number(pendingSet.has(b.slot)) ||
+			b.text.length - a.text.length ||
+			a.sentence - b.sentence,
+	);
+	const preCutFor = (
+		slot: number,
+	):
+		| Effect.Effect<Result.Result<SentenceSegmentation, AskFailure>>
+		| undefined => {
+		if (!preparedBatch) return undefined;
+		const immediate = preparedBatch.immediate.get(slot);
+		if (immediate !== undefined)
+			return Effect.succeed(Result.succeed(immediate));
+		const batchFiber = pendingBatchFiber;
+		if (!batchFiber) return undefined;
+		return Fiber.join(batchFiber).pipe(
+			Effect.map(
+				(
+					batchResult,
+				): Result.Result<SentenceSegmentation, AskFailure> => {
+					if (Result.isFailure(batchResult))
+						return Result.fail(batchResult.failure);
+					const cut = batchResult.success.get(slot);
+					return cut !== undefined
+						? Result.succeed(cut)
+						: Result.succeed(
+								module.segment.writtenSegments(
+									distinct[slot]?.text ?? "",
+								),
+							);
+				},
+			),
+		);
+	};
+
 	const outcomes = new Map(
 		yield* Effect.forEach(
-			first,
-			([text, sentence]) =>
-				segmentSentence(module, text).pipe(
+			ordered,
+			({ slot, text, sentence, occurrences }) =>
+				runCancellableSentence(
+					module,
+					text,
+					occurrences,
+					input.cancelSignal,
+					preCutFor(slot),
+				).pipe(
 					Effect.tap((outcome) =>
 						Effect.sync(() => outcome.report(log, sentence)),
 					),

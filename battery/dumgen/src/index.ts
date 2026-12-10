@@ -96,6 +96,7 @@ export type {
 	ResolveReadingInput,
 } from "./resolve/types.js";
 export type { Answer } from "./segment/ask.js";
+export type { SentenceCancelSignal } from "./segment/in-units.js";
 export type { JevAsk, JevRequest } from "./segment/jev.js";
 export type {
 	Route,

@@ -58,10 +58,17 @@ export type DumgenOptions = {
 	 */
 	readonly segmentProposer?: "disabled";
 	/**
-	 * The model calls one build keeps in flight, jev and Luna together;
-	 * 16 by default. A call holds its permit for its transport only.
+	 * Shared model calls one build keeps in flight, jev and Luna together.
+	 * When set alone, both executors share one pool; otherwise `DumgenLive`
+	 * gives jev and Luna independent pools (`jevRequestBudget` /
+	 * `lunaRequestBudget`, 32 and 30 by default) so fast jev calls and slow
+	 * Luna calls never starve one another.
 	 */
 	readonly requestBudget?: number;
+	/** Independent jev concurrency pool size; 32 by default unless `requestBudget` is set alone. */
+	readonly jevRequestBudget?: number;
+	/** Independent Luna/SegmentProposer concurrency pool size; 30 by default unless `requestBudget` is set alone. */
+	readonly lunaRequestBudget?: number;
 	/**
 	 * Receives each operation's trace once the operation exits: `TraceSink`.
 	 * Left out, the Layer sets none, so a sink provided around it applies.
@@ -114,11 +121,30 @@ export function DumgenCore(
 	);
 }
 
-/** `DumgenCore` on a fresh budget of `requestBudget`, 16 by default. */
+const DEFAULT_JEV_REQUEST_BUDGET = 32;
+const DEFAULT_LUNA_REQUEST_BUDGET = 30;
+
+/**
+ * `DumgenCore` on a fresh request budget: independent jev (32) and Luna (30)
+ * pools by default, or one shared pool when `requestBudget` is passed alone.
+ */
 export function DumgenLive(
 	options: DumgenOptions,
 ): Layer.Layer<Jev | Luna | SegmentProposer> {
-	return DumgenCore(options).pipe(
-		Layer.provide(RequestBudget.layer(options.requestBudget ?? 16)),
-	);
+	const budgetLayer =
+		options.requestBudget !== undefined &&
+		options.jevRequestBudget === undefined &&
+		options.lunaRequestBudget === undefined
+			? RequestBudget.layer(options.requestBudget)
+			: RequestBudget.splitLayer({
+					jev:
+						options.jevRequestBudget ??
+						options.requestBudget ??
+						DEFAULT_JEV_REQUEST_BUDGET,
+					luna:
+						options.lunaRequestBudget ??
+						options.requestBudget ??
+						DEFAULT_LUNA_REQUEST_BUDGET,
+				});
+	return DumgenCore(options).pipe(Layer.provide(budgetLayer));
 }

@@ -2,6 +2,7 @@ import {
 	type DetectedLanguage,
 	type operations,
 	type SegmentedSentence,
+	type SentenceCancelSignal,
 	stitchedText,
 } from "dumgen";
 import * as Effect from "effect/Effect";
@@ -158,6 +159,7 @@ const segmentSentencesInUnits = Effect.fn("Segment sentences in units")(
 		segmentedParagraphs: readonly {
 			readonly sentences: readonly string[];
 		}[],
+		cancelSignal?: SentenceCancelSignal,
 	) {
 		yield* annotateInspectionStep("battery/dumgen · segment.inUnits", {
 			language,
@@ -166,6 +168,7 @@ const segmentSentencesInUnits = Effect.fn("Segment sentences in units")(
 		return yield* dumgen.segment.inUnits({
 			language,
 			paragraphs: segmentedParagraphs,
+			...(cancelSignal === undefined ? {} : { cancelSignal }),
 		});
 	},
 );
@@ -180,6 +183,7 @@ const cutSentences = Effect.fn("IntakeAnalysis.cutSentences")(function* (
 	paragraphs: Paragraphs,
 	cut: (position: number) => boolean,
 	observer: IntakeObserver | undefined,
+	cancelByPosition?: SentenceCancelSignal,
 ) {
 	const asked: { position: number; parts: SentenceParts }[][] = [];
 	let position = 0;
@@ -196,22 +200,43 @@ const cutSentences = Effect.fn("IntakeAnalysis.cutSentences")(function* (
 		if (paragraph.length > 0) asked.push(paragraph);
 	}
 	const sentences = asked.flat();
-	observer?.segmenting?.(
-		sentences.flatMap(({ position, parts }) =>
-			parts.parts.map(() => position),
-		),
+	const partPositions = sentences.flatMap(({ position, parts }) =>
+		parts.parts.map(() => position),
 	);
+	observer?.segmenting?.(partPositions);
 	const cuts = new Map<number, SegmentedSentence>();
 	if (sentences.length === 0) return cuts;
 	const segmentedParagraphs = asked.map((paragraph) => ({
 		sentences: paragraph.flatMap(({ parts }) => parts.parts),
 	}));
+	const partCancelSignal: SentenceCancelSignal | undefined =
+		cancelByPosition === undefined
+			? undefined
+			: {
+					isCancelled: (partIndex) => {
+						const pos = partPositions[partIndex];
+						return (
+							pos !== undefined &&
+							cancelByPosition.isCancelled(pos)
+						);
+					},
+					onCancel: (listener) =>
+						cancelByPosition.onCancel((cancelledPos) => {
+							for (const [
+								partIndex,
+								pos,
+							] of partPositions.entries()) {
+								if (pos === cancelledPos) listener(partIndex);
+							}
+						}),
+				};
 	// A Sentence whose calls fail comes back marked, so this step
 	// fails only on a bug or an interruption.
 	const segmented = yield* segmentSentencesInUnits(
 		dumgen,
 		language,
 		segmentedParagraphs,
+		partCancelSignal,
 	);
 	const parts = segmented.paragraphs.flatMap(({ sentences }) => sentences);
 	let next = 0;
@@ -279,15 +304,47 @@ export const analyzeParagraphs = Effect.fn("IntakeAnalysis.analyzeParagraphs")(
 		const cut = sentences.map(
 			({ text }) => fitsSegments(text) && mayBeIn(text, language),
 		);
+		const cancelledPositions = new Set<number>();
+		const cancelListeners = new Set<(position: number) => void>();
+		const cancelByPosition: SentenceCancelSignal = {
+			isCancelled: (position) => cancelledPositions.has(position),
+			onCancel: (listener) => {
+				cancelListeners.add(listener);
+				return () => {
+					cancelListeners.delete(listener);
+				};
+			},
+		};
 		const [detected, cuts] = yield* Effect.all(
 			[
-				detectedLanguages(dumgen, paragraphs),
+				detectedLanguages(dumgen, paragraphs).pipe(
+					Effect.tap((languages) =>
+						Effect.sync(() => {
+							if (languages === undefined) return;
+							for (const [
+								position,
+								detectedLanguage,
+							] of languages.entries()) {
+								if (
+									cut[position] === true &&
+									detectedLanguage !== language
+								) {
+									cancelledPositions.add(position);
+									for (const listener of cancelListeners) {
+										listener(position);
+									}
+								}
+							}
+						}),
+					),
+				),
 				cutSentences(
 					dumgen,
 					language,
 					paragraphs,
 					(position) => cut[position] === true,
 					observer,
+					cancelByPosition,
 				),
 			],
 			{ concurrency: "unbounded" },

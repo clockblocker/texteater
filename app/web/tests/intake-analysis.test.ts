@@ -120,6 +120,45 @@ test("a failed detection leaves every Sentence code allows in the Scroll's langu
 });
 
 test("a Sentence cut beside detection but detected in another language is stored Plain, its cut dropped", async () => {
+	let segmentationFinished: () => void = () => undefined;
+	const segmented = new Promise<void>((resolve) => {
+		segmentationFinished = resolve;
+	});
+	const jev = fakeJev({
+		answers: germanAnswers,
+		languages: { "Read the text.": "English" },
+	});
+	// Delay detection until segmentation has already asked about the English
+	// Sentence so we verify `joined()` still drops its cut when detection lands late.
+	const ask: JevAsk = async (request, options) => {
+		if (isLanguageRequest(request)) {
+			await segmented;
+		} else if (asksAbout(request, "Read the text.")) {
+			segmentationFinished();
+		}
+		return jev.ask(request, options);
+	};
+	const { analyzed, recorder } = await analyze({ ask, sent: jev.sent }, [
+		{ sentences: ["Er gibt auf.", "Read the text."] },
+	]);
+	expect(analyzed[0]?.[1]).toEqual({
+		language: "en",
+		stitchedText: "Read the text.",
+		segments: [],
+		units: [],
+	});
+	expect(
+		jev.sent.some(
+			(request) =>
+				!isLanguageRequest(request) &&
+				asksAbout(request, "Read the text."),
+		),
+	).toBe(true);
+	// The run counts its jev calls, yet records the Sentence as Plain.
+	expect(outcomes(recorder)).toEqual(["Segmented", "Plain"]);
+});
+
+test("when detection rules out a non-target Sentence early, segmentation skips/cancels it instead of wasting calls", async () => {
 	const jev = fakeJev({
 		answers: germanAnswers,
 		languages: { "Read the text.": "English" },
@@ -139,8 +178,7 @@ test("a Sentence cut beside detection but detected in another language is stored
 				!isLanguageRequest(request) &&
 				asksAbout(request, "Read the text."),
 		),
-	).toBe(true);
-	// The run counts its jev calls, yet records the Sentence as Plain.
+	).toBe(false);
 	expect(outcomes(recorder)).toEqual(["Segmented", "Plain"]);
 });
 

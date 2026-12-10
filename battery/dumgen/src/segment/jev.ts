@@ -28,15 +28,15 @@ export const pinnedJevModel = "jev-1.14.0";
 /**
  * The estimated input tokens one chunk of a jev request may reach; a larger
  * request is split in order. TypeSafe refuses a request over 65,536 input
- * tokens (`max_tokens_exceeded`, #1213); this is half that, so a chunk
- * whose estimate falls short by up to half still fits. The densest chunk
- * measured, 93 slot Choices, billed 34,359 tokens at an estimate of 32,415.
- * Chunk size moves answers no more than repetition noise (the lab's
- * limit-qpc test, 25 to 3,000 questions a chunk), and the evaluations'
- * cache keys each answer by its question, so the chunking never decides a
- * cache hit.
+ * tokens (`max_tokens_exceeded`, #1213). Because `estimatedTokens` counts
+ * 2.0 UTF-8 bytes per token while actual `jev-1.14.0` billing averages ~2.95
+ * bytes/token (2.3–3.8 across 2,073 requests, ~2.93 in ADR 0010 audits), a
+ * 52,000-estimated-token cap lands at ~35,000 actual tokens on average
+ * (~45,000 even at 2.3 bytes/token and ~54,700 at 1.9 bytes/token), keeping
+ * single-sentence `audit-rescue-route` batches in one request with >10k
+ * tokens of headroom below the 65,536 hard limit.
  */
-export const tokensPerRequest = 32_768;
+export const tokensPerRequest = 52_000;
 
 const encoder = new TextEncoder();
 

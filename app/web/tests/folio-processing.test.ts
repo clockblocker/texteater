@@ -369,3 +369,237 @@ describe("a Folio processed on request", () => {
 		expect(await scheduled(t, "folioProcessing")).toHaveLength(0);
 	});
 });
+
+describe("resolution inspector capture for making a folio clickable", () => {
+	test("under TF_INSPECTION, an inspected passage request records its entry, steps, timing, and jev payloads", async () => {
+		const previous = process.env.TF_INSPECTION;
+		process.env.TF_INSPECTION = "1";
+		const providers = fakeTypeSafe(fakeJev({ answers: germanAnswers }));
+		restore = providers.restore;
+		try {
+			const t = createTestConvex();
+			const { folios } = await chapter(t);
+			const folio = folios[0];
+			if (!folio) throw new Error("A Folio.");
+			const requestId = "folio-req-1";
+			await t.mutation(api.folios.request, {
+				folioId: folio._id,
+				visitorId: VISITOR,
+				requestId,
+				inspect: true,
+			});
+			const runningDetail = await t.query(
+				api.resolutionInspection.detail,
+				{
+					visitorId: VISITOR,
+					requestId,
+				},
+			);
+			expect(runningDetail).toMatchObject({
+				state: "Running",
+				click: {
+					requestId,
+					visitorId: VISITOR,
+					selectionKind: "FolioProcessing",
+					resolutionState: "Running",
+				},
+			});
+			await t.mutation(api.resolutionInspection.recordSelectionTiming, {
+				requestId,
+				visitorId: VISITOR,
+				startedAt: runningDetail?.click.startedAt ?? 0,
+				durationMs: 42,
+			});
+
+			await t.action(internal.folioProcessing.run, {
+				folioId: folio._id,
+				run: 1,
+				inspectRequestId: requestId,
+			});
+
+			const detail = await t.query(api.resolutionInspection.detail, {
+				visitorId: VISITOR,
+				requestId,
+			});
+			expect(detail).toMatchObject({
+				state: "Complete",
+				click: {
+					requestId,
+					visitorId: VISITOR,
+					selectionKind: "FolioProcessing",
+					resolutionState: "Complete",
+				},
+			});
+			expect(detail?.finishedAt).toEqual(expect.any(Number));
+
+			const listed = await t.query(api.resolutionInspection.list, {
+				visitorId: VISITOR,
+				generatingOnly: true,
+				paginationOpts: { numItems: 20, cursor: null },
+			});
+			expect(listed.page.map((entry) => entry.requestId)).toContain(
+				requestId,
+			);
+
+			const steps = await t.query(api.resolutionInspection.steps, {
+				visitorId: VISITOR,
+				requestId,
+				paginationOpts: { numItems: 200, cursor: null },
+			});
+			const names = steps.page.map((step) => step.name);
+			expect(names).toEqual(
+				expect.arrayContaining([
+					"Make folio clickable · schedule run",
+					"Make folio clickable",
+					"Load folio window",
+					"Detect sentence languages",
+					"language.detect",
+					"Segment sentences in units",
+					"segment.inUnits",
+					"Store folio window",
+				]),
+			);
+			expect(
+				steps.page.find(
+					(step) =>
+						step.name === "Make folio clickable · schedule run",
+				),
+			).toMatchObject({
+				owner: "app/web · browser → Convex (round trip)",
+				durationMs: 42,
+			});
+			expect(steps.page.some((step) => step.kind === "TypeSafe")).toBe(
+				true,
+			);
+		} finally {
+			if (previous === undefined) delete process.env.TF_INSPECTION;
+			else process.env.TF_INSPECTION = previous;
+		}
+	});
+
+	test("under TF_INSPECTION, a failed passage run marks its inspection and root step failed", async () => {
+		const previous = process.env.TF_INSPECTION;
+		process.env.TF_INSPECTION = "1";
+		restore = replaceModelTransports({});
+		try {
+			const t = createTestConvex();
+			const { folios } = await chapter(t);
+			const folio = folios[0];
+			if (!folio) throw new Error("A Folio.");
+			const requestId = "folio-req-fail";
+			await t.mutation(api.folios.request, {
+				folioId: folio._id,
+				visitorId: VISITOR,
+				requestId,
+				inspect: true,
+			});
+			await t.action(internal.folioProcessing.run, {
+				folioId: folio._id,
+				run: 1,
+				inspectRequestId: requestId,
+			});
+
+			const detail = await t.query(api.resolutionInspection.detail, {
+				visitorId: VISITOR,
+				requestId,
+			});
+			expect(detail).toMatchObject({
+				state: "PermanentFailure",
+				click: {
+					requestId,
+					selectionKind: "FolioProcessing",
+					resolutionState: "PermanentFailure",
+				},
+			});
+			expect(detail?.finishedAt).toEqual(expect.any(Number));
+
+			const steps = await t.query(api.resolutionInspection.steps, {
+				visitorId: VISITOR,
+				requestId,
+				paginationOpts: { numItems: 50, cursor: null },
+			});
+			expect(
+				steps.page.find((step) => step.name === "Make folio clickable"),
+			).toMatchObject({ status: "Failure" });
+			expect(steps.page.map((step) => step.name)).toEqual(
+				expect.arrayContaining([
+					"Check TypeSafe availability",
+					"Mark folio failed",
+				]),
+			);
+		} finally {
+			if (previous === undefined) delete process.env.TF_INSPECTION;
+			else process.env.TF_INSPECTION = previous;
+		}
+	});
+
+	test("under TF_INSPECTION, the stale-run watchdog finishes the inspection as PermanentFailure", async () => {
+		const previous = process.env.TF_INSPECTION;
+		process.env.TF_INSPECTION = "1";
+		try {
+			const t = createTestConvex();
+			const { folios } = await chapter(t);
+			const folio = folios[0];
+			if (!folio) throw new Error("A Folio.");
+			const requestId = "folio-req-stale";
+			await t.mutation(api.folios.request, {
+				folioId: folio._id,
+				visitorId: VISITOR,
+				requestId,
+				inspect: true,
+			});
+			await t.run(async (ctx) => {
+				const current = await ctx.db.get(folio._id);
+				await ctx.db.patch(folio._id, {
+					updatedAt:
+						(current?.updatedAt ?? 0) - STALE_FOLIO_RUN_AFTER_MS,
+				});
+			});
+			await t.mutation(internal.folios.recoverStaleRun, {
+				folioId: folio._id,
+				run: 1,
+				inspectRequestId: requestId,
+			});
+			const detail = await t.query(api.resolutionInspection.detail, {
+				visitorId: VISITOR,
+				requestId,
+			});
+			expect(detail).toMatchObject({
+				state: "PermanentFailure",
+				click: {
+					requestId,
+					selectionKind: "FolioProcessing",
+					resolutionState: "PermanentFailure",
+				},
+			});
+			expect(detail?.finishedAt).toEqual(expect.any(Number));
+		} finally {
+			if (previous === undefined) delete process.env.TF_INSPECTION;
+			else process.env.TF_INSPECTION = previous;
+		}
+	});
+
+	test("without TF_INSPECTION, an inspected passage request captures nothing", async () => {
+		const previous = process.env.TF_INSPECTION;
+		delete process.env.TF_INSPECTION;
+		try {
+			const t = createTestConvex();
+			const { folios } = await chapter(t);
+			const folio = folios[0];
+			if (!folio) throw new Error("A Folio.");
+			await t.mutation(api.folios.request, {
+				folioId: folio._id,
+				visitorId: VISITOR,
+				requestId: "folio-req-off",
+				inspect: true,
+			});
+			const clicks = await t.run((ctx) =>
+				ctx.db.query("inspectionClicks").collect(),
+			);
+			expect(clicks).toEqual([]);
+		} finally {
+			if (previous === undefined) delete process.env.TF_INSPECTION;
+			else process.env.TF_INSPECTION = previous;
+		}
+	});
+});

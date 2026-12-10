@@ -1,12 +1,16 @@
 import type { Jev, SegmentProposer } from "dumgen";
+import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import type { SupportedTargetLanguage } from "../shared/supported-target-language";
+import { inspectionStep, recordFailedStep } from "./inspectionCapture";
 import {
 	type AnalyzedSentence,
 	analyzeParagraphs,
 	type IntakeDumgen,
 } from "./intakeAnalysis";
 import { logged } from "./logging";
+
+const OWNER = "app/web · folioIntake";
 
 /**
  * A book's Folio through intake, once the Learner asks for it (#1216).
@@ -73,6 +77,8 @@ const analyzeWindow = Effect.fn("FolioIntake.analyzeWindow")(function* <
 export type FolioWindow = {
 	readonly language: SupportedTargetLanguage;
 	readonly sentences: readonly WindowSentence[];
+	/** True when no further unprocessed windows remain in this Folio. */
+	readonly isLastWindow?: boolean;
 };
 
 /** The stored IDs of a window's Sentences. */
@@ -90,6 +96,7 @@ export type FolioProcessingPort<Window extends FolioWindow> = {
 	readonly storeWindow: (
 		sentences: readonly ProcessedSentence<SentenceIdOf<Window>>[],
 		language: SupportedTargetLanguage,
+		options?: { readonly isLastWindow?: boolean },
 	) => Promise<unknown>;
 	/** Marks the Folio failed, so the Learner may ask for it again. */
 	readonly failed: () => Promise<unknown>;
@@ -116,7 +123,9 @@ export const processFolio = Effect.fn("FolioIntake.processFolio")(
 	}): Effect.fn.Return<FolioRunEnd, never, Jev | SegmentProposer> {
 		const { port } = options;
 		while (options.hasTime()) {
-			const window = yield* Effect.promise(() => port.nextWindow());
+			const window = yield* Effect.promise(() => port.nextWindow()).pipe(
+				Effect.withSpan("Load folio window", inspectionStep(OWNER)),
+			);
 			if (window === null) return { kind: "Done" as const };
 			const analyzed = yield* logged(
 				analyzeWindow<SentenceIdOf<Window>>(
@@ -126,15 +135,43 @@ export const processFolio = Effect.fn("FolioIntake.processFolio")(
 				),
 			);
 			yield* Effect.promise(() =>
-				port.storeWindow(analyzed, window.language),
+				port.storeWindow(
+					analyzed,
+					window.language,
+					window.isLastWindow === undefined
+						? undefined
+						: { isLastWindow: window.isLastWindow },
+				),
+			).pipe(
+				Effect.withSpan(
+					"Store folio window",
+					inspectionStep(OWNER, {
+						language: window.language,
+						sentences: analyzed.length,
+					}),
+				),
 			);
+			if (window.isLastWindow === true) return { kind: "Done" as const };
 		}
 		return { kind: "Continue" as const };
 	},
 	(effect, options) =>
 		effect.pipe(
-			Effect.catchCause(() =>
-				Effect.promise(() => options.port.failed()).pipe(
+			Effect.catchCause((cause) =>
+				recordFailedStep(
+					"Folio window failed",
+					OWNER,
+					undefined,
+					Cause.squash(cause),
+				).pipe(
+					Effect.andThen(
+						Effect.promise(() => options.port.failed()).pipe(
+							Effect.withSpan(
+								"Mark folio failed",
+								inspectionStep(OWNER),
+							),
+						),
+					),
 					Effect.as<FolioRunEnd>({ kind: "Failed" }),
 				),
 			),
