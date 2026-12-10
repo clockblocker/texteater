@@ -5,37 +5,36 @@ status: accepted
 # Spell the Pane's Sheet Stack in the URL
 
 The URL is the Address of the one Pane ([web ADR 0013]): its Ground line,
-then its Covers. Browser Back does what ← does, and browser Forward follows
+then its Covers. Browser Back does what `←` does, and browser Forward follows
 the Sheet it names again. Decided on #1169; built in #1307.
 
 **Address.** The Ground line comes first, one rung per segment: `/menu`,
-`/library`, `/settings`, or the Library's selections as
+`/library`, `/lenses`, `/settings`, or the Library's selections as
 `/section/<id>/…/scroll/<id>`, with the Menu and the Library implied. Each
 Cover follows as its own segments: `/reading/<id>`, `/lemma/<id>`,
-`/surface/de/<form>`, `/attestation/<id>`, `/shadow/<id>`,
+`/surface/<lang>/<form>`, `/attestation/<id>`, `/shadow/<id>`,
+`/guide/<lang>/<slug>`, `/lens/<kind>/…`, `/contrast/<lang>/<ids>`,
 `/source/<scrollId>/<attestationId>` for Go to source, and
 `/step/<requestId>/<reading|attestation>`. A Section or Scroll Cover without
-a focus is spelled `/codex/<sectionId>` or `/source/<scrollId>`. Ids are the opaque ids that
-`workspaceSubjectKey` reads, with no slugs. A stale id, such as a Shadow
-that has since been resolved into a Lemma, opens a Cover that shows Not
-found. Decks, presentation context, titles, scroll positions, the Held Card
-and Settings values are never in the URL. A Deck in the URL would be dealt
-on load: a Visitor Encounter, and maybe a paid Resolution, for whoever
-opens the link.
+a focus is spelled `/codex/<sectionId>` or `/source/<scrollId>`. Ids are the
+opaque ids that `workspaceSubjectKey` reads, with no slugs. A stale id, such as
+a Shadow that has since been resolved into a Lemma, opens a Cover that shows
+Not found. Decks, presentation context, titles, scroll positions, and Settings
+values are never in the URL. A Deck in the URL would be dealt on load: a
+Visitor Encounter, and maybe a paid Resolution, for whoever opens the link.
 
 **History.** Every entry the workspace writes is a Sheet Stack, and the
 entry below it is the same stack less its top Sheet. After each committed
-change, never while a Card is in hand, the workspace compares the new stack
-with its entry:
+change, the workspace compares the new stack with its entry:
 
 - Sheets added on top push one entry each: following a Link, Go to source,
-  opening a Card as a Cover, a Menu or Codex pick, and the rungs a
-  Codex's Continue walks.
-- A stack that an entry below starts with goes back to that entry, as ←,
-  ×, Close all and a Cover lifted and let go do. If Sheets remain above it,
-  they are pushed once the browser lands there. Next does this: it goes
-  back to the Sections the following Scroll shares, then pushes the rest,
-  so Back after Next steps down to the Codex, as ← does.
+  expanding a Card as a Cover, a Menu or Codex pick, and the rungs a Codex's
+  Continue walks.
+- A stack that an entry below starts with goes back to that entry, as `←`,
+  `×`, and Close all do. If Sheets remain above it, they are pushed once the
+  browser lands there. Next does this: it goes back to the Sections the
+  following Scroll shares, then pushes the rest, so Back after Next steps down
+  to the Codex, as `←` does.
 - The same Sheets renamed replace the entry, as when `ReconcileDeck` turns
   a Resolution Step into its Reading. A same-depth top-Sheet replacement under
   the same parent stack—such as `ReplaceTopCover` switching Guide sibling tabs
@@ -43,54 +42,38 @@ with its entry:
   current entry synchronously in place (`history.replaceState`) without
   growing the URL or triggering an asynchronous `history.go` roundtrip. So
   does a stack that no entry below leads to.
-- Dealing, sweeping, BringToFront and a Lift in progress write nothing. A
-  Rooted Ground lifted and let go where it came from is the same stack
-  again, so its Lift writes nothing either.
-  System Back on a phone does not sweep a live Deck first. A Deck still ends
-  when its Sheet leaves, and a deal is a server mutation that must never be
-  replayed.
+- Dealing, sweeping, and `BringToFront` write nothing. System Back on a phone
+  does not sweep a live Deck first. A Deck still ends when its Sheet leaves,
+  and a deal is a server mutation that must never be replayed.
 
 Each entry keeps, in `history.state`, the Presentation ids of its Sheets
 (a Menu rung counts as itself) and prefix-compact descriptors for the entries
 below it (`O(N)` serialized size), so the rule still holds after a reload
 without quadratic state growth. `history.scrollRestoration` is `manual`.
 
-**Back and Forward.** A `popstate` cancels any gesture, letting go of a
-Held Card, then takes the Pane to the entry's stack by Presentation id.
-What Back takes off goes as ← would: a Cover whose Card is in a live Deck
-collapses, and a Ground steps one rung down. What Forward brings back is
-followed afresh: a Cover is a fresh Link Cover with no Deck, and a rung is
-walked again. The app has no Forward control, so the browser's Forward is
-the only forward.
+**Back and Forward.** A `popstate` cancels any in-flight Deck swipe or quiet
+sweep, then takes the Pane to the entry's stack by Presentation id. What Back
+takes off goes as `←` would: a Cover whose Card is in a live Deck collapses,
+and a Ground steps one rung down. What Forward brings back is followed afresh:
+a Cover is a fresh Link Cover with no Deck, and a rung is walked again. The app
+has no Forward control, so the browser's Forward is the only forward.
 
 **Load.** The URL wins. The stored workspace is taken to the Address by the
 same planner (`planNavigation` in compass), matching Sheets by Subject, so
 the Sheets they share keep their Decks and context. A bare `/` resumes the
 stored workspace, and the URL then spells it. An entry that is not the
 workspace's own, as after a pasted link, becomes one entry per Sheet, so
-Back walks the stack down as ← does before it leaves the app. `main.tsx`
+Back walks the stack down as `←` does before it leaves the app. `main.tsx`
 keeps the path and drops any query or hash.
 
 `locationAtom` is the one reader and writer of `window.history` and owns
 the one `popstate` listener ([web ADR 0014]). The mechanism is the plain
 History API with no router dependency.
 
-This supersedes:
-
-- [web ADR 0003]'s earlier single-URL model so the Address survives reloads
-  and wins over stored workspace state. The workspace still owns navigation
-  through Compass, has no Navigation Anchor, keeps flanking rails out of the
-  Address, and starts at the Library.
-- [web ADR 0008]'s no-forward-history rule so browser Forward follows the
-  Address while the app itself keeps no Forward button and ← stays the back
-  control.
-- [web ADR 0014]'s URL-state rule; `Atom.searchParam` remains unused and the
-  Address is written through `locationAtom`.
-
 ## Considered Options
 
 - **Next as a plain push.** Back would land on the previous Scroll's entry
-  while ← steps down to the Codex, and every Next would leave one more Back
+  while `←` steps down to the Codex, and every Next would leave one more Back
   to press at the Menu.
 - **A pasted link as one entry.** Back would leave the app from inside a
   Cover, which is what made phones' system Back and iOS's edge swipe a
@@ -106,7 +89,9 @@ This supersedes:
   its title for its Heading and the trail (`SubjectRenderer.crumb`).
 - Close all keeps the id counter running, so a fresh Presentation never
   takes an id that an older entry still names.
-- The Address spells the workspace's single Rooted Pane ([web ADR 0013]).
+- The Address spells the workspace's single Rooted Pane ([web ADR 0013]),
+  while the workspace continues owning navigation through Compass with no
+  in-app Forward button ([web ADR 0003], [web ADR 0008], [web ADR 0014]).
 - Not yet handled: iOS Safari draws its edge-swipe snapshot over the Cover
   motion. In Hebrew, the Sweep swipe runs the same way as iOS's back swipe.
 

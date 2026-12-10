@@ -1,11 +1,12 @@
 # compass
 
-The pure Pane model and geometry of the Compass workspace. `app/web`'s
-`src/workspace/compass/` holds the React renderer and Motion; this battery
-holds what that renderer draws from.
+The pure single-pane workspace model, navigation planner, persistence codec, and
+container-relative CSS geometry of Compass. `app/web`'s `src/workspace/compass/`
+holds the React renderer and Motion; this battery holds what that renderer draws
+from, with zero runtime or DOM dependencies.
 
-- `compass`: the pure Pane model and its geometry, free of React. The reducer
-  keeps a Pane with a Ground beneath its Covers, Decks, and the Held Card of a
-  Lift, generic over the Subject an application presents.
+- `compass`: pure single-pane `Ground + CoverStack + Deck` reducer, `planNavigation`,
+  v2/legacy-v1 persistence codec (`encodeWorkspace` / `decodeWorkspace`), and
+  container-relative CSS `Placement` math, generic over the application's `Subject`.
 
 Terminology lives in [GLOSSARY.md](./GLOSSARY.md).

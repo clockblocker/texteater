@@ -4,18 +4,25 @@ status: accepted
 
 # Render a Note Presentation from one foundation of Blocks
 
-Every Note Presentation—resting Card, Held Card, Ground, and Cover—renders from
-one foundation (`PresentationBox` and `PresentationContent`,
-[web ADR 0017](./0017-draw-every-presentation-from-one-foundation.md))
-whose Blocks read the Presentation's form and adapt. A drop preview, the
-translucent Cover a release would make, is a separate element showing the
-destination; the Note in hand stays its own element. Every edge of a resting
-Note is its own real border, corner radius, and opaque paper surface: nothing
-drawn beside it stands in for part of its box.
+Every Note Presentation—resting Card, Ground, and Cover—renders from one
+foundation (`PresentationBox`, `PresentationHostProvider`, `PresentationLayout`,
+and `PresentationContent`,
+[web ADR 0017](./0017-draw-every-presentation-from-one-foundation.md)) whose
+Blocks read the Presentation's discrete form (`"card"` or `"sheet"`) and adapt
+without continuous morph interpolation. Every edge of a resting Note is its own
+real border, corner radius, and opaque paper surface: nothing drawn beside it
+stands in for part of its box.
 
-Within a Deck, a Card remains one continuous rendered element across rest,
-drag (Held Card), and Deck reorder: its box translates smoothly on the GPU
-between slots without remounting or fading.
+**Single-mount views.** Every Subject view mounts once inside its enclosing
+`PresentationBox` via `<PresentationHostProvider>` and returns a single
+`<PresentationLayout heading={...}>{body}</PresentationLayout>` across loading,
+error, and loaded states. Views never mount twice for `"heading"` and `"body"`
+parts and need no effect-ownership guards; `PresentationBox` wraps the view in
+an error boundary so Cover `←` and `×` chrome never disappears if a view fails.
+
+Within a Deck, a Card remains one continuous rendered element across rest, Deck
+swipe, and Deck reorder: its box translates smoothly on the GPU between slots
+without remounting or fading.
 
 Across the modal Card ↔ Cover boundary, however, a Cover is a decoupled Rising
 Sheet mounted in its own `<AnimatePresence>` layer keyed by `sheet.sheetId`,
@@ -27,13 +34,13 @@ state without live DOM trees, queries, or GPU compositor tiles:
 - **Expand (Card → Cover) and Push (Cover → Cover):** the underlying Deck
   recedes behind the Cover scrim (`120 ms` ease-out, `z = sheetZ(0)`), while
   the active Cover mounts at a fixed bounded stacking slot (`z = sheetZ(2)`,
-  strictly above `CoverScrim` and strictly below `Z.deck`) at its final Sheet
-  geometry (`--note-morph: 1`), pauses one animation frame so heavy Sheet
-  layout never burns the opening curve, and rises smoothly on compositor-only
-  `translateY (+24 px → 0)`, `scale (0.985 → 1)`, and `opacity (0 → 1)`
-  (`240 ms` ease-out), snapping to identity on settle so the browser can
-  release temporary animation backing surfaces. Pushing a Cover over an
-  existing Cover unmounts the buried Cover synchronously (`0 ms`) while
+  strictly above `CoverScrim` and strictly below `Z.deck`) directly in discrete
+  Sheet form (`data-note-surface="sheet"`), pauses one animation frame so heavy
+  Sheet layout never burns the opening curve, and rises smoothly on
+  compositor-only `translateY (+24 px → 0)`, `scale (0.985 → 1)`, and
+  `opacity (0 → 1)` (`240 ms` ease-out), snapping to identity on settle so the
+  browser can release temporary animation backing surfaces. Pushing a Cover
+  over an existing Cover unmounts the buried Cover synchronously (`0 ms`) while
   preserving its `scrollTop` in a lightweight ref map, and flushes any
   lingering exiting Cover synchronously (`0 ms`) so departing Covers never
   z-fight or obscure incoming Covers.
@@ -43,9 +50,9 @@ state without live DOM trees, queries, or GPU compositor tiles:
   faster (`180 ms` ease-out, `0 → +20 px`, `1 → 0.985`, `1 → 0`) while either
   the revealed Cover mounts calmly settled at rest with its saved `scrollTop`
   (no re-entry animation) or the intact Ground Deck surfaces underneath as one
-  opaque composited unit (`160 ms` ease-out). Keyboard `Escape` and `LiftSheet`
-  dismiss synchronously (`0 ms`); `prefers-reduced-motion` uses a calm `100 ms`
-  opacity crossfade with zero spatial motion.
+  opaque composited unit (`160 ms` ease-out). Keyboard `Escape` dismisses
+  synchronously (`0 ms`); `prefers-reduced-motion` uses a calm `100 ms` opacity
+  crossfade with zero spatial motion.
 - **Peer replace (`ReplaceTopCover`):** switching peer Subjects inside a Cover
   group (such as Guide sibling tabs) keeps the active Cover's `sheet.sheetId`
   mounted calmly in place with no modal exit or re-entry animation, resets its
@@ -57,45 +64,38 @@ state without live DOM trees, queries, or GPU compositor tiles:
 
 A Note is an ordered list of Blocks. The Heading Block is pinned first and the
 Source Contexts Block is pinned; together they are the Anchor and are visible
-in every form. The Heading is the lift handle in Card and Cover form. As a Card
-it is the title row, at the lower edge when the Card is a Card Tail. As a Cover
-it is the Cover's bar: its ←, ×, and label. As a Ground it folds shut, because
-the Pane bar carries the label and is the Ground's lift handle: a plain drag
-lifts a Floating Ground, and a press of about one second lifts a Rooted Ground
+in every form. As a Card, the Heading is the title row, placed at the lower
+edge when the Card is a rear Card Tail below the front Card. As a Cover, the
+Heading sits in the Cover's fixed top bar beside `←`, optional desktop `Dock`,
+and `×`, folding cleanly on scroll. As a Ground, the Heading folds shut because
+the Pane bar carries the Ground trail and `←`
 ([web ADR 0008](./0008-give-every-pane-a-ground-beneath-its-covers.md)).
-Every other Block renders at full size in Card form and is clipped by the
-Card's box; a Block may opt into a compact Card form instead. Source Contexts
-shows two in Card form and an expandable list in Sheet form.
+Sheet-only Blocks and sub-blocks (`NoteSection visibility="sheet"`,
+`NoteSurfaceOnly surface="sheet"`) skip rendering on Cards rather than mounting
+hidden DOM subtrees. Source Contexts shows the primary context quote in Card
+form and the full expandable list in Sheet form.
 
-The Pane owns what Sheet chrome does: the trail, ←, and X. Where it is drawn
-follows whose edge it sits on. A Ground fills its Pane, so its chrome is the
-Pane bar. A Cover is inset in its Pane, so its chrome is the Note's Heading,
-and the Pane hands it the ← to draw.
+The Pane owns what Sheet chrome does: the trail, `←`, and `×`. Where it is
+drawn follows whose edge it sits on. A Ground fills its Pane, so its chrome is
+the Pane bar. A Cover is inset in its Pane, so its chrome is drawn in the
+Cover's fixed Heading bar.
 
 ## Considered Options
 
-- **Single-element `clip-path` aperture morph (retired 2026-12-09):** sharing
-  one DOM element between a `416 px` Deck Card and an `896 px` Cover forced
-  either layout-thrashing width/height springs or a 9-slice `ApertureFrame`
-  overlay with `clip-path: inset(...)` and `stageHold`. In practice that
-  combined four structural failure modes: (1) Card and Cover have incompatible
-  internal layout geometries (heading height, gutter, Sheet-only blocks), so
-  Cover-measured clip insets sliced off the Card heading and left gutter during
-  collapse; (2) toggling `data-aperture-morph` swapped surface backgrounds
-  between `<PresentationBox>` and `[data-note-surface]` on settle, exposing
-  transparent frames where prose and tail Cards bled straight through the
-  header; (3) heavy Sheet mount burned ~100–130 ms of the synchronous spring
-  before Frame 1 painted; and (4) unmounting sibling Deck tail cards on Cover
-  open popped them back at full opacity mid-collapse. Decoupling Covers as
-  Rising Sheets with an intact `<DeckFadeLayer>` eliminates all four failure
-  modes structurally while keeping real browser borders, corners, and opaque
-  paper on every frame.
-- A Cover bar drawn beside the Note as Pane chrome (the 2026-09-19 build) was
-  itself a two-face crossfade. It sat at the Cover's final box and faded in
-  while the Note was still morphing toward it: complete about 200 ms before
-  the body landed, showing the Ground through itself while it faded, joined to
-  the body by the body's own top border, and gone in one frame on Collapse.
-- Keeping the bar beside the Note but driving it from the Note's motion
-  values would fix the timing, but two elements would then have to agree on
-  border colour, radius, scale, shadow, opacity, and exit for as long as
-  either changed.
+- **Continuous `--note-morph` interpolation (`0..1`), `calc-size(auto, ...)`,
+  `NoteMorphReveal`, and dual `part="heading" | "body"` mounts.** Once Covers
+  became decoupled Rising Sheets, `--note-morph` only ever took discrete `0`
+  (Card) and `1` (Sheet) values, while hiding Sheet-only hooks and DOM behind
+  `grid-template-rows: 0fr` wasted work on every Card and mounting every view
+  twice for `"heading"` and `"body"` doubled live queries and required
+  `useOwnsNoteEffects` guards. Discrete `[data-note-surface="card" | "sheet"]`
+  CSS, conditional `NoteSurfaceOnly` / `NoteSection` rendering, and context-fed
+  `<PresentationLayout>` eliminate both layers structurally.
+- **Single-element `clip-path` aperture morph.** Sharing one DOM element
+  between a `416 px` Deck Card and an `896 px` Cover caused incompatible
+  internal layout clipping, transparent settle frames, mount-burned springs,
+  and sibling tail popping. Decoupling Covers as Rising Sheets with an intact
+  `<DeckFadeLayer>` eliminates all four failure modes.
+- **A Cover bar drawn beside the Note as separate Pane chrome.** Splitting the
+  bar from the Cover forced two elements to agree on border colour, radius,
+  scale, shadow, opacity, and exit choreography.

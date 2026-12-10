@@ -29,11 +29,12 @@ Every Card stays individually opaque (`opacity: 1`) throughout, and no Card's
   (`pull < 0` on `"block"`) slides the Card cleanly upward (`share = 0`, Deck
   stays at `opacity: 1`). Past `96 px` (or on an upward flick) its border turns
   blue — with no translucent ghost Cover and no unmounting of rear Cards — and
-  letting go opens the decoupled Rising Sheet Cover ([web ADR 0006]). Reversing
-  from upward pull back down past `0` seamlessly begins folding the Deck into
-  Close deck on the same continuous `pull` axis. A double-click on a Card (two
-  taps within `500 ms`) also Expands it; the first tap brings an occluded Card
-  Tail to the front, as a single tap does.
+  letting go dispatches atomic `ExpandCard` to open the decoupled Rising Sheet
+  Cover ([web ADR 0006]). Reversing from upward pull back down past `0`
+  seamlessly begins folding the Deck into Close deck on the same continuous
+  `pull` axis. A double-click on a Card (two taps within `500 ms`) also Expands
+  it; the first tap brings an occluded Card Tail to the front (`BringToFront`),
+  as a single tap does.
 
 Releasing short of commit springs `pull` back to `0` on a critically damped
 velocity-preserving spring (`DRAG_SPRING`) with bounded handoff and zero
@@ -47,31 +48,31 @@ inline-start is rightward and inline-end is leftward. Under reduced motion,
 Deck Cards stay anchored in place during drags and every committed action still
 fires (with a `100 ms` fade and zero drift on Close deck).
 
-The keyboard's Lift preserves the three destinations in reading order: back on
-the Deck, dismiss the Deck, and open as a Cover.
+**Keyboard controls.** Each Deck Card exposes direct focus-visible `KeyHandles`
+instead of a modal arrow-key lift loop: `Open` (`ExpandCard`), `Front` on rear
+Card Tails (`BringToFront`), and `Close` (`Sweep`), alongside `Escape` to close
+the Deck immediately.
 
 ## Considered Options
 
 - **Three drop zones with 20° lean, mid-swipe tear-loose, 50% dimming, and a
-  dashed Ghost Cover preview (original 2026-09 rule).** Retired after frame-by-
-  frame review: rotating stacked Cards caused vertical/rotational shear across
-  rear Tails, tearing a single Card sideways out of a swiping Deck fought
-  horizontal dismissal, dimming individual Cards to `0.5` created translucent
-  soup over prose and rear Cards, and mounting a 50% dashed Ghost Cover hid and
-  remounted the Deck on every threshold crossing.
-- **Rigid side-by-side Deck swipe + 720 px fly-off.** Replaced by the polished
-  fold-to-close mechanic from `D · Swipe actions`: gathering rear/front Cards
-  onto the swiped Card communicates "closing the whole Deck" far more clearly
-  than dragging a loose fan sideways, and a `≤ 40 px` exponential-decay drift
-  with `220 ms` linear layer fade avoids the visual noise of hurling Cards
-  across the reading pane.
+  dashed Ghost Cover preview.** Rotating stacked Cards caused vertical and
+  rotational shear across rear Tails, tearing a single Card sideways out of a
+  swiping Deck fought horizontal dismissal, dimming individual Cards created
+  translucent soup over prose and rear Cards, and mounting a dashed Ghost Cover
+  hid and remounted the Deck on every threshold crossing.
+- **Modal keyboard Lift mode (`use-keyboard-lift`) cycling drop destinations.**
+  With drop zones and multi-pane splits gone ([web ADR 0013]), direct Card
+  `KeyHandles` (`Open`, `Front`, `Close`) plus `Escape` reach every Deck action
+  in one keypress without holding a virtual Card in reducer state.
+- **Rigid side-by-side Deck swipe + 720 px fly-off.** Replaced by fold-to-close
+  gather onto the swiped Card with a `≤ 40 px` exponential-decay drift and
+  `220 ms` linear layer fade.
 - **iOS Mail solid red/blue action slab behind the Card (`SwipePanel`).** Kept
-  out of the live reader in favor of the quieter borderless/semantic-border
-  aesthetic, while resurrecting the full fold, single-layer fade, and drift
-  physics.
-- **A slow carry toward inline-end Expands or spawns a Pane.** Rejected:
-  multi-pane splits were removed ([web ADR 0013]), and inline-end stays a calm
-  rubber-band dead end.
+  out of the live reader in favor of the quieter semantic-border aesthetic.
+- **A slow carry toward inline-end Expands or spawns a Pane.** Multi-pane
+  splits are removed ([web ADR 0013]), so inline-end stays a calm rubber-band
+  dead end.
 
 ## Consequences
 
@@ -80,8 +81,8 @@ the Deck, dismiss the Deck, and open as a Cover.
   quiet click-away dismiss (`90 ms`), and committed swipe drift (`220 ms`
   linear) fade the Deck, always as a single composited `<DeckFadeLayer>`.
 - A Sweep has three triggers: a dismissive click away from interactive targets,
-  Escape (`0 ms`), and a Close deck fold-swipe (inline-start or pull-down past
-  `96 px` or onward flick).
+  `Escape` (`0 ms`), and a Close deck fold-swipe (inline-start or pull-down
+  past `96 px` or onward flick).
 - Warm word-to-word Deck switches stay `0 ms` instant so rapid reading lookups
   never flash or slide.
 
