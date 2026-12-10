@@ -6,17 +6,32 @@ import { operations } from "dumgen";
 import type * as Dumrel from "dumrel/types";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
+import { assertIdentifier } from "../server/identifiers";
+import {
+	annotateInspectionStep,
+	markSpanFailed,
+} from "../server/inspectionCapture";
+import { saveTrace } from "../server/traceWrite";
 import { internal } from "./_generated/api";
-import { action } from "./_generated/server";
+import { type ActionCtx, action } from "./_generated/server";
+import { inspectionEnabled } from "./deploymentFlags";
 import { requireActionActorId } from "./model/actor";
-import { ConvexActionCtx, runConvexEffect } from "./model/convexEffect";
+import {
+	type ConvexActionCtx,
+	inspectedMutation,
+	inspectedQuery,
+	runConvexEffect,
+} from "./model/convexEffect";
 import {
 	clickCallDeadlineMs,
 	deploymentDumgen,
 	modelTransports,
 } from "./model/deploymentDumgen";
+import { inspectionFor } from "./model/inspectionAction";
 import { translationLanguageValidator } from "./model/validators";
 import { selectionTranslationAnchorValidator } from "./selectionTranslation";
+
+const OWNER = "app/web · selectionTranslationActions";
 
 const selectionTranslationResultValidator = v.union(
 	v.object({
@@ -86,6 +101,8 @@ const selectionArgsValidator = {
 	startOffset: v.number(),
 	endOffset: v.number(),
 	selectedText: v.string(),
+	requestId: v.optional(v.string()),
+	inspect: v.optional(v.boolean()),
 };
 
 type SelectionArgs = {
@@ -122,8 +139,12 @@ const loadSelectionContext = (
 		readonly includeDecorations?: boolean;
 	},
 ) =>
-	ConvexActionCtx.use((ctx) =>
-		ctx.runQuery(internal.selectionTranslation.loadContext, args),
+	inspectedQuery(
+		"Load selection context",
+		OWNER,
+		args,
+		internal.selectionTranslation.loadContext,
+		args,
 	).pipe(
 		Effect.catchCause((cause) => {
 			if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
@@ -135,12 +156,15 @@ const loadSelectionContext = (
 	);
 
 const consumeSelectionLimit = (
+	stepName: string,
 	mutation:
 		| typeof internal.rateLimits.consumeSelectionTranslation
 		| typeof internal.rateLimits.consumeSelectionContext,
 	visitorId: string,
 ) =>
-	ConvexActionCtx.use((ctx) => ctx.runMutation(mutation, { visitorId })).pipe(
+	inspectedMutation(stepName, OWNER, { visitorId }, mutation, {
+		visitorId,
+	}).pipe(
 		Effect.catchCause((cause) => {
 			if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
 			return Effect.succeed({
@@ -149,6 +173,65 @@ const consumeSelectionLimit = (
 			});
 		}),
 	);
+
+async function runInspectedSelectionAction<
+	Result extends { readonly kind: string },
+>(
+	ctx: ActionCtx,
+	input: {
+		readonly selectionKind: "SelectionTranslation" | "SelectionContext";
+		readonly visitorId: string;
+		readonly startSentenceId: string;
+		readonly selectedText: string;
+		readonly inspect: boolean;
+		readonly requestId?: string;
+	},
+	effect: Effect.Effect<Result, never, ConvexActionCtx>,
+): Promise<Result> {
+	const inspectRequestId =
+		input.inspect && inspectionEnabled()
+			? (input.requestId ?? crypto.randomUUID())
+			: undefined;
+	if (inspectRequestId !== undefined) {
+		await saveTrace(
+			`The ${input.selectionKind} trace of ${inspectRequestId}`,
+			() =>
+				ctx.runMutation(
+					internal.resolutionInspection.beginSelectionInspection,
+					{
+						requestId: inspectRequestId,
+						visitorId: input.visitorId,
+						startSentenceId: input.startSentenceId,
+						selectedText: input.selectedText,
+						selectionKind: input.selectionKind,
+					},
+				),
+		);
+	}
+	const inspection = inspectRequestId
+		? inspectionFor(ctx, inspectRequestId, true)
+		: undefined;
+	let state: "Complete" | "PermanentFailure" = "PermanentFailure";
+	try {
+		const result = await runConvexEffect(ctx, effect, { inspection });
+		state = result.kind === "Rejected" ? "PermanentFailure" : "Complete";
+		return result;
+	} finally {
+		if (inspectRequestId !== undefined) {
+			await saveTrace(
+				`The ${input.selectionKind} outcome of ${inspectRequestId}`,
+				() =>
+					ctx.runMutation(
+						internal.resolutionInspection.finishSelectionInspection,
+						{
+							requestId: inspectRequestId,
+							state,
+						},
+					),
+			);
+		}
+	}
+}
 
 const selectionDumgen = () =>
 	deploymentDumgen({
@@ -161,31 +244,43 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
 })(function* (
 	args: SelectionArgs,
 ): Effect.fn.Return<SelectionTranslationResult, never, ConvexActionCtx> {
-	if (!modelTransports().luna)
+	yield* annotateInspectionStep(OWNER, args);
+	if (!modelTransports().luna) {
+		yield* markSpanFailed;
 		return {
 			kind: "Rejected" as const,
 			message: NOT_CONFIGURED_MESSAGE,
 		};
+	}
 
 	const context = yield* loadSelectionContext({
 		...args,
 		skipGuideMatch: true,
 		includeDecorations: true,
 	});
-	if (context.kind === "Rejected") return context;
+	if (context.kind === "Rejected") {
+		yield* markSpanFailed;
+		return context;
+	}
 
 	const [firstLanguage, ...restLanguages] = context.into;
-	if (!firstLanguage)
+	if (!firstLanguage) {
+		yield* markSpanFailed;
 		return {
 			kind: "Rejected" as const,
 			message: "No translation language is enabled.",
 		};
+	}
 
 	const limit = yield* consumeSelectionLimit(
+		"Check translation rate limit",
 		internal.rateLimits.consumeSelectionTranslation,
 		args.visitorId,
 	);
-	if (!limit.ok) return { kind: "Rejected" as const, message: limit.message };
+	if (!limit.ok) {
+		yield* markSpanFailed;
+		return { kind: "Rejected" as const, message: limit.message };
+	}
 
 	const into: readonly [
 		Dumrel.TranslationLanguage,
@@ -219,10 +314,13 @@ const runSelectionTranslation = Effect.fn("Translate selection", {
 				if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
 				const message = messageOf(Cause.squash(cause));
 				console.warn(`Selection translation failed: ${message}`);
-				return Effect.succeed({
-					kind: "Rejected" as const,
-					message: "Translation could not be completed right now.",
-				});
+				return markSpanFailed.pipe(
+					Effect.as({
+						kind: "Rejected" as const,
+						message:
+							"Translation could not be completed right now.",
+					}),
+				);
 			}),
 		);
 });
@@ -237,9 +335,28 @@ export const translate = action({
 	returns: selectionTranslationResultValidator,
 	handler: async (ctx, args): Promise<SelectionTranslationResult> => {
 		const visitorId = await requireActionActorId(ctx, args.visitorId);
-		return runConvexEffect(
+		if (args.requestId !== undefined)
+			assertIdentifier(args.requestId, "requestId");
+		return runInspectedSelectionAction(
 			ctx,
-			runSelectionTranslation({ ...args, visitorId }),
+			{
+				selectionKind: "SelectionTranslation",
+				visitorId,
+				startSentenceId: args.startSentenceId,
+				selectedText: args.selectedText,
+				inspect: args.inspect === true,
+				...(args.requestId === undefined
+					? {}
+					: { requestId: args.requestId }),
+			},
+			runSelectionTranslation({
+				visitorId,
+				startSentenceId: args.startSentenceId,
+				endSentenceId: args.endSentenceId,
+				startOffset: args.startOffset,
+				endOffset: args.endOffset,
+				selectedText: args.selectedText,
+			}),
 		);
 	},
 });
@@ -252,6 +369,7 @@ const runSelectionContext = Effect.fn("Provide selection context", {
 		readonly bypassGuideShortCircuit?: boolean;
 	},
 ): Effect.fn.Return<SelectionContextResult, never, ConvexActionCtx> {
+	yield* annotateInspectionStep(OWNER, args);
 	const {
 		language: requestedLanguage,
 		bypassGuideShortCircuit,
@@ -262,7 +380,10 @@ const runSelectionContext = Effect.fn("Provide selection context", {
 		...(requestedLanguage ? { requestedLanguage } : {}),
 		...(bypassGuideShortCircuit ? { skipGuideMatch: true } : {}),
 	});
-	if (context.kind === "Rejected") return context;
+	if (context.kind === "Rejected") {
+		yield* markSpanFailed;
+		return context;
+	}
 
 	// Tier-1 Authored Guide short-circuit (0 ms / $0, ADR 0058): returns the
 	// curated Guide summary & deep-link without touching Jev, Luna, or rate limits.
@@ -278,16 +399,20 @@ const runSelectionContext = Effect.fn("Provide selection context", {
 	}
 
 	const transports = modelTransports();
-	if (!transports.luna)
+	if (!transports.luna) {
+		yield* markSpanFailed;
 		return {
 			kind: "Rejected" as const,
 			message: CONTEXT_NOT_CONFIGURED_MESSAGE,
 		};
-	if (!transports.jev)
+	}
+	if (!transports.jev) {
+		yield* markSpanFailed;
 		return {
 			kind: "Rejected" as const,
 			message: CONTEXT_JEV_NOT_CONFIGURED_MESSAGE,
 		};
+	}
 
 	const into: Dumrel.TranslationLanguage =
 		requestedLanguage ??
@@ -296,10 +421,14 @@ const runSelectionContext = Effect.fn("Provide selection context", {
 		"en";
 
 	const limit = yield* consumeSelectionLimit(
+		"Check context rate limit",
 		internal.rateLimits.consumeSelectionContext,
 		args.visitorId,
 	);
-	if (!limit.ok) return { kind: "Rejected" as const, message: limit.message };
+	if (!limit.ok) {
+		yield* markSpanFailed;
+		return { kind: "Rejected" as const, message: limit.message };
+	}
 
 	return yield* operations.explain
 		.context({
@@ -338,10 +467,12 @@ const runSelectionContext = Effect.fn("Provide selection context", {
 				if (Cause.hasInterruptsOnly(cause)) return Effect.interrupt;
 				const message = messageOf(Cause.squash(cause));
 				console.warn(`Selection context failed: ${message}`);
-				return Effect.succeed({
-					kind: "Rejected" as const,
-					message: "Context could not be retrieved right now.",
-				});
+				return markSpanFailed.pipe(
+					Effect.as({
+						kind: "Rejected" as const,
+						message: "Context could not be retrieved right now.",
+					}),
+				);
 			}),
 		);
 });
@@ -362,9 +493,37 @@ export const provideContext = action({
 	returns: selectionContextResultValidator,
 	handler: async (ctx, args): Promise<SelectionContextResult> => {
 		const visitorId = await requireActionActorId(ctx, args.visitorId);
-		return runConvexEffect(
+		if (args.requestId !== undefined)
+			assertIdentifier(args.requestId, "requestId");
+		return runInspectedSelectionAction(
 			ctx,
-			runSelectionContext({ ...args, visitorId }),
+			{
+				selectionKind: "SelectionContext",
+				visitorId,
+				startSentenceId: args.startSentenceId,
+				selectedText: args.selectedText,
+				inspect: args.inspect === true,
+				...(args.requestId === undefined
+					? {}
+					: { requestId: args.requestId }),
+			},
+			runSelectionContext({
+				visitorId,
+				startSentenceId: args.startSentenceId,
+				endSentenceId: args.endSentenceId,
+				startOffset: args.startOffset,
+				endOffset: args.endOffset,
+				selectedText: args.selectedText,
+				...(args.language === undefined
+					? {}
+					: { language: args.language }),
+				...(args.bypassGuideShortCircuit === undefined
+					? {}
+					: {
+							bypassGuideShortCircuit:
+								args.bypassGuideShortCircuit,
+						}),
+			}),
 		);
 	},
 });

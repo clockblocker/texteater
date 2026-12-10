@@ -25,6 +25,7 @@ import {
 	inspectionPayloadDocValidator,
 	inspectionStepDocValidator,
 } from "./model/tables/inspection";
+import { readableScroll } from "./scrollViews";
 
 async function findInspectionDefinitionText(
 	ctx: QueryCtx | MutationCtx,
@@ -85,6 +86,93 @@ export const finishAnalysis = internalMutation({
 			)
 			.unique();
 		if (record?.selectionKind === "Analysis") {
+			await ctx.db.patch(record._id, {
+				resolutionState: args.state,
+				finishedAt: Date.now(),
+			});
+		}
+		return null;
+	},
+});
+
+const MAX_INSPECTION_HEADING_CHARS = 64;
+
+function inspectionHeadingFor(selectedText: string, fallback: string): string {
+	const normalized = selectedText.replace(/\s+/g, " ").trim();
+	if (normalized.length === 0) return fallback;
+	return normalized.length > MAX_INSPECTION_HEADING_CHARS
+		? `${normalized.slice(0, MAX_INSPECTION_HEADING_CHARS - 1)}…`
+		: normalized;
+}
+
+const selectionInspectionKindValidator = v.union(
+	v.literal("SelectionTranslation"),
+	v.literal("SelectionContext"),
+);
+
+export const beginSelectionInspection = internalMutation({
+	args: {
+		requestId: v.string(),
+		visitorId: v.string(),
+		startSentenceId: v.string(),
+		selectedText: v.string(),
+		selectionKind: selectionInspectionKindValidator,
+	},
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		if (!inspectionEnabled()) return null;
+		const sentenceId = ctx.db.normalizeId(
+			"sentences",
+			args.startSentenceId,
+		);
+		const candidateSentence = sentenceId
+			? await ctx.db.get(sentenceId)
+			: null;
+		const scroll = candidateSentence
+			? await readableScroll(
+					ctx,
+					candidateSentence.scrollId,
+					args.visitorId,
+				)
+			: null;
+		const sentence = scroll ? candidateSentence : null;
+		const fallback =
+			args.selectionKind === "SelectionTranslation"
+				? "Selection translation"
+				: "Passage context";
+		const normalizedText = args.selectedText.replace(/\s+/g, " ").trim();
+		await ctx.db.insert("inspectionClicks", {
+			requestId: args.requestId,
+			visitorId: args.visitorId,
+			...(sentence ? { sentenceId: sentence._id } : {}),
+			selectedSegment: inspectionHeadingFor(args.selectedText, fallback),
+			sentence: sentence?.stitchedText ?? (normalizedText || fallback),
+			selectionKind: args.selectionKind,
+			startedAt: Date.now(),
+			resolutionState: "Running",
+		});
+		return null;
+	},
+});
+
+export const finishSelectionInspection = internalMutation({
+	args: {
+		requestId: v.string(),
+		state: v.union(v.literal("Complete"), v.literal("PermanentFailure")),
+	},
+	returns: v.null(),
+	handler: async (ctx, args) => {
+		if (!inspectionEnabled()) return null;
+		const record = await ctx.db
+			.query("inspectionClicks")
+			.withIndex("by_request_id", (q) =>
+				q.eq("requestId", args.requestId),
+			)
+			.unique();
+		if (
+			record?.selectionKind === "SelectionTranslation" ||
+			record?.selectionKind === "SelectionContext"
+		) {
 			await ctx.db.patch(record._id, {
 				resolutionState: args.state,
 				finishedAt: Date.now(),

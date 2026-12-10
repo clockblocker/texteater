@@ -15,6 +15,7 @@ import {
 	useState,
 } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
+import { useInspectionEnabled } from "@/hooks/use-inspection-enabled";
 import { visitorErrorMessage } from "@/lib/visitor-error";
 import { AnchoredContextPopover } from "@/views/selection-context-popover";
 import {
@@ -147,6 +148,7 @@ function SelectionGlossHost({
 	>;
 }) {
 	const visitorId = useAnonymousVisitorId();
+	const inspect = useInspectionEnabled();
 	const sentenceStylesHost = useScrollSentenceStyles();
 	const translateAction = useAction(
 		api.selectionTranslationActions.translate,
@@ -286,6 +288,7 @@ function SelectionGlossHost({
 				languages: enabledLanguages,
 			});
 
+			const inspectRequestId = inspect ? crypto.randomUUID() : undefined;
 			void translateAction({
 				visitorId,
 				startSentenceId: selection.startSentenceId,
@@ -293,6 +296,9 @@ function SelectionGlossHost({
 				startOffset: selection.startOffset,
 				endOffset: selection.endOffset,
 				selectedText: selection.selectedText,
+				...(inspectRequestId === undefined
+					? {}
+					: { requestId: inspectRequestId, inspect: true }),
 			})
 				.then((result) => {
 					if (requestSeqRef.current !== requestId) return;
@@ -354,6 +360,7 @@ function SelectionGlossHost({
 		},
 		[
 			enabledLanguages,
+			inspect,
 			notifyGlossOpen,
 			sentencesById,
 			translateAction,
@@ -393,6 +400,7 @@ function SelectionGlossHost({
 				language,
 			});
 
+			const inspectRequestId = inspect ? crypto.randomUUID() : undefined;
 			void contextAction({
 				visitorId,
 				startSentenceId: selection.startSentenceId,
@@ -404,6 +412,9 @@ function SelectionGlossHost({
 				...(bypassGuideShortCircuit
 					? { bypassGuideShortCircuit: true }
 					: {}),
+				...(inspectRequestId === undefined
+					? {}
+					: { requestId: inspectRequestId, inspect: true }),
 			})
 				.then((result) => {
 					if (requestSeqRef.current !== requestId) return;
@@ -467,7 +478,7 @@ function SelectionGlossHost({
 					});
 				});
 		},
-		[contextAction, enabledLanguages, notifyGlossOpen, visitorId],
+		[contextAction, enabledLanguages, inspect, notifyGlossOpen, visitorId],
 	);
 
 	translateSentenceRef.current = (sentenceEl: HTMLElement) => {

@@ -42,6 +42,8 @@ const SELECTION_KIND_LABEL: Record<SelectionKind, string> = {
 	Analysis: "Sentence splitting & analysis",
 	FolioProcessing: "Make folio clickable",
 	PronounExplanation: "Pronoun explanation",
+	SelectionTranslation: "Translation",
+	SelectionContext: "Context",
 	Available: "Stored result",
 	Resolving: "Resolution",
 };
@@ -50,6 +52,8 @@ const DURATION_LABEL: Record<SelectionKind, string> = {
 	Analysis: "Analysis duration",
 	FolioProcessing: "Folio processed",
 	PronounExplanation: "Pronoun explained",
+	SelectionTranslation: "Translated",
+	SelectionContext: "Context resolved",
 	Available: "Reading resolved",
 	Resolving: "Reading resolved",
 };
@@ -59,6 +63,10 @@ const INSPECTION_HINT: Partial<Record<SelectionKind, string>> = {
 		"Expand “Split text into sentences” for sentence boundaries. The “segment” operation contains language and validity judgments, whitespace repairs, segmentation rules, and the resulting segments. Detailed traces show each model call’s inputs and outputs.",
 	FolioProcessing:
 		"Each folio window runs language detection and segmentation in units side by side, then stores the resulting segments. Detailed traces show each model call’s inputs and outputs.",
+	SelectionTranslation:
+		"Loads the containing passage, neighbouring sentences, and resolved/familiar word annotations, then asks Luna for contextual translations. Detailed traces show the prompt and model output.",
+	SelectionContext:
+		"Checks curated Guides first, then runs TypeSafe AI gating (context-gate) and escalates to Luna (context-explanation) when hidden cultural, historical, or ironic context exists. Detailed traces show each model call’s inputs and outputs.",
 };
 
 const clock = (epoch: number) =>
@@ -150,7 +158,7 @@ export function ResolutionInspector() {
 							<p className="inspection-empty">
 								{generatingOnly
 									? "No generating runs yet. Stored-result selections are hidden by the filter."
-									: "Submit or re-analyze a text, make a folio clickable, or click a word to inspect its resolution. New runs are recorded even while this panel is closed."}
+									: "Submit or re-analyze a text, make a folio clickable, click a word, or request a translation or context to inspect its run. New runs are recorded even while this panel is closed."}
 							</p>
 						) : (
 							results.map((click) => (
@@ -587,13 +595,15 @@ function InspectionDetail({
 					<br />
 					Timeline includes scheduling gaps. Provider bars include
 					response validation.
-					{detail.click.selectionKind !== "Analysis" && (
-						<>
-							{" "}
-							Selection timing is unavailable inside Convex’s
-							transaction clock.
-						</>
-					)}
+					{detail.click.selectionKind !== "Analysis" &&
+						detail.click.selectionKind !== "SelectionTranslation" &&
+						detail.click.selectionKind !== "SelectionContext" && (
+							<>
+								{" "}
+								Selection timing is unavailable inside Convex’s
+								transaction clock.
+							</>
+						)}
 				</footer>
 			</div>
 		</>
