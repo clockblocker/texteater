@@ -35,10 +35,17 @@
 	--scrim-cover: oklch(14% 0.008 240 / 0.56);
 	--skeleton: oklch(31.5% 0.012 240);
 
-	/* Interactive surface washes & Readwise warm highlights. */
+	/* Interactive surface washes, Whisper-Chrome controls & Readwise warm highlights. */
 	--surface-hover: oklch(1 0 0 / 0.055);
 	--surface-selected: oklch(68% 0.12 252 / 0.2);
 	--surface-sidebar-active: oklch(1 0 0 / 0.085);
+	--control-rest: oklch(1 0 0 / 0.065);
+	--control-hover: oklch(1 0 0 / 0.115);
+	--control-press: oklch(1 0 0 / 0.15);
+	--control-active: oklch(73% 0.125 252 / 0.2);
+	--quote-rail: oklch(1 0 0 / 0.18);
+	--seg-track: oklch(21% 0.01 240);
+	--seg-active: var(--raised);
 	--hl-bg: oklch(86% 0.12 85 / 0.16);
 	--hl-bg-hover: oklch(86% 0.12 85 / 0.22);
 	--hl-bg-active: oklch(86% 0.12 85 / 0.28);
@@ -168,6 +175,13 @@
 	--surface-hover: oklch(91% 0.01 82 / 0.055);
 	--surface-selected: oklch(72% 0.105 248 / 0.19);
 	--surface-sidebar-active: oklch(91% 0.01 82 / 0.08);
+	--control-rest: oklch(91% 0.01 82 / 0.065);
+	--control-hover: oklch(91% 0.01 82 / 0.115);
+	--control-press: oklch(91% 0.01 82 / 0.15);
+	--control-active: oklch(74% 0.115 248 / 0.18);
+	--quote-rail: oklch(91% 0.01 82 / 0.18);
+	--seg-track: oklch(16.8% 0.004 68);
+	--seg-active: var(--raised);
 	--hl-bg: oklch(86% 0.13 84 / 0.17);
 	--hl-bg-hover: oklch(86% 0.13 84 / 0.24);
 	--hl-bg-active: oklch(86% 0.13 84 / 0.3);
@@ -291,6 +305,13 @@
 	--surface-hover: oklch(0 0 0 / 0.04);
 	--surface-selected: oklch(90.5% 0.042 246);
 	--surface-sidebar-active: oklch(0 0 0 / 0.065);
+	--control-rest: oklch(0 0 0 / 0.048);
+	--control-hover: oklch(0 0 0 / 0.085);
+	--control-press: oklch(0 0 0 / 0.12);
+	--control-active: oklch(51% 0.165 256 / 0.12);
+	--quote-rail: oklch(0 0 0 / 0.15);
+	--seg-track: oklch(92% 0.007 250);
+	--seg-active: var(--paper-elevated);
 	--hl-bg: oklch(91% 0.115 88 / 0.38);
 	--hl-bg-hover: oklch(91% 0.115 88 / 0.54);
 	--hl-bg-active: oklch(90% 0.125 87 / 0.66);
@@ -414,6 +435,13 @@
 	--surface-hover: oklch(27% 0.018 72 / 0.05);
 	--surface-selected: oklch(86.5% 0.042 244);
 	--surface-sidebar-active: oklch(27% 0.018 72 / 0.08);
+	--control-rest: oklch(27% 0.018 72 / 0.058);
+	--control-hover: oklch(27% 0.018 72 / 0.105);
+	--control-press: oklch(27% 0.018 72 / 0.14);
+	--control-active: oklch(46% 0.135 248 / 0.13);
+	--quote-rail: oklch(27% 0.018 72 / 0.18);
+	--seg-track: oklch(89.8% 0.022 83);
+	--seg-active: var(--paper-elevated);
 	--hl-bg: oklch(88% 0.135 84 / 0.42);
 	--hl-bg-hover: oklch(88% 0.135 84 / 0.58);
 	--hl-bg-active: oklch(87% 0.145 83 / 0.72);

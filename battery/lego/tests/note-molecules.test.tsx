@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
+	Badge,
+	GrammarChip,
 	Ipa,
 	LinkButton,
 	NoteAnnotationField,
@@ -12,6 +14,7 @@ import {
 	NoteProse,
 	NoteSection,
 	NoteTags,
+	NoteTitle,
 	NoteTranslationList,
 	NoteTranslationRow,
 	Quote,
@@ -137,7 +140,9 @@ describe("unified Note molecules", () => {
 
 		expect(staticMarkup).toMatch(/^<blockquote[^>]*data-slot="quote"/);
 		expect(staticMarkup).toContain('data-quote-static=""');
-		expect(staticMarkup).toContain("decoration-[0.11em]");
+		expect(staticMarkup).toContain("decoration-link/55");
+		expect(staticMarkup).toContain("font-[550]");
+		expect(staticMarkup).toContain("[text-decoration-skip-ink:auto]");
 		expect(staticMarkup).not.toContain("bg-[color-mix");
 		expect(staticMarkup).not.toContain("px-[0.26em]");
 		expect(staticMarkup).not.toContain("tracking-[-0.012em]");
@@ -145,7 +150,7 @@ describe("unified Note molecules", () => {
 		expect(interactiveMarkup).toMatch(/^<blockquote[^>]*data-slot="quote"/);
 		expect(interactiveMarkup).toContain('data-slot="quote-surface"');
 		expect(interactiveMarkup).toContain('data-slot="quote-passage"');
-		expect(interactiveMarkup).toContain("decoration-[0.11em]");
+		expect(interactiveMarkup).toContain("decoration-link/55");
 		expect(interactiveMarkup).not.toContain("bg-[color-mix");
 		expect(interactiveMarkup).not.toContain("tracking-[-0.012em]");
 	});
@@ -193,7 +198,7 @@ describe("unified Note molecules", () => {
 		expect(filledMarkup).toContain("leading-[1.55]");
 	});
 
-	test("renders NoteTags with top hairline, NoteProse with 1.55 leading, NoteBone with bg-skeleton, and LinkButton with hit expansion", () => {
+	test("renders quiet borderless NoteTags colophon, NoteProse with 1.55 leading, NoteBone with bg-skeleton, and LinkButton with hit expansion", () => {
 		const markup = renderToStaticMarkup(
 			<NoteFrame mode="sheet" frameLabel="Craft Check">
 				<NoteProse>Ein offener Platz.</NoteProse>
@@ -211,7 +216,10 @@ describe("unified Note molecules", () => {
 			</NoteFrame>,
 		);
 
-		expect(markup).toContain("border-t border-hairline pt-3");
+		expect(markup).toContain(
+			'data-slot="note-tags" class="flex flex-wrap items-center text-[11.5px] leading-normal font-normal text-ink-faint"',
+		);
+		expect(markup).not.toContain("ring-border-pill");
 		expect(markup).toContain("leading-[1.55]");
 		expect(markup).toContain("bg-skeleton");
 		expect(markup).not.toContain("bone-sheen");
@@ -219,6 +227,46 @@ describe("unified Note molecules", () => {
 		expect(markup).toContain("touch-manipulation");
 		expect(markup).toContain("[--link:var(--word-known)]");
 		expect(markup).toContain("font-mono text-[0.6875rem]");
+	});
+
+	test("renders Whisper-Chrome GrammarChip kinds, NoteTitle neutral default vs gender tones, and borderless Badge", () => {
+		const linkChip = renderToStaticMarkup(
+			<GrammarChip label="Accusative" onClick={() => {}} />,
+		);
+		expect(linkChip).toContain('data-chip-kind="link"');
+		expect(linkChip).toContain("bg-control-rest");
+		expect(linkChip).toContain('data-slot="grammar-chip-chevron"');
+		expect(linkChip).not.toContain("aria-pressed");
+
+		const toggleChip = renderToStaticMarkup(
+			<GrammarChip label="Dat" active onClick={() => {}} />,
+		);
+		expect(toggleChip).toContain('data-chip-kind="toggle"');
+		expect(toggleChip).toContain('aria-pressed="true"');
+		expect(toggleChip).toContain("bg-control-active");
+		expect(toggleChip).not.toContain('data-slot="grammar-chip-chevron"');
+
+		const staticChip = renderToStaticMarkup(
+			<GrammarChip label="Inert label" />,
+		);
+		expect(staticChip).toContain('data-static="true"');
+		expect(staticChip).not.toContain("bg-control-rest");
+		expect(staticChip).not.toContain("<button");
+
+		const defaultTitle = renderToStaticMarkup(
+			<NoteTitle>unterschiedlichen</NoteTitle>,
+		);
+		expect(defaultTitle).toContain("text-ink");
+		expect(defaultTitle).not.toContain("text-link");
+
+		const femTitle = renderToStaticMarkup(
+			<NoteTitle tone="feminine">Frau</NoteTitle>,
+		);
+		expect(femTitle).toContain("text-gender-feminine");
+
+		const badgeMarkup = renderToStaticMarkup(<Badge>A2</Badge>);
+		expect(badgeMarkup).not.toContain("border-");
+		expect(badgeMarkup).not.toContain("ring-");
 	});
 
 	test("nested NoteFrame inherits live --note-morph and sectionChrome from a managed surface", () => {

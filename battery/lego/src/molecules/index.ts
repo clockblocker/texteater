@@ -5,6 +5,7 @@ export * from "./grammar-chip";
 export * from "./icon-swap";
 export * from "./ipa";
 export * from "./link-button";
+export type { LinkTone } from "./link-tone";
 export * from "./mark";
 export * from "./note-annotation";
 export * from "./note-list";
