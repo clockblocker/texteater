@@ -112,7 +112,7 @@ function GuideCardBlockView({
 					}
 					aria-label={`Review dismissed guide: ${primaryDismissed.title}`}
 					title={`Review guide: ${primaryDismissed.title}`}
-					className="inline-flex h-5 w-5 items-center justify-center rounded-full text-xs text-ink-faint transition-colors hover:bg-muted hover:text-ink"
+					className="relative inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-xs text-ink-faint transition-colors after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:bg-muted hover-fine:hover:text-ink"
 				>
 					ⓘ
 				</button>
@@ -137,7 +137,7 @@ function GuideCardBlockView({
 									guideId: plan.tip.seeGuideId as string,
 								})
 							}
-							className="shrink-0 text-xs font-medium text-ink underline decoration-border underline-offset-2 hover:decoration-ink"
+							className="shrink-0 cursor-pointer rounded-sm text-xs font-medium text-ink underline decoration-border underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:decoration-ink"
 						>
 							Guide →
 						</button>
@@ -175,7 +175,7 @@ function GuideCardBlockView({
 								? plan.primary.title
 								: plan.primary.oneLiner}
 						</span>
-						<span className="shrink-0 text-xs text-ink-faint group-hover:text-ink">
+						<span className="shrink-0 text-xs text-ink-faint hover-fine:group-hover:text-ink">
 							→
 						</span>
 					</button>
@@ -185,7 +185,7 @@ function GuideCardBlockView({
 							aria-expanded={overflowExpanded}
 							onClick={() => setOverflowExpanded((v) => !v)}
 							data-slot="guide-overflow-toggle"
-							className="shrink-0 cursor-pointer rounded-md border border-hairline bg-raised/45 px-2 py-0.5 text-xs font-medium text-ink-soft transition-colors hover:bg-raised hover:text-ink"
+							className="shrink-0 cursor-pointer rounded-md border border-hairline bg-raised/45 px-2 py-0.5 text-xs font-medium text-ink-soft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:bg-raised hover-fine:hover:text-ink"
 						>
 							+{plan.overflow.length}
 						</button>
@@ -206,7 +206,7 @@ function GuideCardBlockView({
 											guideId: cue.guideId,
 										})
 									}
-									className="flex w-full items-baseline justify-between gap-2 rounded px-2 py-1 text-left text-xs text-ink-soft hover:bg-muted/60 hover:text-ink"
+									className="flex w-full cursor-pointer items-baseline justify-between gap-2 rounded px-2 py-1 text-left text-xs text-ink-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:bg-muted/60 hover-fine:hover:text-ink"
 								>
 									<span className="truncate">
 										{cue.oneLiner}
@@ -269,7 +269,7 @@ function GuideSheetBlockView({
 							className="group min-w-0 flex-1 cursor-pointer text-left"
 						>
 							<div className="flex items-baseline gap-2">
-								<span className="text-sm font-medium text-ink group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-4">
+								<span className="text-sm font-medium text-ink hover-fine:group-hover:underline hover-fine:group-hover:decoration-line-strong hover-fine:group-hover:underline-offset-4">
 									{cue.title}
 								</span>
 								<span className="text-[11px] text-ink-faint">
@@ -286,7 +286,7 @@ function GuideSheetBlockView({
 								onClick={() =>
 									capabilities.dismiss?.(cue.guideId)
 								}
-								className="shrink-0 cursor-pointer rounded-md border border-hairline bg-raised/45 px-2 py-1 text-xs text-ink-muted transition-colors hover:border-line hover:bg-raised hover:text-ink"
+								className="shrink-0 cursor-pointer rounded-md border border-hairline bg-raised/45 px-2 py-1 text-xs text-ink-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:border-line hover-fine:hover:bg-raised hover-fine:hover:text-ink"
 							>
 								Got it ✓
 							</button>
@@ -309,7 +309,7 @@ function GuideSheetBlockView({
 										guideId: usageTip.seeGuideId as string,
 									})
 								}
-								className="shrink-0 cursor-pointer text-xs font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
+								className="shrink-0 cursor-pointer rounded-sm text-xs font-medium text-ink underline decoration-line-strong underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:decoration-ink"
 							>
 								Open guide →
 							</button>
@@ -336,7 +336,7 @@ function GuideSheetBlockView({
 											guideId: cue.guideId,
 										})
 									}
-									className="hover:text-ink"
+									className="cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:text-ink"
 								>
 									{cue.title}
 								</button>
@@ -347,7 +347,7 @@ function GuideSheetBlockView({
 										onClick={() =>
 											capabilities.reopen?.(cue.guideId)
 										}
-										className="ml-0.5 text-ink-faint hover:text-ink"
+										className="ml-0.5 cursor-pointer rounded-sm text-ink-faint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:text-ink"
 									>
 										↺
 									</button>

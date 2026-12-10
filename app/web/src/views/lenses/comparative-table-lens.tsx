@@ -102,11 +102,11 @@ function ComparativeEndpointCell({
 				</p>
 			) : null}
 			{endpoint.valencySummary && endpoint.valencySummary.length > 0 ? (
-				<div className="flex flex-wrap gap-1 pt-0.5">
+				<div className="flex flex-wrap gap-x-2 gap-y-0.5 pt-0.5">
 					{endpoint.valencySummary.map((frame) => (
 						<span
 							key={frame}
-							className="rounded bg-raised/70 px-1.5 py-0.5 font-mono text-[0.625rem] leading-none text-ink-muted"
+							className="font-mono text-[0.6875rem] leading-none text-ink-muted"
 						>
 							{frame}
 						</span>
@@ -181,7 +181,7 @@ export function ComparativeTableLensContent({
 				<div
 					role="tablist"
 					aria-label="Comparative axis"
-					className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-raised/70 p-0.5 ring-1 ring-hairline"
+					className="inline-flex flex-wrap items-center gap-0.5 rounded-md bg-seg-track p-0.5"
 				>
 					{AXIS_TABS.map((tab) => {
 						const active = tab.axis === lens.axis;
@@ -194,8 +194,8 @@ export function ComparativeTableLensContent({
 								onClick={() => onSelectAxis(tab.axis)}
 								className={`cursor-pointer rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 									active
-										? "bg-paper text-ink shadow-xs ring-1 ring-hairline"
-										: "text-ink-muted hover:text-ink"
+										? "bg-seg-active text-ink shadow-2xs"
+										: "text-ink-muted hover-fine:hover:text-ink"
 								}`}
 							>
 								{tab.label}
@@ -279,7 +279,7 @@ export function ComparativeTableLensContent({
 															);
 														}
 													}}
-													className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-hairline bg-paper px-2.5 py-1 text-[0.6875rem] font-medium text-ink-soft transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink"
+													className="inline-flex cursor-pointer items-center gap-1 rounded-[6px] border-0 bg-control-rest px-2.5 py-1 text-[0.6875rem] font-medium text-ink-soft transition-colors hover-fine:hover:bg-control-hover hover-fine:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
 												>
 													<ScaleIcon
 														className="size-3"

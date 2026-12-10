@@ -1,4 +1,4 @@
-import type { NoteTitleTone } from "lego";
+import type { LinkTone } from "lego";
 import { featureValueText } from "../../../../../../shared/feature-values";
 import {
 	coreGender,
@@ -19,20 +19,21 @@ type PresentedFeatureValue =
 
 type PresentedFeatures = Readonly<Record<string, PresentedFeatureValue>>;
 
-export const GENDER_TONES: Readonly<Record<GrammaticalGender, NoteTitleTone>> =
-	{
-		Fem: "feminine",
-		Masc: "masculine",
-		Neut: "neuter",
-		Com: "common",
-	};
+export const GENDER_TONES = {
+	Fem: "feminine",
+	Masc: "masculine",
+	Neut: "neuter",
+	Com: "common",
+} as const satisfies Record<GrammaticalGender, LinkTone>;
+
+type GenderTone = (typeof GENDER_TONES)[GrammaticalGender];
 
 /** The headword tone for a Lemma's grammatical gender, when it has one. */
 export function genderTone(lemma: {
 	family: string;
 	kind: string;
 	coreFeatures: unknown;
-}): NoteTitleTone | undefined {
+}): GenderTone | undefined {
 	const gender = coreGender(lemma);
 	return gender ? GENDER_TONES[gender] : undefined;
 }

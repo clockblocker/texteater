@@ -158,12 +158,19 @@ test("Surface heading takes the gender tone of its active analysis", () => {
 	const markup = renderToStaticMarkup(heading([analysis]));
 	expect(markup).toContain("[--link:var(--gender-masculine)]");
 	expect(markup).toContain(">Aufstieg</");
-	// Its caption names the case, and the Lemma with the article its tone gave.
-	expect(markup.replaceAll(/<[^>]+>/g, "")).toContain(
-		"Aufstieg·dative of der Aufstieg",
+	// Direction B: Sheet Heading omits the duplicate inline caption when active;
+	// SurfaceSubHeader displays the clickable gendered Lemma and inflection right below H1.
+	expect(markup.replaceAll(/<[^>]+>/g, "")).toBe("Aufstieg");
+	const fullSheet = renderToStaticMarkup(
+		renderNote({
+			noteData: surfaceNote([analysis]),
+			capabilities: { follow },
+		}),
 	);
-	expect(markup).toContain(
-		'<bdi data-caption-next="" class="text-ink-faint">der Aufstieg</bdi>',
+	expect(fullSheet).toContain('data-slot="surface-identity"');
+	expect(fullSheet).toContain("[--link:var(--gender-masculine)]");
+	expect(fullSheet.replaceAll(/<[^>]+>/g, "")).toContain(
+		"der Aufstieg·dative",
 	);
 	// In the pile the next Card's tail shows that title, so a Card's caption
 	// ends at its relation.
@@ -244,13 +251,15 @@ test("reader and source quotations retain gender with selection, but not for an 
 		}),
 	).not.toContain("[--link:var(--gender-");
 	const quote = sourceQuote(sentence.segments, [0, 2]);
-	expect(
-		quote.match(
-			/data-slot="reader-segment"[^>]*\[--link:var\(--gender-feminine\)\]/g,
-		),
-	).toHaveLength(2);
-	expect(quote).toContain("underline");
-	expect(quote).toContain("decoration-current");
+	expect(quote).toContain(
+		'data-slot="quote" class="[--link:var(--gender-feminine)]',
+	);
+	expect(quote.match(/data-slot="reader-segment"/g)).toHaveLength(2);
+	expect(quote).toContain("decoration-link/55");
+	expect(quote).toContain("font-[550]");
+	expect(quote).not.toMatch(
+		/data-slot="reader-segment"[^>]*class="[^"]*(?:^|\s)underline(?:\s|")/,
+	);
 	expect(quote).not.toContain("bg-[color-mix");
 	expect(quote).not.toContain("px-[0.26em]");
 });

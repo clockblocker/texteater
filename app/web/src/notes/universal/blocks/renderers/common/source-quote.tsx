@@ -1,4 +1,4 @@
-import { LinkButton, type NoteTitleTone, Quote } from "lego";
+import { LinkButton, type LinkTone, Quote } from "lego";
 import type { ReactNode } from "react";
 
 import { sharedLanguageAdapter } from "../../../../../../shared/languages/registry";
@@ -90,7 +90,7 @@ export function SourceQuote({
 		memberGenders.size === 1
 			? memberGenders.values().next().value
 			: undefined;
-	const tone: NoteTitleTone = gender ? GENDER_TONES[gender] : "default";
+	const tone: LinkTone = gender ? GENDER_TONES[gender] : "default";
 	const quote = {
 		tone,
 		lang: language,
@@ -101,7 +101,10 @@ export function SourceQuote({
 	if (origin.kind === "Breakdown") {
 		return (
 			<Quote data-origin="Breakdown" {...quote}>
-				<span aria-hidden="true" className="me-[0.35em] text-ink">
+				<span
+					aria-hidden="true"
+					className="pointer-events-none me-[0.35em] text-ink"
+				>
 					{origin.emojiDescription}
 				</span>
 				{members}
@@ -120,7 +123,10 @@ export function SourceQuote({
 					follow();
 				}}
 			>
-				<span aria-hidden="true" className="me-[0.35em] text-ink">
+				<span
+					aria-hidden="true"
+					className="pointer-events-none me-[0.35em] text-ink"
+				>
 					{origin.emojiDescription}
 				</span>
 				<bdi>{origin.citation}</bdi>:

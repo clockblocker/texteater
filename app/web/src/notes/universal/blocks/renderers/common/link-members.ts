@@ -45,9 +45,9 @@ export function linkMembers(
 				ReaderSegment,
 				{
 					key: `${index}:${segment.text}`,
-					tone: "known",
+					tone: "plain",
 					gender: segment.gender,
-					interaction: "selected",
+					interaction: "idle",
 					"aria-label": `${segment.text}, open in ${destination}`,
 					onClick: (event: MouseEvent<HTMLButtonElement>) => {
 						if (event.detail > 0) event.currentTarget.blur();

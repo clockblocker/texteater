@@ -103,7 +103,7 @@ function ThemePresetSwatches() {
 							className="group/swatch flex cursor-pointer touch-manipulation flex-col items-center gap-1.5 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
 						>
 							<span
-								className={`grid size-9 place-items-center rounded-full font-serif text-[0.75rem] font-medium transition-transform duration-150 ease-out group-active/swatch:scale-[0.94] motion-reduce:transition-none ${
+								className={`grid size-9 place-items-center rounded-full font-serif text-[0.75rem] font-medium transition-[scale,transform] duration-150 ease-out group-active/swatch:scale-[0.96] motion-reduce:transition-none ${
 									active
 										? "ring-2 ring-primary ring-offset-2 ring-offset-popover"
 										: ""

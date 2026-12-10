@@ -585,7 +585,7 @@ export function WorkspaceSidebar({
 							exit={{ opacity: 0 }}
 							transition={scrimTransition}
 							onClick={closeDrawer}
-							className="fixed inset-0 bg-scrim/45 backdrop-blur-[2px]"
+							className="fixed inset-0 cursor-pointer bg-scrim/45 backdrop-blur-[2px]"
 						/>
 						<motion.aside
 							aria-label="Sidebar"

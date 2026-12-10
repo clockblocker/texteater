@@ -290,7 +290,7 @@ function ContrastResultBody({
 										language={view.language}
 									/>
 									{pair.canonicalForm ? (
-										<span className="shrink-0 rounded-full border border-hairline bg-raised/60 px-2 py-0.5 text-[0.6875rem] font-medium text-ink-muted">
+										<span className="shrink-0 text-[0.6875rem] font-medium text-ink-faint">
 											{pair.canonicalForm}
 										</span>
 									) : null}
@@ -304,7 +304,7 @@ function ContrastResultBody({
 				</NoteSection>
 			) : null}
 			{allVisitorQuotes.length > 0 ? (
-				<NoteSection label="From your reading">
+				<NoteSection label="Seen in">
 					<ul className="flex flex-col gap-2">
 						{allVisitorQuotes.map((entry, index) => (
 							<li
@@ -314,7 +314,7 @@ function ContrastResultBody({
 								<button
 									type="button"
 									onClick={() => onFollow(entry.quote.target)}
-									className="flex w-full cursor-pointer flex-col gap-1 rounded-xl border border-hairline bg-paper px-3.5 py-2.5 text-start transition-colors hover:border-line-strong hover:bg-surface-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
+									className="flex w-full cursor-pointer flex-col gap-1 rounded-xl border border-hairline bg-paper px-3.5 py-2.5 text-start transition-colors hover-fine:hover:border-line-strong hover-fine:hover:bg-surface-hover/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
 								>
 									<span className="text-xs font-medium text-link">
 										{entry.emojiDescription

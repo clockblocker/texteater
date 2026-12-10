@@ -117,7 +117,7 @@ function CatalogCard({
 			data-slot="lens-catalog-card"
 			data-lens-id={card.id}
 			onClick={onOpen}
-			className="group flex flex-col justify-between gap-3 rounded-xl border border-hairline bg-paper p-4 text-start transition-[background-color,border-color,transform] duration-150 ease-out hover:border-line-strong hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99]"
+			className="group flex cursor-pointer flex-col justify-between gap-3 rounded-xl border border-hairline bg-paper p-4 text-start transition-[background-color,border-color,scale] duration-150 ease-out hover-fine:hover:border-line-strong hover-fine:hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 active:scale-[0.99]"
 		>
 			<div className="flex items-start justify-between gap-2.5">
 				<div className="flex min-w-0 items-center gap-2">
@@ -127,7 +127,7 @@ function CatalogCard({
 					</h3>
 				</div>
 				{card.badge ? (
-					<span className="shrink-0 rounded-full border border-hairline bg-raised/70 px-2 py-0.5 text-[0.6875rem] leading-none font-medium text-ink-muted">
+					<span className="shrink-0 text-[0.6875rem] leading-none font-medium text-ink-faint">
 						{card.badge}
 					</span>
 				) : null}
@@ -186,7 +186,7 @@ export function LensesHomeContent({
 				</div>
 				<fieldset
 					aria-label="Lens language"
-					className="inline-flex items-center gap-0.5 rounded-lg bg-raised/70 p-0.5 ring-1 ring-hairline"
+					className="inline-flex items-center gap-0.5 rounded-md bg-seg-track p-0.5"
 				>
 					{SUPPORTED_TARGET_LANGUAGE_VALUES.map((lang) => {
 						const active = lang === language;
@@ -198,8 +198,8 @@ export function LensesHomeContent({
 								onClick={() => onLanguageChange(lang)}
 								className={`cursor-pointer rounded-[6px] px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 									active
-										? "bg-paper text-ink shadow-xs ring-1 ring-hairline"
-										: "text-ink-muted hover:text-ink"
+										? "bg-seg-active text-ink shadow-2xs"
+										: "text-ink-muted hover-fine:hover:text-ink"
 								}`}
 							>
 								{LANGUAGE_LABELS[lang]}
@@ -275,7 +275,7 @@ export function LensesHomeContent({
 								lensId: "government",
 							})
 						}
-						className="cursor-pointer text-xs font-medium text-link hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
+						className="cursor-pointer text-xs font-medium text-link hover-fine:hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
 					>
 						Browse all frames →
 					</button>
@@ -296,7 +296,7 @@ export function LensesHomeContent({
 										facetKey: facet.facetKey,
 									})
 								}
-								className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-hairline bg-paper px-3 py-1.5 text-xs transition-colors hover:border-line-strong hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
+								className="inline-flex cursor-pointer items-center gap-2 rounded-[6px] border-0 bg-control-rest px-3 py-1.5 text-xs transition-colors hover-fine:hover:bg-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
 							>
 								<span className="font-medium text-ink">
 									{facet.label}
@@ -364,14 +364,14 @@ export function LensesHomeContent({
 										formKind: hub.kind,
 									})
 								}
-								className="flex flex-col gap-1.5 rounded-xl border border-hairline bg-paper px-3.5 py-3 text-start transition-colors hover:border-line-strong hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
+								className="flex cursor-pointer flex-col gap-1.5 rounded-xl border border-hairline bg-paper px-3.5 py-3 text-start transition-colors hover-fine:hover:border-line-strong hover-fine:hover:bg-surface-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
 							>
 								<div className="flex items-center justify-between gap-2">
 									<span className="font-mono text-sm font-semibold text-link">
 										{hub.canonicalForm}
 									</span>
 									{hub.separability ? (
-										<span className="rounded-full border border-hairline bg-raised/70 px-1.5 py-0.5 text-[0.625rem] font-medium text-ink-muted">
+										<span className="text-[0.6875rem] font-medium text-ink-faint">
 											{hub.separability}
 										</span>
 									) : null}

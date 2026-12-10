@@ -120,20 +120,20 @@ export function PragmaticPills({
 	return (
 		<span
 			data-slot="pragmatic-pills"
-			className={`inline-flex flex-wrap items-center gap-1 ${className}`.trim()}
+			className={`inline-flex flex-wrap items-center gap-x-2 gap-y-0.5 ${className}`.trim()}
 		>
 			{registerLabel ? (
-				<span className="inline-flex items-center rounded-full border border-hairline bg-raised/70 px-1.5 py-0.5 text-[0.6875rem] leading-none font-medium text-ink-muted">
+				<span className="text-[0.6875rem] leading-none font-medium text-ink-muted">
 					{registerLabel}
 				</span>
 			) : null}
 			{attitudeLabel ? (
-				<span className="inline-flex items-center rounded-full border border-accent-amber/30 bg-accent-amber/10 px-1.5 py-0.5 text-[0.6875rem] leading-none font-medium text-ink-soft">
+				<span className="text-[0.6875rem] leading-none font-medium text-accent-amber">
 					{attitudeLabel}
 				</span>
 			) : null}
 			{varietyLabel ? (
-				<span className="inline-flex items-center rounded-full border border-hairline bg-paper px-1.5 py-0.5 font-mono text-[0.625rem] leading-none font-medium tracking-[0.02em] text-ink-muted">
+				<span className="font-mono text-[0.625rem] leading-none font-medium tracking-[0.02em] text-ink-faint">
 					{varietyLabel}
 				</span>
 			) : null}
@@ -141,7 +141,7 @@ export function PragmaticPills({
 	);
 }
 
-/** Visitor encounter state badge: calm numeric count when seen, muted `New` when unmet. */
+/** Visitor encounter state readout: calm numeric count when seen, faint `New` when unmet (zero inert box chrome). */
 export function EncounterPill({
 	encounterCount,
 	isEncountered,
@@ -161,7 +161,7 @@ export function EncounterPill({
 						? `Encountered ${count} ${count === 1 ? "time" : "times"} in your reading`
 						: "Encountered in your reading"
 				}
-				className="inline-flex shrink-0 items-center rounded-full bg-accent-emerald/12 px-1.5 py-0.5 font-mono text-[0.6875rem] leading-none font-medium tabular-nums text-accent-emerald"
+				className="inline-flex shrink-0 items-center font-mono text-[0.6875rem] leading-none font-medium tabular-nums text-accent-emerald"
 			>
 				{count > 0 ? `${count}×` : "Seen"}
 			</span>
@@ -171,14 +171,14 @@ export function EncounterPill({
 		<span
 			data-slot="encounter-pill"
 			data-encountered="false"
-			className="inline-flex shrink-0 items-center rounded-full border border-hairline bg-paper px-1.5 py-0.5 text-[0.6875rem] leading-none font-medium text-ink-faint"
+			className="inline-flex shrink-0 items-center text-[0.6875rem] leading-none font-medium text-ink-faint"
 		>
 			New
 		</span>
 	);
 }
 
-/** Shared toggle pill for showing or hiding dimmed unmet items inside Lenses and Relations. */
+/** Shared Whisper-Chrome toggle chip for showing or hiding dimmed unmet items inside Lenses and Relations. */
 export function UnmetGapsToggle({
 	checked,
 	onToggle,
@@ -196,10 +196,10 @@ export function UnmetGapsToggle({
 			data-slot="unmet-gaps-toggle"
 			aria-pressed={checked}
 			onClick={onToggle}
-			className={`inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
+			className={`inline-flex cursor-pointer touch-manipulation items-center gap-1.5 rounded-full border-0 px-2.5 py-1 text-xs font-medium transition-[color,background-color,scale] duration-150 active:scale-[0.96] active:bg-control-press motion-reduce:transition-none motion-reduce:active:scale-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
 				checked
-					? "border-link/40 bg-surface-selected text-ink"
-					: "border-hairline bg-paper text-ink-muted hover:bg-surface-hover hover:text-ink"
+					? "bg-control-active text-ink"
+					: "bg-control-rest text-ink-soft hover-fine:hover:bg-control-hover hover-fine:hover:text-ink"
 			}`}
 		>
 			<span

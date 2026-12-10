@@ -1,4 +1,10 @@
-import { LinkButton, NoteAside, NoteList, NoteSection } from "lego";
+import {
+	GrammarChip,
+	LinkButton,
+	NoteAside,
+	NoteList,
+	NoteSection,
+} from "lego";
 import { Fragment, useState } from "react";
 import { genderToLinkTone } from "@/views/lenses/lens-badges";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
@@ -75,7 +81,7 @@ function FormationMembersList({
 				<button
 					type="button"
 					aria-expanded={open}
-					className="ms-2 cursor-pointer rounded-sm px-1 text-[length:var(--note-aside-size,0.875rem)] tabular-nums text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+					className="ms-2 cursor-pointer rounded-sm px-1 text-[length:var(--note-aside-size,0.875rem)] tabular-nums text-ink-muted hover-fine:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
 					onClick={() => setOpen(!open)}
 				>
 					{open ? "Show less" : `Show ${folded} more`}
@@ -199,15 +205,11 @@ export function FormationsSection({
 			</NoteList>
 			{onOpenHubLens ? (
 				<div className="pt-0.5">
-					<button
-						type="button"
-						data-slot="open-family-lens"
+					<GrammarChip
+						kind="link"
+						label="Open family lens"
 						onClick={onOpenHubLens}
-						className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-hairline bg-raised/45 px-2.5 py-0.5 text-xs font-medium text-ink-muted transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
-					>
-						<span>Open family lens</span>
-						<span aria-hidden="true">→</span>
-					</button>
+					/>
 				</div>
 			) : null}
 		</div>

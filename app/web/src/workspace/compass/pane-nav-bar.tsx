@@ -46,7 +46,7 @@ import { LocationPopoverBody, type TrailCrumb } from "./pane-location-popover";
 import type { MenuItem } from "./subject";
 
 const BAR_ICON_BUTTON_BASE =
-	"group/btn relative size-11 shrink-0 touch-manipulation select-none text-ink-muted focus-visible:outline-none disabled:pointer-events-none disabled:text-ink-faint/60 [@media(pointer:fine)]:size-8";
+	"group/btn relative size-11 shrink-0 cursor-pointer touch-manipulation select-none text-ink-muted focus-visible:outline-none disabled:pointer-events-none disabled:cursor-default disabled:text-ink-faint/60 [@media(pointer:fine)]:size-8";
 
 const BAR_ICON_BUTTON_CLASS = `inline-grid place-items-center ${BAR_ICON_BUTTON_BASE}`;
 

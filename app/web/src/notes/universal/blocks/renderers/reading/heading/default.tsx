@@ -101,7 +101,9 @@ export function ReadingHeading({
 	}, [showClickedWords, settledWhilePending]);
 
 	const gender = showClickedWords ? undefined : coreGender(lemma);
-	const tone = showClickedWords ? "default" : genderTone(lemma);
+	const tone = showClickedWords
+		? "default"
+		: (genderTone(lemma) ?? "default");
 	const cited = citationText(citation);
 	const displayForm = note.knowledge.displayForm ?? null;
 	const headword = title ?? (displayForm || cited);
@@ -160,7 +162,6 @@ export function ReadingHeading({
 					}
 					lang={lemma.language}
 					tone={tone}
-					className={tone === "default" ? "text-ink" : undefined}
 				>
 					{showEmoji ? (
 						<span

@@ -367,7 +367,7 @@ export function FolioRequest({
 					onClick={ask}
 					className={[
 						"group/pill relative inline-flex min-h-7 shrink-0 cursor-pointer touch-manipulation select-none items-center gap-1.5 rounded-full border px-3 py-1 font-sans text-xs font-medium outline-none",
-						"transition-[background-color,color,border-color,transform,box-shadow] duration-200 ease-out",
+						"transition-[background-color,color,border-color,transform,scale,box-shadow] duration-200 ease-out",
 						"focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
 						"[@media(pointer:coarse)]:before:absolute [@media(pointer:coarse)]:before:-inset-x-1 [@media(pointer:coarse)]:before:-inset-y-2 [@media(pointer:coarse)]:before:content-['']",
 						pillToneClassFor(visualState),

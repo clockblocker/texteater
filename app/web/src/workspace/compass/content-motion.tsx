@@ -59,15 +59,17 @@ export function useContentMotion({
 				}
 			/>
 		),
-		row: (dom, { face, heightRem }) => (
+		row: (dom, { face, heightRem, flexible }) => (
 			<motion.div
 				{...dom}
 				/* `initial={false}`: a Note mounts at its form's height; settled Cover
-				   scroll-fold glides cleanly on `HEADING_RESIZE`. */
+				   scroll-fold glides cleanly on `HEADING_RESIZE`, while unfolded Covers
+				   allow 2-line headwords to expand cleanly past `heightRem` via `minHeight`. */
 				initial={false}
 				transition={rowSpec}
 				animate={{
-					height: `${heightRem.toString()}rem`,
+					height: flexible ? "auto" : `${heightRem.toString()}rem`,
+					minHeight: flexible ? `${heightRem.toString()}rem` : "0rem",
 					opacity: face ? 1 : 0,
 				}}
 				style={{ ...dom.style, y: headingOffset }}

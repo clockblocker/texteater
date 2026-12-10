@@ -38,6 +38,7 @@ export function ConceptChipRow({
 	const renderChip = (chip: ProjectedConceptChip) => (
 		<GrammarChip
 			key={chip.guideId}
+			kind="link"
 			label={chip.shortLabel}
 			size={size}
 			title={chip.title}
@@ -57,8 +58,8 @@ export function ConceptChipRow({
 				data-slot={dataSlot}
 				className={
 					className
-						? `flex flex-wrap items-center gap-1.5 ${className}`
-						: "flex flex-wrap items-center gap-1.5"
+						? `flex flex-wrap items-center gap-2 ${className}`
+						: "flex flex-wrap items-center gap-2"
 				}
 			>
 				{primary.map(renderChip)}
@@ -71,15 +72,15 @@ export function ConceptChipRow({
 			data-slot={dataSlot}
 			className={
 				className
-					? `flex flex-col gap-1.5 ${className}`
-					: "flex flex-col gap-1.5"
+					? `flex flex-col gap-2 ${className}`
+					: "flex flex-col gap-2"
 			}
 		>
-			<div className="flex flex-wrap items-center gap-1.5">
+			<div className="flex flex-wrap items-center gap-2">
 				{primary.map(renderChip)}
 			</div>
 			<NoteMorphReveal visibility="sheet">
-				<div className="flex flex-wrap items-center gap-1.5">
+				<div className="flex flex-wrap items-center gap-2">
 					{overflow.map(renderChip)}
 				</div>
 			</NoteMorphReveal>

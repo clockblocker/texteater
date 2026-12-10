@@ -97,7 +97,7 @@ function ResolvedRelationRow({
 		<li
 			data-slot="relation-row"
 			data-encountered={relation.isEncountered ? "true" : "false"}
-			className="flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 rounded-lg px-1.5 py-1 transition-colors hover:bg-surface-hover/50"
+			className="flex flex-wrap items-baseline justify-between gap-x-2.5 gap-y-1 rounded-lg px-1.5 py-1 transition-colors hover-fine:hover:bg-surface-hover/50"
 		>
 			<div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
 				<LinkButton
@@ -153,7 +153,7 @@ function ResolvedRelationRow({
 									});
 								}
 							}}
-							className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-hairline bg-paper px-2 py-0.5 text-[0.6875rem] leading-none font-medium text-ink-muted transition-colors hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
+							className="inline-flex cursor-pointer items-center gap-1 rounded-[6px] border-0 bg-control-rest px-2 py-0.5 text-[0.6875rem] leading-none font-medium text-ink-soft transition-colors hover-fine:hover:bg-control-hover hover-fine:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50"
 						>
 							<ScaleIcon
 								className="size-2.5"
