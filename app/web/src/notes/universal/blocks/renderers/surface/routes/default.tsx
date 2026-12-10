@@ -37,6 +37,20 @@ export const renderDefaultSurfaceRoutes = (({
 		ordered.length === 1 && !pagination?.hasMore && noteData.isDone;
 	if (singleSettled && presentation !== "Card") return null;
 	const otherCount = active ? ordered.length - 1 : 0;
+	const primaryForCard =
+		active ??
+		(noteData.analyses.length === 1 && noteData.isDone
+			? noteData.analyses[0]
+			: undefined);
+	const rawEnding = noteData.anchorStrip?.stemDiff?.ending;
+	const cardEnding = rawEnding
+		? rawEnding.startsWith("-")
+			? rawEnding
+			: `-${rawEnding}`
+		: null;
+	const cardConcepts =
+		presentation === "Card" ? primaryForCard?.concepts : undefined;
+	const hasCardConcepts = Boolean(cardConcepts && cardConcepts.length > 0);
 
 	return (
 		<NoteSection label="Form of">
@@ -93,6 +107,24 @@ export const renderDefaultSurfaceRoutes = (({
 										.filter(Boolean)
 										.join(" · ")}
 								</RouteAside>
+								{presentation === "Card" &&
+								shownInSubHeader &&
+								cardEnding ? (
+									<>
+										<span
+											aria-hidden="true"
+											className="text-ink-faint"
+										>
+											·
+										</span>
+										<span
+											data-slot="surface-card-ending"
+											className="font-mono text-xs text-ink-faint"
+										>
+											{cardEnding}
+										</span>
+									</>
+								) : null}
 							</div>
 							{showRowConcepts ? (
 								<ConceptChipRow
@@ -132,6 +164,19 @@ export const renderDefaultSurfaceRoutes = (({
 							? "1 other reading of this form"
 							: `${otherCount} other readings of this form`}
 					</NoteAside>
+				</NoteMorphReveal>
+			) : null}
+			{hasCardConcepts ? (
+				<NoteMorphReveal visibility="card">
+					<div className="mt-3 border-t border-hairline pt-2.5">
+						<ConceptChipRow
+							concepts={cardConcepts}
+							follow={PresentationCapabilities.follow}
+							cardCap={3}
+							interactiveOnDeck
+							dataSlot="surface-card-concept-chips"
+						/>
+					</div>
 				</NoteMorphReveal>
 			) : null}
 			{pagination?.hasMore ? (

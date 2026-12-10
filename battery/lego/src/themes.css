@@ -68,21 +68,23 @@
 	--border-card-tail-mid: oklch(1 0 0 / 0.075);
 	--border-card-tail-far: oklch(1 0 0 / 0.065);
 	--border-cover: oklch(1 0 0 / 0.1);
+	--card-top-rim: oklch(1 0 0 / 0.055);
 
-	/* Crisp Things 3 dark elevation (no duplicate 0 0 0 1px shadow rings). */
+	/* Crisp Things 3 dark elevation (subtle top paper rim, zero duplicate 0 0 0 1px rings). */
 	--shadow-card:
-		0 2px 6px -1px oklch(0 0 0 / 0.36), 0 10px 28px -4px oklch(0 0 0 / 0.44);
+		inset 0 1px 0 var(--card-top-rim), 0 2px 6px -1px oklch(0 0 0 / 0.36),
+		0 10px 28px -4px oklch(0 0 0 / 0.44);
 	--shadow-popover:
 		0 4px 12px -2px oklch(0 0 0 / 0.4), 0 14px 36px -6px oklch(0 0 0 / 0.52);
 	--shadow-deck-front:
-		0 2px 6px -1px oklch(0 0 0 / 0.42), 0 12px 30px -4px oklch(0 0 0 / 0.48);
+		inset 0 1px 0 var(--card-top-rim), 0 2px 6px -1px oklch(0 0 0 / 0.42),
+		0 12px 30px -4px oklch(0 0 0 / 0.48);
 	--shadow-deck-tail:
-		0 2px 6px -1px oklch(0 0 0 / 0.3), 0 6px 18px -4px oklch(0 0 0 / 0.36);
-	--shadow-card-rest: var(--shadow-deck-front);
+		inset 0 1px 0 var(--card-top-rim), 0 2px 6px -1px oklch(0 0 0 / 0.3),
+		0 6px 18px -4px oklch(0 0 0 / 0.36);
 	--shadow-card-lift:
-		0 4px 12px -2px oklch(0 0 0 / 0.46),
+		inset 0 1px 0 var(--card-top-rim), 0 4px 12px -2px oklch(0 0 0 / 0.46),
 		0 18px 42px -6px oklch(0 0 0 / 0.56);
-	--shadow-card-tail: var(--shadow-deck-tail);
 	--shadow-card-tail-mid:
 		0 2px 5px -1px oklch(0 0 0 / 0.24), 0 4px 14px -4px oklch(0 0 0 / 0.28);
 	--shadow-card-tail-far:
@@ -100,20 +102,6 @@
 	--green-500: oklch(79% 0.095 148);
 	--teal-500: oklch(79% 0.085 196);
 
-	--gender-feminine: var(--rose-500);
-	--gender-masculine: var(--violet-500);
-	--gender-neuter: var(--green-500);
-	--gender-common: var(--teal-500);
-
-	--word-unknown: var(--ink-soft);
-	--word-resolving: var(--ink-muted);
-	--word-known: var(--blue-500);
-	--word-shadow: var(--blue-600);
-	--link: var(--word-known);
-	--link-shadow: var(--word-shadow);
-	--selection: var(--surface-selected);
-	--selection-foreground: var(--ink);
-
 	/* Things scarce accents. */
 	--accent-amber: var(--amber-500);
 	--accent-coral: var(--red-500);
@@ -124,36 +112,7 @@
 	   overrides on `--link` never bleed into control chrome. */
 	--primary: oklch(73% 0.125 252);
 	--primary-foreground: oklch(18% 0.015 245);
-
-	/* shadcn semantic mappings. */
-	--background: var(--canvas);
-	--foreground: var(--ink);
-	--card: var(--paper);
-	--card-foreground: var(--ink);
-	--popover: var(--paper-elevated);
-	--popover-foreground: var(--ink);
-	--secondary: var(--raised);
-	--secondary-foreground: var(--ink);
 	--muted: oklch(28% 0.012 240);
-	--muted-foreground: var(--ink-muted);
-	--accent: var(--raised);
-	--accent-foreground: var(--ink);
-	--destructive: var(--red-500);
-	--border: var(--line);
-	--input: var(--line);
-	--ring: var(--primary);
-	--chart-1: var(--blue-500);
-	--chart-2: var(--green-500);
-	--chart-3: var(--amber-500);
-	--chart-4: var(--rose-500);
-	--chart-5: var(--violet-500);
-	--sidebar-foreground: var(--ink);
-	--sidebar-primary: var(--primary);
-	--sidebar-primary-foreground: var(--primary-foreground);
-	--sidebar-accent: var(--surface-sidebar-active);
-	--sidebar-accent-foreground: var(--ink);
-	--sidebar-border: var(--hairline);
-	--sidebar-ring: var(--primary);
 }
 
 [data-theme="ink"] {
@@ -203,20 +162,22 @@
 	--border-card-tail-mid: oklch(91% 0.01 82 / 0.075);
 	--border-card-tail-far: oklch(91% 0.01 82 / 0.065);
 	--border-cover: oklch(91% 0.01 82 / 0.1);
+	--card-top-rim: oklch(1 0 0 / 0.048);
 
 	--shadow-card:
-		0 2px 6px -1px oklch(0 0 0 / 0.42), 0 10px 28px -4px oklch(0 0 0 / 0.52);
+		inset 0 1px 0 var(--card-top-rim), 0 2px 6px -1px oklch(0 0 0 / 0.42),
+		0 10px 28px -4px oklch(0 0 0 / 0.52);
 	--shadow-popover:
 		0 4px 12px -2px oklch(0 0 0 / 0.48), 0 14px 36px -6px oklch(0 0 0 / 0.6);
 	--shadow-deck-front:
-		0 2px 6px -1px oklch(0 0 0 / 0.48), 0 12px 30px -4px oklch(0 0 0 / 0.56);
+		inset 0 1px 0 var(--card-top-rim), 0 2px 6px -1px oklch(0 0 0 / 0.48),
+		0 12px 30px -4px oklch(0 0 0 / 0.56);
 	--shadow-deck-tail:
-		0 2px 6px -1px oklch(0 0 0 / 0.34), 0 6px 18px -4px oklch(0 0 0 / 0.42);
-	--shadow-card-rest: var(--shadow-deck-front);
+		inset 0 1px 0 var(--card-top-rim), 0 2px 6px -1px oklch(0 0 0 / 0.34),
+		0 6px 18px -4px oklch(0 0 0 / 0.42);
 	--shadow-card-lift:
-		0 4px 12px -2px oklch(0 0 0 / 0.52),
+		inset 0 1px 0 var(--card-top-rim), 0 4px 12px -2px oklch(0 0 0 / 0.52),
 		0 18px 42px -6px oklch(0 0 0 / 0.64);
-	--shadow-card-tail: var(--shadow-deck-tail);
 	--shadow-card-tail-mid:
 		0 2px 5px -1px oklch(0 0 0 / 0.28), 0 4px 14px -4px oklch(0 0 0 / 0.34);
 	--shadow-card-tail-far:
@@ -233,20 +194,6 @@
 	--green-500: oklch(78% 0.09 148);
 	--teal-500: oklch(78% 0.082 194);
 
-	--gender-feminine: var(--rose-500);
-	--gender-masculine: var(--violet-500);
-	--gender-neuter: var(--green-500);
-	--gender-common: var(--teal-500);
-
-	--word-unknown: var(--ink-soft);
-	--word-resolving: var(--ink-muted);
-	--word-known: var(--blue-500);
-	--word-shadow: var(--blue-600);
-	--link: var(--word-known);
-	--link-shadow: var(--word-shadow);
-	--selection: var(--surface-selected);
-	--selection-foreground: var(--ink);
-
 	--accent-amber: var(--amber-500);
 	--accent-coral: var(--red-500);
 	--accent-emerald: oklch(76% 0.11 154);
@@ -254,35 +201,7 @@
 
 	--primary: oklch(74% 0.115 248);
 	--primary-foreground: oklch(16% 0.01 68);
-
-	--background: var(--canvas);
-	--foreground: var(--ink);
-	--card: var(--paper);
-	--card-foreground: var(--ink);
-	--popover: var(--paper-elevated);
-	--popover-foreground: var(--ink);
-	--secondary: var(--raised);
-	--secondary-foreground: var(--ink);
 	--muted: oklch(23.5% 0.006 68);
-	--muted-foreground: var(--ink-muted);
-	--accent: var(--raised);
-	--accent-foreground: var(--ink);
-	--destructive: var(--red-500);
-	--border: var(--line);
-	--input: var(--line);
-	--ring: var(--primary);
-	--chart-1: var(--blue-500);
-	--chart-2: var(--green-500);
-	--chart-3: var(--amber-500);
-	--chart-4: var(--rose-500);
-	--chart-5: var(--violet-500);
-	--sidebar-foreground: var(--ink);
-	--sidebar-primary: var(--primary);
-	--sidebar-primary-foreground: var(--primary-foreground);
-	--sidebar-accent: var(--surface-sidebar-active);
-	--sidebar-accent-foreground: var(--ink);
-	--sidebar-border: var(--hairline);
-	--sidebar-ring: var(--primary);
 }
 
 [data-theme="crisp"],
@@ -333,20 +252,23 @@
 	--border-card-tail-mid: oklch(0 0 0 / 0.075);
 	--border-card-tail-far: oklch(0 0 0 / 0.065);
 	--border-cover: oklch(0 0 0 / 0.09);
+	--card-top-rim: oklch(1 0 0 / 0.85);
 
-	/* Crisp Things 3 light elevation (no duplicate 0 0 0 1px shadow rings). */
+	/* Crisp Things 3 light elevation (subtle top paper rim, zero duplicate 0 0 0 1px rings). */
 	--shadow-card:
-		0 2px 6px oklch(0 0 0 / 0.05), 0 10px 26px -4px oklch(0 0 0 / 0.08);
+		inset 0 1px 0 var(--card-top-rim), 0 2px 6px oklch(0 0 0 / 0.05),
+		0 10px 26px -4px oklch(0 0 0 / 0.08);
 	--shadow-popover:
 		0 4px 12px oklch(0 0 0 / 0.06), 0 14px 32px -4px oklch(0 0 0 / 0.11);
 	--shadow-deck-front:
-		0 2px 8px oklch(0 0 0 / 0.05), 0 12px 28px -4px oklch(0 0 0 / 0.09);
+		inset 0 1px 0 var(--card-top-rim), 0 2px 8px oklch(0 0 0 / 0.05),
+		0 12px 28px -4px oklch(0 0 0 / 0.09);
 	--shadow-deck-tail:
-		0 1px 4px oklch(0 0 0 / 0.04), 0 6px 16px -4px oklch(0 0 0 / 0.06);
-	--shadow-card-rest: var(--shadow-deck-front);
+		inset 0 1px 0 var(--card-top-rim), 0 1px 4px oklch(0 0 0 / 0.04),
+		0 6px 16px -4px oklch(0 0 0 / 0.06);
 	--shadow-card-lift:
-		0 6px 16px oklch(0 0 0 / 0.07), 0 18px 40px -6px oklch(0 0 0 / 0.13);
-	--shadow-card-tail: var(--shadow-deck-tail);
+		inset 0 1px 0 var(--card-top-rim), 0 6px 16px oklch(0 0 0 / 0.07),
+		0 18px 40px -6px oklch(0 0 0 / 0.13);
 	--shadow-card-tail-mid:
 		0 1px 3px oklch(0 0 0 / 0.035), 0 4px 12px -4px oklch(0 0 0 / 0.05);
 	--shadow-card-tail-far:
@@ -364,20 +286,6 @@
 	--green-500: oklch(46% 0.115 152);
 	--teal-500: oklch(46% 0.085 196);
 
-	--gender-feminine: var(--rose-500);
-	--gender-masculine: var(--violet-500);
-	--gender-neuter: var(--green-500);
-	--gender-common: var(--teal-500);
-
-	--word-unknown: var(--ink-soft);
-	--word-resolving: var(--ink-muted);
-	--word-known: var(--blue-500);
-	--word-shadow: var(--blue-600);
-	--link: var(--word-known);
-	--link-shadow: var(--word-shadow);
-	--selection: var(--surface-selected);
-	--selection-foreground: var(--ink);
-
 	--accent-amber: oklch(64% 0.16 74);
 	--accent-coral: oklch(56% 0.19 22);
 	--accent-emerald: oklch(52% 0.14 156);
@@ -385,35 +293,7 @@
 
 	--primary: oklch(51% 0.165 256);
 	--primary-foreground: oklch(99% 0.003 256);
-
-	--background: var(--canvas);
-	--foreground: var(--ink);
-	--card: var(--paper);
-	--card-foreground: var(--ink);
-	--popover: var(--paper-elevated);
-	--popover-foreground: var(--ink);
-	--secondary: var(--raised);
-	--secondary-foreground: var(--ink);
 	--muted: oklch(94.8% 0.005 250);
-	--muted-foreground: var(--ink-muted);
-	--accent: var(--raised);
-	--accent-foreground: var(--ink);
-	--destructive: var(--red-500);
-	--border: var(--line);
-	--input: var(--line);
-	--ring: var(--primary);
-	--chart-1: var(--blue-500);
-	--chart-2: var(--green-500);
-	--chart-3: var(--amber-500);
-	--chart-4: var(--rose-500);
-	--chart-5: var(--violet-500);
-	--sidebar-foreground: var(--ink);
-	--sidebar-primary: var(--primary);
-	--sidebar-primary-foreground: var(--primary-foreground);
-	--sidebar-accent: var(--surface-sidebar-active);
-	--sidebar-accent-foreground: var(--ink);
-	--sidebar-border: var(--hairline);
-	--sidebar-ring: var(--primary);
 }
 
 [data-theme="paper"] {
@@ -463,24 +343,24 @@
 	--border-card-tail-mid: oklch(27% 0.018 72 / 0.085);
 	--border-card-tail-far: oklch(27% 0.018 72 / 0.075);
 	--border-cover: oklch(27% 0.018 72 / 0.11);
+	--card-top-rim: oklch(1 0 0 / 0.65);
 
 	--shadow-card:
-		0 2px 6px oklch(27% 0.02 72 / 0.06),
+		inset 0 1px 0 var(--card-top-rim), 0 2px 6px oklch(27% 0.02 72 / 0.06),
 		0 10px 26px -4px oklch(27% 0.02 72 / 0.1);
 	--shadow-popover:
 		0 4px 12px oklch(27% 0.02 72 / 0.07),
 		0 14px 32px -4px oklch(27% 0.02 72 / 0.13);
 	--shadow-deck-front:
-		0 2px 8px oklch(27% 0.02 72 / 0.06),
+		inset 0 1px 0 var(--card-top-rim), 0 2px 8px oklch(27% 0.02 72 / 0.06),
 		0 12px 28px -4px oklch(27% 0.02 72 / 0.11);
 	--shadow-deck-tail:
-		0 1px 4px oklch(27% 0.02 72 / 0.05),
+		inset 0 1px 0 var(--card-top-rim), 0 1px 4px oklch(27% 0.02 72 / 0.05),
 		0 6px 16px -4px oklch(27% 0.02 72 / 0.075);
-	--shadow-card-rest: var(--shadow-deck-front);
 	--shadow-card-lift:
+		inset 0 1px 0 var(--card-top-rim),
 		0 6px 16px oklch(27% 0.02 72 / 0.085),
 		0 18px 40px -6px oklch(27% 0.02 72 / 0.15);
-	--shadow-card-tail: var(--shadow-deck-tail);
 	--shadow-card-tail-mid:
 		0 1px 3px oklch(27% 0.02 72 / 0.04),
 		0 4px 12px -4px oklch(27% 0.02 72 / 0.06);
@@ -500,6 +380,28 @@
 	--green-500: oklch(43% 0.11 150);
 	--teal-500: oklch(43% 0.08 194);
 
+	--accent-amber: oklch(60% 0.15 72);
+	--accent-coral: oklch(53% 0.175 24);
+	--accent-emerald: oklch(49% 0.125 154);
+	--accent-teal: oklch(48% 0.095 196);
+
+	--primary: oklch(46% 0.135 248);
+	--primary-foreground: oklch(98% 0.008 85);
+	--muted: oklch(91.5% 0.02 84);
+}
+
+/* Derived semantic roles restated on every theme root so nested theme previews
+   re-evaluate against their local primitives rather than inheriting a parent's. */
+:root,
+.dark,
+.light,
+[data-theme="slate"],
+[data-theme="ink"],
+[data-theme="crisp"],
+[data-theme="paper"] {
+	--shadow-card-rest: var(--shadow-deck-front);
+	--shadow-card-tail: var(--shadow-deck-tail);
+
 	--gender-feminine: var(--rose-500);
 	--gender-masculine: var(--violet-500);
 	--gender-neuter: var(--green-500);
@@ -514,14 +416,7 @@
 	--selection: var(--surface-selected);
 	--selection-foreground: var(--ink);
 
-	--accent-amber: oklch(60% 0.15 72);
-	--accent-coral: oklch(53% 0.175 24);
-	--accent-emerald: oklch(49% 0.125 154);
-	--accent-teal: oklch(48% 0.095 196);
-
-	--primary: oklch(46% 0.135 248);
-	--primary-foreground: oklch(98% 0.008 85);
-
+	/* shadcn semantic mappings. */
 	--background: var(--canvas);
 	--foreground: var(--ink);
 	--card: var(--paper);
@@ -530,7 +425,6 @@
 	--popover-foreground: var(--ink);
 	--secondary: var(--raised);
 	--secondary-foreground: var(--ink);
-	--muted: oklch(91.5% 0.02 84);
 	--muted-foreground: var(--ink-muted);
 	--accent: var(--raised);
 	--accent-foreground: var(--ink);

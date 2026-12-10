@@ -84,11 +84,14 @@ export const renderReadingDefinition = (({
 			</NoteProse>
 		);
 
+	const foldForUsageTip = Boolean(noteData.usageTip);
+
 	return (
 		<NoteSection
 			label=""
 			aria-label="Definition"
 			data-block-kind="definition"
+			visibility={foldForUsageTip ? "sheet" : "always"}
 		>
 			<div
 				key="ready"

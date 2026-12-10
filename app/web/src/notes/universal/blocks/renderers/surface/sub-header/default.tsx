@@ -70,9 +70,9 @@ export function SurfaceSubHeader({
 	const identity = active ? resolveSurfaceIdentity(note, active) : null;
 
 	return (
-		<div data-slot="surface-subheader" className="flex flex-col">
-			{active && identity ? (
-				<NoteMorphReveal visibility="sheet">
+		<NoteMorphReveal visibility="sheet">
+			<div data-slot="surface-subheader" className="flex flex-col">
+				{active && identity ? (
 					<div
 						data-slot="surface-identity"
 						className={`flex flex-wrap items-baseline gap-x-2 gap-y-1 font-sans text-sm leading-snug${hasConcepts ? " pb-3" : ""}`}
@@ -117,17 +117,17 @@ export function SurfaceSubHeader({
 							</>
 						) : null}
 					</div>
-				</NoteMorphReveal>
-			) : null}
+				) : null}
 
-			{hasConcepts ? (
-				<ConceptChipRow
-					concepts={activeConcepts}
-					follow={capabilities.follow}
-					cardCap={3}
-					dataSlot="surface-concept-chips"
-				/>
-			) : null}
-		</div>
+				{hasConcepts ? (
+					<ConceptChipRow
+						concepts={activeConcepts}
+						follow={capabilities.follow}
+						cardCap={3}
+						dataSlot="surface-concept-chips"
+					/>
+				) : null}
+			</div>
+		</NoteMorphReveal>
 	);
 }

@@ -10,7 +10,7 @@ type Constituent = NonNullable<BreakdownData["constituents"]>[number];
 type BreakdownTarget = NonNullable<Constituent["target"]>;
 
 const CHIP_CLASSES =
-	"inline-flex items-baseline rounded-md border border-hairline bg-raised/50 px-2.5 py-0.5 text-[0.9375em] font-medium transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.96] motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:border-link/40 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-link/10";
+	"inline-flex items-baseline rounded-[6px] border-0 bg-control-rest px-2 py-0.5 text-[0.9375em] font-[480] transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.96] active:bg-control-press motion-reduce:transition-none hover-fine:hover:bg-control-hover [[data-resting]_&]:bg-transparent [[data-resting]_&]:px-0 [[data-resting]_&]:py-0 [[data-resting]_&]:text-ink-muted [[data-resting]_&]:font-normal";
 
 /**
  * One linked piece. A stored part opens its Note; a pending one opens its
@@ -58,7 +58,7 @@ function Filler({
 		<span
 			className={
 				chip
-					? "inline-flex items-baseline rounded-md border border-hairline bg-raised/30 px-2 py-0.5 text-[0.9375em] text-ink-muted"
+					? "inline-flex items-baseline rounded-[6px] border-0 bg-control-rest/60 px-2 py-0.5 text-[0.9375em] text-ink-muted [[data-resting]_&]:bg-transparent [[data-resting]_&]:px-0 [[data-resting]_&]:py-0"
 					: "text-ink-muted"
 			}
 		>

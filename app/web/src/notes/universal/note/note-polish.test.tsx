@@ -409,3 +409,60 @@ test("Formations toggle uses verb-first copy with tabular-nums", () => {
 	expect(markup).toContain("tabular-nums");
 	expect(markup).not.toContain('aria-label="Formations"');
 });
+
+test("Editorial Index Reading Card folds Seen in, closed-class Definition, and Relations to sheet while surfacing encounter whisper", () => {
+	const base = readingFixture({
+		encounterSummary: { count: 3, scrollCount: 2, capped: false },
+		usageTip: {
+			tip: "Replaces 'an' + a thing.",
+			locale: "en",
+			seeGuideId: "de/correlates",
+			seeGuideTitle: "Clausal correlates",
+			seeGuideSubtitle: "es / da- + dass / zu",
+		},
+	});
+	const caps = {
+		presentation: "Card" as const,
+		knowledgeSettings: DEFAULT_KNOWLEDGE_SETTINGS,
+		sourceContexts: {
+			items: base.sourceContexts.page,
+			hasMore: false,
+			isLoading: false,
+			error: null,
+			loadMore: null,
+		},
+		personalAnnotation: { isSaving: false, error: null, save: null },
+		follow: () => {},
+	};
+
+	const closedMarkup = renderToStaticMarkup(
+		renderNote({ noteData: base, capabilities: caps }),
+	);
+	expect(closedMarkup).toContain('data-slot="reading-encounter-whisper"');
+	expect(closedMarkup).toContain(">3×</span>");
+	expect(closedMarkup).toMatch(
+		/<section[^>]*data-visibility="sheet"[^>]*data-block-kind="source-contexts"/,
+	);
+	expect(closedMarkup).toMatch(
+		/<section[^>]*data-visibility="sheet"[^>]*data-block-kind="definition"/,
+	);
+	expect(closedMarkup).toContain('data-slot="guide-usage-strip"');
+	expect(closedMarkup).toContain('data-deck-interactive="true"');
+
+	// Open-class Reading without usageTip keeps Definition visible on Card while still folding Seen in.
+	const openMarkup = renderToStaticMarkup(
+		renderNote({
+			noteData: readingFixture({ usageTip: undefined }),
+			capabilities: caps,
+		}),
+	);
+	expect(openMarkup).toMatch(
+		/<section[^>]*data-visibility="sheet"[^>]*data-block-kind="source-contexts"/,
+	);
+	expect(openMarkup).not.toMatch(
+		/<section[^>]*data-visibility="sheet"[^>]*data-block-kind="definition"/,
+	);
+	expect(openMarkup).toMatch(
+		/<section[^>]*data-card-band="utility"[^>]*data-block-kind="breakdown"/,
+	);
+});

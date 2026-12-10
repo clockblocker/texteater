@@ -63,11 +63,11 @@ export type MorphRange = {
  * ceiling of `clamp(1.125rem, 4.5cqi, 2.5rem)`).
  */
 export const NOTE_MORPH_TOKENS = {
-	framePaddingInlineRem: { card: 0.875, sheet: 2.5 },
-	framePaddingTopRem: { card: 0.875, sheet: 3.5 },
-	framePaddingBottomRem: { card: 0.875, sheet: 3.5 },
+	framePaddingInlineRem: { card: 1.125, sheet: 2.5 },
+	framePaddingTopRem: { card: 1, sheet: 3.5 },
+	framePaddingBottomRem: { card: 1, sheet: 3.5 },
 	sectionFirstTopRem: { card: 0, sheet: 1.25 },
-	sectionGapRem: { card: 0.875, sheet: 1.625 },
+	sectionGapRem: { card: 0.75, sheet: 1.625 },
 	tagsMarginTopRem: { card: 0.75, sheet: 2.5 },
 	bodyFontRem: { card: 0.875, sheet: 1 },
 	asideFontRem: { card: 0.75, sheet: 0.875 },
@@ -76,7 +76,7 @@ export const NOTE_MORPH_TOKENS = {
 	listGapTightRem: { card: 0.25, sheet: 0.375 },
 	listGapRem: { card: 0.375, sheet: 0.5 },
 	listGapLooseRem: { card: 0.5, sheet: 0.75 },
-	translationLabelColumnRem: { card: 1.5, sheet: 1.75 },
+	translationLabelColumnRem: { card: 1.25, sheet: 1.75 },
 	translationRowGapRem: { card: 0.25, sheet: 0.375 },
 } as const satisfies Record<string, MorphRange>;
 

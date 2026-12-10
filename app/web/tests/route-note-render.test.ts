@@ -425,6 +425,22 @@ test("Surface Note Direction B renders clean 2-beat sub-header, drops 'Also met'
 	);
 	expect(multiMarkup).toContain(">Form of</h2>");
 	expect(multiMarkup).toContain(">Seen in</h2>");
+
+	// Surface Card renders Editorial Index 2-beat layout: route + mono ending above 1 hairline, live deck-interactive chips below
+	const cardMarkup = renderToStaticMarkup(
+		renderNote({
+			noteData: enriched,
+			capabilities: {
+				presentation: "Card",
+				activeAnalysisKey: "surface-adj" as Id<"surfaces">,
+				follow: () => {},
+			},
+		}),
+	);
+	expect(cardMarkup).toContain('data-slot="surface-card-ending"');
+	expect(cardMarkup).toContain(">-en</span>");
+	expect(cardMarkup).toContain('data-slot="surface-card-concept-chips"');
+	expect(cardMarkup).toContain('data-deck-interactive="true"');
 });
 
 test("Attestation Notes weave concepts into AttestationSubHeader and Fusion block without duplicating or showing raw UD soup", () => {

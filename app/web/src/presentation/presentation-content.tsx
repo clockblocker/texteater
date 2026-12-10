@@ -10,6 +10,7 @@ import {
 	type ReactElement,
 	type ReactNode,
 	type RefObject,
+	useEffect,
 	useRef,
 } from "react";
 import {
@@ -128,6 +129,49 @@ function resolveHeadingHeightRem(
 		: headingRowRem(form, folded);
 }
 
+/**
+ * Hides a Card's bottom clip fade whenever all content fits without scrolling
+ * (or scrolled to the foot) so short Editorial Index Cards never wash out
+ * their bottom utility strip.
+ */
+function useCardOverflowFade(
+	root: RefObject<HTMLDivElement | null>,
+	layout: ReturnType<typeof formLayout>,
+): void {
+	const active = !layout.sheet && !layout.headingAtFoot;
+	useEffect(() => {
+		if (!active) return;
+		const container = root.current;
+		if (!container) return;
+		const scroller =
+			container.querySelector<HTMLElement>("[data-scroller]");
+		const fadeEl = container.querySelector<HTMLElement>(
+			"[data-card-clip-fade]",
+		);
+		if (!scroller || !fadeEl) return;
+		const sync = () => {
+			const remaining =
+				scroller.scrollHeight -
+				scroller.clientHeight -
+				scroller.scrollTop;
+			fadeEl.dataset.clipOverflow = remaining > 4 ? "true" : "false";
+		};
+		sync();
+		scroller.addEventListener("scroll", sync, { passive: true });
+		const resizeObserver =
+			typeof ResizeObserver === "function"
+				? new ResizeObserver(sync)
+				: null;
+		resizeObserver?.observe(scroller);
+		const inner = scroller.firstElementChild;
+		if (inner) resizeObserver?.observe(inner);
+		return () => {
+			scroller.removeEventListener("scroll", sync);
+			resizeObserver?.disconnect();
+		};
+	}, [active, root]);
+}
+
 function resolveChromeControls(
 	chrome: {
 		readonly back: HeadingControl | null;
@@ -229,6 +273,7 @@ export function PresentationContent({
 		morph !== undefined
 			? progress < 0.99 && !layout.headingAtFoot
 			: layout.fades;
+	useCardOverflowFade(root, layout);
 	const isMorphing =
 		Boolean(draw.morphing) ||
 		(morph !== undefined && progress > 0 && progress < 1);
@@ -306,12 +351,13 @@ export function PresentationContent({
 										>
 											{body}
 										</RestingControls>
-										{/* the Card's clip fades its content out; the Sheet lifts the fade declaratively via --note-morph */}
+										{/* the Card's clip fades its content out only while scrollable content remains below; the Sheet lifts the fade declaratively via --note-morph */}
 										{draw.fade(
 											{
 												"aria-hidden": "true",
+												"data-card-clip-fade": "",
 												className:
-													"pointer-events-none sticky bottom-0 -mt-8 h-8 bg-linear-to-t/oklab from-[var(--note-bg,var(--paper))] to-transparent",
+													"pointer-events-none sticky bottom-0 -mt-6 h-6 bg-linear-to-t/oklab from-[var(--note-bg,var(--paper))] to-transparent transition-opacity duration-150 data-[clip-overflow=false]:!opacity-0",
 												style: {
 													opacity:
 														layout.headingAtFoot

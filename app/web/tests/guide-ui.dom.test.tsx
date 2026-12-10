@@ -222,6 +222,64 @@ describe("Guide Block & Guide Sheet DOM rendering (#1418)", () => {
 		]);
 	});
 
+	test("Closed-class UsageTip Card renders prose + live Whisper-Chrome utility strip with localized labels", () => {
+		const followed: unknown[] = [];
+		const element = renderDefaultReadingGuide({
+			noteData: {
+				guides: [],
+				usageTip: {
+					tip: "Replaces 'an' + a thing ('on/for it'), or points forward to a following 'dass' / 'zu' clause.",
+					locale: "en",
+					seeGuideId: "de/correlates",
+					seeGuideTitle: "Clausal correlates",
+					seeGuideSubtitle: "es / da- + dass / zu",
+				},
+			} as never,
+			RouteKey: {
+				language: "de",
+				family: "Lexeme",
+				kind: "ADV",
+				noteKind: "Reading",
+			},
+			PresentationCapabilities: {
+				presentation: "Card",
+				knowledgeSettings: DEFAULT_KNOWLEDGE_SETTINGS,
+				sourceContexts: {
+					items: [],
+					hasMore: false,
+					isLoading: false,
+					error: null,
+					loadMore: null,
+				},
+				personalAnnotation: {
+					isSaving: false,
+					error: null,
+					save: null,
+				},
+				guides: { hasDeckTail: false },
+				follow: (target) => followed.push(target),
+			},
+			Citation: (() => ({})) as never,
+		});
+
+		if (!element) throw new Error("Expected UsageTip element");
+		const view = render(element);
+		const section = view.container.querySelector(
+			'[data-block-kind="guide"][data-guide-kind="usage-tip"]',
+		);
+		expect(section).not.toBeNull();
+		const strip = view.container.querySelector(
+			'[data-slot="guide-usage-strip"]',
+		);
+		expect(strip).not.toBeNull();
+		expect(strip?.getAttribute("data-deck-interactive")).toBe("true");
+		expect(strip?.className).not.toContain("underline");
+		expect(view.getByText("Clausal correlates")).toBeTruthy();
+		expect(view.getByText("es / da- + dass / zu")).toBeTruthy();
+		if (strip) fireEvent.click(strip);
+		expect(followed).toEqual([{ kind: "Guide", guideId: "de/correlates" }]);
+	});
+
 	test("GuideExampleView is script-safe across German sub-word, Japanese ruby, and Hebrew RTL spans", () => {
 		// 1. German sub-word highlight + ungrammatical contrast
 		const deView = render(

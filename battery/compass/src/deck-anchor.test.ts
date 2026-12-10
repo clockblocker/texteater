@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
 	ANCHOR_GAP_PX,
+	idealPilePx,
 	minComfortablePilePx,
 	solveDeckAnchor,
 	tailScaleForDepth,
@@ -169,6 +170,28 @@ describe("solveDeckAnchor", () => {
 		expect(tailScaleForDepth(3, 1)).toBe(0.925);
 		expect(tailScaleForDepth(5, 1)).toBe(0.925);
 		expect(tailScaleForDepth(0, 1.05)).toBe(1.05);
+	});
+
+	test("single-Card Deck caps at Editorial Index ideal height rather than stretching to 30rem", () => {
+		const resolved = solveDeckAnchor({
+			paneWidth: 1440,
+			paneHeight: 900,
+			rem: 16,
+			openScale: 1,
+			count: 1,
+			safeTop: 44,
+			safeBottom: 884,
+			column: { start: 336, end: 944 },
+			anchorInlineCenter: 640,
+			segment: { top: 120, bottom: 146 },
+			unit: { top: 120, bottom: 146 },
+			sentence: { top: 120, bottom: 146 },
+			lineHeight: 27,
+			scrollTop: 0,
+			maxScrollTop: 2000,
+		});
+		expect(resolved.pileHeightPx).toBe(idealPilePx(1, 16));
+		expect(resolved.pileHeightPx).toBe(256);
 	});
 });
 

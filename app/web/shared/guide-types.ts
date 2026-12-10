@@ -345,6 +345,8 @@ export type ProjectedUsageTip = {
 	readonly tip: string;
 	readonly locale: Dumrel.TranslationLanguage;
 	readonly seeGuideId?: string;
+	readonly seeGuideTitle?: string;
+	readonly seeGuideSubtitle?: string;
 };
 
 /** One clickable Grammar Reference Chip projected on a Note (ADR 0060). */

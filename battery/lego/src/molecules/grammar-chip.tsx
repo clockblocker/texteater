@@ -12,6 +12,7 @@ type GrammarChipProps = {
 	readonly size?: "sm" | "md";
 	readonly title?: string;
 	readonly className?: string;
+	readonly interactiveOnDeck?: boolean;
 	readonly onClick?: () => void;
 };
 
@@ -37,6 +38,7 @@ export function GrammarChip({
 	size = "sm",
 	title,
 	className,
+	interactiveOnDeck = false,
 	onClick,
 }: GrammarChipProps) {
 	const resolvedKind = kind ?? (active !== undefined ? "toggle" : "link");
@@ -112,9 +114,24 @@ export function GrammarChip({
 			type="button"
 			data-slot="grammar-chip"
 			data-chip-kind={resolvedKind}
+			data-deck-interactive={interactiveOnDeck ? "true" : undefined}
 			data-active={isToggle && isActive ? true : undefined}
 			title={title}
-			onClick={onClick}
+			onPointerDown={
+				interactiveOnDeck
+					? (event) => {
+							event.stopPropagation();
+						}
+					: undefined
+			}
+			onClick={
+				interactiveOnDeck
+					? (event) => {
+							event.stopPropagation();
+							onClick();
+						}
+					: onClick
+			}
 			aria-pressed={isToggle ? isActive : undefined}
 			className={buttonClassName}
 		>

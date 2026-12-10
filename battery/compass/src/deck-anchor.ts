@@ -88,6 +88,8 @@ export type ResolvedDeckAnchor = {
 
 /** Comfortable front Card height (48px Heading + ~152px scrollable body). */
 const MIN_FRONT_CARD_REM = 12.5;
+/** Editorial Index ideal front Card height (48px Heading + ~208px body). */
+const IDEAL_FRONT_CARD_REM = 16;
 /** Vertical breathing gap between the clicked sentence/unit and the Deck's nearest edge. */
 export const ANCHOR_GAP_PX = 14;
 /** Minimum Pane-edge horizontal inset for unscaled Card coordinates. */
@@ -116,6 +118,12 @@ export function tailScaleForDepth(depth: number, openScale: number): number {
 	if (depth <= 0) return openScale;
 	const index = Math.min(Math.floor(depth), TAIL_SCALE_BY_DEPTH.length - 1);
 	return TAIL_SCALE_BY_DEPTH[index] ?? 0.925;
+}
+
+/** Ideal Editorial Index Deck pile height in px for `count` Cards. */
+export function idealPilePx(count: number, rem: number): number {
+	const tails = Math.max(0, count - 1) * HEADER_REM;
+	return Math.min(PILE_HEIGHT_REM, tails + IDEAL_FRONT_CARD_REM) * rem;
 }
 
 /** Minimum comfortable Deck pile height in px for `count` Cards. */
@@ -250,7 +258,6 @@ function placeOnSide(
 	band: VerticalBand,
 	side: DeckSide,
 	available: number,
-	idealPile: number,
 	safeTop: number,
 	safeBottom: number,
 	metrics: PileScaleMetrics,
@@ -262,6 +269,7 @@ function placeOnSide(
 		metrics.rem,
 		metrics.openScale,
 	);
+	const idealPile = idealPilePx(reservedCount, metrics.rem);
 	const maxUnscaled = unscaledPileForVisualBudget(
 		available,
 		reservedCount,
@@ -337,7 +345,6 @@ function tryZeroScrollPlacement(
 	band: VerticalBand,
 	preferMinVisual: number,
 	minComfortVisual: number,
-	idealPile: number,
 	safeTop: number,
 	safeBottom: number,
 	metrics: PileScaleMetrics,
@@ -346,57 +353,25 @@ function tryZeroScrollPlacement(
 	if (below >= preferMinVisual) {
 		return {
 			side: "below",
-			...placeOnSide(
-				band,
-				"below",
-				below,
-				idealPile,
-				safeTop,
-				safeBottom,
-				metrics,
-			),
+			...placeOnSide(band, "below", below, safeTop, safeBottom, metrics),
 		};
 	}
 	if (above >= preferMinVisual) {
 		return {
 			side: "above",
-			...placeOnSide(
-				band,
-				"above",
-				above,
-				idealPile,
-				safeTop,
-				safeBottom,
-				metrics,
-			),
+			...placeOnSide(band, "above", above, safeTop, safeBottom, metrics),
 		};
 	}
 	if (below >= minComfortVisual) {
 		return {
 			side: "below",
-			...placeOnSide(
-				band,
-				"below",
-				below,
-				idealPile,
-				safeTop,
-				safeBottom,
-				metrics,
-			),
+			...placeOnSide(band, "below", below, safeTop, safeBottom, metrics),
 		};
 	}
 	if (above >= minComfortVisual) {
 		return {
 			side: "above",
-			...placeOnSide(
-				band,
-				"above",
-				above,
-				idealPile,
-				safeTop,
-				safeBottom,
-				metrics,
-			),
+			...placeOnSide(band, "above", above, safeTop, safeBottom, metrics),
 		};
 	}
 	return null;
@@ -423,7 +398,6 @@ export function solveDeckAnchor(input: DeckAnchorInput): ResolvedDeckAnchor {
 		rem: input.rem,
 		openScale: input.openScale,
 	};
-	const idealPile = PILE_HEIGHT_REM * input.rem;
 	const minComfortVisual = visualPileHeightPx(
 		minComfortablePilePx(count, input.rem),
 		count,
@@ -448,7 +422,6 @@ export function solveDeckAnchor(input: DeckAnchorInput): ResolvedDeckAnchor {
 		input.sentence,
 		preferMinVisual,
 		minComfortVisual,
-		idealPile,
 		safeTop,
 		safeBottom,
 		metrics,
@@ -481,7 +454,6 @@ export function solveDeckAnchor(input: DeckAnchorInput): ResolvedDeckAnchor {
 			activeBand,
 			preferMinVisual,
 			minComfortVisual,
-			idealPile,
 			safeTop,
 			safeBottom,
 			metrics,
@@ -591,7 +563,6 @@ export function solveDeckAnchor(input: DeckAnchorInput): ResolvedDeckAnchor {
 					shiftedBand,
 					chosenSide,
 					effectiveSpace,
-					idealPile,
 					safeTop,
 					safeBottom,
 					metrics,
@@ -615,7 +586,6 @@ export function solveDeckAnchor(input: DeckAnchorInput): ResolvedDeckAnchor {
 			anchorBand,
 			side,
 			visualBudget,
-			idealPile,
 			safeTop,
 			safeBottom,
 			metrics,

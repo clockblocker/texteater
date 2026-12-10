@@ -30,6 +30,7 @@ export function AttestationSubHeader({
 				concepts={concepts}
 				follow={capabilities.follow}
 				cardCap={3}
+				interactiveOnDeck
 				dataSlot="attestation-concept-chips"
 			/>
 		</div>

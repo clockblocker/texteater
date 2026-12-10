@@ -48,6 +48,8 @@ export const projectedUsageTipValidator = v.object({
 	tip: v.string(),
 	locale: explanationLanguageValidator,
 	seeGuideId: v.optional(v.string()),
+	seeGuideTitle: v.optional(v.string()),
+	seeGuideSubtitle: v.optional(v.string()),
 });
 
 export async function loadVisitorExplanationLanguage(
@@ -141,9 +143,37 @@ export async function loadProjectedGuides(
 	});
 }
 
+function deriveSeeGuideLabels(copy: {
+	readonly title: string;
+	readonly chipLabel?: string;
+}): {
+	readonly seeGuideTitle: string;
+	readonly seeGuideSubtitle?: string;
+} {
+	const parenMatch = copy.title.match(/^(.*?)\s*\(([^)]+)\)\s*$/u);
+	if (copy.chipLabel) {
+		const subtitle =
+			parenMatch?.[2] && !copy.chipLabel.includes("(")
+				? parenMatch[2].trim()
+				: undefined;
+		return {
+			seeGuideTitle: copy.chipLabel,
+			...(subtitle ? { seeGuideSubtitle: subtitle } : {}),
+		};
+	}
+	if (parenMatch?.[1] && parenMatch[2]) {
+		return {
+			seeGuideTitle: parenMatch[1].trim(),
+			seeGuideSubtitle: parenMatch[2].trim(),
+		};
+	}
+	return { seeGuideTitle: copy.title };
+}
+
 /**
- * Projects Layer-2a closed-class `usageTip` + optional `seeGuideId` for a
- * reviewed `AuthoredMember` Reading in the learner's Explanation Language.
+ * Projects Layer-2a closed-class `usageTip` + optional `seeGuideId` (and
+ * localized Guide label/subtitle for Editorial Index Card utility strips) for
+ * a reviewed `AuthoredMember` Reading in the learner's Explanation Language.
  */
 export async function loadReadingUsageTip(
 	ctx: QueryCtx,
@@ -156,9 +186,18 @@ export async function loadReadingUsageTip(
 	const localized = authored.usageTip[explanationLanguage];
 	const tip = localized ?? authored.usageTip.en;
 	if (!tip) return undefined;
+	const linkedGuide = authored.seeGuideId
+		? await catalog.guideById(authored.seeGuideId)
+		: null;
+	const seeGuideLabels = linkedGuide
+		? deriveSeeGuideLabels(
+				resolveGuideCopy(linkedGuide, explanationLanguage).copy,
+			)
+		: undefined;
 	return {
 		tip,
 		locale: localized ? explanationLanguage : "en",
 		...(authored.seeGuideId ? { seeGuideId: authored.seeGuideId } : {}),
+		...(seeGuideLabels ?? {}),
 	};
 }

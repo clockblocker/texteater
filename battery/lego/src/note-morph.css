@@ -24,14 +24,14 @@
 
 	[data-slot="note-frame"] {
 		padding-inline: calc(
-			0.875rem +
-			(clamp(1.125rem, 4.5cqi, 2.5rem) - 0.875rem) *
+			1.125rem +
+			(clamp(1.125rem, 4.5cqi, 2.5rem) - 1.125rem) *
 			var(--note-morph)
 		);
-		padding-top: calc(0.875rem + 2.625rem * var(--note-morph));
+		padding-top: calc(1rem + 2.5rem * var(--note-morph));
 		padding-bottom: calc(
-			0.875rem +
-			2.625rem *
+			1rem +
+			2.5rem *
 			var(--note-morph) +
 			env(safe-area-inset-bottom, 0px) *
 			var(--note-morph)
@@ -64,35 +64,72 @@
 		color: var(--ink-faint);
 	}
 
-	/* First section sits tight under the Card heading (0) and opens to 1.25rem in Sheet. */
+	/* First visible section sits flush under the Card heading (0) and opens to
+	   1.25rem in Sheet. Inter-section rhythm only kicks in after a visible
+	   sibling so folded `visibility="sheet"` sections (e.g. Reading Seen in)
+	   never leave phantom padding above the opening Card beat. */
 	[data-slot="note-section"] {
 		padding-top: calc(1.25rem * var(--note-morph));
 	}
 
-	/* Inter-section rhythm: 0.875rem in Card for clear proximity, expanding to 1.625rem in Sheet. */
 	[data-slot="note-section"] + [data-slot="note-section"] {
-		padding-top: calc(0.875rem + 0.75rem * var(--note-morph));
+		padding-top: calc(1.625rem * var(--note-morph));
 	}
 
-	/* Translations + Definition read as one unified meaning beat when adjacent. */
+	[data-slot="note-section"]:not([data-visibility="sheet"])
+		~ [data-slot="note-section"]:not([data-visibility="sheet"]) {
+		padding-top: calc(0.75rem + 0.875rem * var(--note-morph));
+	}
+
+	/* Translations + Definition (or closed-class Usage Tip) read as one unified
+	   upper Meaning beat on Card, expanding smoothly in Sheet. */
 	[data-note-kind="Reading"]
 		[data-block-kind="translations"]
-		+ [data-block-kind="definition"] {
-		padding-top: calc(0.375rem + 0.375rem * var(--note-morph));
+		~ [data-block-kind="definition"]:not([data-visibility="sheet"]) {
+		padding-top: calc(0.4375rem + 0.3125rem * var(--note-morph));
+	}
+
+	[data-note-kind="Reading"]
+		[data-block-kind="translations"]
+		~ [data-block-kind="guide"][data-guide-kind="usage-tip"] {
+		padding-top: calc(0.6875rem + 0.9375rem * var(--note-morph));
+	}
+
+	/* Open-class Definitions clamp calmly to 2 lines in Card form and unfold
+	   to full clickable prose in Sheet. */
+	[data-note-surface="card"]
+		[data-block-kind="definition"]
+		[data-slot="note-prose"] {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		overflow: hidden;
+		color: var(--ink-muted);
 	}
 
 	[data-slot="note-section-divider"] {
 		display: none;
 	}
 
-	/* In Card form (`reveal` default and `hairline`), whisper hairlines give
-	   label-less sibling blocks crisp separation and dissolve smoothly as
-	   uppercase section labels glide open in Sheet. */
-	:is([data-section-chrome="reveal"], [data-section-chrome="hairline"])
-		[data-slot="note-section"]
-		+ [data-slot="note-section"]:not(
+	/* Editorial Index (`reveal` default): in Card form, at most ONE whisper
+	   hairline separates the upper Meaning/Identity beat from the first visible
+	   lower Grammar/Utility beat, dissolving smoothly as section labels open
+	   in Sheet. Under explicit `hairline` chrome, sibling Card sections keep
+	   subtle hairlines. */
+	[data-section-chrome="hairline"]
+		[data-slot="note-section"]:not([data-visibility="sheet"])
+		~ [data-slot="note-section"]:not(
 			[data-visibility="sheet"],
 			[data-block-kind="personal-annotation"]
+		)
+		> [data-slot="note-section-divider"],
+	[data-section-chrome="reveal"]
+		[data-slot="note-section"]:not(
+			[data-visibility="sheet"],
+			[data-card-band="utility"]
+		)
+		~ [data-slot="note-section"][data-card-band="utility"]:not(
+			[data-visibility="sheet"]
 		)
 		> [data-slot="note-section-divider"] {
 		display: block;
@@ -131,40 +168,27 @@
 		opacity: clamp(0, (var(--note-morph) - 0.35) / 0.65, 1);
 	}
 
-	/* Under `reveal` and `hairline`, Reading's Meaning-zone hairlines stay
-	   present in both Card and Sheet so their spacing interpolates continuously
-	   without blinking mid-morph. */
-	:is([data-section-chrome="reveal"], [data-section-chrome="hairline"])
-		[data-note-kind="Reading"]
-		[data-slot="note-section"]:not([data-block-kind="translations"])
-		+ [data-slot="note-section"]:is(
-			[data-block-kind="translations"],
-			[data-block-kind="definition"]
-		)
-		> [data-slot="note-section-divider"],
-	:is([data-section-chrome="reveal"], [data-section-chrome="hairline"])
-		[data-note-kind="Reading"]
-		[data-slot="note-section"]:is(
-			[data-block-kind="translations"],
-			[data-block-kind="definition"]
-		)
-		+ [data-slot="note-section"]:not(
-			[data-visibility="sheet"],
-			[data-block-kind="definition"],
-			[data-block-kind="personal-annotation"]
-		)
-		> [data-slot="note-section-divider"] {
-		display: block;
-		height: 1px;
-		margin-bottom: calc(0.625rem + 0.625rem * var(--note-morph));
-		background-color: var(--hairline);
-		opacity: 1;
-	}
-
+	/* Never insert a divider between Translations and Definition. */
 	:is([data-section-chrome="reveal"], [data-section-chrome="hairline"])
 		[data-note-kind="Reading"]
 		[data-slot="note-section"][data-block-kind="translations"]
 		+ [data-slot="note-section"][data-block-kind="definition"]
+		> [data-slot="note-section-divider"] {
+		display: none;
+	}
+
+	/* Cap Editorial Index Cards strictly at ONE hairline even if two utility
+	   bands (or an inline utility footer such as UsageTip / Surface chips)
+	   appear on the same Card. Placed last so specificities strictly ascend. */
+	[data-note-surface="card"][data-section-chrome="reveal"]
+		[data-slot="note-section"]:is(
+			[data-card-band="utility"],
+			:has([data-slot="guide-usage-strip"]),
+			:has([data-slot="surface-card-concept-chips"])
+		):not([data-visibility="sheet"])
+		~ [data-slot="note-section"][data-card-band="utility"]:not(
+			[data-visibility="sheet"]
+		)
 		> [data-slot="note-section-divider"] {
 		display: none;
 	}
@@ -428,10 +452,15 @@
 	   beneath. `text-wrap` lives in `@layer components` so Card truncation wins. */
 	[data-slot="note-translation-list"] {
 		grid-template-columns:
-			minmax(calc(1.5rem + 0.25rem * var(--note-morph)), auto)
+			minmax(calc(1.25rem + 0.5rem * var(--note-morph)), auto)
 			minmax(0, 1fr);
-		column-gap: 0.625rem;
+		column-gap: calc(0.5625rem + 0.0625rem * var(--note-morph));
 		row-gap: calc(0.25rem + 0.125rem * var(--note-morph));
+	}
+
+	[data-note-surface="card"] [data-slot="note-translation-list"] dt {
+		font-size: 0.625rem;
+		color: var(--ink-faint);
 	}
 
 	[data-slot="note-translation-list"] dd {
@@ -520,123 +549,18 @@
 			[data-resting-controls="true"],
 			[data-note-resting="true"]
 		)
+		[data-slot="grammar-chip"]:not([data-deck-interactive="true"]) {
+		padding-inline: 0;
+		min-height: 0;
+	}
+
+	:is(
+			[data-resting],
+			[data-resting-controls="true"],
+			[data-note-resting="true"]
+		)
 		[data-slot="grammar-chip"]:not([data-deck-interactive="true"])
 		[data-slot="grammar-chip-chevron"] {
-		opacity: 0;
-	}
-
-	/* NoteTitle defaults live in `@layer components` so `[data-title-bar]`
-	   overrides always win deterministically without `@layer utilities` fights. */
-	[data-slot="note-title"] {
-		text-wrap: balance;
-		hyphens: auto;
-	}
-
-	[data-slot="note-title-row"] {
-		flex-wrap: wrap;
-	}
-
-	[data-slot="note-title-link"] {
-		padding: 0;
-		text-wrap: balance;
-	}
-
-	@media (hover: hover) and (pointer: fine) {
-		[data-slot="note-title-link"]:hover {
-			text-decoration-line: underline;
-		}
-	}
-
-	[data-slot="note-title-link"]:focus-visible {
-		outline: 2px solid transparent;
-		text-decoration-line: underline;
-		box-shadow: 0 0 0 2px color-mix(in oklch, var(--link) 55%, transparent);
-	}
-
-	/* Presentation heading bar: owned by lego so presentation surfaces never
-	   override NoteTitle via deep descendant selectors. Single-line in Cards,
-	   Card Tails, folded Cover bars, and mid-morph; settled unfolded Covers
-	   let long compounds (e.g. German nouns) wrap cleanly up to 2 lines. */
-	[data-title-bar] [data-slot="note-title-row"] {
-		flex-wrap: nowrap;
-		line-height: var(--note-title-leading, 1.25);
-		font-size: var(--note-title-size, 1.125rem);
-	}
-
-	[data-title-bar] [data-slot="note-title"] {
-		display: flex;
-		align-items: center;
-		max-width: 100%;
-		min-width: 0;
-		font-size: inherit;
-		line-height: inherit;
-		font-weight: var(--note-title-weight, 580);
-		letter-spacing: var(--note-title-tracking, -0.02em);
-		text-wrap: nowrap;
-	}
-
-	[data-title-bar] [data-slot="note-title"] > * {
-		flex-shrink: 0;
-	}
-
-	[data-title-bar] [data-slot="note-title"] > *:last-child {
-		min-width: 0;
-		flex-shrink: 1;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		text-wrap: nowrap;
-	}
-
-	[data-title-bar] [data-slot="note-title-link"] {
-		padding-inline: 0.25rem;
-		text-wrap: nowrap;
-	}
-
-	[data-title-bar] [data-slot="note-title-link"]:first-child {
-		margin-inline-start: -0.25rem;
-	}
-
-	[data-title-bar] [data-slot="note-title-link"]:focus-visible {
-		outline: 2px solid transparent;
-		box-shadow: inset 0 0 0 2px
-			color-mix(in oklch, var(--link) 60%, transparent);
-	}
-
-	@media (prefers-reduced-motion: no-preference) {
-		[data-title-bar][data-title-fold-transition]
-			[data-slot="note-title-row"] {
-			transform-origin: left center;
-			transition:
-				transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
-				opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
-		}
-		:is([dir="rtl"], :dir(rtl))
-			[data-title-bar][data-title-fold-transition]
-			[data-slot="note-title-row"] {
-			transform-origin: right center;
-		}
-	}
-
-	/* Placed after `[data-title-fold-transition]` so specificities strictly ascend. */
-	[data-note-surface="sheet"]:not([data-morphing])
-		[data-heading]:not([data-folded="true"])
-		[data-title-bar]
-		[data-slot="note-title"] {
-		text-wrap: balance;
-	}
-
-	[data-note-surface="sheet"]:not([data-morphing])
-		[data-heading]:not([data-folded="true"])
-		[data-title-bar]
-		[data-slot="note-title"]
-		> *:last-child {
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		white-space: normal;
-		text-wrap: balance;
-		overflow-wrap: anywhere;
-		hyphens: auto;
+		display: none;
 	}
 }

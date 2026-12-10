@@ -59,7 +59,10 @@ export function CaptionedHeading({
 				{tokens ? (
 					<span
 						data-heading-caption=""
-						className="min-w-0 flex-[1_1_0] truncate text-sm text-ink-muted"
+						className={cn(
+							"min-w-0 flex-[1_1_0] truncate text-ink-muted",
+							isCard ? "text-xs" : "text-sm",
+						)}
 					>
 						<span
 							aria-hidden="true"
@@ -104,10 +107,8 @@ function CaptionTokenElement({ token }: { readonly token: CaptionToken }) {
 					data-caption-emoji=""
 					aria-current={token.current || undefined}
 					className={cn(
-						"inline-block rounded-sm px-0.5",
-						token.current
-							? "bg-ink/10 ring-1 ring-ink/30"
-							: "opacity-60 grayscale",
+						"inline-block",
+						token.current ? "opacity-100" : "opacity-40",
 					)}
 				>
 					{token.text}

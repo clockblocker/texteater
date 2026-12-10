@@ -26,6 +26,7 @@ const STYLES_CSS = [
 	readFileSync(resolve(import.meta.dir, "../src/styles.css"), "utf8"),
 	readFileSync(resolve(import.meta.dir, "../src/themes.css"), "utf8"),
 	readFileSync(resolve(import.meta.dir, "../src/note-morph.css"), "utf8"),
+	readFileSync(resolve(import.meta.dir, "../src/note-title.css"), "utf8"),
 ].join("\n");
 
 /** Converts an OKLCH color (`L` in 0..1, `C` >= 0, `H` in degrees) to sRGB relative luminance. */
@@ -132,16 +133,16 @@ describe("declarative Note morph contract", () => {
 			translationRowGapRem,
 		} = NOTE_MORPH_TOKENS;
 		expect(sectionFirstTopRem).toEqual({ card: 0, sheet: 1.25 });
-		expect(sectionGapRem).toEqual({ card: 0.875, sheet: 1.625 });
-		expect(interpolateMorph(sectionGapRem, 0)).toBe(0.875);
-		expect(interpolateMorph(sectionGapRem, 0.5)).toBe(1.25);
+		expect(sectionGapRem).toEqual({ card: 0.75, sheet: 1.625 });
+		expect(interpolateMorph(sectionGapRem, 0)).toBe(0.75);
+		expect(interpolateMorph(sectionGapRem, 0.5)).toBe(1.1875);
 		expect(interpolateMorph(sectionGapRem, 1)).toBe(1.625);
 
 		expect(ipaFontRem).toEqual({ card: 0.8125, sheet: 0.9375 });
 		expect(translationRowGapRem).toEqual({ card: 0.25, sheet: 0.375 });
-		expect(interpolateMorph(framePaddingInlineRem, 0)).toBe(0.875);
+		expect(interpolateMorph(framePaddingInlineRem, 0)).toBe(1.125);
 		expect(interpolateMorph(framePaddingInlineRem, 1)).toBe(2.5);
-		expect(interpolateMorph(framePaddingBottomRem, 0)).toBe(0.875);
+		expect(interpolateMorph(framePaddingBottomRem, 0)).toBe(1);
 		expect(interpolateMorph(framePaddingBottomRem, 1)).toBe(3.5);
 	});
 

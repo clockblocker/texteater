@@ -79,6 +79,8 @@ function DutchReadingValencyBlock({
 	return (
 		<NoteSection
 			label="Valency"
+			data-block-kind="valency"
+			cardBand="utility"
 			className={arrived ? "note-arrival" : undefined}
 		>
 			<NoteList

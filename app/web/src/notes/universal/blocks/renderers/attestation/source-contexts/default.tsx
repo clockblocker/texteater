@@ -1,4 +1,4 @@
-import { NoteSection } from "lego";
+import { NoteMorphReveal, NoteSection } from "lego";
 
 import type { GrammaticalDefaultRenderer } from "../../../renderer";
 import {
@@ -25,20 +25,37 @@ export const renderDefaultAttestationSource = (({
 		: null;
 
 	return (
-		<NoteSection label="Source">
-			<SourceQuote
-				segments={source.segments}
-				memberSegmentIndices={source.memberSegmentIndices}
-				language={noteData.presented.surface.language}
-				origin={citedOrigin(source.origin, Citation)}
-				follow={() => PresentationCapabilities.follow(source.target)}
-			/>
+		<>
 			{explainPronoun && explainTarget ? (
-				<PronounExplainTrigger
-					target={explainTarget}
-					onExplain={explainPronoun}
-				/>
+				<NoteMorphReveal visibility="card">
+					<PronounExplainTrigger
+						target={explainTarget}
+						onExplain={explainPronoun}
+						indented={false}
+					/>
+				</NoteMorphReveal>
 			) : null}
-		</NoteSection>
+			<NoteSection
+				label="Source"
+				data-block-kind="source-contexts"
+				visibility="sheet"
+			>
+				<SourceQuote
+					segments={source.segments}
+					memberSegmentIndices={source.memberSegmentIndices}
+					language={noteData.presented.surface.language}
+					origin={citedOrigin(source.origin, Citation)}
+					follow={() =>
+						PresentationCapabilities.follow(source.target)
+					}
+				/>
+				{explainPronoun && explainTarget ? (
+					<PronounExplainTrigger
+						target={explainTarget}
+						onExplain={explainPronoun}
+					/>
+				) : null}
+			</NoteSection>
+		</>
 	);
 }) satisfies GrammaticalDefaultRenderer<"Attestation">;

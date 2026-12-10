@@ -75,6 +75,7 @@ function ReadingBreakdown({
 	kind,
 	cite,
 	follow,
+	foldInCard,
 	animateArrival,
 }: {
 	readonly breakdown: ReadingNoteData["breakdown"];
@@ -89,6 +90,7 @@ function ReadingBreakdown({
 	readonly kind: string;
 	readonly cite: CitationPresenter;
 	readonly follow: Follow;
+	readonly foldInCard: boolean;
 	readonly animateArrival: boolean;
 }) {
 	const [arrived] = useState(() => animateArrival);
@@ -97,7 +99,8 @@ function ReadingBreakdown({
 	const interactiveBreakdown =
 		breakdownText && breakdownSelection ? breakdownText : undefined;
 	const sheetOnly =
-		!constituents && !interactiveBreakdown && sourceLinks.length === 0;
+		foldInCard ||
+		(!constituents && !interactiveBreakdown && sourceLinks.length === 0);
 	const onOpenHubLens = isSupportedTargetLanguage(language)
 		? () =>
 				follow({
@@ -113,6 +116,7 @@ function ReadingBreakdown({
 		<NoteSection
 			label="Parts"
 			data-block-kind="breakdown"
+			cardBand="utility"
 			visibility={sheetOnly ? "sheet" : "always"}
 			className={arrived ? "note-arrival" : undefined}
 		>
@@ -210,6 +214,7 @@ export const renderDefaultReadingBreakdown = (({
 			kind={noteData.reading.lemma.kind}
 			cite={Citation}
 			follow={PresentationCapabilities.follow}
+			foldInCard={(noteData.knowledge.valency?.length ?? 0) > 0}
 			animateArrival={Boolean(
 				PresentationCapabilities.arrival?.secondary,
 			)}

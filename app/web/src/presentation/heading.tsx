@@ -189,7 +189,7 @@ export function PresentationHeading({
 		? "0px"
 		: atFoot
 			? "0.875rem"
-			: "calc(0.875rem - 0.375rem * var(--note-morph))";
+			: "calc(0.75rem - 0.25rem * var(--note-morph))";
 	const chromeStyle = {
 		opacity: HEADING_CHROME_OPACITY_CSS,
 		scale: HEADING_CHROME_SCALE_CSS,

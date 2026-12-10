@@ -229,5 +229,13 @@ export function FormationsSection({
 		);
 	}
 
-	return <NoteSection label="Formations">{content}</NoteSection>;
+	return (
+		<NoteSection
+			label="Formations"
+			data-block-kind="formations"
+			visibility="sheet"
+		>
+			{content}
+		</NoteSection>
+	);
 }

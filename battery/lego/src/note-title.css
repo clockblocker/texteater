@@ -1,0 +1,117 @@
+/* NoteTitle defaults and presentation `[data-title-bar]` heading rules.
+   Kept in `@layer components` so `[data-title-bar]` overrides always win
+   deterministically without fighting Tailwind `@layer utilities`. */
+@layer components {
+	[data-slot="note-title"] {
+		text-wrap: balance;
+		hyphens: auto;
+	}
+
+	[data-slot="note-title-row"] {
+		flex-wrap: wrap;
+	}
+
+	[data-slot="note-title-link"] {
+		padding: 0;
+		text-wrap: balance;
+	}
+
+	@media (hover: hover) and (pointer: fine) {
+		[data-slot="note-title-link"]:hover {
+			text-decoration-line: underline;
+		}
+	}
+
+	[data-slot="note-title-link"]:focus-visible {
+		outline: 2px solid transparent;
+		text-decoration-line: underline;
+		box-shadow: 0 0 0 2px color-mix(in oklch, var(--link) 55%, transparent);
+	}
+
+	/* Presentation heading bar: owned by lego so presentation surfaces never
+	   override NoteTitle via deep descendant selectors. Single-line in Cards,
+	   Card Tails, folded Cover bars, and mid-morph; settled unfolded Covers
+	   let long compounds (e.g. German nouns) wrap cleanly up to 2 lines. */
+	[data-title-bar] [data-slot="note-title-row"] {
+		flex-wrap: nowrap;
+		line-height: var(--note-title-leading, 1.25);
+		font-size: var(--note-title-size, 1.125rem);
+	}
+
+	[data-title-bar] [data-slot="note-title"] {
+		display: flex;
+		align-items: center;
+		max-width: 100%;
+		min-width: 0;
+		font-size: inherit;
+		line-height: inherit;
+		font-weight: var(--note-title-weight, 580);
+		letter-spacing: var(--note-title-tracking, -0.02em);
+		text-wrap: nowrap;
+	}
+
+	[data-title-bar] [data-slot="note-title"] > * {
+		flex-shrink: 0;
+	}
+
+	[data-title-bar] [data-slot="note-title"] > *:last-child {
+		min-width: 0;
+		flex-shrink: 1;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		text-wrap: nowrap;
+	}
+
+	[data-title-bar] [data-slot="note-title-link"] {
+		padding-inline: 0.25rem;
+		text-wrap: nowrap;
+	}
+
+	[data-title-bar] [data-slot="note-title-link"]:first-child {
+		margin-inline-start: -0.25rem;
+	}
+
+	[data-title-bar] [data-slot="note-title-link"]:focus-visible {
+		outline: 2px solid transparent;
+		box-shadow: inset 0 0 0 2px
+			color-mix(in oklch, var(--link) 60%, transparent);
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		[data-title-bar][data-title-fold-transition]
+			[data-slot="note-title-row"] {
+			transform-origin: left center;
+			transition:
+				transform 200ms cubic-bezier(0.23, 1, 0.32, 1),
+				opacity 200ms cubic-bezier(0.23, 1, 0.32, 1);
+		}
+		:is([dir="rtl"], :dir(rtl))
+			[data-title-bar][data-title-fold-transition]
+			[data-slot="note-title-row"] {
+			transform-origin: right center;
+		}
+	}
+
+	/* Placed after `[data-title-fold-transition]` so specificities strictly ascend. */
+	[data-note-surface="sheet"]:not([data-morphing])
+		[data-heading]:not([data-folded="true"])
+		[data-title-bar]
+		[data-slot="note-title"] {
+		text-wrap: balance;
+	}
+
+	[data-note-surface="sheet"]:not([data-morphing])
+		[data-heading]:not([data-folded="true"])
+		[data-title-bar]
+		[data-slot="note-title"]
+		> *:last-child {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		white-space: normal;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+		hyphens: auto;
+	}
+}

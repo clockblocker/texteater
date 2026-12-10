@@ -1,4 +1,10 @@
-import { GrammarChip, LinkButton, NoteList, NoteSection } from "lego";
+import {
+	GrammarChip,
+	LinkButton,
+	NoteList,
+	NoteMorphReveal,
+	NoteSection,
+} from "lego";
 import { useState } from "react";
 import { ValencyGovernmentPivots } from "../../../../universal/blocks/government-pivots";
 import type { ReadingDefaultRenderer } from "../../../../universal/blocks/renderer";
@@ -81,6 +87,8 @@ function ReadingValencyBlock({
 	return (
 		<NoteSection
 			label="Valency"
+			data-block-kind="valency"
+			cardBand="utility"
 			className={arrived ? "note-arrival" : undefined}
 		>
 			<NoteList
@@ -108,51 +116,57 @@ function ReadingValencyBlock({
 				</button>
 			) : null}
 			{valencyChips.length > 0 ? (
-				<div
-					data-slot="valency-concept-chips"
-					className="mt-2 flex flex-wrap items-center gap-2"
-				>
-					{valencyChips.map((chip) => (
-						<GrammarChip
-							key={chip.guideId}
-							kind="link"
-							label={chip.label}
-							title={chip.title}
-							onClick={() =>
-								PresentationCapabilities.follow({
-									kind: "Guide",
-									guideId: chip.guideId,
-									title: chip.title,
-								})
-							}
-						/>
-					))}
-				</div>
+				<NoteMorphReveal visibility="sheet">
+					<div
+						data-slot="valency-concept-chips"
+						className="mt-2 flex flex-wrap items-center gap-2"
+					>
+						{valencyChips.map((chip) => (
+							<GrammarChip
+								key={chip.guideId}
+								kind="link"
+								label={chip.label}
+								title={chip.title}
+								onClick={() =>
+									PresentationCapabilities.follow({
+										kind: "Guide",
+										guideId: chip.guideId,
+										title: chip.title,
+									})
+								}
+							/>
+						))}
+					</div>
+				</NoteMorphReveal>
 			) : null}
 			{noteData.reflexiveDrillDown ? (
-				<p
-					className="mt-1.5 flex items-baseline"
-					data-slot="reflexive-drill-down"
-				>
-					<RouteMark hop="leadsTo" />
-					<LinkButton
-						onClick={() => {
-							if (noteData.reflexiveDrillDown) {
-								PresentationCapabilities.follow(
-									noteData.reflexiveDrillDown.target,
-								);
-							}
-						}}
+				<NoteMorphReveal visibility="sheet">
+					<p
+						className="mt-1.5 flex items-baseline"
+						data-slot="reflexive-drill-down"
 					>
-						<span
-							aria-hidden="true"
-							className="me-[0.35em] text-ink"
+						<RouteMark hop="leadsTo" />
+						<LinkButton
+							onClick={() => {
+								if (noteData.reflexiveDrillDown) {
+									PresentationCapabilities.follow(
+										noteData.reflexiveDrillDown.target,
+									);
+								}
+							}}
 						>
-							{noteData.reflexiveDrillDown.emojiDescription}
-						</span>
-						<bdi>{noteData.reflexiveDrillDown.canonicalForm}</bdi>
-					</LinkButton>
-				</p>
+							<span
+								aria-hidden="true"
+								className="me-[0.35em] text-ink"
+							>
+								{noteData.reflexiveDrillDown.emojiDescription}
+							</span>
+							<bdi>
+								{noteData.reflexiveDrillDown.canonicalForm}
+							</bdi>
+						</LinkButton>
+					</p>
+				</NoteMorphReveal>
 			) : null}
 			<ValencyGovernmentPivots
 				language={lemma.language}

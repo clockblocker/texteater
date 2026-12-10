@@ -1,4 +1,4 @@
-import { NoteFrame, NoteTags } from "lego";
+import { NoteFrame, NoteMorphReveal, NoteTags } from "lego";
 import { createElement, type ReactElement } from "react";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../../../../shared/knowledge-preferences";
 import { type CitationPresenter, citedNoteReading } from "../blocks/citation";
@@ -252,11 +252,15 @@ function renderNoteMetadata(note: NoteData): ReactElement | null {
 			return null;
 		case "Attestation":
 			return (
-				<NoteTags>
-					{formatAttestationMetadata(note.presented).map((item) => (
-						<span key={item}>{item}</span>
-					))}
-				</NoteTags>
+				<NoteMorphReveal visibility="sheet">
+					<NoteTags>
+						{formatAttestationMetadata(note.presented).map(
+							(item) => (
+								<span key={item}>{item}</span>
+							),
+						)}
+					</NoteTags>
+				</NoteMorphReveal>
 			);
 		case "Shadow":
 			return (

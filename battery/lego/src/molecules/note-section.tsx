@@ -21,20 +21,25 @@ import { useNoteSurface } from "./note-surface";
  * is passed. Pass `labelFor` with a control id when the block is a form
  * field so `<label>` is nested cleanly inside `<h2>`.
  */
+interface NoteSectionProps extends React.ComponentProps<"section"> {
+	readonly label: React.ReactNode;
+	readonly labelFor?: string;
+	readonly visibility?: "always" | "sheet";
+	/** Marks a lower Card utility/grammar band separated by Editorial Index's single whisper hairline. */
+	readonly cardBand?: "utility";
+}
+
 export function NoteSection({
 	label,
 	labelFor,
 	visibility = "always",
+	cardBand,
 	className,
 	children,
 	"aria-label": ariaLabel,
 	"aria-labelledby": ariaLabelledBy,
 	...props
-}: React.ComponentProps<"section"> & {
-	readonly label: React.ReactNode;
-	readonly labelFor?: string;
-	readonly visibility?: "always" | "sheet";
-}) {
+}: NoteSectionProps) {
 	const { mode } = useNoteSurface();
 	const headingId = useId();
 	const headless = label === "" || label === null || label === undefined;
@@ -56,6 +61,7 @@ export function NoteSection({
 		<section
 			data-slot="note-section"
 			data-visibility={visibility === "sheet" ? "sheet" : undefined}
+			data-card-band={cardBand}
 			data-headless={headless || undefined}
 			aria-label={ariaLabel}
 			aria-labelledby={resolvedLabelledBy}

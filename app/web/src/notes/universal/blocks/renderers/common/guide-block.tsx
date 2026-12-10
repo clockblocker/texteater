@@ -1,4 +1,5 @@
 import { NoteSection } from "lego";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import type {
 	ProjectedGuideCue,
@@ -104,15 +105,20 @@ function GuideCardBlockView({
 			>
 				<button
 					type="button"
-					onClick={() =>
+					data-deck-interactive="true"
+					onPointerDown={(event) => {
+						event.stopPropagation();
+					}}
+					onClick={(event) => {
+						event.stopPropagation();
 						follow({
 							kind: "Guide",
 							guideId: primaryDismissed.guideId,
-						})
-					}
+						});
+					}}
 					aria-label={`Review dismissed guide: ${primaryDismissed.title}`}
 					title={`Review guide: ${primaryDismissed.title}`}
-					className="relative inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-xs text-ink-faint transition-colors after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:bg-muted hover-fine:hover:text-ink"
+					className="relative inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded-full text-xs text-ink-faint transition-colors after:absolute after:-inset-2 after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:bg-control-hover hover-fine:hover:text-ink"
 				>
 					ⓘ
 				</button>
@@ -121,35 +127,66 @@ function GuideCardBlockView({
 	}
 
 	if (plan.kind === "UsageTip") {
+		const guideTitle = plan.tip.seeGuideTitle ?? "Open guide";
 		return (
-			<NoteSection label="Usage">
-				<div
+			<NoteSection
+				label="Usage"
+				data-block-kind="guide"
+				data-guide-kind="usage-tip"
+			>
+				<p
 					data-slot="guide-usage-tip"
-					className="flex items-baseline justify-between gap-2 text-sm text-ink-soft"
+					className="text-[length:var(--note-definition-size,0.8125rem)] leading-[1.5] text-ink-muted text-pretty"
 				>
-					<span className="leading-snug">{plan.tip.tip}</span>
-					{plan.tip.seeGuideId ? (
+					{plan.tip.tip}
+				</p>
+				{plan.tip.seeGuideId ? (
+					<div className="mt-3 border-t border-hairline pt-2">
 						<button
 							type="button"
-							onClick={() =>
+							data-slot="guide-usage-strip"
+							data-deck-interactive="true"
+							onPointerDown={(event) => {
+								event.stopPropagation();
+							}}
+							onClick={(event) => {
+								event.stopPropagation();
 								follow({
 									kind: "Guide",
 									guideId: plan.tip.seeGuideId as string,
-								})
-							}
-							className="shrink-0 cursor-pointer rounded-sm text-xs font-medium text-ink underline decoration-border underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:decoration-ink"
+								});
+							}}
+							className="group/guide -mx-1.5 flex w-[calc(100%+0.75rem)] cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-[7px] border-0 bg-transparent px-1.5 py-1 text-left text-xs leading-snug text-ink-soft transition-[background-color,color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.99] active:bg-control-press motion-reduce:transition-none hover-fine:hover:bg-control-rest hover-fine:hover:text-ink"
 						>
-							Guide →
+							<span className="flex min-w-0 items-baseline gap-1.5 overflow-hidden">
+								<span className="shrink-0 font-[520] text-ink-soft hover-fine:group-hover/guide:text-ink">
+									{guideTitle}
+								</span>
+								{plan.tip.seeGuideSubtitle ? (
+									<span className="truncate text-[0.71875rem] text-ink-faint">
+										{plan.tip.seeGuideSubtitle}
+									</span>
+								) : null}
+							</span>
+							<ChevronRight
+								aria-hidden="true"
+								className="size-3.5 shrink-0 text-ink-faint transition-[transform,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none hover-fine:group-hover/guide:translate-x-[1.5px] hover-fine:group-hover/guide:text-ink-soft rtl:-scale-x-100"
+							/>
 						</button>
-					) : null}
-				</div>
+					</div>
+				) : null}
 			</NoteSection>
 		);
 	}
 
 	const isTailPill = noteKind !== "Reading";
 	return (
-		<NoteSection label="Guide">
+		<NoteSection
+			label="Guide"
+			data-block-kind="guide"
+			data-guide-kind="cue"
+			cardBand="utility"
+		>
 			<div
 				data-slot="guide-card-cue"
 				data-tail-pill={isTailPill ? "true" : undefined}
@@ -158,16 +195,21 @@ function GuideCardBlockView({
 				<div className="flex items-center gap-1.5">
 					<button
 						type="button"
-						onClick={() =>
+						data-deck-interactive="true"
+						onPointerDown={(event) => {
+							event.stopPropagation();
+						}}
+						onClick={(event) => {
+							event.stopPropagation();
 							follow({
 								kind: "Guide",
 								guideId: plan.primary.guideId,
-							})
-						}
+							});
+						}}
 						className={
 							isTailPill
-								? "inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border border-hairline bg-raised/55 px-2 py-0.5 text-left text-xs text-ink transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised"
-								: "group flex min-w-0 flex-1 cursor-pointer items-baseline justify-between gap-2 rounded-md bg-raised/50 px-2.5 py-1.5 text-left text-sm text-ink transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised"
+								? "group/guide inline-flex max-w-full cursor-pointer touch-manipulation items-center gap-1 rounded-[6px] border-0 bg-control-rest ps-2.5 pe-2 py-0.5 text-left text-[11.5px] leading-4 font-[480] text-ink-soft transition-[background-color,color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.96] active:bg-control-press motion-reduce:transition-none hover-fine:hover:bg-control-hover hover-fine:hover:text-ink"
+								: "group/guide -mx-1.5 flex min-w-0 flex-1 cursor-pointer touch-manipulation items-center justify-between gap-2 rounded-[7px] border-0 bg-transparent px-1.5 py-1 text-left text-xs leading-snug text-ink-soft transition-[background-color,color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.99] active:bg-control-press motion-reduce:transition-none hover-fine:hover:bg-control-rest hover-fine:hover:text-ink"
 						}
 					>
 						<span className="truncate">
@@ -175,17 +217,25 @@ function GuideCardBlockView({
 								? plan.primary.title
 								: plan.primary.oneLiner}
 						</span>
-						<span className="shrink-0 text-xs text-ink-faint hover-fine:group-hover:text-ink">
-							→
-						</span>
+						<ChevronRight
+							aria-hidden="true"
+							className="size-3.5 shrink-0 text-ink-faint transition-[transform,color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none hover-fine:group-hover/guide:translate-x-[1.5px] hover-fine:group-hover/guide:text-ink-soft rtl:-scale-x-100"
+						/>
 					</button>
 					{plan.overflow.length > 0 ? (
 						<button
 							type="button"
+							data-deck-interactive="true"
 							aria-expanded={overflowExpanded}
-							onClick={() => setOverflowExpanded((v) => !v)}
+							onPointerDown={(event) => {
+								event.stopPropagation();
+							}}
+							onClick={(event) => {
+								event.stopPropagation();
+								setOverflowExpanded((v) => !v);
+							}}
 							data-slot="guide-overflow-toggle"
-							className="shrink-0 cursor-pointer rounded-md border border-hairline bg-raised/45 px-2 py-0.5 text-xs font-medium text-ink-soft transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:bg-raised hover-fine:hover:text-ink"
+							className="shrink-0 cursor-pointer touch-manipulation rounded-[6px] border-0 bg-control-rest px-2 py-0.5 text-[11.5px] leading-4 font-medium text-ink-soft tabular-nums transition-[background-color,color,scale] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-[0.96] active:bg-control-press hover-fine:hover:bg-control-hover hover-fine:hover:text-ink"
 						>
 							+{plan.overflow.length}
 						</button>
@@ -194,26 +244,32 @@ function GuideCardBlockView({
 				{overflowExpanded && plan.overflow.length > 0 ? (
 					<ul
 						data-slot="guide-overflow-list"
-						className="flex flex-col gap-1 pl-1"
+						className="flex flex-col gap-0.5"
 					>
 						{plan.overflow.map((cue) => (
 							<li key={cue.guideId}>
 								<button
 									type="button"
-									onClick={() =>
+									data-deck-interactive="true"
+									onPointerDown={(event) => {
+										event.stopPropagation();
+									}}
+									onClick={(event) => {
+										event.stopPropagation();
 										follow({
 											kind: "Guide",
 											guideId: cue.guideId,
-										})
-									}
-									className="flex w-full cursor-pointer items-baseline justify-between gap-2 rounded px-2 py-1 text-left text-xs text-ink-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:bg-muted/60 hover-fine:hover:text-ink"
+										});
+									}}
+									className="group/guide -mx-1.5 flex w-[calc(100%+0.75rem)] cursor-pointer items-center justify-between gap-2 rounded-[7px] px-1.5 py-1 text-left text-xs text-ink-muted transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:bg-control-rest hover-fine:hover:text-ink"
 								>
 									<span className="truncate">
 										{cue.oneLiner}
 									</span>
-									<span className="shrink-0 text-ink-faint">
-										→
-									</span>
+									<ChevronRight
+										aria-hidden="true"
+										className="size-3 shrink-0 text-ink-faint rtl:-scale-x-100"
+									/>
 								</button>
 							</li>
 						))}
@@ -247,7 +303,7 @@ function GuideSheetBlockView({
 	}
 
 	return (
-		<NoteSection label="Guide">
+		<NoteSection label="Guide" data-block-kind="guide">
 			<div
 				data-slot="guide-sheet-section"
 				className="flex flex-col gap-2"
@@ -297,7 +353,7 @@ function GuideSheetBlockView({
 				{activeGuides.length === 0 && usageTip ? (
 					<div
 						data-slot="guide-usage-tip"
-						className="flex items-baseline justify-between gap-3 border-l-2 border-l-line py-1 pl-3 text-sm text-ink-soft"
+						className="flex items-baseline justify-between gap-3 border-l-2 border-l-quote-rail py-1 pl-3 text-sm text-ink-soft"
 					>
 						<span>{usageTip.tip}</span>
 						{usageTip.seeGuideId ? (
@@ -309,9 +365,9 @@ function GuideSheetBlockView({
 										guideId: usageTip.seeGuideId as string,
 									})
 								}
-								className="shrink-0 cursor-pointer rounded-sm text-xs font-medium text-ink underline decoration-line-strong underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:decoration-ink"
+								className="shrink-0 cursor-pointer rounded-sm text-xs font-medium text-link decoration-link/50 underline-offset-4 focus-visible:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring hover-fine:hover:underline"
 							>
-								Open guide →
+								{usageTip.seeGuideTitle ?? "Open guide"} →
 							</button>
 						) : null}
 					</div>

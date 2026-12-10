@@ -236,6 +236,8 @@ function ReadingRelationsBlock({
 	return (
 		<NoteSection
 			label="Relations"
+			data-block-kind="relations"
+			visibility="sheet"
 			className={arrived ? "note-arrival" : undefined}
 		>
 			{axisGroups.length > 0 ? (

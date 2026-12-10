@@ -38,12 +38,12 @@ export function headingHeightRemAt(progress: number, folded = false): number {
 
 /**
  * Inline-start / inline-end gutter width for the Heading row, matching
- * `NoteFrame`'s horizontal padding (`0.875rem` Card -> `2.5rem` Cover) at
+ * `NoteFrame`'s horizontal padding (`1.125rem` Card -> `2.5rem` Cover) at
  * every point `t in [0, 1]` so the headword stays aligned with the blocks.
  */
 export function headingGutterCss(): string {
-	const delta = COVER_GUTTER_REM - 0.875;
-	return `calc(0.875rem + ${delta.toString()}rem * var(--note-morph))`;
+	const delta = COVER_GUTTER_REM - 1.125;
+	return `calc(1.125rem + ${delta.toString()}rem * var(--note-morph))`;
 }
 
 /**

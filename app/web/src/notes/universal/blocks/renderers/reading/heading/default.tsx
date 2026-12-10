@@ -65,8 +65,27 @@ type ReadingHeadingNote = {
 		readonly variety?: readonly string[];
 	};
 	readonly concepts?: readonly ProjectedConceptChip[];
+	readonly encounterSummary?: {
+		readonly count: number;
+		readonly capped: boolean;
+	};
 	readonly pending?: ReadingNotePending;
 };
+
+function readingEncounterWhisper(
+	note: ReadingHeadingNote,
+	showClickedWords: boolean,
+): string | null {
+	if (
+		showClickedWords ||
+		note.pending ||
+		!note.encounterSummary ||
+		note.encounterSummary.count <= 1
+	) {
+		return null;
+	}
+	return `${note.encounterSummary.count}${note.encounterSummary.capped ? "+" : ""}×`;
+}
 
 /**
  * A Reading Note's title: its framed sense glyph and its Citation (ADR 0052),
@@ -151,9 +170,11 @@ export function ReadingHeading({
 		);
 	}
 
+	const encounterWhisper = readingEncounterWhisper(note, showClickedWords);
+
 	return (
 		<header>
-			<NoteTitleRow>
+			<NoteTitleRow className="w-full">
 				<NoteTitle
 					id={id}
 					data-reading-title=""
@@ -177,6 +198,18 @@ export function ReadingHeading({
 					) : null}
 					{headwordNode}
 				</NoteTitle>
+				{encounterWhisper ? (
+					<span
+						aria-hidden="true"
+						data-slot="reading-encounter-whisper"
+						className="ms-auto shrink-0 self-center text-[0.6875rem] leading-none font-normal tracking-normal text-ink-faint tabular-nums"
+						style={{
+							opacity: "clamp(0, 1 - var(--note-morph) * 2, 1)",
+						}}
+					>
+						{encounterWhisper}
+					</span>
+				) : null}
 			</NoteTitleRow>
 		</header>
 	);

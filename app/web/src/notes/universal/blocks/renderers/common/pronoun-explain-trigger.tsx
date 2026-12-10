@@ -51,12 +51,20 @@ export function pronounExplainTargetFor({
 export function PronounExplainTrigger({
 	target,
 	onExplain,
+	indented = true,
 }: {
 	readonly target: PronounExplainTarget;
 	readonly onExplain: (target: PronounExplainTarget) => void;
+	readonly indented?: boolean;
 }) {
 	return (
-		<div className="mt-1.5 ps-[var(--note-quote-indent,0.875rem)]">
+		<div
+			className={
+				indented
+					? "mt-1.5 ps-[var(--note-quote-indent,0.875rem)]"
+					: "mt-2.5"
+			}
+		>
 			<button
 				type="button"
 				data-slot="pronoun-explain-trigger"

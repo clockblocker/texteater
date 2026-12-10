@@ -13,6 +13,7 @@ export function ConceptChipRow({
 	follow,
 	size = "sm",
 	cardCap,
+	interactiveOnDeck = false,
 	dataSlot = "concept-chips",
 	className,
 }: {
@@ -20,6 +21,7 @@ export function ConceptChipRow({
 	readonly follow: (target: WorkspaceTarget) => void;
 	readonly size?: "sm" | "md";
 	readonly cardCap?: number;
+	readonly interactiveOnDeck?: boolean;
 	readonly dataSlot?: string;
 	readonly className?: string;
 }) {
@@ -42,6 +44,7 @@ export function ConceptChipRow({
 			label={chip.shortLabel}
 			size={size}
 			title={chip.title}
+			interactiveOnDeck={interactiveOnDeck}
 			onClick={() =>
 				follow({
 					kind: "Guide",

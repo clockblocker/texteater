@@ -28,7 +28,11 @@ export const renderDefaultAttestationRoutes = (({
 			? null
 			: `Variant: ${surface.spelling.variantTags.join(", ")}`;
 	return (
-		<NoteSection label="Dictionary entry">
+		<NoteSection
+			label="Dictionary entry"
+			data-block-kind="routes"
+			cardBand="utility"
+		>
 			<NoteList>
 				<li>
 					<span className="inline-flex items-baseline">
