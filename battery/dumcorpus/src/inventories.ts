@@ -93,9 +93,20 @@ export { selectGrammaticalAlternatives } from "./inventories/de/grammatical-navi
 export { germanInterfixes } from "./inventories/de/interfixes.js";
 export { germanIrregularPresents } from "./inventories/de/irregular-presents.js";
 export {
+	allMorphemeCatalogEntries,
+	dutchMorphemeCatalog,
 	germanMorphemeCatalog,
 	type MorphemeCatalogEntry,
+	type MorphemeCatalogKind,
+	type MorphemeCatalogPartRef,
+	type MorphemeCatalogSense,
+	type MorphemeCatalogTier,
+	type MorphemeLocalizedText,
+	type MorphemeSeparability,
 	morphemeCatalogFor,
+	morphemeCatalogLanguages,
+	morphemeKeyFor,
+	normalizeMorphemeForm,
 } from "./inventories/de/morpheme-catalog.js";
 export {
 	germanParticleMember,
@@ -140,6 +151,7 @@ export {
 	dutchClitics,
 	dutchFusions,
 	dutchInseparablePrefixes,
+	dutchInterfixes,
 	dutchMorphemePolicy,
 	dutchReflexiveForms,
 	dutchSeparableParticles,

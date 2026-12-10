@@ -139,21 +139,37 @@ const planRun = Effect.fn("KnowledgeGeneration.planRun")(function* (
 		? []
 		: authorization.qualifiedKinds;
 	const requestFor = yield* Effect.promise(getGenerationRequestBuilder);
-	const request = requestFor(reading, qualifiedKinds, {
+	const rawRequest = requestFor(reading, qualifiedKinds, {
 		translationLanguages: input.translationLanguages,
 		...(input.semanticRelationsSettings
 			? { semanticRelations: input.semanticRelationsSettings }
 			: {}),
 		topUpOnly: input.topUpOnly,
 	});
+	// Citation mode omits valency (ADR 0034 / ADR 0050); an Occurrence run on a
+	// Citation-resolved valent Reading adds `valency: null` to top it up.
+	let request: ReturnType<typeof generationRequestFor> = rawRequest;
+	if (input.mode === "Citation" && "valency" in rawRequest) {
+		const { valency: _omit, ...withoutValency } = rawRequest;
+		request = withoutValency as ReturnType<typeof generationRequestFor>;
+	} else if (
+		input.mode === "Occurrence" &&
+		input.pendingValencyTopUp &&
+		input.topUpOnly
+	) {
+		request = {
+			...rawRequest,
+			valency: null,
+		} as ReturnType<typeof generationRequestFor>;
+	}
+	const semanticRelationsRequest =
+		"semanticRelations" in rawRequest ? rawRequest : {};
 	const plan: KnowledgePlan = {
 		input,
 		reading,
 		qualifiedKinds,
 		request,
-		requestedKinds: requestedRelationKinds(
-			"semanticRelations" in request ? request : {},
-		),
+		requestedKinds: requestedRelationKinds(semanticRelationsRequest),
 		asksSource: asksSource(reading, {
 			topUpOnly: input.topUpOnly,
 			knowledge: input.existingKnowledge,
@@ -277,15 +293,25 @@ const produceKnowledge = Effect.fn("Produce Knowledge")(function* (
 	const actionCtx = yield* ConvexActionCtx;
 	const actionCtxLayer = Layer.succeed(ConvexActionCtx, actionCtx);
 	const { input, reading, request } = plan;
-	const { encounter, attestation } = parseResolvedGrammar({
-		encounter: input.encounter,
-		attestation: input.attestation,
-	});
+	const occurrence =
+		input.mode === "Occurrence"
+			? parseResolvedGrammar({
+					encounter: input.encounter,
+					attestation: input.attestation,
+				})
+			: undefined;
 	return yield* run.produce(
 		{
-			encounter,
+			...(occurrence
+				? {
+						encounter: occurrence.encounter,
+						attestation: occurrence.attestation,
+					}
+				: {}),
+			...(input.contextHint !== undefined
+				? { contextHint: input.contextHint }
+				: {}),
 			reading,
-			attestation,
 			origin: input.origin,
 			request: {
 				// A stored frame drops `valency`: only a Reading with no

@@ -379,11 +379,6 @@ export function LensesHomeContent({
 								<p className="line-clamp-2 text-xs text-ink-soft">
 									{hub.gloss}
 								</p>
-								{hub.examples.length > 0 ? (
-									<p className="truncate text-[0.6875rem] text-ink-faint">
-										{hub.examples.slice(0, 3).join(" · ")}
-									</p>
-								) : null}
 							</button>
 						))}
 					</div>

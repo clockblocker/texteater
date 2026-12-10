@@ -1,6 +1,7 @@
 import { foldCase } from "dumling";
 import type * as Dumling from "dumling/types";
 import type { PendingCoreFeaturesFilter } from "./generated/types.js";
+import type { RootFamilyModel } from "./languages/pack.js";
 import { dumrelLanguagePacks } from "./languages/registry.js";
 
 /**
@@ -61,4 +62,68 @@ export function matchesCoreFeaturesFilter(
 export function usesUltimateRoot(language: Dumling.Language): boolean {
 	const pack = dumrelLanguagePacks[language];
 	return "morphology" in pack && pack.morphology?.ultimateRootOptIn === true;
+}
+
+/** Default compound headedness registered on `language`'s pack (`rightmost` | `leftmost` | `none`). */
+export function defaultHeadednessFor(
+	language: Dumling.Language,
+): "rightmost" | "leftmost" | "none" {
+	const pack = dumrelLanguagePacks[language];
+	return "morphology" in pack
+		? (pack.morphology?.defaultHeadedness ?? "none")
+		: "none";
+}
+
+/** Root Hub organization model registered on `language`'s pack (defaults to `"concatenative"`). */
+export function rootFamilyModelFor(
+	language: Dumling.Language,
+): RootFamilyModel {
+	const pack = dumrelLanguagePacks[language];
+	return "morphology" in pack
+		? (pack.morphology?.rootFamilyModel ?? "concatenative")
+		: "concatenative";
+}
+
+/**
+ * Whether an unbound `UnitShadow` route carries Core-Feature homograph risk
+ * (gender-splitting nouns like DE `See`/`Leiter` or NL `bal`/`stof`, dual-prefix
+ * verbs like DE `übersetzen`/`umfahren`, or unpointed Semitic Lexemes), and
+ * therefore must NOT auto-bind to a single stored Lemma without explicit
+ * disambiguation (ADR 0050, ADR 0059).
+ *
+ * Dual-prefix verb checking is strictly scoped to `kind === "VERB"` so nouns
+ * like `Unterricht` or `Überfall` are never false-flagged.
+ */
+export function isCoreHomographRisk(route: {
+	readonly language: Dumling.Language;
+	readonly family: Dumling.Family;
+	readonly kind: string;
+	readonly canonicalForm: string;
+}): boolean {
+	if (route.family !== "Lexeme") return false;
+	const pack = dumrelLanguagePacks[route.language];
+	const morphology = "morphology" in pack ? pack.morphology : undefined;
+	const policy =
+		morphology?.coreFeatureHomographPolicy ?? "safe-unless-multi-lemma";
+	if (policy === "never-auto-bind-unpointed-lexemes") {
+		return true;
+	}
+	if (policy !== "guarded-homographs") {
+		return false;
+	}
+	const folded = foldCase(route.canonicalForm, route.language).trim();
+	if (route.kind === "NOUN") {
+		return morphology?.coreHomographNouns?.has(folded) === true;
+	}
+	if (route.kind === "VERB" && morphology?.dualVerbPrefixes) {
+		for (const prefix of morphology.dualVerbPrefixes) {
+			if (
+				folded.startsWith(prefix) &&
+				folded.length > prefix.length + 2
+			) {
+				return true;
+			}
+		}
+	}
+	return false;
 }

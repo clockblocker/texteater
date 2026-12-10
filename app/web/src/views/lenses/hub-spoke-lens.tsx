@@ -1,9 +1,8 @@
 import { convexQuery } from "@convex-dev/react-query";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useAction } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
-	Badge,
-	LinkButton,
 	NoteFrame,
 	NoteLinesSkeleton,
 	NoteSection,
@@ -12,67 +11,187 @@ import {
 } from "lego";
 import { useMemo, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
+import { visitorErrorMessage } from "@/lib/visitor-error";
 import { HeadingSkeleton, useNotePart } from "@/workspace/note-part";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../../convex/_generated/api";
 import type { Id } from "../../../convex/_generated/dataModel";
 import type { LensTarget } from "../../../shared/navigation";
-import { EncounterPill, genderToLinkTone } from "./lens-badges";
+import {
+	type FormationMember,
+	FormationRowCard,
+	type HeadRoleFilter,
+	HubFilterControls,
+	HubFormationsBody,
+	MorphemeHubHeader,
+	RootHubHeader,
+	type RootTreeData,
+	type SeparabilityFilter,
+} from "./hub-spoke-lens-sections";
 
 export type HubSpokeLensData = FunctionReturnType<
 	typeof api.lenses.getHubSpokeLens
 >;
 type HubSpokeLensTarget = Extract<LensTarget, { readonly lensKind: "hub" }>;
-type HeadRoleFilter = "all" | "head" | "modifier";
 
-const GROUP_HEADINGS: Readonly<Record<string, string>> = {
-	Prefixed: "Prefixed formations",
-	Compounds: "Compounds",
-	Derivations: "Derivations",
-	Sourced: "Derived from this base",
-	Phrases: "Phrases & expressions",
+const SEPARABILITY_LABELS: Readonly<Record<string, string>> = {
+	Sep: "Separable",
+	Insep: "Inseparable",
+	Dual: "Separable & Inseparable",
 };
 
-/** Pure presentational Grouped Hub-Spoke / Derivational Tree Lens, exported for DOM tests. */
+const KIND_SUBTITLE_LABELS: Readonly<Record<string, string>> = {
+	Prefix: "Prefix",
+	Suffix: "Suffix",
+	Suffixoid: "Suffixoid",
+	Interfix: "Linking element",
+	Ending: "Inflectional ending",
+	Postfix: "Postfix",
+	Transfix: "Pattern",
+	Root: "Root",
+	NOUN: "Noun",
+	VERB: "Verb",
+	ADJ: "Adjective",
+	ADV: "Adverb",
+};
+
+/** Pure presentational Grouped Hub-Spoke / Morpheme / Root Hub Lens, exported for DOM tests. */
 export function HubSpokeLensContent({
 	lens,
 	part = null,
 	presentation = "Sheet",
 	onOpenTarget,
+	onExplainRoot,
+	explainingRoot = false,
+	explainRootError = null,
 }: {
 	readonly lens: HubSpokeLensData;
 	readonly part?: "heading" | "body" | null;
 	readonly presentation?: "Card" | "Sheet";
 	readonly onOpenTarget: (target: WorkspaceTarget) => void;
+	readonly onExplainRoot?: () => void;
+	readonly explainingRoot?: boolean;
+	readonly explainRootError?: string | null;
 }) {
 	const [roleFilter, setRoleFilter] = useState<HeadRoleFilter>("all");
+	const [sepFilter, setSepFilter] = useState<SeparabilityFilter>("all");
+
+	const showFormations = lens.morphemeHeader?.showFormations !== false;
 	const hasRoleSplit = lens.asHeadCount > 0 || lens.asModifierCount > 0;
 
+	const isDualPrefix = useMemo(() => {
+		if (lens.morphemeHeader?.separability === "Dual") return true;
+		let hasSep = false;
+		let hasInsep = false;
+		for (const group of lens.formations) {
+			for (const member of group.formations) {
+				if (member.separabilityGroup === "separable") hasSep = true;
+				if (member.separabilityGroup === "inseparable") hasInsep = true;
+			}
+		}
+		return hasSep && hasInsep;
+	}, [lens.formations, lens.morphemeHeader?.separability]);
+
+	const isRightmostCompoundHub =
+		lens.family === "Lexeme" &&
+		lens.defaultHeadedness === "rightmost" &&
+		lens.formations.some((g) => g.group === "Compounds");
+
+	const roleLabels = isRightmostCompoundHub
+		? {
+				head: `…${lens.canonicalForm}`,
+				modifier: `${lens.canonicalForm}…`,
+			}
+		: lens.defaultHeadedness === "leftmost"
+			? { head: "Main part", modifier: "Modifier" }
+			: { head: "As head", modifier: "As modifier" };
+
 	const visibleGroups = useMemo(() => {
-		if (roleFilter === "all") return lens.formations;
 		return lens.formations
 			.map((group) => ({
 				...group,
-				formations: group.formations.filter(
-					(member) => member.headRole === roleFilter,
-				),
+				formations: group.formations.filter((member) => {
+					if (roleFilter !== "all" && member.headRole !== roleFilter)
+						return false;
+					if (
+						sepFilter !== "all" &&
+						member.separabilityGroup !== sepFilter
+					)
+						return false;
+					return true;
+				}),
 			}))
 			.filter((group) => group.formations.length > 0);
-	}, [lens.formations, roleFilter]);
+	}, [lens.formations, roleFilter, sepFilter]);
+
+	const rootTree = useMemo<RootTreeData | null>(() => {
+		if (!lens.rootHeader) return null;
+		const hop1: FormationMember[] = [];
+		const deeper: FormationMember[] = [];
+		for (const group of visibleGroups) {
+			for (const member of group.formations) {
+				if ((member.hopDepth ?? 1) >= 2) deeper.push(member);
+				else hop1.push(member);
+			}
+		}
+		const childrenByVia = new Map<string, FormationMember[]>();
+		const orphanDeeper: FormationMember[] = [];
+		const parentForms = new Set<string>([
+			...lens.rootHeader.baseLexemes.map((b) => b.canonicalForm),
+			...hop1.map((m) => m.canonicalForm),
+		]);
+		for (const child of deeper) {
+			if (
+				child.viaCanonicalForm &&
+				parentForms.has(child.viaCanonicalForm)
+			) {
+				const bucket = childrenByVia.get(child.viaCanonicalForm) ?? [];
+				bucket.push(child);
+				childrenByVia.set(child.viaCanonicalForm, bucket);
+			} else {
+				orphanDeeper.push(child);
+			}
+		}
+		return { hop1, childrenByVia, orphanDeeper };
+	}, [lens.rootHeader, visibleGroups]);
+
+	const subtitleParts = [
+		KIND_SUBTITLE_LABELS[lens.kind] ?? lens.kind,
+		lens.morphemeHeader?.separability
+			? (SEPARABILITY_LABELS[lens.morphemeHeader.separability] ??
+				lens.morphemeHeader.separability)
+			: null,
+	].filter((item): item is string => Boolean(item));
 
 	const heading = (
-		<NoteTitleRow>
-			<div className="flex flex-wrap items-center gap-2">
-				<NoteTitle>{lens.canonicalForm}</NoteTitle>
-				<Badge variant="outline">{lens.kind}</Badge>
-				{lens.morphemeHeader?.separability ? (
-					<Badge variant="secondary">
-						{lens.morphemeHeader.separability}
-					</Badge>
-				) : null}
-			</div>
-		</NoteTitleRow>
+		<header>
+			<NoteTitleRow>
+				<NoteTitle lang={lens.language}>
+					<bdi>{lens.canonicalForm}</bdi>
+				</NoteTitle>
+			</NoteTitleRow>
+			{subtitleParts.length > 0 ? (
+				<div
+					data-slot="hub-subheader"
+					className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted"
+				>
+					{subtitleParts.map((item, idx) => (
+						<span key={item} className="inline-flex items-center">
+							{idx > 0 ? (
+								<span
+									aria-hidden="true"
+									className="me-2 text-ink-faint"
+								>
+									·
+								</span>
+							) : null}
+							<span>{item}</span>
+						</span>
+					))}
+				</div>
+			) : null}
+		</header>
 	);
 
 	if (part === "heading") return heading;
@@ -90,148 +209,95 @@ export function HubSpokeLensContent({
 			{part === null ? heading : null}
 
 			{lens.morphemeHeader ? (
-				<div
-					data-slot="morpheme-hub-header"
-					className="flex flex-col gap-2 rounded-xl border border-hairline bg-raised/35 px-4 py-3"
-				>
-					<p className="text-sm font-medium text-ink">
-						{lens.morphemeHeader.gloss}
-					</p>
-					<p className="text-xs leading-relaxed text-ink-soft">
-						{lens.morphemeHeader.coreFunction}
-					</p>
-					{lens.morphemeHeader.examples.length > 0 ? (
-						<div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 pt-0.5 text-xs text-ink-muted">
-							{lens.morphemeHeader.examples.map((example) => (
-								<span key={example}>{example}</span>
-							))}
-						</div>
-					) : null}
-				</div>
+				<MorphemeHubHeader
+					morpheme={lens.morphemeHeader}
+					onOpenTarget={onOpenTarget}
+				/>
 			) : null}
 
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				<div className="flex flex-wrap items-center gap-3 font-mono text-xs tabular-nums text-ink-muted">
-					<span>{lens.totalCount} formations</span>
-					<span>{lens.encounteredCount} seen</span>
-					{lens.asHeadCount > 0 ? (
-						<span>{lens.asHeadCount} as head</span>
-					) : null}
-					{lens.asModifierCount > 0 ? (
-						<span>{lens.asModifierCount} as modifier</span>
-					) : null}
-				</div>
-				{hasRoleSplit ? (
-					<fieldset
-						aria-label="Filter by structural role"
-						className="inline-flex items-center gap-0.5 rounded-md bg-seg-track p-0.5"
-					>
-						{(
-							[
-								{ key: "all", label: "All" },
-								{ key: "head", label: "As head" },
-								{ key: "modifier", label: "As modifier" },
-							] as const
-						).map((option) => {
-							const active = roleFilter === option.key;
-							return (
-								<button
-									key={option.key}
-									type="button"
-									aria-pressed={active}
-									onClick={() => setRoleFilter(option.key)}
-									className={`cursor-pointer rounded-[6px] px-2 py-0.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link/50 ${
-										active
-											? "bg-seg-active text-ink shadow-2xs"
-											: "text-ink-muted hover-fine:hover:text-ink"
-									}`}
-								>
-									{option.label}
-								</button>
-							);
-						})}
-					</fieldset>
-				) : null}
-			</div>
+			{lens.rootHeader ? (
+				<RootHubHeader
+					rootHeader={lens.rootHeader}
+					onExplainRoot={onExplainRoot}
+					explainingRoot={explainingRoot}
+					explainRootError={explainRootError}
+				/>
+			) : null}
 
-			{visibleGroups.length === 0 ? (
-				<NoteSection label="Formations">
-					<p className="rounded-xl border border-dashed border-hairline px-4 py-6 text-center text-xs text-ink-muted">
-						No formations recorded for this hub yet. Words built
-						from{" "}
-						<span className="font-medium text-ink">
-							{lens.canonicalForm}
-						</span>{" "}
-						appear here as you read them.
-					</p>
-				</NoteSection>
-			) : (
-				visibleGroups.map((group) => (
-					<NoteSection
-						key={group.group}
-						label={`${GROUP_HEADINGS[group.group] ?? group.group} (${group.formations.length})`}
+			{lens.rootHeader && lens.rootHeader.baseLexemes.length > 0 ? (
+				<NoteSection
+					label={
+						lens.rootHeader.baseLexemes.length === 1
+							? "Base word"
+							: "Base words"
+					}
+				>
+					<ul
+						data-slot="root-base-lexemes"
+						className="flex flex-col gap-1.5"
 					>
-						<ul className="flex flex-col gap-1.5">
-							{group.formations.map((member) => (
-								<li
-									key={member.readingId}
-									data-slot="hub-formation-row"
-									className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border border-hairline bg-paper px-3.5 py-2"
-								>
-									<div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-										<LinkButton
-											tone={genderToLinkTone(
-												member.gender,
-											)}
-											onClick={() =>
-												onOpenTarget(member.target)
+						{lens.rootHeader.baseLexemes.map((base) => (
+							<FormationRowCard
+								key={base.readingId}
+								member={{
+									readingId: base.readingId,
+									canonicalForm: base.canonicalForm,
+									emojiDescription: base.emojiDescription,
+									reflexive: null,
+									kind: base.kind,
+									...(base.gender
+										? { gender: base.gender }
+										: {}),
+									...(base.gloss
+										? { gloss: base.gloss }
+										: {}),
+									...(base.encounterCount !== undefined
+										? {
+												encounterCount:
+													base.encounterCount,
 											}
-											className="font-medium"
-										>
-											{member.emojiDescription ? (
-												<span
-													aria-hidden="true"
-													className="me-1 text-[0.875em]"
-												>
-													{member.emojiDescription}
-												</span>
-											) : null}
-											<bdi>{member.canonicalForm}</bdi>
-										</LinkButton>
-										{member.gloss ? (
-											<span className="text-xs text-ink-soft">
-												{member.gloss}
-											</span>
-										) : null}
-									</div>
-									<div className="flex shrink-0 items-center gap-1.5">
-										{member.headRole ? (
-											<span className="text-[0.6875rem] leading-none font-medium text-ink-faint">
-												{member.headRole === "head"
-													? "As head"
-													: "As modifier"}
-											</span>
-										) : null}
-										<EncounterPill
-											encounterCount={
-												member.encounterCount
-											}
-											isEncountered={
-												(member.encounterCount ?? 0) > 0
-											}
-										/>
-									</div>
-								</li>
-							))}
-						</ul>
-					</NoteSection>
-				))
-			)}
+										: {}),
+									target: base.target,
+								}}
+								roleLabels={roleLabels}
+								onOpenTarget={onOpenTarget}
+								nestedChildren={
+									rootTree?.childrenByVia.get(
+										base.canonicalForm,
+									) ?? []
+								}
+							/>
+						))}
+					</ul>
+				</NoteSection>
+			) : null}
+
+			{showFormations ? (
+				<>
+					<HubFilterControls
+						lens={lens}
+						roleLabels={roleLabels}
+						isDualPrefix={isDualPrefix}
+						hasRoleSplit={hasRoleSplit}
+						roleFilter={roleFilter}
+						sepFilter={sepFilter}
+						onRoleFilter={setRoleFilter}
+						onSepFilter={setSepFilter}
+					/>
+					<HubFormationsBody
+						lens={lens}
+						rootTree={rootTree}
+						visibleGroups={visibleGroups}
+						roleLabels={roleLabels}
+						onOpenTarget={onOpenTarget}
+					/>
+				</>
+			) : null}
 		</NoteFrame>
 	);
 }
 
-/** Connected Grouped Hub-Spoke / Derivational Tree Lens Sheet. */
+/** Connected Grouped Hub-Spoke / Morpheme / Root Hub Lens Sheet. */
 export function HubSpokeLensView({
 	target,
 	presentation = "Sheet",
@@ -242,19 +308,62 @@ export function HubSpokeLensView({
 	const visitorId = useAnonymousVisitorId();
 	const part = useNotePart();
 	const { follow } = useWorkspaceInteraction();
-
-	const lensQuery = useQuery(
-		convexQuery(api.lenses.getHubSpokeLens, {
-			language: target.language,
-			canonicalForm: target.canonicalForm,
-			...(target.family ? { family: target.family } : {}),
-			...(target.formKind ? { kind: target.formKind } : {}),
-			...(target.shadowId
-				? { shadowId: target.shadowId as Id<"shadows"> }
-				: {}),
-			visitorId,
-		}),
+	const queryClient = useQueryClient();
+	const resolveShadow = useAction(
+		api.shadowPromotionActions.resolveShadowOnDemand,
 	);
+	const [explainingRoot, setExplainingRoot] = useState(false);
+	const [explainRootError, setExplainRootError] = useState<string | null>(
+		null,
+	);
+
+	const queryArgs = {
+		language: target.language,
+		canonicalForm: target.canonicalForm,
+		...(target.family ? { family: target.family } : {}),
+		...(target.formKind ? { kind: target.formKind } : {}),
+		...(target.shadowId
+			? { shadowId: target.shadowId as Id<"shadows"> }
+			: {}),
+		visitorId,
+	};
+	const lensQuery = useQuery(
+		convexQuery(api.lenses.getHubSpokeLens, queryArgs),
+	);
+
+	async function handleExplainRoot() {
+		if (explainingRoot || !lensQuery.data?.rootHeader) return;
+		setExplainingRoot(true);
+		setExplainRootError(null);
+		try {
+			const rootShadowId =
+				lensQuery.data.rootHeader.rootShadowId ??
+				(target.shadowId as Id<"shadows"> | undefined);
+			const result = await resolveShadow({
+				...(rootShadowId
+					? { shadowId: rootShadowId }
+					: {
+							rootDescriptor: {
+								language: target.language,
+								canonicalForm: target.canonicalForm,
+							},
+						}),
+				visitorId,
+			});
+			if (result.status === "Resolved" || result.status === "Redirect") {
+				await queryClient.invalidateQueries({
+					queryKey: convexQuery(api.lenses.getHubSpokeLens, queryArgs)
+						.queryKey,
+				});
+			} else {
+				setExplainRootError(result.message);
+			}
+		} catch (cause) {
+			setExplainRootError(visitorErrorMessage(cause));
+		} finally {
+			setExplainingRoot(false);
+		}
+	}
 
 	if (lensQuery.isPending) {
 		if (part === "heading") {
@@ -287,6 +396,13 @@ export function HubSpokeLensView({
 			part={part}
 			presentation={presentation}
 			onOpenTarget={follow}
+			onExplainRoot={
+				lensQuery.data.rootHeader
+					? () => void handleExplainRoot()
+					: undefined
+			}
+			explainingRoot={explainingRoot}
+			explainRootError={explainRootError}
 		/>
 	);
 }

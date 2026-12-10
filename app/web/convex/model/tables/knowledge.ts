@@ -38,6 +38,12 @@ export const knowledgeTables = {
 		 * finds the Readings built on it (a verb, its participial adjectives).
 		 */
 		sourceLemmaKey: v.optional(v.string()),
+		/**
+		 * True when Knowledge was produced in Citation mode (without a Scroll
+		 * Attestation) for a valent route so the first real Scroll encounter
+		 * automatically populates `valency` (ADR 0034, ADR 0050).
+		 */
+		pendingOccurrenceValency: v.optional(v.boolean()),
 		updatedAt: v.number(),
 	})
 		.index("by_owner_reading_key", ["ownerReadingKey"])
@@ -60,7 +66,10 @@ export const knowledgeTables = {
 		visitorId: v.string(),
 		ownerReadingKey: v.string(),
 		readingId: v.id("readings"),
-		attestationId: v.id("attestations"),
+		/** Present in Occurrence mode; absent in Citation mode (ADR 0050). */
+		attestationId: v.optional(v.id("attestations")),
+		/** Optional framing hint for Citation-mode Knowledge Production. */
+		contextHint: v.optional(v.string()),
 		translationLanguages: v.optional(v.array(translationLanguageValidator)),
 		state: knowledgeGenerationAttemptStateValidator,
 		runNumber: v.optional(v.number()),

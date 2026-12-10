@@ -28,47 +28,59 @@ instead of a single `target`, keeping the flat array and universal
 `concat(letters) === canonicalForm` invariant intact.
 
 **Per-language morphology policy and `Source` walk guard.** Script-safe
-folding, root/allomorph matchers, POS-scoped citation endings, and postfix
-ordering (`allowPostfixAfterEnding`, e.g. Russian `-ся` after `-ть`) live in
-each language's `MorphologyPolicy` rather than global Latin/NFD heuristics.
-Walking through `Source` never inherits a `Transfix` (so a Semitic participial
-adjective `כתוב` ← `כתב` never inherits the verb's `פָּעַל` pattern).
+folding, root/allomorph matchers, POS-scoped citation endings, postfix ordering
+(`allowPostfixAfterEnding`, e.g. Russian `-ся` after `-ть`),
+`coreFeatureHomographPolicy` (`guarded-homographs` for German/Dutch,
+`never-auto-bind-unpointed-lexemes` for Hebrew/Arabic, `safe-unless-multi-lemma`
+for other routes), and `rootFamilyModel` (`concatenative`, `binyan-mishkal`,
+`arabic-form-table`, `kanji-compound`) live in each language's
+`MorphologyPolicy` rather than global Latin/NFD heuristics. Russian never
+strips fused `-чь` as an Ending, and Japanese never splits godan final kana as
+an Ending. Walking through `Source` never inherits a `Transfix` (so a Semitic
+participial adjective `כתוב` ← `כתב` never inherits the verb's `פָּעַל`
+pattern).
 
-**The Ending is shown.** The Morphemic Breakdown shows the Canonical Form's
-ending as an Ending piece, a zero ending included, which is a piece with no
-letters: `ent · spann · en`, `haus · ∅`. The Constituents never hold an
-inflectional piece and show the citation ending as unlinked filler
+**The Ending is shown in the model and pack-gated in presentation.** The
+Morphemic Breakdown records the Canonical Form's ending as an Ending piece, a
+zero ending included, which is a piece with no letters: `ent · spann · en`,
+`haus · ∅`. The Constituents never hold an inflectional piece and show the
+citation ending as unlinked filler
 ([de/ADR-0006](./de/0006-split-a-german-word-as-its-dictionary-does.md)).
 An indeclinable word has no Ending piece, not even ∅, since a
 zero ending marks an empty slot in a paradigm and such a word has none:
 `obwohl`, `und`, `miteinander` = `mit · ein · ander`. A verb's `n` after
 -el or -er is a Surface of the Ending `-en`, not a Lemma of its own:
-`läch · el · n`.
+`läch · el · n`. Presentation adapters control whether the zero ending `∅` is
+drawn visibly (`showZeroEnding`: `true` for Russian where zero endings teach
+declinability; `false` for German, Dutch, Finnish, Japanese, Arabic, and
+Hebrew, which draw enclosing marks only on overt endings).
 
-**Morphemes are units like Lexemes.** A Morpheme Lemma has Surfaces and
-Readings, as Dumling's Morpheme routes already allow. An allomorph is a
-Surface of its Morpheme Lemma, spelled Canonical, not a Variant (a Variant
-is a spelling difference): `-keit` and `-igkeit` are Surfaces of `-heit`,
-`Gäst` a Surface of the Root `Gast`, `sung` of the Root `sing`, and Russian
-`меч` in `примечать` of the Root `мет`. A piece shows the allomorph's letters
-and links to the one Lemma. An allomorph is a form its surroundings choose,
-as an adjective in -ig takes `igkeit`. Synonyms are separate Lemmas, as `-chen` and
-`-lein` are, and so are forms a word picks freely: `-isier` and `-ifizier` are
-not Surfaces of `-ier`, since one base can take two with different senses
-(`harmonieren`, `harmonisieren`; `elektrisieren`, `elektrifizieren`).
+**Two-tier Morpheme lifecycle: Authored Structural Morphemes vs. Open-Class Roots.**
+All 11 Morpheme Kinds divide cleanly into two tiers so no Morpheme is ever
+trapped as a dead-end locked Shadow:
 
-**A Root has a Reading of its own.** It gets a generated Reading with its own
-emoji, as Pealim gives a root its own box, never one borrowed from a word: a
-bound root has no word to borrow from (`деж` in `одежда`, `ceive` in
-`receive`). Homograph roots are separate Readings (`меч` 🗡️ and the root
-`мет` 🏷️). A cranberry piece is a Root too, glossed from its etymology where a
-dictionary gives one: `Him` in `Himbeere` ← `Hinde` 'hind' (DWDS). The
-Constituents link the same piece to the same Root, `[[him|Him]] +
-[[Beere|beere]]`, so the walk below stays unbroken (ADR 0050). A Root's
-Note can list the stored words built on it (`ceive`: `receive`, `conceive`,
-`deceive`, `perceive`). A cranberry needs no flag: its Root lists one word.
-Who generates Root Readings is not decided yet; `segment.inUnits` never
-routes to a Morpheme, so Dumgen generates none today.
+- **Tier A — Authored Structural Morphemes** (`Prefix`, `Suffix`, `Suffixoid`,
+  `Postfix`, `Interfix`, `Ending`, `Transfix`, `Circumfix`, `Infix`,
+  `Duplifix`): closed language inventories owned by `dumcorpus`
+  (`morphemeCatalog`, synced via `AuthoredCatalogPort` under exact
+  `(language, kind, canonicalForm)` keys preserving case, hyphens, and Semitic
+  diacritics via NFC-normalized `canonicalFormKey`). They carry multi-sense L1
+  pedagogy (`gloss`, `senses[]`, `allomorphs[]`, `separability`, compound
+  `parts[]`, `seeGuideId`, `showFormations`), resolve at `$0` from Day 1
+  (including read-time synthesized Endings such as `∅` and `-en`), and open a
+  unified Morpheme Hub (`HubSpokeLens`, with `showFormations: false` on
+  `Ending`) without materializing fake `lemmas` or `readings` rows.
+- **Tier B — Open-Class `Root` Morphemes (`Morpheme/Root`):** keep Dumling's
+  full `Lemma` + `Reading` + allomorph `Surface` model (`Gäst` of `Gast`,
+  `sung` of `sing`, `меч` of `мет`), because bound roots (`gess`, `inner`,
+  `ceive`, `деж`), cranberry roots (`Him` in `Himbeere`), Semitic consonantal
+  roots (`כ-ת-ב`, `ك-ت-ب`), and bound Sino-Japanese kanji roots are open-ended.
+  Clicking any `Root` opens its unified Root Hub immediately at `$0` (using the
+  language's `rootFamilyModel` to surface bare simplex Base Lexemes and bounded
+  multi-hop families, or Binyan/Mishkal/Form groupings), and an explicit
+  learner-initiated **`resolve.morphemeRoot`** action materializes its
+  permanent `Morpheme/Root` `Lemma` + `Reading` (with `jev` Reuse-vs-New for
+  homograph roots) on demand with zero eager cascade.
 
 **`segment.inMorphemes` splits only bottom words.** A bottom word has no
 word inside it: `spannen` = `spann · en`. The host knows one as a word with
@@ -115,15 +127,14 @@ per-language policy in dumcorpus, an inventory or a Rule, that says which
 formation steps count as constituent steps; Russian, for one, must decide
 whether an aspect pair does.
 
-**A pending part shows as one chunk.** When the walk reaches a part that is
-still a pending Shadow, the Note shows that part's shown letters unsplit, and
-the chunk fills in once the part's Lemma is stored and broken down. On day 1
-the learner meets `Entspannung`, and the Note shows `entspann · ung · ∅`. On
-day 5 they meet `entspannen`, and it shows `ent · spann · ung · ∅`. On day 9
-they meet `spannen`, and it shows `ent` (Prefix) · `spann` (Root) · `ung`
-(Suffix) · ∅. The Constituents are complete from day 1. Nothing is generated
-for parts the learner hasn't met, and `segment.inMorphemes` never runs on a
-word that isn't a bottom word, so each view has one source.
+**A pending part shows as one chunk until resolved.** When the walk reaches a
+part that is still a pending Shadow (or an unbound homograph-risk Shadow), the
+walk keeps that part's shown letters unsplit, and the chunk fills in reactively
+once the part's Lemma is stored and broken down — whether met later in a Scroll
+or explicitly resolved via Citation Lookup (ADR 0050). Nothing is generated
+automatically in a cascade for parts the learner hasn't asked for, and
+`segment.inMorphemes` never runs on a word that isn't a bottom word, so each
+view has one source.
 
 ## Considered Options
 

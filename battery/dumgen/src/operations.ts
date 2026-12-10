@@ -46,12 +46,18 @@ import {
 } from "./language/detect.js";
 import type { Luna } from "./luna-call.js";
 import type { SegmentProposer } from "./proposer-call.js";
+import { resolveDictionaryLookup } from "./resolve/dictionary-lookup.js";
 import { resolveGrammar } from "./resolve/grammar.js";
+import { resolveMorphemeRoot } from "./resolve/morpheme-root.js";
 import { resolveReading } from "./resolve/reading.js";
 import type {
+	DictionaryLookupResolution,
 	GrammarResolution,
+	MorphemeRootResolution,
 	ReadingResolution,
+	ResolveDictionaryLookupInput,
 	ResolveGrammarInput,
+	ResolveMorphemeRootInput,
 	ResolveReadingInput,
 } from "./resolve/types.js";
 import { constituentsOf, morphemesOf } from "./segment/breakdown.js";
@@ -151,6 +157,32 @@ export const operations = {
 			input: ResolveReadingInput<L>,
 		): Effect.Effect<ReadingResolution, ModelFailure, Jev | Luna> =>
 			runOperation("resolve.reading", resolveReading(input)),
+		/**
+		 * On-demand Citation-mode lookup for an unmet Tier C Lexeme/Locution/Saying
+		 * Unit Shadow (ADR 0050, ADR 0059): produces a validated Dumling Lemma +
+		 * standalone sense without a Scroll Attestation, disambiguating homographs
+		 * without inventing compound-only ghost senses.
+		 */
+		dictionaryLookup: <L extends SegmentLanguage = SegmentLanguage>(
+			input: ResolveDictionaryLookupInput<L>,
+		): Effect.Effect<
+			DictionaryLookupResolution<L>,
+			ModelFailure,
+			Jev | Luna
+		> =>
+			runOperation(
+				"resolve.dictionaryLookup",
+				resolveDictionaryLookup(input),
+			),
+		/**
+		 * Explicit Tier B `Morpheme/Root` explanation triggered by the Root Hub's
+		 * `Explain root` CTA (ADR 0051, ADR 0059): returns a validated
+		 * `Morpheme/Root` Lemma, Emoji Description, definition, and EN/RU glosses.
+		 */
+		morphemeRoot: <L extends SegmentLanguage = SegmentLanguage>(
+			input: ResolveMorphemeRootInput<L>,
+		): Effect.Effect<MorphemeRootResolution<L>, ModelFailure, Jev | Luna> =>
+			runOperation("resolve.morphemeRoot", resolveMorphemeRoot(input)),
 	},
 	translate: {
 		/**

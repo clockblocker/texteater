@@ -140,6 +140,8 @@ export const dictionaryTables = {
 		aspect: structuralShadowAspectValidator,
 		path: v.string(),
 		locatorKey: v.string(),
+		/** True when auto-promoted by `pendingLinks`; false when explicitly chosen by Citation lookup. */
+		autoBound: v.optional(v.boolean()),
 	})
 		.index("by_shadow_id", ["shadowId"])
 		.index("by_owner_reading_key", ["ownerReadingKey"]),

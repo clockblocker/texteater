@@ -28,22 +28,37 @@ export function dumgenKnowledgeProducer<E>(
 	return Effect.fn("DumgenKnowledgeProducer.produce")(
 		function* (input, options) {
 			yield* Effect.orDie(ready);
-			const segments = input.encounter.sentence.segments;
+			const segments = input.encounter?.sentence.segments;
+			const sentenceText = segments
+				? segments.map(({ text }) => text).join("")
+				: (input.contextHint ?? input.reading.lemma.canonicalForm);
 			return yield* withBreakdown(
 				dumgenSegmenters,
 				operations.knowledge.produce({
 					language: input.reading.lemma.language,
 					reading: input.reading,
-					attestation: input.attestation,
-					sentence: {
-						segments: segments.map(({ kind, text }) => ({
-							kind,
-							text,
-						})),
-						target: [
-							...input.encounter.target.memberSegmentIndices,
-						],
-					},
+					...(input.attestation !== undefined
+						? { attestation: input.attestation }
+						: {}),
+					...(segments && input.encounter
+						? {
+								sentence: {
+									segments: segments.map(
+										({ kind, text }) => ({
+											kind,
+											text,
+										}),
+									),
+									target: [
+										...input.encounter.target
+											.memberSegmentIndices,
+									],
+								},
+							}
+						: {}),
+					...(input.contextHint !== undefined
+						? { contextHint: input.contextHint }
+						: {}),
 					origin: input.origin,
 					request: input.request,
 					onContribution: options.onContribution,
@@ -51,7 +66,7 @@ export function dumgenKnowledgeProducer<E>(
 				{
 					reading: input.reading,
 					breakdown: input.breakdown,
-					sentence: segments.map(({ text }) => text).join(""),
+					sentence: sentenceText,
 				},
 				options.sourcePointsBack,
 			);

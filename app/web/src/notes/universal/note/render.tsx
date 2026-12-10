@@ -1,4 +1,5 @@
 import { NoteFrame, NoteMorphReveal, NoteTags } from "lego";
+import { ChevronRightIcon, LoaderCircleIcon } from "lucide-react";
 import { createElement, type ReactElement } from "react";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../../../../shared/knowledge-preferences";
 import { type CitationPresenter, citedNoteReading } from "../blocks/citation";
@@ -12,6 +13,7 @@ import {
 	formatShadowMetadata,
 } from "../caption/metadata";
 import type {
+	CompoundSenseEscapeCapability,
 	ReadingPresentationCapabilities,
 	RoutePresentationCapabilities,
 	ShadowPresentationCapabilities,
@@ -81,6 +83,48 @@ export function describeRenderableNote(
 		);
 		return null;
 	}
+}
+
+function CompoundSenseEscapeFooter({
+	senseEscape,
+}: {
+	readonly senseEscape: CompoundSenseEscapeCapability;
+}) {
+	return (
+		<NoteMorphReveal visibility="sheet">
+			<div
+				data-slot="compound-sense-escape"
+				className="mt-6 flex flex-col gap-1 border-t border-hairline/60 pt-3"
+			>
+				<button
+					type="button"
+					disabled={senseEscape.pending}
+					onClick={() => void senseEscape.lookupAnother()}
+					className="inline-flex w-fit cursor-pointer items-center gap-1 text-xs text-ink-muted transition-colors hover-fine:hover:text-ink disabled:cursor-not-allowed disabled:opacity-60 focus-visible:rounded-xs focus-visible:outline-2 focus-visible:outline-link"
+				>
+					{senseEscape.pending ? (
+						<LoaderCircleIcon className="size-3 animate-spin" />
+					) : null}
+					<span>
+						{senseEscape.pending
+							? "Looking up another meaning…"
+							: "Wrong sense? Look up another meaning"}
+					</span>
+					{senseEscape.pending ? null : (
+						<ChevronRightIcon
+							aria-hidden="true"
+							className="size-3 text-ink-faint"
+						/>
+					)}
+				</button>
+				{senseEscape.error ? (
+					<p className="text-xs text-destructive" role="alert">
+						{senseEscape.error}
+					</p>
+				) : null}
+			</div>
+		</NoteMorphReveal>
+	);
 }
 
 /**
@@ -172,6 +216,14 @@ export function renderUniversalNoteBody({
 					}
 				/>
 			) : null;
+		const compoundSenseEscape =
+			noteData.kind === "Reading" || noteData.kind === "Lemma"
+				? (
+						renderCapabilities as {
+							readonly compoundSenseEscape?: CompoundSenseEscapeCapability;
+						}
+					).compoundSenseEscape
+				: undefined;
 		return (
 			<NoteFrame
 				mode={presentation === "Card" ? "card" : "sheet"}
@@ -187,6 +239,11 @@ export function renderUniversalNoteBody({
 				{attestationSubHeader}
 				{lemmaSubHeader}
 				{blocks}
+				{compoundSenseEscape ? (
+					<CompoundSenseEscapeFooter
+						senseEscape={compoundSenseEscape}
+					/>
+				) : null}
 				{plan.heading ? renderNoteMetadata(noteData) : null}
 			</NoteFrame>
 		);

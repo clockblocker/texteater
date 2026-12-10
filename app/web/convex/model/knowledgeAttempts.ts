@@ -93,12 +93,23 @@ async function findActiveAttempt(
 	return scheduled?.[0] ?? running?.[0] ?? null;
 }
 
-function coversTranslationLanguages(
+function coversDemand(
 	existing: KnowledgeAttempt,
-	requested: readonly Dumrel.TranslationLanguage[],
+	requested: {
+		readonly translationLanguages: readonly Dumrel.TranslationLanguage[];
+		readonly attestationId?: Id<"attestations">;
+	},
 ): boolean {
+	if (
+		requested.attestationId !== undefined &&
+		existing.attestationId === undefined
+	) {
+		return false;
+	}
 	const covered = new Set(existing.translationLanguages ?? ["en"]);
-	return requested.every((language) => covered.has(language));
+	return requested.translationLanguages.every((language) =>
+		covered.has(language),
+	);
 }
 
 /**
@@ -211,19 +222,25 @@ export async function demandKnowledgeAttempt(
 		readonly attemptKey: string;
 		readonly visitorId: string;
 		readonly readingId: Id<"readings">;
-		readonly attestationId: Id<"attestations">;
+		readonly attestationId?: Id<"attestations">;
+		readonly contextHint?: string;
 		readonly ownerReadingKey: string;
 		readonly translationLanguages: readonly Dumrel.TranslationLanguage[];
 		readonly inspect?: boolean;
 	},
 ): Promise<void> {
-	const { inspect, ...attemptRow } = demand;
+	const { inspect, attestationId, contextHint, ...baseRow } = demand;
+	const attemptRow = {
+		...baseRow,
+		...(attestationId !== undefined ? { attestationId } : {}),
+		...(contextHint !== undefined ? { contextHint } : {}),
+	};
 	const existing = await findKnowledgeAttempt(ctx, attemptRow.attemptKey);
 	if (existing) {
 		if (
 			existing.visitorId !== attemptRow.visitorId ||
 			existing.readingId !== attemptRow.readingId ||
-			existing.attestationId !== attemptRow.attestationId ||
+			existing.attestationId !== attestationId ||
 			existing.ownerReadingKey !== attemptRow.ownerReadingKey
 		) {
 			throw new Error("attemptKey collides with a different occurrence.");
@@ -242,8 +259,7 @@ export async function demandKnowledgeAttempt(
 		return;
 	const active = await findActiveAttempt(ctx, attemptRow.ownerReadingKey);
 	if (active) {
-		if (coversTranslationLanguages(active, attemptRow.translationLanguages))
-			return;
+		if (coversDemand(active, attemptRow)) return;
 		const waitingRows = await ctx.db
 			.query("knowledgeGenerationAttempts")
 			.withIndex("by_owner_reading_key_and_state_and_updated_at", (q) =>
@@ -252,14 +268,7 @@ export async function demandKnowledgeAttempt(
 					.eq("state", "Waiting"),
 			)
 			.take(8);
-		if (
-			waitingRows.some((row) =>
-				coversTranslationLanguages(
-					row,
-					attemptRow.translationLanguages,
-				),
-			)
-		) {
+		if (waitingRows.some((row) => coversDemand(row, attemptRow))) {
 			return;
 		}
 	}

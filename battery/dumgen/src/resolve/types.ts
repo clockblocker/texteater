@@ -152,3 +152,89 @@ export type ReadingResolution =
 			readonly route: Route;
 			readonly message: string;
 	  };
+
+/** One existing stored Lemma and its Readings offered to `resolve.dictionaryLookup`. */
+export type DictionaryLookupCandidate<
+	L extends SegmentLanguage = SegmentLanguage,
+> = {
+	readonly lemma: Dumling.Lemma<L>;
+	readonly readings: readonly {
+		readonly emojiDescription: string;
+		readonly gloss?: string;
+	}[];
+};
+
+/**
+ * What `resolve.dictionaryLookup` takes (ADR 0050): an unmet Tier C Lexeme,
+ * Locution, or Saying Unit Shadow looked up on demand without a Scroll
+ * occurrence. `contextHint` disambiguates homographs (e.g. `Seefahrt` →
+ * `die See`) and MUST be omitted on `Drifted` participles so Luna never
+ * invents a compound-only ghost sense.
+ */
+export type ResolveDictionaryLookupInput<
+	L extends SegmentLanguage = SegmentLanguage,
+> = {
+	readonly language: L;
+	readonly family: "Lexeme" | "Locution" | "Saying";
+	readonly kind: string;
+	readonly canonicalForm: string;
+	readonly contextHint?: string;
+	readonly existingCandidates?: readonly DictionaryLookupCandidate<L>[];
+	/** When true, ask Luna for a valid distinct standalone sense not already in `existingCandidates`. */
+	readonly forceNewReading?: boolean;
+};
+
+/** Output of `resolve.dictionaryLookup`: a validated Dumling Lemma + Emoji Description. */
+export type DictionaryLookupResolution<
+	L extends SegmentLanguage = SegmentLanguage,
+> =
+	| {
+			readonly _tag: "Reuse";
+			readonly lemma: Dumling.Lemma<L>;
+			readonly emojiDescription: string;
+	  }
+	| {
+			readonly _tag: "New";
+			readonly lemma: Dumling.Lemma<L>;
+			readonly emojiDescription: string;
+			readonly senseHint: string;
+	  }
+	| { readonly _tag: "Unresolved"; readonly reason: string };
+
+/**
+ * What `resolve.morphemeRoot` takes (ADR 0051, ADR 0059): an open-class
+ * `Morpheme/Root` looked up explicitly via the Root Hub's `Explain root` CTA.
+ */
+export type ResolveMorphemeRootInput<
+	L extends SegmentLanguage = SegmentLanguage,
+> = {
+	readonly language: L;
+	readonly canonicalForm: string;
+	/** Attested derived words sharing this root from the Root Hub (e.g. `["spannen", "entspannen"]`). */
+	readonly exampleWords?: readonly string[];
+	readonly existingReadings?: readonly {
+		readonly emojiDescription: string;
+		readonly gloss?: string;
+	}[];
+};
+
+/** Output of `resolve.morphemeRoot`: a validated `Morpheme/Root` Lemma + explanation. */
+export type MorphemeRootResolution<
+	L extends SegmentLanguage = SegmentLanguage,
+> =
+	| {
+			readonly _tag: "Reuse";
+			readonly lemma: Dumling.Lemma<L, "Morpheme", "Root">;
+			readonly emojiDescription: string;
+	  }
+	| {
+			readonly _tag: "New";
+			readonly lemma: Dumling.Lemma<L, "Morpheme", "Root">;
+			readonly emojiDescription: string;
+			readonly definition: string;
+			readonly translations: {
+				readonly en: readonly string[];
+				readonly ru: readonly string[];
+			};
+	  }
+	| { readonly _tag: "Unresolved"; readonly reason: string };

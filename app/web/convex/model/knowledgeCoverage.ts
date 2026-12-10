@@ -16,6 +16,8 @@ type AccumulatedKnowledge = Doc<"accumulatedKnowledge">;
 export type MissingKnowledge = {
 	/** The Reading's base request has not been covered yet. */
 	readonly base: boolean;
+	/** Citation-mode valent Reading waiting for its first Occurrence valency top-up (ADR 0034). */
+	readonly pendingValency: boolean;
 	readonly translationLanguages: readonly Dumrel.TranslationLanguage[];
 };
 
@@ -70,6 +72,7 @@ export function missingKnowledge(
 	accumulated: AccumulatedKnowledge | null,
 	demand: {
 		readonly translationLanguages: readonly Dumrel.TranslationLanguage[];
+		readonly hasAttestation?: boolean;
 	},
 ): MissingKnowledge {
 	const covered = new Set(
@@ -77,6 +80,9 @@ export function missingKnowledge(
 	);
 	return {
 		base: accumulated?.status !== "Full",
+		pendingValency: Boolean(
+			accumulated?.pendingOccurrenceValency && demand.hasAttestation,
+		),
 		translationLanguages: demand.translationLanguages.filter(
 			(language) => !covered.has(language),
 		),
@@ -84,7 +90,11 @@ export function missingKnowledge(
 }
 
 export function nothingMissing(missing: MissingKnowledge): boolean {
-	return !missing.base && missing.translationLanguages.length === 0;
+	return (
+		!missing.base &&
+		!missing.pendingValency &&
+		missing.translationLanguages.length === 0
+	);
 }
 
 /** Stored content plus the evidence that covers what content cannot show. */

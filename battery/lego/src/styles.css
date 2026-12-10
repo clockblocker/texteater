@@ -7,6 +7,7 @@
 @import "./themes.css";
 @import "./guide-themes.css";
 @import "./note-morph.css";
+@import "./note-breakdown-rail.css";
 @import "./note-title.css";
 
 /* Utility classes used inside lego live next to this file, outside any

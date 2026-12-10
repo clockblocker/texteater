@@ -1,129 +1,71 @@
-import { isRecord } from "common-utils";
-import { type Infer, v } from "convex/values";
 import { dutchMorphemePolicy, germanMorphemePolicy } from "dumcorpus/runtime";
 import type * as Dumling from "dumling/types";
-import { defaultHeadPieceIndex, propagateMorphemes } from "dumrel";
+import { isCoreHomographRisk, propagateMorphemes } from "dumrel";
 import type * as Dumrel from "dumrel/types";
-import { lemmaIdentityKey } from "../../../server/linguisticIdentity";
 import {
-	SCROLL_TARGET_LANGUAGE,
+	foldedCanonicalForm,
+	lemmaIdentityKey,
+} from "../../../server/linguisticIdentity";
+import {
+	isSupportedTargetLanguage,
 	type SupportedTargetLanguage,
 } from "../../../shared/supported-target-language";
 import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
-import {
-	type BreakdownRoute,
-	formationGroupOf,
-	formationGroupValues,
-	prefetchMorphemeSources,
-} from "../../model/breakdownParts";
+import { convexAuthoredCatalogPort } from "../../model/authoredCatalog";
+import { prefetchMorphemeSources } from "../../model/breakdownParts";
 import { shadowKeyFor } from "../../model/shadows";
+import { asKnowledge } from "./breakdownFormations";
 import {
-	countVisitorReadingEncounters,
+	type BreakdownTarget,
+	type BreakdownView,
+	type LoadBreakdownViewOptions,
+	pickAuthoredMorphemeDisplay,
+} from "./breakdownTypes";
+import {
 	extractLemmaGender,
 	extractOneLineGloss,
+	hasVisitorEncounteredReadings,
 } from "./knowledgeGloss";
-import {
-	collatorFor,
-	createReadingOwnerLoader,
-	memoized,
-	type ReadingOwnerLoader,
-} from "./noteHelpers";
-import {
-	reflexiveSlotValidator,
-	storedReflexiveSlot,
-} from "./readingReflexive";
+import { memoized } from "./noteHelpers";
 import { unitReadingEmojiDescription } from "./unitReadingFamilies";
 
-/** The Formations a base's Note lists at most; a learner meets few per base. */
-export const MAX_FORMATION_REFERENCES = 200;
+export {
+	type FormationItemView,
+	type FormationsView,
+	formationsValidator,
+	type LoadFormationsOptions,
+	loadFormations,
+	MAX_FORMATION_REFERENCES,
+} from "./breakdownFormations";
+export {
+	loadRootFamilyFormations,
+	MAX_ROOT_HOP_DEPTH,
+	MAX_ROOT_HOP1_SEEDS,
+	MAX_ROOT_TOTAL_FORMATIONS,
+	type RootFamilyResult,
+} from "./breakdownRootFamily";
+export {
+	type BreakdownView,
+	breakdownViewValidator,
+	type LoadBreakdownViewOptions,
+} from "./breakdownTypes";
+
 /** Readings of one part's Lemma the walk looks through for a Breakdown. */
 const MAX_PART_READINGS = 20;
 
-const breakdownLinkValidator = v.union(
-	v.object({ kind: v.literal("Lemma"), lemmaId: v.id("lemmas") }),
-	v.object({ kind: v.literal("Shadow"), shadowId: v.id("shadows") }),
-);
+function createBreakdownTargetResolver(
+	ctx: QueryCtx,
+	options: {
+		readonly ownerKind: string;
+		readonly visitorId?: string;
+		readonly explanationLanguage: Dumrel.TranslationLanguage;
+	},
+) {
+	const catalog = convexAuthoredCatalogPort(ctx);
+	const preferredLangs: readonly Dumrel.TranslationLanguage[] =
+		options.explanationLanguage === "ru" ? ["ru", "en"] : ["en", "ru"];
 
-const breakdownTargetValidator = v.object({
-	canonicalForm: v.string(),
-	family: v.string(),
-	kind: v.string(),
-	/** Null when neither the Lemma nor its Shadow is stored. */
-	link: v.union(v.null(), breakdownLinkValidator),
-});
-
-/**
- * A Reading's Breakdown as its Note shows it (ADR 0050, ADR 0051): the
- * Constituents as stored, and the Morphemic Breakdown walked up them, with
- * every target resolved to the Note a click opens.
- */
-export const breakdownViewValidator = v.object({
-	constituents: v.optional(
-		v.array(
-			v.object({
-				letters: v.string(),
-				/** Absent for filler: a citation ending, a space, a hyphen. */
-				target: v.optional(breakdownTargetValidator),
-			}),
-		),
-	),
-	morphemes: v.optional(
-		v.array(
-			v.object({
-				letters: v.string(),
-				/**
-				 * The Morpheme's Kind, `Merge` for a 1-level non-linear merge
-				 * atom (`Root × Transfix`), `Chunk` for a part not split yet,
-				 * or `Filler` for punctuation such as a compound's hyphen.
-				 */
-				kind: v.string(),
-				target: v.union(v.null(), breakdownTargetValidator),
-				parts: v.optional(v.array(breakdownTargetValidator)),
-			}),
-		),
-	),
-});
-
-export type BreakdownView = Infer<typeof breakdownViewValidator>;
-type BreakdownTarget = Infer<typeof breakdownTargetValidator>;
-
-/** One group of a base's Formations, DWDS's word-formation panel. */
-export const formationsValidator = v.array(
-	v.object({
-		group: v.union(
-			...formationGroupValues.map((group) => v.literal(group)),
-		),
-		formations: v.array(
-			v.object({
-				readingId: v.id("readings"),
-				canonicalForm: v.string(),
-				emojiDescription: v.string(),
-				/** The Reading's Reflexive Slot, for its Citation (ADR 0052). */
-				reflexive: reflexiveSlotValidator,
-				kind: v.string(),
-				gender: v.optional(v.string()),
-				gloss: v.optional(v.string()),
-				headRole: v.optional(
-					v.union(v.literal("head"), v.literal("modifier"), v.null()),
-				),
-				encounterCount: v.optional(v.number()),
-				target: v.object({
-					kind: v.literal("Reading"),
-					readingId: v.id("readings"),
-				}),
-			}),
-		),
-	}),
-);
-
-export type FormationsView = Infer<typeof formationsValidator>;
-
-function asKnowledge(value: unknown): Dumrel.MorphemeSources {
-	return isRecord(value) ? (value as Dumrel.MorphemeSources) : {};
-}
-
-function createBreakdownTargetResolver(ctx: QueryCtx) {
 	const lemmaByKey = memoized((lemmaKey: string) =>
 		ctx.db
 			.query("lemmas")
@@ -136,15 +78,315 @@ function createBreakdownTargetResolver(ctx: QueryCtx) {
 			.withIndex("by_shadow_key", (q) => q.eq("shadowKey", shadowKey))
 			.unique(),
 	);
+	const readingsByLemmaId = memoized((lemmaId: Id<"lemmas">) =>
+		ctx.db
+			.query("readings")
+			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemmaId))
+			.take(2),
+	);
+	const knowledgeByReadingKey = memoized((readingKey: string) =>
+		ctx.db
+			.query("accumulatedKnowledge")
+			.withIndex("by_owner_reading_key", (q) =>
+				q.eq("ownerReadingKey", readingKey),
+			)
+			.unique(),
+	);
+	const authoredMorphemeByKey = memoized((compoundKey: string) => {
+		const firstSep = compoundKey.indexOf(":");
+		const secondSep = compoundKey.indexOf(":", firstSep + 1);
+		const language = compoundKey.slice(0, firstSep);
+		const kind = compoundKey.slice(firstSep + 1, secondSep);
+		const canonicalForm = compoundKey.slice(secondSep + 1);
+		return catalog.morphemeByKindAndForm(language, kind, canonicalForm);
+	});
+	const dictionaryLemmasForDescriptor = memoized(
+		async (descriptorKey: string): Promise<readonly Doc<"lemmas">[]> => {
+			const parsed = JSON.parse(descriptorKey) as {
+				language: Dumling.Language;
+				folded: string;
+				family: Dumling.Family;
+				kind: Dumling.Kind;
+			};
+			const candidates = await ctx.db
+				.query("lemmas")
+				.withIndex("by_shadow_descriptor", (q) =>
+					q
+						.eq("language", parsed.language)
+						.eq("foldedCanonicalForm", parsed.folded)
+						.eq("family", parsed.family)
+						.eq("kind", parsed.kind),
+				)
+				.take(4);
+			if (candidates.length === 0) return [];
+			const memberships = await Promise.all(
+				candidates.map((lemma) =>
+					ctx.db
+						.query("dictionaryLemmas")
+						.withIndex("by_lemma_id", (q) =>
+							q.eq("lemmaId", lemma._id),
+						)
+						.unique(),
+				),
+			);
+			return candidates.filter((_lemma, idx) =>
+				Boolean(memberships[idx]),
+			);
+		},
+	);
+	const encounteredReading = memoized(async (readingId: Id<"readings">) => {
+		if (!options.visitorId) return false;
+		const hit = await hasVisitorEncounteredReadings(
+			ctx,
+			options.visitorId,
+			[readingId],
+		);
+		return hit.has(readingId);
+	});
+
 	const storedLemma = (target: Dumrel.LinkTarget) =>
 		"unitKind" in target
 			? lemmaByKey(lemmaIdentityKey(target))
 			: Promise.resolve(null);
 
+	function descriptorCacheKey(target: Dumrel.LinkTarget): string {
+		return JSON.stringify({
+			language: target.language,
+			folded: foldedCanonicalForm(target),
+			family: target.family,
+			kind: target.kind,
+		});
+	}
+
+	async function resolveSingleReadingLexeme(
+		lemma: Doc<"lemmas">,
+		only: Doc<"readings">,
+		route: { canonicalForm: string; family: string; kind: string },
+		gender: string | undefined,
+	): Promise<BreakdownTarget> {
+		const [knowRow, isEnc] = await Promise.all([
+			knowledgeByReadingKey(only.readingKey),
+			encounteredReading(only._id),
+		]);
+		const gloss = extractOneLineGloss(knowRow?.knowledge, preferredLangs);
+		const emoji = unitReadingEmojiDescription(only);
+		return {
+			...route,
+			canonicalForm: lemma.canonicalForm,
+			state: "Resolved",
+			...(gloss ? { gloss } : {}),
+			...(emoji ? { emojiDescription: emoji } : {}),
+			...(gender ? { gender } : {}),
+			...(options.visitorId !== undefined
+				? { isEncountered: isEnc }
+				: {}),
+			link: {
+				kind: "Reading",
+				readingId: only._id,
+				lemmaId: lemma._id,
+			},
+		};
+	}
+
+	async function resolveStoredLexeme(
+		lemma: Doc<"lemmas">,
+		route: { canonicalForm: string; family: string; kind: string },
+	): Promise<BreakdownTarget> {
+		const readings = await readingsByLemmaId(lemma._id);
+		const gender = extractLemmaGender(lemma.coreFeatures);
+		if (readings.length === 1 && readings[0]) {
+			return resolveSingleReadingLexeme(
+				lemma,
+				readings[0],
+				route,
+				gender,
+			);
+		}
+		const lead = readings[0];
+		const leadKnow = lead
+			? await knowledgeByReadingKey(lead.readingKey)
+			: null;
+		const encFlags =
+			lead && options.visitorId
+				? await Promise.all(
+						readings.map((r) => encounteredReading(r._id)),
+					)
+				: [];
+		const gloss = leadKnow
+			? extractOneLineGloss(leadKnow.knowledge, preferredLangs)
+			: undefined;
+		return {
+			...route,
+			canonicalForm: lemma.canonicalForm,
+			state: "Resolved",
+			...(gloss ? { gloss } : {}),
+			...(gender ? { gender } : {}),
+			...(options.visitorId !== undefined
+				? { isEncountered: encFlags.some(Boolean) }
+				: {}),
+			link: { kind: "Lemma", lemmaId: lemma._id },
+		};
+	}
+
+	function buildMorphemeHubLink(
+		language: string,
+		canonicalForm: string,
+		formKind: string,
+		shadow: Doc<"shadows"> | null,
+		fallbackLemma: Doc<"lemmas"> | null,
+	): BreakdownTarget["link"] {
+		if (isSupportedTargetLanguage(language)) {
+			return {
+				kind: "Lens",
+				lensKind: "hub",
+				language,
+				canonicalForm,
+				family: "Morpheme",
+				formKind,
+				...(shadow ? { shadowId: shadow._id } : {}),
+			};
+		}
+		if (fallbackLemma) return { kind: "Lemma", lemmaId: fallbackLemma._id };
+		return shadow ? { kind: "Shadow", shadowId: shadow._id } : null;
+	}
+
+	function buildTierAMorphemeMeta(
+		authored: NonNullable<
+			Awaited<ReturnType<typeof authoredMorphemeByKey>>
+		>,
+		display: ReturnType<typeof pickAuthoredMorphemeDisplay> | undefined,
+	): NonNullable<BreakdownTarget["morphemeMeta"]> {
+		return {
+			...(authored.separability
+				? { separability: authored.separability }
+				: {}),
+			...(display?.derivedPos ? { derivedPos: display.derivedPos } : {}),
+			...(display?.derivedGender
+				? { derivedGender: display.derivedGender }
+				: {}),
+			...(authored.seeGuideId ? { seeGuideId: authored.seeGuideId } : {}),
+			showFormations: authored.showFormations,
+		};
+	}
+
+	async function resolveTierAMorpheme(
+		target: Dumrel.LinkTarget,
+		route: { canonicalForm: string; family: string; kind: string },
+		shadow: Doc<"shadows"> | null,
+	): Promise<BreakdownTarget> {
+		const authored = await authoredMorphemeByKey(
+			`${target.language}:${target.kind}:${target.canonicalForm}`,
+		);
+		const canonicalForm = authored?.canonicalForm ?? target.canonicalForm;
+		const display = authored
+			? pickAuthoredMorphemeDisplay(
+					authored,
+					options.explanationLanguage,
+					options.ownerKind,
+				)
+			: undefined;
+		return {
+			...route,
+			canonicalForm,
+			state: authored ? "Authored" : "Unmet",
+			...(display ? { gloss: display.gloss } : {}),
+			...(authored
+				? { morphemeMeta: buildTierAMorphemeMeta(authored, display) }
+				: {}),
+			link: buildMorphemeHubLink(
+				target.language,
+				canonicalForm,
+				target.kind,
+				shadow,
+				null,
+			),
+		};
+	}
+
+	async function resolveTierBRoot(
+		target: Dumrel.LinkTarget,
+		route: { canonicalForm: string; family: string; kind: string },
+		shadow: Doc<"shadows"> | null,
+	): Promise<BreakdownTarget> {
+		const rootLemma =
+			(await storedLemma(target)) ??
+			(
+				await dictionaryLemmasForDescriptor(descriptorCacheKey(target))
+			)[0] ??
+			null;
+		const leadRootReading = rootLemma
+			? (await readingsByLemmaId(rootLemma._id))[0]
+			: undefined;
+		const leadRootKnow = leadRootReading
+			? await knowledgeByReadingKey(leadRootReading.readingKey)
+			: null;
+		const gloss = leadRootKnow
+			? extractOneLineGloss(leadRootKnow.knowledge, preferredLangs)
+			: undefined;
+		const emoji = leadRootReading
+			? unitReadingEmojiDescription(leadRootReading)
+			: undefined;
+		const hasStoredRootExplanation = Boolean(leadRootReading && gloss);
+		return {
+			...route,
+			state: hasStoredRootExplanation ? "Resolved" : "Unmet",
+			...(gloss ? { gloss } : {}),
+			...(emoji ? { emojiDescription: emoji } : {}),
+			morphemeMeta: {
+				hasStoredRootExplanation,
+				showFormations: true,
+			},
+			link: buildMorphemeHubLink(
+				target.language,
+				target.canonicalForm,
+				"Root",
+				shadow,
+				rootLemma,
+			),
+		};
+	}
+
+	async function resolveTierCLexeme(
+		target: Dumrel.LinkTarget,
+		route: { canonicalForm: string; family: string; kind: string },
+		shadow: Doc<"shadows"> | null,
+	): Promise<BreakdownTarget> {
+		const exactLemma = await storedLemma(target);
+		if (exactLemma) return resolveStoredLexeme(exactLemma, route);
+		const candidates = await dictionaryLemmasForDescriptor(
+			descriptorCacheKey(target),
+		);
+		const homographRisk = isCoreHomographRisk({
+			language: target.language,
+			family: target.family,
+			kind: target.kind,
+			canonicalForm: target.canonicalForm,
+		});
+		if (candidates.length === 1 && candidates[0] && !homographRisk) {
+			return resolveStoredLexeme(candidates[0], route);
+		}
+		const shadowLink = shadow
+			? ({ kind: "Shadow", shadowId: shadow._id } as const)
+			: null;
+		if (candidates.length >= 1) {
+			return {
+				...route,
+				state: "Ambiguous",
+				candidateCount: candidates.length,
+				link: shadowLink,
+			};
+		}
+		return { ...route, state: "Unmet", link: shadowLink };
+	}
+
 	/**
-	 * Where a piece leads: its stored Lemma, else the Unit Shadow interned for
-	 * it (every linked piece interns one, ADR 0050), so inherited pieces resolve
-	 * without their owner's locator.
+	 * Resolves a Breakdown piece target across the 3-tier lifecycle (ADR 0050,
+	 * ADR 0051, ADR 0059):
+	 * - Tier A (non-Root Morpheme): Authored catalog -> Hub-Spoke Lens (`$0`).
+	 * - Tier B (`Morpheme/Root`): Unified Root Hub (`$0`), annotated when a
+	 *   stored `Morpheme/Root` Reading exists.
+	 * - Tier C (Lexeme / Locution): Direct 1-Reading link or multi-Reading Lemma
+	 *   link when stored; `Ambiguous` or `Unmet` Shadow otherwise.
 	 */
 	async function resolveTarget(
 		target: Dumrel.LinkTarget,
@@ -154,23 +396,45 @@ function createBreakdownTargetResolver(ctx: QueryCtx) {
 			family: target.family,
 			kind: target.kind,
 		};
-		const lemma = await storedLemma(target);
-		if (lemma)
-			return { ...route, link: { kind: "Lemma", lemmaId: lemma._id } };
 		const shadow = await shadowByKey(
 			shadowKeyFor({ ...route, language: target.language }),
 		);
-		return {
-			...route,
-			link: shadow ? { kind: "Shadow", shadowId: shadow._id } : null,
-		};
+		if (target.family === "Morpheme" && target.kind !== "Root") {
+			return resolveTierAMorpheme(target, route, shadow);
+		}
+		if (target.family === "Morpheme" && target.kind === "Root") {
+			return resolveTierBRoot(target, route, shadow);
+		}
+		return resolveTierCLexeme(target, route, shadow);
 	}
 
-	/** Every stored Reading of a part's Lemma that holds a Breakdown or Source. */
+	/**
+	 * Every stored Reading of a part's Lemma that holds a Breakdown or Source.
+	 * Never walks an unbound homograph-risk Shadow (Bug #9), while still
+	 * walking unambiguous single-Lemma non-homograph Shadows cleanly.
+	 */
 	async function loadPartSources(
 		target: Dumrel.LinkTarget,
 	): Promise<readonly Dumrel.MorphemeSources[]> {
-		const lemma = await storedLemma(target);
+		let lemma = await storedLemma(target);
+		if (!lemma) {
+			if (
+				isCoreHomographRisk({
+					language: target.language,
+					family: target.family,
+					kind: target.kind,
+					canonicalForm: target.canonicalForm,
+				})
+			) {
+				return [];
+			}
+			const candidates = await dictionaryLemmasForDescriptor(
+				descriptorCacheKey(target),
+			);
+			if (candidates.length === 1 && candidates[0]) {
+				lemma = candidates[0];
+			}
+		}
 		if (!lemma) return [];
 		const readings = await ctx.db
 			.query("readings")
@@ -178,12 +442,7 @@ function createBreakdownTargetResolver(ctx: QueryCtx) {
 			.take(MAX_PART_READINGS);
 		const rows = await Promise.all(
 			readings.map((reading) =>
-				ctx.db
-					.query("accumulatedKnowledge")
-					.withIndex("by_owner_reading_key", (q) =>
-						q.eq("ownerReadingKey", reading.readingKey),
-					)
-					.unique(),
+				knowledgeByReadingKey(reading.readingKey),
 			),
 		);
 		const found: Dumrel.MorphemeSources[] = [];
@@ -234,23 +493,38 @@ export async function loadBreakdownView(
 	ctx: QueryCtx,
 	reading: Dumling.Reading<SupportedTargetLanguage>,
 	knowledge: Dumrel.ReadingKnowledge,
+	options?: LoadBreakdownViewOptions,
 ): Promise<BreakdownView | undefined> {
 	const stored = knowledge.breakdown?.constituents;
 	const policy = MORPHEME_POLICIES[reading.lemma.language];
-	const { resolveTarget, loadPartSources } =
-		createBreakdownTargetResolver(ctx);
+	const { resolveTarget, loadPartSources } = createBreakdownTargetResolver(
+		ctx,
+		{
+			ownerKind: reading.lemma.kind,
+			visitorId: options?.visitorId,
+			explanationLanguage: options?.explanationLanguage ?? "en",
+		},
+	);
 
 	const loadConstituents = async () =>
 		stored
 			? Promise.all(
-					stored.map(async (piece) =>
-						"target" in piece && piece.target
+					stored.map(async (piece) => {
+						if ("parts" in piece && Array.isArray(piece.parts)) {
+							return {
+								letters: piece.letters,
+								parts: await Promise.all(
+									piece.parts.map(resolveTarget),
+								),
+							};
+						}
+						return "target" in piece && piece.target
 							? {
 									letters: piece.letters,
 									target: await resolveTarget(piece.target),
 								}
-							: { letters: piece.letters },
-					),
+							: { letters: piece.letters };
+					}),
 				)
 			: undefined;
 
@@ -292,238 +566,4 @@ export async function loadBreakdownView(
 		...(constituents ? { constituents } : {}),
 		...(morphemes ? { morphemes } : {}),
 	};
-}
-
-export type LoadFormationsOptions = {
-	readonly ownerLoader?: ReadingOwnerLoader;
-	readonly preloadedReferences?: readonly Doc<"structuralShadowReferences">[];
-	readonly visitorId?: string;
-};
-
-function computeFormationHeadRole(
-	lemma: Doc<"lemmas">,
-	breakdown: Dumrel.ReadingKnowledge["breakdown"],
-	matchedPieceIndices: readonly number[],
-): "head" | "modifier" | null {
-	const constituents = breakdown?.constituents;
-	if (!constituents || matchedPieceIndices.length === 0) return null;
-	const headIndex =
-		breakdown.headPieceIndex !== undefined
-			? breakdown.headPieceIndex
-			: defaultHeadPieceIndex(
-					lemma.language as Dumling.Language,
-					lemma.family as Dumling.Family,
-					constituents,
-				);
-	if (headIndex === null || headIndex === undefined) return null;
-	if (headIndex < 0 || headIndex >= constituents.length) return null;
-	const matchedLexical = matchedPieceIndices.some((idx) => {
-		const piece = constituents[idx];
-		return (
-			piece !== undefined &&
-			"target" in piece &&
-			piece.target !== undefined &&
-			piece.target.family !== "Morpheme"
-		);
-	});
-	if (!matchedLexical) return null;
-	return matchedPieceIndices.includes(headIndex) ? "head" : "modifier";
-}
-
-function collectFormationOwners(
-	references: readonly Doc<"structuralShadowReferences">[],
-): Map<string, { via: "Constituents" | "Source"; pieceIndices: number[] }> {
-	const owners = new Map<
-		string,
-		{ via: "Constituents" | "Source"; pieceIndices: number[] }
-	>();
-	for (const { aspect, path, ownerReadingKey } of references) {
-		if (aspect === "breakdown" && path.startsWith("constituents.")) {
-			const idx = Number.parseInt(path.slice("constituents.".length), 10);
-			const existing = owners.get(ownerReadingKey);
-			if (existing && existing.via === "Constituents") {
-				if (Number.isFinite(idx)) existing.pieceIndices.push(idx);
-			} else {
-				owners.set(ownerReadingKey, {
-					via: "Constituents",
-					pieceIndices: Number.isFinite(idx) ? [idx] : [],
-				});
-			}
-		} else if (aspect === "source" && !owners.has(ownerReadingKey)) {
-			owners.set(ownerReadingKey, { via: "Source", pieceIndices: [] });
-		}
-	}
-	return owners;
-}
-
-function buildFormationItem(input: {
-	readonly via: "Constituents" | "Source";
-	readonly pieceIndices: readonly number[];
-	readonly reading: Doc<"readings">;
-	readonly lemma: Doc<"lemmas">;
-	readonly knowledge: unknown;
-	readonly encounterCount: number | undefined;
-	readonly includeEncounterCount: boolean;
-}): {
-	readonly group: FormationsView[number]["group"];
-	readonly item: FormationsView[number]["formations"][number];
-} | null {
-	const breakdown = asKnowledge(input.knowledge).breakdown;
-	let group: FormationsView[number]["group"] = "Sourced";
-	let headRole: "head" | "modifier" | null = null;
-	if (input.via === "Constituents") {
-		const constituents = breakdown?.constituents;
-		if (!constituents) return null;
-		group = formationGroupOf(input.lemma, constituents);
-		headRole = computeFormationHeadRole(
-			input.lemma,
-			breakdown,
-			input.pieceIndices,
-		);
-	}
-	const gender = extractLemmaGender(input.lemma.coreFeatures);
-	const gloss = extractOneLineGloss(input.knowledge);
-	return {
-		group,
-		item: {
-			readingId: input.reading._id,
-			canonicalForm: input.lemma.canonicalForm,
-			emojiDescription: unitReadingEmojiDescription(input.reading),
-			reflexive: storedReflexiveSlot(
-				input.knowledge,
-				input.lemma.language,
-			),
-			kind: input.lemma.kind,
-			...(gender ? { gender } : {}),
-			...(gloss ? { gloss } : {}),
-			...(headRole !== null ? { headRole } : {}),
-			...(input.includeEncounterCount
-				? { encounterCount: input.encounterCount ?? 0 }
-				: {}),
-			target: { kind: "Reading", readingId: input.reading._id },
-		},
-	};
-}
-
-/**
- * The stored words built on a base (ADR 0050): those whose Constituents link
- * to it, grouped by the Kind of their other pieces, and those whose Source
- * names it. The base is named by its Shadow: a pending base's own, or the
- * one interned for a stored Lemma's identity, so resolution needs no move.
- * Computed from the links, never stored.
- */
-async function loadFormationsOfShadow(
-	ctx: QueryCtx,
-	shadowId: Id<"shadows">,
-	language?: string,
-	options?: LoadFormationsOptions,
-): Promise<FormationsView> {
-	const [references, shadow] = await Promise.all([
-		options?.preloadedReferences !== undefined
-			? Promise.resolve(options.preloadedReferences)
-			: ctx.db
-					.query("structuralShadowReferences")
-					.withIndex("by_shadow_id", (q) =>
-						q.eq("shadowId", shadowId),
-					)
-					.take(MAX_FORMATION_REFERENCES),
-		language ? Promise.resolve(null) : ctx.db.get(shadowId),
-	]);
-	const sortLocale = language ?? shadow?.language ?? SCROLL_TARGET_LANGUAGE;
-	const owners = collectFormationOwners(references);
-	if (owners.size === 0) return [];
-	const ownerLoader = options?.ownerLoader ?? createReadingOwnerLoader(ctx);
-	const loadedByKey = await ownerLoader.loadMany([...owners.keys()]);
-	const readingIds = [...owners.keys()].flatMap((ownerKey) => {
-		const reading = loadedByKey.get(ownerKey)?.reading;
-		return reading ? [reading._id] : [];
-	});
-	const encounters = options?.visitorId
-		? await countVisitorReadingEncounters(
-				ctx,
-				options.visitorId,
-				readingIds,
-			)
-		: new Map<Id<"readings">, number>();
-
-	const groups = new Map<
-		FormationsView[number]["group"],
-		FormationsView[number]["formations"]
-	>();
-	for (const [ownerReadingKey, { via, pieceIndices }] of owners) {
-		const loaded = loadedByKey.get(ownerReadingKey);
-		if (!loaded?.reading || !loaded.lemma) continue;
-		const built = buildFormationItem({
-			via,
-			pieceIndices,
-			reading: loaded.reading,
-			lemma: loaded.lemma,
-			knowledge: loaded.knowledge?.knowledge,
-			encounterCount: encounters.get(loaded.reading._id),
-			includeEncounterCount: options?.visitorId !== undefined,
-		});
-		if (!built) continue;
-		const members = groups.get(built.group) ?? [];
-		members.push(built.item);
-		groups.set(built.group, members);
-	}
-	const collator = collatorFor(sortLocale);
-	return formationGroupValues.flatMap((group) => {
-		const formations = groups.get(group);
-		return formations
-			? [
-					{
-						group,
-						formations: formations.sort((left, right) => {
-							const leftEnc =
-								(left.encounterCount ?? 0) > 0 ? 1 : 0;
-							const rightEnc =
-								(right.encounterCount ?? 0) > 0 ? 1 : 0;
-							if (leftEnc !== rightEnc) return rightEnc - leftEnc;
-							return collator.compare(
-								left.canonicalForm,
-								right.canonicalForm,
-							);
-						}),
-					},
-				]
-			: [];
-	});
-}
-
-/** A base's Formations, by the Shadow a Lemma or a Shadow Note stands for. */
-export async function loadFormations(
-	ctx: QueryCtx,
-	base:
-		| { readonly shadowId: Id<"shadows">; readonly language?: string }
-		| (BreakdownRoute & {
-				readonly language: string;
-				readonly canonicalForm: string;
-		  }),
-	options?: LoadFormationsOptions,
-): Promise<FormationsView> {
-	if ("shadowId" in base)
-		return loadFormationsOfShadow(
-			ctx,
-			base.shadowId,
-			base.language,
-			options,
-		);
-	const shadow = await ctx.db
-		.query("shadows")
-		.withIndex("by_shadow_key", (q) =>
-			q.eq(
-				"shadowKey",
-				shadowKeyFor({
-					language: base.language,
-					canonicalForm: base.canonicalForm,
-					family: base.family,
-					kind: base.kind,
-				}),
-			),
-		)
-		.unique();
-	return shadow
-		? loadFormationsOfShadow(ctx, shadow._id, base.language, options)
-		: [];
 }

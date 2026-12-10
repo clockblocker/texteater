@@ -162,3 +162,24 @@ export async function countVisitorReadingEncounters(
 	);
 	return new Map(counts);
 }
+
+/** Fast 1-read check for whether a Visitor has encountered each Reading in a Scroll. */
+export async function hasVisitorEncounteredReadings(
+	ctx: QueryCtx,
+	visitorId: string,
+	readingIds: readonly Id<"readings">[],
+): Promise<ReadonlySet<Id<"readings">>> {
+	const uniqueIds = [...new Set(readingIds)];
+	const hits = await Promise.all(
+		uniqueIds.map(async (readingId) => {
+			const row = await ctx.db
+				.query("visitorEncounters")
+				.withIndex("by_visitor_id_and_reading_id", (q) =>
+					q.eq("visitorId", visitorId).eq("readingId", readingId),
+				)
+				.first();
+			return row ? readingId : null;
+		}),
+	);
+	return new Set(hits.filter((id): id is Id<"readings"> => id !== null));
+}

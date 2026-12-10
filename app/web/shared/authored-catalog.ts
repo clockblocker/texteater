@@ -1,7 +1,26 @@
 import type * as Dumling from "dumling/types";
-import type * as Dumrel from "dumrel/types";
 import type { CompiledAuthoredGuide, GuideTriggerRow } from "./guide-types";
 import { sharedLanguageAdapter } from "./languages/registry";
+
+export type LocalizedCopy = {
+	readonly en: string;
+	readonly ru: string;
+};
+
+export type AuthoredCatalogMorphemeSense = {
+	readonly label?: LocalizedCopy;
+	readonly gloss: LocalizedCopy;
+	readonly coreFunction: LocalizedCopy;
+	readonly derivedPos?: string;
+	readonly derivedGender?: string;
+	readonly readingHint?: LocalizedCopy;
+	readonly examples: readonly string[];
+};
+
+export type AuthoredCatalogMorphemePartRef = {
+	readonly kind: string;
+	readonly canonicalForm: string;
+};
 
 export type AuthoredCatalogMorpheme = {
 	readonly morphemeKey: string;
@@ -9,23 +28,44 @@ export type AuthoredCatalogMorpheme = {
 	readonly canonicalForm: string;
 	readonly kind: string;
 	readonly separability?: string;
+	readonly catalogTier: "core" | "compound";
+	readonly showFormations: boolean;
 	readonly glossEn: string;
 	readonly glossRu: string;
 	readonly coreFunctionEn: string;
 	readonly coreFunctionRu: string;
+	readonly senses: readonly AuthoredCatalogMorphemeSense[];
+	readonly allomorphs?: readonly string[];
+	readonly parts?: readonly AuthoredCatalogMorphemePartRef[];
 	readonly examples: readonly string[];
+	readonly seeGuideId?: string;
 };
 
-type AuthoredCatalogReading = {
+/** NFC-normalizes and trims a morpheme canonical form while preserving case, hyphens, and diacritics. */
+export function normalizeMorphemeCanonicalForm(form: string): string {
+	return form.normalize("NFC").trim();
+}
+
+/** Canonical `(language, kind, canonicalForm)` identity key for an authored structural morpheme. */
+export function morphemeCatalogKey(
+	language: string,
+	kind: string,
+	canonicalForm: string,
+): string {
+	return `${language}:${kind}:${normalizeMorphemeCanonicalForm(canonicalForm)}`;
+}
+
+export type AuthoredCatalogReading = {
 	readonly readingKey: string;
 	readonly lemmaKey: string;
 	readonly language: string;
+	readonly shadowDescriptorKey?: string;
 	readonly isArticle: boolean;
 	readonly reading: unknown;
 	readonly lemma: unknown;
 	readonly knowledge: unknown;
 	readonly functionalFacets?: unknown;
-	readonly usageTip?: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	readonly usageTip?: LocalizedCopy;
 	readonly seeGuideId?: string;
 };
 
@@ -76,9 +116,18 @@ export type AuthoredCatalogPort = {
 	authoredReadingByKey?(
 		readingKey: string,
 	): Promise<AuthoredCatalogReading | null>;
-	morphemesForLanguage?(
+	authoredReadingsByShadowDescriptor?(
+		shadowDescriptorKey: string,
+	): Promise<readonly AuthoredCatalogReading[]>;
+	morphemesForLanguage(
 		language: string,
 	): Promise<readonly AuthoredCatalogMorpheme[]>;
+	morphemeByKindAndForm(
+		language: string,
+		kind: string,
+		canonicalForm: string,
+	): Promise<AuthoredCatalogMorpheme | null>;
+	/** @deprecated Prefer `morphemeByKindAndForm` so cross-kind forms never collide. */
 	morphemeByForm?(
 		language: string,
 		canonicalForm: string,

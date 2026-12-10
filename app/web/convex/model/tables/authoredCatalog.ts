@@ -5,6 +5,7 @@ export const authoredCatalogReadingRowValidator = v.object({
 	readingKey: v.string(),
 	lemmaKey: v.string(),
 	language: v.string(),
+	shadowDescriptorKey: v.optional(v.string()),
 	isArticle: v.boolean(),
 	readingJson: v.string(),
 	lemmaJson: v.string(),
@@ -20,11 +21,16 @@ export const authoredCatalogMorphemeRowValidator = v.object({
 	canonicalForm: v.string(),
 	kind: v.string(),
 	separability: v.optional(v.string()),
+	catalogTier: v.optional(v.union(v.literal("core"), v.literal("compound"))),
+	showFormations: v.optional(v.boolean()),
 	glossEn: v.string(),
 	glossRu: v.string(),
 	coreFunctionEn: v.string(),
 	coreFunctionRu: v.string(),
 	examples: v.array(v.string()),
+	allomorphs: v.optional(v.array(v.string())),
+	seeGuideId: v.optional(v.string()),
+	entryJson: v.optional(v.string()),
 });
 
 export const authoredCatalogFusionRowValidator = v.object({
@@ -113,11 +119,14 @@ export const authoredCatalogTables = {
 
 	authoredCatalogReadings: defineTable(authoredCatalogReadingRowValidator)
 		.index("by_reading_key", ["readingKey"])
-		.index("by_language", ["language"]),
+		.index("by_language", ["language"])
+		.index("by_shadow_descriptor", ["shadowDescriptorKey"]),
 
 	authoredCatalogMorphemes: defineTable(authoredCatalogMorphemeRowValidator)
 		.index("by_language", ["language"])
-		.index("by_language_and_form", ["language", "canonicalForm"]),
+		.index("by_language_and_form", ["language", "canonicalForm"])
+		.index("by_language_kind_form", ["language", "kind", "canonicalForm"])
+		.index("by_morpheme_key", ["morphemeKey"]),
 
 	authoredCatalogFusions: defineTable(
 		authoredCatalogFusionRowValidator,

@@ -282,10 +282,12 @@ A learner-facing projection of one durable Occurrence Attestation that follows
 its resolved Reading route. It adds no identity.
 
 **Shadow Note**:
-A projection of one Unit Shadow and the pending references to it, Breakdown
-pieces and Sources included, so it carries a pending base's Formations
-(Dumrel) until resolution moves them to the Lemma. It does not turn that
-Shadow into a provisional Reading. See [ADR 0050].
+A projection of an unmet Lexeme, Locution, or Saying Unit Shadow (or an unbound
+homograph candidate) and the references to it, Breakdown pieces and Sources
+included, carrying pending Formations (Dumrel) and explicit on-demand Citation
+Lookup until resolved to a stored Lemma. Structural Morphemes and Roots open
+Hub-Spoke Lenses directly rather than Shadow Notes. See [ADR 0050], [ADR 0051],
+and [ADR 0059].
 
 **Visitor**:
 A stable anonymous interaction identity that owns Visitor Encounter history

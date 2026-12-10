@@ -5,9 +5,11 @@ import {
 	NoteList,
 	NoteSection,
 } from "lego";
+import { ChevronRightIcon } from "lucide-react";
 import { Fragment, useState } from "react";
 import { genderToLinkTone } from "@/views/lenses/lens-badges";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
+import type { HeadednessDirection } from "../../../../../../shared/languages/morpheme-script";
 import type { NoteDataFor } from "../../../note/data";
 import { type CitationPresenter, citationText } from "../../citation";
 
@@ -15,7 +17,7 @@ type Formations = NoteDataFor<"Lemma">["formations"];
 type FormationGroup = Formations[number];
 type FormationMember = FormationGroup["formations"][number];
 
-/** DWDS shows three words per line and folds the rest behind `… N weitere`. */
+/** DWDS shows three words per line and folds the rest behind `Show N more`. */
 const FOLDED_AFTER = 3;
 
 function groupLabel({ group, formations }: FormationGroup): string {
@@ -29,12 +31,39 @@ function groupLabel({ group, formations }: FormationGroup): string {
 		case "Derivations":
 			return "Derivations";
 		case "Sourced":
-			// DWDS's `als Grundform`: the words that name this one as their
-			// Source, as `Lauf` names `laufen` ("from laufen").
 			return "Base of";
 		case "Phrases":
 			return "Phrases";
 	}
+}
+
+function splitRoleLabels(
+	group: FormationGroup,
+	baseCanonicalForm: string | undefined,
+	defaultHeadedness: HeadednessDirection,
+): { readonly head: string; readonly modifier: string } {
+	const base = groupLabel(group);
+	// Positional compound labels (`…Haus` / `Haus…`) ONLY on rightmost-headed Compounds.
+	if (
+		group.group === "Compounds" &&
+		defaultHeadedness === "rightmost" &&
+		baseCanonicalForm
+	) {
+		return {
+			head: `${base} (…${baseCanonicalForm})`,
+			modifier: `${base} (${baseCanonicalForm}…)`,
+		};
+	}
+	if (defaultHeadedness === "leftmost") {
+		return {
+			head: `${base} (main part)`,
+			modifier: `${base} (modifier)`,
+		};
+	}
+	return {
+		head: `${base} (as head)`,
+		modifier: `${base} (as modifier)`,
+	};
 }
 
 function FormationMembersList({
@@ -68,7 +97,6 @@ function FormationMembersList({
 						onClick={() => follow(formation.target)}
 					>
 						<bdi>{cited(formation)}</bdi>
-						{/* Two Readings cited alike tell themselves apart by emoji. */}
 						{ambiguous.has(cited(formation)) ? (
 							<span aria-hidden="true" className="ms-[0.25em]">
 								{formation.emojiDescription}
@@ -96,11 +124,15 @@ function FormationLine({
 	ambiguous,
 	follow,
 	cited,
+	baseCanonicalForm,
+	defaultHeadedness,
 }: {
 	readonly group: FormationGroup;
 	readonly ambiguous: ReadonlySet<string>;
 	readonly follow: (target: WorkspaceTarget) => void;
 	readonly cited: (formation: FormationMember) => string;
+	readonly baseCanonicalForm?: string;
+	readonly defaultHeadedness: HeadednessDirection;
 }) {
 	const baseLabel = groupLabel(group);
 	const asHead = group.formations.filter(
@@ -109,9 +141,12 @@ function FormationLine({
 	const asModifier = group.formations.filter(
 		(member) => member.headRole === "modifier",
 	);
-	// ADR 0059: when a compound/formation group contains both head and modifier
-	// uses of the base, split into clear "As head" vs "As modifier" lines.
 	if (asHead.length > 0 && asModifier.length > 0) {
+		const roleLabels = splitRoleLabels(
+			group,
+			baseCanonicalForm,
+			defaultHeadedness,
+		);
 		const untagged = group.formations.filter(
 			(member) =>
 				member.headRole !== "head" && member.headRole !== "modifier",
@@ -119,14 +154,14 @@ function FormationLine({
 		return (
 			<div className="flex flex-col gap-1">
 				<FormationMembersList
-					label={`${baseLabel} (as head)`}
+					label={roleLabels.head}
 					members={asHead}
 					ambiguous={ambiguous}
 					follow={follow}
 					cited={cited}
 				/>
 				<FormationMembersList
-					label={`${baseLabel} (as modifier)`}
+					label={roleLabels.modifier}
 					members={asModifier}
 					ambiguous={ambiguous}
 					follow={follow}
@@ -156,17 +191,26 @@ function FormationLine({
 	);
 }
 
+export type WordFamilyRootChip = {
+	readonly canonicalForm: string;
+	readonly gloss?: string;
+	readonly link: WorkspaceTarget;
+};
+
 /**
- * The stored words built on a base (ADR 0050, ADR 0059), one line per group
- * as DWDS's word-formation panel sets them: `Prefixed verbs: abkaufen ·
- * einkaufen · verkaufen … 2 more`, splitting `As head` vs `As modifier` when
- * both roles occur and offering a one-click jump into the Hub-Spoke Lens.
+ * The stored words built on a base (`Word family`, ADR 0050, ADR 0059),
+ * rendered as a top-level Sheet `NoteSection` with positional compound labels
+ * (`…Haus` / `Haus…`) for rightmost-headed compounds, an optional `Root` hub
+ * chip for simplex words, and a one-click jump into the Hub-Spoke Family Lens.
  */
 export function FormationsSection({
 	formations,
 	follow,
 	cite,
 	onOpenHubLens,
+	baseCanonicalForm,
+	defaultHeadedness = "rightmost",
+	rootChip,
 	inline = false,
 }: {
 	readonly formations: Formations;
@@ -174,10 +218,14 @@ export function FormationsSection({
 	/** Prints each formation's Citation (ADR 0052). */
 	readonly cite: CitationPresenter;
 	readonly onOpenHubLens?: () => void;
-	/** When rendered inside a Reading's Breakdown section rather than as its own top-level NoteSection. */
+	readonly baseCanonicalForm?: string;
+	readonly defaultHeadedness?: HeadednessDirection;
+	/** Quiet `Root: [ spann › ]` chip surfaced when `MorphemesLine` is suppressed. */
+	readonly rootChip?: WordFamilyRootChip;
+	/** Legacy inline mode (kept optional for compact contexts). */
 	readonly inline?: boolean;
 }) {
-	if (formations.length === 0) return null;
+	if (formations.length === 0 && !rootChip) return null;
 	const cited = (formation: FormationMember) =>
 		citationText(cite({ ...formation, lemma: formation }));
 	const counts = new Map<string, number>();
@@ -191,19 +239,45 @@ export function FormationsSection({
 	);
 
 	const content = (
-		<div data-slot="formations-list" className="flex flex-col gap-1.5">
-			<NoteList as="div" gap="tight">
-				{formations.map((group) => (
-					<FormationLine
-						key={group.group}
-						group={group}
-						ambiguous={ambiguous}
-						follow={follow}
-						cited={cited}
-					/>
-				))}
-			</NoteList>
-			{onOpenHubLens ? (
+		<div data-slot="formations-list" className="flex flex-col gap-2">
+			{rootChip ? (
+				<div
+					data-slot="word-family-root-chip"
+					className="flex flex-wrap items-center gap-2 text-xs"
+				>
+					<NoteAside>Root:</NoteAside>
+					<button
+						type="button"
+						onClick={() => follow(rootChip.link)}
+						className="inline-flex cursor-pointer items-center gap-1 rounded-[6px] border border-hairline bg-raised/65 px-2 py-0.5 text-[0.875rem] font-[460] text-ink transition-[background-color,border-color,scale] duration-150 active:scale-[0.96] hover-fine:hover:border-line-strong hover-fine:hover:bg-raised focus-visible:outline-2 focus-visible:outline-link"
+					>
+						<bdi>{rootChip.canonicalForm}</bdi>
+						<ChevronRightIcon
+							aria-hidden="true"
+							className="size-3.5 text-ink-faint"
+						/>
+					</button>
+					{rootChip.gloss ? (
+						<span className="text-ink-muted">{rootChip.gloss}</span>
+					) : null}
+				</div>
+			) : null}
+			{formations.length > 0 ? (
+				<NoteList as="div" gap="tight">
+					{formations.map((group) => (
+						<FormationLine
+							key={group.group}
+							group={group}
+							ambiguous={ambiguous}
+							follow={follow}
+							cited={cited}
+							baseCanonicalForm={baseCanonicalForm}
+							defaultHeadedness={defaultHeadedness}
+						/>
+					))}
+				</NoteList>
+			) : null}
+			{onOpenHubLens && formations.length > 0 ? (
 				<div className="pt-0.5">
 					<GrammarChip
 						kind="link"
@@ -222,7 +296,7 @@ export function FormationsSection({
 				className="mt-2 flex flex-col gap-1 border-t border-hairline/70 pt-2"
 			>
 				<h3 className="text-[0.6875rem] font-medium tracking-[0.04em] text-ink-faint uppercase">
-					Formations
+					Word family
 				</h3>
 				{content}
 			</div>
@@ -231,7 +305,7 @@ export function FormationsSection({
 
 	return (
 		<NoteSection
-			label="Formations"
+			label="Word family"
 			data-block-kind="formations"
 			visibility="sheet"
 		>

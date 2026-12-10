@@ -30,6 +30,7 @@
 		"src/themes.css",
 		"src/guide-themes.css",
 		"src/note-morph.css",
+		"src/note-breakdown-rail.css",
 		"src/note-title.css",
 		"README.md",
 		"LICENSE"

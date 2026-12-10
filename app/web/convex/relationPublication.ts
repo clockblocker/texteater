@@ -538,7 +538,7 @@ const reviewProjectionValidator = v.object({
 	relation: directSemanticRelationValidator,
 	sourceReadingId: v.id("readings"),
 	sourceReadingKey: v.string(),
-	contextAttestationId: v.id("attestations"),
+	contextAttestationId: v.optional(v.id("attestations")),
 	targetShadow: relationTargetShadowValidator,
 	verdictArtifactPath: v.string(),
 	fingerprints: relationPublicationFingerprintsValidator,

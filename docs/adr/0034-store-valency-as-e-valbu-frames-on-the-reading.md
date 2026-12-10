@@ -79,7 +79,9 @@ accumulation
    pattern `<TARGET>` realizes in that creating sentence, anchored to
    `attestation.valencyEvidence`, and records it on both the Reading's
    `valency` and the creating Attestation's `realizedValencyPattern`.
-2. On a **reused** (or authored) Reading, post-click
+2. On a **reused**, authored, or Citation-created Reading (which starts
+   without `valency` until first encountered in a Scroll;
+   [ADR 0050](./0050-break-a-reading-down-into-its-constituents.md)), post-click
    `knowledge.accumulateValency` runs asynchronously after the click commits:
    `jev` judges whether one of the Reading's stored patterns matches what this
    sentence realizes; only after `NoMatch` (or when no patterns are stored yet)

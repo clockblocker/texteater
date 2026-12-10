@@ -1,0 +1,138 @@
+/* Breakdown constituent pills (resting-Card zero-reflow), Precision 2-row
+   Morphemes Rail (ADR 0051), and collapsible Tier B Root Hub tree fold. */
+@layer components {
+	/* Breakdown constituent pills stay zero-reflow under all 3 resting-Card
+	   selectors: padding and border-width remain invariant; only surfaces and
+	   border color calm quietly so transitioning to interactive never jumps. */
+	:is(
+		[data-resting],
+		[data-resting-controls="true"],
+		[data-note-resting="true"]
+	) [data-constituent-chip]:not([data-deck-interactive="true"]) {
+		background-color: transparent;
+		border-color: transparent;
+		color: var(--ink-muted);
+	}
+
+	/* Precision 2-row Morphemes Rail (ADR 0051): script-calibrated metrics,
+	   zero phantom spacing between segments, overflow-y: visible for marks
+	   and diacritics, and sub-linear rail placement for Japanese. */
+	[data-slot="morphemes-scroller"] {
+		--morph-lh: 1.25;
+		--morph-rail-gap: 0.26em;
+		--morph-ls: 0.015em;
+		--morph-scroll-pt: 0.2em;
+		overflow-x: auto;
+		overflow-y: visible;
+		scrollbar-width: none;
+		padding-top: var(--morph-scroll-pt);
+		padding-bottom: 0.2em;
+	}
+
+	[data-slot="morphemes-scroller"]::-webkit-scrollbar {
+		display: none;
+	}
+
+	[data-slot="morphemes-scroller"][data-morph-script="cyrillic"] {
+		--morph-lh: 1.3;
+		--morph-rail-gap: 0.3em;
+		--morph-ls: 0.015em;
+		--morph-scroll-pt: 0.2em;
+	}
+
+	[data-slot="morphemes-scroller"][data-morph-script="japanese"] {
+		--morph-lh: 1.3;
+		--morph-rail-gap: 0.24em;
+		--morph-ls: 0.02em;
+		--morph-scroll-pt: 1.25em;
+	}
+
+	[data-slot="morphemes-scroller"][data-morph-script="hebrew"] {
+		--morph-lh: 1.55;
+		--morph-rail-gap: 0.38em;
+		--morph-ls: 0;
+		--morph-scroll-pt: 0.25em;
+	}
+
+	[data-slot="morphemes-scroller"][data-morph-script="arabic"] {
+		--morph-lh: 1.65;
+		--morph-rail-gap: 0.5em;
+		--morph-ls: 0;
+		--morph-scroll-pt: 0.3em;
+	}
+
+	[data-slot="morphemes-toolbar"] {
+		display: inline-flex;
+		align-items: flex-end;
+		white-space: nowrap;
+		line-height: var(--morph-lh);
+		letter-spacing: var(--morph-ls);
+	}
+
+	[data-slot="morphemes-scroller"][data-morph-rail-pos="below"]
+		[data-slot="morphemes-toolbar"] {
+		align-items: flex-start;
+	}
+
+	[data-slot="morpheme-piece"] {
+		position: relative;
+		display: inline-flex;
+		flex-direction: column;
+		align-items: stretch;
+		min-width: 0;
+		padding: 0;
+		margin: 0;
+		gap: var(--morph-rail-gap);
+	}
+
+	[data-slot="morphemes-scroller"][data-morph-rail-pos="below"]
+		[data-slot="morpheme-piece"] {
+		flex-direction: column-reverse;
+	}
+
+	/* Expanded vertical hit bleed without adding visual spacing; narrow 1-2 char
+	   pieces also bleed +-3px horizontally on a higher stacking layer. */
+	[data-slot="morpheme-piece"]::before {
+		content: "";
+		position: absolute;
+		inset-block: -6px;
+		inset-inline: 0;
+		pointer-events: auto;
+	}
+
+	[data-slot="morpheme-piece"][data-morph-narrow="true"] {
+		z-index: 1;
+	}
+
+	[data-slot="morpheme-piece"][data-morph-narrow="true"]::before {
+		inset-inline: -3px;
+	}
+
+	/* Pure CSS enclosing box for overt Ending morphemes: outline adds 0px width. */
+	[data-slot="morpheme-glyphs"][data-morph-ending-box="true"] {
+		border-radius: 3px;
+		outline: 1.45px solid currentColor;
+		outline-offset: 0.5px;
+	}
+
+	/* Collapsible Hop 2+ inline tree fold inside Tier B Root Hub. */
+	[data-slot="root-tree-fold"] {
+		display: grid;
+		grid-template-rows: 0fr;
+	}
+
+	[data-slot="root-tree-fold"][data-open="true"] {
+		grid-template-rows: 1fr;
+	}
+
+	[data-slot="root-tree-fold"] > [data-slot="root-tree-fold-inner"] {
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		[data-slot="root-tree-fold"] {
+			transition: grid-template-rows 180ms cubic-bezier(0.23, 1, 0.32, 1);
+		}
+	}
+}

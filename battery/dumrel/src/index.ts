@@ -36,8 +36,11 @@ export {
 } from "./relations.js";
 export { selectKnowledge } from "./select-knowledge.js";
 export {
+	defaultHeadednessFor,
+	isCoreHomographRisk,
 	isDisplayFormCompatible,
 	matchesCoreFeaturesFilter,
+	rootFamilyModelFor,
 	usesUltimateRoot,
 } from "./shadow-matching.js";
 export { translationText } from "./translation.js";

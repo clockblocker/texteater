@@ -30,6 +30,8 @@ export const englishLanguagePack = defineDumrelLanguagePack({
 		ultimateRootOptIn: false,
 		displayFormCompatible: (hint, stored) =>
 			isLatinDisplayFormCompatible("en", hint, stored),
+		coreFeatureHomographPolicy: "safe-unless-multi-lemma",
+		rootFamilyModel: "concatenative",
 	},
 	valency: {
 		policy: {

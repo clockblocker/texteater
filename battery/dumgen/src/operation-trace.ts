@@ -104,6 +104,8 @@ export type OperationTrace = {
 		| "segment.inMorphemes"
 		| "resolve.grammar"
 		| "resolve.reading"
+		| "resolve.dictionaryLookup"
+		| "resolve.morphemeRoot"
 		| "translate.sentence"
 		| "translate.selection"
 		| "explain.pronoun"

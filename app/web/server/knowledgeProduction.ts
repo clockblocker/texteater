@@ -59,17 +59,19 @@ export type KnowledgeProduction = {
 };
 
 /**
- * One run's input, `knowledge.produce`'s: the occurrence's Encounter and
- * Attestation, whose `valencyEvidence` is the attested government, its
- * Reading, whether the occurrence created the Reading (`New`) or reused it
- * (`TopUp`), what to produce, and whether to break the Reading down when
- * its Source leaves the Breakdown standing (`breakdown`,
- * `knowledgeBreakdown.ts`).
+ * One run's input, `knowledge.produce`'s: in Occurrence mode, the Encounter
+ * and Attestation (whose `valencyEvidence` is the attested government); in
+ * Citation mode (`encounter`/`attestation` omitted, ADR 0050), an optional
+ * short `contextHint` (e.g. `"constituent of Meteoritenhagel"`). Also carries
+ * the Reading, whether the occurrence created the Reading (`New`) or reused it
+ * (`TopUp`), what to produce, and whether to break the Reading down when its
+ * Source leaves the Breakdown standing (`breakdown`, `knowledgeBreakdown.ts`).
  */
 export type KnowledgeInput = {
-	readonly encounter: ClickEncounter;
+	readonly encounter?: ClickEncounter;
 	readonly reading: Dumling.Reading<SupportedTargetLanguage>;
-	readonly attestation: Dumling.Attestation<SupportedTargetLanguage>;
+	readonly attestation?: Dumling.Attestation<SupportedTargetLanguage>;
+	readonly contextHint?: string;
 	readonly origin: "New" | "TopUp";
 	readonly request: KnowledgeRequest;
 	readonly breakdown: boolean;

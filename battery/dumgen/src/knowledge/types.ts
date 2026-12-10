@@ -113,9 +113,15 @@ export type ProduceKnowledgeInput<
 	 * every prompt (#623); a Foreign Reading has none (ADR 0045).
 	 */
 	readonly reading: Dumling.Reading<L>;
-	/** The occurrence's Attestation, of the Reading's Lemma. */
-	readonly attestation: Dumling.Attestation<L>;
-	readonly sentence: KnowledgeSentence;
+	/**
+	 * The occurrence's Attestation, of the Reading's Lemma. Omitted in Citation
+	 * mode (ADR 0050, ADR 0034), where `valency` must not be requested.
+	 */
+	readonly attestation?: Dumling.Attestation<L>;
+	/** Occurrence sentence; optional in Citation mode (`contextHint` provides framing). */
+	readonly sentence?: KnowledgeSentence;
+	/** Optional standalone framing for Citation mode (e.g. `"constituent of Meteoritenhagel"`). */
+	readonly contextHint?: string;
 	readonly origin: KnowledgeOrigin;
 	/**
 	 * The aspects to produce. An aspect the Reading's route does not apply

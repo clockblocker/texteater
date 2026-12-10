@@ -2,8 +2,10 @@ import { describe, expect, test } from "bun:test";
 import type * as Dumling from "dumling/types";
 import {
 	applyKnowledgeChange,
+	defaultHeadednessFor,
 	defaultHeadPieceIndex,
 	extractGovernmentFacets,
+	isCoreHomographRisk,
 	isDisplayFormCompatible,
 	isPairedStructuralRelation,
 	languagePackRelationPresets,
@@ -12,6 +14,7 @@ import {
 	projectGovernment,
 	projectPrepositionalGovernment,
 	projectSemanticRelations,
+	rootFamilyModelFor,
 	selectKnowledge,
 	usesUltimateRoot,
 } from "dumrel";
@@ -362,6 +365,133 @@ describe("ADR 0059: Step-2 Shadow matching hooks and ultimateRoot opt-in", () =>
 		expect(isJapaneseDisplayFormCompatible("あける", "ひらく")).toBe(false);
 		expect(usesUltimateRoot("de")).toBe(false);
 		expect(usesUltimateRoot("he")).toBe(true);
+		expect(defaultHeadednessFor("de")).toBe("rightmost");
+		expect(defaultHeadednessFor("he")).toBe("leftmost");
+		expect(rootFamilyModelFor("de")).toBe("concatenative");
+		expect(rootFamilyModelFor("he")).toBe("binyan-mishkal");
+	});
+
+	test("isCoreHomographRisk guards DE/NL gender homographs, VERB-only dual prefixes, and HE unpointed lexemes", () => {
+		// German gender homographs
+		for (const noun of [
+			"See",
+			"Leiter",
+			"Band",
+			"Tor",
+			"Schild",
+			"Verdienst",
+			"Wehr",
+			"Hut",
+			"Mangel",
+			"Marsch",
+			"Laster",
+			"Korn",
+			"Reis",
+			"Harz",
+		]) {
+			expect(
+				isCoreHomographRisk({
+					language: "de",
+					family: "Lexeme",
+					kind: "NOUN",
+					canonicalForm: noun,
+				}),
+				noun,
+			).toBe(true);
+		}
+		expect(
+			isCoreHomographRisk({
+				language: "de",
+				family: "Lexeme",
+				kind: "NOUN",
+				canonicalForm: "Haus",
+			}),
+		).toBe(false);
+		// Dual-prefix verb blocking is strictly scoped to VERB (never NOUN like Unterricht / Überfall)
+		expect(
+			isCoreHomographRisk({
+				language: "de",
+				family: "Lexeme",
+				kind: "VERB",
+				canonicalForm: "übersetzen",
+			}),
+		).toBe(true);
+		expect(
+			isCoreHomographRisk({
+				language: "de",
+				family: "Lexeme",
+				kind: "VERB",
+				canonicalForm: "umfahren",
+			}),
+		).toBe(true);
+		expect(
+			isCoreHomographRisk({
+				language: "de",
+				family: "Lexeme",
+				kind: "NOUN",
+				canonicalForm: "Unterricht",
+			}),
+		).toBe(false);
+		expect(
+			isCoreHomographRisk({
+				language: "de",
+				family: "Lexeme",
+				kind: "NOUN",
+				canonicalForm: "Überfall",
+			}),
+		).toBe(false);
+		// Morphemes are never flagged
+		expect(
+			isCoreHomographRisk({
+				language: "de",
+				family: "Morpheme",
+				kind: "Prefix",
+				canonicalForm: "über-",
+			}),
+		).toBe(false);
+		// Dutch homographs & dual-prefix verbs
+		expect(
+			isCoreHomographRisk({
+				language: "nl",
+				family: "Lexeme",
+				kind: "NOUN",
+				canonicalForm: "bal",
+			}),
+		).toBe(true);
+		expect(
+			isCoreHomographRisk({
+				language: "nl",
+				family: "Lexeme",
+				kind: "NOUN",
+				canonicalForm: "huis",
+			}),
+		).toBe(false);
+		expect(
+			isCoreHomographRisk({
+				language: "nl",
+				family: "Lexeme",
+				kind: "VERB",
+				canonicalForm: "voorkomen",
+			}),
+		).toBe(true);
+		// Hebrew never auto-binds unpointed Lexemes
+		expect(
+			isCoreHomographRisk({
+				language: "he",
+				family: "Lexeme",
+				kind: "NOUN",
+				canonicalForm: "ספר",
+			}),
+		).toBe(true);
+		// English is safe-unless-multi-lemma
+		expect(
+			isCoreHomographRisk({
+				language: "en",
+				family: "Lexeme",
+				kind: "NOUN",
+				canonicalForm: "bank",
+			}),
+		).toBe(false);
 	});
 });
 

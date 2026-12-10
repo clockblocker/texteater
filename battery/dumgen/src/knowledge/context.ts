@@ -57,7 +57,8 @@ export type AspectContext<L extends SegmentLanguage = SegmentLanguage> = {
 	readonly view: ReadingView;
 	/** The Sentence with the occurrence's Segments marked `<TARGET>…</TARGET>`. */
 	readonly markedSentence: string;
-	readonly attestation: Dumling.Attestation<L>;
+	/** Present in Occurrence mode; absent in Citation mode (ADR 0034, ADR 0050). */
+	readonly attestation?: Dumling.Attestation<L>;
 	/**
 	 * The Lemma's stored Paradigm and its Readings, the produced one among
 	 * them, that Paradigm Changes are checked against; an empty Paradigm
@@ -103,10 +104,50 @@ export function validateOccurrenceTarget<
 	return undefined;
 }
 
+/**
+ * Validates either Occurrence mode (requiring matching Attestation + ascending
+ * target Segments) or Citation mode (omitting Attestation and forbidding
+ * `valency`, ADR 0034).
+ */
+export function validateProduceTarget<
+	L extends SegmentLanguage = SegmentLanguage,
+>(input: {
+	readonly reading: Dumling.Reading<L>;
+	readonly attestation?: Dumling.Attestation<L>;
+	readonly sentence?: {
+		readonly segments: readonly unknown[];
+		readonly target: readonly number[];
+	};
+	readonly request: Readonly<Record<string, unknown>>;
+}): string | undefined {
+	if (input.attestation !== undefined) {
+		if (input.sentence === undefined)
+			return "An occurrence Knowledge request requires its Sentence";
+		return validateOccurrenceTarget({
+			reading: input.reading,
+			attestation: input.attestation,
+			sentence: input.sentence,
+		});
+	}
+	if ("valency" in input.request && input.request.valency !== undefined) {
+		return "Citation-mode knowledge production cannot produce valency without an Attestation (ADR 0034)";
+	}
+	return undefined;
+}
+
+/** Formats a synthetic marked framing for Citation-mode prompts when no Scroll Sentence exists. */
+export function markedCitationSentence<
+	L extends SegmentLanguage = SegmentLanguage,
+>(reading: Dumling.Reading<L>, contextHint?: string): string {
+	const target = `<TARGET>${reading.lemma.canonicalForm}</TARGET>`;
+	const trimmedHint = contextHint?.trim();
+	return trimmedHint ? `${target} (${trimmedHint})` : target;
+}
+
 /** The aspects' context, with jev, Luna and the log of the running operation. */
 export const aspectContext = <L extends SegmentLanguage = SegmentLanguage>(
 	reading: Dumling.Reading<L>,
-	attestation: Dumling.Attestation<L>,
+	attestation: Dumling.Attestation<L> | undefined,
 	markedSentence: string,
 	paradigm: StoredParadigm<L> = {
 		paradigm: { dimensions: {} },
@@ -133,7 +174,7 @@ export const aspectContext = <L extends SegmentLanguage = SegmentLanguage>(
 				...(emojiDescription === undefined ? {} : { emojiDescription }),
 			},
 			markedSentence,
-			attestation,
+			...(attestation === undefined ? {} : { attestation }),
 			paradigm,
 		};
 	});

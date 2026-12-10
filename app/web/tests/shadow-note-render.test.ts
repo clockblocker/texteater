@@ -34,6 +34,7 @@ function noteFixture(): ShadowNote {
 					family: "Lexeme",
 					kind: "NOUN",
 					coreFeatures: [{ name: "nounClass", value: "place" }],
+					readingCount: 1,
 					target: {
 						kind: "Lemma",
 						lemmaId: "lemma-bank-a" as Id<"lemmas">,
@@ -45,6 +46,7 @@ function noteFixture(): ShadowNote {
 					family: "Lexeme",
 					kind: "NOUN",
 					coreFeatures: [{ name: "nounClass", value: "institution" }],
+					readingCount: 1,
 					target: {
 						kind: "Lemma",
 						lemmaId: "lemma-bank-b" as Id<"lemmas">,

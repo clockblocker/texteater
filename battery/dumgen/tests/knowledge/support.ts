@@ -6,6 +6,7 @@ import type * as Dumrel from "dumrel/types";
 import * as Effect from "effect/Effect";
 import type {
 	KnowledgeProduction,
+	KnowledgeSentence,
 	ProduceKnowledgeInput,
 } from "../../src/knowledge/types.js";
 import type { LunaAsk, LunaRequest } from "../../src/luna.js";
@@ -239,6 +240,12 @@ function parsedOn<U extends "Reading" | "Attestation">(
  * Dumling parses the Lemma, the Reading and the Attestation on the
  * Lemma's route.
  */
+interface OccurrenceKnowledgeInput<E = never>
+	extends ProduceKnowledgeInput<E, "de"> {
+	readonly attestation: Dumling.Attestation<"de">;
+	readonly sentence: KnowledgeSentence;
+}
+
 export function knowledgeInput<E = never>(
 	shape: LemmaShape,
 	emoji: string,
@@ -247,7 +254,7 @@ export function knowledgeInput<E = never>(
 	overrides: Partial<ProduceKnowledgeInput<E, "de">> & {
 		readonly valencyEvidence?: readonly unknown[];
 	} = {},
-): ProduceKnowledgeInput<E, "de"> {
+): OccurrenceKnowledgeInput<E> {
 	const words = sentence.split(/(\s+|[.,!?])/u).filter((piece) => piece);
 	const segments = words.map((text) => ({ text }));
 	const indices = target.map((word) => {

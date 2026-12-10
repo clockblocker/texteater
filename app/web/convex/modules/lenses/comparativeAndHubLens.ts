@@ -1,9 +1,7 @@
 import { isRecord } from "common-utils";
 import type * as Dumrel from "dumrel/types";
-import type { Doc, Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
 import { convexAuthoredCatalogPort } from "../../model/authoredCatalog";
-import { loadFormations } from "../notes/breakdown";
 import {
 	countVisitorReadingEncounters,
 	extractLemmaGender,
@@ -13,11 +11,10 @@ import {
 	toPragmaticBadges,
 } from "../notes/knowledgeGloss";
 import { unitReadingEmojiDescription } from "../notes/unitReadingFamilies";
-import type {
-	ComparativeLensView,
-	HubSpokeLensView,
-	LensCatalog,
-} from "./types";
+import { loadHubSpokeLens } from "./hubSpokeLens";
+import type { ComparativeLensView, LensCatalog } from "./types";
+
+export { loadHubSpokeLens };
 
 export type ComparativeAxis = "causativeOf" | "converse" | "antonym";
 
@@ -257,91 +254,6 @@ export async function loadComparativeLens(
 	};
 }
 
-function countFormationStats(
-	formations: Awaited<ReturnType<typeof loadFormations>>,
-) {
-	let asHeadCount = 0;
-	let asModifierCount = 0;
-	let totalCount = 0;
-	let encounteredCount = 0;
-	for (const group of formations) {
-		for (const item of group.formations) {
-			totalCount += 1;
-			if ((item.encounterCount ?? 0) > 0) encounteredCount += 1;
-			if (item.headRole === "head") asHeadCount += 1;
-			else if (item.headRole === "modifier") asModifierCount += 1;
-		}
-	}
-	return { asHeadCount, asModifierCount, totalCount, encounteredCount };
-}
-
-export async function loadHubSpokeLens(
-	ctx: QueryCtx,
-	input: {
-		readonly language: string;
-		readonly canonicalForm: string;
-		readonly family?: string;
-		readonly kind?: string;
-		readonly shadowId?: Id<"shadows">;
-		readonly visitorId: string;
-		readonly explanationLanguage: Dumrel.TranslationLanguage;
-	},
-): Promise<HubSpokeLensView> {
-	const catalog = convexAuthoredCatalogPort(ctx);
-	const morpheme = catalog.morphemeByForm
-		? await catalog.morphemeByForm(input.language, input.canonicalForm)
-		: null;
-	const family = input.family ?? (morpheme ? "Morpheme" : "Lexeme");
-	const kind = input.kind ?? (morpheme ? morpheme.kind : "VERB");
-
-	const formations = await loadFormations(
-		ctx,
-		input.shadowId
-			? { shadowId: input.shadowId, language: input.language }
-			: {
-					language: input.language,
-					canonicalForm: input.canonicalForm,
-					family,
-					kind,
-				},
-		{ visitorId: input.visitorId },
-	);
-
-	const { asHeadCount, asModifierCount, totalCount, encounteredCount } =
-		countFormationStats(formations);
-
-	return {
-		language: input.language,
-		canonicalForm: morpheme?.canonicalForm ?? input.canonicalForm,
-		family,
-		kind,
-		explanationLanguage: input.explanationLanguage,
-		...(morpheme
-			? {
-					morphemeHeader: {
-						...(morpheme.separability
-							? { separability: morpheme.separability }
-							: {}),
-						gloss:
-							input.explanationLanguage === "ru"
-								? morpheme.glossRu
-								: morpheme.glossEn,
-						coreFunction:
-							input.explanationLanguage === "ru"
-								? morpheme.coreFunctionRu
-								: morpheme.coreFunctionEn,
-						examples: [...morpheme.examples],
-					},
-				}
-			: {}),
-		formations,
-		asHeadCount,
-		asModifierCount,
-		totalCount,
-		encounteredCount,
-	};
-}
-
 export async function loadLensCatalog(
 	ctx: QueryCtx,
 	input: {
@@ -543,17 +455,21 @@ export async function loadLensCatalog(
 		closedClass,
 		openMatrices,
 		governmentFacets,
-		morphemeHubs: morphemes.slice(0, 40).map((entry) => ({
-			morphemeKey: entry.morphemeKey,
-			canonicalForm: entry.canonicalForm,
-			kind: entry.kind,
-			...(entry.separability ? { separability: entry.separability } : {}),
-			gloss:
-				input.explanationLanguage === "ru"
-					? entry.glossRu
-					: entry.glossEn,
-			examples: [...entry.examples],
-		})),
+		morphemeHubs: morphemes
+			.filter((entry) => entry.catalogTier === "core")
+			.map((entry) => ({
+				morphemeKey: entry.morphemeKey,
+				canonicalForm: entry.canonicalForm,
+				kind: entry.kind,
+				...(entry.separability
+					? { separability: entry.separability }
+					: {}),
+				gloss:
+					input.explanationLanguage === "ru"
+						? entry.glossRu
+						: entry.glossEn,
+				examples: [...entry.examples],
+			})),
 		comparativeAxes,
 	};
 }

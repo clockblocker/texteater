@@ -69,6 +69,14 @@ export const RATE_LIMITS = {
 		period: MINUTE,
 		shards: 10,
 	},
+	/** On-demand Shadow lookup & root explanation on model miss only; authored/reused hits are free. */
+	shadowResolution: { kind: "token bucket", rate: 30, period: MINUTE },
+	shadowResolutionGlobal: {
+		kind: "token bucket",
+		rate: 300,
+		period: MINUTE,
+		shards: 10,
+	},
 } as const;
 
 const rateLimiter = new RateLimiter(components.rateLimiter, RATE_LIMITS);
@@ -80,7 +88,8 @@ type RateLimitedWork =
 	| "pronounExplanation"
 	| "selectionTranslation"
 	| "selectionContext"
-	| "ttsSynthesis";
+	| "ttsSynthesis"
+	| "shadowResolution";
 
 /** What a Visitor over the limit reads, given how long to wait. */
 const overLimitMessage: Record<RateLimitedWork, (seconds: number) => string> = {
@@ -98,6 +107,8 @@ const overLimitMessage: Record<RateLimitedWork, (seconds: number) => string> = {
 		`Too many context entries were requested recently; try again in ${seconds} seconds.`,
 	ttsSynthesis: (seconds) =>
 		`Too many audio requests were made recently; try again in ${seconds} seconds.`,
+	shadowResolution: (seconds) =>
+		`Too many dictionary lookups were requested recently; try again in ${seconds} seconds.`,
 };
 
 const rateLimitResultValidator = v.union(
@@ -150,3 +161,4 @@ export const consumeSelectionTranslation = consumeWorkMutation(
 );
 export const consumeSelectionContext = consumeWorkMutation("selectionContext");
 export const consumeTtsSynthesis = consumeWorkMutation("ttsSynthesis");
+export const consumeShadowResolution = consumeWorkMutation("shadowResolution");

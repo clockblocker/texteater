@@ -66,6 +66,22 @@ export type RootMatcherRule = {
 	readonly collapseGeminateConsonants?: boolean;
 };
 
+/**
+ * Policy controlling whether an unbound `UnitShadow` may auto-bind to a single
+ * stored Lemma by `(language, family, kind, canonicalForm)` (ADR 0050, ADR 0059).
+ */
+export type CoreFeatureHomographPolicy =
+	| "guarded-homographs"
+	| "never-auto-bind-unpointed-lexemes"
+	| "safe-unless-multi-lemma";
+
+/** Family projection model used by Root Hubs for a language (ADR 0051, ADR 0059). */
+export type RootFamilyModel =
+	| "concatenative"
+	| "binyan-mishkal"
+	| "arabic-form-table"
+	| "kanji-compound";
+
 /** Per-language script-safe morphology hooks (#1394, ADR 0050, ADR 0059). */
 type LanguageMorphology = {
 	/** Script-safe letter folding for alignment and root matching. */
@@ -97,6 +113,23 @@ type LanguageMorphology = {
 	 * `canonicalForm` (ADR 0059).
 	 */
 	readonly displayFormCompatible?: (hint: string, stored: string) => boolean;
+	/**
+	 * Homograph auto-bind policy guarding `pendingLinks` against binding a
+	 * gender- or separability-ambiguous Shadow to the wrong single stored Lemma.
+	 */
+	readonly coreFeatureHomographPolicy?: CoreFeatureHomographPolicy;
+	/**
+	 * Folded lowercase noun forms that split into multiple distinct-gender
+	 * Lemmas (e.g. DE `der/die See`, `der/die Leiter`; NL `de/het bal`, `de/het stof`).
+	 */
+	readonly coreHomographNouns?: ReadonlySet<string>;
+	/**
+	 * Folded lowercase dual verb prefixes that produce separable vs inseparable
+	 * Lemma pairs (`VERB` only; never applied to `NOUN`/`ADJ`).
+	 */
+	readonly dualVerbPrefixes?: ReadonlySet<string>;
+	/** How the language organizes derived families under a Root Hub. */
+	readonly rootFamilyModel?: RootFamilyModel;
 };
 
 /**

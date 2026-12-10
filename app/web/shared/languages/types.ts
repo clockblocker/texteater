@@ -19,6 +19,10 @@ export type SharedLanguageAdapter<
 	readonly language: L;
 	/** Whether words are separated by spaces (`"whitespace"`) or written adjacently (`"none"`, e.g. Japanese/Chinese, #1396). */
 	readonly wordSeparation: "whitespace" | "none";
+	/** Whether morphological zero endings (`∅` / `⬚`) render visually in MorphemesLine (only `ru`: true). */
+	readonly showZeroEnding: boolean;
+	/** Position of the school-mark rail relative to morpheme letters (`"below"` for Japanese). */
+	readonly morphemeRailPosition: "above" | "below";
 	/** Case-folds a word according to the language's orthography (e.g. Dutch `ĳ` → `ij`). */
 	readonly foldWord: (word: string) => string;
 	/** Overt subject expletive pronoun held inside a finite verb's Surface (`es`, `het`), or null. */

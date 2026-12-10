@@ -308,7 +308,7 @@ export const extractDutchValencyPattern = (
 				data: { dropped },
 			});
 		const evidence =
-			"valencyEvidence" in context.attestation
+			context.attestation && "valencyEvidence" in context.attestation
 				? context.attestation.valencyEvidence
 				: [];
 		const attested = options.anchorEvidence

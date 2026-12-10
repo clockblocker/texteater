@@ -194,10 +194,11 @@ Whether a participle's Reading means a sense of the verb its Source names
 _Avoid_: lexicalized, etymology
 
 **Formations**:
-The stored words whose Constituents (Dumling) link to a word, listed on its
-Note and grouped by the Kind of the other piece: prefixed verbs, compounds,
-derivations. It is computed from those links, never stored, and opaque
-formations count. The name is provisional. See [ADR 0050].
+The stored words built on a base or Morpheme, computed from incoming
+Constituent, Morphemic Breakdown (including `Merge.parts`), and Source links
+without storing back-pointers. Grouped by formation class (with compound
+headedness applied only within `Compounds`), opaque formations included. See
+[ADR 0050], [ADR 0051], and [ADR 0059].
 _Avoid_: family, word family, derivatives
 
 **Locution Type**:

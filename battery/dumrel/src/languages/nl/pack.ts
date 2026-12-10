@@ -43,6 +43,54 @@ const dutchAdjectiveComplements = [
 ] as const;
 const dutchNounComplements = ["Preposition", "Clause"] as const;
 
+/** Genuine Dutch `de`/`het` gender-splitting homograph nouns. */
+const dutchCoreHomographNouns: ReadonlySet<string> = new Set([
+	"bal",
+	"blik",
+	"blok",
+	"boord",
+	"bos",
+	"doek",
+	"gift",
+	"golf",
+	"haar",
+	"hof",
+	"idee",
+	"kamp",
+	"kant",
+	"koppel",
+	"lak",
+	"leer",
+	"maal",
+	"moer",
+	"pad",
+	"pand",
+	"patroon",
+	"punt",
+	"rijm",
+	"rooster",
+	"schrift",
+	"slag",
+	"spits",
+	"stof",
+	"traan",
+	"val",
+	"veer",
+	"want",
+	"weer",
+	"zegel",
+]);
+
+/** Dutch dual verb prefixes that split separable vs inseparable VERB Lemmas (`hasSepPrefix`). */
+const dutchDualVerbPrefixes: ReadonlySet<string> = new Set([
+	"door",
+	"om",
+	"onder",
+	"over",
+	"voor",
+	"weer",
+]);
+
 export const dutchLanguagePack = defineDumrelLanguagePack({
 	language: "nl",
 	knowledgePolicy: dutchKnowledgePolicy,
@@ -68,6 +116,10 @@ export const dutchLanguagePack = defineDumrelLanguagePack({
 		ultimateRootOptIn: false,
 		displayFormCompatible: (hint, stored) =>
 			isLatinDisplayFormCompatible("nl", hint, stored),
+		coreFeatureHomographPolicy: "guarded-homographs",
+		coreHomographNouns: dutchCoreHomographNouns,
+		dualVerbPrefixes: dutchDualVerbPrefixes,
+		rootFamilyModel: "concatenative",
 	},
 	valency: {
 		policy: {

@@ -113,7 +113,10 @@ export async function loadLemmaRouteNote(
 			: Promise.resolve([]);
 	const formationsPromise =
 		contextCursor === undefined
-			? loadFormations(ctx, lemma, { ownerLoader })
+			? loadFormations(ctx, lemma, {
+					ownerLoader,
+					forLemmaKey: lemma.lemmaKey,
+				})
 			: Promise.resolve([]);
 
 	const { cursor, hasSurfaces } = await resolveLemmaConnectionCursor(

@@ -72,9 +72,9 @@ Breakdown
 A Reading's immediate parts, one level down, in `breakdown.constituents`: the
 parts of a Compound, an affixal derivation, a particle verb or a phraseme.
 Each part shows letters of the wording and links to a Unit Shadow (Dumrel)
-or a Lemma, never a Reading. A part is a word, a Morpheme, or inside a
-phraseme the biggest unit strictly inside its wording, which may be a
-Locution. See [ADR 0050].
+or a Lemma, never a Reading. A part is a word or a Morpheme; inside a phraseme
+each word links to its own Lexeme with no nested Locution chunks. See
+[ADR 0050].
 _Avoid_: morpho-lexemic breakdown, Lexical Breakdown, Wortzerlegung, parts
 list
 
@@ -93,9 +93,12 @@ is propagated from its Constituents or Source (Dumrel). See [ADR 0051].
 _Avoid_: Morphological Tree, morpheme tree, morphological breakdown
 
 **Morpheme**:
-A Lemma of the Morpheme Family. Like a Lexeme it has Surfaces and Readings:
-its allomorphs are its Surfaces (`-keit` and `-igkeit` of `-heit`), and a
-Root has a generated Reading of its own. See [ADR 0051].
+A Lemma of the Morpheme Family. Closed-class structural Morphemes (`Prefix`,
+`Suffix`, `Suffixoid`, `Postfix`, `Interfix`, `Ending`, `Transfix`,
+`Circumfix`, `Infix`, `Duplifix`) are authored in `dumcorpus`'s
+`morphemeCatalog` with their allomorphs and L1 glosses; open-class `Root`
+Morphemes carry generated Readings and allomorph Surfaces on demand. See
+[ADR 0051].
 _Avoid_: allomorph Lemma; Variant, for an allomorph
 
 **Ending**:

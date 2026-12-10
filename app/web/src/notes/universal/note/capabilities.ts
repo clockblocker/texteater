@@ -37,6 +37,13 @@ export type ReadingArrivalCues = {
 	readonly secondary?: boolean;
 };
 
+/** Quiet footer escape hatch on a compound-arrived Reading or Lemma Sheet. */
+export type CompoundSenseEscapeCapability = {
+	readonly pending: boolean;
+	readonly error: string | null;
+	readonly lookupAnother: () => Promise<void>;
+};
+
 export type ReadingPresentationCapabilities = {
 	readonly grammaticalAlternatives?: {
 		readonly follow: (readingKey: string) => Promise<void>;
@@ -74,6 +81,8 @@ export type ReadingPresentationCapabilities = {
 	readonly guides?: GuideCueCapabilities;
 	/** One-shot opacity arrival cues for Beat 1, Beat 2, and secondary blocks (Decision A3). */
 	readonly arrival?: ReadingArrivalCues;
+	/** Single-line quiet escape hatch when opened from a compound/source Reading Sheet. */
+	readonly compoundSenseEscape?: CompoundSenseEscapeCapability;
 	readonly follow: (
 		target: WorkspaceTarget,
 		presentationContext?: NotePresentationContext,
@@ -108,6 +117,8 @@ export type RoutePresentationCapabilities = {
 	readonly explainPronoun?: (target: PronounExplainTarget) => void;
 	/** Mastery & front-Card fallback cues for Authored Guides (ADR 0058). */
 	readonly guides?: GuideCueCapabilities;
+	/** Single-line quiet escape hatch when opened from a compound/source Reading Sheet. */
+	readonly compoundSenseEscape?: CompoundSenseEscapeCapability;
 	readonly follow: (
 		target: WorkspaceTarget,
 		presentationContext?: NotePresentationContext,
@@ -140,6 +151,14 @@ export type ShadowPresentationCapabilities = {
 		readonly actionError: string | null;
 		readonly outcome: string | null;
 		readonly resolve: ((locatorKey: string) => Promise<void>) | null;
+	};
+	/** On-demand Citation Lookup (`Look up [word]` / `Look up another [word]`) (ADR 0050). */
+	readonly lookup?: {
+		readonly pending: boolean;
+		readonly error: string | null;
+		readonly resolve: (options?: {
+			readonly forceNewSense?: boolean;
+		}) => Promise<void>;
 	};
 	readonly follow: (
 		target: WorkspaceTarget,

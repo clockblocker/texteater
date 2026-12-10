@@ -5,7 +5,9 @@ import {
 	formatFusionFallback,
 	formatShorthandFormula,
 	grammaticalComponentKey,
+	morphemeCatalogKey,
 	normalizeFusionForm,
+	normalizeMorphemeCanonicalForm,
 	normalizeShorthandForm,
 } from "../shared/authored-catalog";
 import { buildAuthoredCatalogSnapshot } from "./authoredCatalogSnapshot";
@@ -21,9 +23,22 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 	const byReadingKey = new Map(
 		snapshot.readings.map((row) => [row.readingKey, row] as const),
 	);
+	const readingsByShadowDescriptor = new Map<
+		string,
+		(typeof snapshot.readings)[number][]
+	>();
+	for (const row of snapshot.readings) {
+		const bucket = readingsByShadowDescriptor.get(row.shadowDescriptorKey);
+		if (bucket) bucket.push(row);
+		else readingsByShadowDescriptor.set(row.shadowDescriptorKey, [row]);
+	}
 	const morphemesByLanguage = new Map<
 		string,
 		(typeof snapshot.morphemes)[number][]
+	>();
+	const morphemeByLangKindForm = new Map<
+		string,
+		(typeof snapshot.morphemes)[number]
 	>();
 	const morphemeByLangForm = new Map<
 		string,
@@ -33,10 +48,21 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 		const list = morphemesByLanguage.get(entry.language);
 		if (list) list.push(entry);
 		else morphemesByLanguage.set(entry.language, [entry]);
-		morphemeByLangForm.set(
-			`${entry.language}:${entry.canonicalForm.toLocaleLowerCase(entry.language)}`,
-			entry,
-		);
+		morphemeByLangKindForm.set(entry.morphemeKey, entry);
+		for (const allomorph of entry.allomorphs ?? []) {
+			const aliasKey = morphemeCatalogKey(
+				entry.language,
+				entry.kind,
+				allomorph,
+			);
+			if (!morphemeByLangKindForm.has(aliasKey)) {
+				morphemeByLangKindForm.set(aliasKey, entry);
+			}
+		}
+		const formKey = `${entry.language}:${entry.canonicalForm}`;
+		if (!morphemeByLangForm.has(formKey)) {
+			morphemeByLangForm.set(formKey, entry);
+		}
 	}
 	const fusionsByKey = new Map<string, (typeof snapshot.fusions)[number][]>();
 	for (const row of snapshot.fusions) {
@@ -99,15 +125,36 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 		async authoredReadingByKey(readingKey) {
 			return byReadingKey.get(readingKey) ?? null;
 		},
+		async authoredReadingsByShadowDescriptor(shadowDescriptorKey) {
+			return readingsByShadowDescriptor.get(shadowDescriptorKey) ?? [];
+		},
 		async morphemesForLanguage(language) {
 			return morphemesByLanguage.get(language) ?? [];
 		},
-		async morphemeByForm(language, canonicalForm) {
+		async morphemeByKindAndForm(language, kind, canonicalForm) {
+			const normalized = normalizeMorphemeCanonicalForm(canonicalForm);
+			if (normalized.length === 0) return null;
 			return (
-				morphemeByLangForm.get(
-					`${language}:${canonicalForm.toLocaleLowerCase(language)}`,
+				morphemeByLangKindForm.get(
+					morphemeCatalogKey(language, kind, normalized),
 				) ?? null
 			);
+		},
+		async morphemeByForm(language, canonicalForm) {
+			const normalized = normalizeMorphemeCanonicalForm(canonicalForm);
+			if (normalized.length === 0) return null;
+			const hasHyphen =
+				normalized.startsWith("-") || normalized.endsWith("-");
+			const candidates = hasHyphen
+				? [normalized]
+				: [normalized, `${normalized}-`, `-${normalized}`];
+			for (const candidate of candidates) {
+				const found = morphemeByLangForm.get(
+					`${language}:${candidate}`,
+				);
+				if (found) return found;
+			}
+			return null;
 		},
 		async selectAuthoredArticle(reading) {
 			const found = await this.authoredReading(reading);

@@ -106,6 +106,11 @@ export const shadowNoteValidator = v.object({
 				canonicalForm: v.string(),
 				family: v.string(),
 				kind: v.string(),
+				gender: v.optional(v.string()),
+				gloss: v.optional(v.string()),
+				emojiDescription: v.optional(v.string()),
+				readingCount: v.optional(v.number()),
+				directReadingId: v.optional(v.id("readings")),
 				coreFeatures: v.array(featureProjectionValidator),
 				target: v.object({
 					kind: v.literal("Lemma"),
@@ -557,8 +562,9 @@ function sortedGroup(group: ShadowReferenceGroup): ShadowReferenceGroup {
 
 /**
  * The page of a Shadow's references grouped by owner Reading, in Reading key
- * order. Null when an owner Reading or its Unit Lemma is missing, or any row
- * no longer matches the Shadow; a malformed stored row is also warned about.
+ * order. Skips malformed or stale rows non-fatally (warning on malformed rows)
+ * so one stale row never blanks out an entire Shadow Note; returns `null` only
+ * when input rows existed and zero valid references survived.
  */
 export function buildShadowReferencePage(
 	shadow: ShadowValue,
@@ -570,7 +576,7 @@ export function buildShadowReferencePage(
 	for (const ownerReadingKey of ownerReadingKeysOf(rows)) {
 		const { reading, lemma, knowledge } = owners.get(ownerReadingKey) ?? {};
 		if (!reading || !lemma || !isUnitReadingFamily(lemma.family)) {
-			return null;
+			continue;
 		}
 		const gloss = extractOneLineGloss(knowledge?.knowledge);
 		groups.set(ownerReadingKey, {
@@ -589,22 +595,36 @@ export function buildShadowReferencePage(
 			structuralReferences: [],
 		});
 	}
+	let validCount = 0;
 	for (const row of rows.pendingRows) {
 		const relation = checkPendingRow(shadow, row, warn);
 		const group = groups.get(row.sourceReadingKey);
-		if (!relation || !group) return null;
+		if (!relation || !group) continue;
 		group.pendingRelations.push(relation);
+		validCount += 1;
 	}
 	for (const row of rows.structuralRows) {
 		const group = groups.get(row.ownerReadingKey);
 		const knowledge = owners.get(row.ownerReadingKey)?.knowledge ?? null;
 		if (!group || !checkStructuralRow(shadow, row, knowledge, warn)) {
-			return null;
+			continue;
 		}
 		group.structuralReferences.push({ aspect: row.aspect, path: row.path });
+		validCount += 1;
 	}
+	const inputRowCount = rows.pendingRows.length + rows.structuralRows.length;
+	if (inputRowCount > 0 && validCount === 0) {
+		return null;
+	}
+	const page = [...groups.values()]
+		.filter(
+			(group) =>
+				group.pendingRelations.length > 0 ||
+				group.structuralReferences.length > 0,
+		)
+		.map(sortedGroup);
 	return {
-		page: [...groups.values()].map(sortedGroup),
+		page,
 		continueCursor: rows.continueCursor,
 		isDone: rows.isDone,
 	};

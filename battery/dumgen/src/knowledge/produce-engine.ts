@@ -28,8 +28,9 @@ import {
 	type AspectContext,
 	type AspectError,
 	aspectContext,
+	markedCitationSentence,
 	type StoredParadigm,
-	validateOccurrenceTarget,
+	validateProduceTarget,
 } from "./context.js";
 import type {
 	KnowledgeAspect,
@@ -311,7 +312,7 @@ const failureOf = <L extends SegmentLanguage>(
 function badInput<E, L extends SegmentLanguage>(
 	input: ProduceKnowledgeInput<E, L>,
 ): string | undefined {
-	const occurrenceError = validateOccurrenceTarget(input);
+	const occurrenceError = validateProduceTarget(input);
 	if (occurrenceError !== undefined) return occurrenceError;
 	if (input.origin !== "New" && input.origin !== "TopUp")
 		return `origin is New or TopUp, not ${JSON.stringify(input.origin)}`;
@@ -371,13 +372,16 @@ export const produceKnowledgeWith = <
 			return yield* Effect.die(
 				Error(`No ${language} Knowledge Policy for ${family} ${kind}`),
 			);
+		const markedSentence = input.sentence
+			? hooks.markTargetInSentence(
+					input.sentence.segments,
+					input.sentence.target,
+				)
+			: markedCitationSentence(reading, input.contextHint);
 		const context = yield* aspectContext(
 			reading,
 			attestation,
-			hooks.markTargetInSentence(
-				input.sentence.segments,
-				input.sentence.target,
-			),
+			markedSentence,
 			stored,
 		);
 		const { jobs, skipped } = jobsOf(

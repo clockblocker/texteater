@@ -5,7 +5,7 @@ import type * as Dumrel from "dumrel/types";
 import * as Effect from "effect/Effect";
 import { api } from "../convex/_generated/api";
 import { applyDumdictPlanInTransaction } from "../convex/model/dumdictTransaction";
-import { withStoredLinkTargets } from "../convex/model/pendingLinks";
+import { withStoredLinkTargets } from "../convex/model/knowledgeGenerationSupport";
 import {
 	asksBreakdown,
 	produceBreakdown,

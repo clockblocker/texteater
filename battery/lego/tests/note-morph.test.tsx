@@ -27,6 +27,10 @@ const STYLES_CSS = [
 	readFileSync(resolve(import.meta.dir, "../src/themes.css"), "utf8"),
 	readFileSync(resolve(import.meta.dir, "../src/guide-themes.css"), "utf8"),
 	readFileSync(resolve(import.meta.dir, "../src/note-morph.css"), "utf8"),
+	readFileSync(
+		resolve(import.meta.dir, "../src/note-breakdown-rail.css"),
+		"utf8",
+	),
 	readFileSync(resolve(import.meta.dir, "../src/note-title.css"), "utf8"),
 ].join("\n");
 

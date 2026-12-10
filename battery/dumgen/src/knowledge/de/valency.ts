@@ -459,7 +459,7 @@ export const extractGermanValencyPattern = (
 		const stage = options.stage ?? "valency";
 		const allowed = [...allowedComplementKinds(context.lemma)];
 		const evidence =
-			"valencyEvidence" in context.attestation
+			context.attestation && "valencyEvidence" in context.attestation
 				? context.attestation.valencyEvidence
 				: [];
 		const correlateHint = allowed.includes("Clause")

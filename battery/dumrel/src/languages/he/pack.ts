@@ -32,6 +32,8 @@ export const hebrewLanguagePack = defineDumrelLanguagePack({
 		defaultHeadedness: "leftmost",
 		ultimateRootOptIn: true,
 		displayFormCompatible: isHebrewDisplayFormCompatible,
+		coreFeatureHomographPolicy: "never-auto-bind-unpointed-lexemes",
+		rootFamilyModel: "binyan-mishkal",
 	},
 	valency: {
 		policy: {

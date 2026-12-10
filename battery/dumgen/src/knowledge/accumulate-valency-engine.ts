@@ -120,9 +120,9 @@ const runAccumulation = <L extends SegmentLanguage>(
 			const answers = yield* context.ask({
 				stage: judgeStage,
 				state: judgeState(context, {
-					valencyEvidence: [
-						...hooks.evidenceSummary(context.attestation),
-					],
+					valencyEvidence: context.attestation
+						? [...hooks.evidenceSummary(context.attestation)]
+						: [],
 					policy: { ...hooks.coveragePolicy },
 				}),
 				questions: {

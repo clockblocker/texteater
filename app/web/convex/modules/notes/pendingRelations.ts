@@ -22,10 +22,12 @@ import {
 } from "../../model/shadows";
 import { semanticRelationValidator } from "../../model/validators";
 import { projectFeaturesForPresentation } from "./featurePresentation";
+import { extractLemmaGender, extractOneLineGloss } from "./knowledgeGloss";
 import { collatorFor } from "./noteHelpers";
 import {
 	isUnitReadingFamily,
 	type UnitReadingFamily,
+	unitReadingEmojiDescription,
 } from "./unitReadingFamilies";
 
 const MAX_STRUCTURAL_REFERENCES = 200;
@@ -274,34 +276,71 @@ export async function loadShadowInspection(
 					.query("dictionaryLemmas")
 					.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
 					.unique();
-				return dictionaryLemma ? lemma : null;
+				if (!dictionaryLemma) return null;
+				const readings = await ctx.db
+					.query("readings")
+					.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
+					.take(3);
+				const lead = readings[0];
+				const leadKnow = lead
+					? await ctx.db
+							.query("accumulatedKnowledge")
+							.withIndex("by_owner_reading_key", (q) =>
+								q.eq("ownerReadingKey", lead.readingKey),
+							)
+							.unique()
+					: null;
+				return {
+					lemma,
+					readingCount: readings.length,
+					leadReading: lead,
+					leadKnowledge: leadKnow?.knowledge,
+				};
 			}),
 		)
 	).flatMap(
 		(
-			lemma,
+			entry,
 		): {
 			lemmaId: Id<"lemmas">;
 			canonicalForm: string;
 			family: UnitReadingFamily;
 			kind: Dumling.Kind;
+			gender?: string;
+			gloss?: string;
+			emojiDescription?: string;
+			readingCount: number;
+			directReadingId?: Id<"readings">;
 			coreFeatures: { name: string; value: string }[];
 			target: { kind: "Lemma"; lemmaId: Id<"lemmas"> };
-		}[] =>
-			lemma
-				? [
-						{
-							lemmaId: lemma._id,
-							canonicalForm: lemma.canonicalForm,
-							family,
-							kind: descriptor.kind,
-							coreFeatures: projectFeaturesForPresentation(
-								lemma.coreFeatures,
-							),
-							target: { kind: "Lemma", lemmaId: lemma._id },
-						},
-					]
-				: [],
+		}[] => {
+			if (!entry) return [];
+			const { lemma, readingCount, leadReading, leadKnowledge } = entry;
+			const gender = extractLemmaGender(lemma.coreFeatures);
+			const gloss = extractOneLineGloss(leadKnowledge);
+			const emojiDescription = leadReading
+				? unitReadingEmojiDescription(leadReading)
+				: undefined;
+			return [
+				{
+					lemmaId: lemma._id,
+					canonicalForm: lemma.canonicalForm,
+					family,
+					kind: descriptor.kind,
+					...(gender ? { gender } : {}),
+					...(gloss ? { gloss } : {}),
+					...(emojiDescription ? { emojiDescription } : {}),
+					readingCount,
+					...(readingCount === 1 && leadReading
+						? { directReadingId: leadReading._id }
+						: {}),
+					coreFeatures: projectFeaturesForPresentation(
+						lemma.coreFeatures,
+					),
+					target: { kind: "Lemma", lemmaId: lemma._id },
+				},
+			];
+		},
 	);
 	const collator = collatorFor(descriptor.language);
 	const keyed = candidates.map((candidate) => ({

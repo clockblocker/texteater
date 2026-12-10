@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { canonicalJson } from "common-utils";
 import { authoredGuides } from "dumcorpus/guides";
 import {
+	allMorphemeCatalogEntries,
 	authoredComponent,
 	authoredMembers,
 	closedRoute,
@@ -13,7 +14,6 @@ import {
 	germanAdpositionEntry,
 	germanClitics,
 	germanFusions,
-	morphemeCatalogFor,
 	selectGrammaticalAlternatives,
 } from "dumcorpus/inventories";
 import type * as Dumling from "dumling/types";
@@ -23,7 +23,9 @@ import {
 	type AuthoredGrammaticalAlternative,
 	type AuthoredShorthandKind,
 	closedRouteKey,
+	morphemeCatalogKey,
 	normalizeFusionForm,
+	normalizeMorphemeCanonicalForm,
 	normalizeShorthandForm,
 } from "../shared/authored-catalog";
 import type {
@@ -34,12 +36,17 @@ import {
 	definiteArticleComponentKey,
 	SUBJECT_EXPLETIVE_ES_COMPONENT_KEY,
 } from "../shared/languages/de";
-import { lemmaIdentityKey, readingIdentityKey } from "./linguisticIdentity";
+import {
+	foldedCanonicalForm,
+	lemmaIdentityKey,
+	readingIdentityKey,
+} from "./linguisticIdentity";
 
 type AuthoredCatalogReadingRow = {
 	readonly readingKey: string;
 	readonly lemmaKey: string;
 	readonly language: string;
+	readonly shadowDescriptorKey: string;
 	readonly isArticle: boolean;
 	readonly reading: unknown;
 	readonly lemma: unknown;
@@ -294,10 +301,12 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 			member.lemma.coreFeatures.pronType === "Art";
 
 		const functionalFacets = deriveFunctionalFacets(member);
+		const shadowDescriptorKey = `${member.lemma.language}:${member.lemma.family}:${member.lemma.kind}:${foldedCanonicalForm(member.lemma)}`;
 		readings.push({
 			readingKey,
 			lemmaKey,
 			language: member.lemma.language,
+			shadowDescriptorKey,
 			isArticle,
 			reading: member.reading,
 			lemma: member.lemma,
@@ -414,19 +423,65 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 	const components = [...componentByKey.values()].sort((a, b) =>
 		a.componentKey.localeCompare(b.componentKey),
 	);
-	const morphemes: AuthoredCatalogMorpheme[] = morphemeCatalogFor("de")
-		.map((entry) => ({
-			morphemeKey: `${entry.language}:${entry.kind}:${entry.canonicalForm}`,
-			language: entry.language,
-			canonicalForm: entry.canonicalForm,
-			kind: entry.kind,
-			...(entry.separability ? { separability: entry.separability } : {}),
-			glossEn: entry.gloss.en,
-			glossRu: entry.gloss.ru,
-			coreFunctionEn: entry.coreFunction.en,
-			coreFunctionRu: entry.coreFunction.ru,
-			examples: [...entry.examples],
-		}))
+	const morphemes: AuthoredCatalogMorpheme[] = allMorphemeCatalogEntries
+		.map((entry) => {
+			const canonicalForm = normalizeMorphemeCanonicalForm(
+				entry.canonicalForm,
+			);
+			return {
+				morphemeKey: morphemeCatalogKey(
+					entry.language,
+					entry.kind,
+					canonicalForm,
+				),
+				language: entry.language,
+				canonicalForm,
+				kind: entry.kind,
+				...(entry.separability
+					? { separability: entry.separability }
+					: {}),
+				catalogTier: entry.catalogTier,
+				showFormations: entry.showFormations,
+				glossEn: entry.gloss.en,
+				glossRu: entry.gloss.ru,
+				coreFunctionEn: entry.coreFunction.en,
+				coreFunctionRu: entry.coreFunction.ru,
+				senses: entry.senses.map((sense) => ({
+					...(sense.label ? { label: { ...sense.label } } : {}),
+					gloss: { ...sense.gloss },
+					coreFunction: { ...sense.coreFunction },
+					...(sense.derivedPos
+						? { derivedPos: sense.derivedPos }
+						: {}),
+					...(sense.derivedGender
+						? { derivedGender: sense.derivedGender }
+						: {}),
+					...(sense.readingHint
+						? { readingHint: { ...sense.readingHint } }
+						: {}),
+					examples: [...sense.examples],
+				})),
+				...(entry.allomorphs && entry.allomorphs.length > 0
+					? {
+							allomorphs: entry.allomorphs.map(
+								normalizeMorphemeCanonicalForm,
+							),
+						}
+					: {}),
+				...(entry.parts && entry.parts.length > 0
+					? {
+							parts: entry.parts.map((part) => ({
+								kind: part.kind,
+								canonicalForm: normalizeMorphemeCanonicalForm(
+									part.canonicalForm,
+								),
+							})),
+						}
+					: {}),
+				examples: [...entry.examples],
+				...(entry.seeGuideId ? { seeGuideId: entry.seeGuideId } : {}),
+			};
+		})
 		.sort((a, b) => a.morphemeKey.localeCompare(b.morphemeKey));
 	const payload = {
 		closedRoutes,

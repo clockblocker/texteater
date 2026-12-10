@@ -112,16 +112,29 @@ edges:
   `governedVerbForm` (infinitive *rektio*). Supports both pivots:
   `Governor-facet → Readings` (`auf + Akk`, `Dat`, etc.) and `Verb Lemma →
   Preposition/Case-split Readings`.
-- **Morphological family indexes and `headPieceIndex`:** `breakdown` carries
-  optional `headPieceIndex?: number | null` over linked lexical constituents
+- **Morphological family indexes, multi-sense `morphemeCatalog`, and
+  `headPieceIndex`:** `breakdown` carries optional `headPieceIndex?: number |
+  null` over linked lexical constituents
   ([ADR 0050](./0050-break-a-reading-down-into-its-constituents.md)), defaulting
-  deterministically to the rightmost lexical constituent in German and Finnish.
-  `headPieceIndex` groups Formations into *"As head"* vs *"As modifier"* and
-  never filters Hub-Spoke Lenses. Language packs opt into `ultimateRoot`
-  (`ru`/`fi`/`ar`/`he` ON; `de`/`ja` OFF, with `ja` using deterministic
-  `kanjiGrapheme` indexing). Convex inversely indexes resolved Constituent
-  Lemmas, Semitic `Merge.parts` (`Root` + `Transfix`), and `dumcorpus`
-  `morphemeCatalog` L1 glosses so Root/Affix Hubs are informative.
+  deterministically to the rightmost lexical constituent in German and Finnish
+  (while honoring explicit `headPieceIndex === 0`). `headPieceIndex` applies
+  strictly to the `Compounds` group (`headRole = null` on prefixed, derived,
+  sourced, or phraseme groups) and drives pack-appropriate compound labels
+  (`…X`/`X…` on right-headed LTR packs; structural labels on RTL head-initial
+  packs), never filtering Hub-Spoke Lenses. Language packs declare
+  `rootFamilyModel` (`concatenative` | `binyan-mishkal` | `arabic-form-table` |
+  `kanji-compound`) and opt into `ultimateRoot` (`ru`/`fi`/`ar`/`he` ON;
+  `de`/`ja` OFF, with `ja` using `kanjiGrapheme` and `de` using bounded
+  multi-hop Root BFS). Convex inversely indexes `breakdown.constituents`,
+  `breakdown.morphemes`, `Merge.parts` (`Root` + `Transfix`), and `source`,
+  serving Tier A closed-class morphemes from `dumcorpus`'s multi-sense
+  `morphemeCatalog` keyed strictly by `(language, kind, canonicalForm)` (with
+  `allomorphs[]`, `derivedPos`, `derivedGender`, `separability`, compound
+  `parts[]`, `seeGuideId`, and `showFormations`) so every Affix, Interfix, and
+  Root click opens a unified Hub-Spoke Lens Sheet (including deterministic
+  `Separable` vs. `Inseparable` splitting on dual prefixes via
+  `coreFeatures.hasSepPrefix`), while unmet Lexeme Shadows offer homograph
+  disambiguation and explicit Citation Lookup.
 
 **Polymorphic Structural Lenses, Visitor-Aware Relations, and `explain.contrast`.**
 

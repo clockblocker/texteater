@@ -30,12 +30,18 @@ Variant has no Breakdown of its own and shows its Canonical Form's
 (`ice-cream` shows `ice cream`'s).
 
 **A piece is shown letters and a link.** Each piece pairs the letters it
-shows with its target. The target is a Unit Shadow while the part is pending
-and a Lemma once resolved, never a Reading. It resolves as a Pending Semantic
-Relation does
-([ADR 0011](./0011-use-reading-owned-lemma-targeted-semantic-relations.md)),
-and the Shadow Note shows it until then. Sense lives in the owning Reading's
-split, not in the target, and Morpheme pieces link the same way.
+shows with its target. A lexical target is a Unit Shadow while pending and a
+Lemma once resolved, never a Reading; it binds under the language's
+Core-Feature homograph policy (auto-binding safe single-Lemma words with
+reversible `autoBound` tracking, while keeping Core-Feature homographs such as
+German gender homographs and dual-prefix verbs, and unpointed Semitic open
+Lexemes, unbound until verified). Closed-class structural Morpheme pieces
+resolve directly against `dumcorpus`'s `morphemeCatalog` at read time rather
+than waiting as pending Shadows ([ADR 0051](./0051-copy-school-morphemic-analysis-into-a-readings-morphemes.md)).
+Sense lives in the owning Reading's split, not in the target. At read time, a
+stored Lemma with one unambiguous Reading navigates directly to that Reading,
+while multi-Reading Lemmas open the Lemma Note and unbound homograph candidates
+open a disambiguation Sheet.
 
 - The shown letters spell the Canonical Form or cited wording back, compared
   case-insensitively with language-appropriate letter tolerances (diacritics,
@@ -50,8 +56,10 @@ split, not in the target, and Morpheme pieces link the same way.
   lexical constituents only (skipping interfixes and unlinked endings, `null`
   for suffix derivations, parasynthetics, dvandvas, exocentrics, and idiomatic
   verbal compounds, with a deterministic rightmost-lexical-constituent default
-  in German and Finnish). Formations and Hub-Spoke Lenses use `headPieceIndex`
-  to group *"As head"* vs *"As modifier"* and never to filter entries out
+  in German and Finnish; explicit `headPieceIndex === 0` is honored for
+  head-initial compounds). Formations and Hub-Spoke Lenses use `headPieceIndex`
+  only within the `Compounds` group (`headRole = null` for prefixed, derived,
+  sourced, or phraseme groups) and never to filter entries out
   ([ADR 0059](./0059-enrich-knowledge-relations-and-structural-lenses.md)). A
   click on a word inside a saying's wording already resolves through the click
   path
@@ -130,10 +138,34 @@ and drop their output when `source` holds (ADR 0051). A cycle where the base's
 stored Source already points back at the word is rejected (first stored
 direction wins).
 
-**Formations list the words built on a word.** A word's Note computes
-Formations from incoming Constituent links (grouped by the Kind of the other
-piece) without storing back-pointers; Shadow Notes carry them until
-resolution.
+**On-demand Citation Lookup for unmet Constituents and Sources.** Automatic
+cascade generation on Click 1 remains forbidden: clicking a compound never
+generates its parts automatically. Instead, a learner may explicitly resolve an
+unmet Constituent, Source, or homograph candidate on demand via Citation Lookup
+(1-click `$0` materialization for authored closed-class words; 2-click
+confirmation on the Unmet / Homograph Sheet for open-route words, always naming
+`target.canonicalForm` rather than truncated surface letters):
+
+- Citation Lookup creates or reuses a standalone dictionary `Lemma` + `Reading`
+  with **zero** Scroll Attestations and **zero** Visitor Encounters.
+- Optional `parentHint` disambiguates only among genuine standalone dictionary
+  Lemmas and senses (canonicalizing Japanese *on'yomi*/rendaku hints to their
+  standalone Lemma) and is strictly omitted for `Drifted` participles so
+  Citation Lookup never invents compound-only or drifted senses.
+- Citation-mode Knowledge Production produces definition, translations,
+  transcription, pragmatics, relations, source, and breakdown while skipping
+  `valency` ([ADR 0034](./0034-store-valency-as-e-valbu-frames-on-the-reading.md));
+  `valency` accumulates automatically on the word's first real Scroll encounter.
+- When Citation Lookup resolves a homograph Lemma or alternate Reading from a
+  referring Note, it exact-binds (`autoBound: false`) that referring Note's
+  piece while leaving other homograph Shadows safe.
+
+**Formations list the words built on a word or morpheme.** A Note or Hub
+computes Formations from incoming `breakdown.constituents`,
+`breakdown.morphemes` (including `Merge.parts`), and `source` links without
+storing back-pointers; Shadow Notes carry them until resolution, and a specific
+stored Lemma's Formations exclude owners already exact-bound to a different
+homograph Lemma.
 
 **Who produces them.** `segment.inConstituents` produces Constituents once
 per Reading with no Source (Dumgen ADR 0007); Knowledge Production produces

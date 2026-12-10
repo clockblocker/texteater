@@ -97,6 +97,7 @@ export const syncAuthoredCatalog = internalAction({
 						readingKey: row.readingKey,
 						lemmaKey: row.lemmaKey,
 						language: row.language,
+						shadowDescriptorKey: row.shadowDescriptorKey,
 						isArticle: row.isArticle,
 						readingJson: JSON.stringify(row.reading),
 						lemmaJson: JSON.stringify(row.lemma),
@@ -130,11 +131,26 @@ export const syncAuthoredCatalog = internalAction({
 						...(row.separability
 							? { separability: row.separability }
 							: {}),
+						catalogTier: row.catalogTier,
+						showFormations: row.showFormations,
 						glossEn: row.glossEn,
 						glossRu: row.glossRu,
 						coreFunctionEn: row.coreFunctionEn,
 						coreFunctionRu: row.coreFunctionRu,
 						examples: [...row.examples],
+						...(row.allomorphs && row.allomorphs.length > 0
+							? { allomorphs: [...row.allomorphs] }
+							: {}),
+						...(row.seeGuideId
+							? { seeGuideId: row.seeGuideId }
+							: {}),
+						entryJson: JSON.stringify({
+							senses: row.senses,
+							...(row.allomorphs
+								? { allomorphs: row.allomorphs }
+								: {}),
+							...(row.parts ? { parts: row.parts } : {}),
+						}),
 					})),
 				},
 			);

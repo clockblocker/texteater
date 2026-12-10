@@ -1,6 +1,8 @@
-import { canonicalJson } from "common-utils";
+import { canonicalJson, isRecord } from "common-utils";
 import { type Infer, v } from "convex/values";
 import { checkApplyGeneratedKnowledgeRequest } from "dumdict/planning";
+import { routeOf } from "dumling";
+import { selectKnowledge } from "dumrel";
 import {
 	answeredRelationKinds,
 	knowledgeRequestComplete,
@@ -13,13 +15,11 @@ import type {
 import { parseSupportedReading } from "../server/operationalParsing";
 import { internal } from "./_generated/api";
 import { internalMutation, internalQuery, mutation } from "./_generated/server";
-import { loadKnowledgeSettings } from "./knowledgeSettings";
 import { requireMutationActorId } from "./model/actor";
 import { createDumdictTransaction } from "./model/dumdictTransaction";
 import { generatedKnowledgeAllowedForPublication } from "./model/generatedKnowledgeContainment";
 import { inspectRequestIdFor } from "./model/inspection";
 import {
-	claimKnowledgeRun,
 	endKnowledgeRun,
 	failKnowledgeRun,
 	findKnowledgeAttempt,
@@ -35,14 +35,14 @@ import {
 	missingKnowledge,
 	nothingMissing,
 } from "./model/knowledgeCoverage";
-import { recordKnowledgeProductionRun } from "./model/knowledgeProductionRuns";
 import {
+	beginKnowledgeRunSnapshot,
 	ensureReadingKnowledgeForActor,
-	scheduleKnowledgeGeneration,
-} from "./model/knowledgeScheduling";
-import { loadOccurrenceAttestation } from "./model/occurrenceAttestations";
+	withStoredLinkTargets,
+} from "./model/knowledgeGenerationSupport";
+import { recordKnowledgeProductionRun } from "./model/knowledgeProductionRuns";
+import { scheduleKnowledgeGeneration } from "./model/knowledgeScheduling";
 import { deleteExpiredTablesBatch } from "./model/ownedRowCleanup";
-import { withStoredLinkTargets } from "./model/pendingLinks";
 import { replaceAccumulatedKnowledge } from "./model/shadows";
 import {
 	backPointingSourceBase,
@@ -56,12 +56,13 @@ import {
 	translationLanguageValidator,
 } from "./model/validators";
 import {
-	loadRelationPublicationAuthorization,
 	publicationAuthorizationValidator,
 	recordCommittedRelationRun,
 	recordRejectedRelationOutput,
 	relationPublicationAllowedAtCommit,
 } from "./relationPublication";
+
+export { ensureReadingKnowledgeForActor };
 
 const attemptInputValidator = v.object({
 	attemptKey: v.string(),
@@ -111,9 +112,11 @@ const generationInputValidator = v.union(
 	v.object({ kind: v.literal("Full") }),
 	v.object({
 		kind: v.literal("Generate"),
+		mode: v.union(v.literal("Occurrence"), v.literal("Citation")),
 		reading: v.any(),
-		encounter: v.any(),
-		attestation: v.any(),
+		encounter: v.optional(v.any()),
+		attestation: v.optional(v.any()),
+		contextHint: v.optional(v.string()),
 		existingKnowledge: v.any(),
 		/** Relation kinds already answered; edges cannot show an empty answer. */
 		checkedRelationKinds: v.array(directSemanticRelationValidator),
@@ -124,6 +127,8 @@ const generationInputValidator = v.union(
 		),
 		/** Knowledge is Full: ask only for what this occurrence adds. */
 		topUpOnly: v.boolean(),
+		/** Citation-mode valent Reading receiving its first Occurrence valency top-up (ADR 0034). */
+		pendingValencyTopUp: v.boolean(),
 		/**
 		 * Whether this occurrence created the Reading (`New`, its first
 		 * Attestation) or reused it (`TopUp`).
@@ -143,58 +148,11 @@ export const begin = internalMutation({
 		const attempt = await findKnowledgeAttempt(ctx, attemptKey);
 		// Only a Scheduled attempt has a run to claim; any other action is late.
 		if (attempt?.state !== "Scheduled") return null;
-		const [accumulated, occurrence] = await Promise.all([
-			findAccumulatedKnowledge(ctx, attempt.ownerReadingKey),
-			loadOccurrenceAttestation(ctx, attempt.attestationId),
-		]);
-		if (
-			!occurrence ||
-			occurrence.reading._id !== attempt.readingId ||
-			occurrence.reading.readingKey !== attempt.ownerReadingKey
-		) {
-			throw new Error(
-				"Generation attempt no longer matches its occurrence.",
-			);
-		}
-		const missing = missingKnowledge(accumulated, {
-			translationLanguages: attempt.translationLanguages ?? ["en"],
-		});
-		if (nothingMissing(missing)) {
-			await endKnowledgeRun(ctx, attempt, null, { kind: "LostRace" });
-			return { kind: "Full" };
-		}
-		const runNumber = await claimKnowledgeRun(ctx, attempt);
-		if (runNumber === null) return null;
-		const coverage = knowledgeCoverageOf(accumulated);
-		const [first, authorization, settings] = await Promise.all([
-			ctx.db
-				.query("attestations")
-				.withIndex("by_reading_id", (q) =>
-					q.eq("readingId", occurrence.reading._id),
-				)
-				.first(),
-			loadRelationPublicationAuthorization(ctx, {
-				skipControlWhenUnqualified: true,
-			}),
-			loadKnowledgeSettings(ctx, attempt.visitorId),
-		]);
-		return {
-			kind: "Generate",
-			reading: occurrence.publicReading,
-			encounter: occurrence.encounter,
-			attestation: occurrence.publicAttestation,
-			existingKnowledge: coverage.knowledge,
-			checkedRelationKinds: [...coverage.checkedRelationKinds],
-			runNumber,
-			translationLanguages: [...missing.translationLanguages],
-			semanticRelationsSettings: settings.semanticRelations,
-			topUpOnly: !missing.base,
-			origin:
-				first?._id === attempt.attestationId
-					? ("New" as const)
-					: ("TopUp" as const),
-			authorization,
-		};
+		const accumulated = await findAccumulatedKnowledge(
+			ctx,
+			attempt.ownerReadingKey,
+		);
+		return beginKnowledgeRunSnapshot(ctx, attempt, accumulated);
 	},
 });
 
@@ -348,6 +306,7 @@ export const publish = internalMutation({
 					translationLanguages: attempt.translationLanguages ?? [
 						"en",
 					],
+					hasAttestation: attempt.attestationId !== undefined,
 				}),
 			) &&
 			!args.changes.some(
@@ -510,6 +469,30 @@ export const publish = internalMutation({
 				args.productionEvidence,
 				args.productionEvidence.failures.length ? "Partial" : "Success",
 			);
+		const selectedKnowledge = selectKnowledge({
+			route: routeOf(ownerReading.lemma),
+		});
+		const routeWantsValency =
+			selectedKnowledge.success && "valency" in selectedKnowledge.value;
+		const hasStoredValency =
+			isRecord(knowledge) && knowledge.valency !== undefined;
+		const valencyFailed = args.productionEvidence.failures.some(
+			(failure) => failure.aspect === "valency",
+		);
+		const requestAskedValency =
+			isRecord(args.productionEvidence.request) &&
+			"valency" in args.productionEvidence.request;
+		const nextPendingOccurrenceValency = args.final
+			? attempt.attestationId === undefined
+				? routeWantsValency && !hasStoredValency
+					? true
+					: accumulated?.pendingOccurrenceValency
+				: hasStoredValency ||
+						!routeWantsValency ||
+						(requestAskedValency && !valencyFailed)
+					? false
+					: accumulated?.pendingOccurrenceValency
+			: accumulated?.pendingOccurrenceValency;
 		await replaceAccumulatedKnowledge(
 			ctx,
 			attempt.ownerReadingKey,
@@ -521,6 +504,12 @@ export const publish = internalMutation({
 						? "Full"
 						: "Partial",
 				...(inspectRequestId ? { inspectRequestId } : {}),
+				...(nextPendingOccurrenceValency !== undefined
+					? {
+							pendingOccurrenceValency:
+								nextPendingOccurrenceValency,
+						}
+					: {}),
 				coverage: coverageEvidenceFields(
 					accumulated,
 					knowledge,
@@ -536,6 +525,7 @@ export const publish = internalMutation({
 				change.value.length > 0,
 		);
 		if (
+			attempt.attestationId !== undefined &&
 			valencyContribution &&
 			"value" in valencyContribution &&
 			Array.isArray(valencyContribution.value) &&

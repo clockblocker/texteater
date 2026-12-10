@@ -89,10 +89,15 @@ export {
 	lunaRequestAhead,
 } from "./resolve/luna-ahead.js";
 export type {
+	DictionaryLookupCandidate,
+	DictionaryLookupResolution,
 	GrammarResolution,
 	JudgedGrammar,
+	MorphemeRootResolution,
 	ReadingResolution,
+	ResolveDictionaryLookupInput,
 	ResolveGrammarInput,
+	ResolveMorphemeRootInput,
 	ResolveReadingInput,
 } from "./resolve/types.js";
 export type { Answer } from "./segment/ask.js";

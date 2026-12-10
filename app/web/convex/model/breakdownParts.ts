@@ -100,7 +100,7 @@ export function formationGroupOf(
 ): FormationGroup {
 	if (owner.family === "Locution" || owner.family === "Saying")
 		return "Phrases";
-	const formants = constituents.flatMap((piece) => {
+	const formants: readonly string[] = constituents.flatMap((piece) => {
 		if ("parts" in piece) {
 			return piece.parts.flatMap((target) =>
 				target.family === "Morpheme" ? [target.kind] : [],
@@ -109,7 +109,28 @@ export function formationGroupOf(
 		return piece.target?.family === "Morpheme" ? [piece.target.kind] : [];
 	});
 	if (formants.includes("Prefix")) return "Prefixed";
-	if (formants.includes("Suffix") || formants.includes("Suffixoid"))
+	if (
+		formants.includes("Suffix") ||
+		formants.includes("Suffixoid") ||
+		formants.includes("Postfix")
+	)
 		return "Derivations";
-	return "Compounds";
+	let stemCount = 0;
+	for (const piece of constituents) {
+		if ("parts" in piece) {
+			if (
+				piece.parts.some(
+					(t) => t.family !== "Morpheme" || t.kind === "Root",
+				)
+			) {
+				stemCount += 1;
+			}
+		} else if (
+			piece.target &&
+			(piece.target.family !== "Morpheme" || piece.target.kind === "Root")
+		) {
+			stemCount += 1;
+		}
+	}
+	return stemCount >= 2 ? "Compounds" : "Sourced";
 }

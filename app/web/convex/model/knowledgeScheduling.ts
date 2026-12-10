@@ -25,7 +25,8 @@ export async function scheduleKnowledgeGeneration(
 		attemptKey: string;
 		visitorId: string;
 		readingId: Id<"readings">;
-		attestationId: Id<"attestations">;
+		attestationId?: Id<"attestations">;
+		contextHint?: string;
 		inspect?: boolean;
 		known?: {
 			readonly reading: Doc<"readings">;
@@ -49,13 +50,15 @@ export async function scheduleKnowledgeGeneration(
 		lemma = input.known.lemma;
 	} else {
 		const [attestation, storedReading] = await Promise.all([
-			ctx.db.get(input.attestationId),
+			input.attestationId
+				? ctx.db.get(input.attestationId)
+				: Promise.resolve(null),
 			ctx.db.get(input.readingId),
 		]);
 		if (
-			!attestation ||
 			!storedReading ||
-			attestation.readingId !== input.readingId
+			(input.attestationId !== undefined &&
+				(!attestation || attestation.readingId !== input.readingId))
 		) {
 			throw new Error(
 				"Knowledge generation requires the exact saved occurrence.",
@@ -92,86 +95,23 @@ export async function scheduleKnowledgeGeneration(
 					),
 				),
 	]);
-	const missing = missingKnowledge(accumulated, { translationLanguages });
+	const missing = missingKnowledge(accumulated, {
+		translationLanguages,
+		hasAttestation: input.attestationId !== undefined,
+	});
 	if (nothingMissing(missing)) return;
 	await demandKnowledgeAttempt(ctx, {
 		attemptKey: input.attemptKey,
 		visitorId: input.visitorId,
 		readingId: input.readingId,
-		attestationId: input.attestationId,
+		...(input.attestationId !== undefined
+			? { attestationId: input.attestationId }
+			: {}),
+		...(input.contextHint !== undefined
+			? { contextHint: input.contextHint }
+			: {}),
 		inspect: inspectRequestId !== undefined,
 		ownerReadingKey,
 		translationLanguages,
 	});
-}
-
-/**
- * Ensures Knowledge generation for a Reading opened by an actor, reusing either
- * the actor's own encountered Attestation or (for unencountered global Readings
- * reached via Relations/Lenses, ADR 0059) any stored Attestation on that Reading.
- */
-export async function ensureReadingKnowledgeForActor(
-	ctx: MutationCtx,
-	input: {
-		readonly actorId: string;
-		readonly readingId: Id<"readings">;
-		readonly attestationId?: Id<"attestations">;
-	},
-): Promise<boolean> {
-	const reading = await ctx.db.get(input.readingId);
-	if (!reading) return false;
-	let resolvedAttestationId = input.attestationId;
-	let attemptScope: string;
-	if (resolvedAttestationId) {
-		const [attestation, encounter] = await Promise.all([
-			ctx.db.get(resolvedAttestationId),
-			ctx.db
-				.query("visitorEncounters")
-				.withIndex("by_visitor_id_and_attestation_id", (q) =>
-					q
-						.eq("visitorId", input.actorId)
-						.eq("attestationId", resolvedAttestationId),
-				)
-				.first(),
-		]);
-		if (
-			!attestation ||
-			attestation.readingId !== input.readingId ||
-			!encounter
-		) {
-			return false;
-		}
-		attemptScope = encounter._id;
-	} else {
-		const globalAttestation = await ctx.db
-			.query("attestations")
-			.withIndex("by_reading_id", (q) =>
-				q.eq("readingId", input.readingId),
-			)
-			.first();
-		if (!globalAttestation) return false;
-		resolvedAttestationId = globalAttestation._id;
-		attemptScope = `global:${input.readingId}`;
-	}
-	const [lemma, settings] = await Promise.all([
-		ctx.db.get(reading.lemmaId),
-		loadKnowledgeSettings(ctx, input.actorId),
-	]);
-	if (!lemma) return false;
-	const languages = translationLanguageValues.filter(
-		(language) => settings.translations[language],
-	);
-	await scheduleKnowledgeGeneration(ctx, {
-		attemptKey: `coverage:${attemptScope}:${languages.join(",") || "none"}`,
-		visitorId: input.actorId,
-		readingId: input.readingId,
-		attestationId: resolvedAttestationId,
-		known: {
-			reading,
-			lemma,
-			translationLanguages: languages,
-			inspectRequestId: undefined,
-		},
-	});
-	return true;
 }

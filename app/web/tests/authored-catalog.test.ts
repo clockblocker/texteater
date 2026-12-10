@@ -206,6 +206,93 @@ describe("AuthoredCatalogPort & idempotent Convex sync (#1385)", () => {
 			}
 			expect(await db.shorthandExpansion("de", "unbekannt")).toBeNull();
 			expect(await mem.shorthandExpansion("de", "unbekannt")).toBeNull();
+
+			// Morpheme catalog parity: DE + NL counts, kind-scoped non-collision, allomorphs, multi-sense, parts.
+			const [
+				dbDeMorphemes,
+				memDeMorphemes,
+				dbNlMorphemes,
+				memNlMorphemes,
+			] = await Promise.all([
+				db.morphemesForLanguage("de"),
+				mem.morphemesForLanguage("de"),
+				db.morphemesForLanguage("nl"),
+				mem.morphemesForLanguage("nl"),
+			]);
+			expect(dbDeMorphemes.length).toBeGreaterThanOrEqual(200);
+			expect(dbDeMorphemes).toEqual(memDeMorphemes);
+			expect(dbNlMorphemes.length).toBe(52);
+			expect(dbNlMorphemes).toEqual(memNlMorphemes);
+
+			const morphemeLookups = [
+				["de", "Prefix", "er-", "de:Prefix:er-"],
+				["de", "Suffix", "-er", "de:Suffix:-er"],
+				["de", "Interfix", "-er-", "de:Interfix:-er-"],
+				["de", "Prefix", "e-", "de:Prefix:e-"],
+				["de", "Ending", "-e", "de:Ending:-e"],
+				["de", "Interfix", "-e-", "de:Interfix:-e-"],
+				["de", "Ending", "-en", "de:Ending:-en"],
+				["de", "Interfix", "-en-", "de:Interfix:-en-"],
+				["de", "Suffix", "-s", "de:Suffix:-s"],
+				["de", "Interfix", "-s-", "de:Interfix:-s-"],
+				["de", "Ending", "∅", "de:Ending:∅"],
+				// Allomorph lookups resolve to canonical entry within the same kind
+				["de", "Suffix", "-keit", "de:Suffix:-heit"],
+				["de", "Suffix", "-igkeit", "de:Suffix:-heit"],
+				["de", "Ending", "-n", "de:Ending:-en"],
+				["nl", "Suffix", "-tje", "nl:Suffix:-je"],
+				["nl", "Suffix", "-etje", "nl:Suffix:-je"],
+				["nl", "Suffix", "-pje", "nl:Suffix:-je"],
+				["nl", "Suffix", "-kje", "nl:Suffix:-je"],
+				["nl", "Ending", "-n", "nl:Ending:-en"],
+			] as const;
+
+			for (const [lang, kind, form, expectedKey] of morphemeLookups) {
+				const [dbRes, memRes] = await Promise.all([
+					db.morphemeByKindAndForm(lang, kind, form),
+					mem.morphemeByKindAndForm(lang, kind, form),
+				]);
+				expect(dbRes, `${lang}:${kind}:${form}`).toEqual(memRes);
+				expect(dbRes?.morphemeKey, `${lang}:${kind}:${form}`).toBe(
+					expectedKey,
+				);
+			}
+
+			// Multi-sense, parts, and showFormations metadata round-trip cleanly.
+			const deErSuffix = await db.morphemeByKindAndForm(
+				"de",
+				"Suffix",
+				"-er",
+			);
+			expect(deErSuffix?.senses.length).toBe(2);
+			const deHinaus = await db.morphemeByKindAndForm(
+				"de",
+				"Prefix",
+				"hinaus-",
+			);
+			expect(deHinaus?.parts).toEqual([
+				{ kind: "Prefix", canonicalForm: "hin-" },
+				{ kind: "Prefix", canonicalForm: "aus-" },
+			]);
+			const deEndingEn = await db.morphemeByKindAndForm(
+				"de",
+				"Ending",
+				"-en",
+			);
+			expect(deEndingEn?.showFormations).toBe(false);
+			const deInterfixEn = await db.morphemeByKindAndForm(
+				"de",
+				"Interfix",
+				"-en-",
+			);
+			expect(deInterfixEn?.showFormations).toBe(true);
+			// Wrong kind never leaks across boundaries.
+			expect(
+				await db.morphemeByKindAndForm("de", "Prefix", "-er-"),
+			).toBeNull();
+			expect(
+				await mem.morphemeByKindAndForm("de", "Prefix", "-er-"),
+			).toBeNull();
 		});
 	});
 });

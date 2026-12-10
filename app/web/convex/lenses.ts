@@ -11,6 +11,7 @@ import {
 	findReadingRowByKey,
 } from "./model/dumdictTransaction";
 import { lemmaTableFields, readingValue } from "./model/occurrenceAttestations";
+import { moveLinksToStoredLemma } from "./model/pendingLinks";
 import {
 	loadComparativeLens,
 	loadHubSpokeLens,
@@ -200,6 +201,7 @@ export const materializeAuthoredLensReading = mutation({
 				lemmaTableFields(parsedLemma, authored.lemmaKey),
 			);
 			await ctx.db.insert("dictionaryLemmas", { lemmaId });
+			await moveLinksToStoredLemma(ctx, parsedLemma);
 			canonicalLemma = await ctx.db.get(lemmaId);
 		}
 		if (!canonicalLemma) return null;

@@ -23,6 +23,8 @@ function inflectionalBagOf(
 export const germanSharedLanguageAdapter = defineSharedLanguageAdapter({
 	language: "de",
 	wordSeparation: "whitespace",
+	showZeroEnding: false,
+	morphemeRailPosition: "above",
 	foldWord: (word) => word.toLocaleLowerCase("de"),
 	expletivePronoun: "es",
 	reflexivePronoun: "sich",

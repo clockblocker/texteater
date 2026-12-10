@@ -5,6 +5,9 @@ import {
 	readingIdentityKey,
 } from "../../server/linguisticIdentity";
 import {
+	type AuthoredCatalogMorpheme,
+	type AuthoredCatalogMorphemePartRef,
+	type AuthoredCatalogMorphemeSense,
 	type AuthoredCatalogPort,
 	type AuthoredGrammaticalComponent,
 	closedRouteKey,
@@ -12,6 +15,7 @@ import {
 	formatShorthandFormula,
 	grammaticalComponentKey,
 	normalizeFusionForm,
+	normalizeMorphemeCanonicalForm,
 	normalizeShorthandForm,
 } from "../../shared/authored-catalog";
 import type {
@@ -57,6 +61,9 @@ function parseAuthoredReadingRow(
 		readingKey: row.readingKey,
 		lemmaKey: row.lemmaKey,
 		language: row.language,
+		...(row.shadowDescriptorKey
+			? { shadowDescriptorKey: row.shadowDescriptorKey }
+			: {}),
 		isArticle: row.isArticle,
 		reading: JSON.parse(row.readingJson) as unknown,
 		lemma: JSON.parse(row.lemmaJson) as unknown,
@@ -75,6 +82,68 @@ function parseAuthoredReadingRow(
 					>,
 				}
 			: {}),
+		...(row.seeGuideId ? { seeGuideId: row.seeGuideId } : {}),
+	};
+}
+
+type StoredMorphemeEntryJson = {
+	readonly senses?: readonly AuthoredCatalogMorphemeSense[];
+	readonly allomorphs?: readonly string[];
+	readonly parts?: readonly AuthoredCatalogMorphemePartRef[];
+};
+
+function parseAuthoredMorphemeRow(row: {
+	readonly morphemeKey: string;
+	readonly language: string;
+	readonly canonicalForm: string;
+	readonly kind: string;
+	readonly separability?: string;
+	readonly catalogTier?: "core" | "compound";
+	readonly showFormations?: boolean;
+	readonly glossEn: string;
+	readonly glossRu: string;
+	readonly coreFunctionEn: string;
+	readonly coreFunctionRu: string;
+	readonly examples: readonly string[];
+	readonly allomorphs?: readonly string[];
+	readonly seeGuideId?: string;
+	readonly entryJson?: string;
+}): AuthoredCatalogMorpheme {
+	const parsed: StoredMorphemeEntryJson = row.entryJson
+		? (JSON.parse(row.entryJson) as StoredMorphemeEntryJson)
+		: {};
+	const senses: readonly AuthoredCatalogMorphemeSense[] =
+		parsed.senses && parsed.senses.length > 0
+			? parsed.senses
+			: [
+					{
+						gloss: { en: row.glossEn, ru: row.glossRu },
+						coreFunction: {
+							en: row.coreFunctionEn,
+							ru: row.coreFunctionRu,
+						},
+						examples: row.examples,
+					},
+				];
+	const allomorphs = row.allomorphs ?? parsed.allomorphs;
+	return {
+		morphemeKey: row.morphemeKey,
+		language: row.language,
+		canonicalForm: row.canonicalForm,
+		kind: row.kind,
+		...(row.separability ? { separability: row.separability } : {}),
+		catalogTier: row.catalogTier ?? "core",
+		showFormations: row.showFormations ?? row.kind !== "Ending",
+		glossEn: row.glossEn,
+		glossRu: row.glossRu,
+		coreFunctionEn: row.coreFunctionEn,
+		coreFunctionRu: row.coreFunctionRu,
+		senses,
+		...(allomorphs && allomorphs.length > 0 ? { allomorphs } : {}),
+		...(parsed.parts && parsed.parts.length > 0
+			? { parts: parsed.parts }
+			: {}),
+		examples: row.examples,
 		...(row.seeGuideId ? { seeGuideId: row.seeGuideId } : {}),
 	};
 }
@@ -101,36 +170,59 @@ export function convexAuthoredCatalogPort(ctx: ReadCtx): AuthoredCatalogPort {
 			return row ? parseAuthoredReadingRow(row) : null;
 		},
 
+		async authoredReadingsByShadowDescriptor(shadowDescriptorKey) {
+			const rows = await ctx.db
+				.query("authoredCatalogReadings")
+				.withIndex("by_shadow_descriptor", (q) =>
+					q.eq("shadowDescriptorKey", shadowDescriptorKey),
+				)
+				.take(20);
+			return rows.map(parseAuthoredReadingRow);
+		},
+
 		async morphemesForLanguage(language) {
 			const rows = await ctx.db
 				.query("authoredCatalogMorphemes")
 				.withIndex("by_language", (q) => q.eq("language", language))
 				.collect();
-			return rows.map((row) => ({
-				morphemeKey: row.morphemeKey,
-				language: row.language,
-				canonicalForm: row.canonicalForm,
-				kind: row.kind,
-				...(row.separability ? { separability: row.separability } : {}),
-				glossEn: row.glossEn,
-				glossRu: row.glossRu,
-				coreFunctionEn: row.coreFunctionEn,
-				coreFunctionRu: row.coreFunctionRu,
-				examples: row.examples,
-			}));
+			return rows.map(parseAuthoredMorphemeRow);
+		},
+
+		async morphemeByKindAndForm(language, kind, canonicalForm) {
+			const normalized = normalizeMorphemeCanonicalForm(canonicalForm);
+			if (normalized.length === 0) return null;
+			const exact = await ctx.db
+				.query("authoredCatalogMorphemes")
+				.withIndex("by_language_kind_form", (q) =>
+					q
+						.eq("language", language)
+						.eq("kind", kind)
+						.eq("canonicalForm", normalized),
+				)
+				.first();
+			if (exact) return parseAuthoredMorphemeRow(exact);
+
+			// Allomorph fallback strictly scoped to the same `(language, kind)` slice.
+			const sameKindRows = await ctx.db
+				.query("authoredCatalogMorphemes")
+				.withIndex("by_language_kind_form", (q) =>
+					q.eq("language", language).eq("kind", kind),
+				)
+				.collect();
+			const aliasMatch = sameKindRows.find((row) =>
+				row.allomorphs?.includes(normalized),
+			);
+			return aliasMatch ? parseAuthoredMorphemeRow(aliasMatch) : null;
 		},
 
 		async morphemeByForm(language, canonicalForm) {
-			const normalized = canonicalForm
-				.trim()
-				.replace(/^-|-$/gu, "")
-				.toLocaleLowerCase(language);
-			const candidates = [
-				canonicalForm.trim(),
-				`${normalized}-`,
-				`-${normalized}`,
-				normalized,
-			];
+			const normalized = normalizeMorphemeCanonicalForm(canonicalForm);
+			if (normalized.length === 0) return null;
+			const hasHyphen =
+				normalized.startsWith("-") || normalized.endsWith("-");
+			const candidates = hasHyphen
+				? [normalized]
+				: [normalized, `${normalized}-`, `-${normalized}`];
 			for (const candidate of candidates) {
 				const row = await ctx.db
 					.query("authoredCatalogMorphemes")
@@ -140,22 +232,7 @@ export function convexAuthoredCatalogPort(ctx: ReadCtx): AuthoredCatalogPort {
 							.eq("canonicalForm", candidate),
 					)
 					.first();
-				if (row) {
-					return {
-						morphemeKey: row.morphemeKey,
-						language: row.language,
-						canonicalForm: row.canonicalForm,
-						kind: row.kind,
-						...(row.separability
-							? { separability: row.separability }
-							: {}),
-						glossEn: row.glossEn,
-						glossRu: row.glossRu,
-						coreFunctionEn: row.coreFunctionEn,
-						coreFunctionRu: row.coreFunctionRu,
-						examples: row.examples,
-					};
-				}
+				if (row) return parseAuthoredMorphemeRow(row);
 			}
 			return null;
 		},

@@ -36,6 +36,7 @@ import {
 	projectedConceptChipValidator,
 } from "./conceptChips";
 import {
+	loadVisitorExplanationLanguage,
 	projectedGuideCueValidator,
 	projectedUsageTipValidator,
 } from "./guideProjection";
@@ -271,6 +272,7 @@ export async function loadUnitReadingNote(
 
 	const [
 		readingKnowledge,
+		explanationLanguage,
 		relationProjections,
 		grammaticalAlternatives,
 		pendingRelations,
@@ -281,6 +283,7 @@ export async function loadUnitReadingNote(
 		visitorHistory,
 	] = await Promise.all([
 		readingKnowledgePromise,
+		loadVisitorExplanationLanguage(ctx, visitorId),
 		loadRelationProjections(ctx, reading, lemma, {
 			sourceReading: readingValue,
 			sourceKnowledge: readingKnowledgePromise,
@@ -377,7 +380,10 @@ export async function loadUnitReadingNote(
 			structuralReferencesResult.raw,
 			readingValue,
 		),
-		loadBreakdownView(ctx, readingValue, knowledge),
+		loadBreakdownView(ctx, readingValue, knowledge, {
+			visitorId,
+			explanationLanguage,
+		}),
 		projectSentenceViewBatch(ctx, sentenceBatch, visitorId, {
 			getAttestation,
 			readings: new Map([[reading._id, reading]]),
@@ -423,7 +429,7 @@ export async function loadUnitReadingNote(
 				kind: lemma.kind,
 				canonicalForm: lemma.canonicalForm,
 			},
-			{ visitorId },
+			{ visitorId, forLemmaKey: lemma.lemmaKey },
 		),
 		countUnpromotedIncomingShadows(ctx, reading, lemma),
 	]);

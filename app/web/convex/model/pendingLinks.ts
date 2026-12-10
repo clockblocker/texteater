@@ -1,32 +1,22 @@
 import { isRecord } from "common-utils";
 import type * as Dumling from "dumling/types";
+import { isCoreHomographRisk } from "dumrel";
 import {
 	foldedCanonicalForm,
 	lemmaIdentityKey,
 } from "../../server/linguisticIdentity";
 import { isScrollLanguage } from "../../shared/supported-target-language";
+import { internal } from "../_generated/api";
+import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { lemmaValue } from "./occurrenceAttestations";
 import { shadowKeyFor, sourceLemmaKeyOf } from "./shadows";
 
-/**
- * A Breakdown piece or a Source links to a Unit Shadow while its part is
- * pending and to the part's Lemma once it is stored (ADR 0050), as a
- * Pending Semantic Relation resolves (ADR 0011). A link moves when exactly
- * one dictionary Lemma has its route and folded Canonical Form: a new link
- * moves as it is published, a stored one when that Lemma is stored. Then
- * the morphemes walk reads the part's own Breakdown (ADR 0051), and the
- * link opens the Lemma's Note. The structural Shadow reference stays on
- * the Shadow interned for the Lemma's identity, so Formations keep listing
- * the owner.
- */
-
-/** Homograph Lemmas of one Shadow differ by Core Features only; few exist. */
+/** Pending Breakdown/Source link promotion & homograph-safe autoBound retraction (ADR 0050). */
 const MAX_SHADOW_LEMMAS = 3;
-/** The owners a newly stored Lemma's Shadow can list; Formations cap there too. */
-const MAX_MOVED_OWNERS = 200;
+export const MAX_MOVED_OWNERS = 200;
 
-type LinkRoute = {
+export type LinkRoute = {
 	readonly language: Dumling.Language;
 	readonly family: string;
 	readonly kind: string;
@@ -34,7 +24,7 @@ type LinkRoute = {
 };
 
 /** A pending link's route, or undefined for a Lemma link or another value. */
-function shadowRouteOf(target: unknown): LinkRoute | undefined {
+export function shadowRouteOf(target: unknown): LinkRoute | undefined {
 	if (!isRecord(target) || target.unitKind !== undefined) return undefined;
 	const { language, family, kind, canonicalForm } = target;
 	return isScrollLanguage(language) &&
@@ -45,7 +35,7 @@ function shadowRouteOf(target: unknown): LinkRoute | undefined {
 		: undefined;
 }
 
-const routeKey = (route: LinkRoute) =>
+export const routeKey = (route: LinkRoute) =>
 	JSON.stringify([
 		route.language,
 		route.family,
@@ -53,11 +43,11 @@ const routeKey = (route: LinkRoute) =>
 		foldedCanonicalForm(route),
 	]);
 
-/** The one dictionary Lemma a pending link's route names, if exactly one. */
-async function onlyLemmaOf(
+/** Every dictionary Lemma stored for a Shadow's `(language, family, kind, foldedCanonicalForm)`. */
+export async function storedLemmasOf(
 	ctx: MutationCtx,
 	route: LinkRoute,
-): Promise<Dumling.Lemma | undefined> {
+): Promise<Dumling.Lemma[]> {
 	const candidates = await ctx.db
 		.query("lemmas")
 		.withIndex("by_shadow_descriptor", (q) =>
@@ -76,21 +66,35 @@ async function onlyLemmaOf(
 				.unique(),
 		),
 	);
-	const stored = candidates.filter((_lemma, index) => memberships[index]);
-	const [only, ...others] = stored;
-	return only && others.length === 0
-		? (lemmaValue(only) as Dumling.Lemma)
-		: undefined;
+	return candidates
+		.filter((_lemma, index) => Boolean(memberships[index]))
+		.map((lemma) => lemmaValue(lemma) as Dumling.Lemma);
 }
 
-type Resolve = (route: LinkRoute) => Dumling.Lemma | undefined;
+export type ResolveLinkRoute = (route: LinkRoute) => Dumling.Lemma | undefined;
 
-/** The pieces with each pending target `resolve` names moved to its Lemma. */
-function movedPieces(pieces: unknown, resolve: Resolve): unknown {
+/** The pieces (including `Merge.parts`) with each pending target `resolve` names moved to its Lemma. */
+export function movedPieces(
+	pieces: unknown,
+	resolve: ResolveLinkRoute,
+): unknown {
 	if (!Array.isArray(pieces)) return pieces;
 	let changed = false;
 	const next = pieces.map((piece) => {
 		if (!isRecord(piece)) return piece;
+		if (Array.isArray(piece.parts)) {
+			let partsChanged = false;
+			const nextParts = piece.parts.map((part) => {
+				const route = shadowRouteOf(part);
+				const lemma = route && resolve(route);
+				if (!lemma) return part;
+				partsChanged = true;
+				return lemma;
+			});
+			if (!partsChanged) return piece;
+			changed = true;
+			return { ...piece, parts: nextParts };
+		}
 		const route = shadowRouteOf(piece.target);
 		const lemma = route && resolve(route);
 		if (!lemma) return piece;
@@ -101,10 +105,10 @@ function movedPieces(pieces: unknown, resolve: Resolve): unknown {
 }
 
 /** A Source or Breakdown value with its pending targets moved. */
-function movedLinks(
+export function movedLinks(
 	aspect: "source" | "breakdown",
 	value: unknown,
-	resolve: Resolve,
+	resolve: ResolveLinkRoute,
 ): unknown {
 	if (!isRecord(value)) return value;
 	if (aspect === "source") {
@@ -121,71 +125,111 @@ function movedLinks(
 	return changed ? Object.fromEntries(entries) : value;
 }
 
-/** The link targets one generated change carries: a Source's or each piece's. */
-function changeTargets(change: unknown): unknown[] {
-	if (!isRecord(change)) return [];
-	if (change.aspect === "source")
-		return isRecord(change.value) ? [change.value.target] : [];
-	if (change.aspect === "breakdown" && Array.isArray(change.value))
-		return change.value.map((piece) =>
-			isRecord(piece) ? piece.target : undefined,
-		);
-	return [];
-}
-
-function movedChange<Change>(change: Change, resolve: Resolve): Change {
-	if (!isRecord(change)) return change;
-	if (change.aspect === "source") {
-		const next = movedLinks("source", change.value, resolve);
-		return next === change.value
-			? change
-			: ({ ...change, value: next } as Change);
-	}
-	if (change.aspect === "breakdown") {
-		const next = movedPieces(change.value, resolve);
-		return next === change.value
-			? change
-			: ({ ...change, value: next } as Change);
-	}
-	return change;
-}
-
-/**
- * Generated Breakdown and Source changes with each link whose part is
- * already stored as one Lemma moved to it, before the plan is built.
- */
-export async function withStoredLinkTargets<Change>(
-	ctx: MutationCtx,
-	changes: readonly Change[],
-): Promise<Change[]> {
-	const routes = new Map<string, LinkRoute>();
-	for (const target of changes.flatMap(changeTargets)) {
-		const route = shadowRouteOf(target);
-		if (route) routes.set(routeKey(route), route);
-	}
-	if (routes.size === 0) return [...changes];
-	const routeEntries = [...routes.entries()];
-	const resolved = await Promise.all(
-		routeEntries.map(([, route]) => onlyLemmaOf(ctx, route)),
-	);
-	const lemmas = new Map<string, Dumling.Lemma>();
-	for (const [index, [key]] of routeEntries.entries()) {
-		const lemma = resolved[index];
-		if (lemma) lemmas.set(key, lemma);
-	}
-	if (lemmas.size === 0) return [...changes];
-	const resolve: Resolve = (route) => lemmas.get(routeKey(route));
-	return changes.map((change) => movedChange(change, resolve));
-}
-
 const MOVE_LINKS_BATCH_SIZE = 25;
 
-async function moveOwnerLinks(
+/** Replaces targets at exact `(aspect, path)` locators inside a Reading's knowledge. */
+export function replaceTargetsAtPaths(
+	knowledge: Record<string, unknown>,
+	locators: readonly {
+		readonly aspect: "breakdown" | "source";
+		readonly path: string;
+	}[],
+	replacementTarget: unknown,
+): {
+	readonly changed: boolean;
+	readonly nextKnowledge: Record<string, unknown>;
+	readonly sourceChanged: boolean;
+} {
+	let breakdown = knowledge.breakdown;
+	let source = knowledge.source;
+	let changed = false;
+	let sourceChanged = false;
+
+	const breakdownPaths = new Set(
+		locators
+			.filter((loc) => loc.aspect === "breakdown")
+			.map((loc) => loc.path),
+	);
+	if (breakdownPaths.size > 0 && isRecord(breakdown)) {
+		let breakdownChanged = false;
+		const nextBreakdown: Record<string, unknown> = { ...breakdown };
+		for (const part of ["constituents", "morphemes"] as const) {
+			const pieces = breakdown[part];
+			if (!Array.isArray(pieces)) continue;
+			let partChanged = false;
+			const nextPieces = pieces.map((piece, idx) => {
+				if (!isRecord(piece)) return piece;
+				if (Array.isArray(piece.parts)) {
+					let mergeChanged = false;
+					const nextParts = piece.parts.map((subTarget, subIdx) => {
+						if (breakdownPaths.has(`${part}.${idx}.${subIdx}`)) {
+							mergeChanged = true;
+							return replacementTarget;
+						}
+						return subTarget;
+					});
+					if (!mergeChanged) return piece;
+					partChanged = true;
+					return { ...piece, parts: nextParts };
+				}
+				if (breakdownPaths.has(`${part}.${idx}`) && "target" in piece) {
+					partChanged = true;
+					return { ...piece, target: replacementTarget };
+				}
+				return piece;
+			});
+			if (partChanged) {
+				nextBreakdown[part] = nextPieces;
+				breakdownChanged = true;
+			}
+		}
+		if (breakdownChanged) {
+			breakdown = nextBreakdown;
+			changed = true;
+		}
+	}
+
+	if (
+		locators.some((loc) => loc.aspect === "source") &&
+		isRecord(source) &&
+		"target" in source
+	) {
+		source = { ...source, target: replacementTarget };
+		changed = true;
+		sourceChanged = true;
+	}
+
+	if (!changed) {
+		return {
+			changed: false,
+			nextKnowledge: knowledge,
+			sourceChanged: false,
+		};
+	}
+	return {
+		changed: true,
+		sourceChanged,
+		nextKnowledge: {
+			...knowledge,
+			...(breakdown === undefined ? {} : { breakdown }),
+			...(source === undefined ? {} : { source }),
+		},
+	};
+}
+
+export type LoadedOwnerKnowledge = {
+	readonly readingId: Id<"readings">;
+	readonly accumulatedId: Id<"accumulatedKnowledge"> | null;
+	readonly accumulatedSourceLemmaKey: string | undefined;
+	readonly entryId: Id<"readingEntries">;
+	readonly record: Record<string, unknown>;
+	readonly knowledge: Record<string, unknown>;
+};
+
+export async function loadOwnerKnowledge(
 	ctx: MutationCtx,
 	ownerReadingKey: string,
-	onlyLemmaKey: string,
-	resolve: Resolve,
-): Promise<boolean> {
+): Promise<LoadedOwnerKnowledge | null> {
 	const [reading, accumulated] = await Promise.all([
 		ctx.db
 			.query("readings")
@@ -200,7 +244,7 @@ async function moveOwnerLinks(
 			)
 			.unique(),
 	]);
-	if (!reading) return false;
+	if (!reading) return null;
 	const entry = await ctx.db
 		.query("readingEntries")
 		.withIndex("by_reading_id", (q) => q.eq("readingId", reading._id))
@@ -209,7 +253,34 @@ async function moveOwnerLinks(
 	const knowledge = isRecord(record?.knowledge)
 		? record.knowledge
 		: undefined;
-	if (!entry || !record || !knowledge) return false;
+	return entry && record && knowledge
+		? {
+				readingId: reading._id,
+				accumulatedId: accumulated?._id ?? null,
+				accumulatedSourceLemmaKey: accumulated?.sourceLemmaKey,
+				entryId: entry._id,
+				record,
+				knowledge,
+			}
+		: null;
+}
+
+async function moveOwnerLinks(
+	ctx: MutationCtx,
+	ownerReadingKey: string,
+	onlyLemmaKey: string,
+	resolve: Resolve,
+	ownerRefs: readonly Doc<"structuralShadowReferences">[],
+): Promise<boolean> {
+	const loaded = await loadOwnerKnowledge(ctx, ownerReadingKey);
+	if (!loaded) return false;
+	const {
+		accumulatedId,
+		accumulatedSourceLemmaKey,
+		entryId,
+		record,
+		knowledge,
+	} = loaded;
 	const nextBreakdown =
 		knowledge.breakdown === undefined
 			? undefined
@@ -221,31 +292,24 @@ async function moveOwnerLinks(
 	if (
 		nextBreakdown === knowledge.breakdown &&
 		nextSource === knowledge.source
-	) {
+	)
 		return false;
-	}
 	const moved = {
 		...knowledge,
 		...(nextBreakdown === undefined ? {} : { breakdown: nextBreakdown }),
 		...(nextSource === undefined ? {} : { source: nextSource }),
 	};
 	const sourceMoved = nextSource !== knowledge.source;
-	// Moving a link from a Unit Shadow to its Lemma preserves
-	// structuralShadowReferences, definitionTexts, and breakdownTexts
-	// (ADR 0050), so only readingEntries and accumulatedKnowledge
-	// (including sourceLemmaKey when source moved) need patching.
 	const sourceLemmaKey = sourceMoved
 		? onlyLemmaKey
-		: accumulated
-			? accumulated.sourceLemmaKey
+		: accumulatedId !== null
+			? accumulatedSourceLemmaKey
 			: sourceLemmaKeyOf(moved);
 	const now = Date.now();
 	await Promise.all([
-		ctx.db.patch(entry._id, {
-			record: { ...record, knowledge: moved },
-		}),
-		accumulated
-			? ctx.db.patch(accumulated._id, {
+		ctx.db.patch(entryId, { record: { ...record, knowledge: moved } }),
+		accumulatedId !== null
+			? ctx.db.patch(accumulatedId, {
 					knowledge: moved,
 					...(sourceMoved ? { sourceLemmaKey } : {}),
 					updatedAt: now,
@@ -257,21 +321,121 @@ async function moveOwnerLinks(
 					...(sourceLemmaKey ? { sourceLemmaKey } : {}),
 					updatedAt: now,
 				}),
+		...ownerRefs
+			.filter((ref) => ref.autoBound !== false)
+			.map((ref) => ctx.db.patch(ref._id, { autoBound: true })),
 	]);
 	return true;
 }
 
+async function retractOwnerAutoBoundLinks(
+	ctx: MutationCtx,
+	ownerReadingKey: string,
+	shadowDescriptor: LinkRoute,
+	autoBoundRefs: readonly Doc<"structuralShadowReferences">[],
+): Promise<boolean> {
+	if (autoBoundRefs.length === 0) return false;
+	const loaded = await loadOwnerKnowledge(ctx, ownerReadingKey);
+	if (!loaded) return false;
+	const replaced = replaceTargetsAtPaths(
+		loaded.knowledge,
+		autoBoundRefs.map((ref) => ({ aspect: ref.aspect, path: ref.path })),
+		{
+			language: shadowDescriptor.language,
+			family: shadowDescriptor.family,
+			kind: shadowDescriptor.kind,
+			canonicalForm: shadowDescriptor.canonicalForm,
+		},
+	);
+	if (!replaced.changed) return false;
+	const now = Date.now();
+	await Promise.all([
+		ctx.db.patch(loaded.entryId, {
+			record: { ...loaded.record, knowledge: replaced.nextKnowledge },
+		}),
+		loaded.accumulatedId !== null
+			? ctx.db.patch(loaded.accumulatedId, {
+					knowledge: replaced.nextKnowledge,
+					...(replaced.sourceChanged
+						? { sourceLemmaKey: undefined }
+						: {}),
+					updatedAt: now,
+				})
+			: Promise.resolve(),
+		...autoBoundRefs.map((ref) =>
+			ctx.db.patch(ref._id, { autoBound: undefined }),
+		),
+	]);
+	return true;
+}
+
+export async function processReferenceBatch(
+	ctx: MutationCtx,
+	input: {
+		readonly lemma: Dumling.Lemma;
+		readonly mode: "promote" | "retract";
+		readonly rows: readonly Doc<"structuralShadowReferences">[];
+	},
+): Promise<Set<string>> {
+	const movedOwners = new Set<string>();
+	const refsByOwner = new Map<string, Doc<"structuralShadowReferences">[]>();
+	for (const row of input.rows) {
+		const bucket = refsByOwner.get(row.ownerReadingKey) ?? [];
+		bucket.push(row);
+		refsByOwner.set(row.ownerReadingKey, bucket);
+	}
+	const owners = [...refsByOwner.keys()];
+	const key = routeKey(input.lemma);
+	const onlyLemmaKey = lemmaIdentityKey(input.lemma);
+	const resolve: Resolve = (route) =>
+		routeKey(route) === key ? input.lemma : undefined;
+
+	for (
+		let offset = 0;
+		offset < owners.length;
+		offset += MOVE_LINKS_BATCH_SIZE
+	) {
+		const batch = owners.slice(offset, offset + MOVE_LINKS_BATCH_SIZE);
+		const results = await Promise.all(
+			batch.map((ownerReadingKey) => {
+				const ownerRefs = refsByOwner.get(ownerReadingKey) ?? [];
+				return input.mode === "promote"
+					? moveOwnerLinks(
+							ctx,
+							ownerReadingKey,
+							onlyLemmaKey,
+							resolve,
+							ownerRefs,
+						)
+					: retractOwnerAutoBoundLinks(
+							ctx,
+							ownerReadingKey,
+							{
+								language: input.lemma.language,
+								family: input.lemma.family,
+								kind: input.lemma.kind,
+								canonicalForm: input.lemma.canonicalForm,
+							},
+							ownerRefs.filter((ref) => ref.autoBound === true),
+						);
+			}),
+		);
+		for (const [index, ownerReadingKey] of batch.entries()) {
+			if (results[index]) movedOwners.add(ownerReadingKey);
+		}
+	}
+	return movedOwners;
+}
+
 /**
- * Moves every stored link that waits on a newly stored Lemma's Shadow to
- * the Lemma, in the transaction that stores it, so the owners' Notes walk
- * the Lemma's Breakdown once it has one. Returns the Reading keys whose
- * stored Knowledge changed so a multi-change plan can invalidate caches.
+ * Moves every stored pending link waiting on a newly stored Lemma's Shadow
+ * when the route is unambiguous and not homograph-risk, or retracts ONLY
+ * previously `autoBound: true` links when a 2nd homograph Lemma arrives.
  */
 export async function moveLinksToStoredLemma(
 	ctx: MutationCtx,
 	lemma: Dumling.Lemma,
 ): Promise<Set<string>> {
-	const movedOwners = new Set<string>();
 	const shadow = await ctx.db
 		.query("shadows")
 		.withIndex("by_shadow_key", (q) =>
@@ -286,35 +450,53 @@ export async function moveLinksToStoredLemma(
 			),
 		)
 		.unique();
-	if (!shadow) return movedOwners;
-	const [references, only] = await Promise.all([
-		ctx.db
-			.query("structuralShadowReferences")
-			.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadow._id))
-			.take(MAX_MOVED_OWNERS),
-		onlyLemmaOf(ctx, lemma),
-	]);
-	if (references.length === 0 || !only) return movedOwners;
-	const key = routeKey(lemma);
-	const onlyLemmaKey = lemmaIdentityKey(only);
-	const resolve: Resolve = (route) =>
-		routeKey(route) === key ? only : undefined;
-	const owners = [...new Set(references.map((row) => row.ownerReadingKey))];
+	if (!shadow) return new Set();
 
-	for (
-		let offset = 0;
-		offset < owners.length;
-		offset += MOVE_LINKS_BATCH_SIZE
-	) {
-		const batch = owners.slice(offset, offset + MOVE_LINKS_BATCH_SIZE);
-		const results = await Promise.all(
-			batch.map((ownerReadingKey) =>
-				moveOwnerLinks(ctx, ownerReadingKey, onlyLemmaKey, resolve),
-			),
-		);
-		for (const [index, ownerReadingKey] of batch.entries()) {
-			if (results[index]) movedOwners.add(ownerReadingKey);
+	const stored = await storedLemmasOf(ctx, lemma);
+	let mode: "promote" | "retract";
+	let targetLemma: Dumling.Lemma;
+	if (stored.length >= 2) {
+		mode = "retract";
+		targetLemma = lemma;
+	} else {
+		const [only] = stored;
+		if (
+			!only ||
+			isCoreHomographRisk({
+				language: lemma.language,
+				family: lemma.family,
+				kind: lemma.kind,
+				canonicalForm: lemma.canonicalForm,
+			})
+		) {
+			return new Set();
 		}
+		mode = "promote";
+		targetLemma = only;
+	}
+
+	const rows = await ctx.db
+		.query("structuralShadowReferences")
+		.withIndex("by_shadow_id", (q) => q.eq("shadowId", shadow._id))
+		.take(MAX_MOVED_OWNERS + 1);
+	if (rows.length === 0) return new Set();
+
+	const movedOwners = await processReferenceBatch(ctx, {
+		lemma: targetLemma,
+		mode,
+		rows: rows.slice(0, MAX_MOVED_OWNERS),
+	});
+	if (rows.length > MAX_MOVED_OWNERS) {
+		await ctx.scheduler.runAfter(
+			0,
+			internal.backfillLenses.continueMoveLinksToStoredLemma,
+			{
+				shadowId: shadow._id,
+				lemmaJson: JSON.stringify(targetLemma),
+				mode,
+				cursor: null,
+			},
+		);
 	}
 	return movedOwners;
 }

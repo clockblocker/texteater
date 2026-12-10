@@ -3,6 +3,7 @@ import { attitudeValues, registerValues, varietyValues } from "dumrel";
 import {
 	explanationLanguageValidator,
 	literalUnion,
+	supportedTargetLanguageValidator,
 } from "../../model/coreValidators";
 import { formationsValidator } from "../notes/breakdown";
 
@@ -193,20 +194,88 @@ export const comparativeLensViewValidator = v.object({
 	totalCount: v.number(),
 });
 
+const hubMorphemeSenseValidator = v.object({
+	label: v.optional(v.string()),
+	gloss: v.string(),
+	coreFunction: v.string(),
+	derivedPos: v.optional(v.string()),
+	derivedGender: v.optional(v.string()),
+	readingHint: v.optional(v.string()),
+	examples: v.array(v.string()),
+});
+
+const hubMorphemePartValidator = v.object({
+	kind: v.string(),
+	canonicalForm: v.string(),
+	gloss: v.optional(v.string()),
+	target: v.object({
+		kind: v.literal("Lens"),
+		lensKind: v.literal("hub"),
+		language: supportedTargetLanguageValidator,
+		canonicalForm: v.string(),
+		family: v.literal("Morpheme"),
+		formKind: v.string(),
+	}),
+});
+
+const hubRootHeaderValidator = v.object({
+	rootShadowId: v.optional(v.id("shadows")),
+	storedLemmaId: v.optional(v.id("lemmas")),
+	storedReadings: v.array(
+		v.object({
+			readingId: v.id("readings"),
+			emojiDescription: v.string(),
+			gloss: v.optional(v.string()),
+			definition: v.optional(v.string()),
+		}),
+	),
+	baseLexemes: v.array(
+		v.object({
+			readingId: v.id("readings"),
+			canonicalForm: v.string(),
+			emojiDescription: v.string(),
+			kind: v.string(),
+			gender: v.optional(v.string()),
+			gloss: v.optional(v.string()),
+			encounterCount: v.optional(v.number()),
+			target: v.object({
+				kind: v.literal("Reading"),
+				readingId: v.id("readings"),
+			}),
+		}),
+	),
+	rootFamilyModel: v.string(),
+	truncatedAtDepth: v.optional(v.number()),
+});
+
 export const hubSpokeLensViewValidator = v.object({
 	language: v.string(),
 	canonicalForm: v.string(),
 	family: v.string(),
 	kind: v.string(),
 	explanationLanguage: explanationLanguageValidator,
+	defaultHeadedness: v.optional(
+		v.union(
+			v.literal("rightmost"),
+			v.literal("leftmost"),
+			v.literal("none"),
+		),
+	),
 	morphemeHeader: v.optional(
 		v.object({
 			separability: v.optional(v.string()),
 			gloss: v.string(),
 			coreFunction: v.string(),
+			senses: v.optional(v.array(hubMorphemeSenseValidator)),
+			allomorphs: v.optional(v.array(v.string())),
+			parts: v.optional(v.array(hubMorphemePartValidator)),
 			examples: v.array(v.string()),
+			seeGuideId: v.optional(v.string()),
+			seeGuideTitle: v.optional(v.string()),
+			showFormations: v.optional(v.boolean()),
 		}),
 	),
+	rootHeader: v.optional(hubRootHeaderValidator),
 	formations: formationsValidator,
 	asHeadCount: v.number(),
 	asModifierCount: v.number(),
