@@ -9,18 +9,13 @@ export type { LinkTone } from "./link-tone";
 export * from "./mark";
 export * from "./note-annotation";
 export * from "./note-list";
-export {
-	clampMorph,
-	type NoteSectionChrome,
-	type NoteSurfaceMode,
-	noteMorphStyle,
-} from "./note-morph";
 export * from "./note-prose";
 export * from "./note-section";
 export * from "./note-skeleton";
 export {
 	NoteFrame,
-	NoteMorphReveal,
+	type NoteSurfaceForm,
+	NoteSurfaceOnly,
 	NoteSurfaceProvider,
 	useNoteSurface,
 } from "./note-surface";

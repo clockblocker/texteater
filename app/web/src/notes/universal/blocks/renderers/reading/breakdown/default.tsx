@@ -1,4 +1,4 @@
-import { NoteList, NoteMorphReveal, NoteSection } from "lego";
+import { NoteList, NoteSection, NoteSurfaceOnly } from "lego";
 import { useState } from "react";
 
 import { ReaderSentence } from "@/views/reader-sentence";
@@ -307,7 +307,7 @@ function ReadingBreakdown({
 							/>
 						))}
 						{showMorphemes && morphemes ? (
-							<NoteMorphReveal visibility="sheet">
+							<NoteSurfaceOnly surface="sheet">
 								<MorphemesLine
 									owner={readingId}
 									pieces={morphemes}
@@ -316,7 +316,7 @@ function ReadingBreakdown({
 									highlightedTargetKey={activeTargetKey}
 									onHoverTargetKey={setActiveTargetKey}
 								/>
-							</NoteMorphReveal>
+							</NoteSurfaceOnly>
 						) : null}
 					</NoteList>
 				</NoteSection>

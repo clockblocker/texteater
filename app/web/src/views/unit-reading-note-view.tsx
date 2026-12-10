@@ -1,52 +1,36 @@
 import { convexQuery } from "@convex-dev/react-query";
-import { useAtomSet } from "@effect/atom-react";
-import {
-	useQuery,
-	useMutation as useReactQueryMutation,
-} from "@tanstack/react-query";
-import { useAction, useConvex, useMutation } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import { translationLanguageValues } from "dumrel";
-import type * as Dumrel from "dumrel/types";
-import { useCallback, useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMutation } from "convex/react";
+import type { ReactNode } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
-import { useSegmentSelection } from "@/hooks/use-segment-selection";
-import { useTtsPlayer } from "@/hooks/use-tts-player";
-import { useAudioPreferences } from "@/lib/audio-preferences";
 import { readingNoteQueryArgs } from "@/lib/note-queries";
-import { visitorErrorMessage } from "@/lib/visitor-error";
 import {
-	citationFor,
-	citationText,
-	citedNoteReading,
 	type NoteDataFor,
-	type PronounExplainTarget,
+	NoteSkeletonFor,
 	type ReadingArrivalCues,
+	ResolvingReadingHeading,
+	renderNoteParts,
 } from "@/notes";
-import { NotFoundView } from "@/views/not-found-view";
-import { usePaginatedNoteLoading } from "@/views/paginated-note-loading";
+import { NoteHeadingSkeleton, PlainTitle } from "@/presentation/heading";
 import {
-	createExplainPronounRequest,
-	explainPronounRequestAtom,
-} from "@/views/pronoun-explainer-atoms";
+	PresentationLayout,
+	usePresentationHost,
+} from "@/presentation/presentation-content";
+import { NotFoundBody } from "@/views/not-found-view";
 import type { ResolutionNote } from "@/views/resolution-deck";
 import {
 	failedSession,
-	ResolutionFailure,
+	ResolutionFailureBody,
 	useResolutionDeck,
 } from "@/views/resolution-note-view";
-import { resolvingReadingNoteData } from "@/views/resolving-reading-note";
 import {
-	PlacedNote,
-	PlacedNoteSkeleton,
-	useNotePart,
-	useOwnsNoteEffects,
-} from "@/workspace/note-part";
+	resolvingReadingNoteData,
+	resolvingWords,
+} from "@/views/resolving-reading-note";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type {
 	ResolvingReadingSeed,
 	UnitRoute,
-	WorkspaceTarget,
 } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
 import type { Id } from "../../convex/_generated/dataModel";
@@ -56,18 +40,15 @@ import {
 } from "../../shared/knowledge-preferences";
 import type { ReadingNoteTarget } from "../../shared/navigation";
 import {
-	isTtsLanguage,
-	spokenCitationFor,
-	type TtsLanguage,
-} from "../../shared/spoken-citation";
-import { readingInspectionAttributes } from "./reading-note-inspection";
-import { useCompoundSenseEscape } from "./use-compound-sense-escape";
+	autoSpokenCitationForNote,
+	missingEnabledTranslationLanguages,
+	READONLY_PERSONAL_ANNOTATION,
+	ReadingNoteBody,
+	type UnitReadingNote,
+} from "./unit-reading-note-body";
 import { useReadingArrivalCues } from "./use-reading-arrival-cues";
 
-type UnitReadingNote = Extract<
-	NonNullable<FunctionReturnType<typeof api.readingNotes.get>>,
-	{ readonly kind: "Reading" }
->;
+export { autoSpokenCitationForNote, missingEnabledTranslationLanguages };
 
 export type UnitReadingNoteTarget =
 	| ReadingNoteTarget
@@ -85,52 +66,75 @@ const EMPTY_SOURCE_CONTEXTS = {
 	loadMore: null,
 };
 
-const READONLY_PERSONAL_ANNOTATION = {
-	isSaving: false,
-	error: null,
-	save: null,
-};
-
-/** Enabled translation languages missing from a Reading Note's stored Knowledge. */
-export function missingEnabledTranslationLanguages(
-	translations: UnitReadingNote["knowledge"]["translations"],
-	enabled: KnowledgePreferences["translations"],
-): readonly Dumrel.TranslationLanguage[] {
-	return translationLanguageValues.filter(
-		(language) =>
-			enabled[language] && (translations?.[language]?.length ?? 0) === 0,
-	);
-}
-
-/** Computes the citation text spoken on mount when speak-on-click is enabled (#1393). */
-export function autoSpokenCitationForNote(note: {
-	readonly reading: {
-		readonly lemma: {
-			readonly language: string;
-			readonly family: string;
-			readonly kind: string;
-			readonly canonicalForm: string;
-			readonly coreFeatures: unknown;
+function resolveReadingSlot({
+	fallback,
+	activeNoteData,
+	hosted,
+	presentation,
+	knowledgeSettings,
+	arrival,
+	storedNote,
+	follow,
+	visitorId,
+	activeRequestId,
+	settingsLoaded,
+	hasDeckTail,
+}: {
+	readonly fallback: {
+		readonly heading: ReactNode;
+		readonly body: ReactNode;
+	} | null;
+	readonly activeNoteData: NoteDataFor<"Reading"> | null;
+	readonly hosted: boolean;
+	readonly presentation: "Card" | "Sheet";
+	readonly knowledgeSettings: KnowledgePreferences;
+	readonly arrival: ReadingArrivalCues;
+	readonly storedNote: UnitReadingNote | null;
+	readonly follow: ReturnType<typeof useWorkspaceInteraction>["follow"];
+	readonly visitorId: string;
+	readonly activeRequestId?: string;
+	readonly settingsLoaded: boolean;
+	readonly hasDeckTail?: boolean;
+}): { readonly heading: ReactNode; readonly body: ReactNode } {
+	if (fallback || !activeNoteData) {
+		return {
+			heading: fallback?.heading ?? null,
+			body: fallback?.body ?? null,
 		};
-		readonly emojiDescription: string;
+	}
+	const heading = hosted
+		? renderNoteParts({
+				noteData: activeNoteData,
+				capabilities: {
+					presentation,
+					knowledgeSettings,
+					sourceContexts: EMPTY_SOURCE_CONTEXTS,
+					personalAnnotation: READONLY_PERSONAL_ANNOTATION,
+					arrival,
+					follow: storedNote ? follow : () => {},
+				},
+			}).heading
+		: null;
+	return {
+		heading,
+		body: (
+			<ReadingNoteBody
+				visitorId={visitorId}
+				presentation={presentation}
+				hosted={hosted}
+				activeNote={activeNoteData}
+				storedNote={storedNote}
+				activeRequestId={activeRequestId}
+				knowledgeSettings={knowledgeSettings}
+				settingsLoaded={settingsLoaded}
+				hasDeckTail={hasDeckTail}
+				arrival={arrival}
+			/>
+		),
 	};
-	readonly knowledge: {
-		readonly displayForm?: string | null;
-		readonly valency?: UnitReadingNote["knowledge"]["valency"];
-	};
-}): { readonly language: TtsLanguage; readonly text: string } | null {
-	const { language } = note.reading.lemma;
-	if (!isTtsLanguage(language)) return null;
-	const cited = citationText(citationFor(language)(citedNoteReading(note)));
-	const spoken = spokenCitationFor(
-		note.reading.lemma,
-		cited,
-		note.knowledge.displayForm,
-	);
-	return spoken ? { language, text: spoken } : null;
 }
 
-function renderReadingFallback({
+function resolveReadingFallback({
 	isResolvingStep,
 	resolutionPending,
 	resolutionNote,
@@ -138,6 +142,7 @@ function renderReadingFallback({
 	storedNote,
 	hasActiveNote,
 	presentation,
+	hosted,
 	onRetry,
 }: {
 	readonly isResolvingStep: boolean;
@@ -147,37 +152,64 @@ function renderReadingFallback({
 	readonly storedNote: UnitReadingNote | null;
 	readonly hasActiveNote: boolean;
 	readonly presentation: "Card" | "Sheet";
+	readonly hosted: boolean;
 	readonly onRetry: () => Promise<unknown>;
-}) {
+}): { readonly heading: ReactNode; readonly body: ReactNode } | null {
 	if (isResolvingStep && !resolutionPending && !resolutionNote) {
-		return (
-			<NotFoundView
-				title="Resolution not found"
-				description="This Resolution Session does not exist or is no longer active."
-			/>
-		);
+		return {
+			heading: hosted ? (
+				<PlainTitle>Resolution not found</PlainTitle>
+			) : null,
+			body: (
+				<NotFoundBody
+					title="Resolution not found"
+					description="This Resolution Session does not exist or is no longer active."
+				/>
+			),
+		};
 	}
 	if (isResolvingStep && resolutionNote && failedSession(resolutionNote)) {
-		return (
-			<ResolutionFailure
-				note={resolutionNote}
-				presentation={presentation}
-				onRetry={onRetry}
-			/>
-		);
+		return {
+			heading: hosted ? (
+				<ResolvingReadingHeading
+					words={resolvingWords(resolutionNote)}
+					resolving={false}
+				/>
+			) : null,
+			body: (
+				<ResolutionFailureBody
+					note={resolutionNote}
+					presentation={presentation}
+					hosted={hosted}
+					onRetry={onRetry}
+				/>
+			),
+		};
 	}
 	if (!isResolvingStep && !storedPending && !storedNote) {
-		return (
-			<NotFoundView
-				title="Reading note not found"
-				description="This Reading Note does not exist, was removed, or its Reading is not a supported Unit family."
-			/>
-		);
+		return {
+			heading: hosted ? (
+				<PlainTitle>Reading note not found</PlainTitle>
+			) : null,
+			body: (
+				<NotFoundBody
+					title="Reading note not found"
+					description="This Reading Note does not exist, was removed, or its Reading is not a supported Unit family."
+				/>
+			),
+		};
 	}
 	if (!hasActiveNote) {
-		return (
-			<PlacedNoteSkeleton kind="Reading" presentation={presentation} />
-		);
+		return {
+			heading: hosted ? <NoteHeadingSkeleton /> : null,
+			body: (
+				<NoteSkeletonFor
+					kind="Reading"
+					presentation={presentation}
+					part={hosted ? "Body" : "Note"}
+				/>
+			),
+		};
 	}
 	return null;
 }
@@ -208,7 +240,7 @@ export function UnitReadingNoteView({
 	initialSeed?: ResolvingReadingSeed;
 }) {
 	const visitorId = useAnonymousVisitorId();
-	const part = useNotePart();
+	const hosted = usePresentationHost() !== null;
 	const { follow } = useWorkspaceInteraction();
 	const retryResolution = useMutation(api.resolutionSessions.retryResolution);
 
@@ -274,7 +306,7 @@ export function UnitReadingNoteView({
 		knowledgeSettings,
 	});
 
-	const fallback = renderReadingFallback({
+	const fallback = resolveReadingFallback({
 		isResolvingStep,
 		resolutionPending: resolutionNoteQuery.isPending,
 		resolutionNote,
@@ -282,351 +314,31 @@ export function UnitReadingNoteView({
 		storedNote,
 		hasActiveNote: activeNoteData !== null,
 		presentation,
+		hosted,
 		onRetry: () =>
 			isResolvingStep
 				? retryResolution({ requestId: target.requestId, visitorId })
 				: Promise.resolve(),
 	});
-	if (fallback || !activeNoteData) return fallback;
 
-	if (part === "heading") {
-		return (
-			<PlacedNote
-				input={{
-					noteData: activeNoteData,
-					capabilities: {
-						presentation,
-						knowledgeSettings,
-						sourceContexts: EMPTY_SOURCE_CONTEXTS,
-						personalAnnotation: READONLY_PERSONAL_ANNOTATION,
-						arrival,
-						follow: storedNote ? follow : () => {},
-					},
-				}}
-			/>
-		);
-	}
+	const slot = resolveReadingSlot({
+		fallback,
+		activeNoteData,
+		hosted,
+		presentation,
+		knowledgeSettings,
+		arrival,
+		storedNote,
+		follow,
+		visitorId,
+		activeRequestId,
+		settingsLoaded,
+		hasDeckTail,
+	});
 
 	return (
-		<ReadingNoteBody
-			visitorId={visitorId}
-			presentation={presentation}
-			activeNote={activeNoteData}
-			storedNote={storedNote}
-			activeRequestId={activeRequestId}
-			knowledgeSettings={knowledgeSettings}
-			settingsLoaded={settingsLoaded}
-			hasDeckTail={hasDeckTail}
-			arrival={arrival}
-		/>
+		<PresentationLayout heading={slot.heading}>
+			{slot.body}
+		</PresentationLayout>
 	);
-}
-
-function ReadingNoteBody({
-	presentation,
-	visitorId,
-	activeNote,
-	storedNote,
-	activeRequestId,
-	knowledgeSettings,
-	settingsLoaded,
-	hasDeckTail,
-	arrival,
-}: {
-	readonly presentation: "Card" | "Sheet";
-	readonly visitorId: string;
-	readonly activeNote: NoteDataFor<"Reading">;
-	readonly storedNote: UnitReadingNote | null;
-	readonly activeRequestId?: string;
-	readonly knowledgeSettings: KnowledgePreferences;
-	readonly settingsLoaded: boolean;
-	readonly hasDeckTail?: boolean;
-	readonly arrival: ReadingArrivalCues;
-}) {
-	const { follow } = useWorkspaceInteraction();
-	const compoundSenseEscape = useCompoundSenseEscape({
-		presentation,
-		lemmaId: storedNote?.reading.lemma.lemmaId,
-		visitorId,
-	});
-	const dismissGuide = useMutation(api.guides.dismiss);
-	const reopenGuide = useMutation(api.guides.reopen);
-	const requestPronounExplain = useAtomSet(explainPronounRequestAtom);
-	const explainPronoun = useCallback(
-		(explainTarget: PronounExplainTarget) => {
-			requestPronounExplain(createExplainPronounRequest(explainTarget));
-		},
-		[requestPronounExplain],
-	);
-	const segmentSelection = useSegmentSelection(visitorId);
-	const convex = useConvex();
-	const updatePersonalAnnotation = useMutation(
-		api.personalAnnotations.update,
-	);
-	const ensureKnowledge = useMutation(
-		api.knowledgeGeneration.ensureForReading,
-	);
-	const ensureShadowPromotions = useAction(
-		api.shadowPromotionActions.ensureShadowPromotions,
-	);
-	const followAlternative = useMutation(
-		api.reviewedNavigation.followGrammaticalAlternative,
-	);
-	const readingId =
-		storedNote?.target.readingId ?? activeNote.target.readingId;
-	const alternativeMutation = useReactQueryMutation({
-		mutationFn: async (readingKey: string) => {
-			const nextReadingId = await followAlternative({
-				sourceReadingId: readingId,
-				readingKey,
-			});
-			follow({ kind: "Reading", readingId: nextReadingId });
-		},
-	});
-	const personalAnnotationMutation = useReactQueryMutation({
-		mutationFn: updatePersonalAnnotation,
-	});
-	const loadSourceContextPage = useCallback(
-		(cursor: string) =>
-			convex.query(api.readingNotes.sourceContexts, {
-				readingId,
-				visitorId,
-				cursor,
-			}),
-		[convex, readingId, visitorId],
-	);
-	const paginated = usePaginatedNoteLoading(
-		activeNote,
-		loadSourceContextPage,
-	);
-	const isCurrentPaginated =
-		paginated.note.target.readingId === activeNote.target.readingId;
-	const loadedNote: NoteDataFor<"Reading"> = storedNote
-		? isCurrentPaginated
-			? { ...storedNote, sourceContexts: paginated.note.sourceContexts }
-			: storedNote
-		: activeNote;
-	const sourceContextsCapability = storedNote
-		? isCurrentPaginated
-			? {
-					items: paginated.note.sourceContexts.page,
-					...paginated.pagination,
-				}
-			: {
-					items: storedNote.sourceContexts.page,
-					hasMore: !storedNote.sourceContexts.isDone,
-					isLoading: false,
-					error: null,
-					loadMore: null,
-				}
-		: {
-				items: activeNote.sourceContexts.page,
-				hasMore: false,
-				isLoading: false,
-				error: null,
-				loadMore: null,
-			};
-
-	const attestationId = storedNote?.sourceContexts.page[0]?.attestationId;
-	const ownsEffects = useOwnsNoteEffects();
-	const { speakOnClick } = useAudioPreferences();
-	const { available: ttsAvailable, play: playTts } = useTtsPlayer();
-	const autoSpokenRef = useRef(false);
-	const missingTranslationLanguages = storedNote
-		? missingEnabledTranslationLanguages(
-				storedNote.knowledge.translations,
-				knowledgeSettings.translations,
-			)
-		: [];
-	const missingTranslationKey = missingTranslationLanguages.join(",");
-	const needsBaseKnowledge = storedNote
-		? storedNote.knowledgeState.status !== "Full"
-		: false;
-	const knowledgeActivity = storedNote?.knowledgeState.activity ?? "Loading";
-	const sawLoadingRef = useRef(false);
-	const promotedScopeRef = useRef<string | null>(null);
-	const ensuredRef = useRef<{
-		readonly scopeKey: string;
-		readonly base: boolean;
-		readonly languages: ReadonlySet<Dumrel.TranslationLanguage>;
-	} | null>(null);
-
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- demands missing Knowledge once per committed Note mount or newly enabled uncovered translation while no run is active (including unencountered global Readings navigated via Relations or Lenses)
-	useEffect(() => {
-		if (!storedNote || !settingsLoaded || !ownsEffects) return;
-		if (knowledgeActivity === "Loading") {
-			sawLoadingRef.current = true;
-			return;
-		}
-		if (knowledgeActivity === "Failed" && sawLoadingRef.current) return;
-		const missing = missingTranslationKey
-			? (missingTranslationKey.split(",") as Dumrel.TranslationLanguage[])
-			: [];
-		if (!needsBaseKnowledge && missing.length === 0) return;
-
-		const scopeKey = `${visitorId}:${storedNote.target.readingId}:${attestationId ?? "global"}`;
-		const prev =
-			ensuredRef.current?.scopeKey === scopeKey
-				? ensuredRef.current
-				: null;
-		const hasNewBase = needsBaseKnowledge && !prev?.base;
-		const hasNewLanguage = missing.some(
-			(language) => !prev?.languages.has(language),
-		);
-		if (prev && !hasNewBase && !hasNewLanguage) return;
-
-		ensuredRef.current = {
-			scopeKey,
-			base: (prev?.base ?? false) || needsBaseKnowledge,
-			languages: new Set([...(prev?.languages ?? []), ...missing]),
-		};
-		void ensureKnowledge({
-			visitorId,
-			readingId: storedNote.target.readingId,
-			...(attestationId ? { attestationId } : {}),
-		});
-	}, [
-		attestationId,
-		ensureKnowledge,
-		knowledgeActivity,
-		missingTranslationKey,
-		needsBaseKnowledge,
-		ownsEffects,
-		settingsLoaded,
-		storedNote,
-		visitorId,
-	]);
-
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- triggers one idempotent bounded shadow-promotion pass (K = 10, ADR 0059) when unpromoted incoming shadows wait on this Reading
-	useEffect(() => {
-		if (
-			!storedNote ||
-			!ownsEffects ||
-			(storedNote.unpromotedIncomingCount ?? 0) <= 0
-		) {
-			return;
-		}
-		const scopeKey = `${visitorId}:${storedNote.target.readingId}`;
-		if (promotedScopeRef.current === scopeKey) return;
-		promotedScopeRef.current = scopeKey;
-		void ensureShadowPromotions({
-			readingId: storedNote.target.readingId,
-			visitorId,
-		}).catch(() => {});
-	}, [ensureShadowPromotions, ownsEffects, storedNote, visitorId]);
-
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- speaks the citation once when a newly dealt Reading Card has committed with speak-on-click enabled (never re-speaks on Card → Cover expansion)
-	useEffect(() => {
-		if (
-			!storedNote ||
-			!ownsEffects ||
-			presentation !== "Card" ||
-			autoSpokenRef.current
-		)
-			return;
-		autoSpokenRef.current = true;
-		if (!speakOnClick || !ttsAvailable) return;
-		const spoken = autoSpokenCitationForNote(storedNote);
-		if (!spoken) return;
-		void playTts(
-			{ language: spoken.language, scope: "citation", text: spoken.text },
-			{ auto: true },
-		);
-	}, [
-		ownsEffects,
-		playTts,
-		presentation,
-		speakOnClick,
-		storedNote,
-		ttsAvailable,
-	]);
-
-	async function savePersonalAnnotation(text: string) {
-		if (!storedNote) return;
-		await personalAnnotationMutation.mutateAsync({
-			visitorId,
-			readingId: storedNote.target.readingId,
-			text,
-		});
-	}
-
-	const followFromResolving = (nextTarget: WorkspaceTarget) => {
-		if (nextTarget.kind === "Scroll" && nextTarget.scrollId) {
-			follow({
-				kind: "Scroll",
-				scrollId: nextTarget.scrollId,
-				...(nextTarget.title ? { title: nextTarget.title } : {}),
-			});
-		}
-	};
-
-	const readingInspection = readingInspectionAttributes({
-		storedNote,
-		activeRequestId,
-		knowledgeActivity,
-		settingsLoaded,
-		needsBaseKnowledge,
-		missingTranslationCount: missingTranslationLanguages.length,
-	});
-
-	const capabilities = storedNote
-		? {
-				grammaticalAlternatives: {
-					follow: (readingKey: string) =>
-						alternativeMutation.mutateAsync(readingKey),
-					pending: alternativeMutation.isPending,
-					error: alternativeMutation.error
-						? "Could not open this form. Please retry."
-						: null,
-				},
-				presentation,
-				knowledgeSettings,
-				sourceContexts: sourceContextsCapability,
-				personalAnnotation: {
-					isSaving: personalAnnotationMutation.isPending,
-					error: personalAnnotationMutation.error
-						? visitorErrorMessage(personalAnnotationMutation.error)
-						: null,
-					save: savePersonalAnnotation,
-				},
-				// Only a Sheet reads the definition or phraseme breakdown as a Sentence; a Card keeps prose/links.
-				...(presentation === "Sheet"
-					? {
-							definition: {
-								selectedSegmentKey:
-									segmentSelection.selectedSegmentKey,
-								error: segmentSelection.error,
-								selectSegment: segmentSelection.select,
-							},
-							breakdown: {
-								selectedSegmentKey:
-									segmentSelection.selectedSegmentKey,
-								error: segmentSelection.error,
-								selectSegment: segmentSelection.select,
-							},
-						}
-					: { explainPronoun }),
-				guides: {
-					hasDeckTail,
-					dismiss: (guideId: string) =>
-						void dismissGuide({ guideId, visitorId }),
-					reopen: (guideId: string) =>
-						void reopenGuide({ guideId, visitorId }),
-				},
-				...(compoundSenseEscape ? { compoundSenseEscape } : {}),
-				arrival,
-				inspection: readingInspection,
-				follow,
-			}
-		: {
-				presentation,
-				knowledgeSettings,
-				sourceContexts: sourceContextsCapability,
-				personalAnnotation: READONLY_PERSONAL_ANNOTATION,
-				arrival,
-				inspection: readingInspection,
-				follow: followFromResolving,
-			};
-
-	return <PlacedNote input={{ noteData: loadedNote, capabilities }} />;
 }

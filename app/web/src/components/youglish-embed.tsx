@@ -172,7 +172,7 @@ export function YouglishEmbed({
 			onPointerDown={(event) => {
 				event.stopPropagation();
 			}}
-			className="note-arrival mt-1 overflow-hidden rounded-lg border border-hairline bg-paper-elevated/80"
+			className="note-arrival mt-1 overflow-hidden rounded-lg border border-hairline bg-popover/80"
 		>
 			<div className="flex items-center justify-between gap-2 border-b border-hairline px-2.5 py-1.5 text-xs leading-none">
 				<div className="flex min-w-0 items-center gap-2">

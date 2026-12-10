@@ -9,6 +9,7 @@ import {
 	workspaceReducer,
 } from "compass";
 import { StrictMode, useCallback, useRef, useState } from "react";
+import { PresentationLayout } from "../src/presentation/presentation-content";
 import { Compass } from "../src/workspace/compass/compass";
 import type { SubjectRenderer } from "../src/workspace/compass/subject";
 import { useCardSlotMotion } from "../src/workspace/compass/use-card-slot-motion";
@@ -22,9 +23,8 @@ type TestSubject = {
 const RENDERER: SubjectRenderer<TestSubject> = {
 	label: (subject) => subject.label,
 	columnRem: () => 40,
-	render: (subject, view, part) => {
-		if (part === "heading") return <h1>{subject.label}</h1>;
-		return (
+	render: (subject, view) => (
+		<PresentationLayout heading={<h1>{subject.label}</h1>}>
 			<div>
 				<button
 					type="button"
@@ -63,8 +63,8 @@ const RENDERER: SubjectRenderer<TestSubject> = {
 				</button>
 				<textarea aria-label={`Notes for ${subject.label}`} />
 			</div>
-		);
-	},
+		</PresentationLayout>
+	),
 };
 
 function TestCompassHost() {

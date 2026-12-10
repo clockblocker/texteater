@@ -1,5 +1,7 @@
+import { NoteTitleRow, Skeleton } from "lego";
 import { ArrowLeftIcon, PanelRightIcon, XIcon } from "lucide-react";
 import {
+	type CSSProperties,
 	type ReactNode,
 	type RefObject,
 	useEffect,
@@ -9,13 +11,45 @@ import {
 } from "react";
 import { remPx } from "./deck-geometry";
 import { coverFoldRem, foldedAt } from "./form";
-import {
-	HEADING_CHROME_OPACITY_CSS,
-	HEADING_CHROME_SCALE_CSS,
-	headingGutterCss,
-	headingTitleStyle,
-} from "./morph";
 import { RestingControls } from "./resting-controls";
+import { COVER_GUTTER_REM } from "./skin";
+
+function headingTitleStyle(
+	folded: boolean,
+	tail: boolean,
+	chromeActive: boolean,
+): CSSProperties {
+	if (folded) {
+		return {
+			"--note-title-size": "1rem",
+			"--note-title-weight": "570",
+			"--note-title-leading": "1.25",
+			"--note-title-tracking": "-0.02em",
+		} as CSSProperties;
+	}
+	if (chromeActive) {
+		return {
+			"--note-title-size": "clamp(1.5rem, 5.5cqi, 1.875rem)",
+			"--note-title-weight": "600",
+			"--note-title-leading": "1.15",
+			"--note-title-tracking": "-0.028em",
+		} as CSSProperties;
+	}
+	if (tail) {
+		return {
+			"--note-title-size": "0.9375rem",
+			"--note-title-weight": "520",
+			"--note-title-leading": "1.25",
+			"--note-title-tracking": "-0.015em",
+		} as CSSProperties;
+	}
+	return {
+		"--note-title-size": "1.125rem",
+		"--note-title-weight": "590",
+		"--note-title-leading": "1.25",
+		"--note-title-tracking": "-0.02em",
+	} as CSSProperties;
+}
 
 /**
  * What a Heading row holds: one persistent layout shared across Card and
@@ -83,16 +117,13 @@ export type KeyHandleControl = {
 };
 
 /**
- * One unified Heading layout for a Note Presentation across Card and Cover
- * forms. Never unmounts or crossfades between two heading trees:
+ * One discrete Heading layout for a Note Presentation across Card, Card Tail,
+ * and Cover forms (web ADR 0006, 0017):
  *
- * - Gutters glide from `0.875rem` (Card) to `2.5rem` (Cover) via `--note-morph`,
- *   keeping the headword's first letter aligned with the Body's blocks at every
- *   frame.
- * - `←` and `×` fade smoothly into the gutters as the Card opens into a Cover
- *   and rest `inert` while in Card form.
- * - The title scales fluidly from `1rem` (Card / folded bar) to the Cover
- *   headword (`clamp(1.375rem, 5.5cqi, 1.75rem)`).
+ * - Card / Card Tail gutters sit at `1.125rem` with zero hidden Cover chrome.
+ * - Cover gutters sit at `2.5rem` (`COVER_GUTTER_REM`) holding `←`, `Dock`,
+ *   and `×` beside the large Cover headword (`clamp(1.5rem, 5.5cqi, 1.875rem)`),
+ *   folding cleanly to the compact `1rem` bar on scroll.
  */
 export function PresentationHeading({
 	maxWidth,
@@ -112,11 +143,7 @@ export function PresentationHeading({
 	readonly atFoot: boolean;
 	readonly tail?: boolean;
 	readonly folded: boolean;
-	/**
-	 * Enables CSS transitions on title font-size/weight/tracking ONLY when a
-	 * settled Cover folds or unfolds via scroll — never while `--note-morph`
-	 * is animating or scrubbed.
-	 */
+	/** Enables GPU settle transitions when a settled Cover folds or unfolds via scroll. */
 	readonly foldTransition?: boolean;
 	/** Settled unfolded Cover: allows 2-line headwords to grow cleanly without clipping. */
 	readonly flexible?: boolean;
@@ -166,17 +193,18 @@ export function PresentationHeading({
 		};
 	}, [folded, foldTransition]);
 
-	const gutter = headingGutterCss();
-	const trailingTrack = dock ? `minmax(${gutter}, auto)` : gutter;
+	const gutter = chromeActive
+		? `${COVER_GUTTER_REM.toString()}rem`
+		: "1.125rem";
+	const trailingTrack =
+		chromeActive && dock ? `minmax(${gutter}, auto)` : gutter;
 	const bottomPad = folded
 		? "0px"
 		: atFoot
 			? "0.875rem"
-			: "calc(0.75rem - 0.25rem * var(--note-morph))";
-	const chromeStyle = {
-		opacity: HEADING_CHROME_OPACITY_CSS,
-		scale: HEADING_CHROME_SCALE_CSS,
-	};
+			: chromeActive
+				? "0.5rem"
+				: "0.75rem";
 	return (
 		<>
 			<div
@@ -196,12 +224,8 @@ export function PresentationHeading({
 							gridTemplateColumns: `${gutter} minmax(0, 1fr) ${trailingTrack}`,
 						}}
 					>
-						{back ? (
-							<div
-								inert={!chromeActive || undefined}
-								className={`col-start-1 row-start-1 justify-self-start ${chromeActive ? "" : "pointer-events-none"}`}
-								style={chromeStyle}
-							>
+						{chromeActive && back ? (
+							<div className="col-start-1 row-start-1 justify-self-start">
 								<ChromeButton control={back} name="back">
 									{/* Back points toward inline-start (#479) */}
 									<ArrowLeftIcon
@@ -218,7 +242,11 @@ export function PresentationHeading({
 							data-title-fold-transition={
 								foldTransition || undefined
 							}
-							style={headingTitleStyle(folded, tail)}
+							style={headingTitleStyle(
+								folded,
+								tail,
+								chromeActive,
+							)}
 							className="col-start-2 row-start-1 min-w-0"
 						>
 							<RestingControls
@@ -228,12 +256,8 @@ export function PresentationHeading({
 								{children}
 							</RestingControls>
 						</div>
-						{dock || clear ? (
-							<div
-								inert={!chromeActive || undefined}
-								className={`col-start-3 row-start-1 flex items-center gap-3 justify-self-end ${chromeActive ? "" : "pointer-events-none"}`}
-								style={chromeStyle}
-							>
+						{chromeActive && (dock || clear) ? (
+							<div className="col-start-3 row-start-1 flex items-center gap-3 justify-self-end">
 								{dock ? (
 									<span className="hidden min-[75rem]:inline-flex">
 										<ChromeButton
@@ -334,4 +358,27 @@ export function KeyHandles({
 /** A Heading's words for a Subject with a plain name, such as a Scroll or a Section. */
 export function PlainTitle({ children }: { children: ReactNode }) {
 	return <span className="min-w-0 truncate font-serif">{children}</span>;
+}
+
+/** The Heading's words before they arrive. */
+export function HeadingSkeleton() {
+	return (
+		<Skeleton
+			role="status"
+			aria-label="Loading"
+			className="h-[1.25em] max-h-6 w-[8em] max-w-full"
+		/>
+	);
+}
+
+/**
+ * A Note's Heading before its words arrive: the bone on the title's row,
+ * taking the size the title will occupy in either Card or Cover form.
+ */
+export function NoteHeadingSkeleton() {
+	return (
+		<NoteTitleRow>
+			<HeadingSkeleton />
+		</NoteTitleRow>
+	);
 }

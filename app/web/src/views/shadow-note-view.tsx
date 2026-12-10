@@ -2,12 +2,23 @@ import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
 import { useAction, useConvex, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useCallback, useReducer, useRef, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useReducer,
+	useRef,
+	useState,
+} from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { visitorErrorMessage } from "@/lib/visitor-error";
-import { NotFoundView } from "@/views/not-found-view";
+import { NoteSkeletonFor, renderNote, renderNoteParts } from "@/notes";
+import { NoteHeadingSkeleton, PlainTitle } from "@/presentation/heading";
+import {
+	PresentationLayout,
+	usePresentationHost,
+} from "@/presentation/presentation-content";
+import { NotFoundBody } from "@/views/not-found-view";
 import { usePaginatedNoteLoading } from "@/views/paginated-note-loading";
-import { PlacedNote, PlacedNoteSkeleton } from "@/workspace/note-part";
 import {
 	useGroundPlace,
 	useWorkspaceInteraction,
@@ -30,28 +41,68 @@ export function ShadowNoteView({
 	target: ShadowNoteTarget;
 	presentation?: "Card" | "Sheet";
 }) {
+	const hosted = usePresentationHost() !== null;
 	const noteQuery = useQuery(
 		convexQuery(api.shadowNotes.get, {
 			shadowId: target.shadowId,
 		}),
 	);
-	if (noteQuery.isPending)
-		return <PlacedNoteSkeleton kind="Shadow" presentation={presentation} />;
-	if (noteQuery.data?.kind !== "Shadow") {
-		return (
-			<NotFoundView
+
+	let heading: ReactNode = null;
+	let body: ReactNode;
+	if (noteQuery.isPending) {
+		heading = hosted ? <NoteHeadingSkeleton /> : null;
+		body = (
+			<NoteSkeletonFor
+				kind="Shadow"
+				presentation={presentation}
+				part={hosted ? "Body" : "Note"}
+			/>
+		);
+	} else if (noteQuery.data?.kind !== "Shadow") {
+		heading = hosted ? (
+			<PlainTitle>Shadow note not found</PlainTitle>
+		) : null;
+		body = (
+			<NotFoundBody
 				title="Shadow note not found"
 				description="This Shadow Note is missing, malformed, or no longer has an active reference."
 			/>
 		);
+	} else {
+		heading = hosted
+			? renderNoteParts({
+					noteData: noteQuery.data,
+					capabilities: {
+						presentation,
+						references: {
+							items: noteQuery.data.references.page,
+							hasMore: !noteQuery.data.references.isDone,
+							isLoading: false,
+							error: null,
+							loadMore: null,
+						},
+						cleanup: {
+							activeLocator: null,
+							actionError: null,
+							outcome: null,
+							resolve: null,
+						},
+						follow: () => {},
+					},
+				}).heading
+			: null;
+		body = (
+			<ShadowNoteContainer
+				key={noteQuery.data.target.shadowId}
+				note={noteQuery.data}
+				presentation={presentation}
+				hosted={hosted}
+			/>
+		);
 	}
-	return (
-		<ShadowNoteContainer
-			key={noteQuery.data.target.shadowId}
-			note={noteQuery.data}
-			presentation={presentation}
-		/>
-	);
+
+	return <PresentationLayout heading={heading}>{body}</PresentationLayout>;
 }
 
 function redirectResultTarget(
@@ -83,9 +134,11 @@ function redirectResultTarget(
 function ShadowNoteContainer({
 	note,
 	presentation,
+	hosted,
 }: {
 	note: ShadowNote;
 	presentation: "Card" | "Sheet";
+	hosted: boolean;
 }) {
 	const { follow } = useWorkspaceInteraction();
 	const place = useGroundPlace();
@@ -210,5 +263,6 @@ function ShadowNoteContainer({
 		},
 		follow,
 	};
-	return <PlacedNote input={{ noteData: loadedNote, capabilities }} />;
+	const input = { noteData: loadedNote, capabilities };
+	return hosted ? renderNoteParts(input).body : renderNote(input);
 }

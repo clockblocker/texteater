@@ -2,18 +2,17 @@ import type * as React from "react";
 
 import { cn } from "../utils";
 
+interface IpaProps extends React.ComponentProps<"span"> {
+	readonly children?: never;
+	readonly transcription: string;
+}
+
 /**
  * A phonetic transcription set quietly beside a headword: always upright in
  * a dedicated IPA-complete font stack, tagged `lang="und-fonipa"`, with
  * softened boundary slashes and never broken mid-symbol.
  */
-export function Ipa({
-	transcription,
-	className,
-	...props
-}: Omit<React.ComponentProps<"span">, "children"> & {
-	readonly transcription: string;
-}) {
+export function Ipa({ transcription, className, ...props }: IpaProps) {
 	return (
 		<span
 			data-slot="ipa"

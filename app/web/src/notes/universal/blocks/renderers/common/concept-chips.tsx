@@ -1,4 +1,4 @@
-import { GrammarChip, NoteMorphReveal } from "lego";
+import { GrammarChip, NoteSurfaceOnly } from "lego";
 import type { ProjectedConceptChip } from "../../../../../../shared/guide-types";
 import type { WorkspaceTarget } from "../../../../../workspace/workspace-subject";
 
@@ -6,7 +6,7 @@ import type { WorkspaceTarget } from "../../../../../workspace/workspace-subject
  * Quiet, clickable grammar concept chip row shared across Surface, Attestation,
  * Lemma, and Reading Notes (ADR 0060). Clicking any chip opens the target
  * Concept Guide Sheet directly. Optional `cardCap` keeps Cards to a single calm
- * row while unfolding overflow chips smoothly into Sheet via `NoteMorphReveal`.
+ * row while rendering overflow chips only in Sheet form via `NoteSurfaceOnly`.
  */
 export function ConceptChipRow({
 	concepts,
@@ -82,11 +82,11 @@ export function ConceptChipRow({
 			<div className="flex flex-wrap items-center gap-2">
 				{primary.map(renderChip)}
 			</div>
-			<NoteMorphReveal visibility="sheet">
+			<NoteSurfaceOnly surface="sheet">
 				<div className="flex flex-wrap items-center gap-2">
 					{overflow.map(renderChip)}
 				</div>
-			</NoteMorphReveal>
+			</NoteSurfaceOnly>
 		</div>
 	);
 }

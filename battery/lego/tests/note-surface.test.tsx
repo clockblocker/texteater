@@ -3,30 +3,22 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import {
-	clampMorph,
 	Ipa,
 	NoteFrame,
 	NoteSection,
+	NoteSurfaceOnly,
 	NoteTitle,
 	NoteTitleLink,
 	NoteTitleRow,
 	NoteTranslationList,
 	NoteTranslationRow,
-	noteMorphStyle,
 } from "../src";
-import {
-	DEFAULT_NOTE_SECTION_CHROME,
-	interpolateMorph,
-	morphForMode,
-	NOTE_MORPH_TOKENS,
-	NOTE_SECTION_CHROMES,
-} from "../src/molecules/note-morph";
 
 const STYLES_CSS = [
 	readFileSync(resolve(import.meta.dir, "../src/styles.css"), "utf8"),
 	readFileSync(resolve(import.meta.dir, "../src/themes.css"), "utf8"),
 	readFileSync(resolve(import.meta.dir, "../src/guide-themes.css"), "utf8"),
-	readFileSync(resolve(import.meta.dir, "../src/note-morph.css"), "utf8"),
+	readFileSync(resolve(import.meta.dir, "../src/note-surface.css"), "utf8"),
 	readFileSync(
 		resolve(import.meta.dir, "../src/note-breakdown-rail.css"),
 		"utf8",
@@ -117,54 +109,59 @@ function parseOklchToken(
 	return [Number(match[1]) / 100, Number(match[2]), Number(match[3])];
 }
 
-describe("declarative Note morph contract", () => {
-	test("clamps morph progress and maps resting surface modes", () => {
-		expect(clampMorph(-0.5)).toBe(0);
-		expect(clampMorph(0.42)).toBe(0.42);
-		expect(clampMorph(2)).toBe(1);
-		expect(clampMorph(Number.NaN)).toBe(1);
-		expect(morphForMode("card")).toBe(0);
-		expect(morphForMode("sheet")).toBe(1);
-		expect(noteMorphStyle(0.25)).toEqual({ "--note-morph": "0.25" });
+describe("discrete NoteSurface contract", () => {
+	test("NoteSurfaceOnly and NoteSection visibility='sheet' render strictly for their matching surface", () => {
+		const renderSample = (form: "card" | "sheet") =>
+			renderToStaticMarkup(
+				<NoteFrame form={form} frameLabel="Discrete Surface">
+					<NoteSurfaceOnly surface="card">
+						<span data-probe="card-only">Card Whisper</span>
+					</NoteSurfaceOnly>
+					<NoteSurfaceOnly surface="sheet">
+						<span data-probe="sheet-only">Sheet Action</span>
+					</NoteSurfaceOnly>
+					<NoteSection label="Always">
+						<span>Shared</span>
+					</NoteSection>
+					<NoteSection label="Sheet only" visibility="sheet">
+						<span>Extra Detail</span>
+					</NoteSection>
+				</NoteFrame>,
+			);
+
+		const cardMarkup = renderSample("card");
+		expect(cardMarkup).toContain('data-note-surface="card"');
+		expect(cardMarkup).toContain('data-density="compact"');
+		expect(cardMarkup).toContain("Card Whisper");
+		expect(cardMarkup).not.toContain("Sheet Action");
+		expect(cardMarkup).not.toContain("Extra Detail");
+		expect(cardMarkup).not.toContain("--note-morph");
+		expect(cardMarkup).not.toContain("data-morphing");
+
+		const sheetMarkup = renderSample("sheet");
+		expect(sheetMarkup).toContain('data-note-surface="sheet"');
+		expect(sheetMarkup).toContain('data-density="comfortable"');
+		expect(sheetMarkup).not.toContain("Card Whisper");
+		expect(sheetMarkup).toContain("Sheet Action");
+		expect(sheetMarkup).toContain("Extra Detail");
+		expect(sheetMarkup).not.toContain("--note-morph");
 	});
 
-	test("uses updated Card and Sheet spacing, IPA, and translation morph tokens", () => {
-		const {
-			sectionFirstTopRem,
-			sectionGapRem,
-			framePaddingInlineRem,
-			framePaddingBottomRem,
-			ipaFontRem,
-			translationRowGapRem,
-		} = NOTE_MORPH_TOKENS;
-		expect(sectionFirstTopRem).toEqual({ card: 0, sheet: 1.25 });
-		expect(sectionGapRem).toEqual({ card: 0.75, sheet: 1.625 });
-		expect(interpolateMorph(sectionGapRem, 0)).toBe(0.75);
-		expect(interpolateMorph(sectionGapRem, 0.5)).toBe(1.1875);
-		expect(interpolateMorph(sectionGapRem, 1)).toBe(1.625);
-
-		expect(ipaFontRem).toEqual({ card: 0.8125, sheet: 0.9375 });
-		expect(translationRowGapRem).toEqual({ card: 0.25, sheet: 0.375 });
-		expect(interpolateMorph(framePaddingInlineRem, 0)).toBe(1.125);
-		expect(interpolateMorph(framePaddingInlineRem, 1)).toBe(2.5);
-		expect(interpolateMorph(framePaddingBottomRem, 0)).toBe(1);
-		expect(interpolateMorph(framePaddingBottomRem, 1)).toBe(3.5);
-	});
-
-	test("exposes all three section label and divider morph chrome variants", () => {
-		expect(DEFAULT_NOTE_SECTION_CHROME).toBe("reveal");
-		expect(NOTE_SECTION_CHROMES.map((chrome) => chrome.id)).toEqual([
-			"reveal",
-			"hairline",
-			"compact-label",
-		]);
+	test("note-surface.css contains zero continuous --note-morph or calc-size interpolation", () => {
+		expect(STYLES_CSS).not.toContain("--note-morph");
+		expect(STYLES_CSS).not.toContain("calc-size");
+		expect(STYLES_CSS).not.toContain("data-morphing");
+		expect(STYLES_CSS).not.toContain("data-section-chrome");
+		expect(STYLES_CSS).not.toContain("note-morph-reveal");
+		expect(STYLES_CSS).toContain('[data-note-surface="card"]');
+		expect(STYLES_CSS).toContain('[data-note-surface="sheet"]');
 	});
 });
 
 describe("Tailwind v4 cascade-layer hygiene and tokens", () => {
-	test("keeps morph-controlled properties free of conflicting static utility classes", () => {
+	test("keeps surface-controlled properties free of conflicting static utility classes", () => {
 		const markup = renderToStaticMarkup(
-			<NoteFrame mode="sheet" frameLabel="Cascade Check">
+			<NoteFrame form="sheet" frameLabel="Cascade Check">
 				<NoteTitleRow>
 					<NoteTitle>
 						<NoteTitleLink>Marktplatz</NoteTitleLink>
@@ -208,7 +205,7 @@ describe("Tailwind v4 cascade-layer hygiene and tokens", () => {
 		expect(linkMatch?.[1]).not.toContain("p-0");
 		expect(linkMatch?.[1]).not.toContain("focus-visible:ring-2");
 
-		// NoteSectionLabel omits static `text-[...]` utility so `compact-label` font-size formula wins.
+		// NoteSectionLabel omits static `text-[...]` utility so CSS layer owns sizing.
 		const labelMatch = markup.match(
 			/data-slot="note-section-label" class="([^"]+)"/,
 		);
@@ -255,9 +252,6 @@ describe("Tailwind v4 cascade-layer hygiene and tokens", () => {
 		expect(STYLES_CSS).toContain("overscroll-behavior: none;");
 		expect(STYLES_CSS).toContain("env(safe-area-inset-bottom, 0px)");
 		expect(STYLES_CSS).toContain("clamp(1.125rem, 4.5cqi, 2.5rem)");
-		expect(STYLES_CSS).toContain(
-			':is([data-section-chrome="reveal"], [data-section-chrome="hairline"])',
-		);
 		expect(STYLES_CSS).toContain("--note-resting-link:");
 		expect(STYLES_CSS).toContain("-webkit-line-clamp: 2;");
 		expect(STYLES_CSS).toContain("-webkit-line-clamp: 3;");

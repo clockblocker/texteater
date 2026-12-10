@@ -21,7 +21,12 @@ import {
 	useState,
 } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
-import { HeadingSkeleton, useNotePart } from "@/workspace/note-part";
+import { HeadingSkeleton, PlainTitle } from "@/presentation/heading";
+import {
+	PresentationLayout,
+	usePresentationHost,
+} from "@/presentation/presentation-content";
+import { NotFoundBody } from "@/views/not-found-view";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../../convex/_generated/api";
@@ -391,26 +396,9 @@ function ContrastUncachedBody({
 	);
 }
 
-/** Pure presentational Contrast Sheet, exported for DOM testing. */
-export function ContrastSheetContent({
-	view,
-	part = null,
-	presentation = "Sheet",
-	isGenerating = false,
-	error = null,
-	onRetry,
-	onFollow,
-}: {
-	readonly view: ContrastView;
-	readonly part?: "heading" | "body" | null;
-	readonly presentation?: "Card" | "Sheet";
-	readonly isGenerating?: boolean;
-	readonly error?: string | null;
-	readonly onRetry?: () => void;
-	readonly onFollow: (target: WorkspaceTarget) => void;
-}) {
+function contrastSheetHeading(view: ContrastView) {
 	const titleText = contrastTitleOf(view);
-	const heading = (
+	return (
 		<NoteTitleRow>
 			<div className="flex flex-wrap items-center gap-2">
 				<ScaleIcon
@@ -427,8 +415,26 @@ export function ContrastSheetContent({
 			</div>
 		</NoteTitleRow>
 	);
+}
 
-	if (part === "heading") return heading;
+/** Pure presentational Contrast Sheet, exported for DOM testing. */
+export function ContrastSheetContent({
+	view,
+	presentation = "Sheet",
+	isGenerating = false,
+	error = null,
+	onRetry,
+	onFollow,
+}: {
+	readonly view: ContrastView;
+	readonly presentation?: "Card" | "Sheet";
+	readonly isGenerating?: boolean;
+	readonly error?: string | null;
+	readonly onRetry?: () => void;
+	readonly onFollow: (target: WorkspaceTarget) => void;
+}) {
+	const hosted = usePresentationHost() !== null;
+	const titleText = contrastTitleOf(view);
 
 	let body: ReactNode;
 	switch (view.kind) {
@@ -454,13 +460,13 @@ export function ContrastSheetContent({
 
 	return (
 		<NoteFrame
-			mode={presentation === "Card" ? "card" : "sheet"}
-			underHeading={part === "body"}
-			frameAs={part === null ? "article" : "div"}
+			form={presentation === "Card" ? "card" : "sheet"}
+			underHeading={hosted}
+			frameAs={hosted ? "div" : "article"}
 			data-slot="contrast-sheet"
-			frameLabel={part === null ? `${titleText} Contrast` : undefined}
+			frameLabel={hosted ? undefined : `${titleText} Contrast`}
 		>
-			{part === null ? heading : null}
+			{hosted ? null : contrastSheetHeading(view)}
 			{body}
 		</NoteFrame>
 	);
@@ -475,7 +481,7 @@ export function ContrastSheetView({
 	readonly presentation?: "Card" | "Sheet";
 }) {
 	const visitorId = useAnonymousVisitorId();
-	const part = useNotePart();
+	const hosted = usePresentationHost() !== null;
 	const { follow } = useWorkspaceInteraction();
 	const readingIds = target.readingIds as Id<"readings">[];
 	const scopeKey = `${visitorId}:${target.readingIds.join(",")}`;
@@ -518,27 +524,27 @@ export function ContrastSheetView({
 
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- fires one on-demand explain.contrast action when the user explicitly opens an uncached Contrast Sheet (ADR 0023, ADR 0059)
 	useEffect(() => {
-		if (part === "heading") return;
 		if (cachedQuery.data?.kind !== "Uncached") return;
 		if (triggeredScopeRef.current === scopeKey) return;
 		triggeredScopeRef.current = scopeKey;
 		void runGeneration();
-	}, [cachedQuery.data?.kind, part, runGeneration, scopeKey]);
+	}, [cachedQuery.data?.kind, runGeneration, scopeKey]);
 
 	const activeView = generatedView ?? cachedQuery.data;
 
+	let heading: ReactNode = null;
+	let body: ReactNode;
+
 	if (cachedQuery.isPending && !activeView) {
-		if (part === "heading") {
-			return (
-				<NoteTitleRow>
-					<HeadingSkeleton />
-				</NoteTitleRow>
-			);
-		}
-		return (
+		heading = hosted ? (
+			<NoteTitleRow>
+				<HeadingSkeleton />
+			</NoteTitleRow>
+		) : null;
+		body = (
 			<NoteFrame
-				mode={presentation === "Card" ? "card" : "sheet"}
-				underHeading={part === "body"}
+				form={presentation === "Card" ? "card" : "sheet"}
+				underHeading={hosted}
 			>
 				<NoteSection label="Compare" aria-busy="true">
 					<NoteLinesSkeleton
@@ -548,19 +554,29 @@ export function ContrastSheetView({
 				</NoteSection>
 			</NoteFrame>
 		);
+	} else if (!activeView) {
+		heading = hosted ? (
+			<PlainTitle>Comparison unavailable</PlainTitle>
+		) : null;
+		body = (
+			<NotFoundBody
+				title="Comparison unavailable"
+				description="This comparison could not be loaded."
+			/>
+		);
+	} else {
+		heading = hosted ? contrastSheetHeading(activeView) : null;
+		body = (
+			<ContrastSheetContent
+				view={activeView}
+				presentation={presentation}
+				isGenerating={isGenerating}
+				error={error}
+				onRetry={() => void runGeneration()}
+				onFollow={follow}
+			/>
+		);
 	}
 
-	if (!activeView) return null;
-
-	return (
-		<ContrastSheetContent
-			view={activeView}
-			part={part}
-			presentation={presentation}
-			isGenerating={isGenerating}
-			error={error}
-			onRetry={() => void runGeneration()}
-			onFollow={follow}
-		/>
-	);
+	return <PresentationLayout heading={heading}>{body}</PresentationLayout>;
 }

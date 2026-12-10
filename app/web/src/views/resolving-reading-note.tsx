@@ -3,13 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import {
-	type renderNote,
+	renderNote,
+	renderNoteParts,
 	resolvingUnitTitle,
 	unitTitleParts,
 	unitTitleText,
 } from "@/notes";
+import { usePresentationHost } from "@/presentation/presentation-content";
 import { knownUnitRoute, type ResolutionNote } from "@/views/resolution-deck";
-import { PlacedNote } from "@/workspace/note-part";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type {
 	ResolvingReadingSeed,
@@ -243,73 +244,50 @@ function seedSourceContext(
 }
 
 /**
- * Renders a running Resolution through the unified Reading Note renderer.
+ * Renders the body (inside a Presentation host) or full standalone Note of a
+ * running Resolution through the unified Reading Note renderer.
  */
 export function ResolvingReadingNote({
-	resolving,
-	presentation,
-	animateArrivals = true,
-}: {
-	resolving: ResolvingReading;
-	presentation: Presentation;
-	/** Off when this Note stands in for a stored one, so the emoji does not fade in twice. */
-	animateArrivals?: boolean;
-}) {
-	const noteData = resolvingReadingNoteData(resolving, { animateArrivals });
-	return (
-		<RenderedResolvingReading
-			noteData={noteData}
-			presentation={presentation}
-		/>
-	);
-}
-
-function RenderedResolvingReading({
 	noteData,
 	presentation,
 }: {
-	noteData: ReadingNoteData;
-	presentation: Presentation;
+	readonly noteData: ReadingNoteData;
+	readonly presentation: Presentation;
 }) {
+	const hosted = usePresentationHost() !== null;
 	const visitorId = useAnonymousVisitorId();
 	const { follow } = useWorkspaceInteraction();
 	const settingsQuery = useQuery(
 		convexQuery(api.knowledgeSettings.get, { visitorId }),
 	);
-	return (
-		<PlacedNote
-			input={{
-				noteData,
-				capabilities: {
-					presentation,
-					knowledgeSettings:
-						settingsQuery.data ?? DEFAULT_KNOWLEDGE_SETTINGS,
-					sourceContexts: {
-						items: noteData.sourceContexts.page,
-						hasMore: false,
-						isLoading: false,
-						error: null,
-						loadMore: null,
-					},
-					personalAnnotation: {
-						isSaving: false,
-						error: null,
-						save: null,
-					},
-					// Nothing here has an identity yet; the only real destination is
-					// the source Scroll, reached without a focus on a placeholder occurrence.
-					follow: (target) => {
-						if (target.kind === "Scroll" && target.scrollId)
-							follow({
-								kind: "Scroll",
-								scrollId: target.scrollId,
-								...(target.title
-									? { title: target.title }
-									: {}),
-							});
-					},
-				},
-			}}
-		/>
-	);
+	const input = {
+		noteData,
+		capabilities: {
+			presentation,
+			knowledgeSettings: settingsQuery.data ?? DEFAULT_KNOWLEDGE_SETTINGS,
+			sourceContexts: {
+				items: noteData.sourceContexts.page,
+				hasMore: false,
+				isLoading: false,
+				error: null,
+				loadMore: null,
+			},
+			personalAnnotation: {
+				isSaving: false,
+				error: null,
+				save: null,
+			},
+			// Nothing here has an identity yet; the only real destination is
+			// the source Scroll, reached without a focus on a placeholder occurrence.
+			follow: (target: Parameters<typeof follow>[0]) => {
+				if (target.kind === "Scroll" && target.scrollId)
+					follow({
+						kind: "Scroll",
+						scrollId: target.scrollId,
+						...(target.title ? { title: target.title } : {}),
+					});
+			},
+		},
+	};
+	return hosted ? renderNoteParts(input).body : renderNote(input);
 }

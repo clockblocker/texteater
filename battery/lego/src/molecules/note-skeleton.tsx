@@ -10,10 +10,18 @@ import { NoteFrame } from "./note-surface";
 import { NoteTags } from "./note-tags";
 import { NoteTitleRow, noteTitleVariants } from "./note-title";
 
+interface NoteSkeletonProps
+	extends Omit<React.ComponentProps<"div">, "aria-label"> {
+	readonly density: Density;
+	readonly underHeading?: boolean;
+	/** What is loading, for assistive technology: "Loading Lemma Note". */
+	readonly label: string;
+}
+
 /**
- * The loading form of a Note. Shares `NoteFrame` and the exact same morph
- * tokens as a loaded Note, so bones sit where words will land in both Card
- * and Sheet forms without layout jumps.
+ * The loading form of a Note. Shares `NoteFrame` and the exact same discrete
+ * surface tokens as a loaded Note, so bones sit where words will land in both
+ * Card and Sheet forms without layout jumps.
  */
 export function NoteSkeleton({
 	density,
@@ -22,15 +30,10 @@ export function NoteSkeleton({
 	className,
 	children,
 	...props
-}: Omit<React.ComponentProps<"div">, "aria-label"> & {
-	readonly density: Density;
-	readonly underHeading?: boolean;
-	/** What is loading, for assistive technology: "Loading Lemma Note". */
-	readonly label: string;
-}) {
+}: NoteSkeletonProps) {
 	return (
 		<NoteFrame
-			mode={density === "compact" ? "card" : "sheet"}
+			form={density === "compact" ? "card" : "sheet"}
 			underHeading={underHeading}
 			frameAs="div"
 			frameHidden
@@ -61,12 +64,12 @@ const noteBoneVariants = cva(
 	},
 );
 
+interface NoteBoneProps
+	extends React.ComponentProps<"span">,
+		VariantProps<typeof noteBoneVariants> {}
+
 /** One run of text that has not arrived yet. Size it with a width class. */
-export function NoteBone({
-	className,
-	tone,
-	...props
-}: React.ComponentProps<"span"> & VariantProps<typeof noteBoneVariants>) {
+export function NoteBone({ className, tone, ...props }: NoteBoneProps) {
 	return (
 		<span
 			data-slot="note-bone"
@@ -76,13 +79,17 @@ export function NoteBone({
 	);
 }
 
+interface NoteTitleSkeletonProps extends React.ComponentProps<"header"> {
+	readonly width?: string;
+}
+
 /** The headword row with its word still on the way. */
 export function NoteTitleSkeleton({
 	width = "w-28",
 	className,
 	children,
 	...props
-}: React.ComponentProps<"header"> & { readonly width?: string }) {
+}: NoteTitleSkeletonProps) {
 	return (
 		<header
 			data-slot="note-title-skeleton"
@@ -103,15 +110,17 @@ export function NoteTitleSkeleton({
 	);
 }
 
+interface NoteSectionSkeletonProps extends React.ComponentProps<"section"> {
+	readonly visibility?: "always" | "sheet";
+}
+
 /** A titled block whose label is also still on the way. */
 export function NoteSectionSkeleton({
 	visibility = "always",
 	className,
 	children,
 	...props
-}: React.ComponentProps<"section"> & {
-	readonly visibility?: "always" | "sheet";
-}) {
+}: NoteSectionSkeletonProps) {
 	return (
 		<NoteSection
 			data-slot="note-section-skeleton"
@@ -125,12 +134,16 @@ export function NoteSectionSkeleton({
 	);
 }
 
+interface NoteLinesSkeletonProps extends React.ComponentProps<"div"> {
+	readonly widths?: readonly string[];
+}
+
 /** Lines of running text, one bone per line, set on the Note's leading. */
 export function NoteLinesSkeleton({
 	widths = ["w-full", "w-4/5"],
 	className,
 	...props
-}: React.ComponentProps<"div"> & { readonly widths?: readonly string[] }) {
+}: NoteLinesSkeletonProps) {
 	return (
 		<div
 			data-slot="note-lines-skeleton"
@@ -146,6 +159,12 @@ export function NoteLinesSkeleton({
 	);
 }
 
+interface NoteRouteRowsSkeletonProps extends React.ComponentProps<"ul"> {
+	readonly widths: readonly string[];
+	readonly mark?: React.ReactNode;
+	readonly layout?: "stack" | "wrap";
+}
+
 /**
  * Route rows before their words arrive. The mark is the one thing already
  * known about each row: pass the hop glyph the loaded Note will use.
@@ -156,11 +175,7 @@ export function NoteRouteRowsSkeleton({
 	layout = "stack",
 	className,
 	...props
-}: React.ComponentProps<"ul"> & {
-	readonly widths: readonly string[];
-	readonly mark?: React.ReactNode;
-	readonly layout?: "stack" | "wrap";
-}) {
+}: NoteRouteRowsSkeletonProps) {
 	return (
 		<NoteList
 			data-slot="note-route-rows-skeleton"
@@ -178,12 +193,16 @@ export function NoteRouteRowsSkeleton({
 	);
 }
 
+interface NoteQuoteSkeletonProps extends React.ComponentProps<"div"> {
+	readonly widths?: readonly string[];
+}
+
 /** A quoted passage before its words arrive. Mirrors `Quote` rail and indent. */
 export function NoteQuoteSkeleton({
 	widths = ["w-full", "w-3/4"],
 	className,
 	...props
-}: React.ComponentProps<"div"> & { readonly widths?: readonly string[] }) {
+}: NoteQuoteSkeletonProps) {
 	return (
 		<div
 			data-slot="note-quote-skeleton"
@@ -200,12 +219,16 @@ export function NoteQuoteSkeleton({
 
 const TAG_WIDTHS = ["w-5", "w-14", "w-10", "w-16"] as const;
 
+interface NoteTagsSkeletonProps extends React.ComponentProps<"footer"> {
+	readonly count?: number;
+}
+
 /** The closing tag row before it knows what the Note is. */
 export function NoteTagsSkeleton({
 	count = 3,
 	className,
 	...props
-}: React.ComponentProps<"footer"> & { readonly count?: number }) {
+}: NoteTagsSkeletonProps) {
 	return (
 		<NoteTags
 			data-slot="note-tags-skeleton"

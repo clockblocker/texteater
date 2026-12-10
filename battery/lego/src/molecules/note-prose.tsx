@@ -1,21 +1,20 @@
 import type * as React from "react";
-import type { ElementType } from "react";
 
 import { cn } from "../utils";
+
+type ProseTag = "p" | "div" | "span";
+
+interface NoteProseProps extends React.HTMLAttributes<HTMLElement> {
+	readonly as?: ProseTag;
+}
 
 /**
  * Running prose inside a Note (such as a Definition), held to a comfortable
  * reading measure (~70 characters) with balanced wrapping in both Card and
  * Sheet forms.
  */
-export function NoteProse<T extends ElementType = "p">({
-	as,
-	className,
-	...props
-}: {
-	readonly as?: T;
-} & Omit<React.ComponentPropsWithRef<T>, "as">) {
-	const Element: ElementType = as ?? "p";
+export function NoteProse({ as = "p", className, ...props }: NoteProseProps) {
+	const Element = as;
 	return (
 		<Element
 			data-slot="note-prose"
@@ -28,18 +27,20 @@ export function NoteProse<T extends ElementType = "p">({
 	);
 }
 
+interface NoteAsideProps extends React.HTMLAttributes<HTMLElement> {
+	readonly as?: ProseTag;
+}
+
 /**
- * Quiet secondary metadata or inline aside beside a Note item. Scales smoothly
- * via `--note-aside-size` across the Card -> Sheet morph instead of snapping.
+ * Quiet secondary metadata or inline aside beside a Note item. Uses
+ * `--note-aside-size` from the enclosing discrete `NoteSurface`.
  */
-export function NoteAside<T extends ElementType = "span">({
-	as,
+export function NoteAside({
+	as = "span",
 	className,
 	...props
-}: {
-	readonly as?: T;
-} & Omit<React.ComponentPropsWithRef<T>, "as">) {
-	const Element: ElementType = as ?? "span";
+}: NoteAsideProps) {
+	const Element = as;
 	return (
 		<Element
 			data-slot="note-aside"

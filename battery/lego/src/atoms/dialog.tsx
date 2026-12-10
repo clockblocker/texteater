@@ -20,13 +20,15 @@ function DialogClose({ ...props }: DialogPrimitive.Close.Props) {
 	return <DialogPrimitive.Close data-slot="dialog-close" {...props} />;
 }
 
+interface DialogOverlayProps extends DialogPrimitive.Backdrop.Props {
+	instant?: boolean;
+}
+
 function DialogOverlay({
 	className,
 	instant = false,
 	...props
-}: DialogPrimitive.Backdrop.Props & {
-	instant?: boolean;
-}) {
+}: DialogOverlayProps) {
 	return (
 		<DialogPrimitive.Backdrop
 			data-slot="dialog-overlay"
@@ -101,14 +103,16 @@ function DialogHeader({ className, ...props }: React.ComponentProps<"div">) {
 	);
 }
 
+interface DialogFooterProps extends React.ComponentProps<"div"> {
+	showCloseButton?: boolean;
+}
+
 function DialogFooter({
 	className,
 	showCloseButton = false,
 	children,
 	...props
-}: React.ComponentProps<"div"> & {
-	showCloseButton?: boolean;
-}) {
+}: DialogFooterProps) {
 	return (
 		<div
 			data-slot="dialog-footer"

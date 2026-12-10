@@ -24,9 +24,9 @@ import { NoteSurface } from "../src/molecules/note-surface";
 
 describe("unified Note molecules", () => {
 	test("renders cohesive Card and Sheet molecules with semantic markup and zero legacy compact forks", () => {
-		for (const mode of ["card", "sheet"] as const) {
+		for (const form of ["card", "sheet"] as const) {
 			const markup = renderToStaticMarkup(
-				<NoteFrame mode={mode} underHeading frameLabel="Reading Note">
+				<NoteFrame form={form} underHeading frameLabel="Reading Note">
 					<NoteSection label="In context">
 						<Quote onFollow={() => {}}>
 							<span>Die Bank ist offen.</span>
@@ -76,13 +76,19 @@ describe("unified Note molecules", () => {
 				</NoteFrame>,
 			);
 
-			expect(markup).toContain(`data-note-surface="${mode}"`);
-			expect(markup).toContain(
-				`--note-morph:${mode === "card" ? "0" : "1"}`,
-			);
+			expect(markup).toContain(`data-note-surface="${form}"`);
+			expect(markup).not.toContain("--note-morph");
 			expect(markup).toContain('data-slot="note-section-label"');
 			expect(markup).toContain('data-slot="note-translation-list"');
-			expect(markup).toContain('data-slot="note-annotation-field"');
+			if (form === "sheet") {
+				expect(markup).toContain('data-slot="note-annotation-field"');
+				expect(markup).toContain('data-slot="load-more"');
+			} else {
+				expect(markup).not.toContain(
+					'data-slot="note-annotation-field"',
+				);
+				expect(markup).not.toContain('data-slot="load-more"');
+			}
 			expect(markup).toContain("not-italic");
 			expect(markup).toContain("<blockquote");
 			expect(markup).not.toContain("tracking-[-0.012em]");
@@ -94,7 +100,7 @@ describe("unified Note molecules", () => {
 
 	test("wires NoteSection aria-labelledby automatically and nests <label> inside <h2> when labelFor is passed", () => {
 		const markup = renderToStaticMarkup(
-			<NoteFrame mode="sheet" frameLabel="Section A11y">
+			<NoteFrame form="sheet" frameLabel="Section A11y">
 				<NoteSection label="Definition">
 					<NoteProse>Ein Platz.</NoteProse>
 				</NoteSection>
@@ -201,7 +207,7 @@ describe("unified Note molecules", () => {
 
 	test("renders quiet borderless NoteTags colophon, NoteProse with 1.55 leading, NoteBone with bg-skeleton, and LinkButton with hit expansion", () => {
 		const markup = renderToStaticMarkup(
-			<NoteFrame mode="sheet" frameLabel="Craft Check">
+			<NoteFrame form="sheet" frameLabel="Craft Check">
 				<NoteProse>Ein offener Platz.</NoteProse>
 				<NoteBone className="w-20" />
 				<LinkButton>Markt</LinkButton>
@@ -270,23 +276,23 @@ describe("unified Note molecules", () => {
 		expect(badgeMarkup).not.toContain("ring-");
 	});
 
-	test("nested NoteFrame inherits live --note-morph and sectionChrome from a managed surface", () => {
+	test("nested NoteFrame inherits discrete surface form from a managed outer NoteSurface", () => {
 		const markup = renderToStaticMarkup(
-			<NoteSurface managed morph={0.4} sectionChrome="hairline">
-				<NoteFrame mode="sheet" frameLabel="Nested Note">
+			<NoteSurface managed form="card">
+				<NoteFrame frameLabel="Nested Note">
 					<NoteSection label="Definition">
 						<NoteProse>Prose</NoteProse>
+					</NoteSection>
+					<NoteSection label="Sheet only" visibility="sheet">
+						<NoteProse>Hidden on card</NoteProse>
 					</NoteSection>
 				</NoteFrame>
 			</NoteSurface>,
 		);
 
-		// Outer managed surface owns `--note-morph:0.4`, `data-morphing`, and `data-section-chrome="hairline"`;
-		// inner NoteFrame must not overwrite `--note-morph` with a static `1`.
-		expect(markup).toContain("--note-morph:0.4");
-		expect(markup).toContain('data-morphing=""');
-		expect(markup).not.toContain("--note-morph:1");
-		expect(markup).toContain('data-section-chrome="hairline"');
+		expect(markup).toContain('data-note-surface="card"');
+		expect(markup).not.toContain('data-note-surface="sheet"');
+		expect(markup).not.toContain("Hidden on card");
 	});
 
 	test("ReferenceTable renders grammatical gender tones on column headers, row headers, and cell emphases", () => {

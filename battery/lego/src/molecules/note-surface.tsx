@@ -2,31 +2,21 @@ import type * as React from "react";
 import { createContext, type ElementType, useContext } from "react";
 
 import { cn } from "../utils";
-import {
-	clampMorph,
-	DEFAULT_NOTE_SECTION_CHROME,
-	morphForMode,
-	type NoteSectionChrome,
-	type NoteSurfaceMode,
-	noteMorphStyle,
-} from "./note-morph";
+
+/** Discrete presentation form for a Note surface. */
+export type NoteSurfaceForm = "card" | "sheet";
 
 export type NoteSurfaceState = {
-	readonly mode: NoteSurfaceMode;
-	readonly morph: number;
-	readonly sectionChrome: NoteSectionChrome;
+	readonly form: NoteSurfaceForm;
 	/**
-	 * True when an enclosing host (such as `PresentationContent`) owns
-	 * `--note-morph` so nested `NoteFrame` elements inherit live motion instead
-	 * of overwriting it with a static 0 or 1.
+	 * True when an enclosing host (such as `PresentationContent`) owns the
+	 * surface attributes so nested `NoteFrame` elements inherit them directly.
 	 */
 	readonly managed: boolean;
 };
 
 const DEFAULT_SURFACE: NoteSurfaceState = {
-	mode: "sheet",
-	morph: 1,
-	sectionChrome: DEFAULT_NOTE_SECTION_CHROME,
+	form: "sheet",
 	managed: false,
 };
 
@@ -38,9 +28,9 @@ export function useNoteSurface(): NoteSurfaceState {
 }
 
 /**
- * Provides Note surface state (`mode`, `morph`, `sectionChrome`) without
- * emitting an extra DOM wrapper. Used by hosts whose motion element already
- * carries the data attributes and `--note-morph` custom property.
+ * Provides Note surface state (`form`, `managed`) without emitting an extra
+ * DOM wrapper. Used by hosts whose outer element already carries
+ * `data-note-surface` and `data-density`.
  */
 export function NoteSurfaceProvider({
 	value,
@@ -56,64 +46,38 @@ export function NoteSurfaceProvider({
 	);
 }
 
+interface NoteSurfaceProps extends React.ComponentProps<"div"> {
+	readonly form?: NoteSurfaceForm;
+	readonly managed?: boolean;
+}
+
 /**
- * Declares the presentation surface for all Note molecules beneath it.
- *
- * Sets `data-note-surface`, `data-density` (for backwards compatibility),
- * optional `data-section-chrome`, and `--note-morph` (unless inherited from a
- * managed host that animates `--note-morph` directly).
+ * Declares the discrete presentation surface (`"card"` | `"sheet"`) for all
+ * Note molecules beneath it, setting `data-note-surface` and `data-density`.
  */
 export function NoteSurface({
-	mode,
-	morph,
-	sectionChrome,
+	form,
 	managed = false,
 	className,
-	style,
 	children,
 	...props
-}: React.ComponentProps<"div"> & {
-	readonly mode?: NoteSurfaceMode;
-	readonly morph?: number;
-	readonly sectionChrome?: NoteSectionChrome;
-	readonly managed?: boolean;
-}) {
+}: NoteSurfaceProps) {
 	const parent = useNoteSurface();
-	const resolvedMode: NoteSurfaceMode =
-		mode ??
-		(morph !== undefined ? (morph >= 0.5 ? "sheet" : "card") : parent.mode);
-	const resolvedMorph =
-		morph !== undefined ? clampMorph(morph) : morphForMode(resolvedMode);
-	const resolvedChrome = sectionChrome ?? parent.sectionChrome;
-	const ownsMorph = morph !== undefined || !parent.managed;
-	const mergedStyle = ownsMorph
-		? { ...noteMorphStyle(resolvedMorph), ...style }
-		: style;
-
-	const morphing =
-		morph !== undefined && resolvedMorph > 0 && resolvedMorph < 1;
+	const resolvedForm: NoteSurfaceForm = form ?? parent.form;
 
 	return (
 		<NoteSurfaceContext.Provider
 			value={{
-				mode: resolvedMode,
-				morph: resolvedMorph,
-				sectionChrome: resolvedChrome,
+				form: resolvedForm,
 				managed: managed || parent.managed,
 			}}
 		>
 			<div
-				data-note-surface={resolvedMode}
+				data-note-surface={resolvedForm}
 				data-density={
-					resolvedMode === "card" ? "compact" : "comfortable"
-				}
-				data-morphing={morphing ? "" : undefined}
-				data-section-chrome={
-					sectionChrome ??
-					(parent.managed ? undefined : resolvedChrome)
+					resolvedForm === "card" ? "compact" : "comfortable"
 				}
 				className={cn("min-w-0", className)}
-				style={mergedStyle}
 				{...props}
 			>
 				{children}
@@ -122,15 +86,24 @@ export function NoteSurface({
 	);
 }
 
+interface NoteFrameProps extends React.ComponentProps<"div"> {
+	readonly form?: NoteSurfaceForm;
+	/** True when a host renders the Heading row above this Body frame. */
+	readonly underHeading?: boolean;
+	readonly frameAs?: "article" | "div";
+	readonly frameLabel?: string;
+	readonly frameBusy?: boolean;
+	readonly frameHidden?: boolean;
+	readonly frameClassName?: string;
+}
+
 /**
  * The shared paper column framing a Note's blocks (loaded, resolving, or
- * skeleton). Reads `--note-morph` from its enclosing `NoteSurface` so its
- * padding and typography interpolate smoothly between Card and Sheet.
+ * skeleton). Inherits discrete Card vs Sheet typography and spacing from its
+ * enclosing `NoteSurface`.
  */
 export function NoteFrame({
-	mode,
-	morph,
-	sectionChrome,
+	form,
 	underHeading = false,
 	frameAs = "article",
 	frameLabel,
@@ -140,24 +113,11 @@ export function NoteFrame({
 	className,
 	children,
 	...props
-}: React.ComponentProps<"div"> & {
-	readonly mode?: NoteSurfaceMode;
-	readonly morph?: number;
-	readonly sectionChrome?: NoteSectionChrome;
-	/** True when a host renders the Heading row above this Body frame. */
-	readonly underHeading?: boolean;
-	readonly frameAs?: "article" | "div";
-	readonly frameLabel?: string;
-	readonly frameBusy?: boolean;
-	readonly frameHidden?: boolean;
-	readonly frameClassName?: string;
-}) {
+}: NoteFrameProps) {
 	const FrameElement: ElementType = frameAs;
 	return (
 		<NoteSurface
-			mode={mode}
-			morph={morph}
-			sectionChrome={sectionChrome}
+			form={form}
 			className={cn(
 				"min-h-full bg-[var(--note-bg,var(--paper))] text-ink",
 				className,
@@ -179,40 +139,17 @@ export function NoteFrame({
 }
 
 /**
- * Space-aware progressive disclosure for secondary block content (such as
- * `LoadMore`, non-active Surface analyses, or Sheet-only actions) without
- * forking DOM trees between Card and Sheet.
- *
- * - `sheet`: collapsed in Card (`t = 0`), smoothly revealed in Sheet (`t = 1`).
- * - `card`: visible in Card (`t = 0`), smoothly tucked away in Sheet (`t = 1`).
+ * Renders `children` only when the enclosing `NoteSurface` matches `surface`
+ * (`"card"` or `"sheet"`). Avoids mounting hidden subtrees or hooks on the
+ * opposite surface.
  */
-export function NoteMorphReveal<T extends ElementType = "div">({
-	as,
-	visibility,
-	className,
+export function NoteSurfaceOnly({
+	surface,
 	children,
-	...props
 }: {
-	readonly as?: T;
-	readonly visibility: "sheet" | "card";
-	readonly className?: string;
+	readonly surface: NoteSurfaceForm;
 	readonly children: React.ReactNode;
-} & Omit<React.ComponentPropsWithRef<T>, "as" | "visibility" | "children">) {
-	const { mode } = useNoteSurface();
-	const hidden =
-		(visibility === "sheet" && mode === "card") ||
-		(visibility === "card" && mode === "sheet");
-	const Element: ElementType = as ?? "div";
-	return (
-		<Element
-			data-slot="note-morph-reveal"
-			data-visibility={visibility}
-			aria-hidden={hidden || undefined}
-			inert={hidden || undefined}
-			className={cn(className)}
-			{...props}
-		>
-			<div data-slot="note-morph-reveal-inner">{children}</div>
-		</Element>
-	);
+}) {
+	const { form } = useNoteSurface();
+	return form === surface ? children : null;
 }

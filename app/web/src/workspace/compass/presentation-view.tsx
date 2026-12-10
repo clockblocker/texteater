@@ -20,7 +20,10 @@ import {
 	KeyHandles,
 } from "@/presentation/heading";
 import { PresentationBox } from "@/presentation/presentation-box";
-import { PresentationContent } from "@/presentation/presentation-content";
+import {
+	PresentationErrorBoundary,
+	PresentationHostProvider,
+} from "@/presentation/presentation-content";
 import { restingBorder } from "@/presentation/skin";
 import { useDeckReducedMotion } from "@/workspace/motion/reduced-motion";
 import { useDeckMotion } from "@/workspace/motion/runtime-config";
@@ -335,16 +338,23 @@ export function GroundPresentationView<S>({
 			}}
 			className={`${covered ? "pointer-events-none" : "pointer-events-auto"} absolute outline-none`}
 		>
-			<PresentationContent
-				form="ground"
-				columnRem={renderer.columnRem(subject)}
-				heading={renderer.render(subject, view, "heading")}
-				body={renderer.render(subject, view, "body")}
-				chrome={{ back: null, clear: null, dock: null }}
-				grab={false}
-				keys={null}
-				draw={draw}
-			/>
+			<PresentationHostProvider
+				value={{
+					form: "ground",
+					columnRem: renderer.columnRem(subject),
+					chrome: { back: null, clear: null, dock: null },
+					grab: false,
+					keys: null,
+					draw,
+				}}
+			>
+				<PresentationErrorBoundary
+					fallbackTitle={renderer.label(subject)}
+					resetKey={card.id}
+				>
+					{renderer.render(subject, view)}
+				</PresentationErrorBoundary>
+			</PresentationHostProvider>
 		</PresentationBox>
 	);
 }
@@ -456,17 +466,24 @@ export function CoverPresentationView<S>({
 				}}
 				className={`${exiting ? "pointer-events-none" : "pointer-events-auto"} absolute outline-none transition-[box-shadow,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]`}
 			>
-				<PresentationContent
-					form="cover"
-					columnRem={renderer.columnRem(subject)}
-					heading={renderer.render(subject, view, "heading")}
-					body={renderer.render(subject, view, "body")}
-					chrome={{ back, clear, dock }}
-					grab={false}
-					keys={null}
-					scrollResetKey={card.id}
-					draw={draw}
-				/>
+				<PresentationHostProvider
+					value={{
+						form: "cover",
+						columnRem: renderer.columnRem(subject),
+						chrome: { back, clear, dock },
+						grab: false,
+						keys: null,
+						scrollResetKey: card.id,
+						draw,
+					}}
+				>
+					<PresentationErrorBoundary
+						fallbackTitle={renderer.label(subject)}
+						resetKey={card.id}
+					>
+						{renderer.render(subject, view)}
+					</PresentationErrorBoundary>
+				</PresentationHostProvider>
 			</PresentationBox>
 		</PresenceContext.Provider>
 	);
@@ -623,16 +640,23 @@ export function CardPresentationView<S>({
 			onPointerDown={down}
 			className={`${covered ? "pointer-events-none" : "pointer-events-auto"} absolute outline-none transition-[box-shadow,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]`}
 		>
-			<PresentationContent
-				form={shape}
-				columnRem={renderer.columnRem(subject)}
-				heading={renderer.render(subject, view, "heading")}
-				body={renderer.render(subject, view, "body")}
-				chrome={{ back: null, clear: null, dock: null }}
-				grab={false}
-				keys={keys.length ? <KeyHandles controls={keys} /> : null}
-				draw={draw}
-			/>
+			<PresentationHostProvider
+				value={{
+					form: shape,
+					columnRem: renderer.columnRem(subject),
+					chrome: { back: null, clear: null, dock: null },
+					grab: false,
+					keys: keys.length ? <KeyHandles controls={keys} /> : null,
+					draw,
+				}}
+			>
+				<PresentationErrorBoundary
+					fallbackTitle={renderer.label(subject)}
+					resetKey={card.id}
+				>
+					{renderer.render(subject, view)}
+				</PresentationErrorBoundary>
+			</PresentationHostProvider>
 		</PresentationBox>
 	);
 }

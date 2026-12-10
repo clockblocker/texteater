@@ -1,15 +1,13 @@
+import { type NoteSurfaceForm, NoteSurfaceProvider } from "lego";
 import {
-	clampMorph,
-	type NoteSectionChrome,
-	NoteSurfaceProvider,
-	noteMorphStyle,
-	useNoteSurface,
-} from "lego";
-import {
+	Component,
+	type Context,
 	type CSSProperties,
+	createContext,
 	type ReactElement,
 	type ReactNode,
 	type RefObject,
+	useContext,
 	useEffect,
 	useRef,
 } from "react";
@@ -19,17 +17,16 @@ import {
 	headingRowRem,
 	type PresentationForm,
 } from "./form";
-import { type HeadingControl, PresentationHeading, useFolded } from "./heading";
 import {
-	CARD_CLIP_FADE_OPACITY_CSS,
-	headingHeightRemAt,
-	headingMaxWidthCss,
-	type PresentationMorphState,
-	presentationMorphTarget,
-} from "./morph";
+	type HeadingControl,
+	PlainTitle,
+	PresentationHeading,
+	useFolded,
+} from "./heading";
 import { RestingControls } from "./resting-controls";
+import { headingMaxWidthCss } from "./skin";
 
-/** What the content hands a host to draw one of its parts with. */
+/** What the content hands a host to draw the Heading row with. */
 type PartDom = {
 	readonly ref?: RefObject<HTMLDivElement | null>;
 	readonly className: string;
@@ -40,21 +37,11 @@ type PartDom = {
 };
 
 /**
- * How a host draws the parts that change with the form. The content says
- * what each part is and where it sits; a host with an engine draws each
- * as an element the engine moves, and drives `--note-morph` (`0` = Card,
- * `1` = Sheet) on `surface` so the Heading and every Body block morph
- * continuously together. Left out, every part is a plain element and a
- * change of form is drawn at once.
+ * How a host draws the Heading row. Compass passes a `row` callback to animate
+ * settled Cover scroll-fold (`HEADING_RESIZE`); without one, the Heading row
+ * renders as a plain `<div>`.
  */
 export type ContentDrawing = {
-	/** Whether `--note-morph` is currently animating in flight. */
-	readonly morphing?: boolean;
-	/** The root content surface owning `--note-morph` for Heading and Body. */
-	readonly surface?: (
-		dom: PartDom,
-		morph: PresentationMorphState,
-	) => ReactElement;
 	/** The Heading row, `heightRem` tall; `face` is `null` where it folds shut. */
 	readonly row: (
 		dom: PartDom,
@@ -64,22 +51,9 @@ export type ContentDrawing = {
 			readonly flexible?: boolean;
 		},
 	) => ReactElement;
-	/** The Body's scroller. */
-	readonly scroller: (dom: PartDom) => ReactElement;
-	/** The fade a Card's Body ends in at the box's lower edge. */
-	readonly fade: (dom: PartDom, shown: boolean) => ReactElement;
 };
 
 const STILL: ContentDrawing = {
-	surface: (dom, { progress }) => (
-		<div
-			{...dom}
-			style={{
-				...noteMorphStyle(progress),
-				...dom.style,
-			}}
-		/>
-	),
 	row: (dom, { face, heightRem, flexible }) => (
 		<div
 			{...dom}
@@ -92,41 +66,44 @@ const STILL: ContentDrawing = {
 			}}
 		/>
 	),
-	scroller: (dom) => <div {...dom} />,
-	fade: (dom) => <div {...dom} />,
 };
 
-type SplitHeading = { readonly card: ReactNode; readonly cover: ReactNode };
+export type PresentationHostConfig = {
+	readonly form: PresentationForm;
+	/** The content column the Subject lays out in as a Sheet, in rem. */
+	readonly columnRem: number;
+	/** A Cover's ←, ×, and optional desktop Dock, drawn in its Heading. */
+	readonly chrome?: {
+		readonly back: HeadingControl | null;
+		readonly clear: HeadingControl | null;
+		readonly dock?: HeadingControl | null;
+	} | null;
+	/** The Heading row is draggable right now. */
+	readonly grab?: boolean;
+	/** Focus-visible keyboard handles for a Deck Card; see `KeyHandles`. */
+	readonly keys?: ReactNode;
+	/** A quiet surface whose ink recedes while paper stays opaque. */
+	readonly quiet?: boolean;
+	/** Changes when a Cover's Subject is replaced in place so fold state resets cleanly. */
+	readonly scrollResetKey?: string;
+	readonly draw?: ContentDrawing;
+	/** Render the heading inline at the top of the scroller (used by Right Inspector Sheets). */
+	readonly inlineHeading?: boolean;
+};
 
-function isSplitHeading(
-	value: ReactNode | SplitHeading,
-): value is SplitHeading {
-	return (
-		typeof value === "object" &&
-		value !== null &&
-		"card" in value &&
-		"cover" in value
-	);
+const PresentationHostContext: Context<PresentationHostConfig | null> =
+	(import.meta.hot?.data.presentationHostContext as
+		| Context<PresentationHostConfig | null>
+		| undefined) ?? createContext<PresentationHostConfig | null>(null);
+if (import.meta.hot) {
+	import.meta.hot.data.presentationHostContext = PresentationHostContext;
 }
 
-function resolveHeadingNode(
-	heading: ReactNode | SplitHeading,
-	chromeActive: boolean,
-): ReactNode {
-	if (!isSplitHeading(heading)) return heading;
-	return chromeActive ? heading.cover : heading.card;
-}
+export const PresentationHostProvider = PresentationHostContext.Provider;
 
-function resolveHeadingHeightRem(
-	form: PresentationForm,
-	face: HeadingFace | null,
-	folded: boolean,
-	morph: number | undefined,
-	progress: number,
-): number {
-	return morph !== undefined && face !== null
-		? headingHeightRemAt(progress, folded)
-		: headingRowRem(form, folded);
+/** The enclosing Presentation host, or `null` when rendered standalone. */
+export function usePresentationHost(): PresentationHostConfig | null {
+	return useContext(PresentationHostContext);
 }
 
 /**
@@ -136,9 +113,8 @@ function resolveHeadingHeightRem(
  */
 function useCardOverflowFade(
 	root: RefObject<HTMLDivElement | null>,
-	layout: ReturnType<typeof formLayout>,
+	active: boolean,
 ): void {
-	const active = !layout.sheet && !layout.headingAtFoot;
 	useEffect(() => {
 		if (!active) return;
 		const container = root.current;
@@ -187,14 +163,9 @@ function resolveChromeControls(
 }
 
 /**
- * What a Presentation's box holds, in one of its forms (tf-demo ADR 0006):
- * ONE persistent Heading row and ONE Body scroller inside a single declarative
- * `NoteSurface` driven by `--note-morph` (`0` = Card, `1` = Sheet).
- *
- * Heading chrome (`←` and `×`), title scale, gutters, block gaps, padding,
- * typography, and section labels all read the same `--note-morph` scalar so
- * Card -> Sheet transitions stay visually continuous without dual heading
- * DOM forks or blur crossfades.
+ * What a Presentation's box holds, in one discrete form (web ADR 0006, 0017):
+ * one Heading row and one Body scroller inside a discrete `NoteSurface`
+ * (`"card"` or `"sheet"`), with zero continuous morph state.
  */
 export function PresentationContent({
 	form,
@@ -205,20 +176,15 @@ export function PresentationContent({
 	grab = false,
 	keys = null,
 	quiet = false,
-	morph,
-	sectionChrome,
 	scrollResetKey,
 	draw = STILL,
+	inlineHeading = false,
 }: {
 	readonly form: PresentationForm;
 	/** The content column the Subject lays out in as a Sheet, in rem. */
 	readonly columnRem: number;
-	/**
-	 * The Heading Block's words: either a single unified `ReactNode` or a
-	 * legacy `{ card, cover }` pair. Both render inside one persistent heading
-	 * layout with no crossfade fork.
-	 */
-	readonly heading: ReactNode | SplitHeading;
+	/** The Heading Block's words, rendered inside the Heading row (or inline when `inlineHeading`). */
+	readonly heading: ReactNode;
 	/** Every other Block, as `form` shows them. */
 	readonly body: ReactNode;
 	/** A Cover's ←, ×, and optional desktop Dock, drawn in its Heading. */
@@ -227,63 +193,35 @@ export function PresentationContent({
 		readonly clear: HeadingControl | null;
 		readonly dock?: HeadingControl | null;
 	} | null;
-	/** The Heading row is the Cover's lift handle right now. */
+	/** The Heading row is draggable right now. */
 	readonly grab?: boolean;
 	/** The keyboard's handles for this Heading; see `KeyHandles`. */
 	readonly keys?: ReactNode;
-	/** A ghost: its ink is quiet, on paper as opaque as any. */
+	/** A quiet surface whose ink recedes while paper stays opaque. */
 	readonly quiet?: boolean;
-	/**
-	 * Optional explicit morph progress in `[0, 1]` (`0` = Card, `1` = Sheet)
-	 * for direct scrubbing or previewing without a custom motion engine.
-	 */
-	readonly morph?: number;
-	/** Section label & divider morph strategy; defaults to `"reveal"`. */
-	readonly sectionChrome?: NoteSectionChrome;
 	/** Changes when a Cover's Subject is replaced in place so fold state resets cleanly. */
 	readonly scrollResetKey?: string;
 	readonly draw?: ContentDrawing;
+	/** Render the heading inline at the top of the scroller (used by Right Inspector Sheets). */
+	readonly inlineHeading?: boolean;
 }) {
 	const root = useRef<HTMLDivElement>(null);
-	const inheritedSurface = useNoteSurface();
 	const layout = formLayout(form);
-	const folded = useFolded(root, form === "cover", scrollResetKey);
-	const target = presentationMorphTarget(form);
-	const progress = morph !== undefined ? clampMorph(morph) : target;
-	const mode = progress >= 0.5 ? "sheet" : "card";
-	const chromeActive =
-		layout.face === "cover" || (morph !== undefined && progress >= 0.5);
-	const resolvedChrome = sectionChrome ?? inheritedSurface.sectionChrome;
-	const { face } = layout;
-	const heightRem = resolveHeadingHeightRem(
-		form,
-		face,
-		folded,
-		morph,
-		progress,
+	const surfaceForm: NoteSurfaceForm = layout.sheet ? "sheet" : "card";
+	const folded = useFolded(
+		root,
+		form === "cover" && !inlineHeading,
+		scrollResetKey,
 	);
-	const headingNode = resolveHeadingNode(heading, chromeActive);
-	const renderSurface = draw.surface ?? STILL.surface;
-	const morphState: PresentationMorphState = {
-		form,
-		mode,
-		sheet: layout.sheet,
-		target,
-		progress,
-		sectionChrome: resolvedChrome,
-	};
-	const fadeShown =
-		morph !== undefined
-			? progress < 0.99 && !layout.headingAtFoot
-			: layout.fades;
-	useCardOverflowFade(root, layout);
-	const isMorphing =
-		Boolean(draw.morphing) ||
-		(morph !== undefined && progress > 0 && progress < 1);
-	const foldTransition =
-		form === "cover" && morph === undefined && !isMorphing;
-	const flexibleHeading = face === "cover" && !folded && !isMorphing;
+	const { face } = layout;
+	const chromeActive = face === "cover";
+	const heightRem = headingRowRem(form, folded);
+	const foldTransition = form === "cover" && !inlineHeading;
+	const flexibleHeading = face === "cover" && !folded;
 	const controls = resolveChromeControls(chrome);
+
+	useCardOverflowFade(root, !layout.sheet && !layout.headingAtFoot);
+
 	const headingElement =
 		face !== null ? (
 			<PresentationHeading
@@ -299,85 +237,175 @@ export function PresentationContent({
 				clear={controls.clear}
 				dock={controls.dock}
 			>
-				{headingNode}
+				{heading}
 			</PresentationHeading>
 		) : null;
 
 	return (
 		<NoteSurfaceProvider
 			value={{
-				mode,
-				morph: progress,
-				sectionChrome: resolvedChrome,
+				form: surfaceForm,
 				managed: true,
 			}}
 		>
-			{renderSurface?.(
-				{
-					ref: root,
-					"data-note-surface": mode,
-					"data-morphing": isMorphing || undefined,
-					"data-density": mode === "card" ? "compact" : "comfortable",
-					"data-section-chrome": resolvedChrome,
-					className: `flex min-h-0 w-full flex-1 flex-col ${quiet ? "opacity-50" : ""}`,
-					children: (
-						<>
-							{draw.row(
-								{
-									"data-heading": "",
-									"data-folded":
-										face === "cover" ? folded : undefined,
-									className: `relative w-full shrink-0 ${flexibleHeading ? "flex flex-col" : "overflow-clip"} select-none ${grab ? "cursor-grab touch-none active:cursor-grabbing" : ""}`,
-									style: {
-										order: layout.headingAtFoot ? 2 : 0,
-									},
-									children: (
-										<>
-											{headingElement}
-											{face ? keys : null}
-										</>
-									),
-								},
-								{ face, heightRem, flexible: flexibleHeading },
-							)}
-							{/* the Blocks travel with the Heading: the row it vacates is the
-							    row they take */}
-							{draw.scroller({
-								"data-scroller": "",
-								"data-under-heading-bar": "",
-								className: `relative order-1 min-h-0 flex-1 overscroll-y-contain ${layout.scrolls ? "overflow-y-auto" : "overflow-clip"}`,
-								children: (
-									<>
-										<RestingControls
-											resting={layout.resting}
-											className="min-h-full"
-										>
-											{body}
-										</RestingControls>
-										{/* the Card's clip fades its content out only while scrollable content remains below; the Sheet lifts the fade declaratively via --note-morph */}
-										{draw.fade(
-											{
-												"aria-hidden": "true",
-												"data-card-clip-fade": "",
-												className:
-													"pointer-events-none sticky bottom-0 -mt-6 h-6 bg-linear-to-t/oklab from-[var(--note-bg,var(--paper))] to-transparent transition-opacity duration-150 data-[clip-overflow=false]:!opacity-0",
-												style: {
-													opacity:
-														layout.headingAtFoot
-															? 0
-															: CARD_CLIP_FADE_OPACITY_CSS,
-												},
-											},
-											fadeShown,
-										)}
-									</>
-								),
-							})}
-						</>
-					),
-				},
-				morphState,
-			)}
+			<div
+				ref={root}
+				data-note-surface={surfaceForm}
+				data-density={
+					surfaceForm === "card" ? "compact" : "comfortable"
+				}
+				className={`flex min-h-0 w-full flex-1 flex-col ${quiet ? "opacity-50" : ""}`}
+			>
+				{draw.row(
+					{
+						"data-heading": "",
+						"data-folded": face === "cover" ? folded : undefined,
+						className: `relative w-full shrink-0 ${flexibleHeading ? "flex flex-col" : "overflow-clip"} select-none ${grab ? "cursor-grab touch-none active:cursor-grabbing" : ""}`,
+						style: {
+							order: layout.headingAtFoot ? 2 : 0,
+						},
+						children: (
+							<>
+								{headingElement}
+								{face ? keys : null}
+							</>
+						),
+					},
+					{ face, heightRem, flexible: flexibleHeading },
+				)}
+				<div
+					data-scroller=""
+					data-under-heading-bar=""
+					className={`relative order-1 min-h-0 flex-1 overscroll-y-contain ${layout.scrolls ? "overflow-y-auto" : "overflow-clip"}`}
+				>
+					<RestingControls
+						resting={layout.resting}
+						className="min-h-full"
+					>
+						{inlineHeading && heading ? (
+							<div className="px-5 pt-4 pb-1">{heading}</div>
+						) : null}
+						{body}
+					</RestingControls>
+					{layout.fades ? (
+						<div
+							aria-hidden="true"
+							data-card-clip-fade=""
+							className="pointer-events-none sticky bottom-0 -mt-6 h-6 bg-linear-to-t/oklab from-[var(--note-bg,var(--paper))] to-transparent transition-opacity duration-150 data-[clip-overflow=false]:!opacity-0"
+						/>
+					) : null}
+				</div>
+			</div>
 		</NoteSurfaceProvider>
 	);
+}
+
+/**
+ * Single-mount layout primitive for every Note, Guide, Lens, and Scroll view
+ * (web ADR 0006, 0017). Inside a `PresentationHostProvider` (Compass Ground,
+ * Cover, Card, or Right Inspector), delegates to `PresentationContent` so
+ * Heading and Body share one React mount and one scroller lifecycle. Outside
+ * a host (standalone tests or previews), renders `heading` then `children`.
+ */
+export function PresentationLayout({
+	heading,
+	children,
+}: {
+	readonly heading: ReactNode;
+	readonly children: ReactNode;
+}) {
+	const host = usePresentationHost();
+	if (!host) {
+		return (
+			<>
+				{heading}
+				{children}
+			</>
+		);
+	}
+	return (
+		<PresentationContent
+			form={host.form}
+			columnRem={host.columnRem}
+			heading={heading}
+			body={children}
+			chrome={host.chrome}
+			grab={host.grab}
+			keys={host.keys}
+			quiet={host.quiet}
+			scrollResetKey={host.scrollResetKey}
+			draw={host.draw}
+			inlineHeading={host.inlineHeading}
+		/>
+	);
+}
+
+type PresentationErrorBoundaryProps = {
+	readonly fallbackTitle: string;
+	readonly resetKey?: string;
+	readonly children: ReactNode;
+};
+
+type PresentationErrorBoundaryState = {
+	readonly failed: boolean;
+	readonly failedKey: string | undefined;
+};
+
+class PresentationErrorBoundaryInner extends Component<
+	PresentationErrorBoundaryProps,
+	PresentationErrorBoundaryState,
+	unknown
+> {
+	override state: PresentationErrorBoundaryState = {
+		failed: false,
+		failedKey: undefined,
+	};
+
+	static getDerivedStateFromError(): Partial<PresentationErrorBoundaryState> {
+		return { failed: true };
+	}
+
+	static getDerivedStateFromProps(
+		props: PresentationErrorBoundaryProps,
+		state: PresentationErrorBoundaryState,
+	): PresentationErrorBoundaryState | null {
+		if (state.failed && state.failedKey === undefined) {
+			return { failed: true, failedKey: props.resetKey };
+		}
+		if (state.failed && props.resetKey !== state.failedKey) {
+			return { failed: false, failedKey: undefined };
+		}
+		return null;
+	}
+
+	override render(): ReactNode {
+		if (this.state.failed) {
+			return (
+				<PresentationLayout
+					heading={
+						<PlainTitle>{this.props.fallbackTitle}</PlainTitle>
+					}
+				>
+					<div
+						role="alert"
+						className="px-6 py-8 text-sm text-ink-muted"
+					>
+						Unable to display this note.
+					</div>
+				</PresentationLayout>
+			);
+		}
+		return this.props.children;
+	}
+}
+
+/**
+ * Safety net wrapping a single-mounted Subject view inside `PresentationHostProvider`:
+ * if the view throws during render, the Cover's Heading bar and `←` / `×` chrome
+ * still render cleanly so the user is never stranded.
+ */
+export function PresentationErrorBoundary(
+	props: PresentationErrorBoundaryProps,
+) {
+	return <PresentationErrorBoundaryInner {...props} />;
 }

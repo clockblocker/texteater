@@ -4,11 +4,17 @@ import type { ElementType } from "react";
 
 import { cn } from "../utils";
 import { IconSwap } from "./icon-swap";
-import { NoteMorphReveal } from "./note-surface";
+import { NoteSurfaceOnly } from "./note-surface";
+
+type NoteListProps<T extends ElementType> = {
+	readonly as?: T;
+	readonly gap?: "tight" | "default" | "loose";
+	readonly layout?: "stack" | "wrap";
+} & Omit<React.ComponentPropsWithRef<T>, "as" | "gap" | "layout">;
 
 /**
  * A vertical stack or wrapping row of items inside a Note block whose rhythm
- * tightens in Card form and opens smoothly toward Sheet via `--note-morph`.
+ * follows the enclosing discrete `NoteSurface` (`"card"` or `"sheet"`).
  */
 export function NoteList<T extends ElementType = "ul">({
 	as,
@@ -16,11 +22,7 @@ export function NoteList<T extends ElementType = "ul">({
 	layout = "stack",
 	className,
 	...props
-}: {
-	readonly as?: T;
-	readonly gap?: "tight" | "default" | "loose";
-	readonly layout?: "stack" | "wrap";
-} & Omit<React.ComponentPropsWithRef<T>, "as" | "gap" | "layout">) {
+}: NoteListProps<T>) {
 	const Element: ElementType = as ?? "ul";
 	return (
 		<Element
@@ -38,8 +40,7 @@ export function NoteList<T extends ElementType = "ul">({
 
 /**
  * Quiet pagination trigger closing an expandable Note list. Uses one consistent
- * surface-integrated style instead of forking an outlined button in Card;
- * collapses cleanly in Card when `sheetOnly` is enabled.
+ * surface-integrated style and omits itself in Card when `sheetOnly` is enabled.
  */
 export function NoteLoadMore({
 	label,
@@ -81,5 +82,5 @@ export function NoteLoadMore({
 		</button>
 	);
 	if (!sheetOnly) return button;
-	return <NoteMorphReveal visibility="sheet">{button}</NoteMorphReveal>;
+	return <NoteSurfaceOnly surface="sheet">{button}</NoteSurfaceOnly>;
 }

@@ -26,7 +26,7 @@ import {
 	writeStoredTheme,
 } from "./bootstrap";
 
-export type ThemeProviderProps = {
+type ThemeProviderProps = {
 	children: React.ReactNode;
 	defaultTheme?: Theme;
 	defaultLightPreset?: LightThemePreset;
@@ -34,7 +34,7 @@ export type ThemeProviderProps = {
 	storageKey?: string;
 };
 
-export type ThemeProviderState = {
+type ThemeProviderState = {
 	/** Mode: `"light"`, `"dark"`, or `"system"`. */
 	theme: Theme;
 	setTheme: (theme: Theme) => void;

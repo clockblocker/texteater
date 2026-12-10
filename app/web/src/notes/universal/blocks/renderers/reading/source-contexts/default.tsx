@@ -1,9 +1,9 @@
 import {
 	NoteAside,
 	NoteList,
-	NoteMorphReveal,
 	NoteQuoteSkeleton,
 	NoteSection,
+	NoteSurfaceOnly,
 } from "lego";
 import type { ReactNode } from "react";
 
@@ -115,7 +115,7 @@ export function readingSourceContextsRenderer(
 		return (
 			<NoteSection label="Seen in" data-block-kind="source-contexts">
 				{encounterSummaryLine ? (
-					<NoteMorphReveal visibility="sheet">
+					<NoteSurfaceOnly surface="sheet">
 						<NoteAside
 							as="p"
 							data-encounter-summary=""
@@ -127,7 +127,7 @@ export function readingSourceContextsRenderer(
 						>
 							{encounterSummaryLine}
 						</NoteAside>
-					</NoteMorphReveal>
+					</NoteSurfaceOnly>
 				) : null}
 				{firstContext ? (
 					<NoteList gap="loose">
@@ -135,14 +135,14 @@ export function readingSourceContextsRenderer(
 					</NoteList>
 				) : null}
 				{restContexts.length > 0 ? (
-					<NoteMorphReveal visibility="sheet">
+					<NoteSurfaceOnly surface="sheet">
 						<NoteList
 							gap="loose"
 							className="pt-[var(--note-gap-loose,0.75rem)]"
 						>
 							{restContexts.map(renderSourceContextItem)}
 						</NoteList>
-					</NoteMorphReveal>
+					</NoteSurfaceOnly>
 				) : null}
 				{sourceContexts.hasMore ? (
 					<LoadMore

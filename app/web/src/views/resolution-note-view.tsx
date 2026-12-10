@@ -2,29 +2,32 @@ import { convexQuery } from "@convex-dev/react-query";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMutation as useConvexMutation } from "convex/react";
 import { Button, NoteFrame } from "lego";
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import {
+	NoteSkeletonFor,
 	ResolvingReadingHeading,
+	renderNoteParts,
 	resolvingAttestationCaption,
 	resolvingAttestationNoteParts,
 	resolvingUnitTitle,
 } from "@/notes";
+import { NoteHeadingSkeleton, PlainTitle } from "@/presentation/heading";
+import {
+	PresentationLayout,
+	usePresentationHost,
+} from "@/presentation/presentation-content";
 import { prefetchCardNotes } from "@/views/card-note-prefetch";
-import { NotFoundView } from "@/views/not-found-view";
+import { NotFoundBody } from "@/views/not-found-view";
 import {
 	type ResolutionNote,
 	resolutionDeckCards,
 } from "@/views/resolution-deck";
 import {
 	ResolvingReadingNote,
+	resolvingReadingNoteData,
 	resolvingWords,
 } from "@/views/resolving-reading-note";
-import {
-	PlacedNoteSkeleton,
-	useNotePart,
-	useOwnsNoteEffects,
-} from "@/workspace/note-part";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type {
 	ResolutionStepTarget,
@@ -32,6 +35,7 @@ import type {
 	UnitRoute,
 } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
+import { DEFAULT_KNOWLEDGE_SETTINGS } from "../../shared/knowledge-preferences";
 import { SCROLL_TARGET_LANGUAGE } from "../../shared/supported-target-language";
 
 type Presentation = "Card" | "Sheet";
@@ -61,20 +65,13 @@ export function ResolutionStepNoteView({
 	const note: ResolutionNote | null = noteQuery.data ?? null;
 	useResolutionDeck(note);
 
-	if (!noteQuery.isPending && !note) {
-		return (
-			<NotFoundView
-				title="Resolution not found"
-				description="This Resolution Session does not exist or is no longer active."
-			/>
-		);
-	}
 	return (
 		<ResolutionStepNoteFrame
 			stepKind={target.stepKind}
 			requestId={target.requestId}
 			presentation={presentation}
 			note={note}
+			notFound={!noteQuery.isPending && !note}
 			unitRoute={unitRoute}
 			initialSeed={initialSeed}
 			onRetry={() =>
@@ -93,14 +90,11 @@ export function ResolutionStepNoteView({
  */
 export function useResolutionDeck(note: ResolutionNote | null) {
 	const { presentCards } = useWorkspaceInteraction();
-	const ownsEffects = useOwnsNoteEffects();
 	const queryClient = useQueryClient();
 	const visitorId = useAnonymousVisitorId();
 	useEffect(() => {
 		if (
-			!note ||
-			!ownsEffects ||
-			note.lifecycle.state !== "Terminal" ||
+			note?.lifecycle.state !== "Terminal" ||
 			note.lifecycle.outcome !== "Complete"
 		) {
 			return;
@@ -113,7 +107,7 @@ export function useResolutionDeck(note: ResolutionNote | null) {
 		return () => {
 			current = false;
 		};
-	}, [note, ownsEffects, presentCards, queryClient, visitorId]);
+	}, [note, presentCards, queryClient, visitorId]);
 }
 
 /** Whether the Session ended without an occurrence: Unresolved, or failed for good. */
@@ -124,71 +118,29 @@ export function failedSession(note: ResolutionNote): boolean {
 	);
 }
 
-/**
- * A step of a running Resolution, each the eventual Note itself, fed what
- * the Session knows so far. The Reading step also shows a Session that
- * ended without an occurrence.
- */
-export function ResolutionStepNoteFrame({
-	stepKind,
-	requestId,
-	presentation,
-	note,
-	unitRoute,
-	initialSeed,
-	onRetry,
-}: {
-	stepKind: ResolutionStepTarget["stepKind"];
-	requestId: string;
-	presentation: Presentation;
-	/** Null until the Session's first result arrives. */
-	note: ResolutionNote | null;
-	unitRoute?: UnitRoute;
-	initialSeed?: ResolvingReadingSeed;
-	onRetry?: () => Promise<unknown>;
-}) {
-	if (stepKind === "Attestation")
-		return (
-			<ResolvingAttestationNote note={note} presentation={presentation} />
-		);
-	if (note && failedSession(note))
-		return (
-			<ResolutionFailure
-				note={note}
-				presentation={presentation}
-				onRetry={onRetry}
-			/>
-		);
-	return (
-		<ResolvingReadingNote
-			resolving={{
-				requestId,
-				note,
-				...(unitRoute ? { unitRoute } : {}),
-				...(initialSeed ? { initialSeed } : {}),
-			}}
-			presentation={presentation}
-		/>
-	);
-}
-
-/** The Attestation step: the clicked words and their sentence, what they read as on the way. */
-function ResolvingAttestationNote({
+function resolveAttestationSlot({
 	note,
 	presentation,
+	hosted,
+	follow,
 }: {
-	note: ResolutionNote | null;
-	presentation: Presentation;
-}) {
-	const part = useNotePart();
-	const { follow } = useWorkspaceInteraction();
-	if (!note)
-		return (
-			<PlacedNoteSkeleton
-				kind="Attestation"
-				presentation={presentation}
-			/>
-		);
+	readonly note: ResolutionNote | null;
+	readonly presentation: Presentation;
+	readonly hosted: boolean;
+	readonly follow: ReturnType<typeof useWorkspaceInteraction>["follow"];
+}): { readonly heading: ReactNode; readonly body: ReactNode } {
+	if (!note) {
+		return {
+			heading: hosted ? <NoteHeadingSkeleton /> : null,
+			body: (
+				<NoteSkeletonFor
+					kind="Attestation"
+					presentation={presentation}
+					part={hosted ? "Body" : "Note"}
+				/>
+			),
+		};
+	}
 	const language =
 		note.unit && note.unit.route !== "Unresolved"
 			? note.unit.route.language
@@ -208,33 +160,162 @@ function ResolvingAttestationNote({
 				title: note.source.scrollTitle,
 			}),
 	});
-	if (part === "heading") return parts.heading;
-	return part === "body" ? parts.body : parts.note;
+	return {
+		heading: hosted ? parts.heading : null,
+		body: hosted ? parts.body : parts.note,
+	};
+}
+
+function resolveReadingStepSlot({
+	requestId,
+	presentation,
+	note,
+	hosted,
+	unitRoute,
+	initialSeed,
+	onRetry,
+}: {
+	readonly requestId: string;
+	readonly presentation: Presentation;
+	readonly note: ResolutionNote | null;
+	readonly hosted: boolean;
+	readonly unitRoute?: UnitRoute;
+	readonly initialSeed?: ResolvingReadingSeed;
+	readonly onRetry?: () => Promise<unknown>;
+}): { readonly heading: ReactNode; readonly body: ReactNode } {
+	if (note && failedSession(note)) {
+		return {
+			heading: hosted ? (
+				<ResolvingReadingHeading
+					words={resolvingWords(note)}
+					resolving={false}
+				/>
+			) : null,
+			body: (
+				<ResolutionFailureBody
+					note={note}
+					presentation={presentation}
+					hosted={hosted}
+					onRetry={onRetry}
+				/>
+			),
+		};
+	}
+	const noteData = resolvingReadingNoteData({
+		requestId,
+		note,
+		...(unitRoute ? { unitRoute } : {}),
+		...(initialSeed ? { initialSeed } : {}),
+	});
+	const heading = hosted
+		? renderNoteParts({
+				noteData,
+				capabilities: {
+					presentation,
+					knowledgeSettings: DEFAULT_KNOWLEDGE_SETTINGS,
+					sourceContexts: {
+						items: noteData.sourceContexts.page,
+						hasMore: false,
+						isLoading: false,
+						error: null,
+						loadMore: null,
+					},
+					personalAnnotation: {
+						isSaving: false,
+						error: null,
+						save: null,
+					},
+					follow: () => {},
+				},
+			}).heading
+		: null;
+	return {
+		heading,
+		body: (
+			<ResolvingReadingNote
+				noteData={noteData}
+				presentation={presentation}
+			/>
+		),
+	};
 }
 
 /**
- * A Session that ended without an occurrence, in its Reading Card: the
+ * A step of a running Resolution, each the eventual Note itself, fed what
+ * the Session knows so far. Renders one top-level `<PresentationLayout>` across
+ * every state so `[data-scroller]` stays mounted from Frame 0 through commit.
+ */
+export function ResolutionStepNoteFrame({
+	stepKind,
+	requestId,
+	presentation,
+	note,
+	notFound = false,
+	unitRoute,
+	initialSeed,
+	onRetry,
+}: {
+	stepKind: ResolutionStepTarget["stepKind"];
+	requestId: string;
+	presentation: Presentation;
+	/** Null until the Session's first result arrives. */
+	note: ResolutionNote | null;
+	notFound?: boolean;
+	unitRoute?: UnitRoute;
+	initialSeed?: ResolvingReadingSeed;
+	onRetry?: () => Promise<unknown>;
+}) {
+	const hosted = usePresentationHost() !== null;
+	const { follow } = useWorkspaceInteraction();
+
+	const slot = notFound
+		? {
+				heading: hosted ? (
+					<PlainTitle>Resolution not found</PlainTitle>
+				) : null,
+				body: (
+					<NotFoundBody
+						title="Resolution not found"
+						description="This Resolution Session does not exist or is no longer active."
+					/>
+				),
+			}
+		: stepKind === "Attestation"
+			? resolveAttestationSlot({ note, presentation, hosted, follow })
+			: resolveReadingStepSlot({
+					requestId,
+					presentation,
+					note,
+					hosted,
+					unitRoute,
+					initialSeed,
+					onRetry,
+				});
+
+	return (
+		<PresentationLayout heading={slot.heading}>
+			{slot.body}
+		</PresentationLayout>
+	);
+}
+
+/**
+ * Body of a Session that ended without an occurrence, in its Reading Card: the
  * clicked words, still, and why. A Session that failed for good can be
  * retried; an Unresolved unit cannot.
  */
-export function ResolutionFailure({
+export function ResolutionFailureBody({
 	note,
 	presentation,
+	hosted,
 	onRetry,
 }: {
-	note: ResolutionNote;
-	presentation: Presentation;
-	onRetry?: () => Promise<unknown>;
+	readonly note: ResolutionNote;
+	readonly presentation: Presentation;
+	readonly hosted: boolean;
+	readonly onRetry?: () => Promise<unknown>;
 }) {
-	const part = useNotePart();
 	const { lifecycle } = note;
-	const heading = (
-		<ResolvingReadingHeading
-			words={resolvingWords(note)}
-			resolving={false}
-		/>
-	);
-	if (part === "heading") return heading;
 	const failureState =
 		lifecycle.state === "Terminal" &&
 		lifecycle.outcome === "PermanentFailure"
@@ -242,15 +323,20 @@ export function ResolutionFailure({
 			: "unresolved";
 	return (
 		<NoteFrame
-			mode={presentation === "Card" ? "card" : "sheet"}
-			underHeading={part !== null}
-			frameAs={part === null ? "article" : "div"}
+			form={presentation === "Card" ? "card" : "sheet"}
+			underHeading={hosted}
+			frameAs={hosted ? "div" : "article"}
 			frameClassName="flex flex-col gap-3"
 			data-note-presentation={presentation}
 			data-reading-state={failureState}
 			data-request-id={note.target.requestId}
 		>
-			{part === null ? heading : null}
+			{hosted ? null : (
+				<ResolvingReadingHeading
+					words={resolvingWords(note)}
+					resolving={false}
+				/>
+			)}
 			{lifecycle.state === "Terminal" &&
 			lifecycle.outcome === "PermanentFailure" ? (
 				<div className="flex flex-col items-start gap-3">

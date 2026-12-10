@@ -1,9 +1,7 @@
 import { convexQuery } from "@convex-dev/react-query";
 import { useQuery } from "@tanstack/react-query";
-import { NoteTitle, NoteTitleRow } from "lego";
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
-import { PlainTitle } from "@/presentation/heading";
 import {
 	renderApplicationSubject,
 	subjectLabel,
@@ -11,7 +9,6 @@ import {
 import type { SubjectRenderer, SubjectView } from "@/workspace/compass/subject";
 import { api } from "../../convex/_generated/api";
 import type { GuideTarget, SectionTarget } from "../../shared/navigation";
-import { HeadingSkeleton, type NotePart, NotePartProvider } from "./note-part";
 import {
 	type GroundPlace,
 	type WorkspaceCardTarget,
@@ -26,12 +23,11 @@ import {
 } from "./workspace-subject";
 
 /**
- * How tf-demo's Subjects render in the Compass: a Section as its Codex, a
- * Scroll through the reader, a Note through the Notes renderers (tf-demo ADR 0006), each split into the
- * Heading Block the renderer places as a handle and the Body it clips or
- * scrolls. The views keep asking the workspace through
- * `WorkspaceInteraction`; here it is bound to the Sheet or Card they are
- * drawn in.
+ * How app/web's Subjects render in the Compass: a Section as its Codex, a
+ * Scroll through the reader, and every Note/Guide/Lens as one single-mounted
+ * view returning `<PresentationLayout>` (web ADR 0006, 0017). The views ask
+ * the workspace through `WorkspaceInteraction`; here it is bound to the Sheet
+ * or Card they are drawn in.
  */
 
 /** A Scroll reads on the Notes page's column, `--container-note`. */
@@ -59,19 +55,15 @@ export const applicationRenderer: SubjectRenderer<WorkspaceSubject> = {
 			: subject.kind === "Note" || subject.kind === "Guide"
 				? NOTE_COLUMN_REM
 				: SCROLL_COLUMN_REM,
-	render: (subject, view, part) => (
-		<PlacedSubject subject={subject} view={view} part={part} />
-	),
+	render: (subject, view) => <PlacedSubject subject={subject} view={view} />,
 };
 
 function PlacedSubject({
 	subject,
 	view,
-	part,
 }: {
 	subject: WorkspaceSubject;
 	view: SubjectView<WorkspaceSubject>;
-	part: NotePart;
 }) {
 	const interaction = useInteractionOf(view);
 	const place = usePlaceOf(view);
@@ -82,27 +74,7 @@ function PlacedSubject({
 			dealtSelection={view.lit}
 			place={place}
 		>
-			<NotePartProvider value={part}>
-				{part === "heading" ? (
-					subject.kind === "Scroll" ? (
-						<ScrollHeading target={subject.target} />
-					) : subject.kind === "Section" ? (
-						<SectionHeading target={subject.target} />
-					) : subject.kind === "Guide" ? (
-						<GuideHeading
-							key={subject.target.guideId}
-							target={subject.target}
-						/>
-					) : (
-						renderApplicationSubject(
-							subject,
-							card ? "Card" : "Sheet",
-						)
-					)
-				) : (
-					renderApplicationSubject(subject, card ? "Card" : "Sheet")
-				)}
-			</NotePartProvider>
+			{renderApplicationSubject(subject, card ? "Card" : "Sheet")}
 		</WorkspaceInteractionProvider>
 	);
 }
@@ -230,52 +202,6 @@ function useGuideTitle(target: GuideTarget): string | undefined {
 		),
 	);
 	return target.title ?? guideQuery.data?.title ?? undefined;
-}
-
-/** A Section's Heading: what the Library or its Codex calls it. */
-function SectionHeading({ target }: { target: SectionTarget }) {
-	const title = useSectionTitle(target);
-	if (title === undefined) return <HeadingSkeleton />;
-	return <PlainTitle>{title}</PlainTitle>;
-}
-
-/** A Scroll's Heading: what the Library calls it. */
-function ScrollHeading({ target }: { target: ScrollSubjectTarget }) {
-	const title = useScrollTitle(target);
-	if (title === undefined) return <HeadingSkeleton />;
-	return <PlainTitle>{title}</PlainTitle>;
-}
-
-/**
- * Lightweight Guide Heading slot: shares the `api.guides.get` query cache with
- * the Body without mounting duplicate mutations, effects, or local filter state,
- * and paints `target.title` on Frame 0 while the query hydrates.
- */
-function GuideHeading({ target }: { target: GuideTarget }) {
-	const visitorId = useAnonymousVisitorId();
-	const guideQuery = useQuery(
-		convexQuery(api.guides.get, {
-			guideId: target.guideId,
-			visitorId,
-		}),
-	);
-	const title = guideQuery.data?.title ?? target.title;
-	if (guideQuery.isPending && title === undefined) {
-		return (
-			<NoteTitleRow>
-				<HeadingSkeleton />
-			</NoteTitleRow>
-		);
-	}
-	return (
-		<header>
-			<NoteTitleRow>
-				<NoteTitle className="text-ink">
-					<span>{title ?? "Guide"}</span>
-				</NoteTitle>
-			</NoteTitleRow>
-		</header>
-	);
 }
 
 /**

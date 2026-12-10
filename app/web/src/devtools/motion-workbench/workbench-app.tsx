@@ -202,7 +202,7 @@ export function MotionWorkbenchApp() {
 
 			<aside
 				aria-label="Motion Workbench Controls"
-				className="sticky bottom-0 border-t border-hairline bg-paper-elevated/95 px-4 py-3 font-sans text-xs backdrop-blur-xs"
+				className="sticky bottom-0 border-t border-hairline bg-popover/95 px-4 py-3 font-sans text-xs backdrop-blur-xs"
 			>
 				<div className="mx-auto flex max-w-[56rem] flex-wrap items-center justify-between gap-3">
 					<div className="flex flex-wrap items-center gap-2">

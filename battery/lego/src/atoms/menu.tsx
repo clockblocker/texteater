@@ -12,6 +12,14 @@ function NavMenuTrigger({ ...props }: MenuPrimitive.Trigger.Props) {
 	return <MenuPrimitive.Trigger data-slot="nav-menu-trigger" {...props} />;
 }
 
+interface NavMenuContentProps extends MenuPrimitive.Popup.Props {
+	align?: MenuPrimitive.Positioner.Props["align"];
+	alignOffset?: MenuPrimitive.Positioner.Props["alignOffset"];
+	collisionPadding?: MenuPrimitive.Positioner.Props["collisionPadding"];
+	side?: MenuPrimitive.Positioner.Props["side"];
+	sideOffset?: MenuPrimitive.Positioner.Props["sideOffset"];
+}
+
 function NavMenuContent({
 	className,
 	side = "bottom",
@@ -21,11 +29,7 @@ function NavMenuContent({
 	collisionPadding = 8,
 	children,
 	...props
-}: MenuPrimitive.Popup.Props &
-	Pick<
-		MenuPrimitive.Positioner.Props,
-		"align" | "alignOffset" | "collisionPadding" | "side" | "sideOffset"
-	>) {
+}: NavMenuContentProps) {
 	return (
 		<MenuPrimitive.Portal>
 			<MenuPrimitive.Positioner

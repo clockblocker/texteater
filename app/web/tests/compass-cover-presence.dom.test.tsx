@@ -9,6 +9,7 @@ import {
 	workspaceReducer,
 } from "compass";
 import { StrictMode, useCallback, useRef, useState } from "react";
+import { PresentationLayout } from "../src/presentation/presentation-content";
 import { Compass } from "../src/workspace/compass/compass";
 import { useContentMotion } from "../src/workspace/compass/content-motion";
 import type { SubjectRenderer } from "../src/workspace/compass/subject";
@@ -23,9 +24,8 @@ type TestSubject = {
 const RENDERER: SubjectRenderer<TestSubject> = {
 	label: (subject) => subject.label,
 	columnRem: () => 40,
-	render: (subject, view, part) => {
-		if (part === "heading") return <h1>{subject.label}</h1>;
-		return (
+	render: (subject, view) => (
+		<PresentationLayout heading={<h1>{subject.label}</h1>}>
 			<div>
 				<button
 					type="button"
@@ -57,8 +57,8 @@ const RENDERER: SubjectRenderer<TestSubject> = {
 					Deal Deck
 				</button>
 			</div>
-		);
-	},
+		</PresentationLayout>
+	),
 };
 
 function TestCompassHost() {
@@ -121,11 +121,11 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 		};
 		const probe: {
 			scale: (() => number) | null;
-			surfaceStyle: Record<string, unknown> | null;
+			rowTag: string | null;
 			toggle: (() => void) | null;
 		} = {
 			scale: null,
-			surfaceStyle: null,
+			rowTag: null,
 			toggle: null,
 		};
 
@@ -145,24 +145,19 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 				form: asOpen ? "sheet" : "card",
 			});
 			probe.scale = () => slot.scale.get();
-			const surface = content.surface?.(
+			const row = content.row(
 				{
 					className: "",
-					"data-probe": "surface",
+					"data-probe": "row",
 					style: {},
 				},
 				{
-					form: asOpen ? "cover" : "card",
-					mode: asOpen ? "sheet" : "card",
-					sheet: asOpen,
-					target: asOpen ? 1 : 0,
-					progress: asOpen ? 1 : 0,
+					face: asOpen ? null : "card",
+					heightRem: asOpen ? 0 : 2.75,
 				},
 			);
-			probe.surfaceStyle =
-				(surface as { props?: { style?: Record<string, unknown> } })
-					?.props?.style ?? null;
-			return <div ref={ref}>{surface}</div>;
+			probe.rowTag = typeof row.type === "string" ? row.type : "motion";
+			return <div ref={ref}>{row}</div>;
 		}
 
 		function ReorderHost() {
@@ -188,18 +183,14 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 		);
 
 		expect(probe.scale?.()).toBe(1);
+		expect(probe.rowTag).toBe("div");
 
 		act(() => {
 			probe.toggle?.();
 		});
 
 		expect(probe.scale?.()).toBe(0.97);
-		await waitFor(() => {
-			const morphValue = probe.surfaceStyle?.["--note-morph"] as
-				| { get: () => number }
-				| undefined;
-			expect(morphValue?.get()).toBeCloseTo(0, 2);
-		});
+		expect(probe.rowTag).toBe("motion");
 	});
 
 	test("Card → Cover expand, collapse, Escape, and keyboard Close work cleanly with intact Deck handoff", async () => {
@@ -367,9 +358,8 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 			const renderer: SubjectRenderer<TestSubject> = {
 				...RENDERER,
 				expectedDeckCount: () => 4,
-				render: (subject, view, part) => {
-					if (part === "heading") return <h1>{subject.label}</h1>;
-					return (
+				render: (subject, view) => (
+					<PresentationLayout heading={<h1>{subject.label}</h1>}>
 						<button
 							type="button"
 							data-trigger-resolving=""
@@ -391,8 +381,8 @@ describe("Compass Rising Sheet Cover presence and tail reconciliation", () => {
 						>
 							Resolve
 						</button>
-					);
-				},
+					</PresentationLayout>
+				),
 			};
 
 			return (

@@ -13,7 +13,7 @@ export const THEME_PRESETS: readonly ThemePreset[] = [
 export const DEFAULT_LIGHT_PRESET: LightThemePreset = "crisp";
 export const DEFAULT_DARK_PRESET: DarkThemePreset = "slate";
 
-export type ThemeBootstrapOptions = {
+type ThemeBootstrapOptions = {
 	defaultTheme?: Theme;
 	defaultLightPreset?: LightThemePreset;
 	defaultDarkPreset?: DarkThemePreset;

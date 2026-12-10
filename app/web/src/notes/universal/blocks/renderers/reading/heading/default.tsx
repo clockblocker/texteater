@@ -2,7 +2,7 @@ import {
 	cn,
 	Ipa,
 	NoteBone,
-	NoteMorphReveal,
+	NoteSurfaceOnly,
 	NoteTitle,
 	NoteTitleLink,
 	NoteTitleRow,
@@ -201,16 +201,15 @@ export function ReadingHeading({
 					{headwordNode}
 				</NoteTitle>
 				{encounterWhisper ? (
-					<span
-						aria-hidden="true"
-						data-slot="reading-encounter-whisper"
-						className="ms-auto shrink-0 self-center text-[0.6875rem] leading-none font-normal tracking-normal text-ink-faint tabular-nums"
-						style={{
-							opacity: "clamp(0, 1 - var(--note-morph) * 2, 1)",
-						}}
-					>
-						{encounterWhisper}
-					</span>
+					<NoteSurfaceOnly surface="card">
+						<span
+							aria-hidden="true"
+							data-slot="reading-encounter-whisper"
+							className="ms-auto shrink-0 self-center text-[0.6875rem] leading-none font-normal tracking-normal text-ink-faint tabular-nums"
+						>
+							{encounterWhisper}
+						</span>
+					</NoteSurfaceOnly>
 				) : null}
 			</NoteTitleRow>
 		</header>
@@ -322,8 +321,7 @@ function useReadingYouglishState({
 /**
  * The Sheet sub-header directly beneath a Reading's headword: IPA, Listen
  * audio pill, inline YouGlish embed toggle, and grammatical metadata
- * (`Adjective · comparable`), smoothly tucked away in Card form via
- * `NoteMorphReveal`.
+ * (`Adjective · comparable`), rendered only in Sheet form via `NoteSurfaceOnly`.
  */
 export function ReadingSubHeader({
 	note,
@@ -372,7 +370,7 @@ export function ReadingSubHeader({
 	return (
 		<>
 			{hasPragmatics ? (
-				<NoteMorphReveal visibility="card">
+				<NoteSurfaceOnly surface="card">
 					<div
 						data-slot="reading-card-pragmatics"
 						className="flex flex-wrap items-center gap-x-2 gap-y-0.5"
@@ -383,9 +381,9 @@ export function ReadingSubHeader({
 							variety={note.knowledge.variety}
 						/>
 					</div>
-				</NoteMorphReveal>
+				</NoteSurfaceOnly>
 			) : null}
-			<NoteMorphReveal visibility="sheet">
+			<NoteSurfaceOnly surface="sheet">
 				<div
 					data-slot="reading-subheader"
 					className="flex flex-col gap-1.5"
@@ -452,7 +450,7 @@ export function ReadingSubHeader({
 						</p>
 					) : null}
 				</div>
-			</NoteMorphReveal>
+			</NoteSurfaceOnly>
 		</>
 	);
 }

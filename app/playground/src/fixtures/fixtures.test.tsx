@@ -90,7 +90,7 @@ describe("components", () => {
 		const html = renderToStaticMarkup(
 			<WordText text={germanText} selectedWordId={word("fängt").id} />,
 		);
-		const selected = html.match(/decoration-\[0\.11em\]/g) ?? [];
+		const selected = html.match(/decoration-\[0\.12em\]/g) ?? [];
 		expect(selected.length).toBe(2);
 		expect(html).toContain('data-sentence-id="de-p1-s1"');
 	});

@@ -12,15 +12,15 @@ import {
 	RuleCallout,
 } from "lego";
 import { ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { GuideExampleView, PersonalAnnotationEditor } from "@/notes";
-import { NotFoundView } from "@/views/not-found-view";
+import { HeadingSkeleton } from "@/presentation/heading";
 import {
-	HeadingSkeleton,
-	useNotePart,
-	useOwnsNoteEffects,
-} from "@/workspace/note-part";
+	PresentationLayout,
+	usePresentationHost,
+} from "@/presentation/presentation-content";
+import { NotFoundBody } from "@/views/not-found-view";
 import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
@@ -37,9 +37,21 @@ export type GuideDetailData = NonNullable<
 	FunctionReturnType<typeof api.guides.get>
 >;
 
+function guideTitleHeading(title: string) {
+	return (
+		<header>
+			<NoteTitleRow>
+				<NoteTitle className="text-ink">
+					<span>{title}</span>
+				</NoteTitle>
+			</NoteTitleRow>
+		</header>
+	);
+}
+
 /**
  * Full 80/20 Authored Guide & Grammar Category Hub Sheet (ADR 0058 + ADR 0060),
- * split cleanly into Heading + Body via `useNotePart()`.
+ * rendered through a single `<PresentationLayout>` mount.
  *
  * Strictly enforces the Proactive vs. Passive boundary: `recordSeen` and
  * `"Got it ✓"` mastery controls run ONLY for anchored guides (`hasAnchors`).
@@ -52,8 +64,7 @@ export function GuideSheetView({
 	readonly presentation?: "Card" | "Sheet";
 }) {
 	const visitorId = useAnonymousVisitorId();
-	const part = useNotePart();
-	const ownsEffects = useOwnsNoteEffects();
+	const hosted = usePresentationHost() !== null;
 	const { follow } = useWorkspaceInteraction();
 	const [facetState, setFacetState] = useState<{
 		readonly guideId: string;
@@ -79,27 +90,33 @@ export function GuideSheetView({
 
 	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- records one Same-Scroll-Burn-proof impression when an anchored Guide Sheet opens
 	useEffect(() => {
-		if (!ownsEffects || !guideQuery.data?.hasAnchors) {
+		if (!guideQuery.data?.hasAnchors) {
 			return;
 		}
 		const key = `${visitorId}:${guideQuery.data.guideId}`;
 		if (recordedRef.current === key) return;
 		recordedRef.current = key;
 		void recordSeen({ guideId: guideQuery.data.guideId, visitorId });
-	}, [guideQuery.data, ownsEffects, recordSeen, visitorId]);
+	}, [guideQuery.data, recordSeen, visitorId]);
+
+	const guide = guideQuery.data;
+	let heading: ReactNode = null;
+	let body: ReactNode;
 
 	if (guideQuery.isPending) {
-		if (part === "heading") {
-			return (
+		heading = hosted ? (
+			target.title ? (
+				guideTitleHeading(target.title)
+			) : (
 				<NoteTitleRow>
 					<HeadingSkeleton />
 				</NoteTitleRow>
-			);
-		}
-		return (
+			)
+		) : null;
+		body = (
 			<NoteFrame
-				mode={presentation === "Card" ? "card" : "sheet"}
-				underHeading={part === "body"}
+				form={presentation === "Card" ? "card" : "sheet"}
+				underHeading={hosted}
 			>
 				<NoteSection label="Guide" aria-busy="true">
 					<NoteLinesSkeleton
@@ -109,66 +126,65 @@ export function GuideSheetView({
 				</NoteSection>
 			</NoteFrame>
 		);
-	}
-
-	const guide = guideQuery.data;
-	if (!guide) {
-		if (part === "heading") {
-			return (
-				<NoteTitleRow>
-					<NoteTitle className="text-ink">
-						{target.title ?? "Guide"}
-					</NoteTitle>
-				</NoteTitleRow>
-			);
-		}
-		return (
-			<NotFoundView
+	} else if (!guide) {
+		heading = hosted ? guideTitleHeading(target.title ?? "Guide") : null;
+		body = (
+			<NotFoundBody
 				title="Guide not found"
 				description="This grammar or usage guide does not exist in the current catalog."
 			/>
 		);
+	} else {
+		heading = hosted ? guideTitleHeading(guide.title) : null;
+		body = (
+			<GuideSheetContent
+				guide={guide}
+				presentation={presentation}
+				activeFacetFilter={facetFilter}
+				onFacetFilterChange={setFacetFilter}
+				onFollowGuide={(guideId, title) =>
+					follow({
+						kind: "Guide",
+						guideId,
+						...(title ? { title } : {}),
+					})
+				}
+				onReplaceGuide={(guideId, title) =>
+					follow(
+						{
+							kind: "Guide",
+							guideId,
+							...(title ? { title } : {}),
+						},
+						undefined,
+						{ replace: true },
+					)
+				}
+				onFollowTarget={follow}
+				onSaveAnnotation={async (text) => {
+					await updateConceptAnnotation({
+						visitorId,
+						guideId: guide.guideId,
+						text,
+					});
+				}}
+				onDismiss={() =>
+					void dismissGuide({
+						guideId: guide.guideId,
+						visitorId,
+					})
+				}
+				onReopen={() =>
+					void reopenGuide({
+						guideId: guide.guideId,
+						visitorId,
+					})
+				}
+			/>
+		);
 	}
 
-	return (
-		<GuideSheetContent
-			guide={guide}
-			part={part}
-			presentation={presentation}
-			activeFacetFilter={facetFilter}
-			onFacetFilterChange={setFacetFilter}
-			onFollowGuide={(guideId, title) =>
-				follow({ kind: "Guide", guideId, ...(title ? { title } : {}) })
-			}
-			onReplaceGuide={(guideId, title) =>
-				follow(
-					{ kind: "Guide", guideId, ...(title ? { title } : {}) },
-					undefined,
-					{ replace: true },
-				)
-			}
-			onFollowTarget={follow}
-			onSaveAnnotation={async (text) => {
-				await updateConceptAnnotation({
-					visitorId,
-					guideId: guide.guideId,
-					text,
-				});
-			}}
-			onDismiss={() =>
-				void dismissGuide({
-					guideId: guide.guideId,
-					visitorId,
-				})
-			}
-			onReopen={() =>
-				void reopenGuide({
-					guideId: guide.guideId,
-					visitorId,
-				})
-			}
-		/>
-	);
+	return <PresentationLayout heading={heading}>{body}</PresentationLayout>;
 }
 
 function GuideBeatsSection({
@@ -303,7 +319,6 @@ function GuideMasteryFooter({
 /** Pure presentational view of a loaded Guide Sheet, exported for DOM tests. */
 export function GuideSheetContent({
 	guide,
-	part = null,
 	presentation = "Sheet",
 	activeFacetFilter,
 	onFacetFilterChange,
@@ -315,7 +330,6 @@ export function GuideSheetContent({
 	onReopen,
 }: {
 	readonly guide: GuideDetailData;
-	readonly part?: "heading" | "body" | null;
 	readonly presentation?: "Card" | "Sheet";
 	readonly activeFacetFilter?: string;
 	readonly onFacetFilterChange?: (facetKey: string | undefined) => void;
@@ -326,31 +340,20 @@ export function GuideSheetContent({
 	readonly onDismiss?: () => void;
 	readonly onReopen?: () => void;
 }) {
+	const hosted = usePresentationHost() !== null;
 	const isCategory = guide.taxonomy?.role === "category";
 	const replaceGuide = onReplaceGuide ?? onFollowGuide;
 
-	const heading = (
-		<header>
-			<NoteTitleRow>
-				<NoteTitle className="text-ink">
-					<span>{guide.title}</span>
-				</NoteTitle>
-			</NoteTitleRow>
-		</header>
-	);
-
-	if (part === "heading") return heading;
-
 	return (
 		<NoteFrame
-			mode={presentation === "Card" ? "card" : "sheet"}
-			underHeading={part === "body"}
-			frameAs={part === null ? "article" : "div"}
+			form={presentation === "Card" ? "card" : "sheet"}
+			underHeading={hosted}
+			frameAs={hosted ? "div" : "article"}
 			data-slot="guide-sheet"
 			data-guide-role={guide.taxonomy?.role ?? "guide"}
-			frameLabel={part === null ? `${guide.title} Guide` : undefined}
+			frameLabel={hosted ? undefined : `${guide.title} Guide`}
 		>
-			{part === null ? heading : null}
+			{hosted ? null : guideTitleHeading(guide.title)}
 
 			<GuideSubHeader
 				guide={guide}

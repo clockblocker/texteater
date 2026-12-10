@@ -2,8 +2,8 @@ import {
 	IconSwap,
 	LinkButton,
 	NoteList,
-	NoteMorphReveal,
 	NoteSection,
+	NoteSurfaceOnly,
 } from "lego";
 import {
 	BookOpenIcon,
@@ -467,7 +467,7 @@ function ShadowRelations({
 			) : null}
 
 			{cleanup.resolve && pendingCleanupRows.length > 0 ? (
-				<NoteMorphReveal visibility="sheet">
+				<NoteSurfaceOnly surface="sheet">
 					<details className="mt-3 border-t border-hairline pt-2 text-xs text-ink-muted">
 						<summary className="cursor-pointer select-none font-medium text-ink-soft hover-fine:hover:text-ink">
 							Maintenance ({pendingCleanupRows.length})
@@ -510,7 +510,7 @@ function ShadowRelations({
 							))}
 						</ul>
 					</details>
-				</NoteMorphReveal>
+				</NoteSurfaceOnly>
 			) : null}
 
 			{cleanup.outcome ? (

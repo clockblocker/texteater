@@ -1,6 +1,7 @@
 import "./support/dom";
 import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
+import { PresentationHostProvider } from "../src/presentation/presentation-content";
 import {
 	type GuideDetailData,
 	GuideSheetContent,
@@ -279,34 +280,32 @@ describe("Guide Sheet DOM rendering (#1418 + ADR 0060)", () => {
 			seenCount: 0,
 		};
 
-		// Heading part stays strictly single-title (never stuffs nativeTerm or level Badge inside Cover bar)
-		const headingView = render(
+		// Standalone heading stays strictly single-title (never stuffs nativeTerm or level Badge inside <header>)
+		const standaloneView = render(
 			<GuideSheetContent
 				guide={daWoGuide}
-				part="heading"
 				onFollowGuide={(id) => followed.push(id)}
 			/>,
 		);
+		const header = standaloneView.container.querySelector("header");
+		expect(header?.textContent).toBe(
+			"da- & wo- Compounds (damit, darauf, worüber)",
+		);
 		expect(
-			headingView.getByText(
-				"da- & wo- Compounds (damit, darauf, worüber)",
-			),
-		).toBeTruthy();
-		expect(
-			headingView.container.querySelector(
-				'[data-slot="guide-native-term"]',
-			),
+			header?.querySelector('[data-slot="guide-native-term"]'),
 		).toBeNull();
 		cleanup();
 
-		// Body renders a single non-duplicated eyebrow and Prev/Next footer instead of a 6-pill wall
+		// Hosted Cover body omits duplicate header and renders a single eyebrow + Prev/Next footer instead of a 6-pill wall
 		const bodyView = render(
-			<GuideSheetContent
-				guide={daWoGuide}
-				part="body"
-				onFollowGuide={(id) => followed.push(id)}
-			/>,
+			<PresentationHostProvider value={{ form: "cover", columnRem: 50 }}>
+				<GuideSheetContent
+					guide={daWoGuide}
+					onFollowGuide={(id) => followed.push(id)}
+				/>
+			</PresentationHostProvider>,
 		);
+		expect(bodyView.container.querySelector("header")).toBeNull();
 		expect(
 			bodyView.getAllByText("Pronominaladverbien (da-/wo-)"),
 		).toHaveLength(1);
@@ -333,18 +332,19 @@ describe("Guide Sheet DOM rendering (#1418 + ADR 0060)", () => {
 
 		// First sibling renders "All <localized parent title>" footer (never mixed "All Pronomen & Satzbau")
 		const firstSiblingView = render(
-			<GuideSheetContent
-				guide={{
-					...daWoGuide,
-					guideId: "de/personal-pronouns",
-					siblings: daWoGuide.siblings.map((sibling, idx) => ({
-						...sibling,
-						isCurrent: idx === 0,
-					})),
-				}}
-				part="body"
-				onFollowGuide={(id) => followed.push(id)}
-			/>,
+			<PresentationHostProvider value={{ form: "cover", columnRem: 50 }}>
+				<GuideSheetContent
+					guide={{
+						...daWoGuide,
+						guideId: "de/personal-pronouns",
+						siblings: daWoGuide.siblings.map((sibling, idx) => ({
+							...sibling,
+							isCurrent: idx === 0,
+						})),
+					}}
+					onFollowGuide={(id) => followed.push(id)}
+				/>
+			</PresentationHostProvider>,
 		);
 		const firstFooter = firstSiblingView.container.querySelector(
 			'[data-slot="guide-sibling-footer"]',
@@ -397,11 +397,12 @@ describe("Guide Sheet DOM rendering (#1418 + ADR 0060)", () => {
 			],
 		};
 		const paradigmView = render(
-			<GuideSheetContent
-				guide={accGuide}
-				part="body"
-				onFollowGuide={(id) => followed.push(id)}
-			/>,
+			<PresentationHostProvider value={{ form: "cover", columnRem: 50 }}>
+				<GuideSheetContent
+					guide={accGuide}
+					onFollowGuide={(id) => followed.push(id)}
+				/>
+			</PresentationHostProvider>,
 		);
 		const siblingBar = paradigmView.container.querySelector(
 			'[data-slot="guide-sibling-bar"]',
@@ -484,12 +485,13 @@ describe("Guide Sheet DOM rendering (#1418 + ADR 0060)", () => {
 		};
 
 		const barView = render(
-			<GuideSheetContent
-				guide={accGuide}
-				part="body"
-				onFollowGuide={(id) => followed.push(id)}
-				onReplaceGuide={(id) => replaced.push(id)}
-			/>,
+			<PresentationHostProvider value={{ form: "cover", columnRem: 50 }}>
+				<GuideSheetContent
+					guide={accGuide}
+					onFollowGuide={(id) => followed.push(id)}
+					onReplaceGuide={(id) => replaced.push(id)}
+				/>
+			</PresentationHostProvider>,
 		);
 		fireEvent.click(barView.getByRole("button", { name: "Dat" }));
 		expect(replaced).toEqual(["de/case-dat"]);
@@ -507,16 +509,17 @@ describe("Guide Sheet DOM rendering (#1418 + ADR 0060)", () => {
 			isCurrent: index === 0,
 		}));
 		const footerView = render(
-			<GuideSheetContent
-				guide={{
-					...accGuide,
-					guideId: "de/topic-0",
-					siblings: wideSiblings,
-				}}
-				part="body"
-				onFollowGuide={(id) => followed.push(id)}
-				onReplaceGuide={(id) => replaced.push(id)}
-			/>,
+			<PresentationHostProvider value={{ form: "cover", columnRem: 50 }}>
+				<GuideSheetContent
+					guide={{
+						...accGuide,
+						guideId: "de/topic-0",
+						siblings: wideSiblings,
+					}}
+					onFollowGuide={(id) => followed.push(id)}
+					onReplaceGuide={(id) => replaced.push(id)}
+				/>
+			</PresentationHostProvider>,
 		);
 		fireEvent.click(footerView.getByRole("button", { name: "Topic 1" }));
 		expect(replaced).toEqual(["de/case-dat", "de/topic-1"]);

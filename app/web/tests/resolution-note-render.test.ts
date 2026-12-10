@@ -5,13 +5,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 import type { Id } from "../convex/_generated/dataModel";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../shared/knowledge-preferences";
 import { renderNote } from "../src/notes";
+import { PresentationHostProvider } from "../src/presentation/presentation-content";
 import {
 	resolutionDeckCards,
 	segmentSelectionDeckCards,
 } from "../src/views/resolution-deck";
 import { ResolutionStepNoteFrame } from "../src/views/resolution-note-view";
 import { resolvingReadingNoteData } from "../src/views/resolving-reading-note";
-import { type NotePart, NotePartProvider } from "../src/workspace/note-part";
 import { WorkspaceInteractionProvider } from "../src/workspace/workspace-controller";
 
 const route = {
@@ -105,20 +105,23 @@ function renderResolving(
 	);
 }
 
-/** A step's Frame, as the Compass draws the part given. */
+/**
+ * Renders a step's Frame inside a single-mount Card host and slices out its
+ * `[data-heading]` row or `[data-scroller]` body (or returns standalone HTML).
+ */
 function renderStep(
 	props: Omit<
 		Parameters<typeof ResolutionStepNoteFrame>[0],
 		"requestId" | "presentation"
 	>,
-	part: NotePart | null = null,
+	part: "heading" | "body" | null = null,
 ) {
 	const frame = createElement(ResolutionStepNoteFrame, {
 		...props,
 		requestId: "request-1",
 		presentation: "Card",
 	});
-	return renderToStaticMarkup(
+	const html = renderToStaticMarkup(
 		createElement(
 			QueryClientProvider,
 			{ client: new QueryClient() },
@@ -128,13 +131,19 @@ function renderStep(
 					part === null
 						? frame
 						: createElement(
-								NotePartProvider,
-								{ value: part },
+								PresentationHostProvider,
+								{ value: { form: "card", columnRem: 50 } },
 								frame,
 							),
 			}),
 		),
 	);
+	if (part === null) return html;
+	const scrollerIdx = html.indexOf('<div data-scroller=""');
+	if (scrollerIdx < 0) return html;
+	return part === "heading"
+		? html.slice(0, scrollerIdx)
+		: html.slice(scrollerIdx);
 }
 
 test("a running Resolution keeps a single front Reading step under the key it keeps (Decision A2)", () => {

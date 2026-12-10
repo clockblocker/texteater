@@ -31,7 +31,7 @@ export type NoteTitleTone = NonNullable<
  *
  * Reads `--note-title-size`, `--note-title-weight`, `--note-title-leading`,
  * and `--note-title-tracking` directly from its enclosing `NoteSurface` or
- * Presentation heading bar (`[data-title-bar]`), so morph rules in
+ * Presentation heading bar (`[data-title-bar]`), so surface rules in
  * `@layer components` and utility classes never collide.
  */
 export function NoteTitle({

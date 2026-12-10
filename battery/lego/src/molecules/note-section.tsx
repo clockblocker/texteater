@@ -7,14 +7,10 @@ import { useNoteSurface } from "./note-surface";
 /**
  * A titled block of a Note.
  *
- * Spacing between sections shrinks cleanly in Card form and expands smoothly
- * toward Sheet via `--note-morph`. How section labels and dividers appear
- * across the morph is controlled declaratively by the enclosing surface's
- * `sectionChrome` (`"reveal"`, `"hairline"`, or `"compact-label"`).
- *
- * Pass `visibility="sheet"` for secondary sections that fold out of the way in
- * Card form and smoothly unfold during the Card -> Sheet morph without
- * unmounting or forking DOM trees.
+ * Spacing between sections follows the enclosing discrete `NoteSurface`
+ * (`"card"` or `"sheet"`). Pass `visibility="sheet"` for secondary sections
+ * that render only in Sheet form (returning `null` on Card so hidden subtrees
+ * and hooks never mount on Deck Cards).
  *
  * Generates a heading id and wires `aria-labelledby` automatically when a
  * visible label is present and no explicit `aria-label` / `aria-labelledby`
@@ -40,23 +36,12 @@ export function NoteSection({
 	"aria-labelledby": ariaLabelledBy,
 	...props
 }: NoteSectionProps) {
-	const { mode } = useNoteSurface();
+	const { form } = useNoteSurface();
 	const headingId = useId();
+	if (visibility === "sheet" && form === "card") return null;
 	const headless = label === "" || label === null || label === undefined;
-	const hiddenInCard = visibility === "sheet" && mode === "card";
 	const resolvedLabelledBy =
 		ariaLabelledBy ?? (!headless && !ariaLabel ? headingId : undefined);
-	const content = (
-		<>
-			<div data-slot="note-section-divider" aria-hidden="true" />
-			{headless ? null : (
-				<NoteSectionLabel id={headingId} htmlFor={labelFor}>
-					{label}
-				</NoteSectionLabel>
-			)}
-			{children}
-		</>
-	);
 	return (
 		<section
 			data-slot="note-section"
@@ -65,24 +50,28 @@ export function NoteSection({
 			data-headless={headless || undefined}
 			aria-label={ariaLabel}
 			aria-labelledby={resolvedLabelledBy}
-			aria-hidden={hiddenInCard || undefined}
-			inert={hiddenInCard || undefined}
 			className={cn("min-w-0", className)}
 			{...props}
 		>
-			{visibility === "sheet" ? (
-				<div data-slot="note-section-inner">{content}</div>
-			) : (
-				content
+			<div data-slot="note-section-divider" aria-hidden="true" />
+			{headless ? null : (
+				<NoteSectionLabel id={headingId} htmlFor={labelFor}>
+					{label}
+				</NoteSectionLabel>
 			)}
+			{children}
 		</section>
 	);
 }
 
-/* Font size is owned in `@layer components` on `[data-slot="note-section-label"]`
-   so `compact-label` morph sizing is never overridden by `@layer utilities`. */
+/* Font size is owned in `@layer components` on `[data-slot="note-section-label"]`. */
 const noteSectionLabelClassName =
 	"block leading-4 font-medium tracking-[0.07em] text-ink-muted uppercase";
+
+interface NoteSectionLabelProps
+	extends React.HTMLAttributes<HTMLHeadingElement> {
+	readonly htmlFor?: string;
+}
 
 /**
  * A section's micro-label. Always renders `<h2>` so landmark and heading
@@ -94,7 +83,7 @@ function NoteSectionLabel({
 	className,
 	htmlFor,
 	...props
-}: React.HTMLAttributes<HTMLHeadingElement> & { readonly htmlFor?: string }) {
+}: NoteSectionLabelProps) {
 	return (
 		<h2
 			data-slot="note-section-label"

@@ -1,7 +1,7 @@
 import type * as Dumling from "dumling/types";
 import { extractGovernmentFacets } from "dumrel";
 import type * as Dumrel from "dumrel/types";
-import { GrammarChip, NoteMorphReveal } from "lego";
+import { GrammarChip, NoteSurfaceOnly } from "lego";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { isSupportedTargetLanguage } from "../../../../shared/supported-target-language";
 
@@ -31,7 +31,7 @@ export function ValencyGovernmentPivots({
 	if (facets.length === 0) return null;
 
 	return (
-		<NoteMorphReveal visibility="sheet">
+		<NoteSurfaceOnly surface="sheet">
 			<div
 				data-slot="valency-government-pivots"
 				className="mt-2 flex flex-wrap items-center gap-2"
@@ -53,6 +53,6 @@ export function ValencyGovernmentPivots({
 					/>
 				))}
 			</div>
-		</NoteMorphReveal>
+		</NoteSurfaceOnly>
 	);
 }

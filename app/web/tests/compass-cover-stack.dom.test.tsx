@@ -11,6 +11,7 @@ import {
 } from "compass";
 import { motionValue } from "motion/react";
 import { StrictMode, useCallback, useRef, useState } from "react";
+import { PresentationLayout } from "../src/presentation/presentation-content";
 import { Compass } from "../src/workspace/compass/compass";
 import type { SubjectRenderer } from "../src/workspace/compass/subject";
 import type { CompassWorkspace } from "../src/workspace/compass/use-compass-workspace";
@@ -39,40 +40,41 @@ function createHost({
 	const renderer: SubjectRenderer<TestSubject> = {
 		label: (subject) => subject.label,
 		columnRem: () => 40,
-		render: (subject, view, part) => {
-			if (part === "heading") return <h1>{subject.label}</h1>;
+		render: (subject, view) => {
 			onRender?.(subject.id);
 			return (
-				<div data-body-for={subject.id}>
-					<button
-						type="button"
-						data-push-next={subject.id}
-						onClick={() =>
-							view.follow({
-								id: `${subject.id}-next`,
-								label: `${subject.label} Next`,
-							})
-						}
-					>
-						Push Next
-					</button>
-					<button
-						type="button"
-						data-replace-peer={subject.id}
-						onClick={() =>
-							view.follow(
-								{
-									id: `${subject.id}-peer`,
-									label: `${subject.label} Peer`,
-									kind: "guide",
-								},
-								{ replace: true },
-							)
-						}
-					>
-						Switch Peer
-					</button>
-				</div>
+				<PresentationLayout heading={<h1>{subject.label}</h1>}>
+					<div data-body-for={subject.id}>
+						<button
+							type="button"
+							data-push-next={subject.id}
+							onClick={() =>
+								view.follow({
+									id: `${subject.id}-next`,
+									label: `${subject.label} Next`,
+								})
+							}
+						>
+							Push Next
+						</button>
+						<button
+							type="button"
+							data-replace-peer={subject.id}
+							onClick={() =>
+								view.follow(
+									{
+										id: `${subject.id}-peer`,
+										label: `${subject.label} Peer`,
+										kind: "guide",
+									},
+									{ replace: true },
+								)
+							}
+						>
+							Switch Peer
+						</button>
+					</div>
+				</PresentationLayout>
 			);
 		},
 	};

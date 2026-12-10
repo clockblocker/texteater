@@ -4,7 +4,7 @@ import { cn } from "../utils";
 
 /**
  * A quiet closing metadata colophon separated by screen-reader-silent `·`
- * marks (`note-morph.css`). Zero pill boxes or borders — only interactive
+ * marks (`note-surface.css`). Zero pill boxes or borders — only interactive
  * controls wear `--control-rest` surfaces.
  */
 export function NoteTags({

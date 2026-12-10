@@ -1,4 +1,4 @@
-import { NoteMorphReveal } from "lego";
+import { NoteSurfaceOnly } from "lego";
 import { formatLemmaMetadata } from "../../../../caption/metadata";
 import type { RoutePresentationCapabilities } from "../../../../note/capabilities";
 import type { NoteDataFor } from "../../../../note/data";
@@ -6,8 +6,8 @@ import { ConceptChipRow } from "../../common/concept-chips";
 
 /**
  * Lemma Note sub-header directly beneath the Heading (ADR 0060):
- * pairs quiet grammatical metadata (folded in Card, revealed in Sheet via
- * `NoteMorphReveal`) with compact clickable Grammar Concept chips. Participle
+ * pairs quiet grammatical metadata (Sheet-only via `NoteSurfaceOnly`) with
+ * compact clickable Grammar Concept chips. Participle
  * concepts stay woven directly inside the Participial adjectives section when
  * that section is present.
  */
@@ -29,7 +29,7 @@ export function LemmaSubHeader({
 	return (
 		<div data-slot="lemma-subheader" className="flex flex-col gap-1.5">
 			{metadata.length > 0 ? (
-				<NoteMorphReveal visibility="sheet">
+				<NoteSurfaceOnly surface="sheet">
 					<div
 						data-slot="lemma-metadata"
 						className="flex flex-wrap items-center gap-y-1 text-xs leading-[1.4] text-ink-muted"
@@ -38,7 +38,7 @@ export function LemmaSubHeader({
 							<span key={item}>{item}</span>
 						))}
 					</div>
-				</NoteMorphReveal>
+				</NoteSurfaceOnly>
 			) : null}
 			{concepts.length > 0 ? (
 				<ConceptChipRow
