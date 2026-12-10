@@ -1,32 +1,14 @@
 import { convexQuery } from "@convex-dev/react-query";
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useAtomSet } from "@effect/atom-react";
 import { useQuery } from "@tanstack/react-query";
 import { useMutation } from "convex/react";
-import { Button } from "lego";
-import { BookOpenIcon } from "lucide-react";
-import {
-	type ComponentProps,
-	type ReactNode,
-	type Ref,
-	type RefObject,
-	useCallback,
-	useEffect,
-	useMemo,
-	useRef,
-	useState,
-} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { usePendingAction } from "@/hooks/use-pending-action";
 import { useSegmentSelection } from "@/hooks/use-segment-selection";
-import {
-	DEFAULT_READER_TYPOGRAPHY,
-	readerColumnStyle,
-	readerProseClass,
-	readerTypographyAtom,
-} from "@/lib/reader-typography-atoms";
 import { visitorErrorMessage } from "@/lib/visitor-error";
-import { FolioRequest, folioOpenings } from "@/views/folio-request";
+import { FolioRequest, FolioRescueChip } from "@/views/folio-request";
 import { NotFoundView } from "@/views/not-found-view";
 import { PronounExplainer } from "@/views/pronoun-explainer";
 import {
@@ -38,18 +20,13 @@ import {
 	useScrollPages,
 	useStartPosition,
 } from "@/views/scroll-pages";
-import { centerInScroller } from "@/views/scroll-prose-list";
+import { ScrollPresentation, SentenceList } from "@/views/scroll-presentation";
 import { ScrollEnd, useScrollReading } from "@/views/scroll-reading";
-import { READER_BODY_CLASS, ScrollViewSkeleton } from "@/views/scroll-skeleton";
+import { ScrollViewSkeleton } from "@/views/scroll-skeleton";
 import { SelectionTranslation } from "@/views/selection-translation";
-import {
-	type SentenceView,
-	TimedTranscriptList,
-} from "@/views/timed-transcript-list";
-import {
-	type OccurrenceFocus,
-	useOccurrenceFocus,
-} from "@/views/use-occurrence-focus";
+import type { SentenceView } from "@/views/timed-transcript-list";
+import { useFolioActivation } from "@/views/use-folio-activation";
+import { useOccurrenceFocus } from "@/views/use-occurrence-focus";
 import {
 	type YoutubePlaybackHandle,
 	YoutubePlayerDock,
@@ -62,24 +39,9 @@ import {
 } from "@/workspace/workspace-controller";
 import type { ScrollSubjectTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
-import {
-	isScrollLanguage,
-	type ScrollLanguage,
-} from "../../shared/supported-target-language";
 import type { YoutubeBookPartLink } from "../../shared/youtube";
 
-/**
- * The reading column: matches the Ground column and adapts to the Learner's
- * chosen typography settings (`readerTypographyAtom`).
- */
-const DEFAULT_READER_PROSE_CLASS = readerProseClass(DEFAULT_READER_TYPOGRAPHY);
-
-const MEDIA_READER_LAYOUT_CLASS = [
-	"mx-auto w-full pb-[max(5rem,calc(100svh-12rem))]",
-	"@min-[58rem]:grid @min-[58rem]:max-w-[78rem] @min-[58rem]:justify-center",
-	"@min-[58rem]:grid-cols-[minmax(0,42.5rem)_minmax(18rem,22rem)] @min-[58rem]:gap-8 @min-[58rem]:px-6 @min-[58rem]:pt-10",
-	"@min-[80rem]:grid-cols-[minmax(0,42.5rem)_24rem] @min-[80rem]:gap-12 @min-[80rem]:px-10 @min-[80rem]:pt-12",
-].join(" ");
+export { ScrollPresentation, SentenceList };
 
 const MISSING_SOURCE_CONTEXT_NOTICE =
 	"This Source Context is no longer available. The Text is still open, and no new resolution was started.";
@@ -176,9 +138,10 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 		originalUrl: scrollDetail?.originalUrl,
 		sentences,
 	});
-	const openings = useMemo(
-		() => folioOpenings(positioned ?? [], scrollDetail?.folios),
-		[positioned, scrollDetail?.folios],
+	const folioActivation = useFolioActivation(
+		positioned,
+		scrollDetail?.folios,
+		reader,
 	);
 	const loadError = scrollQuery.error ?? pages?.error ?? null;
 	const error =
@@ -372,9 +335,38 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 						) : null
 					}
 					leadIn={(sentence) => {
-						const folio = openings.get(sentence.sentenceId);
-						return folio ? <FolioRequest folio={folio} /> : null;
+						const folio = folioActivation.openings.get(
+							sentence.sentenceId,
+						);
+						return folio ? (
+							<FolioRequest
+								folio={folio}
+								nudged={
+									folioActivation.nudgedFolioId ===
+									folio.folioId
+								}
+								onActivate={folioActivation.onActivateFolio}
+								onAwakened={folioActivation.onFolioAwakened}
+							/>
+						) : null;
 					}}
+					isSentenceAwakened={(sentence) =>
+						folioActivation.isSentenceAwakened(sentence.sentenceId)
+					}
+					onUnprocessedSentenceTap={(sentence) =>
+						folioActivation.onUnprocessedSentenceTap(
+							sentence.sentenceId,
+						)
+					}
+					floatingFooter={
+						folioActivation.rescueFolio ? (
+							<FolioRescueChip
+								folio={folioActivation.rescueFolio}
+								onActivate={folioActivation.onActivateFolio}
+								onDismiss={folioActivation.dismissRescue}
+							/>
+						) : null
+					}
 					end={
 						pages?.hasNext ? null : (
 							<ScrollEnd
@@ -386,240 +378,5 @@ export function ScrollView({ target }: { target: ScrollSubjectTarget }) {
 				/>
 			</SelectionTranslation>
 		</PronounExplainer>
-	);
-}
-
-export function ScrollPresentation({
-	language,
-	sentences,
-	sceneBreaks,
-	selectedSegmentKey,
-	pendingSegmentKey = null,
-	onSegmentClick,
-	focus = null,
-	notice = null,
-	error = null,
-	showSegmentAction = false,
-	isSegmenting = false,
-	onSegmentText,
-	readerRef,
-	sentenceElementsRef,
-	activePlaybackSentenceId = null,
-	isPlaybackPlaying = false,
-	onSeekSentence,
-	onSentenceLiftOpenChange,
-	companionMedia = null,
-	leadIn,
-	end = null,
-}: {
-	readonly language?: ScrollLanguage;
-	readonly sentences: readonly SentenceView[];
-	/** The paragraphs a Scene Break stands before. */
-	readonly sceneBreaks?: readonly number[];
-	readonly selectedSegmentKey: string | null;
-	readonly pendingSegmentKey?: string | null;
-	readonly onSegmentClick: (
-		sentence: SentenceView,
-		clickedSegmentIndex: number,
-		anchorElement: HTMLElement,
-	) => Promise<void>;
-	readonly focus?: OccurrenceFocus | null;
-	readonly notice?: string | null;
-	readonly error?: string | null;
-	readonly showSegmentAction?: boolean;
-	readonly isSegmenting?: boolean;
-	readonly onSegmentText?: () => void;
-	readonly readerRef?: Ref<HTMLDivElement>;
-	readonly sentenceElementsRef?: RefObject<Map<string, HTMLParagraphElement>>;
-	readonly activePlaybackSentenceId?: string | null;
-	readonly isPlaybackPlaying?: boolean;
-	readonly onSeekSentence?: (startMs: number) => void;
-	readonly onSentenceLiftOpenChange?: (open: boolean) => void;
-	/** Synced media companion (sticky side column on wide panes, stacked top dock on narrow). */
-	readonly companionMedia?: ReactNode;
-	/** What opens the paragraph a Sentence starts, such as a book passage's control. */
-	readonly leadIn?: (sentence: SentenceView) => ReactNode;
-	/** What follows the last Sentence, such as the way on to the next Scroll. */
-	readonly end?: ReactNode;
-}) {
-	const typography = useAtomValue(readerTypographyAtom);
-	const proseClassName = readerProseClass(typography);
-	const columnStyle = readerColumnStyle(typography.measure);
-	const proseBody = (
-		<>
-			<SentenceList
-				language={language}
-				proseClassName={proseClassName}
-				sentences={sentences}
-				sceneBreaks={sceneBreaks}
-				selectedSegmentKey={selectedSegmentKey}
-				pendingSegmentKey={pendingSegmentKey}
-				onSegmentClick={onSegmentClick}
-				focus={focus}
-				sentenceElementsRef={sentenceElementsRef}
-				activePlaybackSentenceId={activePlaybackSentenceId}
-				isPlaybackPlaying={isPlaybackPlaying}
-				onSeekSentence={onSeekSentence}
-				onSentenceLiftOpenChange={onSentenceLiftOpenChange}
-				leadIn={leadIn}
-			/>
-			{showSegmentAction ? (
-				<div className="mt-8">
-					<Button
-						type="button"
-						disabled={isSegmenting}
-						onClick={onSegmentText}
-					>
-						<BookOpenIcon data-icon="inline-start" />
-						{isSegmenting ? "Splitting…" : "Split into segments"}
-					</Button>
-				</div>
-			) : null}
-
-			{notice ? (
-				<ReaderStatus aria-live="polite">{notice}</ReaderStatus>
-			) : null}
-			{error ? (
-				<ReaderStatus role="alert" className="text-destructive">
-					{error}
-				</ReaderStatus>
-			) : null}
-			{end}
-		</>
-	);
-
-	return (
-		<div
-			ref={readerRef}
-			data-slot="text-reader"
-			className="@container w-full min-h-full flex-auto bg-paper text-ink [overflow-anchor:none]"
-		>
-			{companionMedia ? (
-				<div className={MEDIA_READER_LAYOUT_CLASS}>
-					{companionMedia}
-					<div
-						data-scroll-prose=""
-						className="mx-auto w-full px-2.5 pt-3 @min-[30rem]:max-w-[46.5rem] @min-[30rem]:px-6 @min-[30rem]:pt-5 @min-[58rem]:order-1 @min-[58rem]:mx-0 @min-[58rem]:max-w-none @min-[58rem]:px-0 @min-[58rem]:pt-0"
-					>
-						{proseBody}
-					</div>
-				</div>
-			) : (
-				<div className={READER_BODY_CLASS} style={columnStyle}>
-					{proseBody}
-				</div>
-			)}
-		</div>
-	);
-}
-
-function ReaderStatus({ className = "", ...props }: ComponentProps<"p">) {
-	return (
-		<p
-			className={`mt-8 text-xs leading-snug text-ink-muted ${className}`}
-			{...props}
-		/>
-	);
-}
-
-export function SentenceList({
-	language,
-	proseClassName = DEFAULT_READER_PROSE_CLASS,
-	sentences,
-	sceneBreaks = [],
-	selectedSegmentKey,
-	pendingSegmentKey = null,
-	onSegmentClick,
-	focus = null,
-	sentenceElementsRef,
-	activePlaybackSentenceId = null,
-	isPlaybackPlaying = false,
-	onSeekSentence,
-	onSentenceLiftOpenChange,
-	leadIn,
-}: {
-	language?: ScrollLanguage;
-	proseClassName?: string;
-	sentences: readonly SentenceView[];
-	/** The paragraphs a Scene Break stands before. */
-	sceneBreaks?: readonly number[];
-	/** What opens the paragraph a Sentence starts, after any Scene Break. */
-	leadIn?: (sentence: SentenceView) => ReactNode;
-	selectedSegmentKey: string | null;
-	pendingSegmentKey?: string | null;
-	onSegmentClick: (
-		sentence: SentenceView,
-		clickedSegmentIndex: number,
-		anchorElement: HTMLElement,
-	) => Promise<void>;
-	/** The occurrence Go to source lands on: its Sentence is scrolled to once, its members lit. */
-	focus?: OccurrenceFocus | null;
-	sentenceElementsRef?: RefObject<Map<string, HTMLParagraphElement>>;
-	activePlaybackSentenceId?: string | null;
-	isPlaybackPlaying?: boolean;
-	onSeekSentence?: (startMs: number) => void;
-	onSentenceLiftOpenChange?: (open: boolean) => void;
-}) {
-	const localSentenceElements = useRef(
-		new Map<string, HTMLParagraphElement>(),
-	);
-	const sentenceElements = sentenceElementsRef ?? localSentenceElements;
-	const focusSentenceId = focus?.sentenceId ?? null;
-	const landed = useRef<string | null>(null);
-	const breaks = new Set(sceneBreaks);
-
-	/* a book's page with the Sentence may come in after the focus */
-	const sentenceCount = sentences.length;
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- scrolls once to the target occurrence Sentence after its page mounts
-	useEffect(() => {
-		if (
-			!focusSentenceId ||
-			landed.current === focusSentenceId ||
-			sentenceCount === 0
-		)
-			return;
-		const frame = window.requestAnimationFrame(() => {
-			const sentence = sentenceElements.current.get(focusSentenceId);
-			if (!sentence) return;
-			landed.current = focusSentenceId;
-			centerInScroller(sentence);
-		});
-		return () => window.cancelAnimationFrame(frame);
-	}, [focusSentenceId, sentenceCount]);
-
-	const scrollLanguage =
-		language ??
-		sentences.find(
-			(sentence) =>
-				!sentence.plain &&
-				sentence.language &&
-				sentence.language !== "other",
-		)?.language ??
-		sentences.find(
-			(sentence) => sentence.language && sentence.language !== "other",
-		)?.language;
-	const scrollTargetLanguage = isScrollLanguage(scrollLanguage)
-		? scrollLanguage
-		: undefined;
-
-	return (
-		<TimedTranscriptList
-			sentences={sentences}
-			breaks={breaks}
-			proseClassName={proseClassName}
-			scrollLanguage={scrollLanguage}
-			scrollTargetLanguage={scrollTargetLanguage}
-			selectedSegmentKey={selectedSegmentKey}
-			pendingSegmentKey={pendingSegmentKey}
-			focus={focus}
-			focusSentenceId={focusSentenceId}
-			activePlaybackSentenceId={activePlaybackSentenceId}
-			isPlaybackPlaying={isPlaybackPlaying}
-			sentenceElements={sentenceElements}
-			onSegmentClick={onSegmentClick}
-			onSeekSentence={onSeekSentence}
-			onSentenceLiftOpenChange={onSentenceLiftOpenChange}
-			leadIn={leadIn}
-		/>
 	);
 }

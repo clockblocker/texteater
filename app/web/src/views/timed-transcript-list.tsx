@@ -177,6 +177,8 @@ export function TimedTranscriptList({
 	onSeekSentence,
 	onSentenceLiftOpenChange,
 	leadIn,
+	isSentenceAwakened,
+	onUnprocessedSentenceTap,
 }: {
 	readonly sentences: readonly SentenceView[];
 	readonly breaks: ReadonlySet<number>;
@@ -198,6 +200,8 @@ export function TimedTranscriptList({
 	readonly onSeekSentence?: (startMs: number) => void;
 	readonly onSentenceLiftOpenChange?: (open: boolean) => void;
 	readonly leadIn?: (sentence: SentenceView) => ReactNode;
+	readonly isSentenceAwakened?: (sentence: SentenceView) => boolean;
+	readonly onUnprocessedSentenceTap?: (sentence: SentenceView) => void;
 }) {
 	const isTimed = Boolean(onSeekSentence);
 	const tts = useTtsPlayer();
@@ -432,6 +436,20 @@ export function TimedTranscriptList({
 											}
 											proseOffsetClass={proseOffsetClass}
 											sentenceLeadIn={leadIn?.(sentence)}
+											folioAwakened={
+												isSentenceAwakened?.(
+													sentence,
+												) ?? false
+											}
+											onUnprocessedClick={
+												onUnprocessedSentenceTap &&
+												sentence.segments.length === 0
+													? () =>
+															onUnprocessedSentenceTap(
+																sentence,
+															)
+													: undefined
+											}
 											sentenceElements={sentenceElements}
 											onSegmentClick={handleSegmentClick}
 											onSeekSentence={onSeekSentence}

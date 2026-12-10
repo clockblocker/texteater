@@ -312,6 +312,135 @@
 	text-underline-offset: 0.22em;
 }
 
+/* Folio activation divider: calm travelling ink sheen while processing,
+   single-sweep ink settle on completion, whisper prose awakening, and
+   @starting-style entrances for inline error & mid-folio rescue chip. */
+@keyframes tf-folio-sheen {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(300%);
+	}
+}
+
+@keyframes tf-folio-sheen-rtl {
+	from {
+		transform: translateX(100%);
+	}
+	to {
+		transform: translateX(-300%);
+	}
+}
+
+@keyframes tf-folio-fill {
+	0% {
+		transform: scaleX(0);
+		opacity: 0.9;
+	}
+	55% {
+		transform: scaleX(1);
+		opacity: 0.9;
+	}
+	100% {
+		transform: scaleX(1);
+		opacity: 0;
+	}
+}
+
+@keyframes tf-folio-fill-reduced {
+	0% {
+		opacity: 0.75;
+	}
+	100% {
+		opacity: 0;
+	}
+}
+
+@keyframes tf-folio-awaken {
+	from {
+		opacity: 0.72;
+	}
+	to {
+		opacity: 1;
+	}
+}
+
+@keyframes tf-folio-nudge {
+	0% {
+		transform: scale(1);
+	}
+	40% {
+		transform: scale(1.03);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+[data-slot="folio-rail-sheen"] {
+	background: linear-gradient(
+		90deg,
+		transparent,
+		color-mix(in oklch, var(--primary) 52%, transparent),
+		transparent
+	);
+	animation: tf-folio-sheen 2.1s var(--ease-in-out) infinite;
+}
+
+:is([dir="rtl"], :dir(rtl)) [data-slot="folio-rail-sheen"] {
+	animation-name: tf-folio-sheen-rtl;
+}
+
+[data-slot="folio-rail-fill"] {
+	background: color-mix(in oklch, var(--accent-emerald) 48%, transparent);
+	transform-origin: left center;
+	animation: tf-folio-fill 680ms var(--ease-out) both;
+}
+
+:is([dir="rtl"], :dir(rtl)) [data-slot="folio-rail-fill"] {
+	transform-origin: right center;
+}
+
+[data-folio-awakened="true"] {
+	animation: tf-folio-awaken 260ms var(--ease-out) both;
+}
+
+[data-slot="folio-pill"][data-nudged="true"] {
+	animation: tf-folio-nudge 280ms var(--ease-out) both;
+	box-shadow: 0 0 0 2px color-mix(in oklch, var(--primary) 28%, transparent);
+}
+
+[data-slot="folio-error"] {
+	opacity: 1;
+	translate: 0 0;
+	transition:
+		opacity 180ms var(--ease-out),
+		translate 180ms var(--ease-out);
+}
+
+@starting-style {
+	[data-slot="folio-error"] {
+		opacity: 0;
+		translate: 0 -2px;
+	}
+}
+
+[data-slot="folio-rescue-chip"] {
+	opacity: 1;
+	translate: 0 0;
+	transition:
+		opacity 180ms var(--ease-out),
+		translate 180ms var(--ease-out);
+}
+
+@starting-style {
+	[data-slot="folio-rescue-chip"] {
+		opacity: 0;
+		translate: 0 6px;
+	}
+}
+
 /* Scoped reduced-motion policy: unless the reader explicitly chose
    "Always play animations" (`data-motion-preference="ignore"`), drop smooth
    scrolling, infinite loops, and spatial translate/scale motion while keeping
@@ -373,5 +502,40 @@
 		) {
 		scale: none;
 		translate: none;
+	}
+
+	:root:not([data-motion-preference="ignore"])
+		[data-slot="folio-rail-sheen"] {
+		animation: none;
+		transform: none;
+		width: 100%;
+		opacity: 0.35;
+	}
+
+	:root:not([data-motion-preference="ignore"]) [data-slot="folio-rail-fill"] {
+		animation: tf-folio-fill-reduced 600ms var(--ease-out) both;
+		transform: none;
+	}
+
+	:root:not([data-motion-preference="ignore"])
+		:is(
+			[data-folio-awakened="true"],
+			[data-slot="folio-pill"][data-nudged="true"]
+		) {
+		animation: none;
+		transform: none;
+	}
+
+	:root:not([data-motion-preference="ignore"])
+		:is(
+			[data-slot="folio-request"][data-state="retired"]
+				[data-slot="folio-controls"],
+			[data-slot="folio-error"],
+			[data-slot="folio-rescue-chip"]
+		) {
+		translate: none;
+		transform: none;
+		transition-property: opacity;
+		transition-duration: 120ms;
 	}
 }

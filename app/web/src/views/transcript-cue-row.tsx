@@ -53,6 +53,8 @@ export function TimedTranscriptCueRow({
 	focusMemberIndices,
 	proseOffsetClass,
 	sentenceLeadIn,
+	folioAwakened = false,
+	onUnprocessedClick,
 	sentenceElements,
 	onSegmentClick,
 	onSeekSentence,
@@ -75,6 +77,8 @@ export function TimedTranscriptCueRow({
 	readonly focusMemberIndices: readonly number[] | undefined;
 	readonly proseOffsetClass: string;
 	readonly sentenceLeadIn: ReactNode;
+	readonly folioAwakened?: boolean;
+	readonly onUnprocessedClick?: () => void;
 	readonly sentenceElements: RefObject<Map<string, HTMLParagraphElement>>;
 	readonly onSegmentClick: (
 		sentence: CueSentence,
@@ -114,7 +118,9 @@ export function TimedTranscriptCueRow({
 	return (
 		<>
 			{sentenceLeadIn ? (
-				<div className={proseOffsetClass}>{sentenceLeadIn}</div>
+				<div className={`${proseOffsetClass} pe-3`}>
+					{sentenceLeadIn}
+				</div>
 			) : null}
 			<div
 				data-slot="transcript-cue"
@@ -128,7 +134,21 @@ export function TimedTranscriptCueRow({
 				onPointerMove={lift.onRowPointerMove}
 				onPointerUp={lift.onRowPointerUp}
 				onPointerCancel={lift.onRowPointerCancel}
-				onClickCapture={lift.onRowClickCapture}
+				onClickCapture={(event) => {
+					lift.onRowClickCapture(event);
+					if (
+						onUnprocessedClick &&
+						!event.defaultPrevented &&
+						event.target instanceof Element &&
+						event.target.closest(
+							'[data-slot="transcript-cue-prose"]',
+						) &&
+						!event.target.closest("button, a") &&
+						!window.getSelection?.()?.toString().trim()
+					) {
+						onUnprocessedClick();
+					}
+				}}
 				className={`group/cue relative grid grid-cols-[var(--ts-col)_minmax(0,1fr)] gap-x-[var(--ts-gap)] ${
 					isLifted ? "z-10" : ""
 				}`}
@@ -152,6 +172,7 @@ export function TimedTranscriptCueRow({
 				)}
 				<div
 					data-slot="transcript-cue-prose"
+					data-folio-awakened={folioAwakened || undefined}
 					className={`relative min-w-0 rounded-lg px-3 py-[0.25rem] transition-[background-color,box-shadow,translate,scale,opacity] ${proseMotionClass}${proseSurfaceClass ? ` ${proseSurfaceClass}` : ""}`}
 				>
 					<ReaderSentence
