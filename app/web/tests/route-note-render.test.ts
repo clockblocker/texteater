@@ -285,7 +285,7 @@ test("Surface capability objects remain accepted at the public seam", () => {
 	expect(sheet).not.toContain('role="alert"');
 });
 
-test("Surface Note glow-up renders clickable Grammar Chips, Anchor Strip, and Visitor SourceContexts (ADR 0060)", () => {
+test("Surface Note Direction B renders clean 2-beat sub-header, drops 'Also met', collapses single-analysis Routes, and uses headless 'Seen in' quote", () => {
 	const enriched = {
 		kind: "Surface",
 		target: {
@@ -316,13 +316,13 @@ test("Surface Note glow-up renders clickable Grammar Chips, Anchor Strip, and Vi
 					{
 						guideId: "de/case-dat",
 						title: "Dative",
-						shortLabel: "Dativ",
+						shortLabel: "Dative",
 						reason: "surface:case:Dat",
 					},
 					{
 						guideId: "de/adj-declension",
 						title: "Adjective endings",
-						shortLabel: "Adj endings",
+						shortLabel: "Adjective endings",
 						reason: "surface:adj-declension",
 					},
 				],
@@ -332,13 +332,6 @@ test("Surface Note glow-up renders clickable Grammar Chips, Anchor Strip, and Vi
 			baseForm: "unterschiedlich",
 			currentForm: "unterschiedlichen",
 			stemDiff: { stem: "unterschiedlich", ending: "en" },
-			siblingSurfaces: [
-				{
-					surfaceKey:
-						"de:Lexeme:ADJ:unterschiedlich:unterschiedliche",
-					normalizedSurface: "unterschiedliche",
-				},
-			],
 		},
 		sourceContexts: [
 			{
@@ -378,14 +371,60 @@ test("Surface Note glow-up renders clickable Grammar Chips, Anchor Strip, and Vi
 			},
 		}),
 	);
+	// Beat 1: clickable Lemma link · inflection description · bare mono ending (Geist Sans, no serif anchor box, no "Also met")
+	expect(markup).toContain('data-slot="surface-identity"');
+	expect(markup).toContain(">unterschiedlich</bdi></button>");
+	expect(markup).toContain(">dative plural</span>");
+	expect(markup).toContain('data-slot="surface-ending"');
+	expect(markup).toContain(">-en</span>");
+	expect(markup).not.toContain('data-slot="surface-anchor-strip"');
+	expect(markup).not.toContain("Also met");
+	expect(markup).not.toContain('data-slot="note-tags"');
+
+	// Beat 2: Whisper-Chrome concept chips
 	expect(markup).toContain('data-slot="surface-concept-chips"');
 	expect(markup).not.toContain('data-slot="surface-analysis-concepts"');
-	expect(markup).toContain("Dativ");
-	expect(markup).toContain("Adj endings");
-	expect(markup).toContain('data-slot="surface-anchor-strip"');
-	expect(markup).toContain("unterschiedliche");
+	expect(markup).toContain(">Dative</span>");
+	expect(markup).toContain(">Adjective endings</span>");
+
+	// Single-analysis Sheet collapses duplicate Routes section and renders headless "Seen in" quote
+	expect(markup).not.toContain(">Form of</h2>");
+	expect(markup).not.toContain(">Analyses</h2>");
 	expect(markup).toContain('data-slot="surface-source-contexts"');
-	expect(markup).toContain("Your encounters");
+	expect(markup).toContain('aria-label="Seen in"');
+	expect(markup).toContain('data-headless="true"');
+	expect(markup).not.toContain("Your encounters");
+
+	// Multi-analysis Surface Sheet keeps "Form of" and explicit "Seen in" headings
+	const multi = {
+		...enriched,
+		analyses: [
+			...enriched.analyses,
+			{
+				analysisKey: "surface-other",
+				surfaceId: "surface-other",
+				lemmaId: "lemma-other",
+				presented: presentedSurface(
+					"unterschiedlichen",
+					"unterschiedlichen",
+					"VERB",
+				),
+				lemmaTarget: { kind: "Lemma", lemmaId: "lemma-other" },
+			},
+		],
+	} as unknown as NoteDataFor<"Surface">;
+	const multiMarkup = renderToStaticMarkup(
+		renderNote({
+			noteData: multi,
+			capabilities: {
+				presentation: "Sheet",
+				activeAnalysisKey: "surface-adj" as Id<"surfaces">,
+				follow: () => {},
+			},
+		}),
+	);
+	expect(multiMarkup).toContain(">Form of</h2>");
+	expect(multiMarkup).toContain(">Seen in</h2>");
 });
 
 test("Attestation Notes weave concepts into AttestationSubHeader and Fusion block without duplicating or showing raw UD soup", () => {
@@ -482,6 +521,11 @@ test("Attestation Notes weave concepts into AttestationSubHeader and Fusion bloc
 	).toBeLessThanOrEqual(2);
 	// Raw UD inflection soup ("Dat · Masc · Sing") is suppressed when concepts are rendered
 	expect(markup).not.toContain("Dat · Masc · Sing");
+	// Renamed "Dictionary entry" route section with RouteMark outside LinkButton
+	expect(markup).toContain(">Dictionary entry</h2>");
+	expect(markup).not.toMatch(
+		/<button[^>]*data-slot="link-button"[^>]*>[^<]*<span[^>]*data-slot="mark"/,
+	);
 });
 
 test("Lemma Notes render LemmaSubHeader with quiet metadata and clickable concept chips, weaving participle concepts into Participial adjectives", () => {

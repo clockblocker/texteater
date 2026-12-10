@@ -101,7 +101,7 @@ function ReadingValencyBlock({
 				<button
 					type="button"
 					aria-expanded={open}
-					className="mt-1 cursor-pointer rounded-sm px-1 text-[length:var(--note-aside-size,0.875rem)] tabular-nums text-ink-muted hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+					className="mt-1 cursor-pointer rounded-sm px-1 text-[length:var(--note-aside-size,0.875rem)] tabular-nums text-ink-muted hover-fine:hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
 					onClick={() => setOpen(!open)}
 				>
 					{open ? "Show less" : `Show ${folded} more`}
@@ -110,11 +110,12 @@ function ReadingValencyBlock({
 			{valencyChips.length > 0 ? (
 				<div
 					data-slot="valency-concept-chips"
-					className="mt-2 flex flex-wrap items-center gap-1.5"
+					className="mt-2 flex flex-wrap items-center gap-2"
 				>
 					{valencyChips.map((chip) => (
 						<GrammarChip
 							key={chip.guideId}
+							kind="link"
 							label={chip.label}
 							title={chip.title}
 							onClick={() =>
@@ -129,7 +130,11 @@ function ReadingValencyBlock({
 				</div>
 			) : null}
 			{noteData.reflexiveDrillDown ? (
-				<p className="mt-1.5" data-slot="reflexive-drill-down">
+				<p
+					className="mt-1.5 flex items-baseline"
+					data-slot="reflexive-drill-down"
+				>
+					<RouteMark hop="leadsTo" />
 					<LinkButton
 						onClick={() => {
 							if (noteData.reflexiveDrillDown) {
@@ -139,7 +144,6 @@ function ReadingValencyBlock({
 							}
 						}}
 					>
-						<RouteMark hop="leadsTo" />
 						<span
 							aria-hidden="true"
 							className="me-[0.35em] text-ink"
@@ -169,7 +173,7 @@ const GERMAN_VALENCY_CASE_CHIPS: Readonly<
 		}
 	>
 > = {
-	Acc: { guideId: "de/case-acc", label: "Akk", title: "Accusative case" },
+	Acc: { guideId: "de/case-acc", label: "Acc", title: "Accusative case" },
 	Dat: { guideId: "de/case-dat", label: "Dat", title: "Dative case" },
 	Gen: { guideId: "de/case-gen", label: "Gen", title: "Genitive case" },
 };
@@ -201,14 +205,14 @@ function collectGermanValencyChips(
 			if (slot.kind === "Reflexive") {
 				push({
 					guideId: "de/lexical-reflexive-sich",
-					label: "sich",
+					label: "Reflexive",
 					title: "Reflexive verbs with sich",
 				});
 			}
 			if (slot.kind === "Clause" && slot.preposition !== undefined) {
 				push({
 					guideId: "de/correlates",
-					label: "Korrelat",
+					label: "Correlates",
 					title: "Clausal Correlates (es / da- + dass / zu)",
 				});
 			}

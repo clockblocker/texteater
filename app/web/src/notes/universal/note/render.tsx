@@ -243,18 +243,13 @@ function renderBlock(
 	);
 }
 
-/** The quiet tag row that closes non-Reading/Lemma Notes; Reading & Lemma metadata sit in their sub-headers. */
+/** The quiet tag row that closes Attestation and Shadow Notes; Reading, Lemma & Surface metadata sit in their sub-headers. */
 function renderNoteMetadata(note: NoteData): ReactElement | null {
 	switch (note.kind) {
 		case "Reading":
 		case "Lemma":
-			return null;
 		case "Surface":
-			return (
-				<NoteTags>
-					<span>Inflected form</span>
-				</NoteTags>
-			);
+			return null;
 		case "Attestation":
 			return (
 				<NoteTags>

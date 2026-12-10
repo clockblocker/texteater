@@ -32,10 +32,14 @@ export const renderDefaultSurfaceRoutes = (({
 		left === active ? -1 : right === active ? 1 : 0,
 	);
 	if (ordered.length === 0) return null;
+	const presentation = PresentationCapabilities.presentation ?? "Sheet";
+	const singleSettled =
+		ordered.length === 1 && !pagination?.hasMore && noteData.isDone;
+	if (singleSettled && presentation !== "Card") return null;
 	const otherCount = active ? ordered.length - 1 : 0;
 
 	return (
-		<NoteSection label="Analyses">
+		<NoteSection label="Form of">
 			<NoteList>
 				{ordered.map((analysis) => {
 					const { lemma } = analysis.presented;
@@ -53,23 +57,29 @@ export const renderDefaultSurfaceRoutes = (({
 					const row = (
 						<div className="flex flex-col gap-1.5">
 							<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-								<LinkButton
-									aria-current={isActive ? "true" : undefined}
-									onClick={() =>
-										PresentationCapabilities.follow(
-											analysis.lemmaTarget,
-										)
-									}
-									tone={tone === "default" ? "link" : tone}
-								>
+								<span className="inline-flex items-baseline">
 									<RouteMark
 										hop="leadsTo"
 										className={
 											isActive ? "text-ink" : undefined
 										}
 									/>
-									<bdi>{lemma.canonicalForm}</bdi>
-								</LinkButton>
+									<LinkButton
+										aria-current={
+											isActive ? "true" : undefined
+										}
+										onClick={() =>
+											PresentationCapabilities.follow(
+												analysis.lemmaTarget,
+											)
+										}
+										tone={
+											tone === "default" ? "link" : tone
+										}
+									>
+										<bdi>{lemma.canonicalForm}</bdi>
+									</LinkButton>
+								</span>
 								<RouteAside>
 									{[
 										formatLemmaClassLine(

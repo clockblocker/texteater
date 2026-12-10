@@ -395,14 +395,25 @@ describe("Convex Authored Guides, Reference Graph, Facets & Concept Notes (#1417
 		});
 		expect(surfaceNote?.kind).toBe("Surface");
 		if (surfaceNote?.kind === "Surface") {
-			const chipIds =
-				surfaceNote.analyses[0]?.concepts?.map((c) => c.guideId) ?? [];
+			const chips = surfaceNote.analyses[0]?.concepts ?? [];
+			const chipIds = chips.map((c) => c.guideId);
 			expect(chipIds).toContain("de/case-dat");
 			expect(chipIds).toContain("de/adj-declension");
+			expect(chipIds).not.toContain("de/plural");
+			expect(
+				chips.find((c) => c.guideId === "de/case-dat")?.shortLabel,
+			).toBe("Dative");
+			expect(
+				chips.find((c) => c.guideId === "de/adj-declension")
+					?.shortLabel,
+			).toBe("Adjective endings");
 			expect(surfaceNote.anchorStrip?.stemDiff).toEqual({
 				stem: "unterschiedlich",
 				ending: "en",
 			});
+			expect("siblingSurfaces" in (surfaceNote.anchorStrip ?? {})).toBe(
+				false,
+			);
 			expect(surfaceNote.sourceContexts?.length).toBe(1);
 			expect(surfaceNote.sourceContexts?.[0]?.sentenceSnippet).toContain(
 				"unterschiedlichen",

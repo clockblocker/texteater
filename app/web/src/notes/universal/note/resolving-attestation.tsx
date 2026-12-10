@@ -83,7 +83,7 @@ function ResolvingAttestationBody({
 				/>
 			</NoteSection>
 			{input.settled ? null : (
-				<NoteSection label="Route" aria-busy="true">
+				<NoteSection label="Dictionary entry" aria-busy="true">
 					<NoteRouteRowsSkeleton
 						mark={
 							<RouteMark

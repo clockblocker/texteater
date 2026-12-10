@@ -145,6 +145,7 @@ type GuideBeat = {
 
 export type CompiledLocalizedGuideCopy = {
 	readonly title: string;
+	readonly chipLabel?: string;
 	readonly oneLiner: string;
 	readonly beats: readonly GuideBeat[];
 	readonly tables?: readonly ReferenceTable[];

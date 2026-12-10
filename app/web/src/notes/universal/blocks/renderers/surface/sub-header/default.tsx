@@ -1,15 +1,53 @@
-import { GrammarChip, NoteMorphReveal } from "lego";
+import { LinkButton, NoteMorphReveal } from "lego";
+import {
+	lemmaTitle,
+	surfaceFormDescription,
+} from "../../../../caption/caption";
+import { captionLanguages } from "../../../../caption/heading-caption";
+import { formatLemmaClassLine } from "../../../../caption/metadata";
 import type { SurfacePresentationCapabilities } from "../../../../note/capabilities";
 import type { NoteDataFor } from "../../../../note/data";
 import { ConceptChipRow } from "../../common/concept-chips";
+import { genderTone } from "../../common/feature-values";
+
+type SurfaceAnalysis = NoteDataFor<"Surface">["analyses"][number];
+
+function resolveSurfaceIdentity(
+	note: NoteDataFor<"Surface">,
+	active: SurfaceAnalysis,
+) {
+	const languages = captionLanguages(note.target.language);
+	const lemmaLabel = languages
+		? lemmaTitle(active.presented.lemma, languages.target)
+		: active.presented.lemma.canonicalForm;
+	const formDetail =
+		(languages
+			? surfaceFormDescription(active.presented, languages)
+			: null) ??
+		formatLemmaClassLine(
+			active.presented.lemma.family,
+			active.presented.lemma.kind,
+		).toLowerCase();
+	const rawEnding = note.anchorStrip?.stemDiff?.ending;
+	const ending = rawEnding
+		? rawEnding.startsWith("-")
+			? rawEnding
+			: `-${rawEnding}`
+		: null;
+	return {
+		lemmaLabel,
+		lemmaTone: genderTone(active.presented.lemma) ?? ("link" as const),
+		formDetail,
+		ending,
+	};
+}
 
 /**
- * Surface Note glow-up sub-header rendered directly beneath the Surface
- * Heading (ADR 0060):
- * 1. Clickable Grammar Chips for the active analysis (always visible on Sheet
- *    and Card when present so `unterschiedlichen` -> `Dativ`, `Adjective endings`).
- * 2. Deterministic Anchor Strip (`unterschiedlich -> unterschiedlich·en` or
- *    `gehen -> ging`) plus clickable already-met sibling Surface forms.
+ * Surface Note Direction B sub-header rendered flush under H1:
+ * - Beat 1 (Sheet-only via `NoteMorphReveal`, Geist Sans): clickable Lemma link
+ *   (sole `--link` accent, zero resting underline) · concise inflection/POS
+ *   description · bare monospace suffix (`-en`) when stem-diff ending exists.
+ * - Beat 2: borderless Whisper-Chrome grammar concept chips (`gap-2`).
  */
 export function SurfaceSubHeader({
 	note,
@@ -21,17 +59,67 @@ export function SurfaceSubHeader({
 	const active =
 		note.analyses.find(
 			({ analysisKey }) => analysisKey === capabilities.activeAnalysisKey,
-		) ?? (note.analyses.length === 1 ? note.analyses[0] : undefined);
+		) ??
+		(note.analyses.length === 1 && note.isDone
+			? note.analyses[0]
+			: undefined);
 	const activeConcepts = active?.concepts;
-	const strip = note.anchorStrip;
 	const hasConcepts = Boolean(activeConcepts && activeConcepts.length > 0);
-	const hasStrip = Boolean(strip);
-	if (!hasConcepts && !hasStrip) return null;
+	if (!active && !hasConcepts) return null;
 
-	const language = note.target.language;
+	const identity = active ? resolveSurfaceIdentity(note, active) : null;
 
 	return (
-		<div data-slot="surface-subheader" className="flex flex-col gap-2.5">
+		<div data-slot="surface-subheader" className="flex flex-col">
+			{active && identity ? (
+				<NoteMorphReveal visibility="sheet">
+					<div
+						data-slot="surface-identity"
+						className={`flex flex-wrap items-baseline gap-x-2 gap-y-1 font-sans text-sm leading-snug${hasConcepts ? " pb-3" : ""}`}
+					>
+						<LinkButton
+							tone={identity.lemmaTone}
+							onClick={() =>
+								capabilities.follow(active.lemmaTarget)
+							}
+						>
+							<bdi lang={note.target.language}>
+								{identity.lemmaLabel}
+							</bdi>
+						</LinkButton>
+						{identity.formDetail ? (
+							<>
+								<span
+									aria-hidden="true"
+									className="text-ink-faint"
+								>
+									·
+								</span>
+								<span className="text-ink-muted">
+									{identity.formDetail}
+								</span>
+							</>
+						) : null}
+						{identity.ending ? (
+							<>
+								<span
+									aria-hidden="true"
+									className="text-ink-faint"
+								>
+									·
+								</span>
+								<span
+									data-slot="surface-ending"
+									className="font-mono text-xs text-ink-faint"
+								>
+									{identity.ending}
+								</span>
+							</>
+						) : null}
+					</div>
+				</NoteMorphReveal>
+			) : null}
+
 			{hasConcepts ? (
 				<ConceptChipRow
 					concepts={activeConcepts}
@@ -39,93 +127,6 @@ export function SurfaceSubHeader({
 					cardCap={3}
 					dataSlot="surface-concept-chips"
 				/>
-			) : null}
-
-			{strip ? (
-				<NoteMorphReveal visibility="sheet">
-					<div
-						data-slot="surface-anchor-strip"
-						data-target-lang={language}
-						className="flex flex-col gap-2 border-l-2 border-l-line pl-3 py-0.5"
-					>
-						<div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-							<bdi
-								lang={language}
-								className="target-script text-ink-muted"
-							>
-								{strip.baseForm}
-							</bdi>
-							<span
-								aria-hidden="true"
-								className="text-xs text-ink-faint"
-							>
-								→
-							</span>
-							{strip.stemDiff ? (
-								<bdi
-									lang={language}
-									className="target-script font-medium text-ink"
-								>
-									<span>{strip.stemDiff.stem}</span>
-									<span
-										aria-hidden="true"
-										className="px-0.5 text-ink-faint"
-									>
-										·
-									</span>
-									<span className="rounded-[3px] bg-guide-effect-bg px-0.5 text-guide-effect-ink">
-										{strip.stemDiff.ending}
-									</span>
-								</bdi>
-							) : (
-								<bdi
-									lang={language}
-									className={
-										strip.isStemChange
-											? "target-script rounded-[3px] bg-guide-trigger-bg px-1 font-medium text-guide-trigger-ink"
-											: "target-script font-medium text-ink"
-									}
-								>
-									{strip.currentForm}
-								</bdi>
-							)}
-						</div>
-
-						{strip.siblingSurfaces &&
-						strip.siblingSurfaces.length > 0 ? (
-							<div
-								data-slot="surface-anchor-siblings"
-								className="flex flex-wrap items-center gap-1.5"
-							>
-								<span className="text-[11px] text-ink-faint">
-									Also met
-								</span>
-								{strip.siblingSurfaces.map((sibling) => (
-									<GrammarChip
-										key={sibling.surfaceKey}
-										size="sm"
-										label={
-											<bdi
-												lang={language}
-												className="target-script"
-											>
-												{sibling.normalizedSurface}
-											</bdi>
-										}
-										onClick={() =>
-											capabilities.follow({
-												kind: "Surface",
-												language,
-												normalizedSurface:
-													sibling.normalizedSurface,
-											})
-										}
-									/>
-								))}
-							</div>
-						) : null}
-					</div>
-				</NoteMorphReveal>
 			) : null}
 		</div>
 	);

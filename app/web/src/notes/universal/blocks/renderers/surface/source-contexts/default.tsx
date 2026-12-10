@@ -13,10 +13,23 @@ export const renderDefaultSurfaceSourceContexts = (({
 }) => {
 	const contexts = noteData.sourceContexts ?? [];
 	if (contexts.length === 0) return null;
+	const singleSection =
+		noteData.analyses.length <= 1 &&
+		!PresentationCapabilities.pagination?.hasMore &&
+		noteData.isDone;
 
 	return (
-		<NoteSection label="Your encounters" visibility="sheet">
-			<NoteList gap="loose" data-slot="surface-source-contexts">
+		<NoteSection
+			label={singleSection ? "" : "Seen in"}
+			aria-label={singleSection ? "Seen in" : undefined}
+			visibility="sheet"
+			className={singleSection ? "pt-0" : undefined}
+		>
+			<NoteList
+				gap="loose"
+				data-slot="surface-source-contexts"
+				className={singleSection ? "pt-7" : undefined}
+			>
 				{contexts.map((context) => (
 					<li key={context.attestationId}>
 						<SourceQuote

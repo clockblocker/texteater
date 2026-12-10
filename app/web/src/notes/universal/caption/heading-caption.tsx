@@ -32,17 +32,26 @@ export function CaptionedHeading({
 	title,
 	caption,
 	presentation,
+	hideSheetCaption = false,
 }: {
 	readonly title: ReactNode;
 	readonly caption: Caption | null;
 	readonly presentation?: "Card" | "Sheet";
+	/** Omits the inline Sheet caption when a Note's sub-header renders the full identity line below H1. */
+	readonly hideSheetCaption?: boolean;
 }) {
 	const surface = useNoteSurface();
 	const isCard =
 		presentation !== undefined
 			? presentation === "Card"
 			: surface.mode === "card";
-	const tokens = caption ? (isCard ? caption.card : caption.sheet) : null;
+	const tokens = caption
+		? isCard
+			? caption.card
+			: hideSheetCaption
+				? null
+				: caption.sheet
+		: null;
 	return (
 		<header className="min-w-0 flex-1">
 			<NoteTitleRow className="flex-nowrap justify-start gap-x-1.5">

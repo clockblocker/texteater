@@ -26,9 +26,9 @@ import {
 import { formationsValidator } from "./breakdown";
 import {
 	loadConceptChipsForInput,
-	loadSurfaceAnchorStrip,
 	loadSurfaceSourceContexts,
 	projectedConceptChipValidator,
+	projectNoteSurfaceAnchorStrip,
 	surfaceAnchorStripValidator,
 	surfaceSourceContextItemValidator,
 } from "./conceptChips";
@@ -460,79 +460,72 @@ async function loadSurfaceRouteNote(
 		ctx,
 		visitorId,
 	);
-	const [
-		guideField,
-		analysesWithConcepts,
-		anchorStrip,
-		surfaceSourceContexts,
-	] = await Promise.all([
-		loadSurfaceGuideField(ctx, {
-			language,
-			primaryPresented: primaryAnalysis?.presented,
-			activeReading,
-			visitorId,
-		}),
-		Promise.all(
-			sortedAnalyses.map(async (analysis) => {
-				const concepts = await loadConceptChipsForInput(
-					ctx,
-					{
-						language,
-						family: analysis.presented.lemma.family,
-						kind: analysis.presented.lemma.kind,
-						canonicalForm: analysis.presented.lemma.canonicalForm,
-						surface: {
-							normalizedSurface:
-								analysis.presented.normalizedSurface,
-							spelling: analysis.presented.spelling,
-						},
-						coreFeatures: analysis.presented.lemma.coreFeatures,
-						inflectionalFeatures:
-							analysis.presented.inflectionalFeatures,
-						...(activeReading &&
-						activeReading.lemmaId === analysis.lemmaId &&
-						activeReading.valency
-							? { valency: activeReading.valency }
-							: {}),
-						...(activeReading &&
-						activeReading.lemmaId === analysis.lemmaId &&
-						activeReading.emojiDescription !== undefined
-							? {
-									readingMeta: {
-										emojiDescription:
-											activeReading.emojiDescription,
-									},
-								}
-							: {}),
-					},
-					explanationLanguage,
-				);
-				return {
-					...analysis,
-					...(concepts.length > 0 ? { concepts } : {}),
-				};
+	const anchorStrip = primaryAnalysis
+		? projectNoteSurfaceAnchorStrip({
+				language,
+				kind: primaryAnalysis.presented.lemma.kind,
+				canonicalForm: primaryAnalysis.presented.lemma.canonicalForm,
+				normalizedSurface: primaryAnalysis.presented.normalizedSurface,
+			})
+		: null;
+	const [guideField, analysesWithConcepts, surfaceSourceContexts] =
+		await Promise.all([
+			loadSurfaceGuideField(ctx, {
+				language,
+				primaryPresented: primaryAnalysis?.presented,
+				activeReading,
+				visitorId,
 			}),
-		),
-		primaryAnalysis
-			? loadSurfaceAnchorStrip(ctx, {
-					language,
-					kind: primaryAnalysis.presented.lemma.kind,
-					canonicalForm:
-						primaryAnalysis.presented.lemma.canonicalForm,
-					normalizedSurface:
-						primaryAnalysis.presented.normalizedSurface,
-					lemmaId: primaryAnalysis.lemmaId,
-					visitorId,
-				})
-			: Promise.resolve(null),
-		contextCursor === undefined
-			? loadSurfaceSourceContexts(
-					ctx,
-					sortedAnalyses.map((item) => item.surfaceId),
-					visitorId,
-				)
-			: Promise.resolve([]),
-	]);
+			Promise.all(
+				sortedAnalyses.map(async (analysis) => {
+					const concepts = await loadConceptChipsForInput(
+						ctx,
+						{
+							language,
+							family: analysis.presented.lemma.family,
+							kind: analysis.presented.lemma.kind,
+							canonicalForm:
+								analysis.presented.lemma.canonicalForm,
+							surface: {
+								normalizedSurface:
+									analysis.presented.normalizedSurface,
+								spelling: analysis.presented.spelling,
+							},
+							coreFeatures: analysis.presented.lemma.coreFeatures,
+							inflectionalFeatures:
+								analysis.presented.inflectionalFeatures,
+							...(activeReading &&
+							activeReading.lemmaId === analysis.lemmaId &&
+							activeReading.valency
+								? { valency: activeReading.valency }
+								: {}),
+							...(activeReading &&
+							activeReading.lemmaId === analysis.lemmaId &&
+							activeReading.emojiDescription !== undefined
+								? {
+										readingMeta: {
+											emojiDescription:
+												activeReading.emojiDescription,
+										},
+									}
+								: {}),
+						},
+						explanationLanguage,
+					);
+					return {
+						...analysis,
+						...(concepts.length > 0 ? { concepts } : {}),
+					};
+				}),
+			),
+			contextCursor === undefined
+				? loadSurfaceSourceContexts(
+						ctx,
+						sortedAnalyses.map((item) => item.surfaceId),
+						visitorId,
+					)
+				: Promise.resolve([]),
+		]);
 	return {
 		kind: "Surface" as const,
 		target: { kind: "Surface" as const, language, normalizedSurface },

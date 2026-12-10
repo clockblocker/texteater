@@ -28,19 +28,21 @@ export const renderDefaultAttestationRoutes = (({
 			? null
 			: `Variant: ${surface.spelling.variantTags.join(", ")}`;
 	return (
-		<NoteSection label="Route">
+		<NoteSection label="Dictionary entry">
 			<NoteList>
 				<li>
-					<LinkButton
-						onClick={() =>
-							PresentationCapabilities.follow(
-								noteData.surfaceTarget,
-							)
-						}
-					>
+					<span className="inline-flex items-baseline">
 						<RouteMark hop="leadsTo" />
-						<bdi>{surface.normalizedSurface}</bdi>
-					</LinkButton>
+						<LinkButton
+							onClick={() =>
+								PresentationCapabilities.follow(
+									noteData.surfaceTarget,
+								)
+							}
+						>
+							<bdi>{surface.normalizedSurface}</bdi>
+						</LinkButton>
+					</span>
 					{spelling ||
 					inflection ||
 					surface.surfaceFeatures.historicalStatus ? (
@@ -56,29 +58,31 @@ export const renderDefaultAttestationRoutes = (({
 					) : null}
 				</li>
 				<li>
-					<LinkButton
-						onClick={() =>
-							PresentationCapabilities.follow(
-								noteData.reading.target,
-							)
-						}
-					>
+					<span className="inline-flex items-baseline">
 						<RouteMark hop="leadsTo" />
-						<span
-							aria-hidden="true"
-							className="me-[0.35em] text-ink"
+						<LinkButton
+							onClick={() =>
+								PresentationCapabilities.follow(
+									noteData.reading.target,
+								)
+							}
 						>
-							{noteData.reading.emojiDescription}
-						</span>
-						<bdi>
-							{citationText(
-								Citation({
-									...noteData.reading,
-									lemma: surface.lemma,
-								}),
-							)}
-						</bdi>
-					</LinkButton>
+							<span
+								aria-hidden="true"
+								className="me-[0.35em] text-ink"
+							>
+								{noteData.reading.emojiDescription}
+							</span>
+							<bdi>
+								{citationText(
+									Citation({
+										...noteData.reading,
+										lemma: surface.lemma,
+									}),
+								)}
+							</bdi>
+						</LinkButton>
+					</span>
 					<RouteAside>
 						{formatLemmaClassLine(
 							surface.lemma.family,
@@ -88,31 +92,36 @@ export const renderDefaultAttestationRoutes = (({
 				</li>
 				{noteData.expletiveDrillDown ? (
 					<li data-slot="expletive-drill-down">
-						<LinkButton
-							onClick={() => {
-								if (noteData.expletiveDrillDown) {
-									PresentationCapabilities.follow(
-										noteData.expletiveDrillDown.target,
-									);
-								}
-							}}
-						>
-							<bdi>
+						<span className="inline-flex items-baseline">
+							<bdi className="text-ink-soft">
 								{noteData.presented.expletiveEvidence
 									?.attested ??
 									noteData.expletiveDrillDown.canonicalForm}
 							</bdi>
 							<RouteMark hop="leadsTo" className="mx-1.5" />
-							<span
-								aria-hidden="true"
-								className="me-[0.35em] text-ink"
+							<LinkButton
+								onClick={() => {
+									if (noteData.expletiveDrillDown) {
+										PresentationCapabilities.follow(
+											noteData.expletiveDrillDown.target,
+										);
+									}
+								}}
 							>
-								{noteData.expletiveDrillDown.emojiDescription}
-							</span>
-							<bdi>
-								{noteData.expletiveDrillDown.canonicalForm}
-							</bdi>
-						</LinkButton>
+								<span
+									aria-hidden="true"
+									className="me-[0.35em] text-ink"
+								>
+									{
+										noteData.expletiveDrillDown
+											.emojiDescription
+									}
+								</span>
+								<bdi>
+									{noteData.expletiveDrillDown.canonicalForm}
+								</bdi>
+							</LinkButton>
+						</span>
 					</li>
 				) : null}
 				{(noteData.auxiliaryDrillDowns ?? []).map((aux) => (
@@ -120,20 +129,22 @@ export const renderDefaultAttestationRoutes = (({
 						key={`${aux.canonicalForm}:${aux.emojiDescription}`}
 						data-slot="auxiliary-drill-down"
 					>
-						<LinkButton
-							onClick={() =>
-								PresentationCapabilities.follow(aux.target)
-							}
-						>
+						<span className="inline-flex items-baseline">
 							<RouteMark hop="leadsTo" />
-							<span
-								aria-hidden="true"
-								className="me-[0.35em] text-ink"
+							<LinkButton
+								onClick={() =>
+									PresentationCapabilities.follow(aux.target)
+								}
 							>
-								{aux.emojiDescription}
-							</span>
-							<bdi>{aux.canonicalForm}</bdi>
-						</LinkButton>
+								<span
+									aria-hidden="true"
+									className="me-[0.35em] text-ink"
+								>
+									{aux.emojiDescription}
+								</span>
+								<bdi>{aux.canonicalForm}</bdi>
+							</LinkButton>
+						</span>
 					</li>
 				))}
 			</NoteList>
