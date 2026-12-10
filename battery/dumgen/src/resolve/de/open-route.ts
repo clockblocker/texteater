@@ -24,6 +24,7 @@ import * as Effect from "effect/Effect";
 import * as Result from "effect/Result";
 import type * as Scope from "effect/Scope";
 import { CallLog } from "../../call.js";
+import { InvalidModelOutput } from "../../errors.js";
 import type { StagedLunaDraft } from "../../luna.js";
 import { type Luna, stageWrite } from "../../luna-call.js";
 import type { Ask, AskFailure } from "../../segment/ask.js";
@@ -145,6 +146,7 @@ export const resolveOpenRoute = Effect.fnUntraced(function* (
 		written,
 		judged,
 	);
+	if (headword instanceof InvalidModelOutput) return yield* headword;
 	if ("_tag" in headword) return yield* reported(headword);
 	return yield* reported({
 		_tag: "Attestation" as const,

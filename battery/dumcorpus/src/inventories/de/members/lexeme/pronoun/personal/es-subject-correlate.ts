@@ -30,4 +30,9 @@ export const member: AuthoredMember<"de"> = {
 		},
 	},
 	coverage: referential.coverage,
+	usageTip: {
+		en: "Points ahead to a delayed subject clause ('Es freut mich, dass …'); drops when that clause moves to Position 1.",
+		ru: "Указывает вперёд на придаточное-подлежащее («Es ist klar, dass …»); исчезает, если придаточное вынести на 1-е место.",
+	},
+	seeGuideId: "de/correlates",
 };

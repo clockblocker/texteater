@@ -138,7 +138,7 @@ export const germanImpersonalGuides: readonly AuthoredGuide<"de">[] = [
 		taxonomy: {
 			role: "feature",
 			parentId: "de/cat-pronouns-syntax",
-			order: 4,
+			order: 5,
 			nativeTerm: "Subjekt-es",
 		},
 		encounterFacets: ["de:syntax:expletive-es"],
@@ -238,7 +238,7 @@ export const germanImpersonalGuides: readonly AuthoredGuide<"de">[] = [
 		taxonomy: {
 			role: "feature",
 			parentId: "de/cat-pronouns-syntax",
-			order: 5,
+			order: 6,
 			nativeTerm: "Vorfeld-es",
 		},
 		externalLinks: [

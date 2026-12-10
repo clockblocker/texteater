@@ -29,13 +29,14 @@ async function clicked(
 	routes: readonly (readonly [number[], RouteKey])[],
 	at: number,
 	form = "Fin",
+	lemma = "warten",
 ) {
 	const units = routes.map(([segments, key]) => unitOf(segments, key));
 	const unit = units[at];
 	if (!unit) throw Error("no unit");
 	const jev = fakeJev({ ...finite, verbForm: form });
 	const { result } = await resolveOnce(
-		{ jev: jev.ask, luna: writes("warten").ask },
+		{ jev: jev.ask, luna: writes(lemma).ask },
 		{ sentence: { ...sentenceOf(text), units }, unit },
 	);
 	return {
@@ -67,6 +68,7 @@ test("beside a modal's finite form in its clause a verb jev reads as finite is a
 		],
 		2,
 		"Part",
+		"abnehmen",
 	);
 	expect(taken.surface).toMatchObject({
 		inflectionalFeatures: { verbForm: "Part" },
@@ -135,6 +137,8 @@ test("beside a finite form of lassen, gehen or lernen in its clause a verb jev r
 			[[8], "Lexeme/VERB"],
 		],
 		3,
+		"Fin",
+		"spielen",
 	);
 	expect(kept.surface).toMatchObject({
 		inflectionalFeatures: { verbForm: "Inf", mood: null, tense: null },
@@ -148,6 +152,8 @@ test("beside a finite form of lassen, gehen or lernen in its clause a verb jev r
 			[[4], "Lexeme/VERB"],
 		],
 		2,
+		"Fin",
+		"einkaufen",
 	);
 	expect(gone.surface).toMatchObject({
 		inflectionalFeatures: { verbForm: "Inf" },
@@ -162,6 +168,8 @@ test("beside a finite form of lassen, gehen or lernen in its clause a verb jev r
 			[[6], "Lexeme/VERB"],
 		],
 		3,
+		"Fin",
+		"schwimmen",
 	);
 	expect(learnt.surface).toMatchObject({
 		inflectionalFeatures: { verbForm: "Inf" },
@@ -178,6 +186,8 @@ test("a governor's form in no VERB unit, a governor spelled like its infinitive,
 			[[4, 6], "Lexeme/NOUN"],
 		],
 		1,
+		"Fin",
+		"suchen",
 	);
 	expect(lodging.surface).toMatchObject({
 		inflectionalFeatures: { verbForm: "Fin" },
@@ -192,6 +202,8 @@ test("a governor's form in no VERB unit, a governor spelled like its infinitive,
 			[[4], "Lexeme/VERB"],
 		],
 		2,
+		"Fin",
+		"schwimmen",
 	);
 	expect(plural.surface).toMatchObject({
 		inflectionalFeatures: { verbForm: "Fin" },

@@ -88,6 +88,12 @@ export const valencyExamples = [
 		lemma: "freuen",
 		emoji: "🪞😊",
 		verb: true,
+		pattern: "N sich(A) auf dass",
+	},
+	{
+		lemma: "freuen",
+		emoji: "🪞😊",
+		verb: true,
 		pattern: "N sich(A) auf zu+Inf",
 	},
 	{ lemma: "halten", emoji: "🤔⚖", verb: true, pattern: "N A für ADJ" },

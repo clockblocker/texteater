@@ -57,24 +57,42 @@ export type ValencyLinePart =
 			readonly text: string;
 			/** A separable verb's prefix, which the line splits off: `auf|passen`, `op|bellen`. */
 			readonly prefix: string | null;
+			/** Join separator placed before this part when it is not first (defaults to `" "`). */
+			readonly separator?: string;
 	  }
 	| {
 			/** A grammatical subject expletive on a subjectless verb pattern (`es` in `es jN geben`). */
 			readonly part: "Expletive";
 			readonly text: string;
+			/** Join separator placed before this part when it is not first (defaults to `" "`). */
+			readonly separator?: string;
 	  }
 	| {
 			readonly part: "Reflexive";
 			readonly text: string;
 			/** The case the line names beside the reflexive, if the language and style name one. */
 			readonly case: string | null;
+			/** Join separator placed before this part when it is not first (defaults to `" "`). */
+			readonly separator?: string;
 	  }
-	| { readonly part: "Fixed"; readonly text: string }
+	| {
+			readonly part: "Fixed";
+			readonly text: string;
+			/** Join separator placed before this part when it is not first (defaults to `" "`). */
+			readonly separator?: string;
+	  }
 	/** A Fixed word a complement or the reflexive follows: `mit` in `mit jM zu tun haben`. */
-	| { readonly part: "Preposition"; readonly text: string }
+	| {
+			readonly part: "Preposition";
+			readonly text: string;
+			/** Join separator placed before this part when it is not first (defaults to `" "`). */
+			readonly separator?: string;
+	  }
 	| {
 			readonly part: "Complement";
 			readonly complement: PatternComplementView;
+			/** Join separator placed before this part when it is not first (defaults to `" "`). */
+			readonly separator?: string;
 	  };
 
 export type ValencyLemma = {
@@ -108,7 +126,13 @@ export type SurfaceReadingContext = {
  * prefix loses its bar.
  */
 export function valencyLineText(parts: readonly ValencyLinePart[]): string {
-	return parts.map(partText).join(" ");
+	return parts
+		.map((part, index) =>
+			index === 0
+				? partText(part)
+				: `${part.separator ?? " "}${partText(part)}`,
+		)
+		.join("");
 }
 
 function complementText(complement: PatternComplementView): string {

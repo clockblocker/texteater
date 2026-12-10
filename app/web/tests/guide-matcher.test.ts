@@ -229,4 +229,116 @@ describe("Isolate-safe Authored Guide matcher & 5 Click-1 invariants (#1417)", (
 			"de/historical-spelling-ss",
 		]);
 	});
+
+	test("de/correlates triggers on es 👉 and correlated Clause valency, stays silent on bare darauf, and ranks High (en) vs Low (ru)", async () => {
+		const esCorrelate = await runMatch({
+			noteScope: "Reading",
+			language: "de",
+			explanationLanguage: "en",
+			reading: { emojiDescription: "👉" },
+			lemma: {
+				family: "Lexeme",
+				kind: "PRON",
+				canonicalForm: "es",
+				coreFeatures: { pronType: "Prs" },
+			},
+		});
+		expect(esCorrelate.map((m) => m.guide.id)).toEqual(["de/correlates"]);
+		expect(esCorrelate[0]?.surfaceOnFront).toBe(true);
+		expect(esCorrelate[0]?.guide.priorityByL1).toEqual({
+			en: "High",
+			ru: "Low",
+		});
+
+		const correlatedVerb = await runMatch({
+			noteScope: "Reading",
+			language: "de",
+			explanationLanguage: "en",
+			reading: { emojiDescription: "🪞⚠" },
+			lemma: {
+				family: "Locution",
+				kind: "VERB",
+				canonicalForm: "gefasst machen",
+			},
+			valency: [
+				[
+					{ kind: "Case", governedCase: "Nom" },
+					{ kind: "Reflexive", governedCase: "Acc" },
+					{
+						kind: "Clause",
+						preposition: { canonicalForm: "auf" },
+					},
+				],
+			],
+		});
+		expect(correlatedVerb.map((m) => m.guide.id)).toContain(
+			"de/correlates",
+		);
+		expect(
+			correlatedVerb.find((m) => m.guide.id === "de/correlates")
+				?.surfaceOnFront,
+		).toBe(true);
+
+		// Bare `darauf` (ADV 🔝) must NEVER proactively banner de/correlates.
+		const bareDarauf = await runMatch({
+			noteScope: "Reading",
+			language: "de",
+			explanationLanguage: "en",
+			reading: { emojiDescription: "🔝" },
+			lemma: {
+				family: "Lexeme",
+				kind: "ADV",
+				canonicalForm: "darauf",
+				coreFeatures: { comparable: null },
+			},
+		});
+		expect(bareDarauf).toEqual([]);
+
+		// L1 priority ranking: de/correlates (High en, Low ru) vs de/lexical-reflexive-sich (Normal en/ru).
+		const rankedEn = await runMatch({
+			noteScope: "Reading",
+			language: "de",
+			explanationLanguage: "en",
+			reading: { emojiDescription: "🪞😊" },
+			lemma: {
+				family: "Lexeme",
+				kind: "VERB",
+				canonicalForm: "freuen",
+			},
+			valency: [
+				[
+					{ kind: "Case", governedCase: "Nom" },
+					{ kind: "Reflexive", governedCase: "Acc" },
+					{
+						kind: "Clause",
+						preposition: { canonicalForm: "auf" },
+					},
+				],
+			],
+		});
+		const rankedRu = await runMatch({
+			noteScope: "Reading",
+			language: "de",
+			explanationLanguage: "ru",
+			reading: { emojiDescription: "🪞😊" },
+			lemma: {
+				family: "Lexeme",
+				kind: "VERB",
+				canonicalForm: "freuen",
+			},
+			valency: [
+				[
+					{ kind: "Case", governedCase: "Nom" },
+					{ kind: "Reflexive", governedCase: "Acc" },
+					{
+						kind: "Clause",
+						preposition: { canonicalForm: "auf" },
+					},
+				],
+			],
+		});
+		expect(rankedEn[0]?.guide.id).toBe("de/correlates");
+		expect(rankedRu.map((m) => m.guide.id)).toContain("de/correlates");
+		expect(rankedRu.at(-1)?.guide.id).toBe("de/correlates");
+	});
 });

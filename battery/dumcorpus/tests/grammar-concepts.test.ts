@@ -330,4 +330,69 @@ describe("Grammar Reference Graph runtime helpers (ADR 0060)", () => {
 		if (catCase) expect(isGuideExplainLinkable(catCase)).toBe(false);
 		if (caseAcc) expect(isGuideExplainLinkable(caseAcc)).toBe(true);
 	});
+
+	test("de/correlates chips and de:syntax:correlate facets fire on es 👉 and correlated Clause valency, never on bare darauf", () => {
+		const esCorrelate = {
+			language: "de",
+			family: "Lexeme",
+			kind: "PRON",
+			canonicalForm: "es",
+			coreFeatures: { pronType: "Prs", case: "Nom", number: "Sing" },
+			readingMeta: { emojiDescription: "👉" },
+		};
+		const esChips = resolveGrammarConcepts(esCorrelate);
+		expect(esChips).toContainEqual({
+			guideId: "de/correlates",
+			reason: "core",
+			facetKey: "de:syntax:correlate",
+		});
+		expect(esChips.map((c) => c.guideId)).not.toContain(
+			"de/personal-pronouns",
+		);
+		const esFacets = extractEncounterFacets(esCorrelate);
+		expect(esFacets).toContainEqual({
+			facetKey: "de:syntax:correlate",
+			salient: true,
+		});
+
+		const correlatedVerb = {
+			language: "de",
+			family: "Locution",
+			kind: "VERB",
+			canonicalForm: "gefasst machen",
+			valency: [
+				[
+					{ kind: "Case", governedCase: "Nom" },
+					{ kind: "Reflexive", governedCase: "Acc" },
+					{
+						kind: "Clause",
+						preposition: { canonicalForm: "auf" },
+					},
+				],
+			],
+		};
+		expect(resolveGrammarConcepts(correlatedVerb)).toContainEqual({
+			guideId: "de/correlates",
+			reason: "valency",
+			facetKey: "de:syntax:correlate",
+		});
+		expect(extractEncounterFacets(correlatedVerb)).toContainEqual({
+			facetKey: "de:syntax:correlate",
+			salient: true,
+		});
+
+		const bareDarauf = {
+			language: "de",
+			family: "Lexeme",
+			kind: "ADV",
+			canonicalForm: "darauf",
+			readingMeta: { emojiDescription: "🔝" },
+		};
+		expect(
+			resolveGrammarConcepts(bareDarauf).map((c) => c.guideId),
+		).toEqual(["de/da-wo-compounds"]);
+		expect(
+			extractEncounterFacets(bareDarauf).map((f) => f.facetKey),
+		).not.toContain("de:syntax:correlate");
+	});
 });

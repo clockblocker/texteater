@@ -14,7 +14,7 @@ export function ValencyLineView({
 }) {
 	return parts.map((part, index) => (
 		<Fragment key={`${index}:${part.part}`}>
-			{index > 0 ? " " : null}
+			{index > 0 ? (part.separator ?? " ") : null}
 			{renderPart(part)}
 		</Fragment>
 	));

@@ -52,11 +52,12 @@ const CASE_SLOT_ORDER = [
  * reflexive (e.g. a bare intransitive `[Nom]`).
  *
  * A verb pattern reads: reflexive `sich`, bare case objects (Dat, Acc, Gen),
- * prepositional complements, adverbial/predicative/clause complements, any
- * Locution fixed words, and last the head with separable prefix bar:
- * `jN nach jM fragen`, `sich an jN erinnern`, `darauf, dass … achten`,
- * `mit jM zu tun haben`. A non-verb head comes first: `stolz auf jN`,
- * `Angst vor jM`.
+ * prepositional complements, adverbial/predicative/uncorrelated clause
+ * complements, any `da(r)-` correlates, Locution fixed words, the head with
+ * separable prefix bar, and any extraposed correlated clauses after a comma:
+ * `jN nach jM fragen`, `sich an jN erinnern`, `darauf achten, dass …`,
+ * `sich darauf gefasst machen, dass …`, `mit jM zu tun haben`. A non-verb
+ * head comes first: `stolz auf jN`, `stolz darauf, dass …`, `Angst vor jM`.
  */
 export function germanValencyPatternLine(
 	lemma: ValencyLemma,
@@ -68,11 +69,26 @@ export function germanValencyPatternLine(
 	const first = lemma.kind !== "VERB";
 	const prefix = separablePrefix(lemma.coreFeatures, head);
 	const reflexive = reflexiveSlotOf([pattern], emojiDescription);
-	const complementViews = pattern.flatMap((item) => {
+	const correlatedClauses: {
+		readonly correlate: ValencyLinePart;
+		readonly clause: ValencyLinePart;
+	}[] = [];
+	const complementViews: PatternComplementView[] = [];
+	for (const item of pattern) {
+		const correlated = correlatedClauseParts(item);
+		if (correlated !== null) {
+			correlatedClauses.push(correlated);
+			continue;
+		}
 		const view = complementViewOf(item);
-		return view === null ? [] : [view];
-	});
-	if (complementViews.length === 0 && !reflexive) return null;
+		if (view !== null) complementViews.push(view);
+	}
+	if (
+		complementViews.length === 0 &&
+		correlatedClauses.length === 0 &&
+		!reflexive
+	)
+		return null;
 
 	const inFixed = (preposition: string | null): preposition is string =>
 		preposition !== null && fixed.includes(preposition);
@@ -129,6 +145,8 @@ export function germanValencyPatternLine(
 		...(sich && governed ? [{ after: governor, part: sich }] : []),
 		...fixedInserts,
 	]);
+	const correlateParts = correlatedClauses.map(({ correlate }) => correlate);
+	const extraposedClauses = correlatedClauses.map(({ clause }) => clause);
 	const complements: ValencyLinePart[] = [
 		...(expletive ? [expletive] : []),
 		...fixedPart(lead),
@@ -136,10 +154,13 @@ export function germanValencyPatternLine(
 		...caseComplements,
 		...prepositionComplements,
 		...markerlessComplements,
+		...correlateParts,
 		...phrase,
 	];
 	const headPart: ValencyLinePart = { part: "Head", text: head, prefix };
-	return first ? [headPart, ...complements] : [...complements, headPart];
+	return first
+		? [headPart, ...complements, ...extraposedClauses]
+		: [...complements, headPart, ...extraposedClauses];
 }
 
 /** The reflexive as the line shows it, with the case its style names. */
@@ -187,6 +208,29 @@ function daCorrelate(preposition: string): string {
 	return /^[aeiouäöü]/iu.test(preposition)
 		? `dar${preposition}`
 		: `da${preposition}`;
+}
+
+/** Splits a correlated `Clause` complement into its `da(r)-` correlate and comma-extraposed clause. */
+function correlatedClauseParts(complement: PatternComplement): {
+	readonly correlate: ValencyLinePart;
+	readonly clause: ValencyLinePart;
+} | null {
+	if (complement.kind !== "Clause") return null;
+	const preposition = complement.preposition?.canonicalForm;
+	if (preposition === undefined) return null;
+	const text =
+		complement.form !== undefined
+			? CLAUSE_FORM_TEXT[complement.form]
+			: undefined;
+	if (text === undefined) return null;
+	return {
+		correlate: { part: "Preposition", text: daCorrelate(preposition) },
+		clause: {
+			part: "Complement",
+			complement: { kind: "Placeholder", marker: null, text },
+			separator: ", ",
+		},
+	};
 }
 
 function complementViewOf(

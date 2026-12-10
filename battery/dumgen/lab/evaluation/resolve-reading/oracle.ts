@@ -33,6 +33,9 @@ const nouled = (noul: number): Answer => ({
 	noul,
 });
 
+/** Bare Emoji Description from a choice label (stripping any authored ` — <scope>` suffix). */
+const labelEmoji = (label: string): string => label.split(" — ", 1)[0] ?? label;
+
 /** The option naming gold's description, else NoMatch, else the first. */
 function readingChoice(goldCase: ReadingCase, question: Question): string {
 	if (question.type !== "choice") return "";
@@ -42,7 +45,7 @@ function readingChoice(goldCase: ReadingCase, question: Question): string {
 		([option, description]) =>
 			option !== "NoMatch" &&
 			typeof description === "string" &&
-			descriptionKey(goldCase, description) === ideal,
+			descriptionKey(goldCase, labelEmoji(description)) === ideal,
 	);
 	if (gold) return gold[0];
 	if ("NoMatch" in question.criteria) return "NoMatch";
@@ -66,7 +69,7 @@ export function goldReadingAnswers(
 					criteria[`a${suffix}`] ?? criteria[`c${suffix}`];
 				const matchesGold =
 					typeof description === "string" &&
-					descriptionKey(goldCase, description) === ideal;
+					descriptionKey(goldCase, labelEmoji(description)) === ideal;
 				return [id, nouled(matchesGold ? 0 : 1)];
 			}
 			return [id, picked(readingChoice(goldCase, question))];

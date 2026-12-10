@@ -417,3 +417,37 @@ export function isGermanZuInfinitive(input: GrammarConceptInput): boolean {
 		!canonical.includes("zu")
 	);
 }
+
+/** Whether the input is the German cataphoric clausal correlate `es 👉`. */
+export function isGermanCorrelateEs(input: GrammarConceptInput): boolean {
+	return (
+		input.kind === "PRON" &&
+		input.canonicalForm?.trim().toLocaleLowerCase("de") === "es" &&
+		stripEmojiVariation(input.readingMeta?.emojiDescription ?? "") === "👉"
+	);
+}
+
+/** Whether any valency pattern or valencyEvidence entry carries a correlated `Clause` (`preposition` set). */
+export function hasGermanCorrelatedClause(input: GrammarConceptInput): boolean {
+	for (const pattern of input.valency ?? []) {
+		if (
+			pattern.some(
+				(complement) =>
+					complement.kind === "Clause" &&
+					complement.preposition !== undefined,
+			)
+		) {
+			return true;
+		}
+	}
+	for (const entry of input.attestation?.valencyEvidence ?? []) {
+		const complement = entry.complement;
+		if (
+			complement?.kind === "Clause" &&
+			complement.preposition !== undefined
+		) {
+			return true;
+		}
+	}
+	return false;
+}

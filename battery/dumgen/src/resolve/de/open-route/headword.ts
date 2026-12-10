@@ -4,6 +4,7 @@
  */
 
 import type * as Dumling from "dumling/types";
+import type { InvalidModelOutput } from "../../../errors.js";
 import { withoutReflexive } from "../../../segment/de/candidates.js";
 import type { Judged, Written } from "../canonical-form.js";
 import { guardedHeadword } from "../headword-guards.js";
@@ -11,11 +12,12 @@ import { fixedSpelling, type Target } from "../target.js";
 import { adverbialHeadword } from "./adverbial.js";
 import type { Headword } from "./attestation.js";
 import type { FirstRead } from "./first-request.js";
-import { withoutGoverned } from "./governed.js";
+import { outsideSurface, withoutGoverned } from "./governed.js";
 import { digitsHeadword, numeralLocutionHeadword } from "./numeral.js";
 import { authoredParticle } from "./particle.js";
 import { inLowercase, lowercaseRoute } from "./route-casing.js";
 import type { Shape } from "./shape.js";
+import { checkGermanVerbHeadword } from "./verb-headword-guard.js";
 import { verbHeadword } from "./verbal.js";
 
 /**
@@ -34,7 +36,10 @@ export function canonicalFormOf(
 	cells: Dumling.Lemma<"de">["coreFeatures"],
 	written: Written | undefined,
 	judged: Judged,
-): Headword | { readonly _tag: "CatalogMiss"; readonly message: string } {
+):
+	| Headword
+	| InvalidModelOutput
+	| { readonly _tag: "CatalogMiss"; readonly message: string } {
 	let core = cells;
 	let canonicalForm =
 		written && first.block === "verbal"
@@ -92,11 +97,28 @@ export function canonicalFormOf(
 	}
 	if (canonicalForm === undefined)
 		throw Error("No Canonical Form was written");
-	if (lowercaseRoute(target.route))
-		return {
-			canonicalForm: inLowercase(canonicalForm),
-			core,
-			normalized: normalized.map(inLowercase),
-		};
-	return { canonicalForm, core, normalized };
+	const finalForm = lowercaseRoute(target.route)
+		? inLowercase(canonicalForm)
+		: canonicalForm;
+	const finalNormalized = lowercaseRoute(target.route)
+		? normalized.map(inLowercase)
+		: normalized;
+	const verbError = checkGermanVerbHeadword({
+		target,
+		shape,
+		canonicalForm: finalForm,
+		core,
+		normalized: finalNormalized,
+		judged,
+		outside: outsideSurface(
+			judged.outsideHeadword,
+			first.governedMembers,
+			shape,
+			finalForm,
+		),
+		expletivePosition:
+			first.block === "verbal" ? first.expletive?.position : undefined,
+	});
+	if (verbError !== undefined) return verbError;
+	return { canonicalForm: finalForm, core, normalized: finalNormalized };
 }

@@ -127,6 +127,15 @@ function pronominalAdverb(
 			series: entry.seriesId,
 			preposition: preposition.text,
 		},
+		...(entry.seriesId === "da"
+			? {
+					usageTip: {
+						en: `Replaces '${preposition.text}' + a thing ('on/for it'), or points forward to a following 'dass' / 'zu' clause.`,
+						ru: `Заменяет '${preposition.text}' + вещь («на/об этом») или указывает вперёд на придаточное (da(r)-, dass… = «на то, что…»).`,
+					},
+					seeGuideId: "de/correlates",
+				}
+			: {}),
 		coverage: {
 			transcription: "Authored",
 			definition: "Authored",
