@@ -6,7 +6,7 @@ import {
 	NoteSection,
 } from "lego";
 import { BrushCleaningIcon, LoaderCircleIcon } from "lucide-react";
-
+import { relationSingularLabel } from "../../../../../../../shared/relation-labels";
 import {
 	formatCoreFeatureEntries,
 	formatLemmaClassLine,
@@ -18,14 +18,25 @@ import { LoadMore } from "../../common/load-more";
 import { RelationMark } from "../../common/relation-mark";
 import { RouteMark } from "../../common/route-mark";
 
-/**
- * Who points at this Shadow, and what it might turn out to be. Each pending
- * relation can be cleaned up from here once the referring Reading no longer
- * needs it. Secondary sections and cleanup controls fold cleanly in Card via
- * `visibility="sheet"` without forking the DOM tree.
- */
 type ShadowRelationsProps = Parameters<GrammaticalDefaultRenderer<"Shadow">>[0];
 
+function structuralAspectLabel(aspect: string): string {
+	switch (aspect) {
+		case "breakdown":
+			return "Appears in word breakdown";
+		case "source":
+			return "Named as base source word";
+		default:
+			return "Referenced in structure";
+	}
+}
+
+/**
+ * Learner-facing unmet-word card for a Shadow (ADR 0059): frames the word as
+ * not yet encountered in reading, displays any enriched sense gloss hint, lists
+ * referencing words with human relation labels and glosses, and tucks manual
+ * cleanup behind a quiet sheet-only Maintenance disclosure.
+ */
 function ShadowRelations({
 	noteData,
 	PresentationCapabilities,
@@ -33,8 +44,6 @@ function ShadowRelations({
 }: ShadowRelationsProps) {
 	const { references, cleanup } = PresentationCapabilities;
 	const { candidates } = noteData.inspection;
-	// A Breakdown's Constituents and a Source show under Formations instead
-	// (ADR 0050).
 	const referrers = references.items.flatMap((referrer) => {
 		const structuralReferences = referrer.structuralReferences.filter(
 			({ aspect, path }) =>
@@ -46,52 +55,87 @@ function ShadowRelations({
 			? [{ ...referrer, structuralReferences }]
 			: [];
 	});
-	if (referrers.length === 0 && candidates.length === 0) return null;
+	const pendingCleanupRows = referrers.flatMap((referrer) =>
+		referrer.pendingRelations.map((pending) => ({
+			locatorKey: pending.locatorKey,
+			relation: pending.relation,
+			sourceForm: referrer.reading.canonicalForm,
+		})),
+	);
+	if (
+		referrers.length === 0 &&
+		candidates.length === 0 &&
+		!noteData.senseGlossHint
+	) {
+		return null;
+	}
 
 	return (
 		<>
+			<div className="rounded-lg border border-hairline bg-ink/[0.025] px-3 py-2 text-xs leading-relaxed text-ink-soft">
+				<span className="font-medium text-ink">
+					Not yet met in your reading
+				</span>
+				{noteData.senseGlossHint ? (
+					<span className="ms-1.5 text-ink-muted">
+						— {noteData.senseGlossHint}
+					</span>
+				) : (
+					<span className="ms-1.5 text-ink-muted">
+						· Opens automatically once encountered in a text.
+					</span>
+				)}
+			</div>
+
 			{referrers.length > 0 ? (
-				<NoteSection label="Referenced by">
+				<NoteSection label="Connected words">
 					<NoteList>
 						{referrers.map((referrer) => (
 							<li
 								key={referrer.reading.readingId}
 								className="grid gap-1"
 							>
-								<LinkButton
-									onClick={() =>
-										PresentationCapabilities.follow(
-											referrer.reading.target,
-										)
-									}
-								>
-									<RouteMark hop="reachedFrom" />
-									<span
-										aria-hidden="true"
-										className="me-[0.35em] text-ink"
+								<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+									<LinkButton
+										onClick={() =>
+											PresentationCapabilities.follow(
+												referrer.reading.target,
+											)
+										}
 									>
-										{referrer.reading.emojiDescription}
-									</span>
-									<bdi>
-										{citationText(
-											Citation({
-												...referrer.reading,
-												lemma: referrer.reading,
-											}),
-										)}
-									</bdi>
-								</LinkButton>
+										<RouteMark hop="reachedFrom" />
+										<span
+											aria-hidden="true"
+											className="me-[0.35em] text-ink"
+										>
+											{referrer.reading.emojiDescription}
+										</span>
+										<bdi>
+											{citationText(
+												Citation({
+													...referrer.reading,
+													lemma: referrer.reading,
+												}),
+											)}
+										</bdi>
+									</LinkButton>
+									{referrer.reading.gloss ? (
+										<span className="text-xs text-ink-muted">
+											{referrer.reading.gloss}
+										</span>
+									) : null}
+								</div>
 								{referrer.pendingRelations.length > 0 ||
 								referrer.structuralReferences.length > 0 ? (
 									<NoteList
 										gap="tight"
-										className="ms-7 text-[length:var(--note-aside-size,0.875rem)] text-ink-soft"
+										className="ms-7 text-[length:var(--note-aside-size,0.8125rem)] text-ink-soft"
 									>
 										{referrer.pendingRelations.map(
 											(pending) => (
 												<li
 													key={pending.locatorKey}
-													className="flex flex-wrap items-baseline"
+													className="flex flex-wrap items-baseline gap-x-1.5"
 												>
 													<RelationMark
 														relation={
@@ -99,42 +143,17 @@ function ShadowRelations({
 														}
 													/>
 													<span>
-														{pending.relation}
+														{relationSingularLabel(
+															pending.relation,
+														)}
 													</span>
-													{cleanup.resolve ? (
-														<NoteMorphReveal
-															as="span"
-															visibility="sheet"
-															className="inline-grid"
-														>
-															<LinkButton
-																tone="quiet"
-																className="ms-3 text-xs"
-																disabled={
-																	cleanup.activeLocator !==
-																	null
-																}
-																onClick={() =>
-																	void cleanup.resolve?.(
-																		pending.locatorKey,
-																	)
-																}
-															>
-																<IconSwap
-																	active={
-																		cleanup.activeLocator ===
-																		pending.locatorKey
-																	}
-																	idle={
-																		<BrushCleaningIcon />
-																	}
-																	busy={
-																		<LoaderCircleIcon className="animate-spin" />
-																	}
-																/>
-																Clean up
-															</LinkButton>
-														</NoteMorphReveal>
+													{pending.senseGlossHint ? (
+														<span className="text-xs text-ink-muted">
+															·{" "}
+															{
+																pending.senseGlossHint
+															}
+														</span>
 													) : null}
 												</li>
 											),
@@ -143,10 +162,11 @@ function ShadowRelations({
 											(reference) => (
 												<li
 													key={`${reference.aspect}:${reference.path}`}
-													className="font-mono text-xs text-ink-muted"
+													className="text-xs text-ink-muted"
 												>
-													{reference.aspect}{" "}
-													{reference.path}
+													{structuralAspectLabel(
+														reference.aspect,
+													)}
 												</li>
 											),
 										)}
@@ -157,7 +177,7 @@ function ShadowRelations({
 					</NoteList>
 					{references.hasMore ? (
 						<LoadMore
-							label="Load more references"
+							label="Load more connections"
 							isLoading={references.isLoading}
 							loadMore={references.loadMore}
 						/>
@@ -172,8 +192,9 @@ function ShadowRelations({
 					) : null}
 				</NoteSection>
 			) : null}
+
 			{candidates.length > 0 ? (
-				<NoteSection label="Could be" visibility="sheet">
+				<NoteSection label="Possible matches" visibility="sheet">
 					<NoteList>
 						{candidates.map((candidate) => (
 							<li key={candidate.lemmaId}>
@@ -204,6 +225,54 @@ function ShadowRelations({
 					</NoteList>
 				</NoteSection>
 			) : null}
+
+			{cleanup.resolve && pendingCleanupRows.length > 0 ? (
+				<NoteMorphReveal visibility="sheet">
+					<details className="mt-3 border-t border-hairline pt-2 text-xs text-ink-muted">
+						<summary className="cursor-pointer select-none font-medium text-ink-soft hover:text-ink">
+							Maintenance ({pendingCleanupRows.length})
+						</summary>
+						<ul className="mt-2 grid gap-1.5">
+							{pendingCleanupRows.map((row) => (
+								<li
+									key={row.locatorKey}
+									className="flex flex-wrap items-center justify-between gap-2"
+								>
+									<span>
+										{row.sourceForm} ·{" "}
+										{relationSingularLabel(row.relation)}
+									</span>
+									<LinkButton
+										tone="quiet"
+										className="text-xs"
+										disabled={
+											cleanup.activeLocator !== null
+										}
+										onClick={() =>
+											void cleanup.resolve?.(
+												row.locatorKey,
+											)
+										}
+									>
+										<IconSwap
+											active={
+												cleanup.activeLocator ===
+												row.locatorKey
+											}
+											idle={<BrushCleaningIcon />}
+											busy={
+												<LoaderCircleIcon className="animate-spin" />
+											}
+										/>
+										Remove link
+									</LinkButton>
+								</li>
+							))}
+						</ul>
+					</details>
+				</NoteMorphReveal>
+			) : null}
+
 			{cleanup.outcome ? (
 				<p className="mt-3 text-sm text-ink-soft" role="status">
 					{cleanup.outcome}

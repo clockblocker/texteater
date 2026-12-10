@@ -194,17 +194,22 @@ function applyReadingPatch<L extends Dumling.Language>(
  */
 function assertRelationTargetsStored<L extends Dumling.Language>(
 	draft: DraftStorageState<L>,
-	targetKind: unknown,
+	_targetKind: unknown,
 	targets: readonly unknown[],
 ) {
 	for (const target of targets) {
+		const isReading =
+			typeof target === "object" &&
+			target !== null &&
+			"unitKind" in target &&
+			target.unitKind === "Reading";
 		if (
-			targetKind === "reading"
+			isReading
 				? !findDraftBundleByReading(draft, target as Dumling.Reading<L>)
 				: !findDraftBundleByLemma(draft, target as Dumling.Lemma<L>)
 		)
 			throw new Error(
-				`A Semantic Relation target ${targetKind === "reading" ? "Reading" : "Lemma"} is missing.`,
+				`A Semantic Relation target ${isReading ? "Reading" : "Lemma"} is missing.`,
 			);
 	}
 }

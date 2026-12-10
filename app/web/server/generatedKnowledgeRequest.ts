@@ -17,6 +17,7 @@ export function generationRequestFor(
 	qualifiedKinds: readonly Dumrel.DirectSemanticRelation[],
 	options: {
 		readonly translationLanguages?: readonly Dumrel.TranslationLanguage[];
+		readonly semanticRelations?: Readonly<Record<string, boolean>>;
 		readonly topUpOnly?: boolean;
 	} = {},
 ) {
@@ -29,6 +30,9 @@ export function generationRequestFor(
 					options.translationLanguages?.includes(language) ?? true,
 				]),
 			),
+			...(options.semanticRelations
+				? { semanticRelations: options.semanticRelations }
+				: {}),
 		},
 	});
 	if (!selected.success) throw selected.error;

@@ -82,6 +82,9 @@ export const knowledgeCoverageSchema = z
 				nearSynonym: coverageStatusSchema,
 				antonym: coverageStatusSchema,
 				nearAntonym: coverageStatusSchema,
+				converse: coverageStatusSchema,
+				causativeOf: coverageStatusSchema,
+				passiveOf: coverageStatusSchema,
 				hypernym: coverageStatusSchema,
 				holonym: coverageStatusSchema,
 				endonym: coverageStatusSchema,
@@ -92,6 +95,11 @@ export const knowledgeCoverageSchema = z
 		locutionType: coverageStatusSchema,
 		sayingType: coverageStatusSchema,
 		formulaRole: coverageStatusSchema,
+		register: coverageStatusSchema,
+		attitude: coverageStatusSchema,
+		variety: coverageStatusSchema,
+		stratum: coverageStatusSchema,
+		keigo: coverageStatusSchema,
 		paradigm: z
 			.strictObject(
 				Object.fromEntries(

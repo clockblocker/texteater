@@ -32,6 +32,11 @@ export type KnowledgeFailure = {
 		| "locutionType"
 		| "sayingType"
 		| "formulaRole"
+		| "register"
+		| "attitude"
+		| "variety"
+		| "stratum"
+		| "keigo"
 		| Dumrel.DimensionId;
 	readonly leaf?: string;
 	readonly code:

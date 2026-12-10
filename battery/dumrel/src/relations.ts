@@ -2,13 +2,17 @@ import type * as Dumling from "dumling/types";
 import type { RelationSpec } from "./languages/pack.js";
 import { dumrelLanguagePacks } from "./languages/registry.js";
 import type { DirectSemanticRelation } from "./types.js";
-import { directSemanticRelationValues } from "./vocabulary.js";
+import {
+	directSemanticRelationValues,
+	pairedStructuralRelationValues,
+	semanticRelationValues,
+} from "./vocabulary.js";
 
 export type RelationSpecMap = { readonly [name: string]: RelationSpec };
 
 /**
  * Universal direct Semantic Relations shared across every language (ADR 0011,
- * ADR 0012, #1395). Language packs may extend this set via `pack.relations`.
+ * ADR 0012, ADR 0059, #1395). Language packs may extend this set via `pack.relations`.
  */
 export const universalRelationSpecs: {
 	readonly [K in DirectSemanticRelation]: RelationSpec;
@@ -17,6 +21,25 @@ export const universalRelationSpecs: {
 	nearSynonym: { inverse: "nearSynonym", substituteThroughSynonyms: false },
 	antonym: { inverse: "antonym", substituteThroughSynonyms: true },
 	nearAntonym: { inverse: "nearAntonym", substituteThroughSynonyms: false },
+	converse: {
+		inverse: "converse",
+		substituteThroughSynonyms: false,
+		transitive: false,
+	},
+	causativeOf: {
+		inverse: "baseVerbOf",
+		substituteThroughSynonyms: false,
+		transitive: false,
+		allowedSourceKinds: ["VERB"],
+		allowedTargetKinds: ["VERB"],
+	},
+	passiveOf: {
+		inverse: "activeOf",
+		substituteThroughSynonyms: false,
+		transitive: false,
+		allowedSourceKinds: ["VERB"],
+		allowedTargetKinds: ["VERB"],
+	},
 	hypernym: { inverse: "hyponym", substituteThroughSynonyms: true },
 	holonym: { inverse: "meronym", substituteThroughSynonyms: true },
 	endonym: {
@@ -28,19 +51,70 @@ export const universalRelationSpecs: {
 	},
 };
 
-/** Universal 10 relation display/projection ranks (0..9); language-pack relations sort after them. */
-const universalRelationOrder: readonly string[] = [
-	"synonym",
-	"nearSynonym",
-	"antonym",
-	"nearAntonym",
-	"hypernym",
-	"hyponym",
-	"meronym",
-	"holonym",
-	"endonym",
-	"exonym",
-];
+/**
+ * Reusable typological language-pack `RelationSpec` presets ready for packs
+ * joining Dumling/Dumrel (ADR 0059): Russian (`aspectPartner`, `motionPartner`),
+ * Japanese (`honorific`/`humble` → projection-only `neutral`, `mimeticCounterpart`),
+ * and Arabic (`msaEquivalent` → projection-only `dialectEquivalent` star topology).
+ */
+export const languagePackRelationPresets = {
+	ru: {
+		aspectPartner: {
+			inverse: "aspectPartner",
+			substituteThroughSynonyms: false,
+			transitive: false,
+			allowedSourceKinds: ["VERB"],
+			allowedTargetKinds: ["VERB"],
+		},
+		motionPartner: {
+			inverse: "motionPartner",
+			substituteThroughSynonyms: false,
+			transitive: false,
+			allowedSourceKinds: ["VERB"],
+			allowedTargetKinds: ["VERB"],
+		},
+	},
+	ja: {
+		honorific: {
+			inverse: "neutral",
+			substituteThroughSynonyms: false,
+			transitive: false,
+		},
+		humble: {
+			inverse: "neutral",
+			substituteThroughSynonyms: false,
+			transitive: false,
+		},
+		mimeticCounterpart: {
+			inverse: "mimeticCounterpart",
+			substituteThroughSynonyms: false,
+			transitive: false,
+		},
+	},
+	ar: {
+		msaEquivalent: {
+			inverse: "dialectEquivalent",
+			substituteThroughSynonyms: false,
+			transitive: false,
+		},
+	},
+} as const satisfies Record<string, RelationSpecMap>;
+
+const pairedStructuralRelationSet: ReadonlySet<string> = new Set(
+	pairedStructuralRelationValues,
+);
+
+/**
+ * Whether `relation` is a paired lexical-grammar counterpart that downgrades
+ * back to an enriched Pending Shadow on Pure Deletion of its target Reading
+ * (ADR 0011, ADR 0059).
+ */
+export function isPairedStructuralRelation(relation: string): boolean {
+	return pairedStructuralRelationSet.has(relation);
+}
+
+/** Universal 15 relation display/projection ranks (0..14); language-pack relations sort after them. */
+const universalRelationOrder: readonly string[] = semanticRelationValues;
 
 /**
  * Enforces relation-registry invariants (#1395):

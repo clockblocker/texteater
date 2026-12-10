@@ -1,13 +1,7 @@
 import { expect, test } from "bun:test";
 import type { GenericValidator } from "convex/values";
-import { directSemanticRelationValues } from "dumrel";
+import { semanticRelationValues } from "dumrel";
 
-const semanticRelationValues = [
-	...directSemanticRelationValues,
-	"hyponym",
-	"meronym",
-	"exonym",
-];
 const enabledSegmentationLanguageValues = ["de", "en", "he", "nl"];
 const grammaticalResolutionLanguageValues = ["de", "nl"];
 const segmentKindValues = [
@@ -116,9 +110,9 @@ test("Convex validators describe compact storage contracts", () => {
 	expect(fieldType(segmentInputValidator, "text")).toEqual({
 		type: "string",
 	});
-	expect(literalValues(semanticRelationValidator)).toEqual(
-		semanticRelationValues,
-	);
+	expect(literalValues(semanticRelationValidator)).toEqual([
+		...semanticRelationValues,
+	]);
 	expect(fieldType(knowledgeSettingsValidator, "semanticRelations")).toEqual({
 		type: "record",
 		keys: { type: "string" },

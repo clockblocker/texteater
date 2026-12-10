@@ -48,17 +48,22 @@ describe("the German authored inventory", () => {
 		expect(
 			whAdverbs.filter((text) => text !== "wo").flatMap(readingsOf),
 		).toHaveLength(2 * (whAdverbs.length - 1));
-		// wieso, weshalb and weswegen claim warum as a synonym in each use.
+		// wieso, weshalb and weswegen claim warum's exact Reading as a synonym in each use (ADR 0011, ADR 0059).
 		const weshalb = authoredMembers.find(
 			({ lemma, reading }) =>
 				lemma.canonicalForm === "weshalb" &&
 				reading.emojiDescription.startsWith("🧩"),
 		);
 		expect(weshalb?.knowledge.semanticRelations).toEqual({
+			targetKind: "reading",
 			synonym: [
 				expect.objectContaining({
-					canonicalForm: "warum",
-					coreFeatures: { comparable: null },
+					unitKind: "Reading",
+					emojiDescription: "🧩🤔",
+					lemma: expect.objectContaining({
+						canonicalForm: "warum",
+						coreFeatures: { comparable: null },
+					}),
 				}),
 			],
 		});
@@ -205,14 +210,18 @@ describe("the German authored inventory", () => {
 			expect(lemma.coreFeatures).toEqual({ comparable: null });
 			expect(reading.emojiDescription.startsWith("🤝")).toBe(true);
 		}
-		const emojiOf = (text: string) =>
+		const emojiOf = (text: string, kind?: string) =>
 			authoredMembers
-				.filter(({ lemma }) => lemma.canonicalForm === text)
+				.filter(
+					({ lemma }) =>
+						lemma.canonicalForm === text &&
+						(kind === undefined || lemma.kind === kind),
+				)
 				.map(({ reading }) => reading.emojiDescription);
-		expect(emojiOf("miteinander")).toEqual(["🤝🔗"]);
-		expect(emojiOf("damit")).toEqual(["🔗"]);
+		expect(emojiOf("miteinander", "ADV")).toEqual(["🤝🔗"]);
+		expect(emojiOf("damit", "ADV")).toEqual(["🔗"]);
 		// Standalone einander stays one PRON Lemma.
-		expect(emojiOf("einander")).toEqual(["🤝"]);
+		expect(emojiOf("einander", "PRON")).toEqual(["🤝"]);
 	});
 
 	test("authors the her- and hin- adverbs as one ADV with no series marker and one Reading", () => {

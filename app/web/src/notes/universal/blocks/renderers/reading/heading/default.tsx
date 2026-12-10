@@ -11,6 +11,7 @@ import {
 import { ArrowUpRightIcon, Loader2Icon, Volume2Icon } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { ttsControlLabel, useTtsPlayer } from "@/hooks/use-tts-player";
+import { PragmaticPills } from "@/views/lenses/lens-badges";
 import type { Id } from "../../../../../../../convex/_generated/dataModel";
 import { coreGender } from "../../../../../../../shared/grammatical-gender";
 import {
@@ -58,6 +59,9 @@ type ReadingHeadingNote = {
 	readonly knowledge: {
 		readonly transcription?: string | null;
 		readonly displayForm?: string | null;
+		readonly register?: string;
+		readonly attitude?: string;
+		readonly variety?: readonly string[];
 	};
 	readonly pending?: ReadingNotePending;
 };
@@ -150,6 +154,16 @@ export function ReadingHeading({
 	);
 }
 
+function hasVisiblePragmatics(
+	knowledge: ReadingHeadingNote["knowledge"],
+): boolean {
+	return Boolean(
+		(knowledge.register && knowledge.register !== "Neutral") ||
+			knowledge.attitude ||
+			(knowledge.variety && knowledge.variety.length > 0),
+	);
+}
+
 /**
  * The Sheet sub-header directly beneath a Reading's headword: IPA, Listen
  * audio pill, YouGlish link, and grammatical metadata (`Adjective · comparable`),
@@ -197,8 +211,15 @@ export function ReadingSubHeader({
 	);
 	const hasPronunciationRow = showIpa || showSpeaker || showYouglish;
 	const metadata = formatLemmaMetadata(lemma);
+	const hasPragmatics = hasVisiblePragmatics(note.knowledge);
 
-	if (!hasPronunciationRow && metadata.length === 0 && !ttsError) return null;
+	if (
+		!hasPronunciationRow &&
+		metadata.length === 0 &&
+		!hasPragmatics &&
+		!ttsError
+	)
+		return null;
 
 	return (
 		<NoteMorphReveal visibility="sheet">
@@ -223,14 +244,19 @@ export function ReadingSubHeader({
 						) : null}
 					</div>
 				) : null}
-				{metadata.length > 0 ? (
+				{metadata.length > 0 || hasPragmatics ? (
 					<div
 						data-slot="reading-metadata"
-						className="flex flex-wrap items-center gap-y-1 text-xs leading-[1.4] text-ink-muted"
+						className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs leading-[1.4] text-ink-muted"
 					>
 						{metadata.map((item) => (
 							<span key={item}>{item}</span>
 						))}
+						<PragmaticPills
+							register={note.knowledge.register}
+							attitude={note.knowledge.attitude}
+							variety={note.knowledge.variety}
+						/>
 					</div>
 				) : null}
 				{ttsError ? (

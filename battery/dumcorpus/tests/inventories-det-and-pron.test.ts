@@ -146,10 +146,20 @@ describe("the German authored inventory", () => {
 		expect(
 			authoredMembers.find(
 				({ lemma }) => lemma.canonicalForm === "selber",
-			)?.knowledge.semanticRelations?.synonym,
-		).toEqual([
-			expect.objectContaining({ kind: "ADV", canonicalForm: "selbst" }),
-		]);
+			)?.knowledge.semanticRelations,
+		).toEqual({
+			targetKind: "reading",
+			synonym: [
+				expect.objectContaining({
+					unitKind: "Reading",
+					emojiDescription: "🫵",
+					lemma: expect.objectContaining({
+						kind: "ADV",
+						canonicalForm: "selbst",
+					}),
+				}),
+			],
+		});
 	});
 
 	test("authors etwas as an invariant Ind DET and PRON (de/pron-or-det-by-use)", () => {

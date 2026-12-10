@@ -84,9 +84,16 @@ export type RemoveOccurrenceRequest = {
 	emptyReading?: EmptyReadingPolicy;
 };
 
-/** Removes a Reading and its links as `removeOccurrence` would (ADR 0043). */
+/**
+ * Removes a Reading and its links as `removeOccurrence` would (ADR 0043).
+ * When `replacementReading` is given (a merge or relabel `A → B`, ADR 0011,
+ * ADR 0059), incoming Reading-mode claims targeting `reading` re-target to
+ * `replacementReading` (deduping self-edges) instead of being retracted or
+ * downgraded.
+ */
 export type RemoveReadingRequest<L extends Dumling.Language> = {
 	reading: Dumling.Reading<L>;
+	replacementReading?: Dumling.Reading<L>;
 };
 
 /**

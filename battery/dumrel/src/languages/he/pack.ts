@@ -1,4 +1,5 @@
 import { plainFormKey } from "dumling";
+import { isHebrewDisplayFormCompatible } from "../../display-form-compatibility.js";
 import { issue } from "../../issue.js";
 import { defineDumrelLanguagePack } from "../pack.js";
 import { duplicateComplementIssue } from "../valency-helpers.js";
@@ -28,6 +29,9 @@ export const hebrewLanguagePack = defineDumrelLanguagePack({
 				/[ךםןףץ]/gu,
 				(letter) => HEBREW_FINAL_FOLDS[letter] ?? letter,
 			),
+		defaultHeadedness: "leftmost",
+		ultimateRootOptIn: true,
+		displayFormCompatible: isHebrewDisplayFormCompatible,
 	},
 	valency: {
 		policy: {

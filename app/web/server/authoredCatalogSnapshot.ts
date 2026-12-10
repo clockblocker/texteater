@@ -10,13 +10,16 @@ import {
 	dutchClitics,
 	dutchFusions,
 	germanAbbreviations,
+	germanAdpositionEntry,
 	germanClitics,
 	germanFusions,
+	morphemeCatalogFor,
 	selectGrammaticalAlternatives,
 } from "dumcorpus/inventories";
 import type * as Dumling from "dumling/types";
 import type * as Dumrel from "dumrel/types";
 import {
+	type AuthoredCatalogMorpheme,
 	type AuthoredGrammaticalAlternative,
 	type AuthoredShorthandKind,
 	closedRouteKey,
@@ -41,6 +44,7 @@ type AuthoredCatalogReadingRow = {
 	readonly reading: unknown;
 	readonly lemma: unknown;
 	readonly knowledge: unknown;
+	readonly functionalFacets?: unknown;
 	readonly usageTip?: Readonly<Record<Dumrel.TranslationLanguage, string>>;
 	readonly seeGuideId?: string;
 };
@@ -77,6 +81,7 @@ export type AuthoredCatalogSnapshot = {
 	readonly contentHash: string;
 	readonly closedRoutes: readonly string[];
 	readonly readings: readonly AuthoredCatalogReadingRow[];
+	readonly morphemes: readonly AuthoredCatalogMorpheme[];
 	readonly fusions: readonly AuthoredCatalogFusionRow[];
 	readonly shorthands: readonly AuthoredCatalogShorthandRow[];
 	readonly components: readonly AuthoredCatalogComponentRow[];
@@ -218,6 +223,51 @@ function buildSubjectExpletiveComponent(): AuthoredCatalogComponentRow | null {
 	};
 }
 
+function deriveAdpositionFacets(
+	entry: NonNullable<ReturnType<typeof germanAdpositionEntry>>,
+) {
+	if (entry.family === "Locution") {
+		return {
+			kind: "adposition",
+			governedCases: [...entry.cases.allowed],
+			twoWay: entry.cases.twoWay,
+			...(entry.cases.preferred
+				? { preferredCase: entry.cases.preferred }
+				: {}),
+			positions: ["Circum"],
+		};
+	}
+	const positions: string[] = [];
+	const cases = new Set<string>();
+	let twoWay = false;
+	let preferredCase: string | null = null;
+	for (const [pos, cfg] of Object.entries(entry.positions)) {
+		if (!cfg) continue;
+		positions.push(pos);
+		for (const c of cfg.allowed) cases.add(c);
+		if (cfg.twoWay) twoWay = true;
+		if (cfg.preferred) preferredCase = cfg.preferred;
+	}
+	return {
+		kind: "adposition",
+		governedCases: [...cases],
+		twoWay,
+		...(preferredCase ? { preferredCase } : {}),
+		positions,
+	};
+}
+
+function deriveFunctionalFacets(
+	member: (typeof authoredMembers)[number],
+): unknown {
+	if (member.functionalFacets !== undefined) return member.functionalFacets;
+	if (member.lemma.language !== "de" || member.lemma.kind !== "ADP") {
+		return undefined;
+	}
+	const entry = germanAdpositionEntry(member.lemma);
+	return entry ? deriveAdpositionFacets(entry) : undefined;
+}
+
 let cachedSnapshot: AuthoredCatalogSnapshot | undefined;
 
 /**
@@ -243,6 +293,7 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 			"pronType" in member.lemma.coreFeatures &&
 			member.lemma.coreFeatures.pronType === "Art";
 
+		const functionalFacets = deriveFunctionalFacets(member);
 		readings.push({
 			readingKey,
 			lemmaKey,
@@ -251,6 +302,7 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 			reading: member.reading,
 			lemma: member.lemma,
 			knowledge: member.knowledge,
+			...(functionalFacets !== undefined ? { functionalFacets } : {}),
 			...(member.usageTip ? { usageTip: member.usageTip } : {}),
 			...(member.seeGuideId ? { seeGuideId: member.seeGuideId } : {}),
 		});
@@ -362,9 +414,24 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 	const components = [...componentByKey.values()].sort((a, b) =>
 		a.componentKey.localeCompare(b.componentKey),
 	);
+	const morphemes: AuthoredCatalogMorpheme[] = morphemeCatalogFor("de")
+		.map((entry) => ({
+			morphemeKey: `${entry.language}:${entry.kind}:${entry.canonicalForm}`,
+			language: entry.language,
+			canonicalForm: entry.canonicalForm,
+			kind: entry.kind,
+			...(entry.separability ? { separability: entry.separability } : {}),
+			glossEn: entry.gloss.en,
+			glossRu: entry.gloss.ru,
+			coreFunctionEn: entry.coreFunction.en,
+			coreFunctionRu: entry.coreFunction.ru,
+			examples: [...entry.examples],
+		}))
+		.sort((a, b) => a.morphemeKey.localeCompare(b.morphemeKey));
 	const payload = {
 		closedRoutes,
 		readings,
+		morphemes,
 		fusions,
 		shorthands,
 		components,

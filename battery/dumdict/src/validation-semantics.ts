@@ -1,7 +1,7 @@
 import { frameAdpositionCaseIssues } from "dumcorpus/adposition-cases";
 import { readingIdentityKey, sameLemma, sameReading } from "dumling";
 import type * as Dumling from "dumling/types";
-import { directRelationsFor } from "dumrel";
+import { matchesCoreFeaturesFilter } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 
 import { shadowMatchesLemma } from "./core/identity.js";
@@ -10,6 +10,7 @@ import {
 	linkNamesOwnSurface,
 } from "./core/occurrence/links.js";
 import { paradigmFitsLemma } from "./core/occurrence/paradigm.js";
+import { relationTargetsOf } from "./core/relation-targets.js";
 import type { DeepReadonly, PendingEntryId } from "./domain-types.js";
 import { makeSurfaceId } from "./dumling-id.js";
 import { dumdictLanguages } from "./generated/languages.js";
@@ -76,23 +77,16 @@ function knowledgeUsesLanguage(
 	knowledge: Dumrel.ReadingKnowledge,
 	language: Dumling.Language,
 ): boolean {
-	const relations = knowledge.semanticRelations;
-	if (relations?.targetKind === "reading") {
+	for (const entry of relationTargetsOf(
+		knowledge.semanticRelations,
+		language,
+	)) {
 		if (
-			(relations.synonym ?? []).some(
-				(target) => !readingUsesLanguage(target, language),
-			)
+			entry.targetKind === "reading"
+				? !readingUsesLanguage(entry.target, language)
+				: !lemmaUsesLanguage(entry.target, language)
 		)
 			return false;
-	} else {
-		for (const relation of directRelationsFor(language)) {
-			if (
-				(relations?.[relation] ?? []).some(
-					(target) => !lemmaUsesLanguage(target, language),
-				)
-			)
-				return false;
-		}
 	}
 
 	const pieces = [
@@ -131,11 +125,11 @@ export function knowledgeChangeUsesLanguage<L extends Dumling.Language>(
 	language: L,
 ): change is Dumrel.LanguageKnowledgeChange<L> {
 	if (change.aspect === "semanticRelations" && "value" in change)
-		return change.targetKind === "reading"
-			? change.value.every((reading) =>
-					readingUsesLanguage(reading, language),
-				)
-			: change.value.every((lemma) => lemmaUsesLanguage(lemma, language));
+		return change.value.every((target) =>
+			target.unitKind === "Reading"
+				? readingUsesLanguage(target, language)
+				: lemmaUsesLanguage(target, language),
+		);
 	if (change.aspect === "breakdown" && "value" in change)
 		return knowledgeUsesLanguage(
 			{ breakdown: { [change.part]: change.value } },
@@ -213,6 +207,7 @@ type PendingSemanticRelationRecordLike = {
 	readonly pending: {
 		readonly relation: string;
 		readonly target: Dumrel.UnitShadow;
+		readonly coreFeaturesFilter?: Dumrel.PendingCoreFeaturesFilter;
 	};
 	readonly resolvedLemma?: Dumling.Lemma;
 	readonly sourceReading: Dumling.Reading;
@@ -231,32 +226,33 @@ type PlannedChangeLike = {
 	readonly type: string;
 };
 
+function relationSpace(family: Dumling.Family): Dumling.Family {
+	return family === "Locution" ? "Lexeme" : family;
+}
+
 function readingEntryHasNoDirectSameLemma(entry: ReadingEntryLike): boolean {
-	const relations = entry.knowledge?.semanticRelations;
-	if (relations?.targetKind === "reading")
-		return (relations.synonym ?? []).every(
-			(target) => !sameReading(entry.reading, target),
-		);
-	return directRelationsFor(entry.reading.lemma.language).every((relation) =>
-		(relations?.[relation] ?? []).every(
-			(target) => !sameLemma(entry.reading.lemma, target),
-		),
+	return relationTargetsOf(
+		entry.knowledge?.semanticRelations,
+		entry.reading.lemma.language,
+	).every((item) =>
+		item.targetKind === "reading"
+			? !sameReading(entry.reading, item.target)
+			: !sameLemma(entry.reading.lemma, item.target),
 	);
 }
 
 function readingEntryTargetsShareFamily(entry: ReadingEntryLike): boolean {
-	const relations = entry.knowledge?.semanticRelations;
-	if (!relations) return true;
-	const family = entry.reading.lemma.family;
-	return relations.targetKind === "reading"
-		? (relations.synonym ?? []).every(
-				(target) => target.lemma.family === family,
-			)
-		: directRelationsFor(entry.reading.lemma.language).every((relation) =>
-				(relations[relation] ?? []).every(
-					(target) => target.family === family,
-				),
-			);
+	const space = relationSpace(entry.reading.lemma.family);
+	return relationTargetsOf(
+		entry.knowledge?.semanticRelations,
+		entry.reading.lemma.language,
+	).every((item) => {
+		const targetFamily =
+			item.targetKind === "reading"
+				? item.target.lemma.family
+				: item.target.family;
+		return relationSpace(targetFamily) === space;
+	});
 }
 
 function surfaceOwnerMatches(entry: SurfaceEntryLike): boolean {
@@ -285,8 +281,9 @@ function pendingLocatorMatchesRelation(
 }
 
 /**
- * A resolved record names a Lemma its Shadow matches, other than its source
- * Reading's own Lemma, which no relation targets (system ADR 0011).
+ * A resolved record names a Lemma its Shadow and `coreFeaturesFilter` match,
+ * other than its source Reading's own Lemma, which no Lemma-targeted relation
+ * targets (system ADR 0011, ADR 0059).
  */
 function pendingResolutionMatches(
 	record: PendingSemanticRelationRecordLike,
@@ -295,6 +292,10 @@ function pendingResolutionMatches(
 	return (
 		resolved === undefined ||
 		(shadowMatchesLemma(record.pending.target, resolved) &&
+			matchesCoreFeaturesFilter(
+				resolved,
+				record.pending.coreFeaturesFilter,
+			) &&
 			!sameLemma(resolved, record.sourceReading.lemma))
 	);
 }

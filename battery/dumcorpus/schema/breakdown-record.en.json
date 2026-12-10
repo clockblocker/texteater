@@ -112,7 +112,7 @@
 					"$ref": "#/$defs/__schema163"
 				},
 				"source": {
-					"$ref": "#/$defs/__schema173"
+					"$ref": "#/$defs/__schema174"
 				}
 			},
 			"additionalProperties": false,
@@ -139,7 +139,7 @@
 						"type": "object",
 						"properties": {
 							"rule": {
-								"$ref": "#/$defs/__schema175"
+								"$ref": "#/$defs/__schema176"
 							},
 							"hash": {
 								"type": "string",
@@ -159,14 +159,14 @@
 						"type": "object",
 						"properties": {
 							"title": {
-								"$ref": "#/$defs/__schema175"
+								"$ref": "#/$defs/__schema176"
 							},
 							"url": {
 								"type": "string",
 								"format": "uri"
 							},
 							"supports": {
-								"$ref": "#/$defs/__schema175"
+								"$ref": "#/$defs/__schema176"
 							}
 						},
 						"required": [
@@ -189,12 +189,12 @@
 			"type": "object",
 			"properties": {
 				"rationale": {
-					"$ref": "#/$defs/__schema175"
+					"$ref": "#/$defs/__schema176"
 				},
 				"knownMistakes": {
 					"type": "array",
 					"items": {
-						"$ref": "#/$defs/__schema175"
+						"$ref": "#/$defs/__schema176"
 					}
 				}
 			},
@@ -3204,6 +3204,9 @@
 				},
 				"morphemes": {
 					"$ref": "#/$defs/__schema172"
+				},
+				"headPieceIndex": {
+					"$ref": "#/$defs/__schema173"
 				}
 			},
 			"additionalProperties": false,
@@ -4202,13 +4205,25 @@
 			"$ref": "#/$defs/__schema165"
 		},
 		"__schema173": {
+			"anyOf": [
+				{
+					"type": "integer",
+					"minimum": 0,
+					"maximum": 9007199254740991
+				},
+				{
+					"type": "null"
+				}
+			]
+		},
+		"__schema174": {
 			"type": "object",
 			"properties": {
 				"target": {
 					"$ref": "#/$defs/__schema167"
 				},
 				"meaning": {
-					"$ref": "#/$defs/__schema174"
+					"$ref": "#/$defs/__schema175"
 				}
 			},
 			"required": [
@@ -4217,14 +4232,14 @@
 			"additionalProperties": false,
 			"description": "The immediate base of a formation whose letters can't be cut into pieces: a conversion, participle, acronym or clipping."
 		},
-		"__schema174": {
+		"__schema175": {
 			"type": "string",
 			"enum": [
 				"Verbal",
 				"Drifted"
 			]
 		},
-		"__schema175": {
+		"__schema176": {
 			"type": "string",
 			"minLength": 1
 		}

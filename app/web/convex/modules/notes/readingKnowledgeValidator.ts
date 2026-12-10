@@ -1,9 +1,14 @@
 import { v } from "convex/values";
 import {
+	attitudeValues,
 	formulaRoleValues,
+	keigoLevelValues,
+	lexicalStratumValues,
 	locutionTypeValues,
+	registerValues,
 	sayingTypeValues,
 	translationPieceKindValues,
+	varietyValues,
 } from "dumrel";
 import { literalUnion } from "../../model/validators";
 import { participleMeaningValidator } from "./relations";
@@ -59,6 +64,11 @@ const readingValueReadingValidator = v.object({
 	emojiDescription: v.optional(v.string()),
 });
 
+const mixedRelationTargetValidator = v.union(
+	readingValueLemmaValidator,
+	readingValueReadingValidator,
+);
+
 export const governedCaseValidator = v.union(
 	v.literal("Acc"),
 	v.literal("Dat"),
@@ -111,6 +121,37 @@ export const valencyPatternValidator = v.array(
 	),
 );
 
+const registerValidator = literalUnion(registerValues);
+const attitudeValidator = literalUnion(attitudeValues);
+const varietyValidator = literalUnion(varietyValues);
+const lexicalStratumValidator = literalUnion(lexicalStratumValues);
+const keigoLevelValidator = literalUnion(keigoLevelValues);
+
+function relationFieldsValidator<
+	T extends
+		| typeof readingValueLemmaValidator
+		| typeof readingValueReadingValidator
+		| typeof mixedRelationTargetValidator,
+>(targetValidator: T) {
+	return {
+		synonym: v.optional(v.array(targetValidator)),
+		nearSynonym: v.optional(v.array(targetValidator)),
+		antonym: v.optional(v.array(targetValidator)),
+		nearAntonym: v.optional(v.array(targetValidator)),
+		converse: v.optional(v.array(targetValidator)),
+		causativeOf: v.optional(v.array(targetValidator)),
+		baseVerbOf: v.optional(v.array(targetValidator)),
+		passiveOf: v.optional(v.array(targetValidator)),
+		activeOf: v.optional(v.array(targetValidator)),
+		hypernym: v.optional(v.array(targetValidator)),
+		hyponym: v.optional(v.array(targetValidator)),
+		meronym: v.optional(v.array(targetValidator)),
+		holonym: v.optional(v.array(targetValidator)),
+		endonym: v.optional(v.array(targetValidator)),
+		exonym: v.optional(v.array(targetValidator)),
+	};
+}
+
 /**
  * A Reading's Knowledge as the Reading Note returns it; Dumrel's parse has
  * already checked every aspect.
@@ -129,6 +170,7 @@ export const readingKnowledgeValidator = v.object({
 		v.object({
 			constituents: v.optional(breakdownPiecesValidator),
 			morphemes: v.optional(breakdownPiecesValidator),
+			headPieceIndex: v.optional(v.union(v.number(), v.null())),
 		}),
 	),
 	valency: v.optional(v.array(valencyPatternValidator)),
@@ -148,33 +190,26 @@ export const readingKnowledgeValidator = v.object({
 		}),
 	),
 	formulaRole: v.optional(literalUnion(formulaRoleValues)),
+	// Pragmatic & sociolinguistic metadata (ADR 0059).
+	register: v.optional(registerValidator),
+	attitude: v.optional(attitudeValidator),
+	variety: v.optional(v.array(varietyValidator)),
+	stratum: v.optional(lexicalStratumValidator),
+	keigo: v.optional(keigoLevelValidator),
 	semanticRelations: v.optional(
 		v.union(
 			v.object({
 				targetKind: v.optional(v.literal("lemma")),
-				synonym: v.optional(v.array(readingValueLemmaValidator)),
-				nearSynonym: v.optional(v.array(readingValueLemmaValidator)),
-				antonym: v.optional(v.array(readingValueLemmaValidator)),
-				nearAntonym: v.optional(v.array(readingValueLemmaValidator)),
-				hypernym: v.optional(v.array(readingValueLemmaValidator)),
-				hyponym: v.optional(v.array(readingValueLemmaValidator)),
-				meronym: v.optional(v.array(readingValueLemmaValidator)),
-				holonym: v.optional(v.array(readingValueLemmaValidator)),
-				endonym: v.optional(v.array(readingValueLemmaValidator)),
-				exonym: v.optional(v.array(readingValueLemmaValidator)),
+				...relationFieldsValidator(readingValueLemmaValidator),
 			}),
 			v.object({
 				targetKind: v.literal("reading"),
-				synonym: v.optional(v.array(readingValueReadingValidator)),
-				nearSynonym: v.optional(v.array(readingValueReadingValidator)),
-				antonym: v.optional(v.array(readingValueReadingValidator)),
-				nearAntonym: v.optional(v.array(readingValueReadingValidator)),
-				hypernym: v.optional(v.array(readingValueReadingValidator)),
-				hyponym: v.optional(v.array(readingValueReadingValidator)),
-				meronym: v.optional(v.array(readingValueReadingValidator)),
-				holonym: v.optional(v.array(readingValueReadingValidator)),
-				endonym: v.optional(v.array(readingValueReadingValidator)),
-				exonym: v.optional(v.array(readingValueReadingValidator)),
+				...relationFieldsValidator(readingValueReadingValidator),
+				endonym: v.optional(v.array(readingValueLemmaValidator)),
+			}),
+			v.object({
+				targetKind: v.literal("mixed"),
+				...relationFieldsValidator(mixedRelationTargetValidator),
 			}),
 		),
 	),

@@ -2,7 +2,7 @@ import { isRecord } from "common-utils";
 import { type Infer, v } from "convex/values";
 import { dutchMorphemePolicy, germanMorphemePolicy } from "dumcorpus/runtime";
 import type * as Dumling from "dumling/types";
-import { propagateMorphemes } from "dumrel";
+import { defaultHeadPieceIndex, propagateMorphemes } from "dumrel";
 import type * as Dumrel from "dumrel/types";
 import { lemmaIdentityKey } from "../../../server/linguisticIdentity";
 import {
@@ -18,6 +18,11 @@ import {
 	prefetchMorphemeSources,
 } from "../../model/breakdownParts";
 import { shadowKeyFor } from "../../model/shadows";
+import {
+	countVisitorReadingEncounters,
+	extractLemmaGender,
+	extractOneLineGloss,
+} from "./knowledgeGloss";
 import {
 	collatorFor,
 	createReadingOwnerLoader,
@@ -97,6 +102,12 @@ export const formationsValidator = v.array(
 				/** The Reading's Reflexive Slot, for its Citation (ADR 0052). */
 				reflexive: reflexiveSlotValidator,
 				kind: v.string(),
+				gender: v.optional(v.string()),
+				gloss: v.optional(v.string()),
+				headRole: v.optional(
+					v.union(v.literal("head"), v.literal("modifier"), v.null()),
+				),
+				encounterCount: v.optional(v.number()),
 				target: v.object({
 					kind: v.literal("Reading"),
 					readingId: v.id("readings"),
@@ -286,7 +297,113 @@ export async function loadBreakdownView(
 export type LoadFormationsOptions = {
 	readonly ownerLoader?: ReadingOwnerLoader;
 	readonly preloadedReferences?: readonly Doc<"structuralShadowReferences">[];
+	readonly visitorId?: string;
 };
+
+function computeFormationHeadRole(
+	lemma: Doc<"lemmas">,
+	breakdown: Dumrel.ReadingKnowledge["breakdown"],
+	matchedPieceIndices: readonly number[],
+): "head" | "modifier" | null {
+	const constituents = breakdown?.constituents;
+	if (!constituents || matchedPieceIndices.length === 0) return null;
+	const headIndex =
+		breakdown.headPieceIndex !== undefined
+			? breakdown.headPieceIndex
+			: defaultHeadPieceIndex(
+					lemma.language as Dumling.Language,
+					lemma.family as Dumling.Family,
+					constituents,
+				);
+	if (headIndex === null || headIndex === undefined) return null;
+	if (headIndex < 0 || headIndex >= constituents.length) return null;
+	const matchedLexical = matchedPieceIndices.some((idx) => {
+		const piece = constituents[idx];
+		return (
+			piece !== undefined &&
+			"target" in piece &&
+			piece.target !== undefined &&
+			piece.target.family !== "Morpheme"
+		);
+	});
+	if (!matchedLexical) return null;
+	return matchedPieceIndices.includes(headIndex) ? "head" : "modifier";
+}
+
+function collectFormationOwners(
+	references: readonly Doc<"structuralShadowReferences">[],
+): Map<string, { via: "Constituents" | "Source"; pieceIndices: number[] }> {
+	const owners = new Map<
+		string,
+		{ via: "Constituents" | "Source"; pieceIndices: number[] }
+	>();
+	for (const { aspect, path, ownerReadingKey } of references) {
+		if (aspect === "breakdown" && path.startsWith("constituents.")) {
+			const idx = Number.parseInt(path.slice("constituents.".length), 10);
+			const existing = owners.get(ownerReadingKey);
+			if (existing && existing.via === "Constituents") {
+				if (Number.isFinite(idx)) existing.pieceIndices.push(idx);
+			} else {
+				owners.set(ownerReadingKey, {
+					via: "Constituents",
+					pieceIndices: Number.isFinite(idx) ? [idx] : [],
+				});
+			}
+		} else if (aspect === "source" && !owners.has(ownerReadingKey)) {
+			owners.set(ownerReadingKey, { via: "Source", pieceIndices: [] });
+		}
+	}
+	return owners;
+}
+
+function buildFormationItem(input: {
+	readonly via: "Constituents" | "Source";
+	readonly pieceIndices: readonly number[];
+	readonly reading: Doc<"readings">;
+	readonly lemma: Doc<"lemmas">;
+	readonly knowledge: unknown;
+	readonly encounterCount: number | undefined;
+	readonly includeEncounterCount: boolean;
+}): {
+	readonly group: FormationsView[number]["group"];
+	readonly item: FormationsView[number]["formations"][number];
+} | null {
+	const breakdown = asKnowledge(input.knowledge).breakdown;
+	let group: FormationsView[number]["group"] = "Sourced";
+	let headRole: "head" | "modifier" | null = null;
+	if (input.via === "Constituents") {
+		const constituents = breakdown?.constituents;
+		if (!constituents) return null;
+		group = formationGroupOf(input.lemma, constituents);
+		headRole = computeFormationHeadRole(
+			input.lemma,
+			breakdown,
+			input.pieceIndices,
+		);
+	}
+	const gender = extractLemmaGender(input.lemma.coreFeatures);
+	const gloss = extractOneLineGloss(input.knowledge);
+	return {
+		group,
+		item: {
+			readingId: input.reading._id,
+			canonicalForm: input.lemma.canonicalForm,
+			emojiDescription: unitReadingEmojiDescription(input.reading),
+			reflexive: storedReflexiveSlot(
+				input.knowledge,
+				input.lemma.language,
+			),
+			kind: input.lemma.kind,
+			...(gender ? { gender } : {}),
+			...(gloss ? { gloss } : {}),
+			...(headRole !== null ? { headRole } : {}),
+			...(input.includeEncounterCount
+				? { encounterCount: input.encounterCount ?? 0 }
+				: {}),
+			target: { kind: "Reading", readingId: input.reading._id },
+		},
+	};
+}
 
 /**
  * The stored words built on a base (ADR 0050): those whose Constituents link
@@ -313,43 +430,42 @@ async function loadFormationsOfShadow(
 		language ? Promise.resolve(null) : ctx.db.get(shadowId),
 	]);
 	const sortLocale = language ?? shadow?.language ?? SCROLL_TARGET_LANGUAGE;
-	const owners = new Map<string, "Constituents" | "Source">();
-	for (const { aspect, path, ownerReadingKey } of references) {
-		if (aspect === "breakdown" && path.startsWith("constituents."))
-			owners.set(ownerReadingKey, "Constituents");
-		else if (aspect === "source" && !owners.has(ownerReadingKey))
-			owners.set(ownerReadingKey, "Source");
-	}
+	const owners = collectFormationOwners(references);
 	if (owners.size === 0) return [];
 	const ownerLoader = options?.ownerLoader ?? createReadingOwnerLoader(ctx);
 	const loadedByKey = await ownerLoader.loadMany([...owners.keys()]);
+	const readingIds = [...owners.keys()].flatMap((ownerKey) => {
+		const reading = loadedByKey.get(ownerKey)?.reading;
+		return reading ? [reading._id] : [];
+	});
+	const encounters = options?.visitorId
+		? await countVisitorReadingEncounters(
+				ctx,
+				options.visitorId,
+				readingIds,
+			)
+		: new Map<Id<"readings">, number>();
+
 	const groups = new Map<
 		FormationsView[number]["group"],
 		FormationsView[number]["formations"]
 	>();
-	for (const [ownerReadingKey, via] of owners) {
+	for (const [ownerReadingKey, { via, pieceIndices }] of owners) {
 		const loaded = loadedByKey.get(ownerReadingKey);
-		const reading = loaded?.reading ?? null;
-		const lemma = loaded?.lemma ?? null;
-		if (!reading || !lemma) continue;
-		const row = loaded?.knowledge ?? null;
-		let group: FormationsView[number]["group"] = "Sourced";
-		if (via === "Constituents") {
-			const constituents = asKnowledge(row?.knowledge).breakdown
-				?.constituents;
-			if (!constituents) continue;
-			group = formationGroupOf(lemma, constituents);
-		}
-		const members = groups.get(group) ?? [];
-		members.push({
-			readingId: reading._id,
-			canonicalForm: lemma.canonicalForm,
-			emojiDescription: unitReadingEmojiDescription(reading),
-			reflexive: storedReflexiveSlot(row?.knowledge, lemma.language),
-			kind: lemma.kind,
-			target: { kind: "Reading", readingId: reading._id },
+		if (!loaded?.reading || !loaded.lemma) continue;
+		const built = buildFormationItem({
+			via,
+			pieceIndices,
+			reading: loaded.reading,
+			lemma: loaded.lemma,
+			knowledge: loaded.knowledge?.knowledge,
+			encounterCount: encounters.get(loaded.reading._id),
+			includeEncounterCount: options?.visitorId !== undefined,
 		});
-		groups.set(group, members);
+		if (!built) continue;
+		const members = groups.get(built.group) ?? [];
+		members.push(built.item);
+		groups.set(built.group, members);
 	}
 	const collator = collatorFor(sortLocale);
 	return formationGroupValues.flatMap((group) => {
@@ -358,12 +474,17 @@ async function loadFormationsOfShadow(
 			? [
 					{
 						group,
-						formations: formations.sort((left, right) =>
-							collator.compare(
+						formations: formations.sort((left, right) => {
+							const leftEnc =
+								(left.encounterCount ?? 0) > 0 ? 1 : 0;
+							const rightEnc =
+								(right.encounterCount ?? 0) > 0 ? 1 : 0;
+							if (leftEnc !== rightEnc) return rightEnc - leftEnc;
+							return collator.compare(
 								left.canonicalForm,
 								right.canonicalForm,
-							),
-						),
+							);
+						}),
 					},
 				]
 			: [];

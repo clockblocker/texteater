@@ -30,13 +30,28 @@ export const member: AuthoredMember<"de"> = {
 			en: [[{ kind: "Text", text: "just" }]],
 			ru: [[{ kind: "Text", text: "-ка" }]],
 		},
-		semanticRelations: { synonym: [modalParticleLemma("einmal")] },
+		register: "Colloquial",
+		semanticRelations: {
+			targetKind: "reading",
+			synonym: [
+				{
+					unitKind: "Reading",
+					emojiDescription: "🫴",
+					lemma: modalParticleLemma("einmal"),
+				},
+			],
+		},
+	},
+	functionalFacets: {
+		kind: "modalParticle",
+		clauseTypes: ["Imperative", "Declarative", "Question"],
+		pragmaticTone: "Softening",
 	},
 	coverage: {
 		transcription: "Authored",
 		definition: "Authored",
 		translations: { en: "Authored", ru: "Authored" },
-		semanticRelationTargetKind: "lemma",
+		semanticRelationTargetKind: "reading",
 		semanticRelations: {
 			synonym: "Authored",
 			nearSynonym: "ReviewedEmpty",

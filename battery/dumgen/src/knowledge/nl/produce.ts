@@ -14,6 +14,7 @@ import {
 } from "../produce-engine.js";
 import type { KnowledgeProduction, ProduceKnowledgeInput } from "../types.js";
 import { dutchParadigmJobsOf } from "./paradigm.js";
+import { produceDutchPragmatics } from "./pragmatics.js";
 import { produceDutchRelations } from "./relations.js";
 import { produceDutchSource } from "./source.js";
 import {
@@ -39,6 +40,7 @@ const dutchProductionHooks: KnowledgeProductionHooks<"nl"> = {
 	produceLocutionType: produceDutchLocutionType,
 	produceSayingType: produceDutchSayingType,
 	produceFormulaRole: produceDutchFormulaRole,
+	producePragmatics: produceDutchPragmatics,
 	paradigmJobsOf: (context, dimensions, origin, skipped) =>
 		dutchParadigmJobsOf(context, dimensions, origin, skipped).map(
 			({ run, ...job }): ProductionJob<"nl"> => ({

@@ -48,6 +48,7 @@ export type LinkRemoval<L extends Dumling.Language> = {
 	readonly dropped: (link: AttestationLink<L>) => boolean;
 	readonly removesReading?: (reading: Dumling.Reading<L>) => boolean;
 	readonly keepsEmptyReadings?: boolean;
+	readonly readingReplacements?: ReadonlyMap<string, Dumling.Reading<L>>;
 };
 
 /** What a removal takes from one Reading, if anything. */
@@ -245,6 +246,7 @@ export function planLinkRemoval<L extends Dumling.Language>(
 		],
 		removedLemmas: removal.removedLemmas,
 		removedReadings: removal.removedReadings,
+		readingReplacements: request.readingReplacements,
 	});
 	// The claims go before what they name.
 	removal.changes.unshift(...claims.changes);

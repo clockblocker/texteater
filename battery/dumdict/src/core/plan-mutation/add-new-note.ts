@@ -53,7 +53,8 @@ function appendRelation<L extends Dumling.Language>(
 ) {
 	const semanticRelations =
 		knowledge.semanticRelations !== undefined &&
-		knowledge.semanticRelations.targetKind !== "reading"
+		knowledge.semanticRelations.targetKind !== "reading" &&
+		knowledge.semanticRelations.targetKind !== "mixed"
 			? knowledge.semanticRelations
 			: {};
 	const existing = semanticRelations[relation] ?? [];

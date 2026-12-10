@@ -8,6 +8,11 @@ const reviewedEmptyRelations: Readonly<Record<string, string>> = {
 	nearAntonym: "ReviewedEmpty",
 };
 
+const reviewedEmptyWithConverse: Readonly<Record<string, string>> = {
+	...reviewedEmptyRelations,
+	converse: "ReviewedEmpty",
+};
+
 type AuthoredNlLemma = Dumling.Lemma<
 	"nl",
 	Exclude<Dumling.Family<"nl">, "Foreign">
@@ -52,7 +57,10 @@ export function nlMember(spec: NlMemberSpec): AuthoredMember<"nl"> {
 			definition: "Authored",
 			translations: { en: "Authored", ru: "Authored" },
 			semanticRelationTargetKind: "lemma",
-			semanticRelations: reviewedEmptyRelations,
+			semanticRelations:
+				spec.lemma.kind === "ADP" || spec.lemma.kind === "ADV"
+					? reviewedEmptyWithConverse
+					: reviewedEmptyRelations,
 		},
 	};
 }

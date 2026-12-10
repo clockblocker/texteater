@@ -9,8 +9,22 @@ export const authoredCatalogReadingRowValidator = v.object({
 	readingJson: v.string(),
 	lemmaJson: v.string(),
 	knowledgeJson: v.string(),
+	functionalFacetsJson: v.optional(v.string()),
 	usageTipJson: v.optional(v.string()),
 	seeGuideId: v.optional(v.string()),
+});
+
+export const authoredCatalogMorphemeRowValidator = v.object({
+	morphemeKey: v.string(),
+	language: v.string(),
+	canonicalForm: v.string(),
+	kind: v.string(),
+	separability: v.optional(v.string()),
+	glossEn: v.string(),
+	glossRu: v.string(),
+	coreFunctionEn: v.string(),
+	coreFunctionRu: v.string(),
+	examples: v.array(v.string()),
 });
 
 export const authoredCatalogFusionRowValidator = v.object({
@@ -97,9 +111,13 @@ export const authoredCatalogTables = {
 		closedRoutes: v.array(v.string()),
 	}).index("by_key", ["key"]),
 
-	authoredCatalogReadings: defineTable(
-		authoredCatalogReadingRowValidator,
-	).index("by_reading_key", ["readingKey"]),
+	authoredCatalogReadings: defineTable(authoredCatalogReadingRowValidator)
+		.index("by_reading_key", ["readingKey"])
+		.index("by_language", ["language"]),
+
+	authoredCatalogMorphemes: defineTable(authoredCatalogMorphemeRowValidator)
+		.index("by_language", ["language"])
+		.index("by_language_and_form", ["language", "canonicalForm"]),
 
 	authoredCatalogFusions: defineTable(
 		authoredCatalogFusionRowValidator,
@@ -133,6 +151,7 @@ export const authoredCatalogTables = {
  */
 export const authoredCatalogDataTableNames = [
 	"authoredCatalogReadings",
+	"authoredCatalogMorphemes",
 	"authoredCatalogFusions",
 	"authoredCatalogShorthands",
 	"authoredCatalogComponents",

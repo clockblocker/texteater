@@ -6,18 +6,135 @@
  */
 
 /**
- * The relations a Reading's Knowledge stores. Each inverse is projected, never
- * stored: `hyponym` from `hypernym`, `meronym` from `holonym`, and `exonym`
- * from `endonym`, which only a PROPN Reading stores (`Pressburg`: `Bratislava`).
+ * The direct Semantic Relations a Reading's Knowledge may store (ADR 0011,
+ * ADR 0012, ADR 0059). Each inverse is projected, never stored: `hyponym` from
+ * `hypernym`, `meronym` from `holonym`, `exonym` from `endonym`, `baseVerbOf`
+ * from `causativeOf`, and `activeOf` from `passiveOf`.
  */
 export const directSemanticRelationValues = [
 	"synonym",
 	"nearSynonym",
 	"antonym",
 	"nearAntonym",
+	"converse",
+	"causativeOf",
+	"passiveOf",
 	"hypernym",
 	"holonym",
 	"endonym",
+] as const;
+
+/**
+ * Every universal direct and projected Semantic Relation in canonical display
+ * order (ADR 0012, ADR 0059).
+ */
+export const semanticRelationValues = [
+	"synonym",
+	"nearSynonym",
+	"antonym",
+	"nearAntonym",
+	"converse",
+	"causativeOf",
+	"baseVerbOf",
+	"passiveOf",
+	"activeOf",
+	"hypernym",
+	"hyponym",
+	"meronym",
+	"holonym",
+	"endonym",
+	"exonym",
+] as const;
+
+/**
+ * Paired lexical-grammar relations that downgrade back to enriched Pending
+ * Semantic Relations (rather than disappearing permanently) on Pure Deletion
+ * of a target Reading (ADR 0011, ADR 0059).
+ */
+export const pairedStructuralRelationValues = [
+	"causativeOf",
+	"passiveOf",
+	"aspectPartner",
+	"motionPartner",
+	"honorific",
+	"humble",
+	"mimeticCounterpart",
+	"msaEquivalent",
+] as const;
+
+/**
+ * Reading-intrinsic sociolinguistic register (ADR 0059). Closed 7-value
+ * non-identity enum; UI omits `"Neutral"`.
+ */
+export const registerValues = [
+	"Vulgar",
+	"Slang",
+	"Colloquial",
+	"Neutral",
+	"Formal",
+	"Literary",
+	"Archaic",
+] as const;
+
+/**
+ * Optional pragmatic attitude orthogonal to `register` (ADR 0059), capturing
+ * combinations like `Formal + Pejorative` (`Machwerk`) or `Affectionate`
+ * diminutives without bloating `register`.
+ */
+export const attitudeValues = [
+	"Pejorative",
+	"Jocular",
+	"Euphemistic",
+	"Affectionate",
+] as const;
+
+/**
+ * Regional, national, or diglossic variety tags carried as a non-empty set on
+ * Reading Knowledge (ADR 0059): DACH German (`DE`/`AT`/`CH`), Dutch (`NL`/`BE`),
+ * English (`US`/`GB`/`AU`), Arabic diglossia (`MSA`/`Classical`/`EGY`/`LEV`/`GLF`/`MAG`),
+ * Finnish (`Yleiskieli`/`Puhekieli`/`StadinSlangi`), and Japanese (`Tokyo`/`Kansai`).
+ */
+export const varietyValues = [
+	"DE",
+	"AT",
+	"CH",
+	"NL",
+	"BE",
+	"US",
+	"GB",
+	"AU",
+	"MSA",
+	"Classical",
+	"EGY",
+	"LEV",
+	"GLF",
+	"MAG",
+	"Yleiskieli",
+	"Puhekieli",
+	"StadinSlangi",
+	"Tokyo",
+	"Kansai",
+] as const;
+
+/**
+ * Orthogonal lexical stratum for Japanese Reading Knowledge (ADR 0059).
+ */
+export const lexicalStratumValues = [
+	"Wago",
+	"Kango",
+	"Gairaigo",
+	"Hybrid",
+] as const;
+
+/**
+ * Orthogonal 5-value Japanese honorific/politeness axis (ADR 0059).
+ */
+export const keigoLevelValues = [
+	"Plain",
+	"Polite",
+	"Honorific",
+	"Humble",
+	"PoliteHumble",
 ] as const;
 
 export const translationLanguageValues = ["en", "ru"] as const;

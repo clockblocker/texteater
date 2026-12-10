@@ -238,7 +238,7 @@ for (const [stem, ipa, pronType, emoji, definition, en, ru] of [
 	});
 	const irgendjemand = reviewed.find(
 		({ member }) => member.lemma.canonicalForm === "irgendjemand",
-	)?.member.lemma;
+	)?.member.reading;
 	if (!irgendjemand) throw Error("irgendwer needs irgendjemand first");
 	reviewed.push(
 		pronounStemOf(
@@ -250,7 +250,8 @@ for (const [stem, ipa, pronType, emoji, definition, en, ru] of [
 					"Bezeichnet eine beliebige, nicht näher bestimmte Person, umgangssprachlich: Irgendwer hat angerufen.",
 				en: ["someone; anyone"],
 				ru: ["кто-нибудь; кто-то"],
-				synonyms: [irgendjemand],
+				register: "Colloquial",
+				synonymReadings: [irgendjemand],
 			},
 			[
 				{

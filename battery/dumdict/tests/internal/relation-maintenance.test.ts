@@ -156,6 +156,7 @@ describe("relation maintenance planner", () => {
 				(addition) =>
 					addition.reading === englishWalkReading &&
 					addition.relation === "hypernym" &&
+					addition.targetKind !== "reading" &&
 					sameLemma(addition.targetLemma, englishSwimLemma),
 			),
 		).toBe(false);

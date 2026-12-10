@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import {
 	directSemanticRelationValues,
+	semanticRelationValues,
 	translationLanguageValues,
 } from "dumrel";
 import {
@@ -52,14 +53,6 @@ export {
 	surfaceSpellingValidator,
 	visitorError,
 } from "./coreValidators";
-
-/** Dumrel stores the direct relations and projects each inverse. */
-const semanticRelationValues = [
-	...directSemanticRelationValues,
-	"hyponym",
-	"meronym",
-	"exonym",
-] as const;
 
 export const translationLanguageValidator = literalUnion(
 	translationLanguageValues,

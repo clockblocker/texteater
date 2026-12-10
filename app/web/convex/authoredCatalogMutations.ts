@@ -8,6 +8,7 @@ import {
 	authoredCatalogFusionRowValidator,
 	authoredCatalogGuideRowValidator,
 	authoredCatalogGuideTriggerRowValidator,
+	authoredCatalogMorphemeRowValidator,
 	authoredCatalogReadingRowValidator,
 	authoredCatalogShorthandRowValidator,
 } from "./model/tables/authoredCatalog";
@@ -58,6 +59,19 @@ export const insertReadingsBatch = internalMutation({
 	handler: async (ctx, { rows }) => {
 		await Promise.all(
 			rows.map((row) => ctx.db.insert("authoredCatalogReadings", row)),
+		);
+		return null;
+	},
+});
+
+export const insertMorphemesBatch = internalMutation({
+	args: {
+		rows: v.array(authoredCatalogMorphemeRowValidator),
+	},
+	returns: v.null(),
+	handler: async (ctx, { rows }) => {
+		await Promise.all(
+			rows.map((row) => ctx.db.insert("authoredCatalogMorphemes", row)),
 		);
 		return null;
 	},

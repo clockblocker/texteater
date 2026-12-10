@@ -141,6 +141,9 @@ const planRun = Effect.fn("KnowledgeGeneration.planRun")(function* (
 	const requestFor = yield* Effect.promise(getGenerationRequestBuilder);
 	const request = requestFor(reading, qualifiedKinds, {
 		translationLanguages: input.translationLanguages,
+		...(input.semanticRelationsSettings
+			? { semanticRelations: input.semanticRelationsSettings }
+			: {}),
 		topUpOnly: input.topUpOnly,
 	});
 	const plan: KnowledgePlan = {

@@ -61,6 +61,13 @@ function parseAuthoredReadingRow(
 		reading: JSON.parse(row.readingJson) as unknown,
 		lemma: JSON.parse(row.lemmaJson) as unknown,
 		knowledge: JSON.parse(row.knowledgeJson) as unknown,
+		...(row.functionalFacetsJson
+			? {
+					functionalFacets: JSON.parse(
+						row.functionalFacetsJson,
+					) as unknown,
+				}
+			: {}),
 		...(row.usageTipJson
 			? {
 					usageTip: JSON.parse(row.usageTipJson) as Readonly<
@@ -92,6 +99,65 @@ export function convexAuthoredCatalogPort(ctx: ReadCtx): AuthoredCatalogPort {
 				)
 				.unique();
 			return row ? parseAuthoredReadingRow(row) : null;
+		},
+
+		async morphemesForLanguage(language) {
+			const rows = await ctx.db
+				.query("authoredCatalogMorphemes")
+				.withIndex("by_language", (q) => q.eq("language", language))
+				.collect();
+			return rows.map((row) => ({
+				morphemeKey: row.morphemeKey,
+				language: row.language,
+				canonicalForm: row.canonicalForm,
+				kind: row.kind,
+				...(row.separability ? { separability: row.separability } : {}),
+				glossEn: row.glossEn,
+				glossRu: row.glossRu,
+				coreFunctionEn: row.coreFunctionEn,
+				coreFunctionRu: row.coreFunctionRu,
+				examples: row.examples,
+			}));
+		},
+
+		async morphemeByForm(language, canonicalForm) {
+			const normalized = canonicalForm
+				.trim()
+				.replace(/^-|-$/gu, "")
+				.toLocaleLowerCase(language);
+			const candidates = [
+				canonicalForm.trim(),
+				`${normalized}-`,
+				`-${normalized}`,
+				normalized,
+			];
+			for (const candidate of candidates) {
+				const row = await ctx.db
+					.query("authoredCatalogMorphemes")
+					.withIndex("by_language_and_form", (q) =>
+						q
+							.eq("language", language)
+							.eq("canonicalForm", candidate),
+					)
+					.first();
+				if (row) {
+					return {
+						morphemeKey: row.morphemeKey,
+						language: row.language,
+						canonicalForm: row.canonicalForm,
+						kind: row.kind,
+						...(row.separability
+							? { separability: row.separability }
+							: {}),
+						glossEn: row.glossEn,
+						glossRu: row.glossRu,
+						coreFunctionEn: row.coreFunctionEn,
+						coreFunctionRu: row.coreFunctionRu,
+						examples: row.examples,
+					};
+				}
+			}
+			return null;
 		},
 
 		async selectAuthoredArticle(reading) {

@@ -54,19 +54,15 @@ function relationTargetMissing<L extends Dumling.Language>(
 ): boolean {
 	if (change.aspect !== "semanticRelations" || !("value" in change))
 		return false;
-	return change.targetKind === "reading"
-		? change.value.some(
-				(target) =>
-					!slice.relationReadings.some((entry) =>
-						sameReading(entry.reading, target),
-					),
-			)
-		: change.value.some(
-				(target) =>
-					!slice.relationLemmas.some((entry) =>
-						sameLemma(entry.lemma, target),
-					),
-			);
+	return change.value.some((target) =>
+		target.unitKind === "Reading"
+			? !slice.relationReadings.some((entry) =>
+					sameReading(entry.reading, target),
+				)
+			: !slice.relationLemmas.some((entry) =>
+					sameLemma(entry.lemma, target),
+				),
+	);
 }
 
 export function planApplyGeneratedKnowledge<L extends Dumling.Language>(
@@ -142,11 +138,11 @@ export function planApplyGeneratedKnowledge<L extends Dumling.Language>(
 	// exactly, so the Shadow is absorbed and its claim never moves again.
 	const named = new Set(
 		request.changes.flatMap((change) =>
-			change.aspect === "semanticRelations" &&
-			"value" in change &&
-			change.targetKind !== "reading"
-				? change.value.map((lemma) =>
-						namedClaimKey(change.relation, lemma),
+			change.aspect === "semanticRelations" && "value" in change
+				? change.value.flatMap((target) =>
+						target.unitKind === "Lemma"
+							? [namedClaimKey(change.relation, target)]
+							: [],
 					)
 				: [],
 		),

@@ -4,7 +4,7 @@ import {
 	useQuery,
 	useMutation as useReactQueryMutation,
 } from "@tanstack/react-query";
-import { useConvex, useMutation } from "convex/react";
+import { useAction, useConvex, useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { translationLanguageValues } from "dumrel";
 import type * as Dumrel from "dumrel/types";
@@ -211,6 +211,9 @@ function ReadingNoteContainer({
 	const ensureKnowledge = useMutation(
 		api.knowledgeGeneration.ensureForReading,
 	);
+	const ensureShadowPromotions = useAction(
+		api.shadowPromotionActions.ensureShadowPromotions,
+	);
 	const followAlternative = useMutation(
 		api.reviewedNavigation.followGrammaticalAlternative,
 	);
@@ -252,15 +255,16 @@ function ReadingNoteContainer({
 	const needsBaseKnowledge = note.knowledgeState.status !== "Full";
 	const knowledgeActivity = note.knowledgeState.activity;
 	const sawLoadingRef = useRef(false);
+	const promotedScopeRef = useRef<string | null>(null);
 	const ensuredRef = useRef<{
 		readonly scopeKey: string;
 		readonly base: boolean;
 		readonly languages: ReadonlySet<Dumrel.TranslationLanguage>;
 	} | null>(null);
 
-	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- demands missing Knowledge once per Note mount or newly enabled uncovered translation while no run is active
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- demands missing Knowledge once per Note mount or newly enabled uncovered translation while no run is active (including unencountered global Readings navigated via Relations or Lenses)
 	useEffect(() => {
-		if (!attestationId || !ownsEffects) return;
+		if (!ownsEffects) return;
 		if (knowledgeActivity === "Loading") {
 			sawLoadingRef.current = true;
 			return;
@@ -271,7 +275,7 @@ function ReadingNoteContainer({
 			: [];
 		if (!needsBaseKnowledge && missing.length === 0) return;
 
-		const scopeKey = `${visitorId}:${note.target.readingId}:${attestationId}`;
+		const scopeKey = `${visitorId}:${note.target.readingId}:${attestationId ?? "global"}`;
 		const prev =
 			ensuredRef.current?.scopeKey === scopeKey
 				? ensuredRef.current
@@ -290,7 +294,7 @@ function ReadingNoteContainer({
 		void ensureKnowledge({
 			visitorId,
 			readingId: note.target.readingId,
-			attestationId,
+			...(attestationId ? { attestationId } : {}),
 		});
 	}, [
 		attestationId,
@@ -299,6 +303,24 @@ function ReadingNoteContainer({
 		missingTranslationKey,
 		needsBaseKnowledge,
 		note.target.readingId,
+		ownsEffects,
+		visitorId,
+	]);
+
+	// oxlint-disable-next-line textfresser/no-unreasoned-state-sync -- triggers one idempotent bounded shadow-promotion pass (K = 10, ADR 0059) when unpromoted incoming shadows wait on this Reading
+	useEffect(() => {
+		if (!ownsEffects || (note.unpromotedIncomingCount ?? 0) <= 0) return;
+		const scopeKey = `${visitorId}:${note.target.readingId}`;
+		if (promotedScopeRef.current === scopeKey) return;
+		promotedScopeRef.current = scopeKey;
+		void ensureShadowPromotions({
+			readingId: note.target.readingId,
+			visitorId,
+		}).catch(() => {});
+	}, [
+		ensureShadowPromotions,
+		note.target.readingId,
+		note.unpromotedIncomingCount,
 		ownsEffects,
 		visitorId,
 	]);

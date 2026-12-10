@@ -83,9 +83,43 @@ choosing a Lemma's Core Features or an exact Reading. See [ADR 0011].
 
 **Semantic Relation**:
 A direct claim from one Reading to a related Lemma or Reading: Synonym, Near
-Synonym, Antonym, Near Antonym, Hypernym, Holonym or Endonym. See [ADR 0011]
-and [Dumrel ADR 0005].
+Synonym, Antonym, Near Antonym, Converse, Causative Of, Passive Of, Hypernym,
+Holonym or Endonym, plus any language-pack `RelationSpec` extensions. See
+[ADR 0011], [ADR 0012], [ADR 0059] and [Dumrel ADR 0005].
 _Avoid_: Lexical Relation
+
+**Converse**:
+A symmetric, non-substituting equal-valence role swap (`kaufen` ↔ `verkaufen`,
+`貸す` ↔ `借りる`). See [ADR 0059] and [Dumrel ADR 0005].
+_Avoid_: relational opposite, Near Antonym (for role swaps)
+
+**Causative Pair**:
+An asymmetric, non-substituting same-root valence-raising relation
+(`causativeOf` → projected `baseVerbOf`), including causatives of
+already-transitive bases (`tränken` → `trinken`, `見せる` → `見る`). See
+[ADR 0059] and [Dumrel ADR 0005].
+_Avoid_: transitivePair, intransitivePair
+
+**Passive Pair**:
+An asymmetric, non-substituting lexicalized passive counterpart (`passiveOf` →
+projected `activeOf`). See [ADR 0059] and [Dumrel ADR 0005].
+
+**Register**:
+A closed seven-value non-identity usage level owned by a Reading (`Vulgar`,
+`Slang`, `Colloquial`, `Neutral`, `Formal`, `Literary`, `Archaic`). See
+[ADR 0059].
+_Avoid_: edge register, formality tag
+
+**Attitude**:
+An optional non-identity evaluative stance owned by a Reading (`Pejorative`,
+`Jocular`, `Euphemistic`, `Affectionate`), orthogonal to Register. See
+[ADR 0059].
+
+**Variety**:
+A non-empty set of regional or diglossic standards owned by a Reading (such as
+DACH `DE`/`AT`/`CH` or Arabic `MSA`/`EGY`/`LEV`/`GLF`/`MAG`/`Classical`). See
+[ADR 0059].
+_Avoid_: scalar dialect, regional tag on an edge
 
 **Pending Semantic Relation**:
 A direct relation proposal whose target is a Unit Shadow awaiting downstream
@@ -194,6 +228,7 @@ _Avoid_: discourseFormulaRole, DiscourseFormula
 [ADR 0049]: ../../docs/adr/0049-tabulate-a-lemmas-forms-as-projections.md
 [ADR 0047]: ../../docs/adr/0047-accumulate-a-readings-translations-click-by-click.md
 [ADR 0055]: ../../docs/adr/0055-write-a-translation-as-pieces-that-mark-its-own-preposition-and-slot.md
+[ADR 0059]: ../../docs/adr/0059-enrich-knowledge-relations-and-structural-lenses.md
 [de/ADR-0003]: ../../docs/adr/de/0003-make-adjectival-german-participles-adj-linked-to-their-verb.md
 [Dumrel ADR 0001]: ./docs/adr/0001-keep-dumrel-ownerless-and-pure.md
 [Dumrel ADR 0005]: ./docs/adr/0005-claim-seven-direct-semantic-relations-only-from-a-dictionary-listing.md

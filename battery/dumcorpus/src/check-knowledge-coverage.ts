@@ -23,6 +23,16 @@ const structuralAspects = [
 /** The aspects covered per translation language and per semantic relation. */
 const bucketAspects = new Set(["translations", "semanticRelations"]);
 
+/**
+ * Newer ADR 0059 semantic relations remain optional on legacy Knowledge-reviewed
+ * gold records until authored, while still validated when present or marked.
+ */
+const optionalCoverageRelations = new Set([
+	"converse",
+	"causativeOf",
+	"passiveOf",
+]);
+
 /** One failed coverage check, at a path inside the checked target. */
 export type KnowledgeCoverageIssue = {
 	readonly path: string;
@@ -192,7 +202,10 @@ function collectUncovered(
 		}
 		const coveredRelations = recordOf(readOwn(covered, aspect));
 		for (const leaf of Object.keys(recordOf(readOwn(mask, aspect))))
-			if (readOwn(coveredRelations, leaf) === undefined)
+			if (
+				!optionalCoverageRelations.has(leaf) &&
+				readOwn(coveredRelations, leaf) === undefined
+			)
 				uncovered.push(`${aspect}.${leaf}`);
 	}
 	return uncovered;

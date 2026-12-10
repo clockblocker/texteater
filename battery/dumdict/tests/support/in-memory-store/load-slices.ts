@@ -238,12 +238,12 @@ export function loadOccurrenceSlice<L extends Dumling.Language>(
 	);
 	const claims = (entry: ReadingEntry<L>) => {
 		const relations = entry.knowledge?.semanticRelations;
-		const targets =
-			relations?.targetKind === "reading"
-				? (relations.synonym ?? []).map(({ lemma }) => lemma)
-				: directSemanticRelationValues.flatMap(
-						(relation) => relations?.[relation] ?? [],
-					);
+		if (!relations) return false;
+		const targets = directSemanticRelationValues.flatMap((relation) =>
+			(relations[relation] ?? []).map((target) =>
+				target.unitKind === "Reading" ? target.lemma : target,
+			),
+		);
 		return targets.some((lemma) => lemmaKeys.has(lemmaIdentityKey(lemma)));
 	};
 	const ids = new Set<string>(

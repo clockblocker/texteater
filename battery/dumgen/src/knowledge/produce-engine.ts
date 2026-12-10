@@ -102,6 +102,14 @@ export type KnowledgeProductionHooks<
 	readonly produceFormulaRole: (
 		context: AspectContext<L>,
 	) => Effect.Effect<readonly KnowledgeChange<L>[], AspectError>;
+	readonly producePragmatics?: (
+		context: AspectContext<L>,
+		requested: {
+			readonly register: boolean;
+			readonly attitude: boolean;
+			readonly variety: boolean;
+		},
+	) => Effect.Effect<readonly KnowledgeChange<L>[], AspectError>;
 	readonly paradigmJobsOf: (
 		context: AspectContext<L>,
 		dimensions: readonly Dumrel.DimensionId[],
@@ -124,12 +132,43 @@ const requestAspects = new Set<string>([
 	"locutionType",
 	"sayingType",
 	"formulaRole",
+	"register",
+	"attitude",
+	"variety",
 ]);
 
 const changesOnly = <L extends SegmentLanguage>(
 	run: Effect.Effect<readonly KnowledgeChange<L>[], AspectError>,
 ): Effect.Effect<AspectOutput<L>, AspectError> =>
 	Effect.map(run, (changes) => ({ changes }));
+
+type PragmaticAspect = "register" | "attitude" | "variety";
+
+function isPragmaticAspect(aspect: string): aspect is PragmaticAspect {
+	return (
+		aspect === "register" || aspect === "attitude" || aspect === "variety"
+	);
+}
+
+function buildPragmaticJob<L extends SegmentLanguage>(
+	hooks: KnowledgeProductionHooks<L>,
+	context: AspectContext<L>,
+	requested: readonly PragmaticAspect[],
+): ProductionJob<L> | undefined {
+	const [primary, ...alongside] = requested;
+	if (!primary || !hooks.producePragmatics) return undefined;
+	return {
+		aspect: primary,
+		...(alongside.length > 0 ? { alongside } : {}),
+		run: changesOnly(
+			hooks.producePragmatics(context, {
+				register: requested.includes("register"),
+				attitude: requested.includes("attitude"),
+				variety: requested.includes("variety"),
+			}),
+		),
+	};
+}
 
 /** The jobs a request asks for that the route applies, in the request's order. */
 function jobsOf<L extends SegmentLanguage>(
@@ -141,7 +180,13 @@ function jobsOf<L extends SegmentLanguage>(
 ): { readonly jobs: ProductionJob<L>[]; readonly skipped: string[] } {
 	const jobs: ProductionJob<L>[] = [];
 	const skipped: string[] = [];
+	const pragmaticRequested: PragmaticAspect[] = [];
 	for (const [aspect, selection] of Object.entries(request)) {
+		if (isPragmaticAspect(aspect)) {
+			if (hooks.producePragmatics) pragmaticRequested.push(aspect);
+			else skipped.push(aspect);
+			continue;
+		}
 		if (!(aspect in applicable)) {
 			skipped.push(aspect);
 			continue;
@@ -241,6 +286,8 @@ function jobsOf<L extends SegmentLanguage>(
 				break;
 		}
 	}
+	const pragmaticJob = buildPragmaticJob(hooks, context, pragmaticRequested);
+	if (pragmaticJob) jobs.push(pragmaticJob);
 	return { jobs, skipped };
 }
 

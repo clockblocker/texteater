@@ -45,8 +45,16 @@ split, not in the target, and Morpheme pieces link the same way.
   segments.
 - A Breakdown describes the Canonical Form or cited wording, never an
   occurrence's alignment.
-- A piece stores no head or modifier role, no Surface and no Reading. A click
-  on a word inside a saying's wording already resolves through the click path
+- A piece stores no Surface and no Reading. Compound headedness lives once on
+  `breakdown` as optional `headPieceIndex?: number | null` indexing linked
+  lexical constituents only (skipping interfixes and unlinked endings, `null`
+  for suffix derivations, parasynthetics, dvandvas, exocentrics, and idiomatic
+  verbal compounds, with a deterministic rightmost-lexical-constituent default
+  in German and Finnish). Formations and Hub-Spoke Lenses use `headPieceIndex`
+  to group *"As head"* vs *"As modifier"* and never to filter entries out
+  ([ADR 0059](./0059-enrich-knowledge-relations-and-structural-lenses.md)). A
+  click on a word inside a saying's wording already resolves through the click
+  path
   ([Dumgen ADR 0007](../../battery/dumgen/docs/adr/0007-segment-text-into-biggest-units-and-break-multiword-lemmas-down-apart.md)).
 - Separators (`|`, `+`) and grouping are display only. Fused words display as
   in running text with each component linked to its target.
