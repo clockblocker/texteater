@@ -459,6 +459,9 @@ export async function loadUnitReadingNote(
 			Record<string, unknown>
 		>,
 		valency: knowledge.valency,
+		...(reading.emojiDescription !== undefined
+			? { emojiDescription: reading.emojiDescription }
+			: {}),
 		explanationLanguage: guideProjection.explanationLanguage,
 	});
 

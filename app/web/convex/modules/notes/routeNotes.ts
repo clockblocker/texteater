@@ -302,6 +302,14 @@ async function loadAttestationRouteNote(
 					auxiliaryEvidence: presented.auxiliaryEvidence,
 				},
 				...(valency ? { valency } : {}),
+				...(occurrence.reading.emojiDescription !== undefined
+					? {
+							readingMeta: {
+								emojiDescription:
+									occurrence.reading.emojiDescription,
+							},
+						}
+					: {}),
 			},
 			explanationLanguage,
 		),
@@ -485,6 +493,16 @@ async function loadSurfaceRouteNote(
 						activeReading.lemmaId === analysis.lemmaId &&
 						activeReading.valency
 							? { valency: activeReading.valency }
+							: {}),
+						...(activeReading &&
+						activeReading.lemmaId === analysis.lemmaId &&
+						activeReading.emojiDescription !== undefined
+							? {
+									readingMeta: {
+										emojiDescription:
+											activeReading.emojiDescription,
+									},
+								}
 							: {}),
 					},
 					explanationLanguage,

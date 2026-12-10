@@ -19,7 +19,7 @@ const FOLDED_AFTER = 4;
 /**
  * The German Reading Valency Block (ADR 0034): lists each concrete Valency
  * Pattern the learner has encountered for this Reading as a bullet item
- * (`• jN fragen`, `• nach jM fragen`, `• darauf, dass … achten`), folding
+ * (`• jN fragen`, `• nach jM fragen`, `• darauf achten, dass …`), folding
  * long lists behind `Show N more`. Returns `null` when no pattern carries
  * a governed complement or lexical reflexive.
  */
@@ -178,6 +178,7 @@ function collectGermanValencyChips(
 	patterns: readonly (readonly {
 		readonly kind: string;
 		readonly governedCase?: string;
+		readonly preposition?: { readonly canonicalForm: string };
 	}[])[],
 ) {
 	const seen = new Set<string>();
@@ -202,6 +203,13 @@ function collectGermanValencyChips(
 					guideId: "de/lexical-reflexive-sich",
 					label: "sich",
 					title: "Reflexive verbs with sich",
+				});
+			}
+			if (slot.kind === "Clause" && slot.preposition !== undefined) {
+				push({
+					guideId: "de/correlates",
+					label: "Korrelat",
+					title: "Clausal Correlates (es / da- + dass / zu)",
 				});
 			}
 			const governed = slot.governedCase

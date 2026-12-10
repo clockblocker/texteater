@@ -111,3 +111,59 @@ test("non-verb patterns never prepend expletive es", () => {
 		]),
 	).toBe("stolz auf jN");
 });
+
+test("correlated clauses place da(r)- before fixed words/verb and extrapose the clause after a comma", () => {
+	const subject = { kind: "Case", governedCase: "Nom" } as const;
+	expect(
+		line(verb("warten"), [
+			subject,
+			{ kind: "Clause", form: "Dass", preposition: prep("auf") },
+		]),
+	).toBe("darauf warten, dass …");
+	expect(
+		line(
+			verb("gefasst machen", "Locution"),
+			[
+				subject,
+				{ kind: "Reflexive", governedCase: "Acc" },
+				{ kind: "Clause", form: "Dass", preposition: prep("auf") },
+			],
+			"🪞⚠",
+		),
+	).toBe("sich darauf gefasst machen, dass …");
+	expect(
+		line(
+			verb("freuen"),
+			[
+				subject,
+				{ kind: "Reflexive", governedCase: "Acc" },
+				{
+					kind: "Clause",
+					form: "ZuInfinitive",
+					preposition: prep("auf"),
+				},
+			],
+			"🪞😊",
+		),
+	).toBe("sich darauf freuen, etw zu tun");
+	expect(
+		line(verb("achten"), [
+			subject,
+			{ kind: "Clause", form: "Ob", preposition: prep("auf") },
+		]),
+	).toBe("darauf achten, ob …");
+	expect(
+		line(
+			{
+				family: "Lexeme",
+				kind: "ADJ",
+				canonicalForm: "stolz",
+				coreFeatures: {},
+			},
+			[{ kind: "Clause", form: "Dass", preposition: prep("auf") }],
+		),
+	).toBe("stolz darauf, dass …");
+	expect(
+		line(verb("bedeuten"), [subject, { kind: "Clause", form: "Dass" }]),
+	).toBe("dass … bedeuten");
+});

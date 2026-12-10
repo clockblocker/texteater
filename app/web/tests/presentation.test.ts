@@ -365,7 +365,7 @@ test("the Reading Note carries concrete Valency Patterns and renders them in the
 				],
 			],
 			expectedHeading: "warten",
-			expectedPatterns: ["auf jN warten", "darauf, dass … warten"],
+			expectedPatterns: ["auf jN warten", "darauf warten, dass …"],
 		},
 		{
 			lemma: verb("bedeuten"),

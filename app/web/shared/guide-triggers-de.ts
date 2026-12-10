@@ -54,6 +54,25 @@ function stripEmojiVariation(value: string): string {
 	return value.replace(/\uFE0F/gu, "");
 }
 
+function hasCorrelatedClause(input: GuideCandidateInput): boolean {
+	for (const pattern of input.valency ?? []) {
+		if (
+			pattern.some(
+				(complement) =>
+					complement.kind === "Clause" &&
+					Boolean(complement.preposition?.canonicalForm),
+			)
+		) {
+			return true;
+		}
+	}
+	return (input.attestation?.valencyEvidence ?? []).some(
+		(entry) =>
+			entry.complement?.kind === "Clause" &&
+			Boolean(entry.complement.preposition?.canonicalForm),
+	);
+}
+
 /**
  * Isolate-safe German Authored Guide trigger emitter (ADR 0058, #1417).
  * Kept separate from `shared/languages/de.ts` so hot resolution modules that
@@ -117,6 +136,10 @@ function germanExtraGuideTriggers(
 		) {
 			tags.push("tag:de:fusion:verb-du");
 		}
+	}
+
+	if (hasCorrelatedClause(input)) {
+		tags.push("tag:de:valency:correlated-clause");
 	}
 
 	return tags;

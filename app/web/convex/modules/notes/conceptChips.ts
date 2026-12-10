@@ -322,6 +322,7 @@ export async function loadReadingConceptChips(
 		readonly canonicalForm: string;
 		readonly coreFeatures: Readonly<Record<string, unknown>>;
 		readonly valency?: GrammarConceptInput["valency"];
+		readonly emojiDescription?: string;
 		readonly hasParticipialAdjectives?: boolean;
 		readonly explanationLanguage: Dumrel.TranslationLanguage;
 	},
@@ -333,9 +334,14 @@ export async function loadReadingConceptChips(
 		canonicalForm: input.canonicalForm,
 	});
 	const readingMeta =
-		adpMeta || input.hasParticipialAdjectives
+		adpMeta ||
+		input.hasParticipialAdjectives ||
+		input.emojiDescription !== undefined
 			? {
 					...adpMeta,
+					...(input.emojiDescription !== undefined
+						? { emojiDescription: input.emojiDescription }
+						: {}),
 					...(input.hasParticipialAdjectives
 						? { hasParticipialAdjectives: true }
 						: {}),

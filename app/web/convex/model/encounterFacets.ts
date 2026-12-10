@@ -158,6 +158,9 @@ export async function syncEncounterFacets(
 		valency: readRealizedValency(context.attestation),
 		readingMeta: {
 			isTwoWayAdp: isTwoWayAdpLemma(context.lemma),
+			...(context.reading.emojiDescription !== undefined
+				? { emojiDescription: context.reading.emojiDescription }
+				: {}),
 		},
 	});
 
