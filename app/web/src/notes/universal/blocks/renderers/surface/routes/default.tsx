@@ -40,6 +40,8 @@ export const renderDefaultSurfaceRoutes = (({
 				{ordered.map((analysis) => {
 					const { lemma } = analysis.presented;
 					const isActive = analysis.analysisKey === activeAnalysisKey;
+					const shownInSubHeader =
+						isActive || (!active && noteData.analyses.length === 1);
 					const tone = genderTone(lemma) ?? "default";
 					const inflection = featureSummary(
 						analysis.presented.inflectionalFeatures,
@@ -47,6 +49,7 @@ export const renderDefaultSurfaceRoutes = (({
 					const hasConcepts = Boolean(
 						analysis.concepts && analysis.concepts.length > 0,
 					);
+					const showRowConcepts = hasConcepts && !shownInSubHeader;
 					const row = (
 						<div className="flex flex-col gap-1.5">
 							<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -81,7 +84,7 @@ export const renderDefaultSurfaceRoutes = (({
 										.join(" · ")}
 								</RouteAside>
 							</div>
-							{hasConcepts ? (
+							{showRowConcepts ? (
 								<ConceptChipRow
 									concepts={analysis.concepts}
 									follow={PresentationCapabilities.follow}

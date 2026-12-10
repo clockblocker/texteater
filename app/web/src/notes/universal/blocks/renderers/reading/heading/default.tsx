@@ -3,7 +3,6 @@ import {
 	Ipa,
 	NoteBone,
 	NoteMorphReveal,
-	NoteTags,
 	NoteTitle,
 	NoteTitleLink,
 	NoteTitleRow,
@@ -205,6 +204,43 @@ function readingSubHeaderMeta(note: ReadingHeadingNote): {
 	};
 }
 
+const VALENCY_ONLY_CONCEPT_IDS = new Set([
+	"de/case-acc",
+	"de/case-dat",
+	"de/case-gen",
+	"de/lexical-reflexive-sich",
+]);
+
+function readingSubHeaderConcepts(
+	concepts: readonly ProjectedConceptChip[] | undefined,
+): readonly ProjectedConceptChip[] {
+	return (concepts ?? []).filter(
+		(chip) => !VALENCY_ONLY_CONCEPT_IDS.has(chip.guideId),
+	);
+}
+
+function readingTtsState(
+	note: ReadingHeadingNote,
+	cited: string,
+	displayForm: string | null,
+) {
+	const { lemma } = note.reading;
+	const ttsLanguage =
+		!note.pending && isTtsLanguage(lemma.language) ? lemma.language : null;
+	const spoken = ttsLanguage
+		? spokenCitationFor(lemma, cited, displayForm)
+		: "";
+	const ttsRequest =
+		ttsLanguage && spoken.length > 0
+			? {
+					language: ttsLanguage,
+					scope: "citation" as const,
+					text: spoken,
+				}
+			: null;
+	return { ttsLanguage, spoken, ttsRequest };
+}
+
 /**
  * The Sheet sub-header directly beneath a Reading's headword: IPA, Listen
  * audio pill, YouGlish link, and grammatical metadata (`Adjective · comparable`),
@@ -220,23 +256,13 @@ export function ReadingSubHeader({
 	readonly citation: readonly CitationPart[];
 }) {
 	const tts = useTtsPlayer();
-	const { lemma } = note.reading;
-	const pending = note.pending;
 	const cited = citationText(citation);
 	const displayForm = note.knowledge.displayForm ?? null;
-	const ttsLanguage =
-		!pending && isTtsLanguage(lemma.language) ? lemma.language : null;
-	const spoken = ttsLanguage
-		? spokenCitationFor(lemma, cited, displayForm)
-		: "";
-	const ttsRequest =
-		ttsLanguage && spoken.length > 0
-			? {
-					language: ttsLanguage,
-					scope: "citation" as const,
-					text: spoken,
-				}
-			: null;
+	const { ttsLanguage, spoken, ttsRequest } = readingTtsState(
+		note,
+		cited,
+		displayForm,
+	);
 	const ttsError = ttsRequest ? tts.errorFor(ttsRequest) : null;
 	const showIpa = Boolean(
 		capabilities.knowledgeSettings.transcription &&
@@ -252,13 +278,7 @@ export function ReadingSubHeader({
 	);
 	const hasPronunciationRow = showIpa || showSpeaker || showYouglish;
 	const { metadata, hasPragmatics } = readingSubHeaderMeta(note);
-	const subHeaderConcepts = (note.concepts ?? []).filter(
-		(chip) =>
-			chip.guideId !== "de/case-acc" &&
-			chip.guideId !== "de/case-dat" &&
-			chip.guideId !== "de/case-gen" &&
-			chip.guideId !== "de/lexical-reflexive-sich",
-	);
+	const subHeaderConcepts = readingSubHeaderConcepts(note.concepts);
 
 	if (
 		!hasPronunciationRow &&
@@ -492,24 +512,5 @@ export function ResolvingReadingHeading({
 				</NoteTitle>
 			</NoteTitleRow>
 		</header>
-	);
-}
-
-export function ReadingMetadata({
-	lemma,
-}: {
-	lemma: {
-		language: string;
-		family: string;
-		kind: string;
-		coreFeatures: Readonly<Record<string, unknown>>;
-	};
-}) {
-	return (
-		<NoteTags>
-			{formatLemmaMetadata(lemma).map((item) => (
-				<span key={item}>{item}</span>
-			))}
-		</NoteTags>
 	);
 }

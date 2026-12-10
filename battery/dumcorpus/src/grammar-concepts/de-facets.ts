@@ -3,6 +3,7 @@ import {
 	GERMAN_CASE_TO_FACET,
 	GERMAN_DA_WO_COMPOUNDS,
 	GERMAN_TWO_WAY_PREPOSITIONS,
+	hasSeparablePrefix,
 	isGermanErsatzinfinitiv,
 	isGermanStrongVerbShift,
 	isGermanWeakMasculineDeclension,
@@ -203,7 +204,7 @@ function emitVerbalFacets(
 		isGermanStrongVerbShift(
 			input.canonicalForm,
 			input.surface?.normalizedSurface,
-			input.coreFeatures?.hasSepPrefix === true,
+			hasSeparablePrefix(input.coreFeatures),
 		)
 	) {
 		emit("de:verb:strong", true);
@@ -248,7 +249,7 @@ function emitCoreFacets(
 	if (kind === "NOUN" && scalarString(core, "gender") !== null) {
 		emit("de:noun:gender", false);
 	}
-	if (kind === "VERB" && core?.hasSepPrefix === true) {
+	if (kind === "VERB" && hasSeparablePrefix(core)) {
 		emit("de:verb:separable", true);
 	}
 	const pronType = scalarString(core, "pronType");

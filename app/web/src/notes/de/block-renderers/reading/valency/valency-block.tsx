@@ -74,7 +74,9 @@ function ReadingValencyBlock({
 
 	const folded = lines.length - FOLDED_AFTER;
 	const shown = open || folded <= 0 ? lines : lines.slice(0, FOLDED_AFTER);
-	const valencyChips = collectGermanValencyChips(patterns);
+	const valencyChips = collectGermanValencyChips(
+		noteData.knowledge.valency ?? [],
+	);
 
 	return (
 		<NoteSection

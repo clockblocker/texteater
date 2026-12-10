@@ -12,8 +12,9 @@ type ExternalLinkRowProps = {
 };
 
 /**
- * Curated external grammar reference row (ADR 0060). Displays a subtle source
- * badge, adult reference title, optional language tag, and external-link icon.
+ * Curated external grammar reference row (ADR 0060). Calm borderless editorial
+ * row (intended for hairline-divided lists) displaying a quiet small-caps
+ * source label, title, optional language tag, and external-link icon.
  */
 export function ExternalLinkRow({
 	label,
@@ -29,26 +30,22 @@ export function ExternalLinkRow({
 			target="_blank"
 			rel="noopener noreferrer"
 			className={cn(
-				"group flex items-center justify-between gap-3 rounded-lg border border-hairline px-3 py-2 text-sm transition-colors duration-150 hover:border-line-strong hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+				"group -mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-2 text-sm transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover/55",
 				className,
 			)}
 		>
-			<span className="flex min-w-0 items-center gap-2.5">
-				<span className="shrink-0 rounded border border-border-pill px-1.5 py-0.5 text-[10px] font-medium tracking-[0.03em] text-ink-muted uppercase">
-					{source}
-				</span>
-				<span className="truncate font-medium text-ink-soft group-hover:text-ink">
+			<span className="flex min-w-0 items-baseline gap-2.5">
+				<span className="truncate font-medium text-ink-soft transition-colors group-hover:text-ink">
 					{label}
 				</span>
-				{language ? (
-					<span className="shrink-0 text-[10.5px] text-ink-faint uppercase">
-						{language}
-					</span>
-				) : null}
+				<span className="shrink-0 text-[11px] font-normal tracking-[0.03em] text-ink-faint">
+					{source}
+					{language ? ` · ${language.toUpperCase()}` : ""}
+				</span>
 			</span>
 			<ExternalLink
 				aria-hidden="true"
-				className="size-3.5 shrink-0 text-ink-muted transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink"
+				className="size-3.5 shrink-0 text-ink-faint transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-ink"
 			/>
 		</a>
 	);

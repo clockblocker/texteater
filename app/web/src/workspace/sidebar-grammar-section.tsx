@@ -155,9 +155,15 @@ export function SidebarGrammarSection({
 													)
 												}
 												className={ROW_BASE}
+												title={child.title}
 											>
 												<span className="min-w-0 flex-1 truncate text-[0.78rem]">
-													{child.title}
+													{child.title
+														.replace(
+															/\s*\([^)]*\)\s*$/u,
+															"",
+														)
+														.trim() || child.title}
 												</span>
 												{child.encounterCount > 0 ? (
 													<span className="shrink-0 text-[10px] text-ink-faint tabular-nums">

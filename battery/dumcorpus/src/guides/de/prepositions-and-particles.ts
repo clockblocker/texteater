@@ -17,6 +17,7 @@ export const germanPrepositionsAndParticlesGuides: readonly AuthoredGuide<"de">[
 				role: "feature",
 				parentId: "de/cat-case",
 				order: 5,
+				shortCode: "Wo / Wohin",
 				nativeTerm: "Wechselpräpositionen",
 			},
 			encounterFacets: ["de:adp:two-way"],

@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { formatLemmaClassLine } from "../../../../caption/metadata";
 import { citationText } from "../../../citation";
 import type { GrammaticalDefaultRenderer } from "../../../renderer";
+import { ConceptChipRow } from "../../common/concept-chips";
 import { RouteAside } from "../../common/features";
 import { LoadMore } from "../../common/load-more";
 import { RouteMark } from "../../common/route-mark";
@@ -60,6 +61,9 @@ export const renderDefaultLemmaRoutes = (({
 	}
 
 	if (participialAdjectives.length > 0) {
+		const participleConcepts = (noteData.concepts ?? []).filter(
+			(chip) => chip.reason === "participle",
+		);
 		sections.push(
 			<NoteSection
 				key="participial"
@@ -87,6 +91,14 @@ export const renderDefaultLemmaRoutes = (({
 						</li>
 					))}
 				</NoteList>
+				{participleConcepts.length > 0 ? (
+					<ConceptChipRow
+						concepts={participleConcepts}
+						follow={PresentationCapabilities.follow}
+						dataSlot="lemma-participle-concepts"
+						className="mt-2"
+					/>
+				) : null}
 			</NoteSection>,
 		);
 	}

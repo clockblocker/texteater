@@ -5,6 +5,7 @@ import {
 	GERMAN_CASE_TO_GUIDE,
 	GERMAN_DA_WO_COMPOUNDS,
 	GERMAN_TWO_WAY_PREPOSITIONS,
+	hasSeparablePrefix,
 	isGermanErsatzinfinitiv,
 	isGermanStrongVerbShift,
 	isGermanWeakMasculineDeclension,
@@ -117,7 +118,7 @@ function emitVerbalChips(input: GrammarConceptInput, push: ChipEmitter): void {
 		isGermanStrongVerbShift(
 			input.canonicalForm,
 			input.surface?.normalizedSurface,
-			input.coreFeatures?.hasSepPrefix === true,
+			hasSeparablePrefix(input.coreFeatures),
 		)
 	) {
 		push("de/strong-verbs", "inflection", "de:verb:strong");
@@ -132,12 +133,12 @@ function emitAttestationChips(
 		if (isPrepArticleFusion(fusion)) {
 			push(
 				"de/preposition-article-fusions",
-				"attestation",
+				"fusion",
 				"de:fusion:prep-article",
 			);
 		}
 		if (isVerbDuFusion(fusion)) {
-			push("de/du-fusions", "attestation", "de:fusion:verb-du");
+			push("de/du-fusions", "fusion", "de:fusion:verb-du");
 		}
 	}
 	if (
@@ -219,8 +220,11 @@ function emitCoreAndValencyChips(
 	if (kind === "NOUN" && scalarString(core, "gender") !== null) {
 		push("de/gender", "core", "de:noun:gender");
 	}
-	if (kind === "VERB" && core?.hasSepPrefix === true) {
+	if (kind === "VERB" && hasSeparablePrefix(core)) {
 		push("de/separable-verbs", "core", "de:verb:separable");
+	}
+	if (input.readingMeta?.hasParticipialAdjectives) {
+		push("de/participles", "participle", "de:verb:participle");
 	}
 	const pronType = scalarString(core, "pronType");
 	if (pronType === "Prs") {

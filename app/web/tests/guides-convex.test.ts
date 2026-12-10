@@ -326,7 +326,27 @@ describe("Convex Authored Guides, Reference Graph, Facets & Concept Notes (#1417
 				emojiDescription: "💭",
 			});
 
-			return { adjSurfaceId, adjAttId, verbSurfaceId, nounReadingId };
+			const sepVerbLemmaId = await ctx.db.insert("lemmas", {
+				lemmaKey: "de:Lexeme:VERB:aufstehen",
+				language: "de",
+				family: "Lexeme",
+				kind: "VERB",
+				canonicalForm: "aufstehen",
+				foldedCanonicalForm: foldedCanonicalForm({
+					language: "de",
+					canonicalForm: "aufstehen",
+				}),
+				coreFeatures: { hasSepPrefix: "auf" },
+			});
+
+			return {
+				adjSurfaceId,
+				adjAttId,
+				verbSurfaceId,
+				nounLemmaId,
+				nounReadingId,
+				sepVerbLemmaId,
+			};
 		});
 
 		await t.finishAllScheduledFunctions(() => {});
@@ -410,6 +430,28 @@ describe("Convex Authored Guides, Reference Graph, Facets & Concept Notes (#1417
 		expect(readingNote?.concepts?.map((c) => c.guideId)).toContain(
 			"de/gender",
 		);
+
+		// Lemma Notes expose hydrated concept chips (noun gender & string separable prefixes)
+		const nounLemmaNote = await t.query(api.routeNotes.get, {
+			visitorId,
+			target: { kind: "Lemma", lemmaId: seeded.nounLemmaId },
+		});
+		expect(nounLemmaNote?.kind).toBe("Lemma");
+		if (nounLemmaNote?.kind === "Lemma") {
+			expect(nounLemmaNote.concepts?.map((c) => c.guideId)).toContain(
+				"de/gender",
+			);
+		}
+		const sepVerbLemmaNote = await t.query(api.routeNotes.get, {
+			visitorId,
+			target: { kind: "Lemma", lemmaId: seeded.sepVerbLemmaId },
+		});
+		expect(sepVerbLemmaNote?.kind).toBe("Lemma");
+		if (sepVerbLemmaNote?.kind === "Lemma") {
+			expect(sepVerbLemmaNote.concepts?.map((c) => c.guideId)).toContain(
+				"de/separable-verbs",
+			);
+		}
 
 		// Idempotent backfill works when facets are wiped
 		await t.run(async (ctx) => {

@@ -9,6 +9,8 @@ type GrammarConceptReason =
 	| "inflection"
 	| "core"
 	| "attestation"
+	| "fusion"
+	| "participle"
 	| "valency"
 	| "adp"
 	| "orthography";
@@ -73,6 +75,7 @@ export type GrammarConceptInput = {
 	readonly readingMeta?: {
 		readonly isTwoWayAdp?: boolean;
 		readonly adpAllowedCases?: readonly string[];
+		readonly hasParticipialAdjectives?: boolean;
 	};
 };
 

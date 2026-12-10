@@ -3,10 +3,9 @@ import { createElement, type ReactElement } from "react";
 import { DEFAULT_KNOWLEDGE_SETTINGS } from "../../../../shared/knowledge-preferences";
 import { type CitationPresenter, citedNoteReading } from "../blocks/citation";
 import type { NoteBlockKind } from "../blocks/kind";
-import {
-	ReadingMetadata,
-	ReadingSubHeader,
-} from "../blocks/renderers/reading/heading/default";
+import { AttestationSubHeader } from "../blocks/renderers/attestation/sub-header/default";
+import { LemmaSubHeader } from "../blocks/renderers/lemma/sub-header/default";
+import { ReadingSubHeader } from "../blocks/renderers/reading/heading/default";
 import { SurfaceSubHeader } from "../blocks/renderers/surface/sub-header/default";
 import {
 	formatAttestationMetadata,
@@ -155,6 +154,24 @@ export function renderUniversalNoteBody({
 					}
 				/>
 			) : null;
+		const attestationSubHeader =
+			plan.heading && noteData.kind === "Attestation" ? (
+				<AttestationSubHeader
+					note={noteData}
+					capabilities={
+						renderCapabilities as RoutePresentationCapabilities
+					}
+				/>
+			) : null;
+		const lemmaSubHeader =
+			plan.heading && noteData.kind === "Lemma" ? (
+				<LemmaSubHeader
+					note={noteData}
+					capabilities={
+						renderCapabilities as RoutePresentationCapabilities
+					}
+				/>
+			) : null;
 		return (
 			<NoteFrame
 				mode={presentation === "Card" ? "card" : "sheet"}
@@ -167,6 +184,8 @@ export function renderUniversalNoteBody({
 				{heading}
 				{readingSubHeader}
 				{surfaceSubHeader}
+				{attestationSubHeader}
+				{lemmaSubHeader}
 				{blocks}
 				{plan.heading ? renderNoteMetadata(noteData) : null}
 			</NoteFrame>
@@ -224,13 +243,12 @@ function renderBlock(
 	);
 }
 
-/** The quiet tag row that closes non-Reading Notes; Reading metadata sits in its sub-header. */
+/** The quiet tag row that closes non-Reading/Lemma Notes; Reading & Lemma metadata sit in their sub-headers. */
 function renderNoteMetadata(note: NoteData): ReactElement | null {
 	switch (note.kind) {
 		case "Reading":
-			return null;
 		case "Lemma":
-			return <ReadingMetadata lemma={note.presented} />;
+			return null;
 		case "Surface":
 			return (
 				<NoteTags>

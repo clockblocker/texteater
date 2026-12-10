@@ -154,6 +154,7 @@ const lemmaRouteNoteValidator = v.object({
 	participialAdjectives: v.array(participialAdjectiveValidator),
 	formations: formationsValidator,
 	guides: v.optional(v.array(projectedGuideCueValidator)),
+	concepts: v.optional(v.array(projectedConceptChipValidator)),
 	connections: v.object({
 		surfaces: v.array(surfaceRouteConnectionValidator),
 		readings: v.array(

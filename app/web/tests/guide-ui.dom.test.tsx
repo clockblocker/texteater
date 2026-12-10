@@ -527,6 +527,176 @@ describe("Guide Block & Guide Sheet DOM rendering (#1418)", () => {
 		expect(filterChanges).toEqual(["de:case:dat"]);
 	});
 
+	test("GuideSheetContent keeps Cover heading clean and swaps verbose multi-row sibling walls for a Prev/Next footer while keeping tight paradigm strips at top", () => {
+		const followed: string[] = [];
+		const daWoGuide: GuideDetailData = {
+			guideId: "de/da-wo-compounds",
+			language: "de",
+			scope: "Grammar",
+			level: "A2",
+			locale: "en",
+			hasAnchors: false,
+			taxonomy: {
+				role: "feature",
+				parentId: "de/cat-pronouns-syntax",
+				order: 3,
+				nativeTerm: "Pronominaladverbien (da-/wo-)",
+			},
+			title: "da- & wo- Compounds (damit, darauf, worüber)",
+			oneLiner: "Swap preposition + thing into da(r)- / wo(r)-.",
+			beats: [],
+			examples: [],
+			relatedGuides: [],
+			breadcrumb: [
+				{
+					guideId: "de/cat-pronouns-syntax",
+					title: "Pronouns & Clause Structure",
+					nativeTerm: "Pronomen & Satzbau",
+				},
+			],
+			siblings: [
+				{
+					guideId: "de/personal-pronouns",
+					title: "Personal Pronouns (ich / mich / mir)",
+					isCurrent: false,
+				},
+				{
+					guideId: "de/relative-pronouns",
+					title: "Relative Pronouns (der / die / das — whose / which)",
+					isCurrent: false,
+				},
+				{
+					guideId: "de/da-wo-compounds",
+					title: "da- & wo- Compounds (damit, darauf, worüber)",
+					isCurrent: true,
+				},
+				{
+					guideId: "de/subject-expletive-es",
+					title: "Impersonal subject 'es'",
+					isCurrent: false,
+				},
+				{
+					guideId: "de/vorfeld-es",
+					title: "Vorfeld-es (Position-1 placeholder)",
+					isCurrent: false,
+				},
+				{
+					guideId: "de/word-order",
+					title: "Word Order (V2, Inversion & Verb-Final)",
+					isCurrent: false,
+				},
+			],
+			children: [],
+			encounters: [],
+			personalAnnotation: "",
+			status: "New",
+			seenCount: 0,
+		};
+
+		// Heading part stays strictly single-title (never stuffs nativeTerm or level Badge inside Cover bar)
+		const headingView = render(
+			<GuideSheetContent
+				guide={daWoGuide}
+				part="heading"
+				onFollowGuide={(id) => followed.push(id)}
+			/>,
+		);
+		expect(
+			headingView.getByText(
+				"da- & wo- Compounds (damit, darauf, worüber)",
+			),
+		).toBeTruthy();
+		expect(
+			headingView.container.querySelector(
+				'[data-slot="guide-native-term"]',
+			),
+		).toBeNull();
+		cleanup();
+
+		// Body renders a single non-duplicated eyebrow and Prev/Next footer instead of a 6-pill wall
+		const bodyView = render(
+			<GuideSheetContent
+				guide={daWoGuide}
+				part="body"
+				onFollowGuide={(id) => followed.push(id)}
+			/>,
+		);
+		expect(
+			bodyView.getAllByText("Pronominaladverbien (da-/wo-)"),
+		).toHaveLength(1);
+		expect(
+			bodyView.container.querySelector('[data-slot="guide-sibling-bar"]'),
+		).toBeNull();
+		const footer = bodyView.container.querySelector(
+			'[data-slot="guide-sibling-footer"]',
+		);
+		expect(footer).not.toBeNull();
+		expect(footer?.textContent).toContain("Relative Pronouns");
+		expect(footer?.textContent).toContain("Impersonal subject 'es'");
+		fireEvent.click(
+			bodyView.getByRole("button", { name: "Relative Pronouns" }),
+		);
+		expect(followed).toEqual(["de/relative-pronouns"]);
+		cleanup();
+
+		// Tight paradigm group with shortCodes renders the single-line segmented top strip and omits the footer
+		const accGuide: GuideDetailData = {
+			...daWoGuide,
+			guideId: "de/case-acc",
+			title: "Accusative (Akkusativ)",
+			taxonomy: {
+				role: "feature",
+				parentId: "de/cat-case",
+				order: 2,
+				shortCode: "Akk",
+				nativeTerm: "Akkusativ",
+			},
+			siblings: [
+				{
+					guideId: "de/case-nom",
+					title: "Nominative",
+					shortCode: "Nom",
+					isCurrent: false,
+				},
+				{
+					guideId: "de/case-acc",
+					title: "Accusative",
+					shortCode: "Akk",
+					isCurrent: true,
+				},
+				{
+					guideId: "de/case-dat",
+					title: "Dative",
+					shortCode: "Dat",
+					isCurrent: false,
+				},
+				{
+					guideId: "de/case-gen",
+					title: "Genitive",
+					shortCode: "Gen",
+					isCurrent: false,
+				},
+			],
+		};
+		const paradigmView = render(
+			<GuideSheetContent
+				guide={accGuide}
+				part="body"
+				onFollowGuide={(id) => followed.push(id)}
+			/>,
+		);
+		expect(
+			paradigmView.container.querySelector(
+				'[data-slot="guide-sibling-bar"]',
+			),
+		).not.toBeNull();
+		expect(
+			paradigmView.container.querySelector(
+				'[data-slot="guide-sibling-footer"]',
+			),
+		).toBeNull();
+	});
+
 	test("KnowledgeSettingsChecklist exposes explanationLanguage selector updating settings", () => {
 		const changes: unknown[] = [];
 		const view = render(

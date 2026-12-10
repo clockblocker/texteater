@@ -36,6 +36,7 @@ export function SurfaceSubHeader({
 				<ConceptChipRow
 					concepts={activeConcepts}
 					follow={capabilities.follow}
+					cardCap={3}
 					dataSlot="surface-concept-chips"
 				/>
 			) : null}
@@ -45,15 +46,12 @@ export function SurfaceSubHeader({
 					<div
 						data-slot="surface-anchor-strip"
 						data-target-lang={language}
-						className="flex flex-col gap-2 rounded-lg border border-hairline bg-paper px-3 py-2"
+						className="flex flex-col gap-2 border-l-2 border-l-line pl-3 py-0.5"
 					>
 						<div className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-							<span className="text-[11px] font-medium tracking-[0.04em] text-ink-muted uppercase">
-								Form
-							</span>
 							<bdi
 								lang={language}
-								className="target-script text-ink-soft"
+								className="target-script text-ink-muted"
 							>
 								{strip.baseForm}
 							</bdi>
@@ -97,10 +95,10 @@ export function SurfaceSubHeader({
 						strip.siblingSurfaces.length > 0 ? (
 							<div
 								data-slot="surface-anchor-siblings"
-								className="flex flex-wrap items-center gap-1.5 border-t border-hairline pt-1.5"
+								className="flex flex-wrap items-center gap-1.5"
 							>
 								<span className="text-[11px] text-ink-faint">
-									Also met:
+									Also met
 								</span>
 								{strip.siblingSurfaces.map((sibling) => (
 									<GrammarChip

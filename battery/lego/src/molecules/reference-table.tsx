@@ -102,7 +102,7 @@ function renderRowHeader<TCell>(
 		return (
 			<th
 				scope="row"
-				className="sticky left-0 z-[1] bg-paper px-2.5 py-2 text-left align-top text-xs font-medium text-ink-muted"
+				className="sticky left-0 z-[1] border-r border-hairline bg-paper px-3 py-2.5 text-left align-top text-xs font-medium text-ink-muted"
 			/>
 		);
 	}
@@ -127,7 +127,7 @@ function renderRowHeader<TCell>(
 	return (
 		<th
 			scope="row"
-			className="sticky left-0 z-[1] bg-paper px-2.5 py-2 text-left align-top text-xs font-medium whitespace-nowrap text-ink-soft"
+			className="sticky left-0 z-[1] border-r border-hairline bg-paper px-3 py-2.5 text-left align-top text-xs font-medium whitespace-nowrap text-ink-soft"
 		>
 			{row.targetGuideId && onNavigateGuide ? (
 				<button
@@ -200,7 +200,7 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 							data-slot="reference-table-script-toggle"
 							onClick={() => setShowPointed((prev) => !prev)}
 							aria-pressed={showPointed}
-							className="cursor-pointer rounded-full border border-border-pill px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors hover:border-line-strong hover:text-ink"
+							className="cursor-pointer touch-manipulation rounded-md border border-hairline bg-raised/50 px-2 py-0.5 text-[11px] font-medium text-ink-muted transition-colors duration-150 active:scale-[0.97] [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 						>
 							{showPointed
 								? pointedToggleLabels.pointed
@@ -223,27 +223,27 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 				>
 					<thead>
 						{groupHeaders && groupHeaders.length > 0 ? (
-							<tr className="border-b border-hairline bg-muted/45">
+							<tr className="border-b border-hairline bg-raised/55">
 								{hasRowLabels ? (
-									<th className="px-2.5 py-1" />
+									<th className="sticky left-0 z-[1] border-r border-hairline bg-raised px-3 py-1.5" />
 								) : null}
 								{groupHeaders.map((group) => (
 									<th
 										key={`${group.label}-${group.colSpan}`}
 										colSpan={group.colSpan}
 										scope="colgroup"
-										className="px-2.5 py-1 text-[10.5px] font-medium tracking-[0.05em] text-ink-muted uppercase"
+										className="px-3 py-1.5 text-[10.5px] font-medium tracking-[0.05em] text-ink-muted uppercase"
 									>
 										{group.label}
 									</th>
 								))}
 							</tr>
 						) : null}
-						<tr className="border-b border-line bg-muted/30">
+						<tr className="border-b border-line bg-raised/45">
 							{hasRowLabels ? (
 								<th
 									scope="col"
-									className="sticky left-0 z-[1] bg-paper px-2.5 py-2 text-[11px] font-medium tracking-[0.04em] text-ink-faint uppercase"
+									className="sticky left-0 z-[1] border-r border-hairline bg-raised px-3 py-2 text-[11px] font-medium tracking-[0.04em] text-ink-faint uppercase"
 								>
 									<span className="sr-only">Row</span>
 								</th>
@@ -253,7 +253,7 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 									key={column.label}
 									scope="col"
 									className={cn(
-										"px-2.5 py-2 align-bottom text-[11px] font-medium tracking-[0.04em] whitespace-nowrap uppercase",
+										"px-3 py-2 align-bottom text-[11px] font-medium tracking-[0.04em] whitespace-nowrap uppercase",
 										COLUMN_TONE_CLASS[
 											column.tone ?? "neutral"
 										],
@@ -285,6 +285,9 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 									data-row-group={row.rowGroup}
 									className={cn(
 										"border-b border-hairline last:border-b-0",
+										row.targetGuideId &&
+											onNavigateGuide &&
+											"transition-colors [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover/40",
 										startsNewGroup &&
 											"border-t-2 border-t-line",
 									)}
@@ -316,7 +319,7 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 													cell.emphasis ?? "default"
 												}
 												className={cn(
-													"px-2.5 py-2 align-top",
+													"px-3 py-2.5 align-top",
 													cell.emphasis
 														? CELL_EMPHASIS_CLASS[
 																cell.emphasis
@@ -358,7 +361,7 @@ export function ReferenceTable<TCell = unknown, TChip = unknown>({
 					{calloutChips.map((chip, index) => (
 						<span
 							key={`chip-${index}`}
-							className="target-script inline-flex items-center rounded-md border border-hairline bg-muted/35 px-2 py-0.5 text-xs text-ink-soft"
+							className="target-script inline-flex items-center rounded-md border border-hairline bg-raised/45 px-2 py-0.5 text-xs text-ink-soft"
 						>
 							{renderCalloutChip(chip, { showPointed })}
 						</span>

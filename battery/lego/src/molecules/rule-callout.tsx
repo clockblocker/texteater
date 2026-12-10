@@ -15,8 +15,8 @@ type RuleCalloutProps = {
 
 const TONE_CLASS: Record<RuleCalloutTone, string> = {
 	default: "border-l-line-strong bg-transparent text-ink",
-	accent: "border-l-guide-trigger-ink bg-guide-trigger-bg/35 text-ink",
-	contrast: "border-l-guide-contrast-ink bg-guide-contrast-bg/30 text-ink",
+	accent: "border-l-guide-trigger-ink/80 bg-guide-trigger-bg/16 text-ink",
+	contrast: "border-l-guide-contrast-ink/80 bg-guide-contrast-bg/16 text-ink",
 };
 
 /**
@@ -36,7 +36,7 @@ export function RuleCallout({
 			data-slot="rule-callout"
 			data-tone={tone}
 			className={cn(
-				"rounded-r-md border-l-2 py-2 pl-3.5 pr-3 text-sm leading-relaxed",
+				"rounded-r-md border-l-2 py-1.5 pl-3.5 pr-2 text-sm leading-relaxed",
 				TONE_CLASS[tone],
 				className,
 			)}

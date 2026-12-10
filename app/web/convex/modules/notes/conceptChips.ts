@@ -312,7 +312,7 @@ export async function loadConceptChipsForInput(
 	);
 }
 
-/** Resolves + hydrates Grammar Reference Chips for a Reading Note (core, valency, ADP cases). */
+/** Resolves + hydrates Grammar Reference Chips for a Reading or Lemma Note (core, valency, ADP cases, participles). */
 export async function loadReadingConceptChips(
 	ctx: QueryCtx,
 	input: {
@@ -322,15 +322,25 @@ export async function loadReadingConceptChips(
 		readonly canonicalForm: string;
 		readonly coreFeatures: Readonly<Record<string, unknown>>;
 		readonly valency?: GrammarConceptInput["valency"];
+		readonly hasParticipialAdjectives?: boolean;
 		readonly explanationLanguage: Dumrel.TranslationLanguage;
 	},
 ): Promise<ProjectedConceptChip[]> {
-	const readingMeta = adpositionReadingMeta({
+	const adpMeta = adpositionReadingMeta({
 		language: input.language,
 		family: input.family,
 		kind: input.kind,
 		canonicalForm: input.canonicalForm,
 	});
+	const readingMeta =
+		adpMeta || input.hasParticipialAdjectives
+			? {
+					...adpMeta,
+					...(input.hasParticipialAdjectives
+						? { hasParticipialAdjectives: true }
+						: {}),
+				}
+			: undefined;
 	return loadConceptChipsForInput(
 		ctx,
 		{

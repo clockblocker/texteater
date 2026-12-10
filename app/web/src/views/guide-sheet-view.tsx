@@ -3,18 +3,15 @@ import { useQuery } from "@tanstack/react-query";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
-	Badge,
 	Button,
-	GrammarChip,
 	NoteFrame,
 	NoteLinesSkeleton,
 	NoteSection,
-	NoteTags,
 	NoteTitle,
 	NoteTitleRow,
 	RuleCallout,
 } from "lego";
-import { ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useAnonymousVisitorId } from "@/hooks/use-anonymous-visitor";
 import { GuideExampleView, PersonalAnnotationEditor } from "@/notes";
@@ -160,44 +157,135 @@ export function GuideSheetView({
 	);
 }
 
-function GuideBreadcrumb({
+const SCOPE_LABELS: Readonly<Record<string, string>> = {
+	Grammar: "Grammar",
+	LexicalUsage: "Usage",
+	Orthography: "Spelling",
+	Pronunciation: "Pronunciation",
+};
+
+function compactSiblingLabel(sibling: {
+	readonly shortCode?: string;
+	readonly title: string;
+}): string {
+	if (sibling.shortCode) return sibling.shortCode;
+	const stripped = sibling.title.replace(/\s*\([^)]*\)\s*$/u, "").trim();
+	return stripped || sibling.title;
+}
+
+function shouldShowTopSiblingStrip(
+	siblings: GuideDetailData["siblings"],
+): boolean {
+	if (siblings.length <= 1) return false;
+	if (siblings.length <= 5) return true;
+	return (
+		siblings.length <= 6 &&
+		siblings.every((sibling) => Boolean(sibling.shortCode))
+	);
+}
+
+function guideEyebrowDetails(guide: GuideDetailData): {
+	readonly nativeDisplay: string | null;
+	readonly metaItems: readonly string[];
+} {
+	const isTaxonomy = guide.taxonomy !== undefined;
+	const isCategory = guide.taxonomy?.role === "category";
+	const nativeTerm = guide.taxonomy?.nativeTerm;
+	const nativeDisplay =
+		nativeTerm && nativeTerm !== guide.title
+			? guide.taxonomy?.nativeTermTranslit
+				? `${nativeTerm} (${guide.taxonomy.nativeTermTranslit})`
+				: nativeTerm
+			: null;
+	const metaItems: string[] = [];
+	if (guide.level) metaItems.push(guide.level);
+	if (isCategory && guide.children.length > 0) {
+		const noun = guide.children.length === 1 ? "topic" : "topics";
+		metaItems.push(`${guide.children.length} ${noun}`);
+	}
+	if (!isTaxonomy) {
+		metaItems.push(SCOPE_LABELS[guide.scope] ?? guide.scope);
+	}
+	return { nativeDisplay, metaItems };
+}
+
+function GuideSubHeader({
 	guide,
 	onFollowGuide,
 }: {
 	readonly guide: GuideDetailData;
 	readonly onFollowGuide: (guideId: string, title?: string) => void;
 }) {
-	if (guide.breadcrumb.length === 0) return null;
+	const { nativeDisplay, metaItems } = guideEyebrowDetails(guide);
+	const showSiblingStrip = shouldShowTopSiblingStrip(guide.siblings);
+	const hasLead = guide.breadcrumb.length > 0 || nativeDisplay !== null;
+	const hasEyebrow = hasLead || metaItems.length > 0;
+	if (!hasEyebrow && !showSiblingStrip) return null;
+
 	return (
-		<nav
-			aria-label="Grammar breadcrumb"
-			data-slot="guide-breadcrumb"
-			className="flex flex-wrap items-center gap-1 text-xs text-ink-muted"
-		>
-			{guide.breadcrumb.map((crumb) => (
-				<span
-					key={crumb.guideId}
-					className="inline-flex items-center gap-1"
+		<div data-slot="guide-subheader" className="flex flex-col gap-2.5">
+			{hasEyebrow ? (
+				<nav
+					aria-label="Grammar context"
+					data-slot="guide-breadcrumb"
+					className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs leading-5 text-ink-muted"
 				>
-					<button
-						type="button"
-						onClick={() =>
-							onFollowGuide(crumb.guideId, crumb.title)
-						}
-						className="cursor-pointer rounded-sm text-ink-muted transition-colors hover:text-ink hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-					>
-						{crumb.nativeTerm ?? crumb.title}
-					</button>
-					<ChevronRight
-						aria-hidden="true"
-						className="size-3 text-ink-faint"
-					/>
-				</span>
-			))}
-			<span className="font-medium text-ink-soft">
-				{guide.taxonomy?.nativeTerm ?? guide.title}
-			</span>
-		</nav>
+					{guide.breadcrumb.map((crumb, index) => (
+						<span
+							key={crumb.guideId}
+							className="inline-flex items-center gap-1.5"
+						>
+							{index > 0 ? (
+								<ChevronRight
+									aria-hidden="true"
+									className="size-3 text-ink-faint"
+								/>
+							) : null}
+							<button
+								type="button"
+								onClick={() =>
+									onFollowGuide(crumb.guideId, crumb.title)
+								}
+								className="cursor-pointer rounded-sm text-ink-muted transition-colors hover:text-ink hover:underline hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+							>
+								{crumb.nativeTerm ?? crumb.title}
+							</button>
+						</span>
+					))}
+					{nativeDisplay ? (
+						<span className="inline-flex items-center gap-1.5">
+							{guide.breadcrumb.length > 0 ? (
+								<ChevronRight
+									aria-hidden="true"
+									className="size-3 text-ink-faint"
+								/>
+							) : null}
+							<span
+								data-slot="guide-native-term"
+								className="text-ink-soft"
+							>
+								{nativeDisplay}
+							</span>
+						</span>
+					) : null}
+					{metaItems.map((item, index) => (
+						<span
+							key={item}
+							className="inline-flex items-center gap-1.5 text-ink-faint tabular-nums"
+						>
+							{hasLead || index > 0 ? (
+								<span aria-hidden="true">·</span>
+							) : null}
+							<span>{item}</span>
+						</span>
+					))}
+				</nav>
+			) : null}
+
+			{showSiblingStrip ? (
+				<GuideSiblingBar guide={guide} onFollowGuide={onFollowGuide} />
+			) : null}
+		</div>
 	);
 }
 
@@ -213,29 +301,113 @@ function GuideSiblingBar({
 		<nav
 			aria-label="Related topics in group"
 			data-slot="guide-sibling-bar"
-			className="flex flex-wrap items-center gap-1.5"
+			className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-raised/50 p-0.5 ring-1 ring-hairline"
 		>
 			{guide.siblings.map((sibling) => {
 				const isCurrent =
 					sibling.isCurrent || sibling.guideId === guide.guideId;
-				return (
-					<GrammarChip
+				const label = compactSiblingLabel(sibling);
+				return isCurrent ? (
+					<span
 						key={sibling.guideId}
-						label={sibling.shortCode ?? sibling.title}
-						active={isCurrent}
+						aria-current="page"
 						title={sibling.title}
-						onClick={
-							isCurrent
-								? undefined
-								: () =>
-										onFollowGuide(
-											sibling.guideId,
-											sibling.title,
-										)
+						className="inline-flex shrink-0 items-center rounded-[6px] bg-popover px-2.5 py-1 text-xs font-medium whitespace-nowrap text-ink shadow-xs ring-1 ring-hairline"
+					>
+						{label}
+					</span>
+				) : (
+					<button
+						key={sibling.guideId}
+						type="button"
+						title={sibling.title}
+						onClick={() =>
+							onFollowGuide(sibling.guideId, sibling.title)
 						}
-					/>
+						className="inline-flex shrink-0 cursor-pointer touch-manipulation items-center rounded-[6px] px-2.5 py-1 text-xs whitespace-nowrap text-ink-muted transition-[color,background-color,scale] duration-150 ease-out active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
+					>
+						{label}
+					</button>
 				);
 			})}
+		</nav>
+	);
+}
+
+function GuideSiblingFooter({
+	guide,
+	onFollowGuide,
+}: {
+	readonly guide: GuideDetailData;
+	readonly onFollowGuide: (guideId: string, title?: string) => void;
+}) {
+	if (guide.siblings.length <= 1 || shouldShowTopSiblingStrip(guide.siblings))
+		return null;
+	const currentIndex = guide.siblings.findIndex(
+		(sibling) => sibling.isCurrent || sibling.guideId === guide.guideId,
+	);
+	if (currentIndex < 0) return null;
+	const prev = currentIndex > 0 ? guide.siblings[currentIndex - 1] : null;
+	const next =
+		currentIndex < guide.siblings.length - 1
+			? guide.siblings[currentIndex + 1]
+			: null;
+	if (!prev && !next) return null;
+	const parentCrumb = guide.breadcrumb[guide.breadcrumb.length - 1];
+
+	return (
+		<nav
+			aria-label="Adjacent topics in group"
+			data-slot="guide-sibling-footer"
+			className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-4"
+		>
+			<div className="min-w-0">
+				{prev ? (
+					<button
+						type="button"
+						onClick={() => onFollowGuide(prev.guideId, prev.title)}
+						className="group inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-left text-xs text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					>
+						<ArrowLeft
+							aria-hidden="true"
+							className="size-3.5 shrink-0 text-ink-faint transition-transform group-hover:-translate-x-0.5 group-hover:text-ink"
+						/>
+						<span className="truncate font-medium">
+							{compactSiblingLabel(prev)}
+						</span>
+					</button>
+				) : parentCrumb ? (
+					<button
+						type="button"
+						onClick={() =>
+							onFollowGuide(
+								parentCrumb.guideId,
+								parentCrumb.title,
+							)
+						}
+						className="cursor-pointer rounded-sm text-xs text-ink-faint transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					>
+						All {parentCrumb.nativeTerm ?? parentCrumb.title}
+					</button>
+				) : null}
+			</div>
+			<div className="min-w-0 text-right">
+				{next ? (
+					<button
+						type="button"
+						onClick={() => onFollowGuide(next.guideId, next.title)}
+						className="group inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-sm text-right text-xs text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+					>
+						<span className="truncate font-medium">
+							{compactSiblingLabel(next)}
+						</span>
+						<ArrowRight
+							aria-hidden="true"
+							className="size-3.5 shrink-0 text-ink-faint transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
+						/>
+					</button>
+				) : null}
+			</div>
 		</nav>
 	);
 }
@@ -253,15 +425,15 @@ function GuideBeatsSection({
 					<li key={`${index}:${beat.heading}`} className="flex gap-3">
 						<span
 							aria-hidden="true"
-							className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-border-pill text-[11px] font-medium text-ink-muted tabular-nums"
+							className="w-4 shrink-0 pt-0.5 text-xs font-medium text-ink-faint tabular-nums"
 						>
-							{index + 1}
+							{index + 1}.
 						</span>
 						<div className="min-w-0 flex-1 space-y-0.5">
 							<h3 className="text-sm font-semibold text-ink">
 								{beat.heading}
 							</h3>
-							<p className="text-sm leading-relaxed text-ink-soft">
+							<p className="text-sm leading-relaxed text-ink-soft text-pretty">
 								{beat.body}
 							</p>
 						</div>
@@ -284,7 +456,7 @@ function GuideRelatedSection({
 		<NoteSection label="Related guides">
 			<ul
 				data-slot="guide-related-list"
-				className="flex flex-col gap-1.5"
+				className="flex flex-col divide-y divide-hairline"
 			>
 				{relatedGuides.map((related) => (
 					<li key={related.guideId}>
@@ -293,11 +465,11 @@ function GuideRelatedSection({
 							onClick={() =>
 								onFollowGuide(related.guideId, related.title)
 							}
-							className="group flex w-full cursor-pointer items-start justify-between gap-2.5 rounded-lg border border-hairline px-3 py-2 text-left transition-colors hover:border-line-strong hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+							className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start justify-between gap-2.5 rounded-md px-2 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover/55"
 						>
 							<div className="min-w-0 flex-1">
-								<div className="flex flex-wrap items-baseline gap-1.5">
-									<span className="text-sm font-medium text-ink">
+								<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+									<span className="text-sm font-medium text-ink group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-4">
 										{related.title}
 									</span>
 									{related.level ? (
@@ -393,34 +565,16 @@ export function GuideSheetContent({
 	readonly onDismiss?: () => void;
 	readonly onReopen?: () => void;
 }) {
-	const isTaxonomy = guide.taxonomy !== undefined;
 	const isCategory = guide.taxonomy?.role === "category";
-	const nativeTerm = guide.taxonomy?.nativeTerm;
-	const showNativeTerm = Boolean(nativeTerm && nativeTerm !== guide.title);
 
 	const heading = (
-		<NoteTitleRow>
-			<div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-				<NoteTitle className="text-ink">{guide.title}</NoteTitle>
-				{showNativeTerm ? (
-					<span
-						data-slot="guide-native-term"
-						className="text-sm font-normal text-ink-muted"
-					>
-						{nativeTerm}
-						{guide.taxonomy?.nativeTermTranslit
-							? ` (${guide.taxonomy.nativeTermTranslit})`
-							: ""}
-					</span>
-				) : null}
-				{guide.level ? (
-					<Badge variant="outline">{guide.level}</Badge>
-				) : null}
-				{!isTaxonomy ? (
-					<Badge variant="secondary">{guide.scope}</Badge>
-				) : null}
-			</div>
-		</NoteTitleRow>
+		<header>
+			<NoteTitleRow>
+				<NoteTitle className="text-ink">
+					<span>{guide.title}</span>
+				</NoteTitle>
+			</NoteTitleRow>
+		</header>
 	);
 
 	if (part === "heading") return heading;
@@ -436,26 +590,14 @@ export function GuideSheetContent({
 		>
 			{part === null ? heading : null}
 
-			{guide.breadcrumb.length > 0 || guide.siblings.length > 1 ? (
-				<div className="flex flex-col gap-2">
-					<GuideBreadcrumb
-						guide={guide}
-						onFollowGuide={onFollowGuide}
-					/>
-					<GuideSiblingBar
-						guide={guide}
-						onFollowGuide={onFollowGuide}
-					/>
-				</div>
-			) : null}
+			<GuideSubHeader guide={guide} onFollowGuide={onFollowGuide} />
 
-			<RuleCallout
+			<p
 				data-slot="guide-one-liner"
-				tone="accent"
-				className="text-[0.9375rem] font-medium text-ink"
+				className="mt-2.5 text-[0.9375rem] leading-[1.55] text-ink-soft text-pretty"
 			>
 				{guide.oneLiner}
-			</RuleCallout>
+			</p>
 
 			{guide.tables && guide.tables.length > 0 ? (
 				<GuideReferenceTablesSection
@@ -524,18 +666,14 @@ export function GuideSheetContent({
 				alwaysVisible={isCategory}
 			/>
 
+			<GuideSiblingFooter guide={guide} onFollowGuide={onFollowGuide} />
+
 			<GuideMasteryFooter
 				hasAnchors={guide.hasAnchors}
 				isDismissed={guide.status === "Dismissed"}
 				onDismiss={onDismiss}
 				onReopen={onReopen}
 			/>
-
-			<NoteTags>
-				<span>{guide.language.toUpperCase()}</span>
-				{guide.level ? <span>{guide.level}</span> : null}
-				{!isTaxonomy ? <span>{guide.scope}</span> : null}
-			</NoteTags>
 		</NoteFrame>
 	);
 }

@@ -99,6 +99,14 @@ describe("Grammar Reference Graph runtime helpers (ADR 0060)", () => {
 			},
 			{
 				language: "de",
+				kind: "VERB",
+				canonicalForm: "aufstehen",
+				coreFeatures: { hasSepPrefix: "auf" },
+				readingMeta: { hasParticipialAdjectives: true },
+				expectIds: ["de/separable-verbs", "de/participles"],
+			},
+			{
+				language: "de",
 				kind: "NOUN",
 				canonicalForm: "Mensch",
 				coreFeatures: { gender: "Masc" },

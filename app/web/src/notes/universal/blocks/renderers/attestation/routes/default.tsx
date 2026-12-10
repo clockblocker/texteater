@@ -3,7 +3,6 @@ import { LinkButton, NoteList, NoteSection } from "lego";
 import { formatLemmaClassLine } from "../../../../caption/metadata";
 import { citationText } from "../../../citation";
 import type { GrammaticalDefaultRenderer } from "../../../renderer";
-import { ConceptChipRow } from "../../common/concept-chips";
 import { featureSummary } from "../../common/feature-values";
 import { RouteAside } from "../../common/features";
 import { RouteMark } from "../../common/route-mark";
@@ -18,7 +17,12 @@ export const renderDefaultAttestationRoutes = (({
 	Citation,
 }) => {
 	const { surface } = noteData.presented;
-	const inflection = featureSummary(surface.inflectionalFeatures);
+	const hasConcepts = Boolean(
+		noteData.concepts && noteData.concepts.length > 0,
+	);
+	const inflection = hasConcepts
+		? null
+		: featureSummary(surface.inflectionalFeatures);
 	const spelling =
 		surface.spelling.kind === "Canonical"
 			? null
@@ -133,14 +137,6 @@ export const renderDefaultAttestationRoutes = (({
 					</li>
 				))}
 			</NoteList>
-			{noteData.concepts && noteData.concepts.length > 0 ? (
-				<ConceptChipRow
-					concepts={noteData.concepts}
-					follow={PresentationCapabilities.follow}
-					dataSlot="attestation-concept-chips"
-					className="mt-2.5"
-				/>
-			) : null}
 		</NoteSection>
 	);
 }) satisfies GrammaticalDefaultRenderer<"Attestation">;

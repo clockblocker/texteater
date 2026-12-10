@@ -140,7 +140,7 @@ export function GuideCategoryChildrenSection({
 		<NoteSection label="Topics in this category">
 			<ul
 				data-slot="guide-category-children"
-				className="flex flex-col divide-y divide-hairline rounded-lg border border-hairline bg-paper"
+				className="flex flex-col divide-y divide-hairline"
 			>
 				{childrenList.map((child) => (
 					<li key={child.guideId}>
@@ -149,7 +149,7 @@ export function GuideCategoryChildrenSection({
 							onClick={() =>
 								onFollowGuide(child.guideId, child.title)
 							}
-							className="group flex w-full cursor-pointer items-start justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring"
+							className="group -mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-start justify-between gap-3 rounded-md px-2 py-2.5 text-left transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring [@media(hover:hover)_and_(pointer:fine)]:hover:bg-surface-hover/55"
 						>
 							<div className="min-w-0 flex-1">
 								<div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -163,12 +163,12 @@ export function GuideCategoryChildrenSection({
 										</span>
 									) : null}
 									{child.level ? (
-										<span className="rounded border border-hairline px-1.5 py-0.25 text-[10.5px] font-medium text-ink-muted">
+										<span className="text-[11px] text-ink-faint">
 											{child.level}
 										</span>
 									) : null}
 									{child.isSecondary ? (
-										<span className="text-[10.5px] text-ink-faint italic">
+										<span className="text-[11px] text-ink-faint italic">
 											Cross-listed
 										</span>
 									) : null}
@@ -181,7 +181,7 @@ export function GuideCategoryChildrenSection({
 								{child.encounterCount > 0 ? (
 									<span
 										data-slot="guide-child-encounter-count"
-										className="rounded-full border border-border-pill px-2 py-0.5 text-[11px] font-medium text-ink-muted tabular-nums"
+										className="text-xs font-medium text-ink-muted tabular-nums"
 									>
 										{child.encounterCount}
 									</span>
@@ -243,7 +243,13 @@ export function GuideEncountersSection({
 						{filterableChildren.map((child) => (
 							<GrammarChip
 								key={child.guideId}
-								label={child.shortCode ?? child.title}
+								label={
+									child.shortCode ??
+									(child.title
+										.replace(/\s*\([^)]*\)\s*$/u, "")
+										.trim() ||
+										child.title)
+								}
 								count={child.encounterCount}
 								size="sm"
 								active={
@@ -305,7 +311,7 @@ export function GuideExternalLinksSection({
 		<NoteSection label="Further reading">
 			<div
 				data-slot="guide-external-links"
-				className="flex flex-col gap-2"
+				className="flex flex-col divide-y divide-hairline"
 			>
 				{links.map((link) => (
 					<ExternalLinkRow

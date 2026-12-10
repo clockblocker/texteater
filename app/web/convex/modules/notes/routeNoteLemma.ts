@@ -5,6 +5,8 @@ import { findAccumulatedKnowledge } from "../../model/knowledgeCoverage";
 import { lemmaValue } from "../../model/occurrenceAttestations";
 import { presentLemma } from "../../model/presentedDumling";
 import { loadFormations } from "./breakdown";
+import { loadReadingConceptChips } from "./conceptChips";
+import { loadVisitorExplanationLanguage } from "./guideProjection";
 import {
 	createReadingOwnerLoader,
 	encodePhasedCursor,
@@ -53,6 +55,47 @@ function routeConnectionCursor<Kind extends keyof RouteConnectionPhase>(
 	return encodePhasedCursor({ kind, phase, cursor });
 }
 
+async function resolveLemmaConnectionCursor(
+	ctx: QueryCtx,
+	lemmaId: Id<"lemmas">,
+	contextCursor: string | undefined,
+): Promise<{
+	readonly cursor: {
+		readonly phase: RouteConnectionPhase["Lemma"];
+		readonly cursor: string | null;
+	};
+	readonly hasSurfaces: boolean | undefined;
+}> {
+	if (contextCursor !== undefined) {
+		return {
+			cursor: parseRouteConnectionCursor(
+				contextCursor,
+				"Lemma",
+				"readings",
+			),
+			hasSurfaces: undefined,
+		};
+	}
+	const [firstSurfaces, firstReadings] = await Promise.all([
+		ctx.db
+			.query("surfaces")
+			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemmaId))
+			.take(1),
+		ctx.db
+			.query("readings")
+			.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemmaId))
+			.take(1),
+	]);
+	const hasSurfaces = firstSurfaces.length > 0;
+	const initialPhase =
+		firstReadings.length > 0
+			? "readings"
+			: hasSurfaces
+				? "surfaces"
+				: "sameWrittenForm";
+	return { cursor: { phase: initialPhase, cursor: null }, hasSurfaces };
+}
+
 export async function loadLemmaRouteNote(
 	ctx: QueryCtx,
 	lemmaId: Id<"lemmas">,
@@ -73,33 +116,11 @@ export async function loadLemmaRouteNote(
 			? loadFormations(ctx, lemma, { ownerLoader })
 			: Promise.resolve([]);
 
-	let cursor: {
-		readonly phase: RouteConnectionPhase["Lemma"];
-		readonly cursor: string | null;
-	};
-	let hasSurfaces: boolean | undefined;
-	if (contextCursor !== undefined) {
-		cursor = parseRouteConnectionCursor(contextCursor, "Lemma", "readings");
-	} else {
-		const [firstSurfaces, firstReadings] = await Promise.all([
-			ctx.db
-				.query("surfaces")
-				.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-				.take(1),
-			ctx.db
-				.query("readings")
-				.withIndex("by_lemma_id", (q) => q.eq("lemmaId", lemma._id))
-				.take(1),
-		]);
-		hasSurfaces = firstSurfaces.length > 0;
-		const initialPhase =
-			firstReadings.length > 0
-				? "readings"
-				: hasSurfaces
-					? "surfaces"
-					: "sameWrittenForm";
-		cursor = { phase: initialPhase, cursor: null };
-	}
+	const { cursor, hasSurfaces } = await resolveLemmaConnectionCursor(
+		ctx,
+		lemma._id,
+		contextCursor,
+	);
 
 	let surfaces: Doc<"surfaces">[] = [];
 	let readings: Doc<"readings">[] = [];
@@ -214,12 +235,22 @@ export async function loadLemmaRouteNote(
 		]);
 
 	const presentedLemma = presentLemma(lemmaValue(lemma));
-	const guideField = await loadLemmaGuideField(
+	const explanationLanguage = await loadVisitorExplanationLanguage(
 		ctx,
-		lemma.language,
-		presentedLemma,
 		visitorId,
 	);
+	const [guideField, concepts] = await Promise.all([
+		loadLemmaGuideField(ctx, lemma.language, presentedLemma, visitorId),
+		loadReadingConceptChips(ctx, {
+			language: lemma.language,
+			family: presentedLemma.family,
+			kind: presentedLemma.kind,
+			canonicalForm: presentedLemma.canonicalForm,
+			coreFeatures: presentedLemma.coreFeatures,
+			hasParticipialAdjectives: participialAdjectives.length > 0,
+			explanationLanguage,
+		}),
+	]);
 
 	return {
 		kind: "Lemma" as const,
@@ -231,6 +262,7 @@ export async function loadLemmaRouteNote(
 		participialAdjectives,
 		formations,
 		...guideField,
+		...(concepts.length > 0 ? { concepts } : {}),
 		connections: {
 			surfaces: surfaces.flatMap((surface) =>
 				isSupportedTargetLanguage(surface.language) &&

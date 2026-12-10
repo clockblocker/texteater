@@ -225,6 +225,16 @@ export function scalarString(
 	return null;
 }
 
+/** Extracts whether a German verb carries a separable prefix (`string` or legacy `true`). */
+export function hasSeparablePrefix(
+	core: Readonly<Record<string, unknown>> | null | undefined,
+): boolean {
+	const value = core?.hasSepPrefix;
+	return (
+		value === true || (typeof value === "string" && value.trim().length > 0)
+	);
+}
+
 /** Extracts unique string values for passive UI chip projection. */
 export function featureStrings(
 	bag: Readonly<Record<string, unknown>> | null | undefined,
@@ -401,7 +411,7 @@ export function isGermanZuInfinitive(input: GrammarConceptInput): boolean {
 	if (/\bzu\s+\p{L}+/u.test(surface)) return true;
 	const canonical = input.canonicalForm?.trim().toLocaleLowerCase("de") ?? "";
 	return (
-		input.coreFeatures?.hasSepPrefix === true &&
+		hasSeparablePrefix(input.coreFeatures) &&
 		canonical.length > 0 &&
 		surface.includes("zu") &&
 		!canonical.includes("zu")

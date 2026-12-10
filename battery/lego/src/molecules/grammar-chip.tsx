@@ -14,9 +14,9 @@ type GrammarChipProps = {
 };
 
 /**
- * Calm, quiet interactive pill representing a linkable grammar concept
- * (ADR 0060). Uses a single whisper hairline ring and soft hover fill so dense
- * Surface Notes and sibling bars stay airy instead of shouting.
+ * Quiet editorial chip representing a linkable grammar concept (ADR 0060).
+ * Uses a soft tonal fill and hairline border so dense Notes and filter strips
+ * stay calm and legible instead of shouting with heavy rounded-full bubbles.
  */
 export function GrammarChip({
 	label,
@@ -29,15 +29,15 @@ export function GrammarChip({
 	onClick,
 }: GrammarChipProps) {
 	const sharedClassName = cn(
-		"inline-flex items-center gap-1.5 rounded-full border font-medium transition-colors duration-150",
+		"inline-flex items-center gap-1.5 rounded-md border font-medium transition-[color,background-color,border-color,scale] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
 		size === "sm"
-			? "min-h-6 px-2.5 py-0.5 text-[11.5px] leading-4"
-			: "min-h-7 px-3 py-1 text-xs leading-4",
+			? "min-h-[1.375rem] px-2 py-0.5 text-[11.5px] leading-4"
+			: "min-h-7 px-2.5 py-1 text-xs leading-4",
 		active
-			? "border-line-strong bg-surface-selected text-ink"
-			: "border-border-pill bg-transparent text-ink-soft",
+			? "border-line bg-surface-selected text-ink"
+			: "border-hairline bg-raised/50 text-ink-soft",
 		onClick
-			? "cursor-pointer hover:border-line-strong hover:bg-surface-hover hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+			? "cursor-pointer touch-manipulation active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [@media(hover:hover)_and_(pointer:fine)]:hover:border-line-strong [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised [@media(hover:hover)_and_(pointer:fine)]:hover:text-ink"
 			: "cursor-default",
 		className,
 	);

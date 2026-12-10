@@ -166,8 +166,8 @@ function GuideCardBlockView({
 						}
 						className={
 							isTailPill
-								? "inline-flex max-w-full items-center gap-1.5 rounded-full border border-border/80 bg-muted/40 px-2.5 py-0.5 text-left text-xs text-ink transition-colors hover:bg-muted"
-								: "group flex min-w-0 flex-1 items-baseline justify-between gap-2 rounded-md bg-muted/35 px-2.5 py-1.5 text-left text-sm text-ink transition-colors hover:bg-muted/70"
+								? "inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-md border border-hairline bg-raised/55 px-2 py-0.5 text-left text-xs text-ink transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:border-line [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised"
+								: "group flex min-w-0 flex-1 cursor-pointer items-baseline justify-between gap-2 rounded-md bg-raised/50 px-2.5 py-1.5 text-left text-sm text-ink transition-colors duration-150 [@media(hover:hover)_and_(pointer:fine)]:hover:bg-raised"
 						}
 					>
 						<span className="truncate">
@@ -185,7 +185,7 @@ function GuideCardBlockView({
 							aria-expanded={overflowExpanded}
 							onClick={() => setOverflowExpanded((v) => !v)}
 							data-slot="guide-overflow-toggle"
-							className="shrink-0 rounded-full border border-border/70 px-2 py-0.5 text-xs font-medium text-ink-soft hover:bg-muted hover:text-ink"
+							className="shrink-0 cursor-pointer rounded-md border border-hairline bg-raised/45 px-2 py-0.5 text-xs font-medium text-ink-soft transition-colors hover:bg-raised hover:text-ink"
 						>
 							+{plan.overflow.length}
 						</button>
@@ -256,7 +256,7 @@ function GuideSheetBlockView({
 					<div
 						key={cue.guideId}
 						data-slot="guide-sheet-item"
-						className="flex items-start justify-between gap-2 rounded-lg border border-border/70 bg-muted/25 px-3 py-2"
+						className="flex items-start justify-between gap-3 border-l-2 border-l-line-strong py-1 pl-3"
 					>
 						<button
 							type="button"
@@ -266,17 +266,17 @@ function GuideSheetBlockView({
 									guideId: cue.guideId,
 								})
 							}
-							className="min-w-0 flex-1 text-left"
+							className="group min-w-0 flex-1 cursor-pointer text-left"
 						>
-							<div className="flex items-center gap-1.5">
-								<span className="text-sm font-medium text-ink">
+							<div className="flex items-baseline gap-2">
+								<span className="text-sm font-medium text-ink group-hover:underline group-hover:decoration-line-strong group-hover:underline-offset-4">
 									{cue.title}
 								</span>
-								<span className="rounded border border-border/70 px-1 py-0.25 text-[0.68rem] text-ink-faint">
+								<span className="text-[11px] text-ink-faint">
 									{cue.level}
 								</span>
 							</div>
-							<p className="mt-0.5 text-sm text-ink-soft">
+							<p className="mt-0.5 text-sm leading-relaxed text-ink-soft">
 								{cue.oneLiner}
 							</p>
 						</button>
@@ -286,7 +286,7 @@ function GuideSheetBlockView({
 								onClick={() =>
 									capabilities.dismiss?.(cue.guideId)
 								}
-								className="shrink-0 rounded-md border border-border/70 px-2 py-1 text-xs text-ink-soft transition-colors hover:bg-muted hover:text-ink"
+								className="shrink-0 cursor-pointer rounded-md border border-hairline bg-raised/45 px-2 py-1 text-xs text-ink-muted transition-colors hover:border-line hover:bg-raised hover:text-ink"
 							>
 								Got it ✓
 							</button>
@@ -297,7 +297,7 @@ function GuideSheetBlockView({
 				{activeGuides.length === 0 && usageTip ? (
 					<div
 						data-slot="guide-usage-tip"
-						className="flex items-baseline justify-between gap-2 rounded-lg border border-border/60 bg-muted/20 px-3 py-2 text-sm text-ink-soft"
+						className="flex items-baseline justify-between gap-3 border-l-2 border-l-line py-1 pl-3 text-sm text-ink-soft"
 					>
 						<span>{usageTip.tip}</span>
 						{usageTip.seeGuideId ? (
@@ -309,7 +309,7 @@ function GuideSheetBlockView({
 										guideId: usageTip.seeGuideId as string,
 									})
 								}
-								className="shrink-0 text-xs font-medium text-ink underline decoration-border underline-offset-2"
+								className="shrink-0 cursor-pointer text-xs font-medium text-ink underline decoration-line-strong underline-offset-4 hover:decoration-ink"
 							>
 								Open guide →
 							</button>
@@ -326,7 +326,7 @@ function GuideSheetBlockView({
 						{dismissedGuides.map((cue) => (
 							<span
 								key={cue.guideId}
-								className="inline-flex items-center gap-1 rounded-full border border-border/60 px-2 py-0.5"
+								className="inline-flex items-center gap-1 rounded-md border border-hairline bg-raised/40 px-2 py-0.5"
 							>
 								<button
 									type="button"

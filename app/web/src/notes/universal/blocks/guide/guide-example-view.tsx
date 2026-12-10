@@ -284,8 +284,8 @@ export function GuideExampleView({
 			data-target-lang={language}
 			className={
 				hasContrast
-					? "grid grid-cols-1 gap-2.5 rounded-lg border border-hairline bg-paper px-3.5 py-2.5 sm:grid-cols-2 sm:gap-3.5"
-					: "rounded-lg border border-hairline bg-paper px-3.5 py-2.5"
+					? "grid grid-cols-1 gap-2.5 rounded-lg border border-hairline bg-raised/25 px-3.5 py-2.5 sm:grid-cols-2 sm:gap-3.5"
+					: "border-l-2 border-l-line py-0.5 pl-3.5"
 			}
 		>
 			<ExampleLine

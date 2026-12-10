@@ -229,6 +229,29 @@ async function loadReadingTextLoads(
 	return { definitionLoad, breakdownLoad };
 }
 
+function resolveGenerationActivity<T extends { readonly state: string }>(
+	status: "Absent" | "Partial" | "Full",
+	attempts: readonly T[],
+): {
+	readonly activity: "Idle" | "Loading" | "Failed";
+	readonly failedAttempt: T | undefined;
+} {
+	if (status === "Full") {
+		return { activity: "Idle", failedAttempt: undefined };
+	}
+	const activeAttempt = attempts.find(
+		({ state }) =>
+			state === "Waiting" || state === "Scheduled" || state === "Running",
+	);
+	const failedAttempt = attempts.find(({ state }) => state === "Failed");
+	const activity = activeAttempt
+		? "Loading"
+		: failedAttempt
+			? "Failed"
+			: "Idle";
+	return { activity, failedAttempt };
+}
+
 /** The Reading Note body with the first page of its Source Contexts. */
 export async function loadUnitReadingNote(
 	ctx: QueryCtx,
@@ -425,21 +448,12 @@ export async function loadUnitReadingNote(
 			? sentenceViews[breakdownSentenceIndex]
 			: undefined;
 
-	const activeAttempt = attempts.find(
-		({ state }) =>
-			state === "Waiting" || state === "Scheduled" || state === "Running",
-	);
-	const failedAttempt = attempts.find(({ state }) => state === "Failed");
 	const status: "Absent" | "Partial" | "Full" =
 		readingKnowledge?.status ?? "Absent";
-	const activity: "Idle" | "Loading" | "Failed" =
-		status === "Full"
-			? "Idle"
-			: activeAttempt
-				? "Loading"
-				: failedAttempt
-					? "Failed"
-					: "Idle";
+	const { activity, failedAttempt } = resolveGenerationActivity(
+		status,
+		attempts,
+	);
 
 	const readingConcepts = await loadReadingConceptChips(ctx, {
 		language: readingValue.lemma.language,

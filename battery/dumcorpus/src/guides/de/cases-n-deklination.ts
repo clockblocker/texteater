@@ -12,6 +12,7 @@ export const germanWeakNounGuides: readonly AuthoredGuide<"de">[] = [
 			parentId: "de/cat-case",
 			secondaryParentIds: ["de/cat-nominals"],
 			order: 6,
+			shortCode: "n-Dekl.",
 			nativeTerm: "n-Deklination",
 		},
 		encounterFacets: ["de:noun:n-deklination"],
