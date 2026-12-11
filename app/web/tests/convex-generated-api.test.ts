@@ -3,11 +3,12 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
 /**
- * `convex/_generated/api.d.ts` lists one entry per Convex module, and only
- * `bunx convex codegen` (or a running `convex dev`) rewrites it. Nothing else
- * notices when it drifts: a module added without regenerating is missing from
- * `api`/`internal`, and a moved or deleted one leaves a stale entry. This test
- * compares the two lists without a deployment.
+ * `convex/_generated/api.d.ts` lists every Convex module that exports public or
+ * internal functions (under static codegen), and only `bunx convex codegen`
+ * (or a running `convex dev`) rewrites it. Nothing else notices when it drifts:
+ * a module added without regenerating is missing from `api`/`internal`, and a
+ * moved or deleted one leaves a stale entry. This test compares the two lists
+ * without a deployment.
  */
 const convexRoot = join(import.meta.dir, "..", "convex");
 const generatedApiPath = join(convexRoot, "_generated", "api.d.ts");
@@ -16,6 +17,11 @@ const REGENERATE_HINT =
 
 /** The extensions Convex's bundler takes as entry points. */
 const ENTRY_EXTENSIONS = [".js", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"];
+
+const SERVER_VALUE_IMPORT_PATTERN =
+	/import\s*\{([^}]*)\}\s*from\s*["'][^"']*_generated\/server["']/g;
+const ENDPOINT_BUILDER_NAME =
+	/^(?:query|mutation|action|internalQuery|internalMutation|internalAction)$/;
 
 function walk(directory: string): string[] {
 	return readdirSync(directory).flatMap((name) => {
@@ -42,13 +48,70 @@ function convexModuleKey(relativePath: string): string | null {
 	return relativePath.slice(0, -extension.length);
 }
 
-/** The module keys inside `api.d.ts`'s `ApiFromModules<{ … }>` block. */
+/** Whether a Convex module imports a Convex function builder (not just types) from `_generated/server`. */
+function definesConvexFunctions(source: string): boolean {
+	for (const match of source.matchAll(SERVER_VALUE_IMPORT_PATTERN)) {
+		const specifiers = (match[1] ?? "").split(",");
+		for (const raw of specifiers) {
+			const trimmed = raw.trim();
+			if (trimmed === "" || trimmed.startsWith("type ")) continue;
+			const imported = trimmed.split(/\s+as\s+/)[0]?.trim() ?? "";
+			if (ENDPOINT_BUILDER_NAME.test(imported)) return true;
+		}
+	}
+	return false;
+}
+
+/** Module keys emitted in a static `export declare const api/internal` block. */
+function staticApiSectionKeys(
+	source: string,
+	section: "api" | "internal",
+): string[] {
+	const header = `export declare const ${section}: {`;
+	const start = source.indexOf(header);
+	if (start === -1) return [];
+	const rest = source.slice(start + header.length);
+	const nextExport = rest.indexOf("\nexport declare const ");
+	const block = nextExport === -1 ? rest : rest.slice(0, nextExport);
+	const keys = new Set<string>();
+	const stack: string[] = [];
+	for (const line of block.split("\n")) {
+		const fnMatch = line.match(
+			/^(\s+)(?:"([^"]+)"|([\w$]+)):\s*FunctionReference</,
+		);
+		if (fnMatch) {
+			const depth = (fnMatch[1]?.length ?? 0) / 2 - 1;
+			if (depth >= 1) keys.add(stack.slice(0, depth).join("/"));
+			continue;
+		}
+		const objMatch = line.match(/^(\s+)(?:"([^"]+)"|([\w$]+)):\s*\{$/);
+		if (objMatch) {
+			const depth = (objMatch[1]?.length ?? 0) / 2 - 1;
+			stack.length = depth;
+			stack.push(objMatch[2] ?? objMatch[3] ?? "");
+		}
+	}
+	return [...keys];
+}
+
+/** The module keys declared in `api.d.ts` (static `api`/`internal` or dynamic `ApiFromModules`). */
 function generatedApiKeys(source: string): string[] {
 	const block = source.match(/ApiFromModules<\{([^}]*)\}>/)?.[1];
-	if (block === undefined) throw new Error("No ApiFromModules block found.");
-	return [...block.matchAll(/^\s*"?([\w/.-]+)"?\s*:\s*typeof\b/gm)].map(
-		([, key]) => key as string,
-	);
+	if (block !== undefined) {
+		return [...block.matchAll(/^\s*"?([\w/.-]+)"?\s*:\s*typeof\b/gm)].map(
+			([, key]) => key as string,
+		);
+	}
+	const staticKeys = [
+		...new Set([
+			...staticApiSectionKeys(source, "api"),
+			...staticApiSectionKeys(source, "internal"),
+		]),
+	].sort();
+	if (staticKeys.length === 0) {
+		throw new Error("No generated api or ApiFromModules block found.");
+	}
+	return staticKeys;
 }
 
 function generatedApiDrift(
@@ -68,11 +131,12 @@ function convexModuleKeys(): string[] {
 		const key = convexModuleKey(
 			relative(convexRoot, path).split(sep).join("/"),
 		);
-		return key === null ? [] : [key];
+		if (key === null) return [];
+		return definesConvexFunctions(readFileSync(path, "utf8")) ? [key] : [];
 	});
 }
 
-test("convex/_generated/api.d.ts lists exactly the Convex modules under convex/", () => {
+test("convex/_generated/api.d.ts lists exactly the Convex endpoint modules under convex/", () => {
 	const drift = generatedApiDrift(
 		convexModuleKeys(),
 		generatedApiKeys(readFileSync(generatedApiPath, "utf8")),
@@ -88,16 +152,19 @@ test("the drift check maps paths to codegen keys and catches both directions", (
 	expect(convexModuleKey("convex.config.ts")).toBeNull();
 	expect(convexModuleKey("tsconfig.json")).toBeNull();
 
-	const apiKeys = generatedApiKeys(`declare const fullApi: ApiFromModules<{
-  analysisStripping: typeof analysisStripping;
-  "modules/notes/relationNeighborhood": typeof modules_notes_relationNeighborhood;
-  scrolls: typeof scrolls;
-}>;`);
-	expect(apiKeys).toEqual([
-		"analysisStripping",
-		"modules/notes/relationNeighborhood",
-		"scrolls",
-	]);
+	const apiKeys = generatedApiKeys(`export declare const api: {
+  scrolls: {
+    list: FunctionReference<"query", "public", {}, null>;
+  };
+};
+export declare const internal: {
+  dumdictStorage: {
+    queries: {
+      load: FunctionReference<"query", "internal", {}, null>;
+    };
+  };
+};`);
+	expect(apiKeys).toEqual(["dumdictStorage/queries", "scrolls"]);
 	expect(
 		generatedApiDrift(
 			[...apiKeys, "model/x"],

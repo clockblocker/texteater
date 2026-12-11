@@ -8,7 +8,7 @@ import {
 } from "../../../validation/semantics.js";
 import { FeatureBagKind } from "./feature-bag-kind.js";
 
-type FeatureSchemaShape = Record<string, z.ZodType>;
+type FeatureSchemaShape = Record<string, z.core.$ZodType>;
 
 type NullableFeatureBag<Shape extends FeatureSchemaShape> = PrettifyDeep<{
 	-readonly [Name in keyof Shape]: z.output<Shape[Name]> | null;
@@ -22,15 +22,14 @@ type FeatureBagSchema<Shape extends FeatureSchemaShape> =
 export function featureBagSchema<const Shape extends FeatureSchemaShape>(
 	shape: Shape,
 ): FeatureBagSchema<Shape> {
-	// `Object.fromEntries` forgets the keys it maps, so the shape is named.
-	const nullableShape = Object.fromEntries(
+	// `Object.fromEntries` forgets the keys it maps; `z.nullable` works on any
+	// `$ZodType` without instantiating `z.strictObject` over a generic mapped type.
+	const nullableShape: Record<string, z.core.$ZodType> = Object.fromEntries(
 		Object.entries(shape).map(([name, schema]) => [
 			name,
-			schema.nullable(),
+			z.nullable(schema),
 		]),
-	) as {
-		[Name in keyof Shape]: z.ZodNullable<Shape[Name]>;
-	};
+	);
 
 	// TypeScript can't relate a strict object's output to the conditional
 	// `FeatureBagSchema` of a generic shape.

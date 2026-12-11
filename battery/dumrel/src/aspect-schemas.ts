@@ -92,7 +92,7 @@ export const sayingTypeSchema = z.strictObject({
 });
 export const formulaRoleSchema = z.enum(formulaRoleValues);
 
-export function translationLanguagesObjectSchema<Value extends z.ZodType>(
+export function translationLanguagesObjectSchema<Value extends z.core.$ZodType>(
 	value: Value,
 ) {
 	return z.strictObject(
@@ -112,7 +112,7 @@ export const atomicAspectSchema = z.enum([
 
 export const semanticRelationSchema = z.enum(semanticRelationValues);
 
-function knowledgeAspectsSchema<Leaf extends z.ZodType>(leaf: Leaf) {
+function knowledgeAspectsSchema<Leaf extends z.core.$ZodType>(leaf: Leaf) {
 	return z.strictObject({
 		transcription: leaf,
 		displayForm: leaf,

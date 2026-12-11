@@ -242,6 +242,18 @@ export type StoredSurfaceSpelling = Infer<typeof surfaceSpellingValidator>;
 
 export const grundformValidator = v.union(v.boolean(), v.null());
 
+/** One value, a set of values, or a noun's `mixed` gender (der oder das Balg). */
+const featureValueValidator = v.union(
+	v.null(),
+	v.string(),
+	v.array(v.string()),
+	v.object({ mixed: v.array(v.string()) }),
+);
+
+/** Convex records support bracketed Dumling feature names; objects do not. */
+export const featureSetValidator = v.record(v.string(), featureValueValidator);
+export type StoredFeatureSet = Infer<typeof featureSetValidator>;
+
 /** A plain Lemma without ADR 0046 Syncretism fields (used inside `syncretized`). */
 export const plainLemmaValueValidator = v.object({
 	unitKind: v.literal("Lemma"),
@@ -249,7 +261,7 @@ export const plainLemmaValueValidator = v.object({
 	family: v.string(),
 	kind: v.string(),
 	canonicalForm: v.string(),
-	coreFeatures: v.any(),
+	coreFeatures: featureSetValidator,
 });
 export type StoredPlainLemma = Infer<typeof plainLemmaValueValidator>;
 
@@ -269,8 +281,8 @@ export const plainSurfaceValueValidator = v.object({
 	language: languageValidator,
 	normalizedSurface: v.string(),
 	spelling: surfaceSpellingValidator,
-	surfaceFeatures: v.any(),
-	inflectionalFeatures: v.optional(v.any()),
+	surfaceFeatures: v.union(v.null(), featureSetValidator),
+	inflectionalFeatures: v.optional(v.union(v.null(), featureSetValidator)),
 	lemma: lemmaValueValidator,
 });
 export type StoredPlainSurface = Infer<typeof plainSurfaceValueValidator>;

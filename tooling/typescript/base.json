@@ -1,7 +1,7 @@
 {
 	"compilerOptions": {
 		"allowImportingTsExtensions": true,
-		"customConditions": ["convex"],
+		"customConditions": [],
 		"isolatedModules": false,
 		"lib": ["ESNext"],
 		"module": "Preserve",

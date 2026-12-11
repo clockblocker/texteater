@@ -40,7 +40,8 @@ type NoteBlockErrorBoundaryState = {
 
 export class NoteBlockErrorBoundary extends Component<
 	NoteBlockErrorBoundaryProps,
-	NoteBlockErrorBoundaryState
+	NoteBlockErrorBoundaryState,
+	unknown
 > {
 	constructor(props: NoteBlockErrorBoundaryProps) {
 		super(props);

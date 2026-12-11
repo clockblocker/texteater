@@ -147,11 +147,11 @@ export type DumrelSchemasFor<L extends Dumling.Language> = Readonly<{
 }>;
 
 export function buildScopedSchemas<
-	LemmaS extends z.ZodType,
-	ReadingS extends z.ZodType,
-	ShadowS extends z.ZodType,
-	RouteS extends z.ZodType,
-	ComplementS extends z.ZodType,
+	LemmaS extends z.core.$ZodType,
+	ReadingS extends z.core.$ZodType,
+	ShadowS extends z.core.$ZodType,
+	RouteS extends z.core.$ZodType,
+	ComplementS extends z.core.$ZodType,
 >(inputs: {
 	readonly lemmaSchema: LemmaS;
 	readonly readingSchema: ReadingS;

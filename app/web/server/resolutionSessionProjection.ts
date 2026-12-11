@@ -116,9 +116,15 @@ export function projectResolutionGrammar(
 	} as ResolutionGrammarProjection;
 }
 
+export type ResolutionFeatureValue =
+	| null
+	| string
+	| string[]
+	| { mixed: string[] };
+
 /** What jev judged of a click, as the resolving Card reads it (#1329). */
 export type ResolutionJudgedProjection = {
-	coreFeatures: Readonly<Record<string, unknown>>;
+	coreFeatures: Record<string, ResolutionFeatureValue>;
 	members: { orthography: ResolutionMember["orthography"] }[];
 };
 
@@ -133,7 +139,7 @@ export function projectJudgedGrammar(
 	const coreFeatures = { ...judged.coreFeatures };
 	if (judged.pending.includes("gender")) delete coreFeatures.gender;
 	return {
-		coreFeatures,
+		coreFeatures: coreFeatures as Record<string, ResolutionFeatureValue>,
 		members: judged.members.map(({ orthography }) => ({ orthography })),
 	};
 }

@@ -1,41 +1,41 @@
 import { ChevronDownIcon, LoaderCircleIcon } from "lucide-react";
 import type * as React from "react";
-import type { ElementType } from "react";
+import { createElement, type ElementType } from "react";
 
 import { cn } from "../utils";
 import { IconSwap } from "./icon-swap";
 import { NoteSurfaceOnly } from "./note-surface";
 
-type NoteListProps<T extends ElementType> = {
-	readonly as?: T;
+type NoteListTag = "ul" | "ol" | "div" | "dl" | "nav";
+
+interface NoteListProps extends React.HTMLAttributes<HTMLElement> {
+	readonly as?: NoteListTag;
 	readonly gap?: "tight" | "default" | "loose";
 	readonly layout?: "stack" | "wrap";
-} & Omit<React.ComponentPropsWithRef<T>, "as" | "gap" | "layout">;
+	readonly ref?: React.Ref<HTMLElement>;
+}
 
 /**
  * A vertical stack or wrapping row of items inside a Note block whose rhythm
  * follows the enclosing discrete `NoteSurface` (`"card"` or `"sheet"`).
  */
-export function NoteList<T extends ElementType = "ul">({
+export function NoteList({
 	as,
 	gap = "default",
 	layout = "stack",
 	className,
 	...props
-}: NoteListProps<T>) {
-	const Element: ElementType = as ?? "ul";
-	return (
-		<Element
-			data-slot="note-list"
-			data-gap={gap}
-			data-layout={layout}
-			className={cn(
-				layout === "wrap" ? "flex flex-wrap gap-x-5" : "grid",
-				className,
-			)}
-			{...props}
-		/>
-	);
+}: NoteListProps): React.JSX.Element {
+	return createElement((as ?? "ul") as ElementType, {
+		"data-slot": "note-list",
+		"data-gap": gap,
+		"data-layout": layout,
+		className: cn(
+			layout === "wrap" ? "flex flex-wrap gap-x-5" : "grid",
+			className,
+		),
+		...props,
+	});
 }
 
 /**

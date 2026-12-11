@@ -8,6 +8,7 @@ import {
 	attestationMemberValidator,
 	auxiliaryEvidenceValidator,
 	familyValidator,
+	featureSetValidator,
 	fusionValidator,
 	grundformValidator,
 	kindValidator,
@@ -16,19 +17,8 @@ import {
 	surfaceSpellingValidator,
 } from "./coreValidators";
 
-/** One value, a set of values, or a noun's `mixed` gender (der oder das Balg). */
-const presentedFeatureValueValidator = v.union(
-	v.null(),
-	v.string(),
-	v.array(v.string()),
-	v.object({ mixed: v.array(v.string()) }),
-);
-
 /** Convex records support bracketed Dumling feature names; objects do not. */
-export const presentedFeatureSetValidator = v.record(
-	v.string(),
-	presentedFeatureValueValidator,
-);
+export const presentedFeatureSetValidator = featureSetValidator;
 
 export const presentedLemmaValidator = v.object({
 	language: languageValidator,

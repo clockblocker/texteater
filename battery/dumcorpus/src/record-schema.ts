@@ -141,14 +141,14 @@ const readingParadigmSchema = z
  * is the target's; the loader checks the Reading with Dumling's `parseUnit`
  * and the Knowledge with dumrel's `parseReadingKnowledge`.
  */
-function readingSchema<K extends z.ZodType>(knowledge: K) {
+function readingSchema<K extends z.core.$ZodType>(knowledge: K) {
 	return z.strictObject({
 		emojiDescription: textSchema
 			.describe(
 				"One to four emoji: the Reading's identity, as Dumling normalizes it. A Foreign Reading has none.",
 			)
 			.optional(),
-		knowledge: knowledge.optional(),
+		knowledge: z.optional(knowledge),
 		paradigm: readingParadigmSchema.optional(),
 		coverage: knowledgeCoverageSchema.optional(),
 	});
@@ -190,10 +190,14 @@ const notesSchema = z.strictObject({
  * (dumrel). The loader passes loose schemas and checks all three itself; the
  * JSON Schema emitter passes the owners' schemas.
  */
+interface DescribableSchema extends z.core.$ZodType {
+	describe(description: string): this;
+}
+
 export interface TargetSchemas<
-	R extends z.ZodType,
-	A extends z.ZodType,
-	K extends z.ZodType,
+	R extends DescribableSchema,
+	A extends z.core.$ZodType,
+	K extends z.core.$ZodType,
 > {
 	route: R;
 	attestation: A;
@@ -206,16 +210,16 @@ export interface TargetSchemas<
  * while its record is reviewed no deeper than Segmentation.
  */
 function targetSchema<
-	R extends z.ZodType,
-	A extends z.ZodType,
-	K extends z.ZodType,
+	R extends DescribableSchema,
+	A extends z.core.$ZodType,
+	K extends z.core.$ZodType,
 >({ route, attestation, knowledge }: TargetSchemas<R, A, K>) {
 	return z.strictObject({
 		memberSegmentIndices: z.array(indexSchema).min(1),
 		route: route.describe(
 			"The target's Family and Kind in the record's language; its Attestation's Lemma has the same.",
 		),
-		attestation: attestation.optional(),
+		attestation: z.optional(attestation),
 		reading: readingSchema(knowledge).optional(),
 		grundform: z.boolean().optional(),
 		notes: notesSchema.optional(),
@@ -229,9 +233,9 @@ function targetSchema<
  * schema so editors can complete them.
  */
 export function recordFileSchema<
-	R extends z.ZodType,
-	A extends z.ZodType,
-	K extends z.ZodType,
+	R extends DescribableSchema,
+	A extends z.core.$ZodType,
+	K extends z.core.$ZodType,
 >(target: TargetSchemas<R, A, K>) {
 	return z.strictObject({
 		$schema: z.string().optional(),
@@ -272,9 +276,9 @@ export function recordFileSchema<
  * owners' schemas.
  */
 export interface BreakdownSchemas<
-	R extends z.ZodType,
-	B extends z.ZodType,
-	S extends z.ZodType,
+	R extends DescribableSchema,
+	B extends DescribableSchema,
+	S extends DescribableSchema,
 > {
 	reading: R;
 	breakdown: B;
@@ -288,9 +292,9 @@ export interface BreakdownSchemas<
  * no Reading, so a person reviews it at Segmentation only (ADR 0037).
  */
 export function breakdownRecordFileSchema<
-	R extends z.ZodType,
-	B extends z.ZodType,
-	S extends z.ZodType,
+	R extends DescribableSchema,
+	B extends DescribableSchema,
+	S extends DescribableSchema,
 >({ reading, breakdown, source }: BreakdownSchemas<R, B, S>) {
 	return z.strictObject({
 		$schema: z.string().optional(),
@@ -299,16 +303,16 @@ export function breakdownRecordFileSchema<
 		),
 		knowledge: z
 			.strictObject({
-				breakdown: breakdown
-					.describe(
+				breakdown: z.optional(
+					breakdown.describe(
 						"The Reading's Constituents, its Morphemic Breakdown, or both: pieces of shown letters, each linked to a Unit Shadow or a Lemma, or unlinked filler.",
-					)
-					.optional(),
-				source: source
-					.describe(
+					),
+				),
+				source: z.optional(
+					source.describe(
 						"The immediate base of a formation whose letters can't be cut into pieces: a conversion, participle, acronym or clipping.",
-					)
-					.optional(),
+					),
+				),
 			})
 			.describe(
 				"The owning Reading's Breakdown or Source, as dumrel stores them.",

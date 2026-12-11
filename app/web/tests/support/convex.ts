@@ -2,9 +2,9 @@ import { readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { makeFunctionReference, type TransactionLimits } from "convex/server";
-import { convexTest, type TestConvex } from "convex-test";
+import { convexTest, type TestConvexRoot } from "convex-test";
 import { internal } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
+import type { DataModel, Id } from "../../convex/_generated/dataModel";
 import type { ActionCtx } from "../../convex/_generated/server";
 import schema from "../../convex/schema";
 import {
@@ -19,7 +19,7 @@ import {
  * and return validators, document validation, and index names are exercised.
  * The model and the segmenter stay injected as mocks at their own seams.
  */
-export type TestConvexDb = TestConvex<typeof schema>;
+export type TestConvexDb = TestConvexRoot<DataModel>;
 
 const convexRoot = fileURLToPath(new URL("../../convex", import.meta.url));
 
@@ -102,13 +102,13 @@ export function createTestConvex(
 		process.env.TF_ALLOW_ANONYMOUS = "1";
 	}
 	return registerComponents(
-		options.transactionLimits === undefined
+		(options.transactionLimits === undefined
 			? convexTest(schema, modules)
 			: convexTest({
 					schema,
 					modules,
 					transactionLimits: options.transactionLimits,
-				}),
+				})) as unknown as TestConvexDb,
 	);
 }
 
@@ -131,7 +131,7 @@ export function createTestConvexWith(
 					load,
 				]),
 			),
-		}),
+		}) as unknown as TestConvexDb,
 	);
 }
 

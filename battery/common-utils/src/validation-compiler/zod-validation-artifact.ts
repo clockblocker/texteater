@@ -28,8 +28,8 @@ export type { ZodValidationOperationRegistration } from "./zod-validation-operat
 export { ZodValidationCompilationError };
 
 export type ZodValidationArtifactRegistry<
-	Schemas extends Readonly<Record<string, z.ZodType>> = Readonly<
-		Record<string, z.ZodType>
+	Schemas extends Readonly<Record<string, z.core.$ZodType>> = Readonly<
+		Record<string, z.core.$ZodType>
 	>,
 > = Readonly<{
 	definitions: Readonly<Record<string, Constraint>>;
@@ -42,7 +42,7 @@ export type ZodValidationArtifactRegistry<
 }>;
 
 type CompileZodValidationArtifactsOptions<
-	Schemas extends Readonly<Record<string, z.ZodType>>,
+	Schemas extends Readonly<Record<string, z.core.$ZodType>>,
 > = Readonly<{
 	operations: readonly ZodValidationOperationRegistration[];
 	schemas: Schemas;
@@ -55,7 +55,7 @@ type CompilationContext = OperationContext & {
 };
 
 export function compileZodValidationArtifacts<
-	const Schemas extends Readonly<Record<string, z.ZodType>>,
+	const Schemas extends Readonly<Record<string, z.core.$ZodType>>,
 >(
 	options: CompileZodValidationArtifactsOptions<Schemas>,
 ): ZodValidationArtifactRegistry<Schemas> {

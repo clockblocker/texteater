@@ -29,9 +29,9 @@ export const verb = (
 });
 
 type GermanPreposition = Extract<
-	Extract<ValencyComplement, { readonly kind: "Preposition" }>["preposition"],
-	{ readonly language: "de" }
->;
+	ValencyComplement,
+	{ readonly kind: "Preposition" }
+>["preposition"];
 
 export const adp = (canonicalForm: string): GermanPreposition => ({
 	unitKind: "Lemma",

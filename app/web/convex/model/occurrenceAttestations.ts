@@ -24,6 +24,7 @@ import {
 	attestationEvidenceFieldNames,
 	type StoredAttestationEvidence,
 	type StoredAttestationValue,
+	type StoredFeatureSet,
 	type StoredLemmaValue,
 	type StoredPlainLemma,
 	type StoredPlainSurface,
@@ -87,16 +88,21 @@ type ReadingRecord =
 	| { readonly unitKind: "Reading"; readonly emojiDescription?: string }
 	| { readonly emojiDescription: string | undefined };
 
-function cloneFeatureBag(bag: unknown): unknown {
+function cloneFeatureBag(bag: unknown): StoredFeatureSet {
 	if (typeof bag !== "object" || bag === null || Array.isArray(bag)) {
-		return bag;
+		return {};
 	}
 	return Object.fromEntries(
 		Object.entries(bag as Record<string, unknown>).map(([name, value]) => [
 			name,
 			Array.isArray(value) ? [...value] : value,
 		]),
-	);
+	) as StoredFeatureSet;
+}
+
+function cloneNullableFeatureBag(bag: unknown): StoredFeatureSet | null {
+	if (bag === null) return null;
+	return cloneFeatureBag(bag);
 }
 
 function cloneSpelling(spelling: SurfaceSpellingInput): StoredSurfaceSpelling {
@@ -146,11 +152,11 @@ function clonePlainSurface(
 		language: surface.language,
 		normalizedSurface: surface.normalizedSurface,
 		spelling: cloneSpelling(surface.spelling),
-		surfaceFeatures: cloneFeatureBag(surface.surfaceFeatures),
+		surfaceFeatures: cloneNullableFeatureBag(surface.surfaceFeatures),
 		...(surface.inflectionalFeatures === undefined
 			? {}
 			: {
-					inflectionalFeatures: cloneFeatureBag(
+					inflectionalFeatures: cloneNullableFeatureBag(
 						surface.inflectionalFeatures,
 					),
 				}),
@@ -247,11 +253,11 @@ export function surfaceValue(
 		language: surface.language,
 		normalizedSurface: surface.normalizedSurface,
 		spelling: cloneSpelling(surface.spelling),
-		surfaceFeatures: cloneFeatureBag(surface.surfaceFeatures),
+		surfaceFeatures: cloneNullableFeatureBag(surface.surfaceFeatures),
 		...(surface.inflectionalFeatures === undefined
 			? {}
 			: {
-					inflectionalFeatures: cloneFeatureBag(
+					inflectionalFeatures: cloneNullableFeatureBag(
 						surface.inflectionalFeatures,
 					),
 				}),

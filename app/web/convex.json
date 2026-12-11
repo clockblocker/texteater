@@ -1,5 +1,9 @@
 {
 	"$schema": "./node_modules/convex/schemas/convex.schema.json",
+	"codegen": {
+		"staticApi": true,
+		"staticDataModel": true
+	},
 	"node": {
 		"nodeVersion": "24"
 	}

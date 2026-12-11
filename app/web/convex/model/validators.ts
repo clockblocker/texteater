@@ -8,6 +8,7 @@ import {
 	attestationMemberValidator,
 	attestationValueValidator,
 	familyValidator,
+	featureSetValidator,
 	grundformValidator,
 	literalUnion,
 	orthographyValidator,
@@ -27,6 +28,7 @@ export {
 	catalogMissStageValidator,
 	detectedLanguageValidator,
 	familyValidator,
+	featureSetValidator,
 	grundformValidator,
 	kindValidator,
 	knowledgeGenerationAttemptStateValidator,
@@ -45,6 +47,7 @@ export {
 	resolutionSessionGuardValidator,
 	type StoredAttestationEvidence,
 	type StoredAttestationValue,
+	type StoredFeatureSet,
 	type StoredLemmaValue,
 	type StoredPlainLemma,
 	type StoredPlainSurface,
@@ -133,7 +136,7 @@ export const resolutionGrammarProjectionValidator = v.object({
 	family: v.string(),
 	kind: v.string(),
 	/** Lets the resolving Reading Note take its headword tone before commit. */
-	coreFeatures: v.any(),
+	coreFeatures: featureSetValidator,
 });
 
 /**
@@ -142,7 +145,7 @@ export const resolutionGrammarProjectionValidator = v.object({
  */
 export const resolutionJudgedProjectionValidator = v.object({
 	/** For the Reading's tags; without a gender Luna's article may still change. */
-	coreFeatures: v.any(),
+	coreFeatures: featureSetValidator,
 	/** Each member's orthography, for whether the Attestation says something. */
 	members: v.array(
 		v.object({
