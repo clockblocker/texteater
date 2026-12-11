@@ -213,6 +213,62 @@ export type DataModel = {
     searchIndexes: {};
     vectorIndexes: {};
   };
+  authoredCatalogGuideMorphemeBands: {
+    document: {
+      bandId: string;
+      canonicalForm: string;
+      catalogTier: "core" | "compound";
+      certainty: "always" | "usually" | "split" | "inherits" | "conditional";
+      conditionEn?: string;
+      conditionRu?: string;
+      filterPos?: string;
+      filterSeparability?: "separable" | "inseparable";
+      glossEn: string;
+      glossRu: string;
+      guideId: string;
+      kind: string;
+      labelEn?: string;
+      labelRu?: string;
+      language: string;
+      morphemeKey: string;
+      order: number;
+      senseIndex: number;
+      slotVisibility: "skeleton" | "earned";
+      _id: Id<"authoredCatalogGuideMorphemeBands">;
+      _creationTime: number;
+    };
+    fieldPaths:
+      | "_creationTime"
+      | "_id"
+      | "bandId"
+      | "canonicalForm"
+      | "catalogTier"
+      | "certainty"
+      | "conditionEn"
+      | "conditionRu"
+      | "filterPos"
+      | "filterSeparability"
+      | "glossEn"
+      | "glossRu"
+      | "guideId"
+      | "kind"
+      | "labelEn"
+      | "labelRu"
+      | "language"
+      | "morphemeKey"
+      | "order"
+      | "senseIndex"
+      | "slotVisibility";
+    indexes: {
+      by_id: ["_id"];
+      by_creation_time: ["_creationTime"];
+      by_guide_and_band: ["guideId", "bandId", "_creationTime"];
+      by_guide_id: ["guideId", "_creationTime"];
+      by_morpheme_key: ["morphemeKey", "_creationTime"];
+    };
+    searchIndexes: {};
+    vectorIndexes: {};
+  };
   authoredCatalogGuides: {
     document: {
       guideId: string;
@@ -2966,6 +3022,7 @@ export type DataModel = {
     indexes: {
       by_id: ["_id"];
       by_creation_time: ["_creationTime"];
+      by_reading_id: ["readingId", "_creationTime"];
       by_request_id: ["requestId", "_creationTime"];
       by_segment_id_and_attestation_id: [
         "segmentId",
@@ -3018,6 +3075,70 @@ export type DataModel = {
       by_creation_time: ["_creationTime"];
       by_visitor_id: ["visitorId", "_creationTime"];
       by_visitor_id_and_guide_id: ["visitorId", "guideId", "_creationTime"];
+    };
+    searchIndexes: {};
+    vectorIndexes: {};
+  };
+  visitorMorphemeFormations: {
+    document: {
+      canonicalForm: string;
+      emojiDescription: string;
+      encounterCount: number;
+      gender?: string;
+      glossEn?: string;
+      glossRu?: string;
+      hasSepPrefix?: boolean;
+      isOutermost: boolean;
+      language: string;
+      lastEncounteredAt: number;
+      lemmaId: Id<"lemmas">;
+      lemmaKind: string;
+      morphemeKey: string;
+      readingId: Id<"readings">;
+      readingKey: string;
+      stratum?: string;
+      visitorId: string;
+      _id: Id<"visitorMorphemeFormations">;
+      _creationTime: number;
+    };
+    fieldPaths:
+      | "_creationTime"
+      | "_id"
+      | "canonicalForm"
+      | "emojiDescription"
+      | "encounterCount"
+      | "gender"
+      | "glossEn"
+      | "glossRu"
+      | "hasSepPrefix"
+      | "isOutermost"
+      | "language"
+      | "lastEncounteredAt"
+      | "lemmaId"
+      | "lemmaKind"
+      | "morphemeKey"
+      | "readingId"
+      | "readingKey"
+      | "stratum"
+      | "visitorId";
+    indexes: {
+      by_id: ["_id"];
+      by_creation_time: ["_creationTime"];
+      by_reading_id: ["readingId", "_creationTime"];
+      by_visitor_id: ["visitorId", "_creationTime"];
+      by_visitor_morpheme_time: [
+        "visitorId",
+        "morphemeKey",
+        "lastEncounteredAt",
+        "_creationTime",
+      ];
+      by_visitor_reading: ["visitorId", "readingId", "_creationTime"];
+      by_visitor_reading_morpheme: [
+        "visitorId",
+        "readingId",
+        "morphemeKey",
+        "_creationTime",
+      ];
     };
     searchIndexes: {};
     vectorIndexes: {};

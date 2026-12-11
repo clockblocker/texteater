@@ -6,6 +6,7 @@ import {
 	authoredCatalogComponentRowValidator,
 	authoredCatalogDataTableNames,
 	authoredCatalogFusionRowValidator,
+	authoredCatalogGuideMorphemeBandRowValidator,
 	authoredCatalogGuideRowValidator,
 	authoredCatalogGuideTriggerRowValidator,
 	authoredCatalogMorphemeRowValidator,
@@ -153,6 +154,21 @@ export const insertGuideTriggersBatch = internalMutation({
 		await Promise.all(
 			rows.map((row) =>
 				ctx.db.insert("authoredCatalogGuideTriggers", row),
+			),
+		);
+		return null;
+	},
+});
+
+export const insertGuideMorphemeBandsBatch = internalMutation({
+	args: {
+		rows: v.array(authoredCatalogGuideMorphemeBandRowValidator),
+	},
+	returns: v.null(),
+	handler: async (ctx, { rows }) => {
+		await Promise.all(
+			rows.map((row) =>
+				ctx.db.insert("authoredCatalogGuideMorphemeBands", row),
 			),
 		);
 		return null;

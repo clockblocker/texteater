@@ -134,6 +134,13 @@ export const READING_CLEANUP_PHASES = [
 		"by_reading_id",
 	),
 	ownedRows(
+		"VisitorMorphemeFormations",
+		"readingId",
+		"visitorMorphemeFormations",
+		"readingId",
+		"by_reading_id",
+	),
+	ownedRows(
 		"OutgoingSemanticEdges",
 		"readingId",
 		"semanticRelationEdges",
@@ -199,6 +206,8 @@ export const LEMMA_CLEANUP_EXEMPTIONS: Readonly<
 	Partial<Record<TableNames, string>>
 > = {
 	readings: "a Lemma with a Reading is never pruned",
+	visitorMorphemeFormations:
+		"a formation's Lemma is its Reading's, removed with the Reading",
 };
 
 /**
@@ -253,6 +262,13 @@ export const VISITOR_CLEANUP_PHASES = [
 		"VisitorEncounterFacets",
 		"visitorId",
 		"visitorEncounterFacets",
+		"visitorId",
+		"by_visitor_id",
+	),
+	ownedRows(
+		"VisitorMorphemeFormations",
+		"visitorId",
+		"visitorMorphemeFormations",
 		"visitorId",
 		"by_visitor_id",
 	),

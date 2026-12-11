@@ -9,9 +9,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "imminent / ahead / preferring",
 		ru: "впереди, на пороге",
 		detailEn:
-			"Separable in bevorstehen ('be imminent, lie ahead'); compare inseparable bevorzugen ('prefer').",
+			"Separable when expressing being imminent or lying ahead; inseparable when expressing preference.",
 		detailRu:
-			"Разделяемая в bevorstehen («предстоять»); в bevorzugen («предпочитать») — неразделяемая.",
+			"Разделяемая в значении предстоящего события; неразделяемая в значении предпочтения.",
 		parts: [p("be-"), p("vor-")],
 		examples: ["bevorstehen"],
 	},
@@ -20,9 +20,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "against it / countering",
 		ru: "против этого, в противовес",
 		detailEn:
-			"Marks pushing or holding against something (dagegenhalten, dagegenstemmen).",
-		detailRu:
-			"Обозначает противодействие или возражение (dagegenhalten, dagegenstemmen).",
+			"Marks pushing back, objecting, or holding out against something.",
+		detailRu: "Обозначает противодействие, возражение или сопротивление.",
 		parts: [p("da-"), p("gegen-")],
 		examples: ["dagegenhalten", "dagegenstemmen"],
 	},
@@ -31,8 +30,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "along / casually hither",
 		ru: "сюда, мимоходом, откуда-то",
 		detailEn:
-			"Marks coming along or speaking loosely (daherkommen, daherreden, daherlaufen).",
-		detailRu: "Появление или небрежное действие (daherkommen, daherreden).",
+			"Marks coming along into view or doing something casually or carelessly.",
+		detailRu:
+			"Обозначает появление на виду или небрежное, бездумное действие.",
 		parts: [p("da-"), p("her-")],
 		examples: ["daherkommen", "daherreden"],
 	},
@@ -41,9 +41,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "away / along / fading out",
 		ru: "туда, вдаль, на нет",
 		detailEn:
-			"Marks drifting onward, leaving undecided, or fading away (dahinstellen, dahingehen, dahinvegetieren).",
+			"Marks drifting onward, leaving undecided, passing away, or fading out.",
 		detailRu:
-			"Движение вдаль, неопределённость или угасание (dahinstellen, dahingehen).",
+			"Обозначает движение вдаль, неопределённость или постепенное угасание.",
 		parts: [p("da-"), p("hin-")],
 		examples: ["dahinstellen", "dahingehen", "dahinsagen"],
 	},
@@ -52,9 +52,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "behind it / catching on",
 		ru: "за этим, до сути",
 		detailEn:
-			"Marks uncovering what lies behind something (dahinterkommen, dahinterstecken, dahinterklemmen).",
+			"Marks uncovering what lies behind something or throwing oneself into a task.",
 		detailRu:
-			"Раскрытие скрытой сути или усердие (dahinterkommen, dahinterstecken).",
+			"Обозначает раскрытие скрытой сути или усердное приложение сил.",
 		parts: [p("da-"), p("hinter-")],
 		examples: ["dahinterkommen", "dahinterstecken"],
 	},
@@ -63,9 +63,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "beside / missing the mark",
 		ru: "рядом, мимо цели",
 		detailEn:
-			"Marks missing the target, misbehaving, or standing next to (danebengehen, sich danebenbenehmen, danebenliegen).",
+			"Marks missing a target, being wrong, misbehaving, or standing next to something.",
 		detailRu:
-			"Промах, неудачный шаг или плохое поведение (danebengehen, danebenliegen).",
+			"Обозначает промах, ошибку, неудачный шаг или плохое поведение.",
 		parts: [p("da-")],
 		examples: ["danebengehen", "danebenliegen", "danebenbenehmen"],
 	},
@@ -74,9 +74,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "prostrate / down / depressed (elevated)",
 		ru: "в упадке, прикованным (книжн.)",
 		detailEn:
-			"Formal particle in daniederliegen ('lie prostrate, be in slump').",
+			"Formal particle expressing lying prostrate or being in a severe slump.",
 		detailRu:
-			"Книжная частица в daniederliegen («быть в упадке / лежать больным»).",
+			"Книжная частица со значением упадка или болезненного бессилия.",
 		parts: [p("da-"), p("nieder-")],
 		examples: ["daniederliegen"],
 	},
@@ -85,8 +85,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "onto it / thereon",
 		ru: "на это, сверху",
 		detailEn:
-			"Standard form of drauf- in compound verbs (darauflegen, daraufzahlen).",
-		detailRu: "Полная форма частицы drauf- (darauflegen, daraufzahlen).",
+			"Standard written counterpart of drauf- for placing onto or adding extra.",
+		detailRu:
+			"Полная письменная форма частицы drauf- для наложения или доплаты.",
 		parts: [p("dar-"), p("auf-")],
 		examples: ["darauflegen", "daraufzahlen"],
 	},
@@ -94,8 +95,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		form: "darnieder-",
 		en: "prostrate / laid low (archaic variant of danieder-)",
 		ru: "в упадке (устар. вариант danieder-)",
-		detailEn: "Literary variant of danieder- (darniederliegen).",
-		detailRu: "Книжный вариант danieder- (darniederliegen).",
+		detailEn:
+			"Archaic or literary variant of danieder- expressing collapse or decline.",
+		detailRu: "Устаревший книжный вариант danieder- со значением упадка.",
 		parts: [p("dar-"), p("nieder-")],
 		examples: ["darniederliegen"],
 	},
@@ -104,9 +106,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "over it / across / beyond",
 		ru: "поверх, через это",
 		detailEn:
-			"Marks placing or moving over something (darüberlegen, darüberstehen).",
-		detailRu:
-			"Расположение или движение поверх чего-либо (darüberlegen, darüberstehen).",
+			"Marks placing, standing, or moving above or beyond something.",
+		detailRu: "Обозначает расположение или движение поверх чего-либо.",
 		parts: [p("dar-"), p("über-")],
 		examples: ["darüberlegen", "darüberstehen"],
 	},
@@ -114,10 +115,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		form: "darunter-",
 		en: "underneath / among",
 		ru: "под этим, среди",
-		detailEn:
-			"Marks placing underneath or mixing in (darunterlegen, daruntermischen).",
-		detailRu:
-			"Размещение снизу или примешивание (darunterlegen, daruntermischen).",
+		detailEn: "Marks placing underneath or mixing in among other elements.",
+		detailRu: "Обозначает размещение снизу или примешивание в состав.",
 		parts: [p("dar-"), p("unter-")],
 		examples: ["darunterlegen", "daruntermischen"],
 	},
@@ -126,8 +125,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "in front of it",
 		ru: "перед этим, спереди",
 		detailEn:
-			"Marks placing or positioning in front of something (davorstellen, davorsetzen).",
-		detailRu: "Размещение перед чем-либо (davorstellen, davorsetzen).",
+			"Marks placing or positioning directly in front of something.",
+		detailRu: "Обозначает размещение непосредственно перед чем-либо.",
 		parts: [p("da-"), p("vor-")],
 		examples: ["davorstellen", "davorsetzen"],
 	},
@@ -136,9 +135,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "in between / interrupting",
 		ru: "между, поперёк, вмешательство",
 		detailEn:
-			"Marks intervening, coming up unexpectedly, or interrupting (dazwischenkommen, dazwischenfunken, dazwischenreden).",
+			"Marks intervening, coming up unexpectedly as an obstacle, or interrupting.",
 		detailRu:
-			"Вмешательство, прерывание или внезапное препятствие (dazwischenkommen, dazwischenreden).",
+			"Обозначает вмешательство, перебивание или внезапное препятствие.",
 		parts: [p("da-"), p("zwischen-")],
 		examples: ["dazwischenkommen", "dazwischenreden", "dazwischenfunken"],
 	},
@@ -147,9 +146,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "out of it (colloquial for daraus-)",
 		ru: "из этого (разг. от daraus-)",
 		detailEn:
-			"Colloquial shorthand of daraus- (drauskommen 'lose the thread').",
+			"Colloquial shorthand of daraus- expressing stepping out or losing the thread.",
 		detailRu:
-			"Разговорная форма от daraus- (drauskommen «сбиться с мысли»).",
+			"Разговорная форма от daraus-, часто со значением потери нити рассуждения.",
 		parts: [p("dar-"), p("aus-")],
 		examples: ["drauskommen"],
 	},
@@ -158,8 +157,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "inside / possible (colloquial for darin-)",
 		ru: "внутри / возможно (разг. от darin-)",
 		detailEn:
-			"Colloquial shorthand of darin- (drinbleiben, drinsitzen, drinstecken).",
-		detailRu: "Разговорная форма от darin- (drinbleiben, drinstecken).",
+			"Colloquial shorthand of darin- for remaining or being contained inside.",
+		detailRu:
+			"Разговорная форма от darin- для пребывания или нахождения внутри.",
 		parts: [p("dar-"), p("ein-")],
 		examples: ["drinbleiben", "drinstecken", "drinsitzen"],
 	},
@@ -167,8 +167,10 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		form: "drum-",
 		en: "around it (colloquial for darum-)",
 		ru: "вокруг этого (разг. от darum-)",
-		detailEn: "Colloquial shorthand of darum- (drumlegen, drumbinden).",
-		detailRu: "Разговорная форма от darum- (drumlegen, drumbinden).",
+		detailEn:
+			"Colloquial shorthand of darum- for wrapping or tying around something.",
+		detailRu:
+			"Разговорная форма от darum- для обвязывания или оборачивания вокруг.",
 		parts: [p("dar-"), p("um-")],
 		examples: ["drumlegen", "drumbinden"],
 	},
@@ -177,8 +179,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "over it (colloquial for darüber-)",
 		ru: "поверх (разг. от darüber-)",
 		detailEn:
-			"Colloquial shorthand of darüber- (drüberstehen, drüberziehen, drübersehen).",
-		detailRu: "Разговорная форма от darüber- (drüberstehen, drüberziehen).",
+			"Colloquial shorthand of darüber- for pulling, glancing, or standing over something.",
+		detailRu:
+			"Разговорная форма от darüber- для движения или положения поверх.",
 		parts: [p("dar-"), p("über-")],
 		examples: ["drüberstehen", "drüberziehen"],
 	},
@@ -187,9 +190,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "underneath (colloquial for darunter-)",
 		ru: "снизу, под этим (разг. от darunter-)",
 		detailEn:
-			"Colloquial shorthand of darunter- (drunterhalten, drunterlegen).",
+			"Colloquial shorthand of darunter- for holding or placing underneath.",
 		detailRu:
-			"Разговорная форма от darunter- (drunterhalten, drunterlegen).",
+			"Разговорная форма от darunter- для удержания или подкладывания снизу.",
 		parts: [p("dar-"), p("unter-")],
 		examples: ["drunterhalten", "drunterlegen"],
 	},
@@ -198,9 +201,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "in confusion / jumbled / mixed up",
 		ru: "вперемешку, в беспорядке",
 		detailEn:
-			"Marks confusion, mixing up, or disorder (durcheinanderbringen, durcheinanderkommen, durcheinanderreden).",
+			"Marks confusion, mixing up, talking over one another, or disorder.",
 		detailRu:
-			"Беспорядок, путаница или перебивание (durcheinanderbringen, durcheinanderkommen).",
+			"Обозначает беспорядок, путаницу, смешение или перебивание друг друга.",
 		parts: [p("durch-")],
 		examples: ["durcheinanderbringen", "durcheinanderkommen"],
 	},
@@ -209,9 +212,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "along with / hand in hand",
 		ru: "рядом, в сопровождении",
 		detailEn:
-			"Formal particle in einhergehen ('go hand in hand with, accompany').",
+			"Formal particle expressing going hand in hand with or accompanying a phenomenon.",
 		detailRu:
-			"Книжная частица в einhergehen («сопровождаться, идти рука об руку»).",
+			"Книжная частица со значением сопровождения или тесной взаимосвязи.",
 		parts: [p("ein-"), p("her-")],
 		examples: ["einhergehen", "einherstolzieren"],
 	},
@@ -219,9 +222,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		form: "entzwei-",
 		en: "in two / broken apart",
 		ru: "пополам, надвое",
-		detailEn:
-			"Marks splitting or breaking cleanly in two (entzweibrechen, entzweigehen, entzweischneiden).",
-		detailRu: "Разлом или разрыв надвое (entzweibrechen, entzweigehen).",
+		detailEn: "Marks splitting, cutting, or breaking cleanly in two.",
+		detailRu: "Обозначает разлом, разрез или разрыв надвое.",
 		parts: [p("ent-")],
 		examples: ["entzweibrechen", "entzweigehen"],
 	},
@@ -230,9 +232,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "against one another",
 		ru: "друг против друга",
 		detailEn:
-			"Marks pitting, comparing, or colliding opposite sides (gegeneinanderstellen, gegeneinanderprallen).",
+			"Marks pitting, contrasting, or colliding opposing sides against one another.",
 		detailRu:
-			"Противопоставление или столкновение сторон (gegeneinanderstellen, gegeneinanderprallen).",
+			"Обозначает противопоставление, сравнение или столкновение сторон.",
 		parts: [p("gegen-")],
 		examples: ["gegeneinanderstellen", "gegeneinanderprallen"],
 	},
@@ -241,9 +243,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "opposite / facing / comparing",
 		ru: "напротив, лицом к лицу, сопоставление",
 		detailEn:
-			"Marks facing, confronting, or contrasting (gegenüberstehen, gegenüberstellen, gegenübertreten).",
+			"Marks facing, confronting, or contrasting two things side by side.",
 		detailRu:
-			"Противостояние или сопоставление (gegenüberstehen, gegenüberstellen).",
+			"Обозначает противостояние, встречу лицом к лицу или сопоставление.",
 		parts: [p("gegen-"), p("über-")],
 		examples: ["gegenüberstehen", "gegenüberstellen", "gegenübertreten"],
 	},
@@ -252,9 +254,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "down from above (toward speaker) / belittling",
 		ru: "вниз (к говорящему) / умаление",
 		detailEn:
-			"Formal downward motion or lowering/degrading (herabsetzen, herabsteigen, herabblicken).",
+			"Formal downward motion toward the speaker, or figuratively lowering and belittling.",
 		detailRu:
-			"Книжное движение вниз или принижение (herabsetzen, herabsteigen).",
+			"Книжное движение вниз к говорящему либо принижение и снижение.",
 		parts: [p("her-"), p("ab-")],
 		examples: ["herabsetzen", "herabsteigen", "herabblicken"],
 	},
@@ -263,9 +265,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "up close / approaching / growing up",
 		ru: "ближе, вплотную, подрастание",
 		detailEn:
-			"Approach toward the speaker or reaching a standard (herankommen, heranwachsen, heranziehen).",
+			"Marks approaching the speaker, growing up toward maturity, or drawing in as a resource.",
 		detailRu:
-			"Приближение, взросление или привлечение (herankommen, heranwachsen, heranziehen).",
+			"Обозначает приближение, взросление или привлечение к работе.",
 		parts: [p("her-"), p("an-")],
 		examples: ["herankommen", "heranwachsen", "heranziehen"],
 	},
@@ -274,9 +276,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "up toward the speaker / conjuring up",
 		ru: "вверх (к говорящему) / накликать",
 		detailEn:
-			"Upward movement toward the speaker or bringing on (heraufbeschwören, heraufkommen, heraufsetzen).",
+			"Marks upward movement toward the speaker, raising, or bringing on a crisis.",
 		detailRu:
-			"Подъём к говорящему или накликание (heraufbeschwören, heraufkommen).",
+			"Обозначает подъём к говорящему, повышение или накликание события.",
 		parts: [p("her-"), p("auf-")],
 		examples: ["heraufbeschwören", "heraufkommen", "heraufsetzen"],
 	},
@@ -285,8 +287,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "hither / bringing about / summoning",
 		ru: "сюда, вызов, достижение",
 		detailEn:
-			"Marks bringing on an event or rushing near (herbeiführen, herbeieilen, herbeisehnen).",
-		detailRu: "Вызов события или приближение (herbeiführen, herbeisehnen).",
+			"Marks bringing about an event, longing for something to arrive, or hurrying near.",
+		detailRu:
+			"Обозначает вызов события, стремление приблизить его или поспешный приход.",
 		parts: [p("her-"), p("bei-")],
 		examples: ["herbeiführen", "herbeieilen", "herbeisehnen"],
 	},
@@ -295,8 +298,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "downward from above (poetic/elevated)",
 		ru: "свыше вниз (высок./поэт.)",
 		detailEn:
-			"Elevated literary particle for descending from above (herniedergehen, herniederfahren).",
-		detailRu: "Возвышенная частица нисхождения сверху (herniedergehen).",
+			"Elevated literary particle expressing descending downward from above.",
+		detailRu: "Возвышенная книжная частица нисхождения сверху вниз.",
 		parts: [p("her-"), p("nieder-")],
 		examples: ["herniedergehen"],
 	},
@@ -305,9 +308,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "over / across toward the speaker",
 		ru: "через, сюда (к говорящему)",
 		detailEn:
-			"Crossing over toward the speaker's side (herüberkommen, herüberreichen, herüberschauen).",
+			"Marks crossing, handing, or looking over toward the speaker's side.",
 		detailRu:
-			"Переход на сторону говорящего (herüberkommen, herüberreichen).",
+			"Обозначает переход, передачу или взгляд на сторону говорящего.",
 		parts: [p("her-"), p("über-")],
 		examples: ["herüberkommen", "herüberreichen"],
 	},
@@ -316,8 +319,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "near / up to the speaker (literary)",
 		ru: "сюда, ближе (книжн.)",
 		detailEn:
-			"Literary particle for coming or stepping near (herzutreten, herzukommen).",
-		detailRu: "Книжная частица приближения (herzutreten, herzukommen).",
+			"Literary particle for stepping or coming near toward the speaker.",
+		detailRu: "Книжная частица приближения к говорящему.",
 		parts: [p("her-"), p("zu-")],
 		examples: ["herzutreten", "herzukommen"],
 	},
@@ -326,8 +329,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "down away from the speaker",
 		ru: "вниз (от говорящего)",
 		detailEn:
-			"Downward motion away from the speaker (hinabsteigen, hinabgehen, hinabschauen).",
-		detailRu: "Спуск от говорящего вниз (hinabsteigen, hinabschauen).",
+			"Marks downward motion or gaze directed away from the speaker.",
+		detailRu: "Обозначает спуск или взгляд вниз от говорящего.",
 		parts: [p("hin-"), p("ab-")],
 		examples: ["hinabsteigen", "hinabschauen", "hinabfallen"],
 	},
@@ -335,8 +338,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		form: "hinan-",
 		en: "upward / up onto (literary)",
 		ru: "вверх, в гору (книжн.)",
-		detailEn: "Literary upward approach (hinansteigen, hinanklettern).",
-		detailRu: "Книжный подъём вверх (hinansteigen).",
+		detailEn: "Literary particle for climbing or approaching upward.",
+		detailRu: "Книжная частица подъёма вверх.",
 		parts: [p("hin-"), p("an-")],
 		examples: ["hinansteigen"],
 	},
@@ -345,8 +348,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "up away from the speaker",
 		ru: "вверх (от говорящего)",
 		detailEn:
-			"Upward movement away from the speaker (hinaufgehen, hinaufsteigen, hinaufschauen).",
-		detailRu: "Подъём от говорящего (hinaufgehen, hinaufsteigen).",
+			"Marks upward movement or gaze directed away from the speaker.",
+		detailRu: "Обозначает подъём или взгляд вверх от говорящего.",
 		parts: [p("hin-"), p("auf-")],
 		examples: ["hinaufgehen", "hinaufsteigen", "hinaufschauen"],
 	},
@@ -355,9 +358,9 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "through and away",
 		ru: "сквозь (от говорящего)",
 		detailEn:
-			"Passing all the way through away from the speaker (hindurchgehen, hindurchsehen).",
+			"Marks passing all the way through a space away from the speaker.",
 		detailRu:
-			"Прохождение насквозь от говорящего (hindurchgehen, hindurchfahren).",
+			"Обозначает прохождение насквозь в направлении от говорящего.",
 		parts: [p("hin-"), p("durch-")],
 		examples: ["hindurchgehen", "hindurchfahren"],
 	},
@@ -366,9 +369,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "at the back / putting second",
 		ru: "на задний план, откладывать",
 		detailEn:
-			"Formal particle in hintanstellen ('put aside, subordinate').",
-		detailRu:
-			"Книжная частица в hintanstellen («отодвигать на второй план»).",
+			"Formal particle expressing putting aside or subordinating behind higher priorities.",
+		detailRu: "Книжная частица со значением отодвигания на второй план.",
 		parts: [p("hinter-"), p("an-")],
 		examples: ["hintanstellen", "hintansetzen"],
 	},
@@ -376,10 +378,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		form: "hintenüber-",
 		en: "over backward",
 		ru: "навзничь, назад",
-		detailEn:
-			"Marks falling or leaning over backwards (hintenüberfallen, hintenüberkippen).",
-		detailRu:
-			"Падение или опрокидывание навзничь (hintenüberfallen, hintenüberkippen).",
+		detailEn: "Marks tipping, leaning, or falling over backwards.",
+		detailRu: "Обозначает падение, наклон или опрокидывание навзничь.",
 		parts: [p("hinter-"), p("über-")],
 		examples: ["hintenüberfallen", "hintenüberkippen"],
 	},
@@ -388,9 +388,8 @@ export const compoundParticleSpecsPart2: readonly CompoundParticleSpec[] = [
 		en: "trailing behind / afterwards",
 		ru: "следом, вдогонку",
 		detailEn:
-			"Marks following behind after someone/something (hinterdreingehen, hinterdreinlaufen).",
-		detailRu:
-			"Следование позади, вдогонку (hinterdreingehen, hinterdreinlaufen).",
+			"Marks trailing or following behind after someone or something.",
+		detailRu: "Обозначает следование позади, вдогонку за кем-либо.",
 		parts: [p("hinter-")],
 		examples: ["hinterdreingehen", "hinterdreinlaufen"],
 	},

@@ -4,6 +4,7 @@ import {
 	loadFacetOccurrenceContext,
 	syncEncounterFacets,
 } from "./model/encounterFacets";
+import { recomputeVisitorReadingFormations } from "./model/visitorMorphemeFormations";
 
 const BACKFILL_BATCH_SIZE = 64;
 
@@ -23,6 +24,13 @@ export const syncForEncounters = internalMutation({
 		if (encounterIds.length === 0) return 0;
 		const facetCtx = await loadFacetOccurrenceContext(ctx, attestationId);
 		if (!facetCtx) return 0;
+		const knowledgeRow = await ctx.db
+			.query("accumulatedKnowledge")
+			.withIndex("by_owner_reading_key", (q) =>
+				q.eq("ownerReadingKey", facetCtx.reading.readingKey),
+			)
+			.unique();
+		const syncedVisitors = new Set<string>();
 		let written = 0;
 		for (const encounterId of encounterIds) {
 			const encounter = await ctx.db.get(encounterId);
@@ -30,6 +38,19 @@ export const syncForEncounters = internalMutation({
 				continue;
 			}
 			written += await syncEncounterFacets(ctx, encounter, facetCtx);
+			if (!syncedVisitors.has(encounter.visitorId)) {
+				syncedVisitors.add(encounter.visitorId);
+				await recomputeVisitorReadingFormations(
+					ctx,
+					encounter.visitorId,
+					facetCtx.reading._id,
+					{
+						reading: facetCtx.reading,
+						lemma: facetCtx.lemma,
+						knowledge: knowledgeRow?.knowledge,
+					},
+				);
+			}
 		}
 		return written;
 	},

@@ -16,6 +16,7 @@ const GENDER_TO_TONE: Readonly<Record<string, GenderLinkTone>> = {
 	Masc: "masculine",
 	Fem: "feminine",
 	Neut: "neuter",
+	Com: "common",
 	Common: "common",
 };
 

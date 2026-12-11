@@ -25,6 +25,10 @@ import { useWorkspaceInteraction } from "@/workspace/workspace-controller";
 import type { WorkspaceTarget } from "@/workspace/workspace-subject";
 import { api } from "../../convex/_generated/api";
 import type { GuideTarget } from "../../shared/navigation";
+import {
+	type GuideAccumulatorData,
+	GuideAccumulatorSection,
+} from "./guide-accumulator-section";
 import { GuideSiblingFooter, GuideSubHeader } from "./guide-sheet-nav";
 import {
 	GuideCategoryChildrenSection,
@@ -80,6 +84,12 @@ export function GuideSheetView({
 			guideId: target.guideId,
 			visitorId,
 			...(facetFilter ? { facetFilter } : {}),
+		}),
+	);
+	const accumulatorQuery = useQuery(
+		convexQuery(api.guides.getMorphemeAccumulator, {
+			guideId: target.guideId,
+			visitorId,
 		}),
 	);
 	const recordSeen = useMutation(api.guides.recordSeen);
@@ -139,6 +149,8 @@ export function GuideSheetView({
 		body = (
 			<GuideSheetContent
 				guide={guide}
+				accumulator={accumulatorQuery.data ?? null}
+				focusBandId={target.bandId}
 				presentation={presentation}
 				activeFacetFilter={facetFilter}
 				onFacetFilterChange={setFacetFilter}
@@ -319,6 +331,8 @@ function GuideMasteryFooter({
 /** Pure presentational view of a loaded Guide Sheet, exported for DOM tests. */
 export function GuideSheetContent({
 	guide,
+	accumulator = null,
+	focusBandId,
 	presentation = "Sheet",
 	activeFacetFilter,
 	onFacetFilterChange,
@@ -330,6 +344,8 @@ export function GuideSheetContent({
 	onReopen,
 }: {
 	readonly guide: GuideDetailData;
+	readonly accumulator?: GuideAccumulatorData | null;
+	readonly focusBandId?: string;
 	readonly presentation?: "Card" | "Sheet";
 	readonly activeFacetFilter?: string;
 	readonly onFacetFilterChange?: (facetKey: string | undefined) => void;
@@ -367,6 +383,14 @@ export function GuideSheetContent({
 			>
 				{guide.oneLiner}
 			</p>
+
+			{accumulator ? (
+				<GuideAccumulatorSection
+					accumulator={accumulator}
+					focusBandId={focusBandId}
+					onFollowTarget={onFollowTarget}
+				/>
+			) : null}
 
 			{guide.tables && guide.tables.length > 0 ? (
 				<GuideReferenceTablesSection

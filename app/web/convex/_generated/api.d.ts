@@ -799,6 +799,81 @@ export declare const api: {
         title: string;
       }
     >;
+    getMorphemeAccumulator: FunctionReference<
+      "query",
+      "public",
+      { guideId: string; visitorId?: string },
+      null | {
+        bands: Array<{
+          bandId: string;
+          exceptionCount: number;
+          facetEncounterCount?: number;
+          facetKey?: string;
+          hiddenEarnedCount: number;
+          label: string;
+          metSlotCount: number;
+          note?: string;
+          order: number;
+          shortLabel: string;
+          skeletonSlotCount: number;
+          slots: Array<{
+            canonicalForm: string;
+            certainty:
+              "always" | "usually" | "split" | "inherits" | "conditional";
+            condition?: string;
+            exceptions: Array<{
+              canonicalForm: string;
+              emojiDescription: string;
+              encounterCount: number;
+              gender?: string;
+              gloss?: string;
+              lemmaKind: string;
+              readingId: Id<"readings">;
+              target: { kind: "Reading"; readingId: Id<"readings"> };
+            }>;
+            gloss: string;
+            kind: string;
+            met: boolean;
+            morphemeKey: string;
+            slotVisibility: "skeleton" | "earned";
+            target: {
+              canonicalForm: string;
+              family: "Morpheme";
+              formKind: string;
+              kind: "Lens";
+              language: "de" | "nl";
+              lensKind: "hub";
+            };
+            totalWordCount: number;
+            words: Array<{
+              canonicalForm: string;
+              emojiDescription: string;
+              encounterCount: number;
+              gender?: string;
+              gloss?: string;
+              lemmaKind: string;
+              readingId: Id<"readings">;
+              target: { kind: "Reading"; readingId: Id<"readings"> };
+            }>;
+          }>;
+          source: "morpheme" | "facet";
+          tone?:
+            | "neutral"
+            | "trigger"
+            | "effect"
+            | "contrast"
+            | "masculine"
+            | "feminine"
+            | "neuter"
+            | "common";
+          totalWordCount: number;
+          visibility: "skeleton" | "earned";
+        }>;
+        guideId: string;
+        language: string;
+        locale: "en" | "ru";
+      }
+    >;
     listForLanguage: FunctionReference<
       "query",
       "public",
@@ -1130,6 +1205,31 @@ export declare const api: {
           allomorphs?: Array<string>;
           coreFunction: string;
           examples: Array<string>;
+          formalCues?: Array<{
+            bandId: string;
+            bandLabel: string;
+            certainty:
+              "always" | "usually" | "split" | "inherits" | "conditional";
+            condition?: string;
+            guideId: string;
+            guideTitle: string;
+            label: string;
+            target: {
+              bandId: string;
+              guideId: string;
+              kind: "Guide";
+              title: string;
+            };
+            tone?:
+              | "neutral"
+              | "trigger"
+              | "effect"
+              | "contrast"
+              | "masculine"
+              | "feminine"
+              | "neuter"
+              | "common";
+          }>;
           gloss: string;
           parts?: Array<{
             canonicalForm: string;
@@ -1151,6 +1251,31 @@ export declare const api: {
             derivedGender?: string;
             derivedPos?: string;
             examples: Array<string>;
+            formalCues?: Array<{
+              bandId: string;
+              bandLabel: string;
+              certainty:
+                "always" | "usually" | "split" | "inherits" | "conditional";
+              condition?: string;
+              guideId: string;
+              guideTitle: string;
+              label: string;
+              target: {
+                bandId: string;
+                guideId: string;
+                kind: "Guide";
+                title: string;
+              };
+              tone?:
+                | "neutral"
+                | "trigger"
+                | "effect"
+                | "contrast"
+                | "masculine"
+                | "feminine"
+                | "neuter"
+                | "common";
+            }>;
             gloss: string;
             label?: string;
             readingHint?: string;
@@ -6851,7 +6976,6 @@ export declare const api: {
         chapters?: Array<{ startMs: number; title: string }>;
         cues: Array<{ endMs: number; startMs: number; text: string }>;
         durationMs?: number;
-        inspect?: boolean;
         language?: "de" | "en" | "he" | "nl";
         title?: string;
         videoId: string;
@@ -6934,6 +7058,7 @@ export declare const internal: {
             | "GeneratedRelationRuns"
             | "GeneratedRelationProposals"
             | "PersonalAnnotations"
+            | "VisitorMorphemeFormations"
             | "OutgoingSemanticEdges"
             | "IncomingSemanticEdges"
             | "Reading";
@@ -6956,6 +7081,7 @@ export declare const internal: {
             | "GeneratedRelationRuns"
             | "GeneratedRelationProposals"
             | "PersonalAnnotations"
+            | "VisitorMorphemeFormations"
             | "OutgoingSemanticEdges"
             | "IncomingSemanticEdges"
             | "Reading";
@@ -7002,7 +7128,8 @@ export declare const internal: {
           | "authoredCatalogComponents"
           | "authoredCatalogAlternatives"
           | "authoredCatalogGuides"
-          | "authoredCatalogGuideTriggers";
+          | "authoredCatalogGuideTriggers"
+          | "authoredCatalogGuideMorphemeBands";
       },
       { deleted: number; hasMore: boolean }
     >;
@@ -7057,6 +7184,35 @@ export declare const internal: {
           form: string;
           language: string;
           oneLiner: string;
+        }>;
+      },
+      null
+    >;
+    insertGuideMorphemeBandsBatch: FunctionReference<
+      "mutation",
+      "internal",
+      {
+        rows: Array<{
+          bandId: string;
+          canonicalForm: string;
+          catalogTier: "core" | "compound";
+          certainty:
+            "always" | "usually" | "split" | "inherits" | "conditional";
+          conditionEn?: string;
+          conditionRu?: string;
+          filterPos?: string;
+          filterSeparability?: "separable" | "inseparable";
+          glossEn: string;
+          glossRu: string;
+          guideId: string;
+          kind: string;
+          labelEn?: string;
+          labelRu?: string;
+          language: string;
+          morphemeKey: string;
+          order: number;
+          senseIndex: number;
+          slotVisibility: "skeleton" | "earned";
         }>;
       },
       null
@@ -7161,6 +7317,7 @@ export declare const internal: {
           alternatives: number;
           components: number;
           fusions: number;
+          guideMorphemeBands: number;
           guideTriggers: number;
           guides: number;
           morphemes: number;
@@ -7619,6 +7776,7 @@ export declare const internal: {
           | "ReadingFamilyKindLayouts"
           | "VisitorEncounters"
           | "VisitorEncounterFacets"
+          | "VisitorMorphemeFormations"
           | "VisitorGuideStates"
           | "VisitorSentenceStyles"
           | "ScrollProgress"
@@ -7639,6 +7797,7 @@ export declare const internal: {
           | "ReadingFamilyKindLayouts"
           | "VisitorEncounters"
           | "VisitorEncounterFacets"
+          | "VisitorMorphemeFormations"
           | "VisitorGuideStates"
           | "VisitorSentenceStyles"
           | "ScrollProgress"
@@ -12830,6 +12989,31 @@ export declare const internal: {
       "internal",
       { attestationId: Id<"attestations">; segmentIds: Array<Id<"segments">> },
       null
+    >;
+  };
+  visitorMorphemeFormations: {
+    backfill: FunctionReference<
+      "mutation",
+      "internal",
+      { cursor?: null | string; limit?: number },
+      {
+        continueCursor: string;
+        isDone: boolean;
+        processed: number;
+        writtenFormations: number;
+      }
+    >;
+    recomputeForVisitorReadings: FunctionReference<
+      "mutation",
+      "internal",
+      { pairs: Array<{ readingId: Id<"readings">; visitorId: string }> },
+      number
+    >;
+    syncForReading: FunctionReference<
+      "mutation",
+      "internal",
+      { ownerReadingKey: string },
+      number
     >;
   };
 };

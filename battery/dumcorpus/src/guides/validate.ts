@@ -1,5 +1,6 @@
 import { translationLanguageValues } from "dumrel";
 import type { AuthoredMember } from "../inventories/member.js";
+import type { MorphemeCatalogEntry } from "../inventories/morpheme-catalog-types.js";
 import type {
 	CompiledAuthoredGuide,
 	ExampleToken,
@@ -8,6 +9,10 @@ import type {
 	GuidePredicate,
 	ReferenceTable,
 } from "./types.js";
+import {
+	checkGuideAccumulatorBands,
+	validateMorphemeFormalCues,
+} from "./validate-accumulators.js";
 
 /** Maximum character length of a Card-safe Guide `oneLiner` (ADR 0058). */
 export const MAX_GUIDE_ONE_LINER_LENGTH = 120;
@@ -546,6 +551,7 @@ function checkMemberUsageTips(
 export function validateGuideCatalog(
 	guides: readonly CompiledAuthoredGuide<string>[],
 	members: readonly AuthoredMember[] = [],
+	morphemes: readonly MorphemeCatalogEntry[] = [],
 ): readonly string[] {
 	const issues: string[] = [];
 	const byId = new Map<string, CompiledAuthoredGuide<string>>();
@@ -560,6 +566,7 @@ export function validateGuideCatalog(
 
 	for (const guide of guides) {
 		checkGuideCopy(guide, byId, issues);
+		checkGuideAccumulatorBands(guide, issues);
 		checkExternalLinks(guide, issues);
 		for (const anchor of guide.anchors) {
 			checkGuideAnchor(guide, anchor, issues);
@@ -568,6 +575,9 @@ export function validateGuideCatalog(
 
 	checkGuideGraph(guides, byId, issues);
 	checkMemberUsageTips(members, byId, issues);
+	if (morphemes.length > 0) {
+		issues.push(...validateMorphemeFormalCues(guides, morphemes));
+	}
 
 	return issues;
 }

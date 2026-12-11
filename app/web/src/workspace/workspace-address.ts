@@ -145,7 +145,9 @@ function coverSegments(subject: WorkspaceSubject): string[] {
 				? ["source", target.scrollId]
 				: ["source", target.scrollId, target.focusAttestationId];
 		case "Guide":
-			return ["guide", target.guideId];
+			return target.bandId === undefined
+				? ["guide", target.guideId]
+				: ["guide", target.guideId, target.bandId];
 		case "Lens":
 			return lensCoverSegments(target);
 		case "Contrast":
@@ -263,6 +265,30 @@ function readLine(
 	}
 }
 
+function readGuideCover(
+	id: string,
+	reader: SegmentReader,
+): WorkspaceSubject | null {
+	const next = reader.peek();
+	const hasUnencodedSlug =
+		!id.includes("/") && next !== undefined && !COVERS.has(next);
+	const guideId = hasUnencodedSlug ? `${id}/${reader.take()}` : id;
+	const maybeBand = reader.peek();
+	const hasBand =
+		maybeBand !== undefined &&
+		maybeBand.length > 0 &&
+		!COVERS.has(maybeBand);
+	const bandId = hasBand ? reader.take() : undefined;
+	return asSubject({
+		kind: "Guide",
+		target: {
+			kind: "Guide",
+			guideId,
+			...(bandId !== undefined ? { bandId } : {}),
+		},
+	});
+}
+
 function readCover(reader: SegmentReader): WorkspaceSubject | null {
 	const kind = reader.take();
 	const id = reader.take();
@@ -286,16 +312,8 @@ function readCover(reader: SegmentReader): WorkspaceSubject | null {
 				},
 			});
 		}
-		case "guide": {
-			const next = reader.peek();
-			const hasUnencodedSlug =
-				!id.includes("/") && next !== undefined && !COVERS.has(next);
-			const guideId = hasUnencodedSlug ? `${id}/${reader.take()}` : id;
-			return asSubject({
-				kind: "Guide",
-				target: { kind: "Guide", guideId },
-			});
-		}
+		case "guide":
+			return readGuideCover(id, reader);
 		case "lens":
 			return readLensCover(id, reader);
 		case "contrast": {

@@ -1,6 +1,7 @@
 import type * as Dumling from "dumling/types";
 import { compileAuthoredGuides } from "./compile.js";
 import { germanGuides } from "./de/index.js";
+import { dutchGuides } from "./nl/index.js";
 import type { CompiledAuthoredGuide } from "./types.js";
 
 /**
@@ -10,6 +11,7 @@ import type { CompiledAuthoredGuide } from "./types.js";
  */
 export const authoredGuides: readonly CompiledAuthoredGuide[] = [
 	...compileAuthoredGuides(germanGuides),
+	...compileAuthoredGuides(dutchGuides),
 ];
 
 /** Returns all compiled Authored Guides for one target language. */

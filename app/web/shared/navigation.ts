@@ -63,6 +63,7 @@ export type ShadowNoteTarget = {
 export type GuideTarget = {
 	readonly kind: "Guide";
 	readonly guideId: string;
+	readonly bandId?: string;
 	readonly title?: string;
 };
 

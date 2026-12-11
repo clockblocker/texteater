@@ -1,4 +1,32 @@
-import type { MorphemeCatalogEntry } from "../morpheme-catalog-types.js";
+import type {
+	MorphemeCatalogEntry,
+	MorphemeFormalCue,
+} from "../morpheme-catalog-types.js";
+
+const DUAL_SEP_CUES: readonly MorphemeFormalCue[] = [
+	{
+		guideId: "de/separable-verbs",
+		bandId: "dual",
+		certainty: "split",
+		formationFilter: { pos: "VERB", separability: "separable" },
+	},
+];
+
+const DUAL_INSEP_CUES: readonly MorphemeFormalCue[] = [
+	{
+		guideId: "de/separable-verbs",
+		bandId: "dual",
+		certainty: "split",
+		formationFilter: { pos: "VERB", separability: "inseparable" },
+	},
+	{
+		guideId: "de/participles",
+		bandId: "no-ge",
+		certainty: "always",
+		slotVisibility: "earned",
+		formationFilter: { pos: "VERB", separability: "inseparable" },
+	},
+];
 
 export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 	// ── All 8 Dual prefixes (trennbar = betont/konkret vs untrennbar = unbetont/abstrakt) ──
@@ -10,12 +38,12 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "through / across / thoroughly (separable or inseparable)",
-			ru: "сквозь, через, насквозь (разд. и неразд.)",
+			en: "through / across / thoroughly",
+			ru: "сквозь, через, насквозь",
 		},
 		coreFunction: {
-			en: "Stressed separable for concrete or complete passage (durchführen, durchlesen); unstressed inseparable for penetrating or abstract coverage (durchdenken, durchbrechen).",
-			ru: "Ударная разделяемая — конкретное прохождение (durchführen); безударная неразделяемая — сквозное осмысление/прорыв (durchdenken).",
+			en: "Stressed separable for concrete or complete passage; unstressed inseparable for penetrating or abstract coverage.",
+			ru: "Ударная разделяемая — конкретное прохождение до конца; безударная неразделяемая — сквозное осмысление или прорыв.",
 		},
 		senses: [
 			{
@@ -29,9 +57,10 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "насквозь, до конца, проведение",
 				},
 				coreFunction: {
-					en: "Carries stress, separates in main clauses, and forms Partizip II with -ge- (durchführen → durchgeführt).",
-					ru: "Ударная, отделяется в главном предложении, в Partizip II принимает -ge- (durchführen → durchgeführt).",
+					en: "Carries stress, detaches in main clauses, and forms Partizip II with -ge-.",
+					ru: "Несёт ударение, отделяется в главном предложении и принимает -ge- в Partizip II.",
 				},
+				formalCues: DUAL_SEP_CUES,
 				examples: ["durchführen", "durchsetzen", "durchlesen"],
 			},
 			{
@@ -42,17 +71,17 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 				derivedPos: "VERB",
 				gloss: {
 					en: "penetrating / thinking through / breaking through",
-					ru: "сквозное охватное/переносное действие",
+					ru: "сквозное охватное или переносное действие",
 				},
 				coreFunction: {
-					en: "Stays attached, unstressed, and takes no ge- in Partizip II (durchdenken → durchdacht, durchbrechen → durchbrochen).",
-					ru: "Не отделяется, безударна, без ge- в Partizip II (durchdenken → durchdacht).",
+					en: "Stays attached, unstressed, and takes no ge- in Partizip II.",
+					ru: "Остаётся при корне, безударна и образует Partizip II без ge-.",
 				},
+				formalCues: DUAL_INSEP_CUES,
 				examples: ["durchdenken", "durchschauen", "durchbrechen"],
 			},
 		],
 		examples: ["durchführen", "durchsetzen", "durchdenken", "durchbrechen"],
-		seeGuideId: "de/separable-verbs",
 	},
 	{
 		language: "de",
@@ -62,12 +91,12 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "behind / leaving behind / deceiving (mostly inseparable)",
-			ru: "за-, позади, оставлять после себя (чаще неразд.)",
+			en: "behind / leaving behind / deceiving",
+			ru: "за-, позади, оставлять после себя",
 		},
 		coreFunction: {
-			en: "In standard German almost always inseparable (hinterlassen 'leave behind', hintergehen 'deceive', hinterfragen 'question'); colloquially separable for spatial 'to the back/down'.",
-			ru: "В литературном языке почти всегда неразделяемая (hinterlassen «оставить», hinterfragen «ставить под сомнение»); разговорно разделяемая — движение назад/вглубь.",
+			en: "In standard German almost always inseparable for leaving behind, questioning, or deceiving; colloquially separable for spatial motion to the back.",
+			ru: "В литературном языке почти всегда неразделяемая; в разговорной речи бывает разделяемой при движении назад.",
 		},
 		senses: [
 			{
@@ -81,9 +110,10 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "оставлять позади, подвергать сомнению, обходить",
 				},
 				coreFunction: {
-					en: "Unstressed and inseparable with no ge- in Partizip II (hinterlassen → hinterlassen, hinterfragen → hinterfragt).",
-					ru: "Безударная и неразделяемая, без ge- в Partizip II (hinterlassen, hinterfragen).",
+					en: "Unstressed and inseparable with no ge- in Partizip II.",
+					ru: "Безударная и неразделяемая, образует Partizip II без ge-.",
 				},
+				formalCues: DUAL_INSEP_CUES,
 				examples: ["hinterlassen", "hinterfragen", "hintergehen"],
 			},
 			{
@@ -97,14 +127,14 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "назад / вглубь (разг.)",
 				},
 				coreFunction: {
-					en: "Stressed separable in colloquial motion/transfer verbs (hinterbringen, hintergehen 'go to the back').",
-					ru: "Ударная разделяемая в разговорных глаголах движения назад (hintergehen).",
+					en: "Stressed separable in colloquial spatial motion and transfer verbs.",
+					ru: "Ударная разделяемая в разговорных глаголах пространственного движения назад.",
 				},
+				formalCues: DUAL_SEP_CUES,
 				examples: ["hinterbringen", "hintergehen"],
 			},
 		],
 		examples: ["hinterlassen", "hinterfragen", "hintergehen"],
-		seeGuideId: "de/separable-verbs",
 	},
 	{
 		language: "de",
@@ -114,12 +144,12 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "over / across / excess (separable = physical; inseparable = figurative)",
-			ru: "пере-, через-, сверх- (разд. = буквально; неразд. = переносно)",
+			en: "over / across / excess",
+			ru: "пере-, через-, сверх-",
 		},
 		coreFunction: {
-			en: "Separable for physical crossing or overflow (überlaufen, übersetzen 'ferry across'); inseparable for figurative transfer, excess, or oversight (übersetzen 'translate', überlegen, überraschen).",
-			ru: "Разделяемая — переправа/перелив (übersetzen «перевезти»); неразделяемая — перевод, обдумывание, избыток (übersetzen «перевести», überlegen).",
+			en: "Separable for physical crossing or overflowing; inseparable for figurative transfer, excess, reflection, or oversight.",
+			ru: "Разделяемая — физический переход или перелив; неразделяемая — переносное значение, обдумывание или избыток.",
 		},
 		senses: [
 			{
@@ -133,9 +163,10 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "перевод, обдумывание, избыток, преодоление",
 				},
 				coreFunction: {
-					en: "Very productive inseparable prefix without ge- in Partizip II (übersetzen 'translate' → übersetzt, übernehmen → übernommen).",
-					ru: "Очень продуктивна, без ge- в Partizip II (übersetzen «переводить» → übersetzt, übernehmen).",
+					en: "Highly productive unstressed inseparable prefix that omits ge- in Partizip II.",
+					ru: "Очень продуктивная безударная неразделяемая приставка без ge- в Partizip II.",
 				},
+				formalCues: DUAL_INSEP_CUES,
 				examples: [
 					"übersetzen",
 					"übernehmen",
@@ -154,14 +185,14 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "физическая переправа, перелив через край",
 				},
 				coreFunction: {
-					en: "Stressed concrete movement over/across with -ge- in Partizip II (überlaufen → übergelaufen, übersetzen 'ferry across' → übergesetzt).",
-					ru: "Ударное конкретное движение через край с -ge- в Partizip II (überlaufen → übergelaufen).",
+					en: "Stressed concrete movement over or across, taking -ge- inside Partizip II.",
+					ru: "Ударное конкретное движение через край или преграду с -ge- внутри Partizip II.",
 				},
+				formalCues: DUAL_SEP_CUES,
 				examples: ["überlaufen", "übergehen", "überkochen"],
 			},
 		],
 		examples: ["übersetzen", "überlegen", "übernehmen", "überraschen"],
-		seeGuideId: "de/separable-verbs",
 	},
 	{
 		language: "de",
@@ -171,12 +202,12 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "around / change / knock over (separable = change; inseparable = surround)",
-			ru: "пере-, вокруг, сбивание (разд. = смена; неразд. = обход/охват)",
+			en: "around / change / knock over",
+			ru: "пере-, вокруг, сбивание",
 		},
 		coreFunction: {
-			en: "Separable marks reversal, change, or knocking down (umziehen 'move house', umfahren 'run over'); inseparable marks surrounding or bypassing (umfahren 'drive around', umarmen).",
-			ru: "Разделяемая — смена, переезд, сбивание (umziehen, umfahren «сбить»); неразделяемая — обход/объятие (umfahren «объехать», umarmen).",
+			en: "Separable marks reversal, change, relocation, or knocking down; inseparable marks surrounding, enclosing, or bypassing.",
+			ru: "Разделяемая — смена, переделка, переезд или сбивание; неразделяемая — окружение, охват или обход.",
 		},
 		senses: [
 			{
@@ -190,9 +221,10 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "смена, разворот, переделка, опрокидывание",
 				},
 				coreFunction: {
-					en: "Stressed separable with -ge- in Partizip II (umziehen → umgezogen, umsteigen → umgestiegen, umfahren 'run over' → umgefahren).",
-					ru: "Ударная разделяемая с -ge- в Partizip II (umziehen → umgezogen, umsteigen → umgestiegen).",
+					en: "Stressed separable prefix taking -ge- inside Partizip II.",
+					ru: "Ударная разделяемая приставка, принимающая -ge- внутрь Partizip II.",
 				},
+				formalCues: DUAL_SEP_CUES,
 				examples: ["umziehen", "umsteigen", "umdrehen", "umfahren"],
 			},
 			{
@@ -206,14 +238,14 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "окружение, охват, объезд",
 				},
 				coreFunction: {
-					en: "Unstressed inseparable without ge- in Partizip II (umarmen → umarmt, umfassen → umfasst, umfahren 'bypass' → umfahren).",
-					ru: "Безударная неразделяемая без ge- в Partizip II (umarmen → umarmt, umfassen → umfasst).",
+					en: "Unstressed inseparable prefix forming Partizip II without ge-.",
+					ru: "Безударная неразделяемая приставка, образующая Partizip II без ge-.",
 				},
+				formalCues: DUAL_INSEP_CUES,
 				examples: ["umarmen", "umfassen", "umgeben", "umgehen"],
 			},
 		],
 		examples: ["umziehen", "umfahren", "umgehen", "umfassen"],
-		seeGuideId: "de/separable-verbs",
 	},
 	{
 		language: "de",
@@ -223,12 +255,12 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "under / below / among (separable = downward; inseparable = support/undertake)",
-			ru: "под-, ниже (разд. = вниз/под; неразд. = предпринимать, поддерживать)",
+			en: "under / below / among",
+			ru: "под-, ниже, среди",
 		},
 		coreFunction: {
-			en: "Separable for concrete sinking or sheltering (untergehen, unterbringen); inseparable for abstract actions (unterscheiden, unterstützen, unternehmen).",
-			ru: "Разделяемая — погружение/размещение (untergehen, unterbringen); неразделяемая — абстрактные значения (unterscheiden, unterstützen).",
+			en: "Separable for concrete sinking, going under, or sheltering; inseparable for abstract actions like distinguishing, supporting, or undertaking.",
+			ru: "Разделяемая — конкретное погружение или размещение; неразделяемая — абстрактные действия (различение, поддержка, начинание).",
 		},
 		senses: [
 			{
@@ -242,9 +274,10 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "различение, поддержка, прерывание, начинание",
 				},
 				coreFunction: {
-					en: "Unstressed inseparable without ge- in Partizip II (unterscheiden → unterschieden, unterstützen → unterstützt).",
-					ru: "Безударная неразделяемая без ge- в Partizip II (unterscheiden, unterstützen, unternehmen).",
+					en: "Unstressed inseparable prefix forming Partizip II without ge-.",
+					ru: "Безударная неразделяемая приставка без ge- в Partizip II.",
 				},
+				formalCues: DUAL_INSEP_CUES,
 				examples: [
 					"unterscheiden",
 					"unterstützen",
@@ -263,9 +296,10 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "погружение, закат, размещение под крышей",
 				},
 				coreFunction: {
-					en: "Stressed separable with -ge- in Partizip II (untergehen → untergegangen, unterbringen → untergebracht).",
-					ru: "Ударная разделяемая с -ge- в Partizip II (untergehen → untergegangen, unterbringen).",
+					en: "Stressed separable prefix taking -ge- inside Partizip II.",
+					ru: "Ударная разделяемая приставка с -ge- внутри Partizip II.",
 				},
+				formalCues: DUAL_SEP_CUES,
 				examples: ["untergehen", "unterbringen", "untertauchen"],
 			},
 		],
@@ -275,7 +309,6 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			"unternehmen",
 			"untergehen",
 		],
-		seeGuideId: "de/separable-verbs",
 	},
 	{
 		language: "de",
@@ -285,12 +318,12 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "full / accomplishing completely (separable = fill up; inseparable = fulfill)",
-			ru: "полнота, свершение (разд. = наполнить; неразд. = осуществить)",
+			en: "full / accomplishing completely",
+			ru: "полнота, свершение",
 		},
 		coreFunction: {
-			en: "Inseparable in formal accomplishment verbs (vollbringen, vollenden, vollziehen); separable in literal filling verbs (volltanken, vollmachen).",
-			ru: "Неразделяемая в книжных глаголах свершения (vollbringen, vollenden, vollziehen); разделяемая в буквальном наполнении (volltanken).",
+			en: "Inseparable in formal verbs of accomplishment or execution; separable in literal verbs of filling completely.",
+			ru: "Неразделяемая в книжных глаголах свершения и исполнения; разделяемая в буквальном наполнении доверху.",
 		},
 		senses: [
 			{
@@ -304,9 +337,10 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "свершение, завершение, исполнение",
 				},
 				coreFunction: {
-					en: "Unstressed inseparable without ge- in Partizip II (vollbringen → vollbracht, vollenden → vollendet, vollziehen → vollzogen).",
-					ru: "Безударная неразделяемая без ge- в Partizip II (vollbringen, vollenden, vollziehen).",
+					en: "Unstressed inseparable prefix forming Partizip II without ge-.",
+					ru: "Безударная неразделяемая приставка без ge- в Partizip II.",
 				},
+				formalCues: DUAL_INSEP_CUES,
 				examples: ["vollbringen", "vollenden", "vollziehen"],
 			},
 			{
@@ -320,14 +354,14 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "наполнение доверху",
 				},
 				coreFunction: {
-					en: "Stressed concrete filling up with -ge- in Partizip II (volltanken → vollgetankt, vollgießen → vollgegossen).",
-					ru: "Ударная разделяемая с -ge- в Partizip II (volltanken → vollgetankt).",
+					en: "Stressed concrete filling up, taking -ge- inside Partizip II.",
+					ru: "Ударное буквальное наполнение с -ge- внутри Partizip II.",
 				},
+				formalCues: DUAL_SEP_CUES,
 				examples: ["volltanken", "vollgießen", "vollmachen"],
 			},
 		],
 		examples: ["vollbringen", "vollenden", "vollziehen", "volltanken"],
-		seeGuideId: "de/separable-verbs",
 	},
 	{
 		language: "de",
@@ -337,12 +371,12 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "against / counter- / reflecting back (mostly inseparable)",
-			ru: "против, вопреки / отражение (чаще неразд.)",
+			en: "against / counter- / reflecting back",
+			ru: "против, вопреки / отражение",
 		},
 		coreFunction: {
-			en: "Usually inseparable for opposition or resistance (widersprechen 'contradict', widerstehen 'resist', widerlegen 'refute'); separable for echoing/reflecting (widerspiegeln, widerhallen).",
-			ru: "Обычно неразделяемая со значением противодействия (widersprechen, widerstehen); разделяемая в глаголах отражения (widerspiegeln, widerhallen).",
+			en: "Usually inseparable for opposition, contradiction, or resistance; separable for mirroring or echoing back.",
+			ru: "Обычно неразделяемая со значением противодействия; разделяемая в глаголах отражения и отзвука.",
 		},
 		senses: [
 			{
@@ -356,9 +390,10 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "против, возражение, сопротивление",
 				},
 				coreFunction: {
-					en: "Unstressed inseparable without ge- in Partizip II (widersprechen → widersprochen, widerstehen → widerstanden).",
-					ru: "Безударная неразделяемая без ge- в Partizip II (widersprechen, widerstehen, widerlegen).",
+					en: "Unstressed inseparable prefix forming Partizip II without ge-.",
+					ru: "Безударная неразделяемая приставка без ge- в Partizip II.",
 				},
+				formalCues: DUAL_INSEP_CUES,
 				examples: ["widersprechen", "widerstehen", "widerlegen"],
 			},
 			{
@@ -372,9 +407,10 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 					ru: "отражение, отзвук",
 				},
 				coreFunction: {
-					en: "Stressed separable in reflection/echo verbs (widerspiegeln → widergespiegelt, widerhallen).",
-					ru: "Ударная разделяемая в глаголах отражения (widerspiegeln → widergespiegelt).",
+					en: "Stressed separable prefix in reflection and echo verbs, taking -ge- inside Partizip II.",
+					ru: "Ударная разделяемая приставка в глаголах отражения с -ge- внутри Partizip II.",
 				},
+				formalCues: DUAL_SEP_CUES,
 				examples: ["widerspiegeln", "widerhallen"],
 			},
 		],
@@ -384,6 +420,5 @@ export const germanDualParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			"widerlegen",
 			"widerspiegeln",
 		],
-		seeGuideId: "de/separable-verbs",
 	},
 ];

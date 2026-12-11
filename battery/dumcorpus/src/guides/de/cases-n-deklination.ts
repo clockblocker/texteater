@@ -16,6 +16,25 @@ export const germanWeakNounGuides: readonly AuthoredGuide<"de">[] = [
 			nativeTerm: "n-Deklination",
 		},
 		encounterFacets: ["de:noun:n-deklination"],
+		accumulatorBands: [
+			{
+				id: "weak-masc",
+				order: 1,
+				source: "morpheme",
+				visibility: "skeleton",
+				tone: "masculine",
+				label: {
+					en: "Weak masculine suffixes (n-Deklination)",
+					ru: "Суффиксы слабого склонения (n-Deklination)",
+				},
+				shortLabel: { en: "n-Deklination", ru: "n-Deklination" },
+				note: {
+					en: "Add -(e)n in Accusative, Dative, and Genitive singular (always der).",
+					ru: "Принимают -(e)n в Accusativ, Dativ и Genitiv ед. ч. (всегда der).",
+				},
+				expectedMatch: { feature: "gender", value: "Masc" },
+			},
+		],
 		externalLinks: [
 			{
 				label: "Weak Masculine Nouns (Dartmouth)",

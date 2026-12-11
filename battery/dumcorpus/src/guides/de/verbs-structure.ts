@@ -14,6 +14,58 @@ export const germanVerbsStructureGuides: readonly AuthoredGuide<"de">[] = [
 			nativeTerm: "Trennbare Verben",
 		},
 		encounterFacets: ["de:verb:separable"],
+		accumulatorBands: [
+			{
+				id: "inseparable",
+				order: 1,
+				source: "morpheme",
+				visibility: "skeleton",
+				tone: "contrast",
+				label: {
+					en: "Inseparable prefixes (unstressed, no ge-)",
+					ru: "Неотделяемые приставки (безударные, без ge-)",
+				},
+				shortLabel: { en: "inseparable", ru: "неотдел." },
+				note: {
+					en: "Never carry stress, never detach, and drop ge- in Partizip II.",
+					ru: "Всегда безударны, не отделяются и образуют Partizip II без ge-.",
+				},
+				expectedMatch: { feature: "hasSepPrefix", value: false },
+			},
+			{
+				id: "separable",
+				order: 2,
+				source: "morpheme",
+				visibility: "earned",
+				tone: "trigger",
+				label: {
+					en: "Separable prefixes (stressed, split off)",
+					ru: "Отделяемые приставки (ударные, уходят в конец)",
+				},
+				shortLabel: { en: "separable", ru: "отдел." },
+				note: {
+					en: "Carry main stress, jump to the end of main clauses, and take -ge- / -zu- inside.",
+					ru: "Несут ударение, уходят в конец главного предложения и пускают внутрь -ge- / -zu-.",
+				},
+				expectedMatch: { feature: "hasSepPrefix", value: true },
+			},
+			{
+				id: "dual",
+				order: 3,
+				source: "morpheme",
+				visibility: "skeleton",
+				tone: "effect",
+				label: {
+					en: "Dual prefixes (stress decides)",
+					ru: "Двойные приставки (решает ударение)",
+				},
+				shortLabel: { en: "dual prefix", ru: "двойная приставка" },
+				note: {
+					en: "Stressed = separable & concrete; unstressed = inseparable & figurative (no ge-).",
+					ru: "Ударная — отделяемая и конкретная; безударная — неотделяемая и переносная (без ge-).",
+				},
+			},
+		],
 		externalLinks: [
 			{
 				label: "Separable & Inseparable Prefixes (Dartmouth)",

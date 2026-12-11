@@ -38,9 +38,17 @@ export function buildCompoundParticles(
 			catalogTier: spec.tier ?? "compound",
 			gloss: { en: spec.en, ru: spec.ru },
 			coreFunction: { en: spec.detailEn, ru: spec.detailRu },
+			formalCues: [
+				{
+					guideId: "de/separable-verbs",
+					bandId: "separable",
+					certainty: "always",
+					slotVisibility: "earned",
+					formationFilter: { pos: "VERB" },
+				},
+			],
 			...(spec.parts ? { parts: spec.parts } : {}),
 			examples: spec.examples,
-			seeGuideId: "de/separable-verbs",
 		}),
 	);
 }

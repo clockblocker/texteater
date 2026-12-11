@@ -87,6 +87,36 @@ export const authoredCatalogGuideTriggerRowValidator = v.object({
 	whereJson: v.optional(v.string()),
 });
 
+export const authoredCatalogGuideMorphemeBandRowValidator = v.object({
+	guideId: v.string(),
+	bandId: v.string(),
+	language: v.string(),
+	morphemeKey: v.string(),
+	canonicalForm: v.string(),
+	kind: v.string(),
+	senseIndex: v.number(),
+	certainty: v.union(
+		v.literal("always"),
+		v.literal("usually"),
+		v.literal("split"),
+		v.literal("inherits"),
+		v.literal("conditional"),
+	),
+	slotVisibility: v.union(v.literal("skeleton"), v.literal("earned")),
+	catalogTier: v.union(v.literal("core"), v.literal("compound")),
+	glossEn: v.string(),
+	glossRu: v.string(),
+	labelEn: v.optional(v.string()),
+	labelRu: v.optional(v.string()),
+	conditionEn: v.optional(v.string()),
+	conditionRu: v.optional(v.string()),
+	filterPos: v.optional(v.string()),
+	filterSeparability: v.optional(
+		v.union(v.literal("separable"), v.literal("inseparable")),
+	),
+	order: v.number(),
+});
+
 export const authoredCatalogAlternativeRowValidator = v.object({
 	lemmaKey: v.string(),
 	language: v.string(),
@@ -153,6 +183,13 @@ export const authoredCatalogTables = {
 	)
 		.index("by_trigger_key", ["triggerKey"])
 		.index("by_guide_id", ["guideId"]),
+
+	authoredCatalogGuideMorphemeBands: defineTable(
+		authoredCatalogGuideMorphemeBandRowValidator,
+	)
+		.index("by_guide_id", ["guideId"])
+		.index("by_guide_and_band", ["guideId", "bandId"])
+		.index("by_morpheme_key", ["morphemeKey"]),
 };
 
 /**
@@ -167,6 +204,7 @@ export const authoredCatalogDataTableNames = [
 	"authoredCatalogAlternatives",
 	"authoredCatalogGuides",
 	"authoredCatalogGuideTriggers",
+	"authoredCatalogGuideMorphemeBands",
 ] as const;
 
 /**

@@ -14,6 +14,50 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 			nativeTerm: "Genus",
 		},
 		encounterFacets: ["de:noun:gender"],
+		accumulatorBands: [
+			{
+				id: "masc",
+				order: 1,
+				source: "morpheme",
+				visibility: "skeleton",
+				tone: "masculine",
+				label: { en: "der (Masc)", ru: "der (Мужской)" },
+				shortLabel: { en: "der (Masc)", ru: "der (М)" },
+				note: {
+					en: "Semantic groups: days, months, seasons, weather, alcohols.",
+					ru: "Тематические группы: дни, месяцы, сезоны, осадки, алкоголь.",
+				},
+				expectedMatch: { feature: "gender", value: "Masc" },
+			},
+			{
+				id: "fem",
+				order: 2,
+				source: "morpheme",
+				visibility: "skeleton",
+				tone: "feminine",
+				label: { en: "die (Fem)", ru: "die (Женский)" },
+				shortLabel: { en: "die (Fem)", ru: "die (Ж)" },
+				note: {
+					en: "Semantic groups: most -e nouns (~85%), numbers as nouns.",
+					ru: "Тематические группы: большинство слов на -e (~85%), цифры.",
+				},
+				expectedMatch: { feature: "gender", value: "Fem" },
+			},
+			{
+				id: "neut",
+				order: 3,
+				source: "morpheme",
+				visibility: "skeleton",
+				tone: "neuter",
+				label: { en: "das (Neut)", ru: "das (Средний)" },
+				shortLabel: { en: "das (Neut)", ru: "das (Ср)" },
+				note: {
+					en: "Semantic groups: verb infinitives as nouns, colors, metals.",
+					ru: "Тематические группы: субстантивированные инфинитивы, цвета, металлы.",
+				},
+				expectedMatch: { feature: "gender", value: "Neut" },
+			},
+		],
 		externalLinks: [
 			{
 				label: "Grammatical Gender (Dartmouth)",
@@ -42,69 +86,7 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 					},
 					{
 						heading: "Suffixes beat intuition",
-						body: "Ending-based rules are almost exception-free: '-ung, -heit, -keit, -schaft, -tion, -tät' are always 'die'; '-chen, -lein, -ment, -um' are always 'das'; '-ling, -ismus, -or' are 'der'.",
-					},
-				],
-				tables: [
-					{
-						id: "de-gender-signals",
-						caption: "80/20 high-reliability gender signals",
-						columns: [
-							{
-								label: "Reliable suffixes",
-								shortHeader: "Suffixes",
-							},
-							{
-								label: "Semantic clusters",
-								shortHeader: "Groups",
-							},
-						],
-						rows: [
-							{
-								label: "der (Masc)",
-								tone: "masculine",
-								cells: [
-									{
-										targetDsl:
-											"{m:-ling}, {m:-ismus}, {m:-or}, {m:-ig}",
-									},
-									{
-										text: "Days, months, seasons, weather, alcohols",
-										emphasis: "baseline",
-									},
-								],
-							},
-							{
-								label: "die (Fem)",
-								tone: "feminine",
-								cells: [
-									{
-										targetDsl:
-											"{f:-ung}, {f:-heit}, {f:-keit}, {f:-schaft}, {f:-tion}, {f:-tät}, {f:-ik}",
-									},
-									{
-										text: "Most -e nouns (~85%), numbers as nouns",
-										emphasis: "baseline",
-									},
-								],
-							},
-							{
-								label: "das (Neut)",
-								tone: "neuter",
-								cells: [
-									{
-										targetDsl:
-											"{n:-chen}, {n:-lein}, {n:-ment}, {n:-um}, {n:-nis}*",
-									},
-									{
-										text: "Verb infinitives as nouns ('das Lesen'), colors, Ge- collectives",
-										emphasis: "baseline",
-									},
-								],
-							},
-						],
-						takeaway:
-							"Never trust biological sex over suffixes: '-chen' forces neuter even on 'das Mädchen' (the girl).",
+						body: "Derivational suffixes set grammatical gender reliably regardless of meaning: '-ung, -heit, -schaft, -ion, -ität' take 'die'; '-chen, -lein' always take 'das' (even 'das Mädchen'); '-ling, -ismus, -ist' take 'der'.",
 					},
 				],
 				examples: [
@@ -132,66 +114,7 @@ export const germanNominalGenderPluralGuides: readonly AuthoredGuide<"de">[] = [
 					},
 					{
 						heading: "Суффиксы надёжнее русского рода",
-						body: "Немецкий род часто не совпадает с русским ('die Sonne' — солнце, 'der Mond' — луна, 'das Mädchen' — девочка). Опирайтесь на суффиксы: '-ung, -heit, -keit, -schaft, -tion' всегда 'die'; '-chen, -lein, -ment, -um' всегда 'das'.",
-					},
-				],
-				tables: [
-					{
-						id: "de-gender-signals",
-						caption: "Надёжные ориентиры рода (80/20)",
-						columns: [
-							{ label: "Суффиксы", shortHeader: "Суффиксы" },
-							{
-								label: "Тематические группы",
-								shortHeader: "Группы",
-							},
-						],
-						rows: [
-							{
-								label: "der (М)",
-								tone: "masculine",
-								cells: [
-									{
-										targetDsl:
-											"{m:-ling}, {m:-ismus}, {m:-or}, {m:-ig}",
-									},
-									{
-										text: "Дни, месяцы, сезоны, осадки, алкоголь",
-										emphasis: "baseline",
-									},
-								],
-							},
-							{
-								label: "die (Ж)",
-								tone: "feminine",
-								cells: [
-									{
-										targetDsl:
-											"{f:-ung}, {f:-heit}, {f:-keit}, {f:-schaft}, {f:-tion}, {f:-tät}, {f:-ik}",
-									},
-									{
-										text: "Большинство слов на -e (~85%), цифры",
-										emphasis: "baseline",
-									},
-								],
-							},
-							{
-								label: "das (Ср)",
-								tone: "neuter",
-								cells: [
-									{
-										targetDsl:
-											"{n:-chen}, {n:-lein}, {n:-ment}, {n:-um}",
-									},
-									{
-										text: "Субстантивированные инфинитивы ('das Lesen'), цвета",
-										emphasis: "baseline",
-									},
-								],
-							},
-						],
-						takeaway:
-							"Суффикс сильнее смысла: уменьшительное '-chen' делает среднего рода даже 'das Mädchen' и 'das Brötchen'.",
+						body: "Немецкий род часто не совпадает с русским ('die Sonne' — солнце, 'der Mond' — луна, 'das Mädchen' — девочка). Опирайтесь на словообразовательные суффиксы: '-ung, -heit, -schaft, -ion, -ität' всегда 'die'; '-chen, -lein' всегда 'das'; '-ling, -ismus, -ist' всегда 'der'.",
 					},
 				],
 				examples: [

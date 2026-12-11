@@ -194,6 +194,40 @@ export const comparativeLensViewValidator = v.object({
 	totalCount: v.number(),
 });
 
+const hubFormalCueValidator = v.object({
+	guideId: v.string(),
+	bandId: v.string(),
+	certainty: v.union(
+		v.literal("always"),
+		v.literal("usually"),
+		v.literal("split"),
+		v.literal("inherits"),
+		v.literal("conditional"),
+	),
+	label: v.string(),
+	condition: v.optional(v.string()),
+	tone: v.optional(
+		v.union(
+			v.literal("neutral"),
+			v.literal("trigger"),
+			v.literal("effect"),
+			v.literal("contrast"),
+			v.literal("masculine"),
+			v.literal("feminine"),
+			v.literal("neuter"),
+			v.literal("common"),
+		),
+	),
+	guideTitle: v.string(),
+	bandLabel: v.string(),
+	target: v.object({
+		kind: v.literal("Guide"),
+		guideId: v.string(),
+		bandId: v.string(),
+		title: v.string(),
+	}),
+});
+
 const hubMorphemeSenseValidator = v.object({
 	label: v.optional(v.string()),
 	gloss: v.string(),
@@ -201,6 +235,7 @@ const hubMorphemeSenseValidator = v.object({
 	derivedPos: v.optional(v.string()),
 	derivedGender: v.optional(v.string()),
 	readingHint: v.optional(v.string()),
+	formalCues: v.optional(v.array(hubFormalCueValidator)),
 	examples: v.array(v.string()),
 });
 
@@ -267,6 +302,7 @@ export const hubSpokeLensViewValidator = v.object({
 			gloss: v.string(),
 			coreFunction: v.string(),
 			senses: v.optional(v.array(hubMorphemeSenseValidator)),
+			formalCues: v.optional(v.array(hubFormalCueValidator)),
 			allomorphs: v.optional(v.array(v.string())),
 			parts: v.optional(v.array(hubMorphemePartValidator)),
 			examples: v.array(v.string()),

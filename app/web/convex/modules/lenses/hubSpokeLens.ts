@@ -3,7 +3,15 @@ import { foldCase } from "dumling";
 import type * as Dumling from "dumling/types";
 import { defaultHeadednessFor, rootFamilyModelFor } from "dumrel";
 import type * as Dumrel from "dumrel/types";
+import type {
+	AuthoredCatalogMorphemeFormalCue,
+	FormalCueCertainty,
+} from "../../../shared/authored-catalog";
 import { resolveGuideCopy } from "../../../shared/guide-matcher";
+import type {
+	CompiledAuthoredGuide,
+	GuideAccumulatorBand,
+} from "../../../shared/guide-types";
 import { isSupportedTargetLanguage } from "../../../shared/supported-target-language";
 import type { Id } from "../../_generated/dataModel";
 import type { QueryCtx } from "../../_generated/server";
@@ -91,6 +99,86 @@ function pickLocalized(
 	return lang === "ru" ? copy.ru : copy.en;
 }
 
+function formatFormalCueLabel(
+	cue: AuthoredCatalogMorphemeFormalCue,
+	band: GuideAccumulatorBand,
+	lang: Dumrel.TranslationLanguage,
+): string {
+	if (cue.label) return pickLocalized(cue.label, lang);
+	const short = pickLocalized(band.shortLabel, lang);
+	const prefix = (certainty: FormalCueCertainty): string | null => {
+		if (lang === "ru") {
+			switch (certainty) {
+				case "always":
+					return "всегда";
+				case "usually":
+					return "обычно";
+				case "inherits":
+					return "наследует";
+				case "split":
+				case "conditional":
+					return null;
+			}
+		}
+		switch (certainty) {
+			case "always":
+				return "always";
+			case "usually":
+				return "usually";
+			case "inherits":
+				return "inherits";
+			case "split":
+			case "conditional":
+				return null;
+		}
+	};
+	const lead = prefix(cue.certainty);
+	return lead ? `${lead} ${short}` : short;
+}
+
+type ResolvedHubFormalCue = NonNullable<
+	NonNullable<HubSpokeLensView["morphemeHeader"]>["formalCues"]
+>[number];
+
+function resolveSenseFormalCues(
+	cues: readonly AuthoredCatalogMorphemeFormalCue[] | undefined,
+	guidesById: ReadonlyMap<string, CompiledAuthoredGuide>,
+	explanationLanguage: Dumrel.TranslationLanguage,
+): ResolvedHubFormalCue[] | undefined {
+	if (!cues || cues.length === 0) return undefined;
+	const resolved: ResolvedHubFormalCue[] = [];
+	for (const cue of cues) {
+		const guide = guidesById.get(cue.guideId);
+		const band = guide?.accumulatorBands?.find(
+			(candidate) => candidate.id === cue.bandId,
+		);
+		if (!guide || !band) continue;
+		const guideTitle = resolveGuideCopy(guide, explanationLanguage).copy
+			.title;
+		const bandLabel = pickLocalized(band.label, explanationLanguage);
+		const condition = cue.condition
+			? pickLocalized(cue.condition, explanationLanguage)
+			: undefined;
+		resolved.push({
+			guideId: cue.guideId,
+			bandId: cue.bandId,
+			certainty: cue.certainty,
+			label: formatFormalCueLabel(cue, band, explanationLanguage),
+			...(condition !== undefined ? { condition } : {}),
+			...(band.tone !== undefined ? { tone: band.tone } : {}),
+			guideTitle,
+			bandLabel,
+			target: {
+				kind: "Guide",
+				guideId: cue.guideId,
+				bandId: cue.bandId,
+				title: guideTitle,
+			},
+		});
+	}
+	return resolved.length > 0 ? resolved : undefined;
+}
+
 function formatMorphemeSenseView(
 	sense: NonNullable<
 		Awaited<
@@ -101,8 +189,14 @@ function formatMorphemeSenseView(
 			>
 		>
 	>["senses"][number],
+	guidesById: ReadonlyMap<string, CompiledAuthoredGuide>,
 	explanationLanguage: Dumrel.TranslationLanguage,
 ) {
+	const formalCues = resolveSenseFormalCues(
+		sense.formalCues,
+		guidesById,
+		explanationLanguage,
+	);
 	return {
 		...(sense.label
 			? { label: pickLocalized(sense.label, explanationLanguage) }
@@ -119,6 +213,7 @@ function formatMorphemeSenseView(
 					),
 				}
 			: {}),
+		...(formalCues ? { formalCues } : {}),
 		examples: [...sense.examples],
 	};
 }
@@ -254,8 +349,18 @@ function buildMorphemeHubHeader(
 	resolvedParts:
 		| Awaited<ReturnType<typeof resolveMorphemeHubParts>>
 		| undefined,
-	seeGuideTitle: string | undefined,
+	guidesById: ReadonlyMap<string, CompiledAuthoredGuide>,
 ): NonNullable<HubSpokeLensView["morphemeHeader"]> {
+	const senses = morpheme.senses.map((sense) =>
+		formatMorphemeSenseView(sense, guidesById, explanationLanguage),
+	);
+	const leadCues = senses.length === 1 ? senses[0]?.formalCues : undefined;
+	const seeGuide = morpheme.seeGuideId
+		? guidesById.get(morpheme.seeGuideId)
+		: undefined;
+	const seeGuideTitle = seeGuide
+		? resolveGuideCopy(seeGuide, explanationLanguage).copy.title
+		: undefined;
 	return {
 		...(morpheme.separability
 			? { separability: morpheme.separability }
@@ -266,9 +371,8 @@ function buildMorphemeHubHeader(
 			explanationLanguage === "ru"
 				? morpheme.coreFunctionRu
 				: morpheme.coreFunctionEn,
-		senses: morpheme.senses.map((sense) =>
-			formatMorphemeSenseView(sense, explanationLanguage),
-		),
+		senses,
+		...(leadCues ? { formalCues: leadCues } : {}),
 		...(morpheme.allomorphs && morpheme.allomorphs.length > 0
 			? { allomorphs: [...morpheme.allomorphs] }
 			: {}),
@@ -340,7 +444,15 @@ export async function loadHubSpokeLens(
 	}
 
 	const showFormations = morpheme ? morpheme.showFormations : true;
-	const [formations, seeGuide, resolvedParts] = await Promise.all([
+	const guideIdsToFetch = [
+		...new Set([
+			...(morpheme?.seeGuideId ? [morpheme.seeGuideId] : []),
+			...(morpheme?.senses.flatMap(
+				(sense) => sense.formalCues?.map((cue) => cue.guideId) ?? [],
+			) ?? []),
+		]),
+	];
+	const [formations, fetchedGuides, resolvedParts] = await Promise.all([
 		showFormations
 			? loadFormations(
 					ctx,
@@ -358,9 +470,7 @@ export async function loadHubSpokeLens(
 					{ visitorId: input.visitorId },
 				)
 			: Promise.resolve([]),
-		morpheme?.seeGuideId
-			? catalog.guideById(morpheme.seeGuideId)
-			: Promise.resolve(null),
+		Promise.all(guideIdsToFetch.map((id) => catalog.guideById(id))),
 		morpheme?.parts
 			? resolveMorphemeHubParts(
 					catalog,
@@ -373,9 +483,10 @@ export async function loadHubSpokeLens(
 
 	const { asHeadCount, asModifierCount, totalCount, encounteredCount } =
 		countFormationStats(formations);
-	const seeGuideTitle = seeGuide
-		? resolveGuideCopy(seeGuide, input.explanationLanguage).copy.title
-		: undefined;
+	const guidesById = new Map<string, CompiledAuthoredGuide>();
+	for (const guide of fetchedGuides) {
+		if (guide) guidesById.set(guide.id, guide);
+	}
 
 	return {
 		language: input.language,
@@ -390,7 +501,7 @@ export async function loadHubSpokeLens(
 						morpheme,
 						input.explanationLanguage,
 						resolvedParts,
-						seeGuideTitle,
+						guidesById,
 					),
 				}
 			: {}),

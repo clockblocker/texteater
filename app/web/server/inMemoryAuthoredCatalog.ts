@@ -13,6 +13,20 @@ import {
 import { buildAuthoredCatalogSnapshot } from "./authoredCatalogSnapshot";
 import { lemmaIdentityKey, readingIdentityKey } from "./linguisticIdentity";
 
+function groupBy<T>(
+	items: readonly T[],
+	keyOf: (item: T) => string,
+): Map<string, T[]> {
+	const map = new Map<string, T[]>();
+	for (const item of items) {
+		const key = keyOf(item);
+		const bucket = map.get(key);
+		if (bucket) bucket.push(item);
+		else map.set(key, [item]);
+	}
+	return map;
+}
+
 /**
  * In-memory `AuthoredCatalogPort` backed directly by `dumcorpus/inventories`.
  * Intended for offline tools, `"use node"` actions, and unit tests. Never
@@ -23,19 +37,14 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 	const byReadingKey = new Map(
 		snapshot.readings.map((row) => [row.readingKey, row] as const),
 	);
-	const readingsByShadowDescriptor = new Map<
-		string,
-		(typeof snapshot.readings)[number][]
-	>();
-	for (const row of snapshot.readings) {
-		const bucket = readingsByShadowDescriptor.get(row.shadowDescriptorKey);
-		if (bucket) bucket.push(row);
-		else readingsByShadowDescriptor.set(row.shadowDescriptorKey, [row]);
-	}
-	const morphemesByLanguage = new Map<
-		string,
-		(typeof snapshot.morphemes)[number][]
-	>();
+	const readingsByShadowDescriptor = groupBy(
+		snapshot.readings,
+		(row) => row.shadowDescriptorKey,
+	);
+	const morphemesByLanguage = groupBy(
+		snapshot.morphemes,
+		(entry) => entry.language,
+	);
 	const morphemeByLangKindForm = new Map<
 		string,
 		(typeof snapshot.morphemes)[number]
@@ -45,9 +54,6 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 		(typeof snapshot.morphemes)[number]
 	>();
 	for (const entry of snapshot.morphemes) {
-		const list = morphemesByLanguage.get(entry.language);
-		if (list) list.push(entry);
-		else morphemesByLanguage.set(entry.language, [entry]);
 		morphemeByLangKindForm.set(entry.morphemeKey, entry);
 		for (const allomorph of entry.allomorphs ?? []) {
 			const aliasKey = morphemeCatalogKey(
@@ -64,13 +70,10 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 			morphemeByLangForm.set(formKey, entry);
 		}
 	}
-	const fusionsByKey = new Map<string, (typeof snapshot.fusions)[number][]>();
-	for (const row of snapshot.fusions) {
-		const key = `${row.language}:${row.form}`;
-		const bucket = fusionsByKey.get(key);
-		if (bucket) bucket.push(row);
-		else fusionsByKey.set(key, [row]);
-	}
+	const fusionsByKey = groupBy(
+		snapshot.fusions,
+		(row) => `${row.language}:${row.form}`,
+	);
 	const shorthandsByKey = new Map(
 		snapshot.shorthands.map(
 			(row) => [`${row.language}:${row.normalizedForm}`, row] as const,
@@ -87,24 +90,18 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 	const guidesById = new Map(
 		snapshot.guides.map((guide) => [guide.id, guide] as const),
 	);
-	const guidesByLanguage = new Map<
-		string,
-		(typeof snapshot.guides)[number][]
-	>();
-	for (const guide of snapshot.guides) {
-		const bucket = guidesByLanguage.get(guide.language);
-		if (bucket) bucket.push(guide);
-		else guidesByLanguage.set(guide.language, [guide]);
-	}
-	const guideTriggersByKeyMap = new Map<
-		string,
-		(typeof snapshot.guideTriggers)[number][]
-	>();
-	for (const trigger of snapshot.guideTriggers) {
-		const bucket = guideTriggersByKeyMap.get(trigger.triggerKey);
-		if (bucket) bucket.push(trigger);
-		else guideTriggersByKeyMap.set(trigger.triggerKey, [trigger]);
-	}
+	const guidesByLanguage = groupBy(
+		snapshot.guides,
+		(guide) => guide.language,
+	);
+	const guideTriggersByKeyMap = groupBy(
+		snapshot.guideTriggers,
+		(trigger) => trigger.triggerKey,
+	);
+	const guideMorphemeBandsByGuide = groupBy(
+		snapshot.guideMorphemeBands,
+		(row) => row.guideId,
+	);
 	const closedRoutes = new Set(snapshot.closedRoutes);
 
 	return {
@@ -165,6 +162,9 @@ export function inMemoryAuthoredCatalogPort(): AuthoredCatalogPort {
 		},
 		async guideTriggersByKey(triggerKey) {
 			return guideTriggersByKeyMap.get(triggerKey) ?? [];
+		},
+		async guideMorphemeBandsForGuide(guideId) {
+			return guideMorphemeBandsByGuide.get(guideId) ?? [];
 		},
 		async guidesForLanguage(language) {
 			return guidesByLanguage.get(language) ?? [];

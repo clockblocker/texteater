@@ -16,6 +16,10 @@ import {
 import { convexAuthoredCatalogPort } from "./model/authoredCatalog";
 import { explanationLanguageValidator } from "./model/coreValidators";
 import {
+	guideMorphemeAccumulatorValidator,
+	loadGuideMorphemeAccumulator,
+} from "./modules/notes/guideAccumulator";
+import {
 	countVisitorFacetEncounters,
 	loadGuideEncounters,
 } from "./modules/notes/guideEncounters";
@@ -193,6 +197,37 @@ export const get = query({
 			status: stateRow?.status ?? ("New" as const),
 			seenCount: stateRow?.seenCount ?? 0,
 		};
+	},
+});
+
+/**
+ * Loads the live Grammar Guide Pattern Accumulator (ADR 0061) using O(M)
+ * parallel zero-join reads over `visitorMorphemeFormations`.
+ */
+export const getMorphemeAccumulator = query({
+	args: {
+		guideId: v.string(),
+		visitorId: v.optional(v.string()),
+	},
+	returns: v.union(v.null(), guideMorphemeAccumulatorValidator),
+	handler: async (ctx, { guideId, visitorId }) => {
+		await requireSignedInOrAnonymous(ctx);
+		const actorId =
+			visitorId !== undefined ||
+			(await ctx.auth.getUserIdentity()) !== null
+				? await requireQueryActorId(ctx, visitorId)
+				: undefined;
+		const catalog = convexAuthoredCatalogPort(ctx);
+		const [guide, explanationLanguage] = await Promise.all([
+			catalog.guideById(guideId),
+			loadVisitorExplanationLanguage(ctx, actorId),
+		]);
+		if (!guide) return null;
+		return loadGuideMorphemeAccumulator(ctx, {
+			guide,
+			visitorId: actorId,
+			explanationLanguage,
+		});
 	},
 });
 

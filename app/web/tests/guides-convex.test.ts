@@ -170,12 +170,18 @@ describe("Convex Authored Guides, Reference Graph, Facets & Concept Notes (#1417
 			"Reopened",
 		);
 
-		// Gender highlight roles, column/row tones, and cell emphases pass guideDetailValidator end-to-end
-		const genderDetail = await t.query(api.guides.get, {
-			guideId: "de/gender",
-			visitorId,
-		});
-		expect(genderDetail?.tables?.[0]?.rows.map((r) => r.tone)).toEqual([
+		// Gender highlight roles and live accumulator band tones pass validators end-to-end
+		const [genderDetail, genderAcc] = await Promise.all([
+			t.query(api.guides.get, {
+				guideId: "de/gender",
+				visitorId,
+			}),
+			t.query(api.guides.getMorphemeAccumulator, {
+				guideId: "de/gender",
+				visitorId,
+			}),
+		]);
+		expect(genderAcc?.bands.map((b) => b.tone)).toEqual([
 			"masculine",
 			"feminine",
 			"neuter",

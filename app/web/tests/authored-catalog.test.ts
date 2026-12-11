@@ -293,6 +293,24 @@ describe("AuthoredCatalogPort & idempotent Convex sync (#1385)", () => {
 			expect(
 				await mem.morphemeByKindAndForm("de", "Prefix", "-er-"),
 			).toBeNull();
+
+			// Guide Morpheme Bands parity (ADR 0061).
+			for (const guideId of [
+				"de/gender",
+				"de/separable-verbs",
+				"de/participles",
+				"de/n-deklination",
+				"nl/gender",
+				"nl/separable-verbs",
+				"nl/voltooid-deelwoord",
+			]) {
+				const [dbBands, memBands] = await Promise.all([
+					db.guideMorphemeBandsForGuide(guideId),
+					mem.guideMorphemeBandsForGuide(guideId),
+				]);
+				expect(dbBands.length, guideId).toBeGreaterThan(0);
+				expect(dbBands, guideId).toEqual(memBands);
+			}
 		});
 	});
 });

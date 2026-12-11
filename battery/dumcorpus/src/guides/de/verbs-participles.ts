@@ -79,6 +79,24 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 			nativeTerm: "Partizipien",
 		},
 		encounterFacets: ["de:verb:participle"],
+		accumulatorBands: [
+			{
+				id: "no-ge",
+				order: 1,
+				source: "morpheme",
+				visibility: "skeleton",
+				tone: "trigger",
+				label: {
+					en: "No ge- in Partizip II",
+					ru: "Без ge- в Partizip II",
+				},
+				shortLabel: { en: "no ge-", ru: "без ge-" },
+				note: {
+					en: "Verbs with an unstressed inseparable prefix or a stressed -ier- stem skip ge- in Partizip II.",
+					ru: "Глаголы с безударной неотделяемой приставкой или ударным -ier- образуют Partizip II без ge-.",
+				},
+			},
+		],
 		externalLinks: [
 			{
 				label: "Participles as Adjectives (Dartmouth)",
@@ -113,6 +131,10 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 						heading:
 							"Before a noun, they take normal adjective endings",
 						body: "As soon as a participle stands before a noun, decline it with the exact same Weak/Mixed/Strong endings as any adjective — and watch for extended left-branching phrases in formal German ('die gestern beschlossene Reform').",
+					},
+					{
+						heading: "When Partizip II skips ge-",
+						body: "Only verbs stressed on their first syllable take 'ge-'. Verbs with an unstressed inseparable prefix or an international '-ier-' stem drop 'ge-' completely.",
 					},
 				],
 				tables: [
@@ -193,6 +215,10 @@ export const germanVerbsParticipleGuides: readonly AuthoredGuide<"de">[] = [
 						heading:
 							"Перед существительным склоняются как прилагательные",
 						body: "Перед существительным причастие берёт обычные окончания прилагательного и умеет держать перед собой длинный «причастный оборот» ('der gestern unterzeichnete Vertrag').",
+					},
+					{
+						heading: "Когда Partizip II обходится без ge-",
+						body: "Приставку 'ge-' получают только глаголы с ударением на первом слоге. Безударные неотделяемые приставки и глаголы на '-ier-' образуют Partizip II без 'ge-'.",
 					},
 				],
 				tables: [

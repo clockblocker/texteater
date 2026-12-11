@@ -7,6 +7,50 @@ type LocalizedCopy = {
 	readonly ru: string;
 };
 
+export type FormalCueCertainty =
+	| "always"
+	| "usually"
+	| "split"
+	| "inherits"
+	| "conditional";
+
+type AccumulatorSlotVisibility = "skeleton" | "earned";
+
+export type AuthoredCatalogMorphemeFormalCue = {
+	readonly guideId: string;
+	readonly bandId: string;
+	readonly certainty: FormalCueCertainty;
+	readonly label?: LocalizedCopy;
+	readonly condition?: LocalizedCopy;
+	readonly slotVisibility?: AccumulatorSlotVisibility;
+	readonly formationFilter?: {
+		readonly pos?: string;
+		readonly separability?: "separable" | "inseparable";
+	};
+};
+
+export type GuideMorphemeBandRow = {
+	readonly guideId: string;
+	readonly bandId: string;
+	readonly language: string;
+	readonly morphemeKey: string;
+	readonly canonicalForm: string;
+	readonly kind: string;
+	readonly senseIndex: number;
+	readonly certainty: FormalCueCertainty;
+	readonly slotVisibility: AccumulatorSlotVisibility;
+	readonly catalogTier: "core" | "compound";
+	readonly glossEn: string;
+	readonly glossRu: string;
+	readonly labelEn?: string;
+	readonly labelRu?: string;
+	readonly conditionEn?: string;
+	readonly conditionRu?: string;
+	readonly filterPos?: string;
+	readonly filterSeparability?: "separable" | "inseparable";
+	readonly order: number;
+};
+
 export type AuthoredCatalogMorphemeSense = {
 	readonly label?: LocalizedCopy;
 	readonly gloss: LocalizedCopy;
@@ -14,6 +58,7 @@ export type AuthoredCatalogMorphemeSense = {
 	readonly derivedPos?: string;
 	readonly derivedGender?: string;
 	readonly readingHint?: LocalizedCopy;
+	readonly formalCues?: readonly AuthoredCatalogMorphemeFormalCue[];
 	readonly examples: readonly string[];
 };
 
@@ -137,6 +182,9 @@ export type AuthoredCatalogPort = {
 	): Promise<AuthoredCatalogReading | null>;
 	guideById(guideId: string): Promise<CompiledAuthoredGuide | null>;
 	guideTriggersByKey(triggerKey: string): Promise<readonly GuideTriggerRow[]>;
+	guideMorphemeBandsForGuide(
+		guideId: string,
+	): Promise<readonly GuideMorphemeBandRow[]>;
 	guidesForLanguage(
 		language: string,
 	): Promise<readonly CompiledAuthoredGuide[]>;

@@ -23,6 +23,7 @@ import {
 	type AuthoredGrammaticalAlternative,
 	type AuthoredShorthandKind,
 	closedRouteKey,
+	type GuideMorphemeBandRow,
 	morphemeCatalogKey,
 	normalizeFusionForm,
 	normalizeMorphemeCanonicalForm,
@@ -95,6 +96,7 @@ export type AuthoredCatalogSnapshot = {
 	readonly alternatives: readonly AuthoredCatalogAlternativeRow[];
 	readonly guides: readonly CompiledAuthoredGuide[];
 	readonly guideTriggers: readonly GuideTriggerRow[];
+	readonly guideMorphemeBands: readonly GuideMorphemeBandRow[];
 };
 
 const DEFINITE_ARTICLE_FORMS = new Set([
@@ -273,6 +275,83 @@ function deriveFunctionalFacets(
 	}
 	const entry = germanAdpositionEntry(member.lemma);
 	return entry ? deriveAdpositionFacets(entry) : undefined;
+}
+
+function toGuideMorphemeBandRow(
+	entry: AuthoredCatalogMorpheme,
+	sense: AuthoredCatalogMorpheme["senses"][number],
+	senseIndex: number,
+	cue: NonNullable<
+		AuthoredCatalogMorpheme["senses"][number]["formalCues"]
+	>[number],
+	band:
+		| NonNullable<CompiledAuthoredGuide["accumulatorBands"]>[number]
+		| undefined,
+	order: number,
+): GuideMorphemeBandRow {
+	const slotVisibility =
+		cue.slotVisibility ??
+		(entry.catalogTier === "compound"
+			? "earned"
+			: (band?.visibility ?? "earned"));
+	const filterPos = cue.formationFilter?.pos ?? sense.derivedPos;
+	return {
+		guideId: cue.guideId,
+		bandId: cue.bandId,
+		language: entry.language,
+		morphemeKey: entry.morphemeKey,
+		canonicalForm: entry.canonicalForm,
+		kind: entry.kind,
+		senseIndex,
+		certainty: cue.certainty,
+		slotVisibility,
+		catalogTier: entry.catalogTier,
+		glossEn: sense.gloss.en,
+		glossRu: sense.gloss.ru,
+		...(cue.label ? { labelEn: cue.label.en, labelRu: cue.label.ru } : {}),
+		...(cue.condition
+			? { conditionEn: cue.condition.en, conditionRu: cue.condition.ru }
+			: {}),
+		...(filterPos ? { filterPos } : {}),
+		...(cue.formationFilter?.separability
+			? { filterSeparability: cue.formationFilter.separability }
+			: {}),
+		order,
+	};
+}
+
+function buildGuideMorphemeBands(
+	guides: readonly CompiledAuthoredGuide[],
+	morphemes: readonly AuthoredCatalogMorpheme[],
+): GuideMorphemeBandRow[] {
+	const guideBandMap = new Map<
+		string,
+		NonNullable<CompiledAuthoredGuide["accumulatorBands"]>[number]
+	>();
+	for (const guide of guides) {
+		for (const band of guide.accumulatorBands ?? []) {
+			guideBandMap.set(`${guide.id}#${band.id}`, band);
+		}
+	}
+	const rows: GuideMorphemeBandRow[] = [];
+	for (const entry of morphemes) {
+		for (const [senseIndex, sense] of entry.senses.entries()) {
+			for (const cue of sense.formalCues ?? []) {
+				const band = guideBandMap.get(`${cue.guideId}#${cue.bandId}`);
+				rows.push(
+					toGuideMorphemeBandRow(
+						entry,
+						sense,
+						senseIndex,
+						cue,
+						band,
+						rows.length,
+					),
+				);
+			}
+		}
+	}
+	return rows;
 }
 
 let cachedSnapshot: AuthoredCatalogSnapshot | undefined;
@@ -459,6 +538,34 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 					...(sense.readingHint
 						? { readingHint: { ...sense.readingHint } }
 						: {}),
+					...(sense.formalCues && sense.formalCues.length > 0
+						? {
+								formalCues: sense.formalCues.map((cue) => ({
+									guideId: cue.guideId,
+									bandId: cue.bandId,
+									certainty: cue.certainty,
+									...(cue.label
+										? { label: { ...cue.label } }
+										: {}),
+									...(cue.condition
+										? { condition: { ...cue.condition } }
+										: {}),
+									...(cue.slotVisibility
+										? {
+												slotVisibility:
+													cue.slotVisibility,
+											}
+										: {}),
+									...(cue.formationFilter
+										? {
+												formationFilter: {
+													...cue.formationFilter,
+												},
+											}
+										: {}),
+								})),
+							}
+						: {}),
 					examples: [...sense.examples],
 				})),
 				...(entry.allomorphs && entry.allomorphs.length > 0
@@ -483,6 +590,7 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 			};
 		})
 		.sort((a, b) => a.morphemeKey.localeCompare(b.morphemeKey));
+	const guideMorphemeBands = buildGuideMorphemeBands(guides, morphemes);
 	const payload = {
 		closedRoutes,
 		readings,
@@ -493,6 +601,7 @@ export function buildAuthoredCatalogSnapshot(): AuthoredCatalogSnapshot {
 		alternatives,
 		guides,
 		guideTriggers,
+		guideMorphemeBands,
 	};
 	const contentHash = createHash("sha256")
 		.update(canonicalJson(payload))

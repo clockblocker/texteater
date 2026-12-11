@@ -78,6 +78,36 @@ function indexAndVerifyCatalogEntries(guideIds: ReadonlySet<string>) {
 			expect(sense.coreFunction.en.trim().length, key).toBeGreaterThan(0);
 			expect(sense.coreFunction.ru.trim().length, key).toBeGreaterThan(0);
 			expect(sense.examples.length, key).toBeGreaterThan(0);
+			for (const ex of sense.examples) {
+				const re = new RegExp(`\\b${ex}\\b`, "u");
+				expect(
+					re.test(sense.coreFunction.en),
+					`${key} sense coreFunction.en leaks canned example "${ex}"`,
+				).toBe(false);
+				expect(
+					re.test(sense.coreFunction.ru),
+					`${key} sense coreFunction.ru leaks canned example "${ex}"`,
+				).toBe(false);
+				expect(
+					re.test(sense.gloss.en),
+					`${key} sense gloss.en leaks canned example "${ex}"`,
+				).toBe(false);
+				expect(
+					re.test(sense.gloss.ru),
+					`${key} sense gloss.ru leaks canned example "${ex}"`,
+				).toBe(false);
+			}
+		}
+		for (const ex of entry.examples) {
+			const re = new RegExp(`\\b${ex}\\b`, "u");
+			expect(
+				re.test(entry.coreFunction.en),
+				`${key} coreFunction.en leaks canned example "${ex}"`,
+			).toBe(false);
+			expect(
+				re.test(entry.coreFunction.ru),
+				`${key} coreFunction.ru leaks canned example "${ex}"`,
+			).toBe(false);
 		}
 		if (entry.seeGuideId) {
 			expect(

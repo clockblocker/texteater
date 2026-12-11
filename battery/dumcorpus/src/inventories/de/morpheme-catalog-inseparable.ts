@@ -3,6 +3,21 @@ import {
 	singleSenseMorpheme,
 } from "../morpheme-catalog-types.js";
 
+const INSEPARABLE_VERB_CUES = [
+	{
+		guideId: "de/separable-verbs",
+		bandId: "inseparable",
+		certainty: "always",
+		formationFilter: { pos: "VERB" },
+	},
+	{
+		guideId: "de/participles",
+		bandId: "no-ge",
+		certainty: "always",
+		formationFilter: { pos: "VERB" },
+	},
+] as const;
+
 /**
  * Curated German non-particle prefixes covering 100% of `germanPrefixes` and
  * `germanHyphenPrefixes` (`affixes.ts`): inseparable verb prefixes, native
@@ -22,11 +37,11 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "делает глагол переходным, направляет на объект",
 			},
 			coreFunction: {
-				en: "Turns intransitive verbs transitive (antworten → beantworten) or derives verbs from nouns and adjectives (decken → bedecken). Always unstressed and omits ge- in the past participle.",
-				ru: "Превращает непереходный глагол в переходный (arbeiten → bearbeiten) или образует глагол от существительного. Всегда безударна, без ge- в Partizip II.",
+				en: "Turns intransitive verbs transitive or derives verbs from nouns and adjectives. Always unstressed, never detaches, and omits ge- in Partizip II.",
+				ru: "Превращает непереходный глагол в переходный или образует глагол от существительного. Всегда безударна, не отделяется и обходится без ge- в Partizip II.",
 			},
+			formalCues: INSEPARABLE_VERB_CUES,
 			examples: ["beantworten", "besuchen", "bearbeiten", "beschreiben"],
-			seeGuideId: "de/separable-verbs",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -42,8 +57,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				en: "Historical assimilation of ent- before f-: appears in a small high-frequency group marking reception, recommendation, or sensation.",
 				ru: "Исторический вариант ent- перед f-: обозначает приём, рекомендацию или ощущение.",
 			},
+			formalCues: INSEPARABLE_VERB_CUES,
 			examples: ["empfangen", "empfehlen", "empfinden"],
-			seeGuideId: "de/separable-verbs",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -56,11 +71,11 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "удаление, лишение, начало, отмена",
 			},
 			coreFunction: {
-				en: "Marks separation, removal, or deprivation (entfernen, entdecken), or coming into being (entstehen).",
-				ru: "Обозначает отделение, снятие (entdecken, entfernen) или возникновение (entstehen).",
+				en: "Marks separation, removal, deprivation, escape, or coming into being on verbs.",
+				ru: "Обозначает отделение, снятие, лишение, избавление или возникновение у глаголов.",
 			},
+			formalCues: INSEPARABLE_VERB_CUES,
 			examples: ["entdecken", "entscheiden", "entstehen", "entfernen"],
-			seeGuideId: "de/separable-verbs",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -73,11 +88,11 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "достижение результата, завершение, становление",
 			},
 			coreFunction: {
-				en: "Often marks successful attainment or completion (erreichen, erfahren) or entering a state (erkranken, erwachen).",
-				ru: "Часто выражает достижение цели (erreichen, erkennen) или переход в состояние (erkranken).",
+				en: "Marks successful attainment, completion, or entering a new state on verbs.",
+				ru: "Выражает достижение цели, завершение действия или переход в новое состояние.",
 			},
+			formalCues: INSEPARABLE_VERB_CUES,
 			examples: ["erreichen", "erklären", "erkennen", "erfahren"],
-			seeGuideId: "de/separable-verbs",
 		}),
 		{
 			language: "de",
@@ -87,12 +102,12 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 			catalogTier: "core",
 			showFormations: true,
 			gloss: {
-				en: "collective nouns / lexicalized verb prefix",
-				ru: "собирательные существительные / лексикализованная приставка",
+				en: "lexicalized verb prefix · collective noun prefix",
+				ru: "глагольная приставка · собирательные существительные",
 			},
 			coreFunction: {
-				en: "Forms neuter collective nouns (Gebirge, Geschwister) and lexicalized inseparable verbs (gehören, gelingen).",
-				ru: "Образует собирательные существительные ср. рода (Gebirge) и неразделяемые глаголы (gehören, gelingen).",
+				en: "Forms lexicalized inseparable verbs without a second ge- in Partizip II, and derives mostly neuter collective or repeated-action nouns.",
+				ru: "Образует неразделяемые глаголы без второго ge- в Partizip II и собирательные существительные преимущественно среднего рода.",
 			},
 			senses: [
 				{
@@ -106,9 +121,10 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 						ru: "лексикализованная неразделяемая приставка",
 					},
 					coreFunction: {
-						en: "Forms inseparable verbs that take no extra ge- in Partizip II (gehören → gehört, gelingen → gelungen).",
-						ru: "Образует неразделяемые глаголы без второго ge- в Partizip II (gehören → gehört).",
+						en: "Forms unstressed inseparable verbs that take no extra ge- in Partizip II.",
+						ru: "Образует безударные неразделяемые глаголы без второго ge- в Partizip II.",
 					},
+					formalCues: INSEPARABLE_VERB_CUES,
 					examples: ["gehören", "gelingen", "gewinnen", "gestehen"],
 				},
 				{
@@ -119,18 +135,25 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 					derivedPos: "NOUN",
 					derivedGender: "Neut",
 					gloss: {
-						en: "neuter collective or result noun",
-						ru: "собирательное существительное ср. рода (das)",
+						en: "collective or repeated-action noun",
+						ru: "собирательное существительное",
 					},
 					coreFunction: {
-						en: "Derives mostly neuter collective or repeated-action nouns (Berg → das Gebirge, sprechen → das Gespräch).",
-						ru: "Образует преимущественно существительные ср. рода со значением совокупности или результата (das Gebirge, das Gespräch).",
+						en: "Derives collective, result, or repeated-action nouns from nouns and verbs; mostly neuter with occasional feminine exceptions.",
+						ru: "Образует собирательные существительные и существительные результата; обычно среднего рода с редкими исключениями.",
 					},
+					formalCues: [
+						{
+							guideId: "de/gender",
+							bandId: "neut",
+							certainty: "usually",
+							formationFilter: { pos: "NOUN" },
+						},
+					],
 					examples: ["Gebirge", "Gespräch", "Geschwister", "Gebäude"],
 				},
 			],
 			examples: ["gehören", "gelingen", "Gebirge", "Gespräch"],
-			seeGuideId: "de/separable-verbs",
 		},
 		singleSenseMorpheme({
 			language: "de",
@@ -142,16 +165,16 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "неправильно, неудачно, противоположность",
 			},
 			coreFunction: {
-				en: "Marks failure, error, or negative inversion on verbs, nouns, and adjectives (missverstehen, Misserfolg).",
-				ru: "Выражает ошибку, неудачу или отрицательный смысл у глаголов и существительных (missverstehen, Misstrauen).",
+				en: "Marks failure, error, or negative inversion on verbs, nouns, and adjectives.",
+				ru: "Выражает ошибку, неудачу или отрицательный смысл у глаголов, существительных и прилагательных.",
 			},
+			formalCues: INSEPARABLE_VERB_CUES,
 			examples: [
 				"missverstehen",
 				"misslingen",
 				"Misstrauen",
 				"Misserfolg",
 			],
-			seeGuideId: "de/separable-verbs",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -164,11 +187,11 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "изменение, ошибка, расходование, завершение",
 			},
 			coreFunction: {
-				en: "German's most versatile inseparable prefix: transformation (verändern), error (sich verlaufen), spending (verbrauchen), or moving away (verlassen).",
-				ru: "Самая продуктивная неразделяемая приставка: изменение (verändern), ошибка (sich verlaufen), расходование (verbrauchen), уход (verlassen).",
+				en: "German's most versatile inseparable prefix: expresses transformation, error or going astray, using up, or moving away.",
+				ru: "Самая продуктивная неразделяемая приставка: выражает изменение состояния, ошибку, расходование или удаление.",
 			},
+			formalCues: INSEPARABLE_VERB_CUES,
 			examples: ["verstehen", "verändern", "vergessen", "verlieren"],
-			seeGuideId: "de/separable-verbs",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -181,11 +204,11 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "разрушение, раздробление на части",
 			},
 			coreFunction: {
-				en: "Consistently signals breaking apart or destruction (zerbrechen, zerstören, zerreißen).",
-				ru: "Почти всегда указывает на разрушение или распад на куски (zerbrechen, zerstören).",
+				en: "Consistently signals breaking apart, fragmentation, or destruction on verbs.",
+				ru: "Последовательно указывает на разрушение, распад или раздробление на части.",
 			},
+			formalCues: INSEPARABLE_VERB_CUES,
 			examples: ["zerstören", "zerbrechen", "zerreißen", "zerlegen"],
-			seeGuideId: "de/separable-verbs",
 		}),
 
 		// ── Native nominal / adjectival prefixes ──
@@ -199,8 +222,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "отрицание «не-», противоположность, крайность",
 			},
 			coreFunction: {
-				en: "Negates adjectives and nouns (unglücklich, Unsinn) or marks unpleasant excess (Unwetter, Unmenge).",
-				ru: "Отрицает прилагательные и существительные (unmöglich, Unsinn) или выражает дурную крайность (Unwetter).",
+				en: "Negates adjectives and nouns or marks an unpleasant, extreme excess.",
+				ru: "Отрицает прилагательные и существительные или выражает нежелательную крайность.",
 			},
 			examples: ["unmöglich", "unglücklich", "Unsinn", "Unrecht"],
 		}),
@@ -214,8 +237,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "изначальный, древнейший, «пра-» / очень",
 			},
 			coreFunction: {
-				en: "Marks origin or antiquity on nouns (Ursprung, Urgroßmutter) or intensifies adjectives (uralt, urgemütlich).",
-				ru: "Указывает на первоисточник (Ursprung) или крайнюю степень у прилагательных (uralt).",
+				en: "Marks primordial origin or antiquity on nouns, or intensifies adjectives to an extreme degree.",
+				ru: "Указывает на первоисточник или древность у существительных либо усиливает прилагательные до крайней степени.",
 			},
 			examples: ["Ursprung", "Ursache", "uralt", "Urlaub"],
 		}),
@@ -229,8 +252,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "архи-, главный, крайний",
 			},
 			coreFunction: {
-				en: "Marks highest rank in titles (Erzbischof) or an extreme degree on nouns and adjectives (Erzfeind, erzkonservativ).",
-				ru: "Обозначает высший ранг (Erzbischof) или крайнюю степень признака (Erzfeind, erzkonservativ).",
+				en: "Marks highest rank in titles or an extreme degree on nouns and adjectives.",
+				ru: "Обозначает высший ранг в титулах или крайнюю степень признака у существительных и прилагательных.",
 			},
 			examples: ["Erzfeind", "Erzbischof", "erzkonservativ"],
 		}),
@@ -246,8 +269,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "анти-, против, противоположный",
 			},
 			coreFunction: {
-				en: "Expresses opposition, countermeasures, or reversal on nouns and adjectives (Antikörper, antiautoritär).",
-				ru: "Выражает противодействие или противоположность (Antikörper, antiautoritär).",
+				en: "Expresses opposition, countermeasures, or reversal on nouns and adjectives.",
+				ru: "Выражает противодействие, защиту против чего-либо или противоположность.",
 			},
 			examples: ["Antikörper", "Antivirus", "antiautoritär"],
 		}),
@@ -261,8 +284,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "дез-, отсутствие, снятие, отмена",
 			},
 			coreFunction: {
-				en: "Negates or reverses a state or process in Latin/French loanwords (Desinteresse, desinfizieren).",
-				ru: "Обозначает отсутствие или обратный процесс в заимствованиях (Desinteresse, desinfizieren).",
+				en: "Negates, removes, or reverses a state or process in international vocabulary.",
+				ru: "Обозначает отсутствие, снятие или обратный процесс в интернациональной лексике.",
 			},
 			examples: ["Desinteresse", "Desinformation", "desinfizieren"],
 		}),
@@ -276,8 +299,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "дис-, разлад, отрицание, разделение",
 			},
 			coreFunction: {
-				en: "Marks negation, mismatch, or separation in international vocabulary (Disharmonie, disqualifizieren).",
-				ru: "Указывает на нарушение, отрицание или разделение (Disharmonie, disqualifizieren).",
+				en: "Marks negation, mismatch, disruption, or separation in international vocabulary.",
+				ru: "Указывает на нарушение, отрицание, расхождение или разделение в интернациональной лексике.",
 			},
 			examples: ["Disharmonie", "Disqualifikation", "diskontinuierlich"],
 		}),
@@ -291,8 +314,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "экс-, бывший / наружу",
 			},
 			coreFunction: {
-				en: "Marks a former role or relationship (Exfreund, Exminister) or outward movement in Latinate roots (Export).",
-				ru: "Обозначает бывший статус (Exfreund, Exminister) или движение наружу (Export).",
+				en: "Marks a former role or relationship on nouns, or outward movement in Latinate roots.",
+				ru: "Обозначает бывший статус или роль у существительных, а в латинских корнях — движение наружу.",
 			},
 			examples: ["Exfreund", "Exminister", "Export"],
 		}),
@@ -306,8 +329,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "интер-, меж-, взаимный",
 			},
 			coreFunction: {
-				en: "Expresses relation or exchange between two or more domains (international, interkulturell, Interaktion).",
-				ru: "Обозначает связь или взаимодействие между сторонами (international, interkulturell).",
+				en: "Expresses relation, connection, or exchange between two or more domains or parties.",
+				ru: "Обозначает связь, пространство или взаимодействие между сторонами и областями.",
 			},
 			examples: ["international", "interkulturell", "Interaktion"],
 		}),
@@ -321,8 +344,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "пост-, после, следующий за",
 			},
 			coreFunction: {
-				en: "Places an era, condition, or event after a reference point (Postmoderne, postoperativ).",
-				ru: "Указывает на время или состояние после события/эпохи (Postmoderne, postoperativ).",
+				en: "Places an era, condition, or event after a reference point in time.",
+				ru: "Указывает на время, эпоху или состояние после определённого события.",
 			},
 			examples: ["Postmoderne", "postoperativ", "Postskriptum"],
 		}),
@@ -336,8 +359,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "пре-, до-, предшествующий",
 			},
 			coreFunction: {
-				en: "Places something earlier in time or position (prähistorisch, Präfix, präventiv).",
-				ru: "Указывает на предшествование во времени или положении (prähistorisch, Präfix).",
+				en: "Places something earlier in time, order, or position.",
+				ru: "Указывает на предшествование во времени, порядке или положении.",
 			},
 			examples: ["prähistorisch", "Präfix", "präventiv"],
 		}),
@@ -351,8 +374,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "про-, в поддержку / вперёд",
 			},
 			coreFunction: {
-				en: "Marks support or alignment (proeuropäisch) or forward/preliminary status (Proseminar, Projekt).",
-				ru: "Обозначает поддержку (proeuropäisch) или предварительность/движение вперёд (Proseminar).",
+				en: "Marks support or alignment, or forward and preliminary status in international nouns and adjectives.",
+				ru: "Обозначает поддержку и приверженность либо предварительность и движение вперёд.",
 			},
 			examples: ["proeuropäisch", "Proseminar", "Projekt"],
 		}),
@@ -366,8 +389,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "ре-, заново, обратно, восстановление",
 			},
 			coreFunction: {
-				en: "Signals repetition, restoration, or return in loanwords (Rekonstruktion, reaktivieren, Reform).",
-				ru: "Обозначает повтор, возврат или восстановление (Rekonstruktion, reaktivieren).",
+				en: "Signals repetition, restoration, or return in international vocabulary.",
+				ru: "Обозначает повтор, возврат или восстановление в заимствованной лексике.",
 			},
 			examples: ["Rekonstruktion", "reaktivieren", "Reform"],
 		}),
@@ -381,8 +404,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "супер-, сверх-, чрезвычайно",
 			},
 			coreFunction: {
-				en: "Intensifies nouns and adjectives to an exceptional degree (Supermarkt, Superheld, supermodern).",
-				ru: "Усиливает существительные и прилагательные до превосходной степени (Supermarkt, supermodern).",
+				en: "Intensifies nouns and adjectives to an exceptional or above-normal degree.",
+				ru: "Усиливает существительные и прилагательные до исключительной или превосходной степени.",
 			},
 			examples: ["Supermarkt", "Superheld", "supermodern"],
 		}),
@@ -396,8 +419,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "транс-, через, сквозь, за пределы",
 			},
 			coreFunction: {
-				en: "Marks crossing, transfer, or going beyond a boundary (transatlantisch, Transport, transparent).",
-				ru: "Обозначает пересечение границы, перенос или переход (transatlantisch, Transport).",
+				en: "Marks crossing, transfer, or going beyond a boundary.",
+				ru: "Обозначает пересечение границы, перенос или выход за пределы.",
 			},
 			examples: ["transatlantisch", "Transport", "transparent"],
 		}),
@@ -413,8 +436,8 @@ export const germanInseparableMorphemeCatalog: readonly MorphemeCatalogEntry[] =
 				ru: "электронный, цифровой (перед дефисом)",
 			},
 			coreFunction: {
-				en: "Short for elektronisch before a hyphen in modern compounds (E-Mail, E-Book, E-Auto).",
-				ru: "Сокращение от elektronisch перед дефисом в современных сложных словах (E-Mail, E-Book, E-Auto).",
+				en: "Short for elektronisch before a hyphen in modern compounds.",
+				ru: "Сокращение от elektronisch перед дефисом в современных сложных словах.",
 			},
 			examples: ["E-Mail", "E-Book", "E-Auto"],
 		}),

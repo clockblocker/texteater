@@ -127,6 +127,36 @@ type ReferenceTableColumnTone =
 	| "neuter"
 	| "common";
 
+/** Discovery visibility tier for a Guide Accumulator Band (ADR 0061). */
+type GuideAccumulatorVisibility = "skeleton" | "earned";
+
+/**
+ * One live discovery band inside a Grammar Guide (ADR 0061) where structural
+ * morpheme patterns (or facet-backed categories) accumulate the learner's own
+ * encountered words and auto-surfaced exceptions without canned examples.
+ */
+export type GuideAccumulatorBand = {
+	readonly id: string;
+	readonly order: number;
+	readonly source: "morpheme" | "facet";
+	/** Required when `source === "facet"`, forbidden when `source === "morpheme"`. */
+	readonly facetKey?: string;
+	readonly visibility: GuideAccumulatorVisibility;
+	readonly tone?: ReferenceTableColumnTone;
+	readonly label: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	readonly shortLabel: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	/** Optional concise structural/semantic reminder shown quietly inside the band. */
+	readonly note?: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	/**
+	 * Optional expected feature value on matched formations. Learner words whose
+	 * observed feature contradicts this value auto-split into `Exceptions you met`.
+	 */
+	readonly expectedMatch?: {
+		readonly feature: string;
+		readonly value: string | boolean;
+	};
+};
+
 /** Column specification for a ReferenceTable (CI-capped at 5 columns). */
 type ReferenceTableColumn = {
 	readonly label: string;
@@ -361,6 +391,8 @@ export type AuthoredGuide<L extends string = Dumling.Language> = {
 	readonly taxonomy?: GuideTaxonomy;
 	readonly externalLinks?: readonly GuideExternalLink[];
 	readonly encounterFacets?: readonly string[];
+	/** Live discovery bands accumulating structural morpheme patterns or facets (ADR 0061). */
+	readonly accumulatorBands?: readonly GuideAccumulatorBand[];
 	/** Explicitly opt in/out of `explain.usage` LLM context; category/group hubs & 0-beat stubs default false. */
 	readonly explainLinkable?: boolean;
 	readonly supersedes?: readonly string[];

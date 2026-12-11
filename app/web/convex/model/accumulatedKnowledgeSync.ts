@@ -1,6 +1,7 @@
-import { canonicalJson } from "common-utils";
+import { canonicalJson, isRecord } from "common-utils";
 import type * as Dumrel from "dumrel/types";
 import { foldedCanonicalForm } from "../../server/linguisticIdentity";
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { syncBreakdownText } from "./breakdownTexts";
@@ -145,6 +146,15 @@ async function syncStructuralShadowReferences(
 	if (writes.length > 0) await Promise.all(writes);
 }
 
+function hasBreakdownPayload(content: unknown): boolean {
+	return (
+		isRecord(content) &&
+		isRecord(content.breakdown) &&
+		(Array.isArray(content.breakdown.morphemes) ||
+			Array.isArray(content.breakdown.constituents))
+	);
+}
+
 function sameStringArray(
 	left: readonly string[] | undefined,
 	right: readonly string[] | undefined,
@@ -161,6 +171,17 @@ function findAccumulatedByKey(ctx: MutationCtx, ownerReadingKey: string) {
 			q.eq("ownerReadingKey", ownerReadingKey),
 		)
 		.unique();
+}
+
+function shouldScheduleMorphemeSync(
+	existing: Doc<"accumulatedKnowledge"> | null,
+	content: unknown,
+	sameKnowledge: boolean,
+): boolean {
+	if (sameKnowledge) return false;
+	return (
+		hasBreakdownPayload(content) || hasBreakdownPayload(existing?.knowledge)
+	);
 }
 
 /** Sole accumulated-Knowledge replacement seam (with structural Shadow sync). */
@@ -191,7 +212,7 @@ export async function replaceAccumulatedKnowledge(
 	const sameKnowledge =
 		existing !== null &&
 		canonicalJson(existing.knowledge) === canonicalJson(content);
-	await Promise.all([
+	const sideEffects: Promise<unknown>[] = [
 		syncStructuralShadowReferences(ctx, ownerReadingKey, desired),
 		syncGovernmentEdges(ctx, ownerReadingKey, content),
 		syncDefinitionText(
@@ -203,7 +224,17 @@ export async function replaceAccumulatedKnowledge(
 				: undefined,
 		),
 		syncBreakdownText(ctx, ownerReadingKey, content),
-	]);
+	];
+	if (shouldScheduleMorphemeSync(existing, content, sameKnowledge)) {
+		sideEffects.push(
+			ctx.scheduler.runAfter(
+				0,
+				internal.visitorMorphemeFormations.syncForReading,
+				{ ownerReadingKey },
+			),
+		);
+	}
+	await Promise.all(sideEffects);
 	const cov = options.coverage;
 	const coveragePatch = {
 		...(cov?.coveredTranslationLanguages !== undefined

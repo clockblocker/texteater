@@ -13,6 +13,7 @@ import {
 	closedRouteKey,
 	formatFusionFallback,
 	formatShorthandFormula,
+	type GuideMorphemeBandRow,
 	grammaticalComponentKey,
 	normalizeFusionForm,
 	normalizeMorphemeCanonicalForm,
@@ -272,6 +273,48 @@ export function convexAuthoredCatalogPort(ctx: ReadCtx): AuthoredCatalogPort {
 					...(row.whereJson
 						? { where: JSON.parse(row.whereJson) as GuidePredicate }
 						: {}),
+				}),
+			);
+		},
+
+		async guideMorphemeBandsForGuide(guideId) {
+			const rows = await ctx.db
+				.query("authoredCatalogGuideMorphemeBands")
+				.withIndex("by_guide_id", (q) => q.eq("guideId", guideId))
+				.collect();
+			return rows.map(
+				(row): GuideMorphemeBandRow => ({
+					guideId: row.guideId,
+					bandId: row.bandId,
+					language: row.language,
+					morphemeKey: row.morphemeKey,
+					canonicalForm: row.canonicalForm,
+					kind: row.kind,
+					senseIndex: row.senseIndex,
+					certainty: row.certainty,
+					slotVisibility: row.slotVisibility,
+					catalogTier: row.catalogTier,
+					glossEn: row.glossEn,
+					glossRu: row.glossRu,
+					...(row.labelEn !== undefined
+						? { labelEn: row.labelEn }
+						: {}),
+					...(row.labelRu !== undefined
+						? { labelRu: row.labelRu }
+						: {}),
+					...(row.conditionEn !== undefined
+						? { conditionEn: row.conditionEn }
+						: {}),
+					...(row.conditionRu !== undefined
+						? { conditionRu: row.conditionRu }
+						: {}),
+					...(row.filterPos !== undefined
+						? { filterPos: row.filterPos }
+						: {}),
+					...(row.filterSeparability !== undefined
+						? { filterSeparability: row.filterSeparability }
+						: {}),
+					order: row.order,
 				}),
 			);
 		},

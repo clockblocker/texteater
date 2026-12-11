@@ -1,7 +1,28 @@
 import {
 	type MorphemeCatalogEntry,
+	type MorphemeFormalCue,
 	singleSenseMorpheme,
 } from "../morpheme-catalog-types.js";
+
+const CORE_SEP_CUE: readonly MorphemeFormalCue[] = [
+	{
+		guideId: "de/separable-verbs",
+		bandId: "separable",
+		certainty: "always",
+		slotVisibility: "skeleton",
+		formationFilter: { pos: "VERB" },
+	},
+];
+
+const EARNED_SEP_CUE: readonly MorphemeFormalCue[] = [
+	{
+		guideId: "de/separable-verbs",
+		bandId: "separable",
+		certainty: "always",
+		slotVisibility: "earned",
+		formationFilter: { pos: "VERB" },
+	},
+];
 
 export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 	// ── Core simple separable verb particles ──
@@ -16,11 +37,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "от-, с-, вниз, отмена, завершение",
 		},
 		coreFunction: {
-			en: "Departure, detachment, downward movement, or canceling (abfahren, abnehmen, absagen).",
-			ru: "Отправление, отделение, движение вниз или отмена (abfahren, abnehmen, absagen).",
+			en: "Expresses departure, detachment, downward movement, reduction, or canceling an action.",
+			ru: "Выражает отправление, отделение, движение вниз, уменьшение или отмену действия.",
 		},
+		formalCues: CORE_SEP_CUE,
 		examples: ["abfahren", "abholen", "absagen", "abnehmen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -33,11 +54,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "при-, к-, на-, начало, включение",
 		},
 		coreFunction: {
-			en: "Approach or arrival (ankommen), attachment (anziehen), onset (anfangen), or switching on (anmachen).",
-			ru: "Приближение (ankommen), присоединение (anziehen), начало (anfangen), включение (anmachen).",
+			en: "Expresses approach or arrival, attachment, onset of an action, or switching something on.",
+			ru: "Выражает приближение, присоединение, начало действия или включение.",
 		},
+		formalCues: CORE_SEP_CUE,
 		examples: ["ankommen", "anfangen", "ansehen", "anrufen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -50,11 +71,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "вверх, открывание, на-, завершение",
 		},
 		coreFunction: {
-			en: "Upward motion (aufstehen), opening (aufmachen), or stopping/finishing (aufhören, aufessen).",
-			ru: "Движение вверх (aufstehen), открытие (aufmachen), завершение (aufhören, aufräumen).",
+			en: "Expresses upward motion, opening, placing onto a surface, or finishing something completely.",
+			ru: "Выражает движение вверх, открывание, помещение на поверхность или полное завершение.",
 		},
+		formalCues: CORE_SEP_CUE,
 		examples: ["aufstehen", "aufmachen", "aufhören", "aufpassen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -67,11 +88,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "из-, вы-, выключение, до конца",
 		},
 		coreFunction: {
-			en: "Outward motion (ausgehen), switching off (ausmachen), thoroughness (ausschlafen), or selection (auswählen).",
-			ru: "Движение наружу (ausgehen), выключение (ausmachen), выбор (auswählen), полнота (ausruhen).",
+			en: "Expresses outward motion, switching off, carrying out thoroughly, or selecting from a set.",
+			ru: "Выражает движение наружу, выключение, выбор или доведение действия до конца.",
 		},
+		formalCues: CORE_SEP_CUE,
 		examples: ["ausgehen", "aussehen", "auswählen", "ausdrücken"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -84,11 +105,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "при-, добавление, участие, содействие",
 		},
 		coreFunction: {
-			en: "Joining, adding, or contributing (beitragen, beitreten, beibringen).",
-			ru: "Присоединение, вклад, обучение (beitragen, beitreten, beibringen).",
+			en: "Expresses joining, adding alongside, contributing, or imparting knowledge.",
+			ru: "Выражает присоединение, добавление, вклад или содействие.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["beitragen", "beibringen", "beitreten", "beibehalten"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -101,11 +122,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "здесь, там, на месте",
 		},
 		coreFunction: {
-			en: "Marks presence or remaining at a spot (dableiben, dastehen, daliegen).",
-			ru: "Обозначает присутствие или пребывание на месте (dableiben, dastehen).",
+			en: "Marks presence or remaining at a spot.",
+			ru: "Обозначает присутствие или пребывание на месте.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["dableiben", "dastehen", "daliegen", "dasitzen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -118,11 +139,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "представление, изложение, подношение",
 		},
 		coreFunction: {
-			en: "Bound literary particle marking presentation, portrayal, or offering (darstellen, darlegen, darbieten).",
-			ru: "Книжная частица со значением представления, изложения или дарения (darstellen, darlegen).",
+			en: "Bound literary particle marking presentation, portrayal, exposition, or offering.",
+			ru: "Книжная частица со значением представления, изложения или подношения.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["darstellen", "darlegen", "darbieten"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -132,14 +153,14 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 		derivedPos: "VERB",
 		gloss: {
 			en: "in / into / inward / settling in",
-			ru: "в-, внутрь, привыкание, покупка",
+			ru: "в-, внутрь, привыкание, вовлечение",
 		},
 		coreFunction: {
-			en: "Inward movement (einsteigen, eintreten), taking in (einkaufen, einladen), or entering a state (einschlafen).",
-			ru: "Движение внутрь (einsteigen), вовлечение (einladen, einkaufen), вход в состояние (einschlafen).",
+			en: "Expresses inward movement, taking in or gathering, or entering into a new state.",
+			ru: "Выражает движение внутрь, вовлечение, приобретение или переход в новое состояние.",
 		},
+		formalCues: CORE_SEP_CUE,
 		examples: ["einkaufen", "einladen", "einsteigen", "einschlafen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -152,11 +173,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "ввысь, вверх (книжн.)",
 		},
 		coreFunction: {
-			en: "Elevated/literary particle for upward rising or climbing (emporsteigen, emporklettern, emporragen).",
-			ru: "Книжная частица движения вверх, ввысь (emporsteigen, emporragen).",
+			en: "Elevated or literary particle expressing rising, towering, or climbing upward.",
+			ru: "Книжная частица движения вверх, ввысь или возвышения.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["emporsteigen", "emporragen", "emporklettern"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -169,11 +190,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "навстречу, против, наперекор",
 		},
 		coreFunction: {
-			en: "Movement to meet someone/something (entgegenkommen, entgegensehen) or opposition (entgegenwirken).",
-			ru: "Движение навстречу (entgegenkommen) или противодействие (entgegenwirken).",
+			en: "Expresses movement to meet someone or something, anticipation, or counteraction.",
+			ru: "Выражает движение навстречу, ожидание или противодействие.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["entgegenkommen", "entgegennehmen", "entgegenwirken"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -186,11 +207,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "вдоль, по длине",
 		},
 		coreFunction: {
-			en: "Marks motion moving alongside a path, edge, or line (entlanggehen, entlangfahren).",
-			ru: "Обозначает движение вдоль линии, дороги или края (entlanggehen, entlangfahren).",
+			en: "Marks motion moving alongside a path, edge, or line.",
+			ru: "Обозначает движение вдоль линии, дороги или края.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["entlanggehen", "entlangfahren", "entlanglaufen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -202,11 +223,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "мимо, ошибочно, неудачно",
 		},
 		coreFunction: {
-			en: "Marks failure, miscarriage, or error in verbs and nouns (fehlschlagen, fehlgehen, Fehlentscheidung).",
-			ru: "Указывает на неудачу или ошибку в глаголах и существительных (fehlschlagen, Fehlentscheidung).",
+			en: "Marks failure, miscarriage, or error in verbs and derived nouns.",
+			ru: "Указывает на неудачу, промах или ошибку в глаголах и производных существительных.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["fehlschlagen", "fehlgehen", "Fehlentscheidung"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -219,11 +240,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "прочь / продолжение дальше",
 		},
 		coreFunction: {
-			en: "Moving away (fortgehen) or continuing onwards (fortsetzen, fortfahren).",
-			ru: "Удаление (fortgehen) или продолжение (fortsetzen).",
+			en: "Expresses moving away from a place or continuing an action onward.",
+			ru: "Выражает удаление прочь или продолжение действия дальше.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["fortsetzen", "fortfahren", "fortschreiten"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -235,11 +256,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "против, встречный, в ответ",
 		},
 		coreFunction: {
-			en: "Signals counteraction, cross-checking, or opposition (gegensteuern, gegenhalten, gegenzeichnen).",
-			ru: "Выражает противодействие или встречное действие (gegensteuern, gegenhalten).",
+			en: "Signals counteraction, cross-checking, or opposition.",
+			ru: "Выражает противодействие, встречное действие или сверку.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["gegensteuern", "gegenhalten", "gegenzeichnen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -252,11 +273,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "домой, на родину",
 		},
 		coreFunction: {
-			en: "Direction homeward (heimkehren, heimgehen, heimfahren) or haunting/visiting affliction (heimsuchen).",
-			ru: "Движение домой (heimkehren, heimgehen), также в heimsuchen.",
+			en: "Marks direction homeward or, in older literary usage, descending upon as an affliction.",
+			ru: "Обозначает движение домой, а в книжных глаголах — внезапное постижение бедой.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["heimkehren", "heimgehen", "heimfahren", "heimsuchen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -269,11 +290,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "сюда, по направлению к говорящему",
 		},
 		coreFunction: {
-			en: "Deictic direction toward the speaker's viewpoint (herkommen, herbringen, herstellen).",
-			ru: "Направление к говорящему (herkommen, herbringen), также в производных (herstellen).",
+			en: "Deictic direction toward the speaker's viewpoint, and bringing something forth or into being.",
+			ru: "Дейктическое направление к говорящему, а также создание или происхождение.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["herkommen", "herstellen", "herbringen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -286,11 +307,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "туда, от говорящего / вниз",
 		},
 		coreFunction: {
-			en: "Deictic direction away from the speaker (hingehen, hinweisen) or settling down (sich hinsetzen).",
-			ru: "Направление от говорящего (hingehen, hinweisen) или опускание (sich hinsetzen).",
+			en: "Deictic direction away from the speaker's viewpoint, pointing toward a goal, or settling down.",
+			ru: "Дейктическое направление от говорящего, указание на цель или опускание вниз.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["hingehen", "hinweisen", "hinsetzen", "hinfahren"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -303,11 +324,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "внутри, приостановка, владение",
 		},
 		coreFunction: {
-			en: "Formal particle for holding office/possession (innehaben), pausing (innehalten), or dwelling within (innewohnen).",
-			ru: "Книжная частица: занимать должность (innehaben), приостановиться (innehalten), быть присущим (innewohnen).",
+			en: "Formal particle for holding an office or possession, pausing briefly, or dwelling within.",
+			ru: "Книжная частица со значением обладания, краткой остановки или внутренней присущности.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["innehalten", "innehaben", "innewohnen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -320,11 +341,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "резкое начало, отрыв, освобождение",
 		},
 		coreFunction: {
-			en: "Sudden onset (losgehen, losfahren) or releasing and detaching (loslassen, loswerden).",
-			ru: "Резкий старт (losgehen, losfahren) или освобождение (loslassen, loswerden).",
+			en: "Expresses sudden onset of motion or action, or releasing and detaching.",
+			ru: "Выражает резкое начало действия либо освобождение и отрыв.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["losgehen", "losfahren", "loslassen", "loswerden"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -337,11 +358,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "с-, со-, вместе, участие",
 		},
 		coreFunction: {
-			en: "Accompaniment or joint participation (mitkommen, mitnehmen, mitmachen, mitteilen).",
-			ru: "Совместное действие или сопровождение (mitkommen, mitnehmen, mitarbeiten).",
+			en: "Expresses accompaniment, taking along, sharing, or joint participation.",
+			ru: "Выражает сопровождение, совместное участие или передачу сообщения.",
 		},
+		formalCues: CORE_SEP_CUE,
 		examples: ["mitkommen", "mitnehmen", "mitmachen", "mitteilen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -354,11 +375,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "вслед, за-, повторная проверка, размышление",
 		},
 		coreFunction: {
-			en: "Following or repeating (nachmachen), reflecting or checking (nachdenken, nachsehen), or yielding (nachgeben).",
-			ru: "Следование и повторение (nachmachen), проверка и раздумье (nachdenken, nachsehen).",
+			en: "Expresses following, imitating, reflecting or checking up on something, or yielding.",
+			ru: "Выражает следование, подражание, проверку, размышление или уступку.",
 		},
+		formalCues: CORE_SEP_CUE,
 		examples: ["nachdenken", "nachsehen", "nachfragen", "nachgeben"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -371,11 +392,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "вниз, долу, подавление",
 		},
 		coreFunction: {
-			en: "Marks downward motion, settling, or putting down (niederlegen, niederlassen, niederschlagen).",
-			ru: "Обозначает движение вниз, оседание или подавление (niederlegen, sich niederlassen).",
+			en: "Marks downward motion, settling in a place, putting down, or suppressing.",
+			ru: "Обозначает движение вниз, оседание, складывание или подавление.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["niederlegen", "niederlassen", "niederschlagen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -388,11 +409,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "выдача, раскрытие, отказ в пользу (связанная частица)",
 		},
 		coreFunction: {
-			en: "Bound verbal particle (historically from French prise, not Preis 'price') used in preisgeben ('reveal, surrender, abandon').",
-			ru: "Связанная глагольная частица (не от Preis «цена») в глаголе preisgeben («выдать, раскрыть, отдать на произвол»).",
+			en: "Bound verbal particle historically from French prise (not the noun for 'price'), expressing surrender, exposure, or abandonment.",
+			ru: "Связанная глагольная частица (исторически не от слова «цена»), выражающая выдачу, раскрытие или оставление на произвол.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["preisgeben"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -405,11 +426,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "перед-, вперёд, заранее, показ, замысел",
 		},
 		coreFunction: {
-			en: "Advance preparation (vorbereiten), presentation or imagination (vorstellen), precedence (vorziehen), or planning (vorhaben).",
-			ru: "Подготовка заранее (vorbereiten), представление (vorstellen), преимущество (vorziehen).",
+			en: "Expresses advance preparation, presentation or demonstration, precedence, or intention.",
+			ru: "Выражает подготовку заранее, представление, предпочтение или намерение.",
 		},
+		formalCues: CORE_SEP_CUE,
 		examples: ["vorstellen", "vorbereiten", "vorschlagen", "vorhaben"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -422,11 +443,11 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "прочь, у-, в сторону",
 		},
 		coreFunction: {
-			en: "Removal or departure from a place (weggehen, wegnehmen, wegwerfen).",
-			ru: "Удаление, уход, выбрасывание (weggehen, wegnehmen, wegwerfen).",
+			en: "Expresses removal, discarding, omission, or departure from a place.",
+			ru: "Выражает удаление, уход, выбрасывание или пропуск.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: ["weggehen", "wegnehmen", "wegwerfen", "weglassen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -439,15 +460,15 @@ export const germanSeparableParticlesPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "дальше, продолжение, передача далее",
 		},
 		coreFunction: {
-			en: "Continuing an action (weitergehen, weitermachen) or passing something onward (weitergeben).",
-			ru: "Продолжение действия (weitergehen, weiterlesen) или передача дальше (weitergeben).",
+			en: "Expresses continuing an ongoing action or passing something onward to another recipient.",
+			ru: "Выражает продолжение действия или передачу чего-либо дальше.",
 		},
+		formalCues: EARNED_SEP_CUE,
 		examples: [
 			"weitergehen",
 			"weitermachen",
 			"weitergeben",
 			"weiterhelfen",
 		],
-		seeGuideId: "de/separable-verbs",
 	}),
 ];

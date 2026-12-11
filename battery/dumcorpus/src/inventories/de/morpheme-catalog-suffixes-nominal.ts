@@ -13,15 +13,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Fem",
 			gloss: {
-				en: "action, process, or result noun (always die)",
-				ru: "процесс или результат действия (всегда die)",
+				en: "action, process, or result noun",
+				ru: "процесс или результат действия",
 			},
 			coreFunction: {
-				en: "Derives feminine abstract and result nouns from verbs (entscheiden → die Entscheidung).",
-				ru: "Образует существительные женского рода от глаголов (erklären → die Erklärung).",
+				en: "Derives feminine abstract, process, and result nouns from verbs.",
+				ru: "Образует абстрактные существительные процесса и результата от глаголов.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "fem",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Entscheidung", "Erklärung", "Bedeutung", "Wohnung"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -31,15 +38,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedGender: "Fem",
 			allomorphs: ["-keit", "-igkeit"],
 			gloss: {
-				en: "quality or state noun (-heit/-keit/-igkeit; always die)",
-				ru: "качество или состояние (-heit/-keit/-igkeit; всегда die)",
+				en: "quality or state noun (-heit/-keit/-igkeit)",
+				ru: "качество или состояние (-heit/-keit/-igkeit)",
 			},
 			coreFunction: {
-				en: "Derives feminine state or quality nouns from adjectives and nouns (frei → Freiheit, möglich → Möglichkeit, genau → Genauigkeit).",
-				ru: "Образует существительные жен. рода со значением свойства/состояния (Freiheit, Möglichkeit, Genauigkeit).",
+				en: "Derives feminine state or quality nouns from adjectives and nouns; selects -keit or -igkeit by stem shape.",
+				ru: "Образует существительные свойства и состояния от прилагательных и существительных; варианты -keit и -igkeit зависят от основы.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "fem",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Freiheit", "Möglichkeit", "Wahrheit", "Genauigkeit"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -48,20 +62,27 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Fem",
 			gloss: {
-				en: "collective group, state, or domain (always die)",
-				ru: "сообщество, состояние или сфера (всегда die)",
+				en: "collective group, state, or domain",
+				ru: "сообщество, состояние или сфера",
 			},
 			coreFunction: {
-				en: "Forms feminine collectives, statuses, and domains from nouns or verbs (Freund → Freundschaft, wissen → Wissenschaft).",
-				ru: "Образует собирательные и абстрактные существительные жен. рода (Freundschaft, Wirtschaft).",
+				en: "Forms feminine collectives, statuses, relationships, and domains from nouns, adjectives, or verbs.",
+				ru: "Образует собирательные существительные, статусы, отношения и сферы деятельности.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "fem",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: [
 				"Freundschaft",
 				"Wissenschaft",
 				"Gesellschaft",
 				"Eigenschaft",
 			],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -70,15 +91,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Neut",
 			gloss: {
-				en: "realm, condition, or collective (usually das)",
-				ru: "область, состояние, совокупность (обычно das)",
+				en: "realm, condition, or collective",
+				ru: "область, состояние или совокупность",
 			},
 			coreFunction: {
-				en: "Derives mostly neuter abstract or collective nouns (das Eigentum, das Wachstum; exceptions: der Irrtum, der Reichtum).",
-				ru: "Обычно ср. род (das Eigentum, das Wachstum), исключения м. рода: der Irrtum, der Reichtum.",
+				en: "Derives abstract, institutional, or collective nouns from nouns, adjectives, and verbs; mostly neuter with a few masculine exceptions.",
+				ru: "Образует абстрактные и собирательные существительные; обычно среднего рода с редкими исключениями мужского рода.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "neut",
+					certainty: "usually",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Eigentum", "Wachstum", "Irrtum", "Reichtum"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -87,15 +115,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Neut",
 			gloss: {
-				en: "result, event, or state noun (mostly das, some die)",
-				ru: "результат, событие или состояние (обычно das, часть die)",
+				en: "result, event, or state noun",
+				ru: "результат, событие или состояние",
 			},
 			coreFunction: {
-				en: "Forms result or state nouns from verbs and adjectives (das Ergebnis, das Verständnis; feminine: die Kenntnis, die Erlaubnis).",
-				ru: "Образует существительные результата/состояния (das Ergebnis, die Kenntnis).",
+				en: "Forms result, event, or state nouns from verbs and adjectives; mostly neuter, with a well-known feminine subset.",
+				ru: "Образует существительные результата, события или состояния; чаще среднего рода, но часть слов — женского.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "neut",
+					certainty: "usually",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Ergebnis", "Verständnis", "Erlebnis", "Kenntnis"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -104,13 +139,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Neut",
 			gloss: {
-				en: "abstract state or fate noun (mostly das)",
-				ru: "судьба, состояние, явление (чаще das)",
+				en: "abstract state or fate noun",
+				ru: "судьба, состояние или явление",
 			},
 			coreFunction: {
-				en: "Forms mostly neuter literary/abstract nouns of state or destiny (das Schicksal, das Scheusal; feminine: die Trübsal).",
-				ru: "Образует абстрактные существительные (чаще ср. рода: das Schicksal, das Scheusal; жен.: die Trübsal).",
+				en: "Forms literary or abstract nouns of state, fate, or effect; usually neuter with rare feminine exceptions.",
+				ru: "Образует книжные абстрактные существительные состояния или судьбы; чаще среднего рода.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "neut",
+					certainty: "usually",
+					slotVisibility: "earned",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Schicksal", "Scheusal", "Trübsal", "Rinnsal"],
 		}),
 		singleSenseMorpheme({
@@ -120,15 +164,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Masc",
 			gloss: {
-				en: "person, young thing, or bearer of a trait (always der)",
-				ru: "лицо, носитель признака или сезон (всегда der)",
+				en: "person, young thing, or bearer of a trait",
+				ru: "лицо, носитель признака или явление",
 			},
 			coreFunction: {
-				en: "Derives masculine nouns naming a person characterized by a trait or action (Lehrling, Liebling, Flüchtling) or seasonal terms (Frühling).",
-				ru: "Образует существительные муж. рода со значением лица или носителя признака (Lehrling, Liebling, Frühling).",
+				en: "Derives masculine nouns naming a person or thing characterized by a trait, action, or season.",
+				ru: "Образует существительные мужского рода со значением лица, носителя признака или сезонного явления.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "masc",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Frühling", "Lehrling", "Liebling", "Flüchtling"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -137,15 +188,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Masc",
 			gloss: {
-				en: "person engaged in a field or activity (der)",
-				ru: "деятель, специалист в области (муж. род, der)",
+				en: "person engaged in a field or activity",
+				ru: "деятель, специалист в области",
 			},
 			coreFunction: {
-				en: "Derives masculine person nouns from domains, sports, or sciences (Sport → Sportler, Kunst → Künstler, Wissenschaft → Wissenschaftler).",
-				ru: "Образует существительные муж. рода со значением деятеля (Sportler, Künstler, Wissenschaftler).",
+				en: "Derives masculine person nouns from domains, fields, sports, or affiliations.",
+				ru: "Образует существительные мужского рода со значением деятеля или принадлежности к сфере.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "masc",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Sportler", "Künstler", "Wissenschaftler", "Tischler"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -154,15 +212,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Masc",
 			gloss: {
-				en: "occupation or role noun (der)",
-				ru: "профессия или роль (муж. род, der)",
+				en: "occupation or role noun",
+				ru: "профессия или роль",
 			},
 			coreFunction: {
-				en: "Variant agent suffix deriving masculine person/occupation nouns from nouns (Garten → Gärtner, Rede → Redner, Rente → Rentner).",
-				ru: "Вариант агентивного суффикса муж. рода (Gärtner, Redner, Rentner).",
+				en: "Variant agent suffix deriving masculine person and occupation nouns from nominal stems.",
+				ru: "Вариант агентивного суффикса, образующий существительные мужского рода со значением профессии или роли.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "masc",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Gärtner", "Redner", "Rentner", "Schuldner"],
-			seeGuideId: "de/gender",
 		}),
 		{
 			language: "de",
@@ -171,12 +236,12 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			catalogTier: "core",
 			showFormations: true,
 			gloss: {
-				en: "agent/tool noun (der) · iterative verb suffix",
-				ru: "деятель/прибор (der) · глагольный суффикс",
+				en: "agent/tool noun · iterative verb suffix",
+				ru: "деятель/прибор · глагольный суффикс",
 			},
 			coreFunction: {
-				en: "Derives masculine agent, instrument, or inhabitant nouns (Lehrer, Drucker, Berliner) and also forms iterative/comparative verbs ending in -ern (steigern, ändern).",
-				ru: "Образует существительные муж. рода (Lehrer, Drucker, Berliner), а в глаголах на -ern — значение усиления/повтора (steigern, ändern).",
+				en: "Derives masculine agent, instrument, or inhabitant nouns, and also forms weak iterative or comparative verbs ending in -ern.",
+				ru: "Образует существительные мужского рода (деятель, прибор, житель), а в глаголах на -ern выражает изменение или повтор.",
 			},
 			senses: [
 				{
@@ -187,13 +252,21 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 					derivedPos: "NOUN",
 					derivedGender: "Masc",
 					gloss: {
-						en: "agent, tool, or inhabitant noun (der)",
-						ru: "деятель, прибор или житель (муж. род, der)",
+						en: "agent, tool, or inhabitant noun",
+						ru: "деятель, прибор или житель",
 					},
 					coreFunction: {
-						en: "Derives masculine nouns for a person who performs an action (lehren → Lehrer), a device (drucken → Drucker), or a resident (Berliner).",
-						ru: "Образует существительные муж. рода: профессия/деятель (Lehrer), прибор (Drucker), житель (Berliner).",
+						en: "Derives masculine nouns for a person performing an action, a device or tool, or an inhabitant of a place.",
+						ru: "Образует существительные мужского рода: профессия или деятель, прибор или житель места.",
 					},
+					formalCues: [
+						{
+							guideId: "de/gender",
+							bandId: "masc",
+							certainty: "always",
+							formationFilter: { pos: "NOUN" },
+						},
+					],
 					examples: ["Lehrer", "Fahrer", "Drucker", "Besucher"],
 				},
 				{
@@ -207,14 +280,13 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 						ru: "глагольный суффикс изменения/повтора (-ern)",
 					},
 					coreFunction: {
-						en: "Forms weak verbs from adjectives or nouns (ander → ändern, steigen → steigern, Folge → folgern); always takes the shortened -n infinitive ending.",
-						ru: "Образует слабые глаголы от прилагательных и существительных (ändern, steigern, folgern) с окончанием -n.",
+						en: "Forms weak verbs of change, causation, or repetition from adjectives or nouns; always takes the shortened -n infinitive ending.",
+						ru: "Образует слабые глаголы изменения, побуждения или повтора от прилагательных и существительных; всегда берёт окончание инфинитива -n.",
 					},
 					examples: ["steigern", "ändern", "folgern", "verbessern"],
 				},
 			],
 			examples: ["Lehrer", "Drucker", "steigern", "ändern"],
-			seeGuideId: "de/gender",
 		},
 		singleSenseMorpheme({
 			language: "de",
@@ -223,15 +295,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Fem",
 			gloss: {
-				en: "female person / occupation marker (always die)",
-				ru: "женский род профессии/лица (всегда die)",
+				en: "female person / occupation marker",
+				ru: "женский род профессии/лица",
 			},
 			coreFunction: {
-				en: "Derives feminine counterparts of person and occupation nouns (Lehrer → Lehrerin, Arzt → Ärztin; plural -innen).",
-				ru: "Образует женские формы существительных-лиц (Lehrerin, Ärztin; мн. ч. -innen).",
+				en: "Derives feminine counterparts of person and occupation nouns; forms the plural in -innen.",
+				ru: "Образует женские соответствия существительных-лиц и профессий; во множественном числе даёт -innen.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "fem",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Lehrerin", "Ärztin", "Freundin", "Studentin"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -240,15 +319,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Neut",
 			gloss: {
-				en: "diminutive / affectionate (always das; often umlauts)",
-				ru: "уменьшительно-ласкательный (всегда das)",
+				en: "diminutive / affectionate (often umlauts stem)",
+				ru: "уменьшительно-ласкательный (часто с умлаутом)",
 			},
 			coreFunction: {
-				en: "Forms neuter diminutives, usually with stem umlaut (Haus → Häuschen, Brot → Brötchen).",
-				ru: "Образует уменьшительные существительные ср. рода, часто с умлаутом (Häuschen, Brötchen).",
+				en: "Forms neuter diminutives from nouns, usually triggering stem umlaut; overrides the base noun's original gender.",
+				ru: "Образует уменьшительные существительные среднего рода, часто с умлаутом основы; перекрывает исходный род корня.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "neut",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Brötchen", "Mädchen", "Häuschen", "Stückchen"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -257,15 +343,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Neut",
 			gloss: {
-				en: "diminutive (literary/southern; always das)",
-				ru: "уменьшительный (книжн./южн.; всегда das)",
+				en: "diminutive (literary / southern)",
+				ru: "уменьшительный (книжн. / южн.)",
 			},
 			coreFunction: {
-				en: "Forms neuter diminutives, especially after -ch/-g or in southern/literary German (Buch → Büchlein).",
-				ru: "Образует уменьшительные существительные ср. рода, особенно после -ch/-g (Büchlein, Fräulein).",
+				en: "Forms neuter diminutives, especially after -ch/-g stems or in literary and southern German; usually umlauts the stem.",
+				ru: "Образует уменьшительные существительные среднего рода, особенно после основ на -ch/-g и в книжной или южнонемецкой речи.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "neut",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Büchlein", "Tischlein", "Vöglein"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -274,15 +367,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Fem",
 			gloss: {
-				en: "trade, shop, or tedious repeated activity (always die)",
-				ru: "мастерская, ремесло или надоедливое действие (всегда die)",
+				en: "trade, shop, or tedious repeated activity",
+				ru: "мастерская, ремесло или надоедливое действие",
 			},
 			coreFunction: {
-				en: "Derives feminine nouns for workshops/businesses (Bäckerei, Metzgerei) or pejorative repeated actions (Schreiberei, Lauferei).",
-				ru: "Образует существительные жен. рода: мастерские/лавки (Bäckerei) или утомительное повторение (Schreiberei).",
+				en: "Derives stressed feminine nouns for workshops, trades, and businesses, or pejorative repeated actions.",
+				ru: "Образует ударные существительные женского рода для мастерских и ремёсел либо утомительного повторения действия.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "fem",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Bäckerei", "Malerei", "Schreiberei", "Lauferei"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -291,15 +391,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Fem",
 			gloss: {
-				en: "place of trade, institution, or activity (always die)",
-				ru: "учреждение, занятие или заведение (всегда die)",
+				en: "place of trade, institution, or activity",
+				ru: "учреждение, занятие или заведение",
 			},
 			coreFunction: {
-				en: "Derives stressed feminine nouns for institutions, crafts, or activities (Bücherei, Polizei, Datei).",
-				ru: "Образует ударные существительные жен. рода (Bücherei, Polizei, Datei).",
+				en: "Derives stressed feminine nouns for institutions, crafts, premises, or activities.",
+				ru: "Образует ударные существительные женского рода со значением учреждения, ремесла или занятия.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "fem",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Bücherei", "Polizei", "Datei", "Partei"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -308,15 +415,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Fem",
 			gloss: {
-				en: "field of study, system, or abstract noun (always die)",
-				ru: "наука, система или абстрактное понятие (всегда die)",
+				en: "field of study, system, or abstract noun",
+				ru: "наука, система или абстрактное понятие",
 			},
 			coreFunction: {
-				en: "Forms feminine international nouns naming sciences, ideologies, or phenomena (Biologie, Demokratie, Energie).",
-				ru: "Образует интернациональные существительные жен. рода (Biologie, Demokratie, Energie).",
+				en: "Forms stressed feminine international nouns naming sciences, systems, ideologies, or phenomena.",
+				ru: "Образует ударные интернациональные существительные женского рода для наук, систем и явлений.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "fem",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Biologie", "Demokratie", "Energie", "Melodie"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -325,15 +439,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Fem",
 			gloss: {
-				en: "process, action, or concept noun (-tion/-sion; always die)",
-				ru: "действие, процесс или понятие (-ция/-сия; всегда die)",
+				en: "process, action, or concept noun (-tion/-sion)",
+				ru: "действие, процесс или понятие (-ция/-сия)",
 			},
 			coreFunction: {
-				en: "Derives stressed feminine international nouns corresponding to English -ion (Information, Diskussion, Situation).",
-				ru: "Образует существительные жен. рода, соответствующие русскому -ция/-сия (Information, Diskussion).",
+				en: "Derives stressed feminine international nouns of process, action, or concept corresponding to English -ion.",
+				ru: "Образует ударные интернациональные существительные женского рода, соответствующие русскому -ция/-сия.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "fem",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Information", "Diskussion", "Station", "Situation"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -342,15 +463,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Fem",
 			gloss: {
-				en: "abstract quality or institution (-ity; always die)",
-				ru: "качество или институт (-ость/-итет; всегда die)",
+				en: "abstract quality or institution (-ity)",
+				ru: "качество или институт (-ость/-итет)",
 			},
 			coreFunction: {
-				en: "Forms feminine abstract nouns from Latinate adjectives, mirroring English -ity (Qualität, Realität, Universität).",
-				ru: "Образует существительные жен. рода, соответствующие -ity (Qualität, Realität, Universität).",
+				en: "Forms stressed feminine abstract nouns from Latinate adjectives, mirroring English -ity.",
+				ru: "Образует ударные абстрактные существительные женского рода от интернациональных прилагательных.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "fem",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Universität", "Qualität", "Realität", "Aktivität"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -359,15 +487,22 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Masc",
 			gloss: {
-				en: "doctrine, movement, or system (-ism; always der)",
-				ru: "учение, течение или система (-изм; всегда der)",
+				en: "doctrine, movement, or system (-ism)",
+				ru: "учение, течение или система (-изм)",
 			},
 			coreFunction: {
-				en: "Derives masculine abstract nouns for ideologies, trends, and systems (Tourismus, Realismus, Optimismus).",
-				ru: "Образует существительные муж. рода на -изм (Tourismus, Realismus, Optimismus).",
+				en: "Derives masculine abstract nouns for ideologies, trends, doctrines, and systems.",
+				ru: "Образует существительные мужского рода со значением учения, течения или системы.",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "masc",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Tourismus", "Realismus", "Optimismus", "Kapitalismus"],
-			seeGuideId: "de/gender",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -376,14 +511,27 @@ export const germanNominalSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[]
 			derivedPos: "NOUN",
 			derivedGender: "Masc",
 			gloss: {
-				en: "practitioner or adherent (-ist; always der, n-declension)",
-				ru: "специалист или сторонник (-ист; всегда der)",
+				en: "practitioner or adherent (-ist)",
+				ru: "специалист или сторонник (-ист)",
 			},
 			coreFunction: {
-				en: "Derives masculine weak (n-declension) person nouns corresponding to -ismus or professions (Journalist, Tourist, Pianist).",
-				ru: "Образует существительные муж. рода слабого склонения для профессий и убеждений (Journalist, Tourist).",
+				en: "Derives masculine person nouns for professions, practitioners, and adherents; follows weak n-declension in singular oblique cases.",
+				ru: "Образует существительные мужского рода для профессий и сторонников течений; склоняется по слабому типу (n-Deklination).",
 			},
+			formalCues: [
+				{
+					guideId: "de/gender",
+					bandId: "masc",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+				{
+					guideId: "de/n-deklination",
+					bandId: "weak-masc",
+					certainty: "always",
+					formationFilter: { pos: "NOUN" },
+				},
+			],
 			examples: ["Journalist", "Tourist", "Spezialist", "Pianist"],
-			seeGuideId: "de/n-deklination",
 		}),
 	];

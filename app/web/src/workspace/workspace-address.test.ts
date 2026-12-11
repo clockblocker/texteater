@@ -107,6 +107,28 @@ describe("the Address", () => {
 			guideId: "de/case-acc",
 		});
 
+		const rootGuideWithBand = opened("/guide/de/gender/neut");
+		expect(
+			rootGuideWithBand.covers[0]?.presentation.subject.target,
+		).toEqual({
+			kind: "Guide",
+			guideId: "de/gender",
+			bandId: "neut",
+		});
+		expect(addressOf(rootGuideWithBand)).toBe(
+			"/library/guide/de%2Fgender/neut",
+		);
+		const encodedGuideWithBand = opened(
+			"/scroll/s1/guide/de%2Fgender/neut",
+		);
+		expect(
+			encodedGuideWithBand.covers[0]?.presentation.subject.target,
+		).toEqual({
+			kind: "Guide",
+			guideId: "de/gender",
+			bandId: "neut",
+		});
+
 		const stacked = opened(
 			"/scroll/s1/guide/de/case-acc/guide/de/cat-case",
 		);

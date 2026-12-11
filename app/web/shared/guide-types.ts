@@ -104,6 +104,26 @@ type ReferenceTableColumnTone =
 	| "neuter"
 	| "common";
 
+type GuideBandTone = ReferenceTableColumnTone;
+
+type GuideAccumulatorVisibility = "skeleton" | "earned";
+
+export type GuideAccumulatorBand = {
+	readonly id: string;
+	readonly order: number;
+	readonly source: "morpheme" | "facet";
+	readonly facetKey?: string;
+	readonly visibility: GuideAccumulatorVisibility;
+	readonly tone?: GuideBandTone;
+	readonly label: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	readonly shortLabel: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	readonly note?: Readonly<Record<Dumrel.TranslationLanguage, string>>;
+	readonly expectedMatch?: {
+		readonly feature: string;
+		readonly value: string | boolean;
+	};
+};
+
 type ReferenceTableColumn = {
 	readonly label: string;
 	readonly shortHeader?: string;
@@ -253,6 +273,7 @@ export type CompiledAuthoredGuide = {
 	readonly taxonomy?: GuideTaxonomy;
 	readonly externalLinks?: readonly GuideExternalLink[];
 	readonly encounterFacets?: readonly string[];
+	readonly accumulatorBands?: readonly GuideAccumulatorBand[];
 	readonly explainLinkable?: boolean;
 	readonly supersedes?: readonly string[];
 	readonly relatedGuides?: readonly string[];

@@ -28,6 +28,7 @@ type SyncAuthoredCatalogResult = {
 		readonly alternatives: number;
 		readonly guides: number;
 		readonly guideTriggers: number;
+		readonly guideMorphemeBands: number;
 	};
 };
 
@@ -52,6 +53,7 @@ export const syncAuthoredCatalog = internalAction({
 			alternatives: v.number(),
 			guides: v.number(),
 			guideTriggers: v.number(),
+			guideMorphemeBands: v.number(),
 		}),
 	}),
 	handler: async (ctx, { force }): Promise<SyncAuthoredCatalogResult> => {
@@ -65,6 +67,7 @@ export const syncAuthoredCatalog = internalAction({
 			alternatives: snapshot.alternatives.length,
 			guides: snapshot.guides.length,
 			guideTriggers: snapshot.guideTriggers.length,
+			guideMorphemeBands: snapshot.guideMorphemeBands.length,
 		};
 		const existing: { contentHash: string; syncedAt: number } | null =
 			await ctx.runQuery(
@@ -242,6 +245,17 @@ export const syncAuthoredCatalog = internalAction({
 							? { whereJson: JSON.stringify(trigger.where) }
 							: {}),
 					})),
+				},
+			);
+		}
+		for (const batch of chunks(
+			snapshot.guideMorphemeBands,
+			INSERT_BATCH_SIZE,
+		)) {
+			await ctx.runMutation(
+				internal.authoredCatalogMutations.insertGuideMorphemeBandsBatch,
+				{
+					rows: batch.map((row) => ({ ...row })),
 				},
 			);
 		}

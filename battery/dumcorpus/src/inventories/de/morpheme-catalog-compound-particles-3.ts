@@ -9,10 +9,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		form: "hintereinander-",
 		en: "one after another / in sequence",
 		ru: "друг за другом, подряд",
-		detailEn:
-			"Marks linear succession one behind the next (hintereinandergehen, hintereinanderreihen).",
+		detailEn: "Marks linear succession one behind the next.",
 		detailRu:
-			"Движение или расположение гуськом, подряд (hintereinandergehen).",
+			"Обозначает движение или расположение гуськом, подряд друг за другом.",
 		parts: [p("hinter-")],
 		examples: ["hintereinandergehen", "hintereinanderreihen"],
 	},
@@ -21,9 +20,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "behind / after / chasing / catching up",
 		ru: "вслед, вдогонку, позади",
 		detailEn:
-			"Following behind, lagging, or chasing after (hinterherlaufen, hinterherhinken, hinterherkommen).",
-		detailRu:
-			"Бег вдогонку, отставание или следование (hinterherlaufen, hinterherhinken).",
+			"Marks following behind, lagging, chasing after, or keeping up.",
+		detailRu: "Обозначает бег вдогонку, отставание или следование позади.",
 		parts: [p("hinter-"), p("her-")],
 		examples: ["hinterherlaufen", "hinterherhinken", "hinterherkommen"],
 	},
@@ -32,9 +30,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "over / across (away from the speaker)",
 		ru: "через, на ту сторону (от говорящего)",
 		detailEn:
-			"Crossing over away from the speaker (hinübergehen, hinüberschauen, hinüberretten).",
+			"Marks crossing or looking over to the other side away from the speaker.",
 		detailRu:
-			"Переход на другую сторону от говорящего (hinübergehen, hinüberschauen).",
+			"Обозначает переход или взгляд на другую сторону от говорящего.",
 		parts: [p("hin-"), p("über-")],
 		examples: ["hinübergehen", "hinüberschauen"],
 	},
@@ -42,10 +40,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		form: "hinunter-",
 		en: "down (away from the speaker)",
 		ru: "вниз (от говорящего)",
-		detailEn:
-			"Downward motion away from the speaker (hinuntergehen, hinunterschlucken, hinunterfallen).",
-		detailRu:
-			"Движение вниз от говорящего (hinuntergehen, hinunterschlucken).",
+		detailEn: "Marks downward motion directed away from the speaker.",
+		detailRu: "Обозначает движение вниз в направлении от говорящего.",
 		parts: [p("hin-"), p("unter-")],
 		examples: ["hinuntergehen", "hinunterschlucken", "hinunterfallen"],
 	},
@@ -54,9 +50,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "away over / brushing past / overcoming",
 		ru: "поверх, мимо, преодоление",
 		detailEn:
-			"Marks overlooking, getting over, or passing beyond (hinwegsehen, hinwegkommen, hinwegtäuschen).",
+			"Marks overlooking, getting over a setback, or passing right beyond.",
 		detailRu:
-			"Закрывать глаза, преодолевать или переступать (hinwegsehen, hinwegkommen).",
+			"Обозначает закрывание глаз на что-либо, преодоление или переступание через преграду.",
 		parts: [p("hin-"), p("weg-")],
 		examples: ["hinwegsehen", "hinwegkommen", "hinwegtäuschen"],
 	},
@@ -65,9 +61,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "into one another / interlocking",
 		ru: "друг в друга, переплетаясь",
 		detailEn:
-			"Marks interlocking, merging, or nesting (ineinandergreifen, ineinanderfließen).",
-		detailRu:
-			"Взаимное сцепление, слияние (ineinandergreifen, ineinanderfließen).",
+			"Marks interlocking, merging, blending, or nesting into one another.",
+		detailRu: "Обозначает взаимное сцепление, слияние или переплетение.",
 		parts: [p("ein-")],
 		examples: ["ineinandergreifen", "ineinanderfließen"],
 	},
@@ -75,20 +70,17 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		form: "nebeneinander-",
 		en: "side by side / alongside each other",
 		ru: "рядом друг с другом, бок о бок",
-		detailEn:
-			"Marks placing or existing side by side (nebeneinanderstellen, nebeneinanderliegen).",
-		detailRu:
-			"Расположение бок о бок, рядом (nebeneinanderstellen, nebeneinanderliegen).",
+		detailEn: "Marks placing, existing, or comparing side by side.",
+		detailRu: "Обозначает расположение или существование бок о бок, рядом.",
 		examples: ["nebeneinanderstellen", "nebeneinanderliegen"],
 	},
 	{
 		form: "nebenher-",
 		en: "alongside / on the side",
 		ru: "рядом, попутно, заодно",
-		detailEn:
-			"Marks walking alongside or running on the side (nebenhergehen, nebenherlaufen).",
+		detailEn: "Marks walking alongside or running in parallel on the side.",
 		detailRu:
-			"Движение рядом или параллельное течение (nebenhergehen, nebenherlaufen).",
+			"Обозначает движение рядом или параллельное течение наряду с основным делом.",
 		parts: [p("her-")],
 		examples: ["nebenhergehen", "nebenherlaufen"],
 	},
@@ -97,8 +89,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "close up / getting at (spoken for heran-)",
 		ru: "вплотную, в ход (разг. от heran-)",
 		detailEn:
-			"Spoken shorthand for heran- (rankommen, rangehen, ranmachen).",
-		detailRu: "Разговорная форма от heran- (rankommen, rangehen).",
+			"Spoken shorthand for heran- expressing getting close or tackling a task.",
+		detailRu:
+			"Разговорная форма от heran-: приближение вплотную или взятие за дело.",
 		parts: [p("an-")],
 		examples: ["rankommen", "rangehen", "ranmachen"],
 	},
@@ -106,10 +99,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		form: "rauf-",
 		en: "up (spoken shorthand for herauf-/hinauf-)",
 		ru: "вверх (разг. от herauf-/hinauf-)",
-		detailEn:
-			"Spoken shorthand for herauf- and hinauf- (raufgehen, raufklettern).",
-		detailRu:
-			"Разговорная форма от herauf-/hinauf- (raufgehen, raufklettern).",
+		detailEn: "Spoken shorthand replacing both herauf- and hinauf-.",
+		detailRu: "Разговорная форма, объединяющая herauf- и hinauf-.",
 		parts: [p("auf-")],
 		examples: ["raufgehen", "raufklettern"],
 	},
@@ -118,9 +109,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "over / across (spoken for herüber-/hinüber-)",
 		ru: "на другую сторону (разг. от herüber-/hinüber-)",
 		detailEn:
-			"Spoken shorthand for herüber-/hinüber- (rüberkommen, rüberbringen 'get across').",
+			"Spoken shorthand replacing herüber- and hinüber- for crossing over or getting a point across.",
 		detailRu:
-			"Разговорная форма от herüber-/hinüber- (rüberkommen, rüberbringen).",
+			"Разговорная форма от herüber-/hinüber- для перехода на другую сторону или донесения смысла.",
 		parts: [p("über-")],
 		examples: ["rüberkommen", "rüberbringen"],
 	},
@@ -129,9 +120,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "backward / in reverse",
 		ru: "назад, задом наперёд",
 		detailEn:
-			"Directional particle for moving in reverse (rückwärtsfahren, rückwärtsgehen, rückwärtseinparken).",
-		detailRu:
-			"Движение назад, задним ходом (rückwärtsfahren, rückwärtsgehen).",
+			"Directional particle expressing moving, driving, or walking in reverse.",
+		detailRu: "Направительная частица движения назад, задним ходом.",
 		parts: [s("-wärts")],
 		examples: ["rückwärtsfahren", "rückwärtsgehen"],
 	},
@@ -140,9 +130,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "in accord / matching / agreeing",
 		ru: "в согласии, в соответствии",
 		detailEn:
-			"Marks agreement or correspondence (übereinstimmen 'agree/match', übereinkommen 'reach agreement').",
+			"Marks agreement, matching, or reaching an accord between parties.",
 		detailRu:
-			"Совпадение или договорённость (übereinstimmen, übereinkommen).",
+			"Обозначает совпадение, согласие или достижение договорённости.",
 		parts: [p("über-"), p("ein-")],
 		examples: ["übereinstimmen", "übereinkommen"],
 	},
@@ -150,9 +140,10 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		form: "überhand-",
 		en: "out of hand / excessive",
 		ru: "через край, чрезмерно",
-		detailEn: "Used in überhandnehmen ('get out of hand, proliferate').",
+		detailEn:
+			"Bound particle expressing getting out of hand or proliferating excessively.",
 		detailRu:
-			"Встречается в überhandnehmen («брать верх, принимать угрожающие масштабы»).",
+			"Связанная частица со значением чрезмерного разрастания и выхода из-под контроля.",
 		parts: [p("über-")],
 		examples: ["überhandnehmen"],
 	},
@@ -160,10 +151,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		form: "übereinander-",
 		en: "one on top of another / layered",
 		ru: "друг на друга, слоями",
-		detailEn:
-			"Marks stacking or layering vertically (übereinanderlegen, übereinanderliegen).",
-		detailRu:
-			"Наложение друг на друга (übereinanderlegen, übereinanderliegen).",
+		detailEn: "Marks stacking or layering vertically one atop another.",
+		detailRu: "Обозначает наложение или укладку слоями друг на друга.",
 		parts: [p("über-")],
 		examples: ["übereinanderlegen", "übereinanderliegen"],
 	},
@@ -172,9 +161,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "about / wandering around",
 		ru: "вокруг, туда-сюда, вразброс",
 		detailEn:
-			"Slightly more literary counterpart of herum- (umherirren, umherziehen, umherblicken).",
+			"Slightly more literary counterpart of herum- for wandering or glancing around.",
 		detailRu:
-			"Более книжный вариант herum- (umherirren, umherziehen, umherblicken).",
+			"Более книжный вариант herum- для блуждания или оглядывания вокруг.",
 		parts: [p("um-"), p("her-")],
 		examples: ["umherirren", "umherziehen", "umherblicken"],
 	},
@@ -183,9 +172,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "around / avoiding (fixed idiom)",
 		ru: "миновать (устойчивый оборот)",
 		detailEn:
-			"Used in the fixed negative expression nicht umhinkönnen ('cannot help but').",
+			"Bound particle occurring in negated idioms expressing that one cannot help doing something.",
 		detailRu:
-			"Употребляется в обороте nicht umhinkönnen («не мочь не сделать»).",
+			"Связанная частица в отрицательных оборотах со значением невозможности избежать действия.",
 		parts: [p("um-"), p("hin-")],
 		examples: ["umhinkönnen"],
 	},
@@ -194,17 +183,19 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "from one another / apart",
 		ru: "друг от друга",
 		detailEn:
-			"Marks separating or pulling apart two items (voneinanderreißen, voneinandergehen).",
+			"Marks separating, parting, or pulling two items apart from one another.",
 		detailRu:
-			"Разъединение или удаление друг от друга (voneinanderreißen).",
+			"Обозначает разъединение, расставание или удаление друг от друга.",
 		examples: ["voneinanderreißen", "voneinandergehen"],
 	},
 	{
 		form: "vorlieb-",
 		en: "making do / settling for",
 		ru: "довольствоваться тем, что есть",
-		detailEn: "Used in vorliebnehmen ('make do with, settle for').",
-		detailRu: "Встречается в vorliebnehmen («довольствоваться чем-либо»).",
+		detailEn:
+			"Bound particle expressing making do with or settling for what is available.",
+		detailRu:
+			"Связанная частица со значением довольствования тем, что имеется.",
 		parts: [p("vor-")],
 		examples: ["vorliebnehmen"],
 	},
@@ -212,9 +203,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		form: "vornüber-",
 		en: "forward / headlong",
 		ru: "вперёд, ничком",
-		detailEn:
-			"Marks pitching or leaning over forward (vornüberfallen, vornüberbeugen).",
-		detailRu: "Наклон или падение вперёд (vornüberfallen, vornüberbeugen).",
+		detailEn: "Marks pitching, leaning, or toppling forward.",
+		detailRu: "Обозначает наклон, выпад или падение вперёд.",
 		parts: [p("vor-"), p("über-")],
 		examples: ["vornüberfallen", "vornüberbeugen"],
 	},
@@ -223,8 +213,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "past / by / passing over (literary)",
 		ru: "мимо, проходя (книжн.)",
 		detailEn:
-			"Literary counterpart of vorbei- (vorübergehen, vorüberziehen, vorüberfahren).",
-		detailRu: "Книжный синоним vorbei- (vorübergehen, vorüberziehen).",
+			"Literary counterpart of vorbei- expressing passing by or moving past.",
+		detailRu: "Книжный синоним vorbei-, обозначающий прохождение мимо.",
 		parts: [p("vor-"), p("über-")],
 		examples: ["vorübergehen", "vorüberziehen", "vorüberfahren"],
 	},
@@ -233,9 +223,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "forward / onward",
 		ru: "вперёд, поступательно",
 		detailEn:
-			"Directional particle for moving or pushing ahead (vorwärtsgehen, vorwärtskommen, vorwärtsbringen).",
+			"Directional particle expressing moving forward, advancing, or pushing ahead.",
 		detailRu:
-			"Движение вперёд или прогресс (vorwärtsgehen, vorwärtskommen).",
+			"Направительная частица поступательного движения вперёд или прогресса.",
 		parts: [p("vor-"), s("-wärts")],
 		examples: ["vorwärtsgehen", "vorwärtskommen", "vorwärtsbringen"],
 	},
@@ -244,9 +234,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "ahead / anticipating / preempting",
 		ru: "наперёд, предвосхищая",
 		detailEn:
-			"Marks anticipating or doing something ahead of time (vorwegnehmen, vorwegschicken).",
-		detailRu:
-			"Предвосхищение или опережение (vorwegnehmen, vorwegschicken).",
+			"Marks anticipating, stating in advance, or preempting something ahead of time.",
+		detailRu: "Обозначает предвосхищение, оговорку заранее или опережение.",
 		parts: [p("vor-"), p("weg-")],
 		examples: ["vorwegnehmen", "vorwegschicken"],
 	},
@@ -255,9 +244,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "underway / proceeding",
 		ru: "в ход, продвигаться",
 		detailEn:
-			"Formal particle in vonstattengehen ('proceed, take place smoothly').",
+			"Formal particle expressing proceeding smoothly or getting underway.",
 		detailRu:
-			"Книжная частица в vonstattengehen («проходить, идти своим чередом»).",
+			"Книжная частица со значением хода дела или плавного протекания процесса.",
 		examples: ["vonstattengehen"],
 	},
 	{
@@ -265,9 +254,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "toward one another",
 		ru: "друг к другу",
 		detailEn:
-			"Marks mutual approach or connection (zueinanderfinden, zueinanderpassen).",
+			"Marks mutual approach, finding connection, or fitting well together.",
 		detailRu:
-			"Сближение или соответствие друг другу (zueinanderfinden, zueinanderpassen).",
+			"Обозначает сближение, взаимное тяготение или соответствие друг другу.",
 		parts: [p("zu-")],
 		examples: ["zueinanderfinden", "zueinanderpassen"],
 	},
@@ -276,9 +265,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "to the benefit / in favor of",
 		ru: "на пользу, в зачёт",
 		detailEn:
-			"Used in zugutekommen ('benefit') and zugutehalten ('credit someone for').",
-		detailRu:
-			"Встречается в zugutekommen («идти на пользу») и zugutehalten («ставить в заслугу»).",
+			"Bound particle expressing benefiting someone or crediting something in their favor.",
+		detailRu: "Связанная частица со значением пользы или зачёта в заслугу.",
 		parts: [p("zu-")],
 		examples: ["zugutekommen", "zugutehalten"],
 	},
@@ -287,8 +275,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "beforehand / beating someone to it",
 		ru: "прежде, опережая",
 		detailEn:
-			"Marks forestalling or anticipating (zuvorkommen 'forestall/anticipate').",
-		detailRu: "Опережение или предупредительность (zuvorkommen).",
+			"Marks forestalling, anticipating, or getting ahead of someone.",
+		detailRu: "Обозначает опережение или предупредительность.",
 		parts: [p("zu-"), p("vor-")],
 		examples: ["zuvorkommen"],
 	},
@@ -297,8 +285,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "to naught / ruined / foiled",
 		ru: "насмарку, в ничто",
 		detailEn:
-			"Used in zunichtemachen ('ruin, foil') and zunichtewerden ('come to naught').",
-		detailRu: "Встречается в zunichtemachen («свести на нет, разрушить»).",
+			"Bound particle expressing ruining, foiling, or coming to naught.",
+		detailRu: "Связанная частица со значением сведения на нет или краха.",
 		parts: [p("zu-")],
 		examples: ["zunichtemachen", "zunichtewerden"],
 	},
@@ -307,8 +295,8 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "in handy / useful",
 		ru: "кстати, на руку",
 		detailEn:
-			"Used in zustattenkommen ('come in handy, stand in good stead').",
-		detailRu: "Встречается в zustattenkommen («прийтись кстати»).",
+			"Bound particle expressing coming in handy or standing in good stead.",
+		detailRu: "Связанная частица со значением своевременной пользы.",
 		parts: [p("zu-")],
 		examples: ["zustattenkommen"],
 	},
@@ -317,9 +305,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "allotted / bestowed upon",
 		ru: "в удел, выпадать на долю",
 		detailEn:
-			"Formal particle in zuteilwerden ('be bestowed upon, fall to someone's lot').",
+			"Formal particle expressing being bestowed upon or falling to someone's lot.",
 		detailRu:
-			"Книжная частица в zuteilwerden («выпадать на долю, доставаться»).",
+			"Книжная частица со значением выпадения на долю или наделения.",
 		parts: [p("zu-")],
 		examples: ["zuteilwerden"],
 	},
@@ -328,9 +316,9 @@ export const compoundParticleSpecsPart3: readonly CompoundParticleSpec[] = [
 		en: "contrary to / violating",
 		ru: "вопреки, наперекор",
 		detailEn:
-			"Formal particle in zuwiderhandeln ('act contrary to, contravene') and zuwiderlaufen ('run counter to').",
+			"Formal particle expressing acting contrary to, violating, or running counter to a rule.",
 		detailRu:
-			"Книжная частица в zuwiderhandeln («действовать вопреки») и zuwiderlaufen.",
+			"Книжная частица со значением действия вопреки или противоречия правилу.",
 		parts: [p("zu-"), p("wider-")],
 		examples: ["zuwiderhandeln", "zuwiderlaufen"],
 	},

@@ -14,7 +14,10 @@ import {
 	MAX_USAGE_TIP_LENGTH,
 	validateGuideCatalog,
 } from "../src/guides/validate.js";
-import { authoredMembers } from "../src/inventories.js";
+import {
+	allMorphemeCatalogEntries,
+	authoredMembers,
+} from "../src/inventories.js";
 
 describe("Authored Guides catalog & CI gates (ADR 0058 + ADR 0060)", () => {
 	test("validateGuideCatalog passes with zero issues over all authored guides and members", () => {
@@ -28,9 +31,13 @@ describe("Authored Guides catalog & CI gates (ADR 0058 + ADR 0060)", () => {
 			(guide) => guide.taxonomy !== undefined,
 		);
 		expect(taxonomyNodes.length).toBeGreaterThanOrEqual(44);
-		expect(validateGuideCatalog(authoredGuides, authoredMembers)).toEqual(
-			[],
-		);
+		expect(
+			validateGuideCatalog(
+				authoredGuides,
+				authoredMembers,
+				allMorphemeCatalogEntries,
+			),
+		).toEqual([]);
 	});
 
 	test("every German guide has en and ru copy with <= 120-char oneLiners and clean compiled tokens", () => {
@@ -147,18 +154,19 @@ describe("Authored Guides catalog & CI gates (ADR 0058 + ADR 0060)", () => {
 		}
 	});
 
-	test("de/gender compiles gender row tones and gender highlight roles in EN and RU", () => {
+	test("de/gender declares masculine/feminine/neuter accumulatorBands and compiles gender highlight roles in EN and RU", () => {
 		const gender = guidesForLanguage("de").find(
 			(guide) => guide.id === "de/gender",
 		);
 		expect(gender).toBeDefined();
+		expect(gender?.accumulatorBands?.map((band) => band.tone)).toEqual([
+			"masculine",
+			"feminine",
+			"neuter",
+		]);
+		expect(gender?.copy.en.tables).toBeUndefined();
 		for (const locale of ["en", "ru"] as const) {
 			const copy = gender?.copy[locale];
-			expect(copy?.tables?.[0]?.rows.map((row) => row.tone)).toEqual([
-				"masculine",
-				"feminine",
-				"neuter",
-			]);
 			const roles = copy?.examples.flatMap((example) =>
 				example.tokens.flatMap((token) => [
 					...(token.role ? [token.role] : []),
@@ -171,6 +179,20 @@ describe("Authored Guides catalog & CI gates (ADR 0058 + ADR 0060)", () => {
 			expect(roles).toContain("feminine");
 			expect(roles).toContain("neuter");
 			expect(roles).not.toContain("trigger");
+		}
+	});
+
+	test("Dutch starter guides pass catalog invariants and declare accumulatorBands", () => {
+		const nlGuides = guidesForLanguage("nl");
+		expect(nlGuides.map((g) => g.id).sort()).toEqual([
+			"nl/gender",
+			"nl/separable-verbs",
+			"nl/voltooid-deelwoord",
+		]);
+		for (const guide of nlGuides) {
+			expect(guide.accumulatorBands?.length ?? 0).toBeGreaterThan(0);
+			expect(guide.copy.en).toBeDefined();
+			expect(guide.copy.ru).toBeDefined();
 		}
 	});
 });

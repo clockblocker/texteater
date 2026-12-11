@@ -387,6 +387,23 @@ export const readingOwnedRows: Record<
 			updatedAt: 1,
 		}),
 	],
+	visitorMorphemeFormations: async (ctx, owner) => [
+		await ctx.db.insert("visitorMorphemeFormations", {
+			visitorId: "visitor-1",
+			language: "de",
+			morphemeKey: "de:Suffix:-chen",
+			readingId: owner.readingId,
+			readingKey: owner.readingKey,
+			lemmaId: owner.lemmaId,
+			canonicalForm: owner.readingKey,
+			lemmaKind: "NOUN",
+			emojiDescription: "🍺",
+			gender: "Neut",
+			isOutermost: true,
+			encounterCount: 1,
+			lastEncounteredAt: 1,
+		}),
+	],
 };
 
 /**
@@ -529,6 +546,24 @@ export const visitorOwnedRows: Record<
 				}),
 			];
 		}),
+	visitorMorphemeFormations: (t, visitorId, reading) =>
+		t.run(async (ctx) => [
+			await ctx.db.insert("visitorMorphemeFormations", {
+				visitorId,
+				language: "de",
+				morphemeKey: "de:Suffix:-chen",
+				readingId: reading.readingId,
+				readingKey: reading.readingKey,
+				lemmaId: reading.lemmaId,
+				canonicalForm: reading.readingKey,
+				lemmaKind: "NOUN",
+				emojiDescription: "🍺",
+				gender: "Neut",
+				isOutermost: true,
+				encounterCount: 1,
+				lastEncounteredAt: 1,
+			}),
+		]),
 	readingLanguageLayouts: (t, visitorId) =>
 		t.run(async (ctx) => [
 			await ctx.db.insert("readingLanguageLayouts", {

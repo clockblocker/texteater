@@ -29,6 +29,38 @@ export type MorphemeLocalizedText = {
 	readonly [K in Dumrel.TranslationLanguage]: string;
 };
 
+/** Honest morphosyntactic certainty level for a morpheme formal cue (ADR 0061). */
+type FormalCueCertainty =
+	| "always"
+	| "usually"
+	| "split"
+	| "inherits"
+	| "conditional";
+
+/** Discovery visibility inside a Grammar Guide Accumulator Band (ADR 0061). */
+type AccumulatorSlotVisibility = "skeleton" | "earned";
+
+/**
+ * One clickable formal morphosyntactic cue attached to a `MorphemeCatalogSense`
+ * that deep-links directly into a `GuideAccumulatorBand` (ADR 0061).
+ */
+export type MorphemeFormalCue = {
+	readonly guideId: string;
+	readonly bandId: string;
+	readonly certainty: FormalCueCertainty;
+	/** Optional localized pill override; defaults to band `shortLabel` + `certainty`. */
+	readonly label?: MorphemeLocalizedText;
+	/** Optional structural scope (e.g. "on simplex Impfv verbs", "V-stem"). */
+	readonly condition?: MorphemeLocalizedText;
+	/** Overrides the band's default visibility (compound-tier entries always default to `"earned"`). */
+	readonly slotVisibility?: AccumulatorSlotVisibility;
+	/** Filters accumulated formations for multi-sense morphemes (e.g. `-er` NOUN vs VERB). */
+	readonly formationFilter?: {
+		readonly pos?: string;
+		readonly separability?: "separable" | "inseparable";
+	};
+};
+
 /** One sense of a polysemous or multi-POS structural morpheme (e.g. DE `-er` noun vs verb). */
 type MorphemeCatalogSense = {
 	readonly label?: MorphemeLocalizedText;
@@ -37,6 +69,7 @@ type MorphemeCatalogSense = {
 	readonly derivedPos?: string;
 	readonly derivedGender?: string;
 	readonly readingHint?: MorphemeLocalizedText;
+	readonly formalCues?: readonly MorphemeFormalCue[];
 	readonly examples: readonly string[];
 };
 
@@ -96,6 +129,7 @@ export function singleSenseMorpheme(input: {
 	readonly derivedPos?: string;
 	readonly derivedGender?: string;
 	readonly readingHint?: MorphemeLocalizedText;
+	readonly formalCues?: readonly MorphemeFormalCue[];
 	readonly allomorphs?: readonly string[];
 	readonly parts?: readonly MorphemeCatalogPartRef[];
 	readonly examples: readonly string[];
@@ -107,6 +141,9 @@ export function singleSenseMorpheme(input: {
 		...(input.derivedPos ? { derivedPos: input.derivedPos } : {}),
 		...(input.derivedGender ? { derivedGender: input.derivedGender } : {}),
 		...(input.readingHint ? { readingHint: input.readingHint } : {}),
+		...(input.formalCues && input.formalCues.length > 0
+			? { formalCues: input.formalCues }
+			: {}),
 		examples: input.examples,
 	};
 	return {

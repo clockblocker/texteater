@@ -16,8 +16,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "способность подвергнуться действию («-емый/-имый»)",
 			},
 			coreFunction: {
-				en: "Derives passive-potential adjectives from transitive verbs (lesen → lesbar, lösen → lösbar, danken → dankbar).",
-				ru: "Образует прилагательные возможности действия от глаголов (machbar, sichtbar, vergleichbar).",
+				en: "Derives passive-potential adjectives from transitive verbs, expressing that an action can be done.",
+				ru: "Образует прилагательные возможности действия от переходных глаголов.",
 			},
 			examples: ["machbar", "sichtbar", "vergleichbar", "dankbar"],
 		}),
@@ -31,8 +31,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "свойство, принадлежность, периодичность",
 			},
 			coreFunction: {
-				en: "Productive adjective suffix for relation (freundlich), frequency (täglich), or feasibility (verständlich).",
-				ru: "Прилагательные свойства (freundlich), периодичности (täglich) или возможности (verständlich).",
+				en: "Productive adjective suffix expressing relation, characteristic manner, periodic frequency, or feasibility.",
+				ru: "Продуктивный суффикс прилагательных со значением свойства, принадлежности, периодичности или возможности.",
 			},
 			examples: ["freundlich", "möglich", "täglich", "verständlich"],
 		}),
@@ -47,8 +47,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "обладающий признаком · глагольный суффикс (-igen)",
 			},
 			coreFunction: {
-				en: "Derives adjectives meaning 'having X' (sonnig, ruhig, heutig) and also forms factitive/causative verbs in -igen (reinigen, beschäftigen).",
-				ru: "Образует прилагательные «имеющий X» (sonnig, ruhig) и глаголы действия на -igen (reinigen, beschäftigen).",
+				en: "Derives adjectives expressing possession of a trait or relation, and also forms factitive or causative verbs ending in -igen.",
+				ru: "Образует прилагательные со значением обладания признаком и переходные глаголы действия на -igen.",
 			},
 			senses: [
 				{
@@ -62,8 +62,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 						ru: "обладающий признаком («-истый/-ный»)",
 					},
 					coreFunction: {
-						en: "Derives adjectives meaning 'having X' from nouns and adverbs (Ruhe → ruhig, Sonne → sonnig, heute → heutig).",
-						ru: "Образует прилагательные «имеющий X» от существительных и наречий (sonnig, wichtig, heutig).",
+						en: "Derives adjectives from nouns and adverbs meaning 'having or characterized by the base'.",
+						ru: "Образует прилагательные от существительных и наречий со значением обладания признаком.",
 					},
 					examples: ["wichtig", "ruhig", "sonnig", "häufig"],
 				},
@@ -78,8 +78,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 						ru: "глагольный суффикс действия (-igen)",
 					},
 					coreFunction: {
-						en: "Derives transitive verbs from adjectives or nouns meaning 'make X' or 'cause X' (rein → reinigen, Ende → beendigen, Angst → verängstigen).",
-						ru: "Образует переходные глаголы от прилагательных и существительных (reinigen, beschäftigen, bestätigen).",
+						en: "Derives weak transitive verbs from adjectives or nouns expressing making or causing a state.",
+						ru: "Образует слабые переходные глаголы от прилагательных и существительных со значением придания состояния.",
 					},
 					examples: [
 						"reinigen",
@@ -101,8 +101,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "принадлежность, стиль, происхождение («-ский/-ический»)",
 			},
 			coreFunction: {
-				en: "Marks geographic or domain origin (europäisch, technisch) or evaluative manner (kindisch vs kindlich).",
-				ru: "Обозначает происхождение/сферу (technisch, politisch) или оттенок оценки (kindisch).",
+				en: "Derives adjectives marking geographic or domain origin, disciplinary relation, or evaluative similarity.",
+				ru: "Образует прилагательные географического или тематического происхождения, а также оценочного сходства.",
 			},
 			examples: ["technisch", "typisch", "praktisch", "kindisch"],
 		}),
@@ -116,8 +116,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "отсутствие признака («без-»)",
 			},
 			coreFunction: {
-				en: "Derives privative adjectives from nouns meaning 'without X' (Arbeit → arbeitslos, Sinn → sinnlos).",
-				ru: "Образует прилагательные отсутствия чего-либо (arbeitslos, sinnlos, kostenlos).",
+				en: "Derives privative adjectives from nouns expressing the absence of the base noun.",
+				ru: "Образует от существительных прилагательные со значением отсутствия чего-либо.",
 			},
 			examples: ["arbeitslos", "sinnlos", "kostenlos", "hilflos"],
 		}),
@@ -131,8 +131,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "полный чего-либо («-полный»)",
 			},
 			coreFunction: {
-				en: "Derives adjectives from nouns meaning 'full of X' (Sinn → sinnvoll, Wert → wertvoll).",
-				ru: "Образует прилагательные со значением «полный X» (sinnvoll, wertvoll, liebevoll).",
+				en: "Derives adjectives from nouns expressing abundance or being filled with the base quality.",
+				ru: "Образует от существительных прилагательные со значением полноты признака.",
 			},
 			examples: ["sinnvoll", "wertvoll", "liebevoll", "mühevoll"],
 		}),
@@ -146,8 +146,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "подобный, склонный к, обладающий качеством",
 			},
 			coreFunction: {
-				en: "Derives qualitative adjectives from nouns and verbs (Zweifel → zweifelhaft, Märchen → märchenhaft).",
-				ru: "Образует качественные прилагательные (zweifelhaft, dauerhaft, ernsthaft).",
+				en: "Derives qualitative adjectives from nouns and verbs expressing resemblance, tendency, or possession of a trait.",
+				ru: "Образует качественные прилагательные от существительных и глаголов со значением сходства или склонности.",
 			},
 			examples: ["ernsthaft", "dauerhaft", "zweifelhaft", "märchenhaft"],
 		}),
@@ -161,8 +161,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "склонный к, характеризующийся",
 			},
 			coreFunction: {
-				en: "Derives adjectives of tendency or manner (sparen → sparsam, Aufmerksamkeit → aufmerksam, gemeinsam).",
-				ru: "Образует прилагательные склонности или способа (sparsam, aufmerksam, gemeinsam).",
+				en: "Derives adjectives of tendency, capability, or characteristic manner from verbs and nouns.",
+				ru: "Образует прилагательные склонности, способности или характерного способа от глаголов и существительных.",
 			},
 			examples: ["gemeinsam", "aufmerksam", "sparsam", "langsam"],
 		}),
@@ -178,8 +178,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "способом / по частям / с точки зрения",
 			},
 			coreFunction: {
-				en: "Derives manner and comment adverbs (glücklicherweise, teilweise, schrittweise).",
-				ru: "Образует наречия образа действия или оценки (glücklicherweise, teilweise, beispielsweise).",
+				en: "Derives manner, degree, and speaker-comment adverbs from nouns and adjectives.",
+				ru: "Образует наречия образа действия, меры или оценки говорящего от существительных и прилагательных.",
 			},
 			examples: [
 				"teilweise",
@@ -198,8 +198,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "в направлении чего-либо («-вперёд/-назад»)",
 			},
 			coreFunction: {
-				en: "Derives directional adverbs from adverbs or nouns (vorwärts, rückwärts, aufwärts, heimwärts).",
-				ru: "Образует наречия направления (vorwärts, rückwärts, aufwärts, heimwärts).",
+				en: "Derives directional adverbs from spatial adverbs or nouns.",
+				ru: "Образует наречия направления от пространственных наречий и существительных.",
 			},
 			examples: ["vorwärts", "rückwärts", "aufwärts", "heimwärts"],
 		}),
@@ -213,8 +213,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "наречный суффикс (время, место, способ)",
 			},
 			coreFunction: {
-				en: "Forms adverbs from nouns and adjectives (Anfang → anfangs, Nachmittag → nachmittags, recht → rechts, bereit → bereits); distinct from the compound interfix -s-.",
-				ru: "Образует наречия от существительных и прилагательных (anfangs, nachmittags, rechts, bereits); отличается от соединительного -s-.",
+				en: "Forms temporal, spatial, and manner adverbs from nouns and adjectives; distinct from the compound interfix -s-.",
+				ru: "Образует наречия времени, места и способа от существительных и прилагательных; отличается от соединительного -s-.",
 			},
 			examples: ["anfangs", "bereits", "rechts", "nachmittags"],
 		}),
@@ -226,20 +226,27 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 			kind: "Suffix",
 			derivedPos: "VERB",
 			gloss: {
-				en: "foreign-stem verb suffix (-ieren; no ge- in Partizip II)",
-				ru: "глагольный суффикс заимствований (-ieren; без ge-)",
+				en: "foreign-stem verb suffix (-ieren)",
+				ru: "глагольный суффикс заимствований (-ieren)",
 			},
 			coreFunction: {
-				en: "Forms regular weak verbs (studieren, funktionieren, informieren) that carry stress on -ier- and omit ge- in Partizip II.",
-				ru: "Образует слабые глаголы с ударением на -ier- без ge- в Partizip II (studieren → studiert).",
+				en: "Forms regular weak verbs from international stems; carries primary stress on -ier- and omits ge- in Partizip II.",
+				ru: "Образует регулярные слабые глаголы от интернациональных основ с ударением на -ier- и без ge- в Partizip II.",
 			},
+			formalCues: [
+				{
+					guideId: "de/participles",
+					bandId: "no-ge",
+					certainty: "always",
+					formationFilter: { pos: "VERB" },
+				},
+			],
 			examples: [
 				"studieren",
 				"funktionieren",
 				"informieren",
 				"diskutieren",
 			],
-			seeGuideId: "de/participles",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -247,20 +254,27 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 			kind: "Suffix",
 			derivedPos: "VERB",
 			gloss: {
-				en: "-ize / make or equip with (-isieren; no ge-)",
-				ru: "«-изировать», придавать качество (-isieren; без ge-)",
+				en: "-ize / make or equip with (-isieren)",
+				ru: "«-изировать», придавать качество (-isieren)",
 			},
 			coreFunction: {
-				en: "Productive verb suffix meaning 'make into / provide with' (modern → modernisieren, Organ → organisieren); omits ge- in Partizip II.",
-				ru: "Продуктивный суффикс «делать каким-либо / наделять» (modernisieren, organisieren); без ge- в Partizip II.",
+				en: "Productive verb suffix meaning 'make into' or 'provide with'; stressed on -ier- and omits ge- in Partizip II.",
+				ru: "Продуктивный глагольный суффикс «делать каким-либо / наделять»; ударение на -ier-, без ge- в Partizip II.",
 			},
+			formalCues: [
+				{
+					guideId: "de/participles",
+					bandId: "no-ge",
+					certainty: "always",
+					formationFilter: { pos: "VERB" },
+				},
+			],
 			examples: [
 				"organisieren",
 				"modernisieren",
 				"normalisieren",
 				"harmonisieren",
 			],
-			seeGuideId: "de/participles",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -268,20 +282,27 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 			kind: "Suffix",
 			derivedPos: "VERB",
 			gloss: {
-				en: "-ify / turn into or establish (-ifizieren; no ge-)",
-				ru: "«-ифицировать», превращать/устанавливать (без ge-)",
+				en: "-ify / turn into or establish (-ifizieren)",
+				ru: "«-ифицировать», превращать или устанавливать",
 			},
 			coreFunction: {
-				en: "Latinate verb suffix corresponding to English -ify (identifizieren, klassifizieren, verifizieren); omits ge- in Partizip II.",
-				ru: "Глагольный суффикс, соответствующий -ифицировать (identifizieren, klassifizieren); без ge- в Partizip II.",
+				en: "Latinate verb suffix corresponding to English -ify; carries stress on -ier- and omits ge- in Partizip II.",
+				ru: "Интернациональный глагольный суффикс со значением «превращать / устанавливать»; без ge- в Partizip II.",
 			},
+			formalCues: [
+				{
+					guideId: "de/participles",
+					bandId: "no-ge",
+					certainty: "always",
+					formationFilter: { pos: "VERB" },
+				},
+			],
 			examples: [
 				"identifizieren",
 				"klassifizieren",
 				"verifizieren",
 				"elektrifizieren",
 			],
-			seeGuideId: "de/participles",
 		}),
 		singleSenseMorpheme({
 			language: "de",
@@ -293,8 +314,8 @@ export const germanModifierSuffixMorphemeCatalog: readonly MorphemeCatalogEntry[
 				ru: "уменьшительный/повторный глагольный суффикс (-eln)",
 			},
 			coreFunction: {
-				en: "Derives weak verbs expressing gentle, repeated, or playful action (lachen → lächeln, Hand → handeln, klingen → klingeln); takes the -n infinitive ending.",
-				ru: "Образует слабые глаголы ослабленного или повторяющегося действия (lächeln, handeln, klingeln) с окончанием -n.",
+				en: "Derives weak verbs expressing gentle, repeated, or playful action; always takes the shortened -n infinitive ending.",
+				ru: "Образует слабые глаголы ослабленного или повторяющегося действия; всегда берёт окончание инфинитива -n.",
 			},
 			examples: ["lächeln", "handeln", "sammeln", "klingeln"],
 		}),

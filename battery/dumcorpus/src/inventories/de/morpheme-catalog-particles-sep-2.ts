@@ -15,11 +15,19 @@ export const germanSeparableParticlesPart2: readonly MorphemeCatalogEntry[] = [
 			ru: "закрытие, к-, добавление, согласие",
 		},
 		coreFunction: {
-			en: "Closing (zumachen), directing attention toward (zuhören, zusehen), agreeing (zustimmen), or increasing (zunehmen).",
-			ru: "Закрывание (zumachen), внимание к объекту (zuhören), согласие (zustimmen), рост (zunehmen).",
+			en: "Expresses closing, directing attention toward a target, agreeing, or increasing.",
+			ru: "Выражает закрывание, направленное внимание, согласие или рост.",
 		},
+		formalCues: [
+			{
+				guideId: "de/separable-verbs",
+				bandId: "separable",
+				certainty: "always",
+				slotVisibility: "skeleton",
+				formationFilter: { pos: "VERB" },
+			},
+		],
 		examples: ["zumachen", "zuhören", "zustimmen", "zunehmen"],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -32,16 +40,24 @@ export const germanSeparableParticlesPart2: readonly MorphemeCatalogEntry[] = [
 			ru: "назад, обратно, возврат",
 		},
 		coreFunction: {
-			en: "Return to origin or previous state (zurückkommen, zurückgeben, zurückkehren).",
-			ru: "Возвращение в исходную точку или состояние (zurückkommen, zurückgeben).",
+			en: "Expresses return to an origin or previous state, giving back, or holding back.",
+			ru: "Выражает возвращение в исходную точку или состояние, отдачу или сдерживание.",
 		},
+		formalCues: [
+			{
+				guideId: "de/separable-verbs",
+				bandId: "separable",
+				certainty: "always",
+				slotVisibility: "earned",
+				formationFilter: { pos: "VERB" },
+			},
+		],
 		examples: [
 			"zurückkommen",
 			"zurückgeben",
 			"zurückkehren",
 			"zurückhalten",
 		],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -54,16 +70,24 @@ export const germanSeparableParticlesPart2: readonly MorphemeCatalogEntry[] = [
 			ru: "вместе, соединение, сведение / крушение",
 		},
 		coreFunction: {
-			en: "Joining or summarizing (zusammenfassen, zusammenarbeiten) or collapsing together (zusammenbrechen).",
-			ru: "Объединение и обобщение (zusammenfassen, zusammenarbeiten) или обрушение (zusammenbrechen).",
+			en: "Expresses joining, summarizing, working jointly, or collapsing together.",
+			ru: "Выражает объединение, обобщение, совместное действие или обрушение.",
 		},
+		formalCues: [
+			{
+				guideId: "de/separable-verbs",
+				bandId: "separable",
+				certainty: "always",
+				slotVisibility: "earned",
+				formationFilter: { pos: "VERB" },
+			},
+		],
 		examples: [
 			"zusammenfassen",
 			"zusammenarbeiten",
 			"zusammenhängen",
 			"zusammenbrechen",
 		],
-		seeGuideId: "de/separable-verbs",
 	}),
 	singleSenseMorpheme({
 		language: "de",
@@ -75,10 +99,18 @@ export const germanSeparableParticlesPart2: readonly MorphemeCatalogEntry[] = [
 			ru: "между, промежуточный",
 		},
 		coreFunction: {
-			en: "Marks an intermediate step, temporary storage, or insertion between items (zwischenlagern, zwischenspeichern, zwischenlanden).",
-			ru: "Обозначает промежуточный этап или вставку (zwischenlagern, zwischenspeichern, zwischenlanden).",
+			en: "Marks an intermediate step, temporary storage, or insertion between items.",
+			ru: "Обозначает промежуточный этап, временное сохранение или вставку между элементами.",
 		},
+		formalCues: [
+			{
+				guideId: "de/separable-verbs",
+				bandId: "separable",
+				certainty: "always",
+				slotVisibility: "earned",
+				formationFilter: { pos: "VERB" },
+			},
+		],
 		examples: ["zwischenspeichern", "zwischenlanden", "zwischenlagern"],
-		seeGuideId: "de/separable-verbs",
 	}),
 ];

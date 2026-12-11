@@ -9,12 +9,12 @@ export const germanDualParticlesPart2: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "again / back (mostly separable; inseparable in wiederholen 'repeat')",
-			ru: "снова, обратно (обычно разд.; неразд. в wiederholen «повторять»)",
+			en: "again / back / repeating",
+			ru: "снова, обратно, повторение",
 		},
 		coreFunction: {
-			en: "Almost always stressed separable for repetition or return (wiederkommen, wiederfinden, wiedererkennen); famously inseparable in wiederholen ('repeat' → wiederholt).",
-			ru: "Почти всегда разделяемая со значением повтора или возврата (wiederkommen, wiedererkennen); неразделяемая в wiederholen («повторять» → wiederholt).",
+			en: "Almost always stressed separable for repetition or return; unstressed inseparable in the 'repeat' sense.",
+			ru: "Почти всегда ударная разделяемая со значением повтора или возврата; безударная неразделяемая в значении повторения.",
 		},
 		senses: [
 			{
@@ -28,29 +28,60 @@ export const germanDualParticlesPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "снова, обратно, возвращение",
 				},
 				coreFunction: {
-					en: "Stressed separable with -ge- in Partizip II (wiederkommen → wiedergekommen, wiederfinden → wiedergefunden).",
-					ru: "Ударная разделяемая с -ge- в Partizip II (wiederkommen → wiedergekommen).",
+					en: "Stressed separable prefix taking -ge- inside Partizip II.",
+					ru: "Ударная разделяемая приставка с -ge- внутри Partizip II.",
 				},
+				formalCues: [
+					{
+						guideId: "de/separable-verbs",
+						bandId: "dual",
+						certainty: "split",
+						formationFilter: {
+							pos: "VERB",
+							separability: "separable",
+						},
+					},
+				],
 				examples: ["wiederkommen", "wiederfinden", "wiedererkennen"],
 			},
 			{
 				label: {
-					en: "Inseparable (wiederholen)",
-					ru: "Неразделяемая (wiederholen)",
+					en: "Inseparable (repeating)",
+					ru: "Неразделяемая (повторение)",
 				},
 				derivedPos: "VERB",
 				gloss: {
-					en: "repeating (wiederholen 'repeat')",
-					ru: "повторение (wiederholen «повторять»)",
+					en: "repeating an action or lesson",
+					ru: "повторение действия или материала",
 				},
 				coreFunction: {
-					en: "Unstressed inseparable in wiederholen ('repeat' → wiederholt), contrasting with separable wiederholen ('fetch back' → wiedergeholt).",
-					ru: "Безударная неразделяемая в wiederholen («повторять» → wiederholt) в отличие от разделяемого wiederholen («принести обратно»).",
+					en: "Unstressed inseparable sense omitting ge- in Partizip II, contrasting with the stressed separable 'fetch back' sense.",
+					ru: "Безударное неразделяемое значение без ge- в Partizip II, противопоставленное ударному значению возврата.",
 				},
+				formalCues: [
+					{
+						guideId: "de/separable-verbs",
+						bandId: "dual",
+						certainty: "split",
+						formationFilter: {
+							pos: "VERB",
+							separability: "inseparable",
+						},
+					},
+					{
+						guideId: "de/participles",
+						bandId: "no-ge",
+						certainty: "always",
+						slotVisibility: "earned",
+						formationFilter: {
+							pos: "VERB",
+							separability: "inseparable",
+						},
+					},
+				],
 				examples: ["wiederholen"],
 			},
 		],
 		examples: ["wiederholen", "wiederkommen", "wiedererkennen"],
-		seeGuideId: "de/separable-verbs",
 	},
 ];

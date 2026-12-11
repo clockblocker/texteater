@@ -116,7 +116,8 @@ export const visitorTables = {
 			"segmentId",
 		])
 		.index("by_visitor_id_and_reading_id", ["visitorId", "readingId"])
-		.index("by_visitor_id_and_surface_id", ["visitorId", "surfaceId"]),
+		.index("by_visitor_id_and_surface_id", ["visitorId", "surfaceId"])
+		.index("by_reading_id", ["readingId"]),
 
 	/**
 	 * Bounded inverse index (`<= 8` facets per Visitor Encounter) powering
@@ -146,6 +147,46 @@ export const visitorTables = {
 		])
 		.index("by_encounter_id", ["encounterId"])
 		.index("by_scroll_id", ["scrollId"])
+		.index("by_visitor_id", ["visitorId"]),
+
+	/**
+	 * Visitor-scoped denormalized morpheme formations projection (ADR 0061).
+	 * Maintained on Visitor Encounter commit and async Breakdown publish so
+	 * Grammar Guide Accumulators and Morpheme Hubs read each Visitor's own
+	 * discovered words in O(M) parallel zero-join index reads.
+	 */
+	visitorMorphemeFormations: defineTable({
+		visitorId: v.string(),
+		language: v.string(),
+		morphemeKey: v.string(),
+		readingId: v.id("readings"),
+		readingKey: v.string(),
+		lemmaId: v.id("lemmas"),
+		canonicalForm: v.string(),
+		lemmaKind: v.string(),
+		emojiDescription: v.string(),
+		glossEn: v.optional(v.string()),
+		glossRu: v.optional(v.string()),
+		gender: v.optional(v.string()),
+		hasSepPrefix: v.optional(v.boolean()),
+		stratum: v.optional(v.string()),
+		/** True when this morpheme is the outermost/head-governing formant for the word. */
+		isOutermost: v.boolean(),
+		encounterCount: v.number(),
+		lastEncounteredAt: v.number(),
+	})
+		.index("by_visitor_morpheme_time", [
+			"visitorId",
+			"morphemeKey",
+			"lastEncounteredAt",
+		])
+		.index("by_visitor_reading_morpheme", [
+			"visitorId",
+			"readingId",
+			"morphemeKey",
+		])
+		.index("by_visitor_reading", ["visitorId", "readingId"])
+		.index("by_reading_id", ["readingId"])
 		.index("by_visitor_id", ["visitorId"]),
 
 	/**

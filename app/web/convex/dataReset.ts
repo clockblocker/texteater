@@ -79,6 +79,7 @@ export const resetTableNames = [
 	"attestations",
 	"visitorEncounters",
 	"visitorEncounterFacets",
+	"visitorMorphemeFormations",
 	"visitorGuideStates",
 	"visitorSentenceStyles",
 	"ownedSurfaces",

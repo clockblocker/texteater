@@ -1,7 +1,43 @@
 import {
 	type MorphemeCatalogEntry,
+	type MorphemeFormalCue,
 	singleSenseMorpheme,
 } from "../morpheme-catalog-types.js";
+
+const NL_EARNED_SEP_CUES: readonly MorphemeFormalCue[] = [
+	{
+		guideId: "nl/separable-verbs",
+		bandId: "separable",
+		certainty: "always",
+		slotVisibility: "earned",
+		formationFilter: { pos: "VERB" },
+	},
+];
+
+const NL_DUAL_SEP_CUES: readonly MorphemeFormalCue[] = [
+	{
+		guideId: "nl/separable-verbs",
+		bandId: "dual",
+		certainty: "split",
+		formationFilter: { pos: "VERB", separability: "separable" },
+	},
+];
+
+const NL_DUAL_INSEP_CUES: readonly MorphemeFormalCue[] = [
+	{
+		guideId: "nl/separable-verbs",
+		bandId: "dual",
+		certainty: "split",
+		formationFilter: { pos: "VERB", separability: "inseparable" },
+	},
+	{
+		guideId: "nl/voltooid-deelwoord",
+		bandId: "no-ge",
+		certainty: "always",
+		slotVisibility: "earned",
+		formationFilter: { pos: "VERB", separability: "inseparable" },
+	},
+];
 
 export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 	singleSenseMorpheme({
@@ -15,9 +51,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 			ru: "далее, продолжение, происхождение",
 		},
 		coreFunction: {
-			en: "Continuing onwards (voortzetten, voortduren) or stemming from (voortkomen).",
-			ru: "Продолжение (voortzetten, voortduren) или происхождение (voortkomen).",
+			en: "Expresses continuing onward, lasting, or stemming from an origin.",
+			ru: "Выражает продолжение, длительность или происхождение.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["voortzetten", "voortkomen", "voortduren"],
 	}),
 	singleSenseMorpheme({
@@ -31,9 +68,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 			ru: "прочь, у-, в сторону",
 		},
 		coreFunction: {
-			en: "Departure, removal, or discarding (weggaan, weggooien, weglaten).",
-			ru: "Уход, выбрасывание или пропуск (weggaan, weggooien, weglaten).",
+			en: "Expresses departure, removal, discarding, or omission.",
+			ru: "Выражает уход, удаление, выбрасывание или пропуск.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["weggaan", "weggooien", "weglaten", "wegbrengen"],
 	}),
 
@@ -46,12 +84,12 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "through / continuing (separable = continue; inseparable = penetrate)",
-			ru: "сквозь, дальше (разд. = продолжать; неразд. = пронизывать)",
+			en: "through / continuing / penetrating",
+			ru: "сквозь, дальше, пронизывание",
 		},
 		coreFunction: {
-			en: "Stressed separable for continuing or passing through (doorgaan, doorgeven); unstressed inseparable for penetrating or grasping completely (doorzien, doorbreken).",
-			ru: "Ударная разделяемая — продолжение (doorgaan); безударная неразделяемая — сквозное понимание/прорыв (doorzien, doorbreken).",
+			en: "Stressed separable for continuing or passing along; unstressed inseparable for penetrating or grasping completely.",
+			ru: "Ударная разделяемая — продолжение или передача дальше; безударная неразделяемая — сквозное понимание или прорыв.",
 		},
 		senses: [
 			{
@@ -65,9 +103,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "продолжение, передача дальше",
 				},
 				coreFunction: {
-					en: "Separates in main clauses and inserts -ge- in the participle (doorgaan → doorgegaan).",
-					ru: "Отделяется в главном предложении, в причастии с -ge- (doorgaan → doorgegaan).",
+					en: "Detaches in main clauses and inserts -ge- in the past participle.",
+					ru: "Отделяется в главном предложении и принимает -ge- внутрь причастия.",
 				},
+				formalCues: NL_DUAL_SEP_CUES,
 				examples: ["doorgaan", "doorgeven", "doorlezen"],
 			},
 			{
@@ -81,9 +120,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "видеть насквозь, прорывать",
 				},
 				coreFunction: {
-					en: "Unstressed and inseparable with no ge- (doorzien → doorzien, doorzoeken → doorzocht).",
-					ru: "Безударная и неразделяемая без ge- (doorzien, doorzoeken).",
+					en: "Unstressed and inseparable with no ge- in the past participle.",
+					ru: "Безударная и неразделяемая, образует причастие без ge-.",
 				},
+				formalCues: NL_DUAL_INSEP_CUES,
 				examples: ["doorzien", "doorzoeken", "doorbreken"],
 			},
 		],
@@ -97,12 +137,12 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "around / over / change (separable = turn/change; inseparable = enclose)",
-			ru: "вокруг, пере- (разд. = смена/поворот; неразд. = охват)",
+			en: "around / over / change / enclosing",
+			ru: "вокруг, пере-, смена / охват",
 		},
 		coreFunction: {
-			en: "Separable for changing, turning around, or dealing with (omkleden, omdraaien, omgaan); inseparable for enclosing or embracing (omarmen, omvatten, omringen).",
-			ru: "Разделяемая — смена, разворот, обращение (omgaan, omdraaien); неразделяемая — охват, объятие (omarmen, omvatten).",
+			en: "Separable for changing, turning around, or handling; inseparable for enclosing, embracing, or surrounding.",
+			ru: "Разделяемая — смена, разворот или обращение; неразделяемая — охват, окружение или объятие.",
 		},
 		senses: [
 			{
@@ -116,9 +156,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "поворот, переодевание, обращение",
 				},
 				coreFunction: {
-					en: "Stressed separable with -ge- (omgaan → omgegaan, omdraaien → omgedraaid).",
-					ru: "Ударная разделяемая с -ge- (omgaan → omgegaan, omdraaien).",
+					en: "Stressed separable prefix inserting -ge- inside the past participle.",
+					ru: "Ударная разделяемая приставка с -ge- внутри причастия.",
 				},
+				formalCues: NL_DUAL_SEP_CUES,
 				examples: ["omgaan", "omdraaien", "omkleden"],
 			},
 			{
@@ -132,9 +173,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "окружение, охват, объятие",
 				},
 				coreFunction: {
-					en: "Unstressed inseparable without ge- (omarmen → omarmd, omvatten → omvat).",
-					ru: "Безударная неразделяемая без ge- (omarmen, omvatten, omringen).",
+					en: "Unstressed inseparable prefix omitting ge- in the past participle.",
+					ru: "Безударная неразделяемая приставка без ge- в причастии.",
 				},
+				formalCues: NL_DUAL_INSEP_CUES,
 				examples: ["omarmen", "omvatten", "omringen"],
 			},
 		],
@@ -148,12 +190,12 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "under / below (separable = down; inseparable = examine/support/undergo)",
-			ru: "под-, ниже (разд. = вниз; неразд. = исследовать, поддерживать)",
+			en: "under / below / examining / supporting",
+			ru: "под-, ниже / исследование, поддержка",
 		},
 		coreFunction: {
-			en: "Separable for going down or sheltering (ondergaan 'set/sink', onderbrengen); inseparable for investigating, signing, or supporting (onderzoeken, ondertekenen, ondersteunen).",
-			ru: "Разделяемая — закат/размещение (ondergaan «заходить», onderbrengen); неразделяемая — исследование/поддержка (onderzoeken, ondersteunen).",
+			en: "Separable for going down, sinking, or sheltering; inseparable for investigating, signing, undergoing, or supporting.",
+			ru: "Разделяемая — закат, погружение или размещение; неразделяемая — исследование, подписание или поддержка.",
 		},
 		senses: [
 			{
@@ -167,9 +209,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "исследование, поддержка, подписание, испытание",
 				},
 				coreFunction: {
-					en: "Unstressed inseparable without ge- (onderzoeken → onderzocht, ondersteunen → ondersteund).",
-					ru: "Безударная неразделяемая без ge- (onderzoeken, ondersteunen, ondernemen).",
+					en: "Unstressed inseparable prefix omitting ge- in the past participle.",
+					ru: "Безударная неразделяемая приставка без ge- в причастии.",
 				},
+				formalCues: NL_DUAL_INSEP_CUES,
 				examples: ["onderzoeken", "ondersteunen", "ondernemen"],
 			},
 			{
@@ -183,9 +226,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "закат, погружение, размещение",
 				},
 				coreFunction: {
-					en: "Stressed separable with -ge- (ondergaan → ondergegaan, onderbrengen → ondergebracht).",
-					ru: "Ударная разделяемая с -ge- (ondergaan → ondergegaan, onderbrengen).",
+					en: "Stressed separable prefix inserting -ge- inside the past participle.",
+					ru: "Ударная разделяемая приставка с -ge- внутри причастия.",
 				},
+				formalCues: NL_DUAL_SEP_CUES,
 				examples: ["ondergaan", "onderbrengen", "onderduiken"],
 			},
 		],
@@ -199,12 +243,12 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "over / across (separable = transfer/cross; inseparable = convince/overcome)",
-			ru: "пере-, через- (разд. = переход/передача; неразд. = убеждать/преодолевать)",
+			en: "over / across / convincing / overcoming",
+			ru: "пере-, через- / убеждение, преодоление",
 		},
 		coreFunction: {
-			en: "Separable for crossing, handing over, or taking over (oversteken, overnemen); inseparable for convincing, reflecting, or surviving (overtuigen, overwegen, overleven).",
-			ru: "Разделяемая — переход, принятие (oversteken, overnemen); неразделяемая — убеждение, обдумывание, выживание (overtuigen, overwegen, overleven).",
+			en: "Separable for crossing, transferring, or taking over; inseparable for convincing, considering, or surviving.",
+			ru: "Разделяемая — переход или передача; неразделяемая — убеждение, обдумывание или выживание.",
 		},
 		senses: [
 			{
@@ -218,9 +262,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "переход, передача, принятие",
 				},
 				coreFunction: {
-					en: "Stressed separable with -ge- (oversteken → overgestoken, overnemen → overgenomen).",
-					ru: "Ударная разделяемая с -ge- (oversteken, overnemen, overgeven).",
+					en: "Stressed separable prefix inserting -ge- inside the past participle.",
+					ru: "Ударная разделяемая приставка с -ge- внутри причастия.",
 				},
+				formalCues: NL_DUAL_SEP_CUES,
 				examples: ["oversteken", "overnemen", "overleggen"],
 			},
 			{
@@ -234,9 +279,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "убеждение, обдумывание, выживание",
 				},
 				coreFunction: {
-					en: "Unstressed inseparable without ge- (overtuigen → overtuigd, overleven → overleefd).",
-					ru: "Безударная неразделяемая без ge- (overtuigen, overwegen, overleven).",
+					en: "Unstressed inseparable prefix omitting ge- in the past participle.",
+					ru: "Безударная неразделяемая приставка без ge- в причастии.",
 				},
+				formalCues: NL_DUAL_INSEP_CUES,
 				examples: ["overtuigen", "overwegen", "overleven"],
 			},
 		],
@@ -250,12 +296,12 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "before / forward / proposing (mostly separable; inseparable in voorkomen 'prevent')",
-			ru: "перед-, пред- (обычно разд.; неразд. в voorkomen «предотвращать»)",
+			en: "before / forward / proposing / preventing",
+			ru: "перед-, пред- / предложение, предотвращение",
 		},
 		coreFunction: {
-			en: "Mostly stressed separable (voorstellen 'propose/introduce', voorbereiden, voorkomen 'occur'); unstressed inseparable in voorkomen ('prevent') and voorspellen ('predict').",
-			ru: "Обычно разделяемая (voorstellen, voorbereiden, voorkomen «встречаться»); неразделяемая в voorkomen («предотвращать») и voorspellen («предсказывать»).",
+			en: "Mostly stressed separable for presenting, preparing, proposing, or occurring; unstressed inseparable for preventing, predicting, or providing.",
+			ru: "Обычно ударная разделяемая (представление, подготовка, предложение); безударная неразделяемая в значениях предотвращения и предсказания.",
 		},
 		senses: [
 			{
@@ -269,15 +315,16 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "представление, подготовка, предложение",
 				},
 				coreFunction: {
-					en: "Stressed separable with -ge- (voorstellen → voorgesteld, voorkomen 'occur' → voorgekomen).",
-					ru: "Ударная разделяемая с -ge- (voorstellen, voorbereiden, voorlezen).",
+					en: "Stressed separable prefix inserting -ge- inside the past participle.",
+					ru: "Ударная разделяемая приставка с -ge- внутри причастия.",
 				},
+				formalCues: NL_DUAL_SEP_CUES,
 				examples: ["voorstellen", "voorbereiden", "voorlezen"],
 			},
 			{
 				label: {
-					en: "Inseparable (prevent/predict)",
-					ru: "Неразделяемая (предотвращать/предсказывать)",
+					en: "Inseparable (prevent / predict)",
+					ru: "Неразделяемая (предотвращать / предсказывать)",
 				},
 				derivedPos: "VERB",
 				gloss: {
@@ -285,9 +332,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "предотвращение, предсказание, обеспечение",
 				},
 				coreFunction: {
-					en: "Unstressed inseparable without ge- (voorkomen 'prevent' → voorkomen, voorspellen → voorspeld).",
-					ru: "Безударная неразделяемая без ge- (voorkomen «предотвращать», voorspellen).",
+					en: "Unstressed inseparable prefix omitting ge- in the past participle.",
+					ru: "Безударная неразделяемая приставка без ge- в причастии.",
 				},
+				formalCues: NL_DUAL_INSEP_CUES,
 				examples: ["voorkomen", "voorspellen", "voorzien"],
 			},
 		],
@@ -301,12 +349,12 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 		catalogTier: "core",
 		showFormations: true,
 		gloss: {
-			en: "back / again / counter- (separable = echo/mirror; inseparable = resist)",
-			ru: "обратно, против (разд. = отражение; неразд. = сопротивление)",
+			en: "back / echoing / counter- / resisting",
+			ru: "обратно, отражение / сопротивление",
 		},
 		coreFunction: {
-			en: "Separable for returning/echoing (weergeven 'render', weerklinken); inseparable for resisting or refuting (weerstaan, weerleggen).",
-			ru: "Разделяемая — передача/отзвук (weergeven, weerklinken); неразделяемая — сопротивление/опровержение (weerstaan, weerleggen).",
+			en: "Separable for returning, rendering, or echoing back; inseparable for resisting, refuting, or holding back.",
+			ru: "Разделяемая — передача, отражение или отзвук; неразделяемая — сопротивление или опровержение.",
 		},
 		senses: [
 			{
@@ -320,9 +368,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "передача, отражение, отзвук",
 				},
 				coreFunction: {
-					en: "Stressed separable with -ge- (weergeven → weergegeven, weerklinken).",
-					ru: "Ударная разделяемая с -ge- (weergeven → weergegeven).",
+					en: "Stressed separable prefix inserting -ge- inside the past participle.",
+					ru: "Ударная разделяемая приставка с -ge- внутри причастия.",
 				},
+				formalCues: NL_DUAL_SEP_CUES,
 				examples: ["weergeven", "weerklinken"],
 			},
 			{
@@ -336,9 +385,10 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 					ru: "сопротивление, опровержение, удержание",
 				},
 				coreFunction: {
-					en: "Unstressed inseparable without ge- (weerstaan → weerstaan, weerleggen → weerlegd).",
-					ru: "Безударная неразделяемая без ge- (weerstaan, weerleggen, weerhouden).",
+					en: "Unstressed inseparable prefix omitting ge- in the past participle.",
+					ru: "Безударная неразделяемая приставка без ge- в причастии.",
 				},
+				formalCues: NL_DUAL_INSEP_CUES,
 				examples: ["weerstaan", "weerleggen", "weerhouden"],
 			},
 		],
@@ -354,13 +404,21 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 		derivedGender: "Neut",
 		allomorphs: ["-tje", "-etje", "-pje", "-kje"],
 		gloss: {
-			en: "diminutive (-je/-tje/-etje/-pje/-kje; always het)",
-			ru: "уменьшительный суффикс (всегда het)",
+			en: "diminutive (-je/-tje/-etje/-pje/-kje)",
+			ru: "уменьшительный суффикс (-je/-tje/-etje/-pje/-kje)",
 		},
 		coreFunction: {
-			en: "Forms neuter (het) diminutives with phonological variants -tje, -etje, -pje, and -kje (huisje, tafeltje, bloemetje, boompje, koninkje).",
-			ru: "Образует уменьшительные существительные среднего рода (het) с вариантами -tje/-etje/-pje/-kje (huisje, bloemetje, boompje).",
+			en: "Forms neuter diminutives with phonological variants -tje, -etje, -pje, and -kje; overrides the base noun's original gender.",
+			ru: "Образует уменьшительные существительные среднего рода с фонетическими вариантами -tje, -etje, -pje, -kje; перекрывает исходный род основы.",
 		},
+		formalCues: [
+			{
+				guideId: "nl/gender",
+				bandId: "neut",
+				certainty: "always",
+				formationFilter: { pos: "NOUN" },
+			},
+		],
 		examples: ["huisje", "kopje", "bloemetje", "boompje"],
 	}),
 	singleSenseMorpheme({
@@ -370,13 +428,21 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 		derivedPos: "NOUN",
 		derivedGender: "Com",
 		gloss: {
-			en: "quality or state noun (-ness / -ity; always de)",
-			ru: "качество или состояние (всегда de)",
+			en: "quality or state noun (-ness / -ity)",
+			ru: "качество или состояние",
 		},
 		coreFunction: {
-			en: "Derives de-nouns of quality or state from adjectives (vrij → vrijheid, waar → waarheid, mogelijk → mogelijkheid).",
-			ru: "Образует существительные общего рода (de) от прилагательных (vrijheid, waarheid, mogelijkheid).",
+			en: "Derives common-gender nouns of quality, property, or state from adjectives.",
+			ru: "Образует существительные общего рода со значением свойства или состояния от прилагательных.",
 		},
+		formalCues: [
+			{
+				guideId: "nl/gender",
+				bandId: "common",
+				certainty: "always",
+				formationFilter: { pos: "NOUN" },
+			},
+		],
 		examples: ["vrijheid", "waarheid", "mogelijkheid", "snelheid"],
 	}),
 	singleSenseMorpheme({
@@ -385,13 +451,21 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 		kind: "Suffix",
 		derivedPos: "NOUN",
 		gloss: {
-			en: "state, group, or domain (-ship; de or het)",
-			ru: "состояние, сообщество или область (de/het)",
+			en: "state, collective, or domain (-ship)",
+			ru: "состояние, сообщество или область",
 		},
 		coreFunction: {
-			en: "Forms abstract states and domains (de vriendschap, de wetenschap, het gezelschap, het landschap).",
-			ru: "Образует существительные состояния или сферы (de vriendschap, de wetenschap, het landschap).",
+			en: "Forms abstract states and fields (typically de) as well as collectives and territories (typically het).",
+			ru: "Образует существительные состояния или сферы (чаще de), а также совокупностей и территорий (чаще het).",
 		},
+		formalCues: [
+			{
+				guideId: "nl/gender",
+				bandId: "split",
+				certainty: "split",
+				formationFilter: { pos: "NOUN" },
+			},
+		],
 		examples: ["vriendschap", "wetenschap", "landschap", "boodschap"],
 	}),
 	singleSenseMorpheme({
@@ -404,8 +478,8 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 			ru: "свойство, принадлежность, возможность",
 		},
 		coreFunction: {
-			en: "Productive adjective suffix for relation, frequency, or possibility (vriendelijk, mogelijk, dagelijks, duidelijk).",
-			ru: "Продуктивный суффикс прилагательных (vriendelijk, mogelijk, duidelijk, persoonlijk).",
+			en: "Productive adjective suffix expressing relation, frequency, manner, or feasibility.",
+			ru: "Продуктивный суффикс прилагательных со значением свойства, периодичности или возможности.",
 		},
 		examples: ["vriendelijk", "mogelijk", "duidelijk", "persoonlijk"],
 	}),
@@ -419,9 +493,9 @@ export const dutchMorphemeCatalogPart2: readonly MorphemeCatalogEntry[] = [
 			ru: "способность подвергнуться действию («-емый/-имый»)",
 		},
 		coreFunction: {
-			en: "Derives potential adjectives from verbs and nouns (leesbaar, zichtbaar, betaalbaar, dankbaar).",
-			ru: "Образует прилагательные возможности действия (leesbaar, zichtbaar, betaalbaar).",
+			en: "Derives passive-potential adjectives from verbs expressing that an action can be performed.",
+			ru: "Образует от глаголов прилагательные со значением возможности действия.",
 		},
-		examples: ["zichtbaar", "leesbaar", "betaalbaar", "dankbaar"],
+		examples: ["leesbaar", "zichtbaar", "bruikbaar", "dankbaar"],
 	}),
 ];

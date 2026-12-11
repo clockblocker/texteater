@@ -1,3 +1,4 @@
+import { internal } from "../_generated/api";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
 import { deleteResolutionSessions } from "./resolutionSessions";
@@ -83,6 +84,61 @@ async function deleteEmptiedAttestations(
 	return doomed.length;
 }
 
+function queueEncounterDeletes(
+	ctx: MutationCtx,
+	encounters: readonly Doc<"visitorEncounters">[],
+	deletedEncounterIds: Id<"visitorEncounters">[],
+	affectedVisitorReadings: {
+		visitorId: string;
+		readingId: Id<"readings">;
+	}[],
+	deletes: Promise<void>[],
+): void {
+	for (const encounter of encounters) {
+		deletedEncounterIds.push(encounter._id);
+		if (encounter.readingId) {
+			affectedVisitorReadings.push({
+				visitorId: encounter.visitorId,
+				readingId: encounter.readingId,
+			});
+		}
+		deletes.push(ctx.db.delete(encounter._id));
+	}
+}
+
+async function cleanupDeletedEncounterSideEffects(
+	ctx: MutationCtx,
+	deletedEncounterIds: readonly Id<"visitorEncounters">[],
+	affectedVisitorReadings: readonly {
+		visitorId: string;
+		readingId: Id<"readings">;
+	}[],
+): Promise<void> {
+	if (deletedEncounterIds.length > 0) {
+		const facetBuckets = await Promise.all(
+			deletedEncounterIds.map((encounterId) =>
+				ctx.db
+					.query("visitorEncounterFacets")
+					.withIndex("by_encounter_id", (q) =>
+						q.eq("encounterId", encounterId),
+					)
+					.collect(),
+			),
+		);
+		const facetRows = facetBuckets.flat();
+		if (facetRows.length > 0) {
+			await Promise.all(facetRows.map((row) => ctx.db.delete(row._id)));
+		}
+	}
+	if (affectedVisitorReadings.length > 0) {
+		await ctx.scheduler.runAfter(
+			0,
+			internal.visitorMorphemeFormations.recomputeForVisitorReadings,
+			{ pairs: [...affectedVisitorReadings] },
+		);
+	}
+}
+
 async function stripSentenceSegmentChunk(
 	ctx: MutationCtx,
 	sentenceId: Id<"sentences">,
@@ -111,6 +167,10 @@ async function stripSentenceSegmentChunk(
 	let hitBudget = false;
 	const deletes: Promise<void>[] = [];
 	const deletedEncounterIds: Id<"visitorEncounters">[] = [];
+	const affectedVisitorReadings: {
+		visitorId: string;
+		readingId: Id<"readings">;
+	}[] = [];
 	const leftAttestationIds = new Set<Id<"attestations">>();
 	for (const [index, segment] of segments.entries()) {
 		const remaining = budget - deleted;
@@ -129,18 +189,24 @@ async function stripSentenceSegmentChunk(
 				.take(available);
 		}
 		if (encounters.length >= available) {
-			for (const encounter of encounters.slice(0, available)) {
-				deletedEncounterIds.push(encounter._id);
-				deletes.push(ctx.db.delete(encounter._id));
-			}
+			queueEncounterDeletes(
+				ctx,
+				encounters.slice(0, available),
+				deletedEncounterIds,
+				affectedVisitorReadings,
+				deletes,
+			);
 			deleted += available;
 			hitBudget = true;
 			break;
 		}
-		for (const encounter of encounters) {
-			deletedEncounterIds.push(encounter._id);
-			deletes.push(ctx.db.delete(encounter._id));
-		}
+		queueEncounterDeletes(
+			ctx,
+			encounters,
+			deletedEncounterIds,
+			affectedVisitorReadings,
+			deletes,
+		);
 		deletes.push(ctx.db.delete(segment._id));
 		deleted += encounters.length + 1;
 		const attestationId = segment.attestationMembership?.attestationId;
@@ -151,22 +217,11 @@ async function stripSentenceSegmentChunk(
 		}
 	}
 	if (deletes.length > 0) await Promise.all(deletes);
-	if (deletedEncounterIds.length > 0) {
-		const facetBuckets = await Promise.all(
-			deletedEncounterIds.map((encounterId) =>
-				ctx.db
-					.query("visitorEncounterFacets")
-					.withIndex("by_encounter_id", (q) =>
-						q.eq("encounterId", encounterId),
-					)
-					.collect(),
-			),
-		);
-		const facetRows = facetBuckets.flat();
-		if (facetRows.length > 0) {
-			await Promise.all(facetRows.map((row) => ctx.db.delete(row._id)));
-		}
-	}
+	await cleanupDeletedEncounterSideEffects(
+		ctx,
+		deletedEncounterIds,
+		affectedVisitorReadings,
+	);
 	deleted += await deleteEmptiedAttestations(ctx, leftAttestationIds);
 	return {
 		deleted,

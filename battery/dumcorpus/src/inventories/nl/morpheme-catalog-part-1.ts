@@ -1,7 +1,43 @@
 import {
 	type MorphemeCatalogEntry,
+	type MorphemeFormalCue,
 	singleSenseMorpheme,
 } from "../morpheme-catalog-types.js";
+
+const NL_INSEP_CUES: readonly MorphemeFormalCue[] = [
+	{
+		guideId: "nl/separable-verbs",
+		bandId: "inseparable",
+		certainty: "always",
+		formationFilter: { pos: "VERB" },
+	},
+	{
+		guideId: "nl/voltooid-deelwoord",
+		bandId: "no-ge",
+		certainty: "always",
+		formationFilter: { pos: "VERB" },
+	},
+];
+
+const NL_CORE_SEP_CUES: readonly MorphemeFormalCue[] = [
+	{
+		guideId: "nl/separable-verbs",
+		bandId: "separable",
+		certainty: "always",
+		slotVisibility: "skeleton",
+		formationFilter: { pos: "VERB" },
+	},
+];
+
+const NL_EARNED_SEP_CUES: readonly MorphemeFormalCue[] = [
+	{
+		guideId: "nl/separable-verbs",
+		bandId: "separable",
+		certainty: "always",
+		slotVisibility: "earned",
+		formationFilter: { pos: "VERB" },
+	},
+];
 
 export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 	// ── Inseparable verbal prefixes (geen ge- in voltooid deelwoord) ──
@@ -16,9 +52,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "делает глагол переходным, направляет на объект",
 		},
 		coreFunction: {
-			en: "Unstressed inseparable prefix that omits ge- in the past participle (betalen → betaald, bekijken → bekeken).",
-			ru: "Безударная неразделяемая приставка без ge- в причастии (betalen → betaald, bekijken → bekeken).",
+			en: "Unstressed inseparable verbal prefix that directs action onto an object and omits ge- in the past participle.",
+			ru: "Безударная неразделяемая глагольная приставка, направляющая действие на объект; причастие образуется без ge-.",
 		},
+		formalCues: NL_INSEP_CUES,
 		examples: ["betalen", "bekijken", "begrijpen", "bezoeken"],
 	}),
 	singleSenseMorpheme({
@@ -28,30 +65,77 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 		separability: "Inseparable",
 		derivedPos: "VERB",
 		gloss: {
-			en: "experiencing / acknowledging (inseparable)",
-			ru: "испытывать, признавать (неразделяемая)",
+			en: "experiencing / acknowledging",
+			ru: "испытывать, признавать",
 		},
 		coreFunction: {
-			en: "Small high-frequency group of inseparable verbs omitting ge- in the past participle (ervaren → ervaren, erkennen → erkend).",
-			ru: "Небольшая группа неразделяемых глаголов без ge- в причастии (ervaren, erkennen).",
+			en: "Small high-frequency group of unstressed inseparable verbs omitting ge- in the past participle.",
+			ru: "Небольшая группа безударных неразделяемых глаголов без ge- в причастии.",
 		},
+		formalCues: NL_INSEP_CUES,
 		examples: ["ervaren", "erkennen"],
 	}),
-	singleSenseMorpheme({
+	{
 		language: "nl",
 		canonicalForm: "ge-",
 		kind: "Prefix",
 		separability: "Inseparable",
+		catalogTier: "core",
+		showFormations: true,
 		gloss: {
-			en: "lexicalized verb prefix / collective noun prefix",
-			ru: "лексикализованная приставка / собирательные существительные",
+			en: "lexicalized verb prefix · collective noun prefix",
+			ru: "глагольная приставка · собирательные существительные",
 		},
 		coreFunction: {
-			en: "Forms inseparable verbs without double ge- (geloven → geloofd, gebeuren → gebeurd) and neuter collective nouns (het gebergte, het gebouw).",
-			ru: "Образует неразделяемые глаголы без двойного ge- (geloven, gebeuren) и существительные с het (het gebouw).",
+			en: "Forms unstressed inseparable verbs without double ge- in the past participle, and derives mostly neuter collective nouns.",
+			ru: "Образует неразделяемые глаголы без двойного ge- в причастии и собирательные существительные среднего рода.",
 		},
+		senses: [
+			{
+				label: {
+					en: "Verbal prefix",
+					ru: "Глагольная приставка",
+				},
+				derivedPos: "VERB",
+				gloss: {
+					en: "lexicalized inseparable verb prefix",
+					ru: "лексикализованная неразделяемая приставка",
+				},
+				coreFunction: {
+					en: "Forms unstressed inseparable verbs that take no extra ge- in the past participle.",
+					ru: "Образует безударные неразделяемые глаголы без второго ge- в причастии.",
+				},
+				formalCues: NL_INSEP_CUES,
+				examples: ["geloven", "gebeuren", "gebruiken"],
+			},
+			{
+				label: {
+					en: "Collective noun prefix",
+					ru: "Собирательная приставка",
+				},
+				derivedPos: "NOUN",
+				derivedGender: "Neut",
+				gloss: {
+					en: "collective or result noun",
+					ru: "собирательное существительное",
+				},
+				coreFunction: {
+					en: "Derives collective, repeated-action, or result nouns, usually taking het.",
+					ru: "Образует собирательные существительные и существительные результата, обычно среднего рода (het).",
+				},
+				formalCues: [
+					{
+						guideId: "nl/gender",
+						bandId: "neut",
+						certainty: "usually",
+						formationFilter: { pos: "NOUN" },
+					},
+				],
+				examples: ["gebouw", "gebergte", "gesprek"],
+			},
+		],
 		examples: ["geloven", "gebeuren", "gebruiken", "gebouw"],
-	}),
+	},
 	singleSenseMorpheme({
 		language: "nl",
 		canonicalForm: "her-",
@@ -63,9 +147,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "пере-, снова, восстановление",
 		},
 		coreFunction: {
-			en: "Marks repetition, renewal, or recollection without ge- in the past participle (herhalen → herhaald, herkennen → herkend).",
-			ru: "Обозначает повтор, обновление или узнавание без ge- (herhalen, herkennen, herinneren).",
+			en: "Marks repetition, renewal, restoration, or recollection on inseparable verbs without ge- in the past participle.",
+			ru: "Обозначает повтор, обновление, восстановление или узнавание у неразделяемых глаголов без ge-.",
 		},
+		formalCues: NL_INSEP_CUES,
 		examples: ["herhalen", "herkennen", "herinneren", "herstellen"],
 	}),
 	singleSenseMorpheme({
@@ -79,9 +164,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "удаление, лишение, начало, открытие",
 		},
 		coreFunction: {
-			en: "Marks removal, discovery, escape, or beginning without ge- in the past participle (ontdekken → ontdekt, ontstaan → ontstaan).",
-			ru: "Обозначает снятие, открытие, избавление или возникновение без ge- (ontdekken, ontstaan, ontvangen).",
+			en: "Marks removal, discovery, escape, reception, or inception without ge- in the past participle.",
+			ru: "Обозначает снятие, открытие, избавление или возникновение без ge- в причастии.",
 		},
+		formalCues: NL_INSEP_CUES,
 		examples: ["ontdekken", "ontstaan", "ontvangen", "ontmoeten"],
 	}),
 	singleSenseMorpheme({
@@ -95,9 +181,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "изменение состояния, ошибка, удаление, завершение",
 		},
 		coreFunction: {
-			en: "Dutch's most productive inseparable prefix: change (veranderen), loss (verliezen), mistake (zich vergissen), or completion; takes no ge-.",
-			ru: "Самая продуктивная неразделяемая приставка: изменение (veranderen), потеря (verliezen), ошибка; без ge-.",
+			en: "Dutch's most productive inseparable prefix: expresses change of state, loss, error, or completion without ge-.",
+			ru: "Самая продуктивная неразделяемая приставка: изменение состояния, потеря, ошибка или завершение без ge-.",
 		},
+		formalCues: NL_INSEP_CUES,
 		examples: ["veranderen", "vergeten", "verliezen", "vertellen"],
 	}),
 
@@ -113,9 +200,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "на-, к-, включение, начало",
 		},
 		coreFunction: {
-			en: "Arrival (aankomen), switching on (aanzetten), putting on (aantrekken), or addressing (aanspreken).",
-			ru: "Прибытие (aankomen), включение (aanzetten), надевание (aantrekken).",
+			en: "Expresses arrival, switching on, putting on, offering, or addressing someone.",
+			ru: "Выражает прибытие, включение, надевание, предложение или обращение.",
 		},
+		formalCues: NL_CORE_SEP_CUES,
 		examples: ["aankomen", "aanzetten", "aantrekken", "aanbieden"],
 	}),
 	singleSenseMorpheme({
@@ -129,9 +217,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "позади, оставлять, преследовать",
 		},
 		coreFunction: {
-			en: "Marks remaining or leaving behind (achterblijven, achterlaten) or following closely (achternagaan).",
-			ru: "Отставание или оставление позади (achterblijven, achterlaten).",
+			en: "Marks remaining behind, leaving behind, or following closely after.",
+			ru: "Обозначает отставание, оставление позади или преследование.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["achterlaten", "achterblijven", "achtervolgen"],
 	}),
 	singleSenseMorpheme({
@@ -145,9 +234,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "от-, с-, завершение, договорённость",
 		},
 		coreFunction: {
-			en: "Completion (afmaken), separation (afsnijden), decline/cancellation (afzeggen), or arranging (afspreken).",
-			ru: "Завершение (afmaken), отделение, отмена (afzeggen) или договорённость (afspreken).",
+			en: "Expresses completion, separation, declining or canceling, or making an arrangement.",
+			ru: "Выражает завершение, отделение, отмену или договорённость.",
 		},
+		formalCues: NL_CORE_SEP_CUES,
 		examples: ["afspreken", "afmaken", "afwachten", "afzeggen"],
 	}),
 	singleSenseMorpheme({
@@ -161,9 +251,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "при-, добавление, вклад",
 		},
 		coreFunction: {
-			en: "Adding, contributing, or keeping track (bijdragen, bijhouden, bijwonen).",
-			ru: "Вклад, добавление или учёт (bijdragen, bijhouden, bijwonen).",
+			en: "Expresses adding, contributing, attending, or keeping up to date.",
+			ru: "Выражает вклад, добавление, присутствие или ведение учёта.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["bijdragen", "bijhouden", "bijwonen"],
 	}),
 	singleSenseMorpheme({
@@ -177,9 +268,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "внутрь, в помещение",
 		},
 		coreFunction: {
-			en: "Movement into an interior space or arrival (binnenkomen, binnenlopen, binnengaan).",
-			ru: "Движение внутрь помещения или поступление (binnenkomen, binnenlopen).",
+			en: "Expresses movement into an interior space or incoming arrival.",
+			ru: "Выражает движение внутрь помещения или поступление.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["binnenkomen", "binnenlopen", "binnengaan"],
 	}),
 	singleSenseMorpheme({
@@ -193,9 +285,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "наверх, выше, всплытие",
 		},
 		coreFunction: {
-			en: "Surfacing or rising above (bovenkomen, bovendrijven).",
-			ru: "Всплытие на поверхность или преобладание (bovenkomen, bovendrijven).",
+			en: "Expresses surfacing, rising above, or prevailing.",
+			ru: "Выражает всплытие на поверхность, подъём или преобладание.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["bovenkomen", "bovendrijven"],
 	}),
 	singleSenseMorpheme({
@@ -209,9 +302,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "снаружи, исключение",
 		},
 		coreFunction: {
-			en: "Shutting or keeping out (buitensluiten, buitenstaan).",
-			ru: "Исключение, оставление снаружи (buitensluiten).",
+			en: "Expresses shutting out, excluding, or acting outdoors.",
+			ru: "Выражает исключение, оставление снаружи или действие на улице.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["buitensluiten", "buitenspelen"],
 	}),
 	singleSenseMorpheme({
@@ -225,9 +319,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "в-, внутрь, заполнение",
 		},
 		coreFunction: {
-			en: "Inward movement (instappen), submitting or filling in (invullen, inleveren), or putting to use (inzetten).",
-			ru: "Движение внутрь (instappen), заполнение и сдача (invullen, inleveren).",
+			en: "Expresses inward movement, submitting or filling in forms, or deploying into use.",
+			ru: "Выражает движение внутрь, заполнение и сдачу или ввод в действие.",
 		},
+		formalCues: NL_CORE_SEP_CUES,
 		examples: ["invullen", "instappen", "inleveren", "inzetten"],
 	}),
 	singleSenseMorpheme({
@@ -241,9 +336,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "мимо, зайти по пути",
 		},
 		coreFunction: {
-			en: "Passing by or stopping in for a visit (langskomen, langsgaan, langslopen).",
-			ru: "Движение мимо или визит (langskomen, langsgaan).",
+			en: "Expresses passing by or stopping in for a brief visit.",
+			ru: "Выражает движение мимо или короткий визит по пути.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["langskomen", "langsgaan", "langslopen"],
 	}),
 	singleSenseMorpheme({
@@ -257,9 +353,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "с собой, вместе, участие",
 		},
 		coreFunction: {
-			en: "Accompaniment, taking along, or participating (meekomen, meenemen, meedoen, meemaken).",
-			ru: "Сопровождение или совместное участие (meekomen, meenemen, meedoen).",
+			en: "Expresses accompaniment, taking along, participating, or experiencing alongside others.",
+			ru: "Выражает сопровождение, совместное участие или переживание.",
 		},
+		formalCues: NL_CORE_SEP_CUES,
 		examples: ["meenemen", "meedoen", "meemaken", "meekomen"],
 	}),
 	singleSenseMorpheme({
@@ -273,9 +370,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "после, проверка, раздумье, подражание",
 		},
 		coreFunction: {
-			en: "Reflecting (nadenken), checking (nakijken, nagaan), or imitating (nadoen).",
-			ru: "Размышление (nadenken), проверка (nakijken, nagaan), подражание (nadoen).",
+			en: "Expresses reflecting, double-checking, investigating, or imitating.",
+			ru: "Выражает размышление, проверку, выяснение или подражание.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["nadenken", "nakijken", "nagaan", "nadoen"],
 	}),
 	singleSenseMorpheme({
@@ -289,9 +387,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "вниз, опускание",
 		},
 		coreFunction: {
-			en: "Setting down, descending, or writing down (neerzetten, neerleggen, neerkomen).",
-			ru: "Постановка вниз, спуск или сведение к сути (neerzetten, neerleggen, neerkomen).",
+			en: "Expresses setting down, descending, writing down, or boiling down to an essence.",
+			ru: "Выражает постановку вниз, спуск, запись или сведение к сути.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["neerzetten", "neerleggen", "neerkomen"],
 	}),
 	singleSenseMorpheme({
@@ -305,9 +404,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "вверх, открывание, до конца, подъём",
 		},
 		coreFunction: {
-			en: "Upward motion (opstaan), solving/tidying (oplossen, opruimen), consuming completely (opeten), or phoning (opbellen).",
-			ru: "Движение вверх (opstaan), решение и уборка (oplossen, opruimen), полное завершение (opeten).",
+			en: "Expresses upward motion, solving or tidying, consuming completely, or initiating contact.",
+			ru: "Выражает движение вверх, решение и уборку, доведение до конца или обращение.",
 		},
+		formalCues: NL_CORE_SEP_CUES,
 		examples: ["opstaan", "oplossen", "opruimen", "opmerken"],
 	}),
 	singleSenseMorpheme({
@@ -321,9 +421,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "вокруг, по кругу",
 		},
 		coreFunction: {
-			en: "Moving or looking around, or touring/distributing (rondlopen, rondkijken, rondleiden).",
-			ru: "Движение или осмотр вокруг (rondlopen, rondkijken, rondleiden).",
+			en: "Expresses moving or looking around, guiding a tour, or distributing.",
+			ru: "Выражает движение или осмотр вокруг, экскурсию или раздачу.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["rondlopen", "rondkijken", "rondleiden"],
 	}),
 	singleSenseMorpheme({
@@ -337,9 +438,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "вместе, сотрудничество, объединение",
 		},
 		coreFunction: {
-			en: "Joint action, summarizing, or combining (samenwerken, samenvatten, samenstellen).",
-			ru: "Совместная работа, обобщение или составление (samenwerken, samenvatten).",
+			en: "Expresses joint action, summarizing, compiling, or combining elements.",
+			ru: "Выражает совместную работу, обобщение, составление или объединение.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["samenwerken", "samenvatten", "samenstellen", "samenwonen"],
 	}),
 	singleSenseMorpheme({
@@ -353,9 +455,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "против, навстречу, вопреки",
 		},
 		coreFunction: {
-			en: "Encountering (tegenkomen), resisting (tegenhouden), or falling short of expectations (tegenvallen).",
-			ru: "Встреча (tegenkomen), сдерживание (tegenhouden), разочарование (tegenvallen).",
+			en: "Expresses encountering by chance, holding back or resisting, or falling short of expectations.",
+			ru: "Выражает встречу, сдерживание, противодействие или разочарование.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["tegenkomen", "tegenhouden", "tegenvallen"],
 	}),
 	singleSenseMorpheme({
@@ -369,9 +472,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "назад, обратно, возврат",
 		},
 		coreFunction: {
-			en: "Returning to origin or replying/looking back (terugkomen, teruggeven, terugkijken).",
-			ru: "Возвращение, отдача или взгляд назад (terugkomen, teruggeven, terugkijken).",
+			en: "Expresses returning to an origin, giving back, replying, or looking back.",
+			ru: "Выражает возвращение, отдачу, ответ или взгляд назад.",
 		},
+		formalCues: NL_CORE_SEP_CUES,
 		examples: ["terugkomen", "teruggeven", "terugkijken", "terugkeren"],
 	}),
 	singleSenseMorpheme({
@@ -385,9 +489,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "к-, добавление, допуск, рост",
 		},
 		coreFunction: {
-			en: "Adding (toevoegen), allowing/admitting (toelaten, toegeven), applying (toepassen), or increasing (toenemen).",
-			ru: "Добавление (toevoegen), разрешение (toelaten), применение (toepassen), рост (toenemen).",
+			en: "Expresses adding, allowing or admitting, applying in practice, or increasing.",
+			ru: "Выражает добавление, разрешение, применение или рост.",
 		},
+		formalCues: NL_CORE_SEP_CUES,
 		examples: ["toevoegen", "toepassen", "toenemen", "toegeven"],
 	}),
 	singleSenseMorpheme({
@@ -401,9 +506,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "между, вмешательство",
 		},
 		coreFunction: {
-			en: "Coming between or intervening (tussenkomen, tussenvoegen).",
-			ru: "Вмешательство или вставка между (tussenkomen, tussenvoegen).",
+			en: "Expresses coming between, intervening, or inserting in the middle.",
+			ru: "Выражает вмешательство или вставку между элементами.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		examples: ["tussenkomen", "tussenvoegen"],
 	}),
 	singleSenseMorpheme({
@@ -417,9 +523,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "из-, вы-, объяснение, выполнение",
 		},
 		coreFunction: {
-			en: "Outward motion (uitgaan), explaining (uitleggen), inviting (uitnodigen), or carrying out (uitvoeren).",
-			ru: "Выход наружу (uitgaan), объяснение (uitleggen), приглашение (uitnodigen), исполнение (uitvoeren).",
+			en: "Expresses outward motion, explaining, inviting, selecting, or carrying out.",
+			ru: "Выражает выход наружу, объяснение, приглашение, выбор или исполнение.",
 		},
+		formalCues: NL_CORE_SEP_CUES,
 		examples: ["uitleggen", "uitnodigen", "uitvoeren", "uitzoeken"],
 	}),
 	singleSenseMorpheme({
@@ -434,9 +541,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "мимо, обгон",
 		},
 		coreFunction: {
-			en: "Moving past or overtaking (voorbijgaan, voorbijlopen, voorbijrijden).",
-			ru: "Движение мимо или обгон (voorbijgaan, voorbijlopen).",
+			en: "Expresses moving past, passing by, or overtaking.",
+			ru: "Выражает движение мимо, прохождение или обгон.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		parts: [
 			{ kind: "Prefix", canonicalForm: "voor-" },
 			{ kind: "Prefix", canonicalForm: "bij-" },
@@ -455,9 +563,10 @@ export const dutchMorphemeCatalogPart1: readonly MorphemeCatalogEntry[] = [
 			ru: "вперёд, прогресс, заранее",
 		},
 		coreFunction: {
-			en: "Advancing, looking ahead, or paying in advance (vooruitgaan, vooruitkijken, vooruitlopen).",
-			ru: "Продвижение вперёд или взгляд в будущее (vooruitgaan, vooruitkijken).",
+			en: "Expresses advancing, looking ahead, or acting in advance.",
+			ru: "Выражает продвижение вперёд, взгляд в будущее или действие заранее.",
 		},
+		formalCues: NL_EARNED_SEP_CUES,
 		parts: [
 			{ kind: "Prefix", canonicalForm: "voor-" },
 			{ kind: "Prefix", canonicalForm: "uit-" },
